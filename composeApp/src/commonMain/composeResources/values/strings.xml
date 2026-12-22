@@ -2644,4 +2644,16 @@
     <string name="web_session_sign_out_action">Sign out</string>
     <string name="web_session_ephemeral_notice">Running in memory-only mode. Closing this tab wipes the local session while keeping everything safely on Google Drive.</string>
     <string name="lan_send_no_peers">Send over LAN (no nearby device)</string>
+    <string name="gallery_library_file_actions_button">File</string>
+    <string name="a11y_gallery_file_actions">Import or send a file</string>
+    <string name="gallery_library_import_files">Import file from disk…</string>
+    <string name="lan_send_disk_file_no_peers">Send file from disk (no nearby device)</string>
+    <string name="gallery_standalone_label">In Files</string>
+    <string name="gallery_library_status_standalone">Stored in Files without being attached to a note.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, stored in Files</string>
+    <plurals name="gallery_library_delete_standalone"><item quantity="one">Delete file</item><item quantity="other">Delete %1$d files</item></plurals>
+    <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">Delete this file?</item><item quantity="other">Delete %1$d files?</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">This file is stored only in Files and will be permanently removed.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 file imported to Files</item><item quantity="other">%1$d files imported to Files</item></plurals>
+    <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 file deleted</item><item quantity="other">%1$d files deleted</item></plurals>
 </resources>

@@ -210,6 +210,90 @@ class NoteFiles(
         lock.withLock { keptThisRun += storedNames }
     }
 
+    // Stores a file directly in the plain Files library without attaching it to any note.
+    // Reuses an existing plain twin (deduplicating identical bytes) and persists it in the
+    // standalone manifest so launch cleanup preserves it.
+    suspend fun importStandaloneFile(
+        name: String,
+        extension: String,
+        bytes: ByteArray,
+    ): StoredAttachment {
+        plainTwinOf(name, bytes, openText = null, ofThisBatch = emptySet())?.let { twin ->
+            storage.addStandaloneLibraryFiles(listOf(twin))
+            storage.forgetFilesGone(listOf(twin))
+            return StoredAttachment(storedName = twin, originalName = name)
+        }
+        val filePath = lock.withLock {
+            storage.saveFile(fileName = name, data = bytes).also { keptThisRun += storedNameOf(it) }
+        }
+        val storedName = storedNameOf(filePath)
+        documentFiles?.createDocumentFileEntry(
+            DocumentFileEntity(
+                filePath = filePath,
+                fileName = name,
+                fileExtension = extension,
+                fileSize = bytes.size.toLong(),
+                fileDescription = "",
+            )
+        )
+        storage.addStandaloneLibraryFiles(listOf(storedName))
+        storage.forgetFilesGone(listOf(storedName))
+        return StoredAttachment(storedName = storedName, originalName = name)
+    }
+
+    // Streams a large file directly into the plain Files library without attaching it to any note.
+    suspend fun importStandaloneStream(
+        name: String,
+        extension: String,
+        size: Long?,
+        openStream: () -> PlatformInputStream,
+    ): StoredAttachment {
+        val storedName = storageFileName(name)
+        val filePath = coroutineScope {
+            val channel = ByteChannel(autoFlush = false)
+            val producer = launch(Dispatchers.Default) {
+                val source = platformInputByteSource(openStream())
+                try {
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = source.read(buf, 0, buf.size)
+                        if (n <= 0) break
+                        channel.writeFully(buf, 0, n)
+                    }
+                    channel.flushAndClose()
+                } catch (t: Throwable) {
+                    channel.close(t)
+                    throw t
+                } finally {
+                    runCatching { (source as? AutoCloseable)?.close() }
+                }
+            }
+            try {
+                lock.withLock {
+                    storage.saveFileNamed(fileName = storedName, data = channel, size = size).also {
+                        keptThisRun += storedNameOf(it)
+                    }
+                }
+            } catch (t: Throwable) {
+                producer.cancel()
+                throw t
+            }
+        }
+        val savedSize = size ?: storage.fileSize(filePath) ?: 0L
+        documentFiles?.createDocumentFileEntry(
+            DocumentFileEntity(
+                filePath = filePath,
+                fileName = name,
+                fileExtension = extension,
+                fileSize = savedSize,
+                fileDescription = "",
+            )
+        )
+        storage.addStandaloneLibraryFiles(listOf(storedName))
+        storage.forgetFilesGone(listOf(storedName))
+        return StoredAttachment(storedName = storedName, originalName = name)
+    }
+
     // The gallery of « Utiliser d'anciens fichiers »: the files the notes name already, put into a
     // note with no copy (docs/design/files-gallery.md)
     val gallery: NoteFilesGallery by lazy { NoteFilesGallery(storage, dao, driveDao, documentFiles, vault, ::takeForNewLines) }
@@ -223,12 +307,36 @@ class NoteFiles(
     ): Boolean {
         if (!isAStoredName(storedName)) return false
         val uuid = uuidPartOf(storedName) ?: return false
+        if (storedName.lowercase() in storage.standaloneLibraryFiles().map { it.lowercase() }) return false
         if (dao.aNoteOfAPlainContainerNames(storedName)) return false
         if (openNoteText != null && openNoteText.contains(uuid, ignoreCase = true)) return false
         val conflictUuids = mutableSetOf<String>()
         dao.conflictTexts().forEach { uuidsIn(it, conflictUuids) }
         if (uuid in conflictUuids) return false
         if (vault?.plainFilesTheBorderKeeps(listOf(storedName)).orEmpty().isNotEmpty()) return false
+        return deletePlainFileUnlocked(storedName, markGoneForDrive)
+    }
+
+    // Removes a file from the standalone library manifest and deletes it from disk if no live note,
+    // trashed note, open editor, conflict, or encrypted border still references it.
+    suspend fun deleteStandaloneLibraryFile(
+        storedName: String,
+        openNoteText: String? = null,
+        markGoneForDrive: Boolean = true,
+    ): Boolean {
+        if (!isAStoredName(storedName)) return false
+        val uuid = uuidPartOf(storedName) ?: return false
+        storage.removeStandaloneLibraryFiles(listOf(storedName))
+        if (dao.aNoteOfAPlainContainerNames(storedName)) return true
+        if (openNoteText != null && openNoteText.contains(uuid, ignoreCase = true)) return true
+        val conflictUuids = mutableSetOf<String>()
+        dao.conflictTexts().forEach { uuidsIn(it, conflictUuids) }
+        if (uuid in conflictUuids) return true
+        if (vault?.plainFilesTheBorderKeeps(listOf(storedName)).orEmpty().isNotEmpty()) return true
+        return deletePlainFileUnlocked(storedName, markGoneForDrive)
+    }
+
+    private suspend fun deletePlainFileUnlocked(storedName: String, markGoneForDrive: Boolean): Boolean {
         val deleted = lock.withLock {
             keptThisRun.remove(storedName)
             val path = pathOf(storedName)
@@ -269,10 +377,13 @@ class NoteFiles(
     private suspend fun plainTwinOf(name: String, bytes: ByteArray, openText: String?, ofThisBatch: Set<String>): String? {
         val size = bytes.size.toLong()
         val extension = storedExtensionOf(name).lowercase()
+        val standaloneLower = storage.standaloneLibraryFiles().mapTo(mutableSetOf()) { it.lowercase() }
         for ((stored, storedSize) in storage.storedFileSizes()) {
             if (storedSize != size || !isAStoredName(stored)) continue
             if (stored.substringAfter('.', "").lowercase() != extension) continue
-            val named = stored in ofThisBatch || openText?.contains(stored, ignoreCase = true) == true ||
+            val named = stored in ofThisBatch ||
+                stored.lowercase() in standaloneLower ||
+                openText?.contains(stored, ignoreCase = true) == true ||
                 dao.aNoteOfAPlainContainerNames(stored) ||
                 (lock.withLock { stored in keptThisRun } && vault?.aContainerWaitsFor(stored) != true)
             if (!named || !sameBytes(pathOf(stored), bytes)) continue
@@ -338,11 +449,13 @@ class NoteFiles(
             open.undoHistory.undoSteps.forEach { uuidsIn(it.text, named) }
             open.undoHistory.redoSteps.forEach { uuidsIn(it.text, named) }
         }
-        val notNamed = names.filter { uuidPartOf(it) !in named }
+        val standaloneLower = storage.standaloneLibraryFiles().mapTo(mutableSetOf()) { it.lowercase() }
+        val notNamed = names.filter { uuidPartOf(it) !in named && it.lowercase() !in standaloneLower }
         val borderKept = vault?.plainFilesTheBorderKeeps(notNamed).orEmpty()
         val keptSnapshot = lock.withLock { keptThisRun.toSet() }
         val protectedForPosters = named +
-            (borderKept + keptSnapshot).mapNotNullTo(mutableSetOf()) { uuidPartOf(it) }
+            (borderKept + keptSnapshot).mapNotNullTo(mutableSetOf()) { uuidPartOf(it) } +
+            standaloneLower.mapNotNullTo(mutableSetOf()) { uuidPartOf(it) }
         runCatching { storage.prunePosterFiles(protectedForPosters) }
         if (names.isEmpty()) return emptySet()
         // Not those the border keeps: the plain copy of a file sealed in an encrypted container is

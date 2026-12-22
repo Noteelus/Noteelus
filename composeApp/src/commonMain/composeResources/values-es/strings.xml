@@ -2644,4 +2644,16 @@
     <string name="web_session_sign_out_action">Cerrar sesión</string>
     <string name="web_session_ephemeral_notice">Modo solo en memoria. Al cerrar esta pestaña se borra la sesión local y todo permanece seguro en Google Drive.</string>
     <string name="lan_send_no_peers">Enviar por red local (ningún dispositivo cercano)</string>
+    <string name="gallery_library_file_actions_button">Archivo</string>
+    <string name="a11y_gallery_file_actions">Importar o enviar un archivo</string>
+    <string name="gallery_library_import_files">Importar archivo del disco…</string>
+    <string name="lan_send_disk_file_no_peers">Enviar archivo del disco (ningún dispositivo cercano)</string>
+    <string name="gallery_standalone_label">En Archivos</string>
+    <string name="gallery_library_status_standalone">Guardado en Archivos sin estar adjunto a una nota.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, en Archivos</string>
+    <plurals name="gallery_library_delete_standalone"><item quantity="one">Eliminar archivo</item><item quantity="other">Eliminar %1$d archivos</item></plurals>
+    <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">¿Eliminar este archivo?</item><item quantity="other">¿Eliminar %1$d archivos?</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">Este archivo solo está guardado en Archivos y se eliminará de forma permanente.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 archivo importado a Archivos</item><item quantity="other">%1$d archivos importados a Archivos</item></plurals>
+    <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 archivo eliminado</item><item quantity="other">%1$d archivos eliminados</item></plurals>
 </resources>

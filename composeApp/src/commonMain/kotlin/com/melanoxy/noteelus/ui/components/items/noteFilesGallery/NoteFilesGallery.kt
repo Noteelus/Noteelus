@@ -94,9 +94,19 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.ui.components.space.onLanSecondaryPress
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import noteelus.composeapp.generated.resources.a11y_gallery_file_actions
 import noteelus.composeapp.generated.resources.a11y_gallery_file_menu
-import noteelus.composeapp.generated.resources.a11y_gallery_send_disk_menu
+import noteelus.composeapp.generated.resources.a11y_gallery_file_standalone
+import noteelus.composeapp.generated.resources.gallery_library_delete_standalone
+import noteelus.composeapp.generated.resources.gallery_library_file_actions_button
+import noteelus.composeapp.generated.resources.gallery_library_import_files
+import noteelus.composeapp.generated.resources.gallery_standalone_label
 import noteelus.composeapp.generated.resources.lan_send_disk_file_menu
+import noteelus.composeapp.generated.resources.lan_send_disk_file_no_peers
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -128,7 +138,7 @@ import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
-import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntry
+import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntries
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
@@ -629,9 +639,20 @@ private fun GalleryContent(
 
     val shown by remember(state) { derivedStateOf { state.shown() } }
     val lanPeers by (library?.lanPeers ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+    val headerScope = rememberCoroutineScope()
     // The large view walks pictures, gifs, videos and sounds shown, in the mosaic's order
     val largeFiles = remember(shown, media) { shown.filter { opensLarge(it, media) } }
-    LaunchedEffect(largeFiles, media) { large.update(libraryLargeEntries(largeFiles, media)) }
+    LaunchedEffect(largeFiles, media, lanPeers, library) {
+        large.update(
+            libraryLargeEntries(
+                files = largeFiles,
+                media = media,
+                lanPeers = lanPeers,
+                onEmailFile = library?.onEmailFiles?.let { email -> { file -> email(listOf(file)) } },
+                onSendFileToLanPeer = library?.onSendFilesToLanPeer?.let { send -> { file, peer -> send(listOf(file), peer) } },
+            )
+        )
+    }
     val openFile: (GalleryFile, Boolean) -> Unit = { file, autoPlayAudio ->
         if (opensLarge(file, media)) {
             val at = largeFiles.indexOf(file)
@@ -663,41 +684,103 @@ private fun GalleryContent(
             // them; under them the row of the tags
             GalleryHeader(state, onBack, showsSubtitle = !isTight, side = side, isNarrow = isNarrow, isLibrary = library != null) {
                 if (library != null && !isNarrow && state.files.isNotEmpty()) search(Modifier.padding(end = 10.dp).width(300.dp))
+                val onImport = library?.onImportFiles
                 val onSendDisk = library?.onSendDiskFileToLanPeer
-                if (library != null && lanPeers.isNotEmpty() && onSendDisk != null) {
-                    var diskMenuOpen by remember { mutableStateOf(false) }
-                    val diskInteraction = remember { MutableInteractionSource() }
-                    val diskHovered by diskInteraction.collectIsHoveredAsState()
-                    Box {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(CornerShapeInSize))
-                                .background(if (diskHovered) Notee.colors.menuLit else Color.Transparent)
-                                .hoverable(diskInteraction)
-                                .clickable(interactionSource = diskInteraction, indication = null, role = Role.Button) {
-                                    diskMenuOpen = true
-                                }
-                                .pointerHoverIcon(PointerIcon.Hand),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.Dots,
-                                contentDescription = stringResource(Res.string.a11y_gallery_send_disk_menu),
-                                tint = Notee.colors.icon,
-                                modifier = Modifier.size(18.dp),
-                            )
+                if (library != null && (onImport != null || onSendDisk != null)) {
+                    var actionsMenuOpen by remember { mutableStateOf(false) }
+                    val actionsInteraction = remember { MutableInteractionSource() }
+                    val actionsHovered by actionsInteraction.collectIsHoveredAsState()
+                    val actionsDesc = stringResource(Res.string.a11y_gallery_file_actions)
+                    Box(modifier = Modifier.padding(end = if (isNarrow) 2.dp else 6.dp)) {
+                        if (isNarrow) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(CornerShapeInSize))
+                                    .background(if (actionsHovered) Notee.colors.menuLit else Color.Transparent)
+                                    .hoverable(actionsInteraction)
+                                    .semantics(mergeDescendants = true) { contentDescription = actionsDesc }
+                                    .clickable(interactionSource = actionsInteraction, indication = null, role = Role.Button) {
+                                        actionsMenuOpen = true
+                                    }
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Plus,
+                                    contentDescription = null,
+                                    tint = Notee.colors.icon,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            val buttonShape = RoundedCornerShape(CornerShapeInSize)
+                            Row(
+                                modifier = Modifier
+                                    .height(CONTROL)
+                                    .clip(buttonShape)
+                                    .background(if (actionsHovered) Notee.colors.menuLit else Notee.colors.insetBg)
+                                    .border(1.dp, Notee.colors.dividerSoft, buttonShape)
+                                    .hoverable(actionsInteraction)
+                                    .semantics(mergeDescendants = true) { contentDescription = actionsDesc }
+                                    .clickable(interactionSource = actionsInteraction, indication = null, role = Role.Button) {
+                                        actionsMenuOpen = true
+                                    }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Plus,
+                                    contentDescription = null,
+                                    tint = Notee.colors.icon,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(Res.string.gallery_library_file_actions_button),
+                                    maxLines = 1,
+                                    style = words(13.sp, FontWeight.Medium, Notee.colors.textDefault),
+                                )
+                            }
                         }
-                        if (diskMenuOpen) {
-                            val diskEntry = lanSendToPeerSubMenu(
-                                lanPeers = lanPeers,
-                                labelRes = Res.string.lan_send_disk_file_menu,
-                                onSelectPeer = { peer -> onSendDisk(peer) },
-                            )
+                        if (actionsMenuOpen) {
+                            val importEntry = onImport?.let { importFiles ->
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.gallery_library_import_files),
+                                    icon = ActionbarIconPack.FileDownload,
+                                    onClick = {
+                                        headerScope.launch {
+                                            if (importFiles() > 0) state.reload()
+                                        }
+                                    },
+                                )
+                            }
+                            val sendDiskEntry = onSendDisk?.let { sendDisk ->
+                                if (lanPeers.isNotEmpty()) {
+                                    lanSendToPeerSubMenu(
+                                        lanPeers = lanPeers,
+                                        labelRes = Res.string.lan_send_disk_file_menu,
+                                        onSelectPeer = { peer -> sendDisk(peer) },
+                                    )
+                                } else {
+                                    NoteeMenuEntry.Action(
+                                        label = stringResource(Res.string.lan_send_disk_file_no_peers),
+                                        icon = ActionbarIconPack.LanWifi,
+                                        isEnabled = false,
+                                        onClick = {},
+                                    )
+                                }
+                            }
+                            val menuEntries = buildList<NoteeMenuEntry> {
+                                if (importEntry != null) add(importEntry)
+                                if (importEntry != null && sendDiskEntry != null) add(NoteeMenuEntry.Divider)
+                                if (sendDiskEntry != null) add(sendDiskEntry)
+                            }
                             NoteeMenu(
                                 expanded = true,
-                                onDismissRequest = { diskMenuOpen = false },
-                                entries = listOfNotNull(diskEntry),
+                                onDismissRequest = { actionsMenuOpen = false },
+                                entries = menuEntries,
                             )
                         }
                     }
@@ -1078,10 +1161,10 @@ private fun NoteFilesGalleryState.keyOn(key: Key, file: GalleryFile, onAdd: (Lis
 @Composable
 private fun spokenOf(file: GalleryFile): String {
     val kindWord = stringResource(kindWordOf(file.kind))
-    val base = if (file.noteCount > 0) {
-        pluralStringResource(Res.plurals.a11y_gallery_file, file.noteCount, nameOf(file), kindWord, file.noteCount)
-    } else {
-        stringResource(Res.string.a11y_gallery_file_unused, nameOf(file), kindWord)
+    val base = when {
+        file.noteCount > 0 -> pluralStringResource(Res.plurals.a11y_gallery_file, file.noteCount, nameOf(file), kindWord, file.noteCount)
+        file.isStandalone -> stringResource(Res.string.a11y_gallery_file_standalone, nameOf(file), kindWord)
+        else -> stringResource(Res.string.a11y_gallery_file_unused, nameOf(file), kindWord)
     }
     val extras = buildList {
         if (file.isCorrupted) add(stringResource(Res.string.gallery_badge_corrupted))
@@ -1290,9 +1373,11 @@ private fun MosaicFiles(
                         left -= tilePx
                         val canOpen = canOpenFromGallery(file, media)
                         val openThis: (() -> Unit)? = if (canOpen) { { openFile(file, file.kind == GalleryKind.Sound) } } else null
+                        val canShareTile = file.isLocal && !file.isBroken
                         val onSendFiles = library?.onSendFilesToLanPeer
                         val onEmailFiles = library?.onEmailFiles
-                        val sendPeersForTile = if (library != null && onSendFiles != null) lanPeers else emptyList()
+                        val onDeleteStandalone = library?.onDeleteStandalone
+                        val sendPeersForTile = if (library != null && onSendFiles != null && canShareTile) lanPeers else emptyList()
                         MosaicTile(
                             file = file,
                             state = state,
@@ -1308,23 +1393,26 @@ private fun MosaicFiles(
                             onOpenButton = openThis,
                             showsItsLock = library != null,
                             lanPeers = sendPeersForTile,
-                            onSendLanPeer = if (onSendFiles != null) { peer ->
+                            onSendLanPeer = if (library != null && onSendFiles != null && canShareTile) { peer ->
                                 val targets = if (file.storedName in state.chosen && state.chosen.size > 1) {
-                                    state.files.filter { it.storedName in state.chosen }
+                                    state.files.filter { it.storedName in state.chosen && it.isLocal && !it.isBroken }
                                 } else {
                                     listOf(file)
                                 }
-                                onSendFiles(targets, peer)
+                                if (targets.isNotEmpty()) onSendFiles(targets, peer)
                             } else null,
-                            onEmailFiles = if (onEmailFiles != null) {
+                            onEmailFiles = if (library != null && onEmailFiles != null && canShareTile) {
                                 {
                                     val targets = if (file.storedName in state.chosen && state.chosen.size > 1) {
-                                        state.files.filter { it.storedName in state.chosen }
+                                        state.files.filter { it.storedName in state.chosen && it.isLocal && !it.isBroken }
                                     } else {
                                         listOf(file)
                                     }
-                                    onEmailFiles(targets)
+                                    if (targets.isNotEmpty()) onEmailFiles(targets)
                                 }
+                            } else null,
+                            onDeleteStandalone = if (library != null && file.canDeleteStandalone && onDeleteStandalone != null) {
+                                { library.cleanupPrompt = LibraryCleanupPrompt.DeleteStandalone(listOf(file)) }
                             } else null,
                         )
                     }
@@ -1376,12 +1464,13 @@ private fun MosaicTile(
     lanPeers: List<LanPeer> = emptyList(),
     onSendLanPeer: ((LanPeer) -> Unit)? = null,
     onEmailFiles: (() -> Unit)? = null,
+    onDeleteStandalone: (() -> Unit)? = null,
 ) {
     val hoverInteraction = remember { MutableInteractionSource() }
     val tileInteraction = remember { MutableInteractionSource() }
     val isHovered by hoverInteraction.collectIsHoveredAsState()
     var menuOpen by remember(file.storedName) { mutableStateOf(false) }
-    val hasContextMenu = onOpenButton != null || onEmailFiles != null || (lanPeers.isNotEmpty() && onSendLanPeer != null)
+    val hasContextMenu = onOpenButton != null || onEmailFiles != null || onSendLanPeer != null || onDeleteStandalone != null
     val spoken = spokenOf(file)
     val shape = RoundedCornerShape(CornerShapeMinSize)
     val inset by animateDpAsState(if (isChosen) 6.dp else 0.dp, tween(durationMillis = 140))
@@ -1588,17 +1677,31 @@ private fun MosaicTile(
                     onClick = open,
                 )
             }
-            val shareEntry = attachmentShareMenuEntry(
+            val shareEntries = attachmentShareMenuEntries(
                 lanPeers = lanPeers,
                 onEmail = onEmailFiles,
                 onSendLanPeer = onSendLanPeer,
             )
+            val deleteEntry = onDeleteStandalone?.let { delete ->
+                NoteeMenuEntry.Action(
+                    label = pluralStringResource(Res.plurals.gallery_library_delete_standalone, 1, 1),
+                    icon = ActionbarIconPack.Trash,
+                    isDestructive = true,
+                    onClick = delete,
+                )
+            }
             val entries = buildList<NoteeMenuEntry> {
                 if (openEntry != null) {
                     add(openEntry)
-                    if (shareEntry != null) add(NoteeMenuEntry.Divider)
                 }
-                if (shareEntry != null) add(shareEntry)
+                if (shareEntries.isNotEmpty()) {
+                    if (isNotEmpty()) add(NoteeMenuEntry.Divider)
+                    addAll(shareEntries)
+                }
+                if (deleteEntry != null) {
+                    if (isNotEmpty()) add(NoteeMenuEntry.Divider)
+                    add(deleteEntry)
+                }
             }
             NoteeMenu(
                 expanded = true,
@@ -2082,6 +2185,7 @@ internal fun factsOf(file: GalleryFile, withNotes: Boolean = true): String = bui
                 }
             }
             file.trashNoteCount > 0 -> add(pluralStringResource(Res.plurals.gallery_trash_notes, file.trashNoteCount, file.trashNoteCount))
+            file.isStandalone -> add(stringResource(Res.string.gallery_standalone_label))
             else -> add(stringResource(Res.string.gallery_notes_zero))
         }
     }

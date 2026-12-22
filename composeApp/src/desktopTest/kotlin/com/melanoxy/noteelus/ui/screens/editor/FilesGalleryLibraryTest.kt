@@ -6,7 +6,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
 import com.melanoxy.noteelus.App
+import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.GalleryFile
@@ -16,23 +19,35 @@ import com.melanoxy.noteelus.notee.format.StoredAttachment
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.insertAttachments
 import com.melanoxy.noteelus.ui.components.actionStateItems
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLibrary
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryTag
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesLibraryDialog
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.toggled
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_gallery_back
 import noteelus.composeapp.generated.resources.a11y_gallery_close
+import noteelus.composeapp.generated.resources.a11y_gallery_file_actions
 import noteelus.composeapp.generated.resources.a11y_gallery_file_menu
 import noteelus.composeapp.generated.resources.action_item_files
 import noteelus.composeapp.generated.resources.composition_large_close
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
 import noteelus.composeapp.generated.resources.gallery_filter_all
+import noteelus.composeapp.generated.resources.gallery_library_import_files
+import noteelus.composeapp.generated.resources.gallery_library_status_standalone
 import noteelus.composeapp.generated.resources.gallery_library_title
+import noteelus.composeapp.generated.resources.lan_send_disk_file_menu
+import noteelus.composeapp.generated.resources.lan_send_disk_file_no_peers
+import noteelus.composeapp.generated.resources.lan_send_menu
+import noteelus.composeapp.generated.resources.lan_send_no_peers
 import noteelus.composeapp.generated.resources.toolbar_media
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
@@ -98,7 +113,9 @@ class FilesGalleryLibraryTest {
 
     // The files of the mosaic, each by what a screen reader says of it (the tags are checkboxes too)
     private fun isATile(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.ToggleableState) != null &&
-        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { "utilisé dans" in it || "non utilisé" in it } == true
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any {
+            "utilisé dans" in it || "non utilisé" in it || "dans Fichiers" in it
+        } == true
 
     private fun TestScene.tiles(): List<String> {
         val found = mutableListOf<String>()
@@ -576,6 +593,180 @@ class FilesGalleryLibraryTest {
             screen.clickTile("plage.png")
             screen.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Ajouter 1 fichier" } == true }
             app.waitForEditorText(pickerText("Texte", StoredAttachment(plage, "plage.png", label = "plage")))
+        }
+    }
+
+    @Test
+    fun standaloneImportPersistsAcrossCleanupCanBeAttachedAndDeleted() = runBlocking {
+        val tempFile = File.createTempFile("noteelus-standalone-", ".pdf").apply {
+            writeText("standalone pdf bytes")
+            deleteOnExit()
+        }
+        try {
+            // Seed one normal note so cleanUpAtLaunch() actually runs (it skips when DB has zero notes)
+            val (_, notes) = app.folder("Projets", "Brouillon" to "Bonjour")
+            app.filePicker.answer = { listOf(PlatformFile(tempFile)) }
+
+            scene().use { screen ->
+                app.noteRepository.noteEditorSession.openNote(notes.single().id)
+                app.waitForEditorText("Bonjour")
+                screen.openTheLibrary()
+                assertTrue(screen.tiles().isEmpty())
+
+                // Import standalone via header menu
+                val actionsDesc = getString(Res.string.a11y_gallery_file_actions)
+                val importLabel = getString(Res.string.gallery_library_import_files)
+                assertNotNull(screen.boundsOf(described(actionsDesc)))
+                screen.clickOn(described(actionsDesc))
+                app.waitUntil("import action shown") { screen.boundsOf(hasText(importLabel)) != null }
+                screen.clickOn(hasText(importLabel))
+                app.waitUntil("standalone file appears") { screen.tiles().size == 1 }
+                screen.showTheAnimationsToTheEnd()
+
+                val tileDesc = screen.tiles().single()
+                assertTrue("dans Fichiers" in tileDesc, tileDesc)
+                assertNull(screen.boundsOf(tag("Non utilisés")), "standalone file must not be flagged as unused")
+                assertTrue(screen.texts.none { "non utilisé" in it.first }, screen.texts.map { it.first }.toString())
+
+                // Note still untouched
+                assertEquals("Bonjour", app.editorText)
+
+                // Survives launch cleanup
+                val libraryBefore = app.noteFiles.gallery.library(null, null, "")
+                val importedName = libraryBefore.files.single().storedName
+                assertTrue(libraryBefore.files.single().isStandalone)
+                val deletedAtLaunch = app.noteFiles.cleanUpAtLaunch()
+                assertFalse(importedName in deletedAtLaunch, "standalone file must survive cleanUpAtLaunch")
+                assertTrue(app.fileStorageManager.fileExists("${app.fileStorageManager.getStoragePath()}/$importedName"))
+
+                // Also available in the "use existing files" picker for plain notes
+                val pickerSide = app.noteFiles.gallery.filesFor(notes.single().id, null, "Bonjour")
+                assertTrue(pickerSide?.files?.any { it.storedName == importedName } == true)
+
+                // Selecting shows quiet standalone hint & delete button; confirming removes it
+                screen.clickTile(tempFile.name)
+                val statusHint = getString(Res.string.gallery_library_status_standalone)
+                app.waitUntil("standalone status & delete button shown") {
+                    screen.texts.any { it.first == statusHint } &&
+                        screen.boundsOf(hasText("Supprimer le fichier")) != null
+                }
+                screen.clickOn(hasText("Supprimer le fichier"))
+                app.waitUntil("delete confirmation shown") {
+                    screen.texts.any { it.first == "Supprimer ce fichier ?" }
+                }
+                screen.clickOn(hasText("Supprimer"))
+                app.waitUntil("standalone file removed") { screen.tiles().isEmpty() }
+                assertFalse(app.fileStorageManager.fileExists("${app.fileStorageManager.getStoragePath()}/$importedName"))
+            }
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    @Test
+    fun headerAndTileMenusSupportLanSendOfflineAndOnlineWithoutStoringDiskFile() = runBlocking {
+        val sampleFile = GalleryFile(
+            storedName = "11111111-1111-1111-1111-111111111111.pdf",
+            path = "/fake/11111111-1111-1111-1111-111111111111.pdf",
+            kind = GalleryKind.Other,
+            name = "spec.pdf",
+            description = null,
+            legends = listOf("Spec technique"),
+            size = 2048L,
+            noteCount = 1,
+            addedAtMillis = 1_000L,
+            isSealed = false,
+            isLocal = true,
+        )
+        val lanPeers = MutableStateFlow<List<LanPeer>>(emptyList())
+        val peer = LanPeer(deviceId = "peer-1", deviceName = "Pixel 9", host = "192.168.1.20", port = 45678)
+        var diskSentTo: LanPeer? = null
+        var tileSent: Pair<List<GalleryFile>, LanPeer>? = null
+        var storageCountBefore = 0
+
+        val state = NoteFilesGalleryState(
+            load = { GallerySide.Library(listOf(sampleFile)) },
+            legend = MutableStateFlow(""),
+        )
+        val library = GalleryLibrary(
+            onGoToNote = {},
+            lanPeers = lanPeers,
+            onImportFiles = { 0 },
+            onSendDiskFileToLanPeer = { diskSentTo = it },
+            onSendFilesToLanPeer = { files, target -> tileSent = files to target },
+            onEmailFiles = {},
+        )
+        val actionsDesc = getString(Res.string.a11y_gallery_file_actions)
+        val importLabel = getString(Res.string.gallery_library_import_files)
+        val diskNoPeersLabel = getString(Res.string.lan_send_disk_file_no_peers)
+        val diskSendLabel = getString(Res.string.lan_send_disk_file_menu)
+        val tileNoPeersLabel = getString(Res.string.lan_send_no_peers)
+        val tileSendLabel = getString(Res.string.lan_send_menu)
+        val menuLabel = getString(Res.string.a11y_gallery_file_menu)
+
+        TestScene(width = 900, height = 640, density = 1f) {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(900.dp, 640.dp)) {
+                NoteeTheme {
+                    NoteFilesLibraryDialog(
+                        state = state,
+                        library = library,
+                        vaultState = null,
+                        onShown = {},
+                        onClose = {},
+                        onAdd = {},
+                        onNewFiles = {},
+                    )
+                }
+            }
+        }.use { screen ->
+            storageCountBefore = app.fileStorageManager.files.size
+            screen.showTheAnimationsToTheEnd()
+            app.waitUntil("sample tile loaded") { screen.tiles().size == 1 }
+
+            // Offline: header menu shows import + disabled LAN disk send hint
+            screen.clickOn(described(actionsDesc))
+            app.waitUntil("offline header menu shown") {
+                screen.boundsOf(hasText(importLabel)) != null &&
+                    screen.boundsOf(hasText(diskNoPeersLabel)) != null
+            }
+            screen.pressKey(Key.Escape)
+            app.waitUntil("header menu dismissed") { screen.boundsOf(hasText(diskNoPeersLabel)) == null }
+
+            // Offline: tile 3-dots menu shows disabled LAN send hint
+            val tileBounds = checkNotNull(screen.boundsOf(tileNamed("Spec technique")))
+            screen.hoverAt(tileBounds.center.x, tileBounds.center.y)
+            app.waitUntil("tile menu button visible") { screen.boundsOf(described(menuLabel)) != null }
+            screen.clickOn(described(menuLabel))
+            app.waitUntil("offline tile menu shows LAN hint") {
+                screen.boundsOf(hasText(tileNoPeersLabel)) != null
+            }
+            screen.pressKey(Key.Escape)
+            app.waitUntil("tile menu dismissed") { screen.boundsOf(hasText(tileNoPeersLabel)) == null }
+
+            // Online: header menu sends disk file directly to peer without storing in Noteelus
+            lanPeers.value = listOf(peer)
+            screen.renderFrame()
+            screen.clickOn(described(actionsDesc))
+            app.waitUntil("online header menu shows LAN disk submenu") {
+                screen.boundsOf(hasText(diskSendLabel)) != null
+            }
+            screen.clickOn(hasText(diskSendLabel))
+            app.waitUntil("peer shown in header submenu") { screen.boundsOf(hasText("Pixel 9")) != null }
+            screen.clickOn(hasText("Pixel 9"))
+            app.waitUntil("disk send callback fired") { diskSentTo == peer }
+            assertEquals(storageCountBefore, app.fileStorageManager.files.size, "disk send must not store file in Noteelus")
+
+            // Online: tile 3-dots menu sends the existing file to peer
+            screen.hoverAt(tileBounds.center.x, tileBounds.center.y)
+            app.waitUntil("tile menu button visible again") { screen.boundsOf(described(menuLabel)) != null }
+            screen.clickOn(described(menuLabel))
+            app.waitUntil("online tile menu shows LAN submenu") {
+                screen.boundsOf(hasText(tileSendLabel)) != null
+            }
+            screen.clickOn(hasText(tileSendLabel))
+            app.waitUntil("peer shown in tile submenu") { screen.boundsOf(hasText("Pixel 9")) != null }
+            screen.clickOn(hasText("Pixel 9"))
+            app.waitUntil("tile send callback fired") { tileSent == (listOf(sampleFile) to peer) }
         }
     }
 }

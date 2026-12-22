@@ -81,6 +81,7 @@ import com.melanoxy.noteelus.data.services.PdfDocumentInfo
 import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.vault.VaultState
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
@@ -118,6 +119,8 @@ import noteelus.composeapp.generated.resources.gallery_confirm_dedup_message
 import noteelus.composeapp.generated.resources.gallery_confirm_dedup_title
 import noteelus.composeapp.generated.resources.gallery_confirm_delete_action
 import noteelus.composeapp.generated.resources.gallery_confirm_delete_message
+import noteelus.composeapp.generated.resources.gallery_confirm_delete_standalone_message
+import noteelus.composeapp.generated.resources.gallery_confirm_delete_standalone_title
 import noteelus.composeapp.generated.resources.gallery_confirm_delete_title
 import noteelus.composeapp.generated.resources.gallery_filter_others
 import noteelus.composeapp.generated.resources.gallery_filter_pictures
@@ -128,12 +131,14 @@ import noteelus.composeapp.generated.resources.gallery_library_chosen
 import noteelus.composeapp.generated.resources.gallery_library_clean_duplicates
 import noteelus.composeapp.generated.resources.gallery_library_clear
 import noteelus.composeapp.generated.resources.gallery_library_delete_remnants
+import noteelus.composeapp.generated.resources.gallery_library_delete_standalone
 import noteelus.composeapp.generated.resources.gallery_library_hint_pointer
 import noteelus.composeapp.generated.resources.gallery_library_hint_touch
 import noteelus.composeapp.generated.resources.gallery_library_status_corrupted
 import noteelus.composeapp.generated.resources.gallery_library_status_missing
 import noteelus.composeapp.generated.resources.gallery_library_status_online_only
 import noteelus.composeapp.generated.resources.gallery_library_status_orphan
+import noteelus.composeapp.generated.resources.gallery_library_status_standalone
 import noteelus.composeapp.generated.resources.gallery_library_status_trash_only
 import noteelus.composeapp.generated.resources.gallery_library_used_in_count
 import noteelus.composeapp.generated.resources.gallery_similar_files_action
@@ -155,6 +160,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal sealed interface LibraryCleanupPrompt {
     data class DeleteRemnants(val files: List<GalleryFile>) : LibraryCleanupPrompt
+    data class DeleteStandalone(val files: List<GalleryFile>) : LibraryCleanupPrompt
     data class CleanDuplicates(val files: List<GalleryFile>) : LibraryCleanupPrompt
 }
 
@@ -172,6 +178,10 @@ class GalleryLibrary(
     // Targeted cleanup of 0-note remnants (local + Drive) and Drive duplicates (returns cleaned count)
     val onDeleteRemnants: (suspend (List<GalleryFile>) -> Int)? = null,
     val onCleanDriveDuplicates: (suspend (List<GalleryFile>) -> Int)? = null,
+    // Import files from disk directly into Files without attaching them to any note
+    val onImportFiles: (suspend () -> Int)? = null,
+    val onImportDroppedFiles: (suspend (List<PlatformFile>) -> Int)? = null,
+    val onDeleteStandalone: (suspend (List<GalleryFile>) -> Int)? = null,
 ) {
     // The note open in the editor, when one is and it takes files: without it no « Ajouter à la note
     // ouverte » is drawn. Known once the files are read (its side of the border is read with them)
@@ -244,7 +254,22 @@ fun NoteFilesLibraryDialog(
             }
         }
     }
-    NoteFilesGalleryDialog(state = state, onBack = onClose, onClose = onClose, onAdd = onAdd, onNewFiles = onNewFiles, library = library, media = media)
+    val scope = rememberCoroutineScope()
+    val onImportDropped = library.onImportDroppedFiles
+    NoteFilesGalleryDialog(
+        state = state,
+        onBack = onClose,
+        onClose = onClose,
+        onAdd = onAdd,
+        onNewFiles = onNewFiles,
+        onFilesDropped = if (onImportDropped != null) { files ->
+            scope.launch {
+                if (onImportDropped(files) > 0) state.reload()
+            }
+        } else null,
+        library = library,
+        media = media,
+    )
 }
 
 // ---- THE TAGS THE APP GIVES ----
@@ -443,6 +468,7 @@ internal fun LibraryBottom(
     val notes = remember(chosen) { chosen.flatMap { it.notes }.distinctBy { it.id } }
     val goes = remember(chosen, library) { chosen.filter(library::takes) }
     val remnantTargets = remember(chosen) { chosen.filter { it.canDeleteRemnant } }
+    val standaloneTargets = remember(chosen) { chosen.filter { it.canDeleteStandalone } }
     val duplicateTargets = remember(chosen) { chosen.filter { it.canCleanDriveDuplicates } }
     val singleFile = chosen.singleOrNull()
     val singleOpenable = singleFile?.takeIf { onOpenFile != null && canOpenFromGallery(it, media) }
@@ -491,19 +517,29 @@ internal fun LibraryBottom(
                     if (scroll.canScrollForward) Box(Modifier.align(Alignment.CenterEnd).width(24.dp).height(28.dp).background(Brush.horizontalGradient(listOf(card.copy(alpha = 0f), card))))
                 }
             } else if (singleFile != null) {
-                val statusText = when {
-                    singleFile.trashNoteCount > 0 -> pluralStringResource(Res.plurals.gallery_library_status_trash_only, singleFile.trashNoteCount, singleFile.trashNoteCount)
-                    singleFile.isOrphan -> stringResource(Res.string.gallery_library_status_orphan)
-                    else -> null
-                }
-                if (statusText != null) {
+                if (singleFile.isStandalone) {
                     Text(
                         modifier = Modifier.padding(top = 6.dp),
-                        text = statusText,
+                        text = stringResource(Res.string.gallery_library_status_standalone),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        style = words(12.5.sp, FontWeight.Medium, AmberGoldColor),
+                        style = quiet(12.5.sp),
                     )
+                } else {
+                    val statusText = when {
+                        singleFile.trashNoteCount > 0 -> pluralStringResource(Res.plurals.gallery_library_status_trash_only, singleFile.trashNoteCount, singleFile.trashNoteCount)
+                        singleFile.isOrphan -> stringResource(Res.string.gallery_library_status_orphan)
+                        else -> null
+                    }
+                    if (statusText != null) {
+                        Text(
+                            modifier = Modifier.padding(top = 6.dp),
+                            text = statusText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = words(12.5.sp, FontWeight.Medium, AmberGoldColor),
+                        )
+                    }
                 }
             }
             if (singleFile != null && (singleFile.isCorrupted || singleFile.isMissing || singleFile.isOnlineOnly)) {
@@ -641,7 +677,30 @@ internal fun LibraryBottom(
         }
     } else null
 
-    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, findSimilar, openSingle, add)
+    val deleteStandaloneBtn: (@Composable (Modifier) -> Unit)? =
+        if (standaloneTargets.isNotEmpty() && library.onDeleteStandalone != null) {
+            { modifier ->
+                OutlinedButton(
+                    onClick = { library.cleanupPrompt = LibraryCleanupPrompt.DeleteStandalone(standaloneTargets) },
+                    enabled = !library.isCleaning,
+                    modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
+                    shape = RoundedCornerShape(CornerShapeInSize),
+                    border = BorderStroke(1.dp, Notee.colors.error.copy(alpha = 0.65f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Notee.colors.error.copy(alpha = 0.08f).compositeOver(Notee.colors.dialogBg),
+                        contentColor = Notee.colors.error,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                ) {
+                    Text(
+                        text = pluralStringResource(Res.plurals.gallery_library_delete_standalone, standaloneTargets.size, standaloneTargets.size),
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else null
+
+    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, deleteStandaloneBtn, findSimilar, openSingle, add)
     if (isNarrow) Column(around) {
         what(Modifier.fillMaxWidth())
         if (actions.isNotEmpty()) Row(
@@ -669,21 +728,24 @@ internal fun LibraryCleanupConfirmOverlay(
 ) {
     val prompt = library.cleanupPrompt ?: return
     val scope = rememberCoroutineScope()
-    val isDelete = prompt is LibraryCleanupPrompt.DeleteRemnants
+    val isDelete = prompt is LibraryCleanupPrompt.DeleteRemnants || prompt is LibraryCleanupPrompt.DeleteStandalone
     val count = when (prompt) {
         is LibraryCleanupPrompt.DeleteRemnants -> prompt.files.size
+        is LibraryCleanupPrompt.DeleteStandalone -> prompt.files.size
         is LibraryCleanupPrompt.CleanDuplicates -> prompt.files.size
     }
     val title = when (prompt) {
         is LibraryCleanupPrompt.DeleteRemnants -> pluralStringResource(Res.plurals.gallery_confirm_delete_title, count, count)
+        is LibraryCleanupPrompt.DeleteStandalone -> pluralStringResource(Res.plurals.gallery_confirm_delete_standalone_title, count, count)
         is LibraryCleanupPrompt.CleanDuplicates -> pluralStringResource(Res.plurals.gallery_confirm_dedup_title, count, count)
     }
     val message = when (prompt) {
         is LibraryCleanupPrompt.DeleteRemnants -> stringResource(Res.string.gallery_confirm_delete_message)
+        is LibraryCleanupPrompt.DeleteStandalone -> stringResource(Res.string.gallery_confirm_delete_standalone_message)
         is LibraryCleanupPrompt.CleanDuplicates -> stringResource(Res.string.gallery_confirm_dedup_message)
     }
     val confirmLabel = when (prompt) {
-        is LibraryCleanupPrompt.DeleteRemnants -> stringResource(Res.string.gallery_confirm_delete_action)
+        is LibraryCleanupPrompt.DeleteRemnants, is LibraryCleanupPrompt.DeleteStandalone -> stringResource(Res.string.gallery_confirm_delete_action)
         is LibraryCleanupPrompt.CleanDuplicates -> stringResource(Res.string.gallery_confirm_dedup_action)
     }
     Box(
@@ -738,6 +800,7 @@ internal fun LibraryCleanupConfirmOverlay(
                                 try {
                                     when (prompt) {
                                         is LibraryCleanupPrompt.DeleteRemnants -> library.onDeleteRemnants?.invoke(prompt.files)
+                                        is LibraryCleanupPrompt.DeleteStandalone -> library.onDeleteStandalone?.invoke(prompt.files)
                                         is LibraryCleanupPrompt.CleanDuplicates -> library.onCleanDriveDuplicates?.invoke(prompt.files)
                                     }
                                     state.reload()
@@ -847,8 +910,14 @@ internal fun canOpenFromGallery(file: GalleryFile, media: GalleryMediaActions? =
 internal fun libraryLargeEntries(
     files: List<GalleryFile>,
     media: GalleryMediaActions? = null,
+    lanPeers: List<LanPeer> = emptyList(),
+    onEmailFile: ((GalleryFile) -> Unit)? = null,
+    onSendFileToLanPeer: ((GalleryFile, LanPeer) -> Unit)? = null,
 ): List<NoteeLargeEntry> = files.mapIndexed { index, galleryFile ->
     val attached = galleryAttachedFileOf(galleryFile)
+    val canShare = galleryFile.isLocal && !galleryFile.isBroken
+    val emailAction: ((NoteeAttachedFile) -> Unit)? = if (canShare && onEmailFile != null) { _ -> onEmailFile(galleryFile) } else null
+    val lanSendAction: ((NoteeAttachedFile, LanPeer) -> Unit)? = if (canShare && onSendFileToLanPeer != null) { _, peer -> onSendFileToLanPeer(galleryFile, peer) } else null
     val kind = when {
         galleryFile.kind == GalleryKind.Gif -> NoteeLargeKind.Gif
         galleryFile.kind == GalleryKind.Video -> NoteeLargeKind.Video
@@ -871,6 +940,9 @@ internal fun libraryLargeEntries(
             posterOf = { f, w -> media?.posterOf?.invoke(f, w) },
             onPauseIfPlaying = { f -> media?.onPauseIfPlaying?.invoke(f) },
             onFullWindow = { f -> media?.onFullWindow?.invoke(f) },
+            onEmailAttachment = emailAction,
+            lanPeers = lanPeers,
+            onSendToLanPeer = lanSendAction,
         )
         galleryFile.kind == GalleryKind.Sound -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Audio,
@@ -886,6 +958,9 @@ internal fun libraryLargeEntries(
             onToggleLoop = { media?.onToggleLoop?.invoke() },
             waveformOf = { f -> media?.waveformOf?.invoke(f) },
             onPauseIfPlaying = { f -> media?.onPauseIfPlaying?.invoke(f) },
+            onEmailAttachment = emailAction,
+            lanPeers = lanPeers,
+            onSendToLanPeer = lanSendAction,
         )
         galleryFile.extension.equals("pdf", ignoreCase = true) -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Pdf,
@@ -894,10 +969,16 @@ internal fun libraryLargeEntries(
             pdfInfoOf = { f -> media?.pdfInfoOf?.invoke(f) },
             pdfPageOf = { f, page, width -> media?.pdfPageOf?.invoke(f, page, width) },
             viewsPdfItself = media?.viewsPdfItself == true,
+            onEmailAttachment = emailAction,
+            lanPeers = lanPeers,
+            onSendToLanPeer = lanSendAction,
         )
         else -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Gallery,
             files = listOf(attached),
+            onEmailAttachment = emailAction,
+            lanPeers = lanPeers,
+            onSendToLanPeer = lanSendAction,
         )
     }
     NoteeLargeEntry(LIBRARY_LARGE_KEY, index, attached, kind, uiState)

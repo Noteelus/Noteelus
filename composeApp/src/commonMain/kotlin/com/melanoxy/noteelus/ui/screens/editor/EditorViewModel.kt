@@ -79,7 +79,12 @@ import com.melanoxy.noteelus.data.services.EmailComposeResult
 import com.melanoxy.noteelus.data.services.EmailComposer
 import com.melanoxy.noteelus.data.services.EmailDraft
 import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.GalleryFile
+import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
+import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
+import com.melanoxy.noteelus.ui.components.fileKit.core.pickFile
 import com.melanoxy.noteelus.data.services.mimeTypeForFileName
 import com.melanoxy.noteelus.data.services.sanitizeEmailFileName
 import noteelus.composeapp.generated.resources.export_not_encrypted
@@ -91,7 +96,9 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import noteelus.composeapp.generated.resources.snackbar_gallery_cleanup_nothing
 import noteelus.composeapp.generated.resources.snackbar_gallery_duplicates_cleaned
+import noteelus.composeapp.generated.resources.snackbar_gallery_files_imported
 import noteelus.composeapp.generated.resources.snackbar_gallery_remnants_deleted
+import noteelus.composeapp.generated.resources.snackbar_gallery_standalone_deleted
 import noteelus.composeapp.generated.resources.snackbar_media_export_failed
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
@@ -2262,6 +2269,45 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // plain ones and those of the encrypted containers open now; nothing is read before it shows.
     // With a note open that this app writes, the files chosen on its side of the border go into it
     // as the picker's do, at the cursor; with none, the library only shows and leads to the notes
+    private suspend fun importStandaloneFilesToLibrary(files: List<PlatformFile>): Int {
+        if (isLocked() || files.isEmpty()) return 0
+        val filesService = noteFiles() ?: return 0
+        var imported = 0
+        var failedAny = false
+        withContext(IoDispatcher) {
+            for (file in files) {
+                if (isLocked()) break
+                try {
+                    val size = if (file.supportsStreams()) runCatching { file.getSize() }.getOrNull() else null
+                    if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
+                        filesService.importStandaloneStream(file.name, file.extension, size, file::getStream)
+                    } else {
+                        filesService.importStandaloneFile(file.name, file.extension, file.readBytes())
+                    }
+                    imported++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    AppDiagnostics.recordError(
+                        tag = "attach",
+                        event = "standalone_import_failed",
+                        details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} size=${runCatching { file.getSize() }.getOrNull()}",
+                        throwable = e,
+                    )
+                    failedAny = true
+                }
+            }
+        }
+        if (failedAny) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
+        }
+        if (imported > 0) {
+            val msg = getPluralString(Res.plurals.snackbar_gallery_files_imported, imported, imported)
+            noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+        }
+        return imported
+    }
+
     fun openFilesLibrary() {
         if (isFilesLibraryShown || isLocked()) return
         val gallery = noteFiles()?.gallery ?: return
@@ -2364,13 +2410,59 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 { peer ->
                     if (lanDiskSendJob?.isActive != true) {
                         lanDiskSendJob = viewModelScope.launch {
-                            val outgoing = pickDiskFilesForLanSend()
+                            val outgoing = pickDiskFilesForLanSend(getKoin().getOrNull<FilePicker>())
                             if (outgoing.isNotEmpty()) {
                                 service.sendFiles(peer, outgoing)
                             }
                         }
                     }
                 }
+            },
+            onImportFiles = {
+                val picker = getKoin().getOrNull<FilePicker>()
+                val picked = if (picker != null) {
+                    picker.pickFiles(emptyList())
+                } else {
+                    FileKit.pickFile(type = PickerType.File(emptyList()), mode = PickerMode.Multiple()) ?: emptyList()
+                }
+                importStandaloneFilesToLibrary(picked)
+            },
+            onImportDroppedFiles = if (platformIsDesktop()) { dropped ->
+                importStandaloneFilesToLibrary(dropped)
+            } else null,
+            onDeleteStandalone = { targets ->
+                val openTextNow = editorStateFlow.value.textFieldValue.text
+                val driveConnected = driveSync != null && driveSync.state.value !is DriveSyncState.Off
+                var deletedCount = 0
+                withContext(IoDispatcher) {
+                    for (file in targets) {
+                        if (!file.canDeleteStandalone) continue
+                        val remoteIds = (file.driveFileIds + file.residualPlainDriveFileIds).distinct()
+                        val markGoneOffline = !driveConnected && (remoteIds.isNotEmpty() || file.isLocal)
+                        val deleted = filesService?.deleteStandaloneLibraryFile(
+                            storedName = file.storedName,
+                            openNoteText = openTextNow,
+                            markGoneForDrive = markGoneOffline,
+                        ) == true
+                        if (!deleted) continue
+                        val trashedRemote = if (driveConnected && remoteIds.isNotEmpty()) {
+                            driveSync.trashRemoteFiles(file.driveAccountKey, remoteIds)
+                        } else {
+                            0
+                        }
+                        if (driveConnected && remoteIds.isNotEmpty() && trashedRemote == 0) {
+                            runCatching { fileStorageManager.markFilesGone(listOf(file.storedName)) }
+                        }
+                        deletedCount++
+                    }
+                }
+                if (deletedCount > 0) {
+                    val msg = getPluralString(Res.plurals.snackbar_gallery_standalone_deleted, deletedCount, deletedCount)
+                    noteeManager.triggerNoteeSnackBar(NativeText.StringText(msg))
+                } else {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_gallery_cleanup_nothing))
+                }
+                deletedCount
             },
             onDeleteRemnants = { targets ->
                 val openTextNow = editorStateFlow.value.textFieldValue.text

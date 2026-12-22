@@ -100,6 +100,8 @@ data class GalleryFile(
     val isMissing: Boolean = false,
     // Drive account key owning the remote copies (empty string for primary Drive account)
     val driveAccountKey: String = "",
+    // True when imported directly into Files without requiring attachment to a note
+    val isStandalone: Boolean = false,
 ) {
     val extension: String get() = storedName.substringAfterLast('.', "")
 
@@ -130,13 +132,14 @@ data class GalleryFile(
         }
 
     val isOnlineOnly: Boolean get() = !isLocal && driveCopyCount > 0
-    val isUnused: Boolean get() = noteCount == 0
-    val isOrphan: Boolean get() = noteCount == 0 && trashNoteCount == 0 && !inConflict
+    val isUnused: Boolean get() = noteCount == 0 && !isStandalone
+    val isOrphan: Boolean get() = noteCount == 0 && trashNoteCount == 0 && !inConflict && !isStandalone
     val isBroken: Boolean get() = isCorrupted || isMissing
     val totalDriveCopies: Int get() = driveCopyCount + residualPlainDriveCopyCount
     val hasDriveDuplicates: Boolean get() = driveCopyCount > 1 || residualPlainDriveCopyCount > 0
     val hasAlertBadge: Boolean get() = isBroken || isUnused || hasDriveDuplicates
     val canDeleteRemnant: Boolean get() = isOrphan && (isLocal || driveFileIds.isNotEmpty() || residualPlainDriveFileIds.isNotEmpty())
+    val canDeleteStandalone: Boolean get() = isStandalone && noteCount == 0 && trashNoteCount == 0 && !inConflict && (isLocal || driveFileIds.isNotEmpty() || residualPlainDriveFileIds.isNotEmpty())
     val canCleanDriveDuplicates: Boolean get() = hasDriveDuplicates
     val canInsertIntoNote: Boolean get() = isLocal && !isCorrupted && !isMissing && !extension.equals("noteeboard", ignoreCase = true)
 }
@@ -343,13 +346,18 @@ class NoteFilesGallery internal constructor(
             }
         }
 
+        val standaloneLower = storage.standaloneLibraryFiles().mapTo(mutableSetOf()) { it.lowercase() }
         if (!includeDiagnostics) {
-            if (liveUses.isEmpty()) return emptyList()
+            val standaloneOnly = standaloneLower.mapNotNull { lower ->
+                byLowerName[lower]?.takeIf { it !in liveUses }
+            }
+            if (liveUses.isEmpty() && standaloneOnly.isEmpty()) return emptyList()
             val rows = documentFiles?.getAllDocumentFilesFlow()?.first().orEmpty()
                 .associateBy { it.filePath.substringAfterLast('/').substringAfterLast('\\').lowercase() }
-            val times = if (liveUses.keys.any { it.lowercase() !in rows }) storage.storedFileTimes() else emptyMap()
+            val allPickerNames = liveUses.keys + standaloneOnly
+            val times = if (allPickerNames.any { it.lowercase() !in rows }) storage.storedFileTimes() else emptyMap()
             val folder = storage.getStoragePath()
-            return liveUses.map { (stored, use) ->
+            val usedItems = liveUses.map { (stored, use) ->
                 val row = rows[stored.lowercase()]
                 GalleryFile(
                     storedName = stored,
@@ -364,8 +372,28 @@ class NoteFilesGallery internal constructor(
                     isSealed = false,
                     notes = use.notes.mapNotNull { named.getOrNull(it) },
                     referenceCount = use.occurrences,
+                    isStandalone = stored.lowercase() in standaloneLower,
                 )
-            }.sortedWith(NEWEST_FIRST)
+            }
+            val standaloneItems = standaloneOnly.map { stored ->
+                val row = rows[stored.lowercase()]
+                GalleryFile(
+                    storedName = stored,
+                    path = "$folder/$stored",
+                    kind = galleryKindOf(stored),
+                    name = row?.fileName?.takeIf { it.isNotBlank() },
+                    description = row?.fileDescription?.takeIf { it.isNotBlank() },
+                    legends = emptyList(),
+                    size = sizes[stored],
+                    noteCount = 0,
+                    addedAtMillis = row?.uploadedInstant?.toEpochMilliseconds() ?: times[stored] ?: 0L,
+                    isSealed = false,
+                    notes = emptyList(),
+                    referenceCount = 0,
+                    isStandalone = true,
+                )
+            }
+            return (usedItems + standaloneItems).sortedWith(NEWEST_FIRST)
         }
 
         // ---- LIBRARY DIAGNOSTIC MODE (plain side: used, online-only, corrupted, missing, remnants, Drive duplicates) ----
@@ -511,6 +539,7 @@ class NoteFilesGallery internal constructor(
                 isCorrupted = isCorrupted,
                 isMissing = isMissing,
                 driveAccountKey = remoteCopies.firstOrNull()?.accountKey.orEmpty(),
+                isStandalone = lower in standaloneLower,
             )
         }.sortedWith(NEWEST_FIRST)
     }

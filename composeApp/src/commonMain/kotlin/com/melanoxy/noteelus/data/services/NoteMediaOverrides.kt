@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.withLock
 // - evicted: files inside a LOCAL note explicitly removed locally by the user (kept on Drive)
 internal const val MEDIA_LOCAL_PINS_FILE = "media-local-pins.txt"
 internal const val MEDIA_LOCAL_EVICTS_FILE = "media-local-evicts.txt"
+internal const val STANDALONE_LIBRARY_FILES_FILE = "library-standalone-files.txt"
 
 private val overridesLock = Mutex()
 
@@ -58,6 +59,27 @@ internal suspend fun FileStorageManager.unevictLocalFiles(names: Collection<Stri
         val evicts = readStoredList(MEDIA_LOCAL_EVICTS_FILE)
         val next = evicts - clean
         if (next.size != evicts.size) writeStoredList(MEDIA_LOCAL_EVICTS_FILE, next)
+    }
+}
+
+internal suspend fun FileStorageManager.standaloneLibraryFiles(): Set<String> =
+    overridesLock.withLock { readStoredList(STANDALONE_LIBRARY_FILES_FILE) }
+
+internal suspend fun FileStorageManager.addStandaloneLibraryFiles(names: Collection<String>) {
+    val clean = names.filter(::isAStoredName).toSet()
+    if (clean.isEmpty()) return
+    overridesLock.withLock {
+        writeStoredList(STANDALONE_LIBRARY_FILES_FILE, readStoredList(STANDALONE_LIBRARY_FILES_FILE) + clean)
+    }
+}
+
+internal suspend fun FileStorageManager.removeStandaloneLibraryFiles(names: Collection<String>) {
+    val dropLower = names.filter(::isAStoredName).mapTo(mutableSetOf()) { it.lowercase() }
+    if (dropLower.isEmpty()) return
+    overridesLock.withLock {
+        val current = readStoredList(STANDALONE_LIBRARY_FILES_FILE)
+        val next = current.filterTo(mutableSetOf()) { it.lowercase() !in dropLower }
+        if (next.size != current.size) writeStoredList(STANDALONE_LIBRARY_FILES_FILE, next)
     }
 }
 

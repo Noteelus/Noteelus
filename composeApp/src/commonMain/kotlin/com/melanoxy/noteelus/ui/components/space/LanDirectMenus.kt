@@ -7,6 +7,7 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
 import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
@@ -64,11 +65,16 @@ fun Modifier.onLanSecondaryPress(
 /**
  * Opens the system multi-file picker and maps selected files to [LanDirectOutgoingFile].
  */
-suspend fun pickDiskFilesForLanSend(): List<LanDirectOutgoingFile> {
-    val picked = FileKit.pickFile(
-        type = PickerType.File(emptyList()),
-        mode = PickerMode.Multiple(),
-    ) ?: return emptyList()
+suspend fun pickDiskFilesForLanSend(filePicker: FilePicker? = null): List<LanDirectOutgoingFile> {
+    val picked = if (filePicker != null) {
+        filePicker.pickFiles(emptyList())
+    } else {
+        FileKit.pickFile(
+            type = PickerType.File(emptyList()),
+            mode = PickerMode.Multiple(),
+        ) ?: emptyList()
+    }
+    if (picked.isEmpty()) return emptyList()
     return picked.map { file ->
         LanDirectOutgoingFile(
             displayName = file.name,

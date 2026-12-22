@@ -2644,4 +2644,16 @@
     <string name="web_session_sign_out_action">Sair</string>
     <string name="web_session_ephemeral_notice">Modo somente memória. Fechar esta aba limpa a sessão local mantendo tudo seguro no Google Drive.</string>
     <string name="lan_send_no_peers">Enviar pela rede local (nenhum dispositivo próximo)</string>
+    <string name="gallery_library_file_actions_button">Ficheiro</string>
+    <string name="a11y_gallery_file_actions">Importar ou enviar um ficheiro</string>
+    <string name="gallery_library_import_files">Importar ficheiro do disco…</string>
+    <string name="lan_send_disk_file_no_peers">Enviar ficheiro do disco (nenhum dispositivo próximo)</string>
+    <string name="gallery_standalone_label">Em Ficheiros</string>
+    <string name="gallery_library_status_standalone">Guardado em Ficheiros sem estar anexado a uma nota.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, em Ficheiros</string>
+    <plurals name="gallery_library_delete_standalone"><item quantity="one">Excluir ficheiro</item><item quantity="other">Excluir %1$d ficheiros</item></plurals>
+    <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">Excluir este ficheiro?</item><item quantity="other">Excluir %1$d ficheiros?</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">Este ficheiro está guardado apenas em Ficheiros e será removido permanentemente.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 ficheiro importado para Ficheiros</item><item quantity="other">%1$d ficheiros importados para Ficheiros</item></plurals>
+    <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 ficheiro excluído</item><item quantity="other">%1$d ficheiros excluídos</item></plurals>
 </resources>

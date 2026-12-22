@@ -2644,4 +2644,16 @@
     <string name="web_session_sign_out_action">Çıkış yap</string>
     <string name="web_session_ephemeral_notice">Yalnızca bellek modunda çalışıyor. Sekmeyi kapatmak yerel oturumu silerken tüm verileriniz Google Drive’da güvende kalır.</string>
     <string name="lan_send_no_peers">LAN üzerinden gönder (yakında cihaz yok)</string>
+    <string name="gallery_library_file_actions_button">Dosya</string>
+    <string name="a11y_gallery_file_actions">Dosya içe aktar veya gönder</string>
+    <string name="gallery_library_import_files">Diskten dosya içe aktar…</string>
+    <string name="lan_send_disk_file_no_peers">Diskten dosya gönder (yakında cihaz yok)</string>
+    <string name="gallery_standalone_label">Dosyalar’da</string>
+    <string name="gallery_library_status_standalone">Bir nota eklenmeden Dosyalar’da saklanıyor.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, Dosyalar’da saklanıyor</string>
+    <plurals name="gallery_library_delete_standalone"><item quantity="one">Dosyayı sil</item><item quantity="other">%1$d dosyayı sil</item></plurals>
+    <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">Bu dosya silinsin mi?</item><item quantity="other">%1$d dosya silinsin mi?</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">Bu dosya yalnızca Dosyalar’da saklanıyor ve kalıcı olarak silinecek.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 dosya Dosyalar’a içe aktarıldı</item><item quantity="other">%1$d dosya Dosyalar’a içe aktarıldı</item></plurals>
+    <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 dosya silindi</item><item quantity="other">%1$d dosya silindi</item></plurals>
 </resources>

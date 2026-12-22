@@ -2639,4 +2639,16 @@
     <string name="web_session_sign_out_action">Déconnecter</string>
     <string name="web_session_ephemeral_notice">Mode mémoire uniquement. Fermer cet onglet efface la session locale tout en conservant vos données sur Google Drive.</string>
     <string name="lan_send_no_peers">Réseau local (aucun appareil détecté)</string>
+    <string name="gallery_library_file_actions_button">Fichier</string>
+    <string name="a11y_gallery_file_actions">Importer ou envoyer un fichier</string>
+    <string name="gallery_library_import_files">Importer un fichier du disque…</string>
+    <string name="lan_send_disk_file_no_peers">Envoyer un fichier du disque (aucun appareil)</string>
+    <string name="gallery_standalone_label">Dans Fichiers</string>
+    <string name="gallery_library_status_standalone">Stocké dans Fichiers sans être rattaché à une note.</string>
+    <string name="a11y_gallery_file_standalone">%1$s, %2$s, dans Fichiers</string>
+    <plurals name="gallery_library_delete_standalone"><item quantity="one">Supprimer le fichier</item><item quantity="other">Supprimer %1$d fichiers</item></plurals>
+    <plurals name="gallery_confirm_delete_standalone_title"><item quantity="one">Supprimer ce fichier ?</item><item quantity="other">Supprimer %1$d fichiers ?</item></plurals>
+    <string name="gallery_confirm_delete_standalone_message">Ce fichier n’est stocké que dans Fichiers et sera définitivement supprimé.</string>
+    <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 fichier importé dans Fichiers</item><item quantity="other">%1$d fichiers importés dans Fichiers</item></plurals>
+    <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 fichier supprimé</item><item quantity="other">%1$d fichiers supprimés</item></plurals>
 </resources>
