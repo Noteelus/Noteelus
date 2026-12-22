@@ -116,6 +116,7 @@ internal fun DesktopTrayPopoverWindow(
     onStopRecording: () -> Unit,
     onCopyClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onInsertClipboardAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onSendClipboardToNoteelus: (ClipboardEntry) -> Unit = {},
     onToggleClipboardPaused: () -> Unit,
     onOpenClipboardUrl: (String) -> Unit = {},
     onExpandClipboardEntry: (ClipboardEntry) -> Unit = {},
@@ -206,6 +207,7 @@ internal fun DesktopTrayPopoverWindow(
             onStopRecording = onStopRecording,
             onCopyClipboard = onCopyClipboard,
             onInsertClipboardAtCursor = onInsertClipboardAtCursor,
+            onSendClipboardToNoteelus = onSendClipboardToNoteelus,
             onToggleClipboardPaused = onToggleClipboardPaused,
             onTogglePin = { clipboardStore.togglePin(it.id) },
             onDeleteEntry = { clipboardStore.delete(it.id) },
@@ -260,6 +262,7 @@ internal fun DesktopTrayPopoverContent(
     onStopRecording: () -> Unit,
     onCopyClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onInsertClipboardAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onSendClipboardToNoteelus: (ClipboardEntry) -> Unit = {},
     onToggleClipboardPaused: () -> Unit,
     onTogglePin: (ClipboardEntry) -> Unit,
     onDeleteEntry: (ClipboardEntry) -> Unit,
@@ -292,6 +295,7 @@ internal fun DesktopTrayPopoverContent(
     onStopRecording = onStopRecording,
     onCopyClipboard = onCopyClipboard,
     onInsertClipboardAtCursor = onInsertClipboardAtCursor,
+    onSendClipboardToNoteelus = onSendClipboardToNoteelus,
     onToggleClipboardPaused = onToggleClipboardPaused,
     onTogglePin = onTogglePin,
     onDeleteEntry = onDeleteEntry,
@@ -327,6 +331,7 @@ internal fun TrayPopoverCardContent(
     onStopRecording: () -> Unit,
     onCopyClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onInsertClipboardAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onSendClipboardToNoteelus: (ClipboardEntry) -> Unit = {},
     onToggleClipboardPaused: () -> Unit,
     onTogglePin: (ClipboardEntry) -> Unit,
     onDeleteEntry: (ClipboardEntry) -> Unit,
@@ -348,6 +353,11 @@ internal fun TrayPopoverCardContent(
         searchEntries = searchEntries,
         semanticSearch = semanticSearch,
     )
+    LaunchedEffect(filteredEntries.size) {
+        if (clipSelectedIdx > filteredEntries.lastIndex) {
+            clipSelectedIdx = filteredEntries.lastIndex.coerceAtLeast(0)
+        }
+    }
     val shortcutsByAction = remember(settingsSnapshot.shortcuts) {
         settingsSnapshot.shortcuts.associateBy { it.action }
     }
@@ -363,7 +373,26 @@ internal fun TrayPopoverCardContent(
                 if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
                     if (destMenuOpen) destMenuOpen = false else onDismiss()
                     true
-                } else false
+                } else if (activeTab == 1 && !isLockedHidden) {
+                    handleClipboardListKeyEvent(
+                        event = ev,
+                        entries = filteredEntries,
+                        selectedIndex = clipSelectedIdx,
+                        onSelectIndex = { clipSelectedIdx = it },
+                        onInsertAtCursor = { entry, plain ->
+                            onDismiss()
+                            onInsertClipboardAtCursor(entry, plain)
+                        },
+                        onSendToNoteelus = { entry ->
+                            onDismiss()
+                            onSendClipboardToNoteelus(entry)
+                        },
+                        onTogglePin = onTogglePin,
+                        onDeleteEntry = onDeleteEntry,
+                    )
+                } else {
+                    false
+                }
             }
             .padding(8.dp),
     ) {

@@ -48,6 +48,26 @@ fun mapOffsetAcrossDiff(oldText: String, newText: String, offset: Int): Int {
     return mapOffsetThroughSpan(span, offset, newText.length)
 }
 
+/**
+ * Maps a non-empty selection range `[minOffset, maxOffset)` across a remote edit so that pure
+ * insertions directly at `minOffset` stay before the selection (bias right) and pure insertions
+ * directly at `maxOffset` stay after the selection (bias left).
+ */
+fun mapSelectionRangeAcrossDiff(oldText: String, newText: String, minOffset: Int, maxOffset: Int): Pair<Int, Int> {
+    val lo = minOf(minOffset, maxOffset)
+    val hi = maxOf(minOffset, maxOffset)
+    val span = diffEditSpan(oldText, newText) ?: return lo.coerceIn(0, newText.length) to hi.coerceIn(0, newText.length)
+    val delta = span.newEnd - span.oldEnd
+    val isPureInsertion = span.start == span.oldEnd && delta > 0
+    val mappedMin = when {
+        if (isPureInsertion) lo < span.start else lo <= span.start -> lo.coerceIn(0, newText.length)
+        lo >= span.oldEnd -> (lo + delta).coerceIn(0, newText.length)
+        else -> span.newEnd.coerceIn(0, newText.length)
+    }
+    val mappedMax = mapOffsetThroughSpan(span, hi, newText.length)
+    return minOf(mappedMin, mappedMax) to maxOf(mappedMin, mappedMax)
+}
+
 fun mapRangeAcrossDiff(oldText: String, newText: String, range: TextRange): TextRange {
     val span = diffEditSpan(oldText, newText) ?: return TextRange(
         range.start.coerceIn(0, newText.length),

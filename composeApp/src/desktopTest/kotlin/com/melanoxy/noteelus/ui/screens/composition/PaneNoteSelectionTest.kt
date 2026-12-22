@@ -449,4 +449,72 @@ class PaneNoteSelectionTest {
         }
         app.waitForEditorText(expectedJoined)
     }
+
+    @Test
+    fun cmdVOnFallbackFocusAndSingleBlockSelectionPastesTextInNonEmptyPrettyView() = runBlocking {
+        val scene = openPaneScene()
+        val initial = "Premier paragraphe\n\n---\n\nDernier paragraphe"
+        openNote(initial)
+        app.waitUntil("note drawn in Pretty View") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Premier paragraphe" } &&
+                scene.texts.any { it.first == "Dernier paragraphe" }
+        }
+
+        // 1. No block focused (fallback focus) -> Cmd/Ctrl+V appends pasted text as a new paragraph
+        clipboardManager.text = "Paragraphe collé en bas"
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText("$initial\n\nParagraphe collé en bas")
+        app.waitUntil("appended paragraph rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Paragraphe collé en bas" } ||
+                scene.focusedFieldText == "Paragraphe collé en bas"
+        }
+
+        // 2. Click divider to select single non-text block -> Cmd/Ctrl+V inserts after divider without deleting it
+        val topBounds = scene.texts.first { it.first == "Premier paragraphe" }.second
+        val midBounds = scene.texts.first { it.first == "Dernier paragraphe" }.second
+        val dividerY = (topBounds.bottom + midBounds.top) / 2f
+        scene.clickAt(topBounds.center.x, dividerY)
+        scene.renderFrame()
+
+        clipboardManager.text = "Inséré après le séparateur"
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText("Premier paragraphe\n\n---\n\nInséré après le séparateur\n\nDernier paragraphe\n\nParagraphe collé en bas")
+    }
+
+    @Test
+    fun remoteLanEditPreservesPrettyViewSelectionAndAllowsCopyAndPaste() = runBlocking {
+        val scene = openPaneScene()
+        val initial = "Bonjour monde\n\nDeuxième bloc"
+        openNote(initial)
+        val noteId = app.noteRepository.noteEditorSession.editorStateFlow.value.noteId!!
+        app.waitUntil("note drawn") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Bonjour monde" } && scene.texts.any { it.first == "Deuxième bloc" }
+        }
+
+        // Select entire note via Ctrl+A
+        scene.pressKey(Key.A, withControlKey = true)
+        scene.renderFrame()
+
+        // Remote LAN peer inserts a paragraph at the top -> selection must stay alive and remap cleanly!
+        app.noteRepository.noteEditorSession.applyLiveRemoteMerge(noteId) { "Intro distante\n\n$it" }
+        app.waitUntil("remote intro rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Intro distante" }
+        }
+
+        // Cmd/Ctrl+C still copies the remapped selection (not wiped by the remote edit)
+        scene.pressKey(Key.C, withControlKey = true)
+        scene.renderFrame()
+        assertEquals("Bonjour monde\n\nDeuxième bloc", clipboardManager.text)
+
+        // Another remote edit lands right BEFORE Cmd/Ctrl+V (before PaneBuiltText catches up) ->
+        // replacePaneSelection rebases on the remote revision instead of silently failing!
+        app.noteRepository.noteEditorSession.applyLiveRemoteMerge(noteId) { "Préfixe — $it" }
+        clipboardManager.text = "Remplacement collé"
+        scene.pressKey(Key.V, withControlKey = true)
+        app.waitForEditorText("Préfixe — Intro distante\n\nRemplacement collé")
+    }
 }

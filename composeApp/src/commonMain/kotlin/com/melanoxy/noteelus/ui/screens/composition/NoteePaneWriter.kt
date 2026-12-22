@@ -4,11 +4,15 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.NoteePaneText
 import com.melanoxy.noteelus.notee.areApartWithin
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeLineStart
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
+import com.melanoxy.noteelus.notee.noteeListOf
+import com.melanoxy.noteelus.notee.readNoteeCallout
 
 // The whole lines of the note that one item of the pane writes into: where they start, and their
 // text as the parse saw them
@@ -35,6 +39,90 @@ internal fun NoteEditorSession.resolveBlock(
     if (shifted != block.start) {
         val moved = NoteePaneBlock(shifted, block.text, currentRemoteRevision(), block.textVersion)
         currentBlockOf(note, moved, owned)?.let { return moved to it }
+    }
+    return null
+}
+
+// Locates the same block in `note` after a remote peer edited inside it (or inside another item of
+// the same list), returning the live block, its raw text, and the effective kind (with updated list
+// item index if peers inserted/removed earlier items). Returns null for local edits or deleted blocks.
+internal fun NoteEditorSession.resolveRemoteEditedBlock(
+    bufferId: Long,
+    note: String,
+    block: NoteePaneBlock,
+    kind: NoteePaneText?,
+    blocksOf: (String) -> List<NoteeBlock>,
+): Triple<NoteePaneBlock, String, NoteePaneText?>? {
+    val remoteRev = currentRemoteRevision()
+    if (remoteRev <= block.revision || isNoteeOfANewerVersion(note)) return null
+    val blocks = blocksOf(note)
+
+    if (kind is NoteePaneText.ListItem) {
+        val oldList = noteeListOf(block.text) ?: return null
+        val oldItem = oldList.items.getOrNull(kind.index) ?: return null
+        val oldFirstRange = kind.linesOf(block.text)?.ranges?.firstOrNull() ?: return null
+        val oldItemLineStart = block.start + oldItem.start
+        val oldTextStart = block.start + oldFirstRange.start
+        val mappedItemLineStart = mapOffsetSince(bufferId, block.revision, oldItemLineStart, biasRight = true).coerceIn(0, note.length)
+        val mappedTextStart = mapOffsetSince(bufferId, block.revision, oldTextStart, biasRight = true).coerceIn(0, note.length)
+        val found = findRemoteTargetBlock(note, blocks, mappedItemLineStart, kind) as? NoteeBlock.ItemList ?: return null
+        val current = note.substring(found.start, found.end)
+        val newIdx = found.items.indexOfFirst { item ->
+            item.start == mappedItemLineStart ||
+                (mappedItemLineStart in item.start..item.end &&
+                    (item.start until mappedItemLineStart).all { idx -> note[idx] == ' ' || note[idx] == '\t' })
+        }.takeIf { it >= 0 } ?: return null
+        val effectiveKind = NoteePaneText.ListItem(newIdx)
+        val newFirstRange = effectiveKind.linesOf(current)?.ranges?.firstOrNull() ?: return null
+        if (mappedTextStart < found.start + newFirstRange.start) return null
+        return Triple(NoteePaneBlock(found.start, current, remoteRev, block.textVersion), current, effectiveKind)
+    }
+
+    if (block.text.isNotEmpty()) {
+        val startBiasLeft = mapOffsetSince(bufferId, block.revision, block.start, biasRight = false)
+        val endBiasLeft = mapOffsetSince(bufferId, block.revision, block.start + block.text.length, biasRight = false)
+        if (endBiasLeft <= startBiasLeft) return null
+    }
+    val shiftedStart = mapOffsetSince(bufferId, block.revision, block.start, biasRight = true).coerceIn(0, note.length)
+    val found = findRemoteTargetBlock(note, blocks, shiftedStart, kind) ?: return null
+    val matchesKind = when (kind) {
+        null -> found is NoteeBlock.Paragraph
+        NoteePaneText.Title -> found is NoteeBlock.Title
+        NoteePaneText.Quote -> found is NoteeBlock.Quote && readNoteeCallout(found.text) == null
+        NoteePaneText.CalloutTitle, NoteePaneText.CalloutBody -> found is NoteeBlock.Quote && readNoteeCallout(found.text) != null
+        NoteePaneText.DetailsLabel -> found is NoteeBlock.Container
+        NoteePaneText.Code -> found is NoteeBlock.Code
+        is NoteePaneText.ListItem -> false
+    }
+    if (!matchesKind) return null
+    val current = if (kind == NoteePaneText.DetailsLabel) {
+        noteePaneBlockOf(note, found.start, found.start, remoteRev, block.textVersion).text
+    } else {
+        note.substring(found.start, found.end)
+    }
+    if (kind != null && kind.linesOf(current) == null) return null
+    return Triple(NoteePaneBlock(found.start, current, remoteRev, block.textVersion), current, kind)
+}
+
+private fun findRemoteTargetBlock(
+    note: String,
+    blocks: List<NoteeBlock>,
+    offset: Int,
+    kind: NoteePaneText?,
+): NoteeBlock? {
+    for (block in blocks) {
+        if (block is NoteeBlock.Blank) continue
+        if (offset < block.start || offset > block.end) continue
+        if (block is NoteeBlock.Container) {
+            if (kind == NoteePaneText.DetailsLabel) {
+                var openerEnd = block.start
+                while (!isNoteeLineEnd(note, openerEnd)) openerEnd++
+                if (offset in block.start..openerEnd) return block
+            }
+            findRemoteTargetBlock(note, block.blocks, offset, kind)?.let { return it }
+            continue
+        }
+        return block
     }
     return null
 }

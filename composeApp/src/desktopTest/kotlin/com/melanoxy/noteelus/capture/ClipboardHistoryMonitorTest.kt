@@ -214,6 +214,56 @@ class ClipboardHistoryMonitorTest {
         }
     }
 
+    @Test
+    fun failedRestoreAndBackToBackInternalWritesDoNotSwallowNextRealCopy() = runTest {
+        var seq = 10L
+        val platform = StubCapturePlatform(sequenceProvider = { seq })
+        val monitor = ClipboardHistoryMonitor(
+            platform = platform,
+            store = ClipboardHistoryStore(tempDir.resolve("store-leak")),
+            settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = true),
+            noteWriter = noteWriter,
+            scope = scope,
+        )
+        // Baseline poll at seq 10
+        monitor.pollOnce()
+        assertEquals(1, platform.concealedChecks)
+
+        // 1. Failed restore (missing image file) must NOT leak a skip into the next real user copy
+        val missingImage = ClipboardEntry(
+            id = "e-missing",
+            kind = ClipboardItemKind.IMAGE,
+            createdAtMs = 1_000L,
+            contentHash = "h-missing",
+            imageFileName = "does-not-exist.png",
+        )
+        assertEquals(false, monitor.restoreToClipboard(missingImage))
+        seq = 11L
+        monitor.pollOnce()
+        assertEquals(2, platform.concealedChecks, "Failed restore must not swallow the next real copy")
+
+        // 2. Two back-to-back internal writes inside one poll window advance lastSeq synchronously
+        //    so neither leaves a stale skip flag for the user's next real copy.
+        assertEquals(true, monitor.runInternalClipboardWrite(expectedHash = "txt:1:1") { seq = 12L; true })
+        assertEquals(true, monitor.runInternalClipboardWrite(expectedHash = "txt:2:1") { seq = 13L; true })
+        monitor.pollOnce() // seq == 13 == lastSeq -> no-op
+        assertEquals(2, platform.concealedChecks)
+
+        seq = 14L // User's real copy!
+        monitor.pollOnce()
+        assertEquals(3, platform.concealedChecks, "User copy immediately after back-to-back restores must be processed")
+
+        // 3. Repeated direct ignoreNextChange() calls collapse to a single boolean skip (never > 1)
+        monitor.ignoreNextChange()
+        monitor.ignoreNextChange()
+        seq = 15L
+        monitor.pollOnce() // skipped once
+        assertEquals(3, platform.concealedChecks)
+        seq = 16L
+        monitor.pollOnce() // next real copy MUST NOT be swallowed!
+        assertEquals(4, platform.concealedChecks)
+    }
+
     private class StubCapturePlatform(
         private val sequenceProvider: () -> Long,
     ) : DesktopCapturePlatform {

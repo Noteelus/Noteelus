@@ -2,11 +2,17 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.notee.NoteePaneText
 import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.notee.noteeSourceEditOf
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 // What a text of the pane does with what the field gives it: bursts, refusals, values stepped over,
 // and text being composed by an input method. The note here is one paragraph from offset 0
@@ -294,5 +300,176 @@ class NoteeShownTextEditorTest {
         assertEquals("Hello", note)
         assertEquals("Hello", editor.value.text)
         assertEquals(TextRange(5), editor.value.selection)
+    }
+
+    @Test
+    fun pastingMultiLineOrTrailingNewlineIntoSingleLineBlockCollapsesLineBreaks() {
+        var blockNote = "# Mon titre"
+        var enterRefusedCount = 0
+        val singleLineEditing = NoteeShownEditing(
+            block = NoteePaneBlock(0, blockNote),
+            write = { expected, base, _, from, to, typed, _ ->
+                if (expected != null && blockNote != expected.text) NoteeShownWritten.Stale
+                else noteePaneTextEditOf(blockNote, 0, base, NoteePaneText.Title, from, to, typed, ::valueOf)?.let { (newBlock, newText) ->
+                    blockNote = newBlock
+                    NoteeShownWritten.Written(NoteePaneBlock(0, blockNote), shownOf(newText))
+                } ?: NoteeShownWritten.Refused
+            },
+            isInNote = { b -> b.text == blockNote },
+            onUndo = {},
+            onRedo = {},
+            onFocusChange = { _, _ -> },
+            onKey = { key, _, _, _, _ ->
+                if (key == NoteeShownKey.EnterRefused) enterRefusedCount++
+                false
+            },
+        )
+        val editor = NoteeShownTextEditor(shownOf("Mon titre"), NoteePaneBlock(0, blockNote), singleLineEditing)
+        editor.startAt("Mon titre".length)
+
+        // Trailing newline paste succeeds cleanly without adding a stray trailing space
+        editor.type(" final\n")
+        assertEquals("# Mon titre final", blockNote)
+        assertEquals("Mon titre final", editor.value.text)
+        assertEquals(TextRange("Mon titre final".length), editor.value.selection)
+        assertEquals(0, enterRefusedCount)
+
+        // Multi-line paste collapses internal line breaks to single spaces
+        editor.type(" — ligne 1\r\n\r\nligne 2\n")
+        assertEquals("# Mon titre final — ligne 1 ligne 2", blockNote)
+        assertEquals("Mon titre final — ligne 1 ligne 2", editor.value.text)
+        assertEquals(0, enterRefusedCount)
+
+        // Plain Enter still triggers EnterRefused (not collapsed to empty)
+        editor.type("\n")
+        assertEquals("# Mon titre final — ligne 1 ligne 2", blockNote)
+        assertEquals(1, enterRefusedCount)
+    }
+
+    @Test
+    fun remotePeerEditInSameParagraphListOrDetailsRebasesPasteInsteadOfDroppingIt() = runBlocking {
+        val app = EditorTestApp()
+        try {
+            val session = app.noteRepository.noteEditorSession
+            val paragraphWriter = NoteeParagraphWriter(session)
+            val textWriter = NoteePaneTextWriter(session)
+
+            suspend fun open(initial: String): Pair<Long, Long> {
+                val (folder, notes) = app.folder("F-${initial.hashCode()}", "Note" to initial)
+                app.ui { app.clickNote(folder, notes[0]) }
+                app.waitForEditorText(initial)
+                val state = session.editorStateFlow.value
+                return state.bufferId to state.noteId!!
+            }
+
+            // 1. Same-paragraph remote edit during mid-burst paste rebases instead of returning Stale
+            val (buf1, noteId1) = open("Bonjour monde")
+            val rev1 = session.currentRemoteRevision()
+            val pBlock1 = NoteePaneBlock(0, "Bonjour monde", revision = rev1, textVersion = session.currentTextVersion())
+            val pEditor = NoteeShownTextEditor(
+                shown = shownOf("Bonjour monde"),
+                block = pBlock1,
+                editing = NoteeShownEditing(
+                    block = pBlock1,
+                    write = { expected, base, baseShown, from, to, typed, burst ->
+                        paragraphWriter.write(buf1, expected, base, baseShown, from, to, typed, burst, ::valueOf, ::shownOf, writing = {})
+                    },
+                    isInNote = { true },
+                    onUndo = {},
+                    onRedo = {},
+                    onFocusChange = { _, _ -> },
+                ),
+            )
+            pEditor.startAt("Bonjour monde".length)
+            // Start a local burst first ("!"), then remote peer prepends "Peer: " in the SAME paragraph
+            pEditor.type("!")
+            assertEquals("Bonjour monde!", session.editorStateFlow.value.textFieldValue.text)
+            session.applyLiveRemoteMerge(noteId1) { "Peer: $it" }
+            assertEquals("Peer: Bonjour monde!", session.editorStateFlow.value.textFieldValue.text)
+
+            // Paste arrives before onRead() catches up -> must rebase cleanly without duplicating "!"
+            pEditor.type(" collé")
+            assertEquals("Peer: Bonjour monde! collé", session.editorStateFlow.value.textFieldValue.text)
+            assertEquals("Peer: Bonjour monde! collé", pEditor.value.text)
+
+            // 2. Same-list remote edit (peer inserts an item above AND edits another item) rebases ListItem paste
+            val listInitial = "- un\n- deux"
+            val (buf2, noteId2) = open(listInitial)
+            val rev2 = session.currentRemoteRevision()
+            val listBlock = NoteePaneBlock(0, listInitial, revision = rev2, textVersion = session.currentTextVersion())
+            session.applyLiveRemoteMerge(noteId2) { "- zéro\n- un modifié\n- deux" }
+            val listWritten = textWriter.write(
+                bufferId = buf2,
+                kind = NoteePaneText.ListItem(1),
+                expected = listBlock,
+                base = listInitial,
+                baseShown = "deux",
+                from = 4,
+                to = 4,
+                typed = " collé",
+                burst = Any(),
+                valueOf = ::valueOf,
+                styled = ::shownOf,
+            )
+            assertIs<NoteeShownWritten.Written>(listWritten)
+            assertEquals("- zéro\n- un modifié\n- deux collé", session.editorStateFlow.value.textFieldValue.text)
+            assertEquals("deux collé", listWritten.shown.text)
+
+            // 3. Remote deletion of our list item still safely returns Stale (never pastes into wrong item)
+            val (buf3, noteId3) = open("- alpha\n- beta")
+            val rev3 = session.currentRemoteRevision()
+            val listBlock3 = NoteePaneBlock(0, "- alpha\n- beta", revision = rev3, textVersion = session.currentTextVersion())
+            session.applyLiveRemoteMerge(noteId3) { "- alpha" }
+            val deletedRes = textWriter.write(
+                bufferId = buf3,
+                kind = NoteePaneText.ListItem(1),
+                expected = listBlock3,
+                base = "- alpha\n- beta",
+                baseShown = "beta",
+                from = 4,
+                to = 4,
+                typed = " oops",
+                burst = Any(),
+                valueOf = ::valueOf,
+                styled = ::shownOf,
+            )
+            assertEquals(NoteeShownWritten.Stale, deletedRes)
+            assertEquals("- alpha", session.editorStateFlow.value.textFieldValue.text)
+
+            // 4. Local edit (without remote revision bump) still returns Stale as before
+            val (buf4, _) = open("Local text")
+            val rev4 = session.currentRemoteRevision()
+            val localBlock = NoteePaneBlock(0, "Local text", revision = rev4, textVersion = session.currentTextVersion())
+            session.edit(buf4) { it.copy(text = "Locally changed") }
+            val localStale = paragraphWriter.write(
+                buf4, localBlock, "Local text", "Local text", 10, 10, " paste", Any(), ::valueOf, ::shownOf, writing = {},
+            )
+            assertEquals(NoteeShownWritten.Stale, localStale)
+            assertTrue(session.editorStateFlow.value.textFieldValue.text == "Locally changed")
+
+            // 5. DetailsLabel remote edit on opener line rebases onto opener line (not whole container)
+            val detailsInitial = ":::details[Titre]\nContenu\n:::"
+            val (buf5, noteId5) = open(detailsInitial)
+            val rev5 = session.currentRemoteRevision()
+            val openerBlock = NoteePaneBlock(0, ":::details[Titre]", revision = rev5, textVersion = session.currentTextVersion())
+            session.applyLiveRemoteMerge(noteId5) { ":::details[Peer Titre]\nContenu\n:::" }
+            val detailsWritten = textWriter.write(
+                bufferId = buf5,
+                kind = NoteePaneText.DetailsLabel,
+                expected = openerBlock,
+                base = ":::details[Titre]",
+                baseShown = "Titre",
+                from = 5,
+                to = 5,
+                typed = " OK",
+                burst = Any(),
+                valueOf = ::valueOf,
+                styled = ::shownOf,
+            )
+            assertIs<NoteeShownWritten.Written>(detailsWritten)
+            assertEquals(":::details[Peer Titre OK]\nContenu\n:::", session.editorStateFlow.value.textFieldValue.text)
+        } finally {
+            app.close()
+        }
     }
 }

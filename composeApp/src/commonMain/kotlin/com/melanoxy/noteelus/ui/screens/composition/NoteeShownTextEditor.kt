@@ -631,20 +631,47 @@ internal class NoteeShownTextEditor(
         } else {
             NoteeShownBurst(expected, old, a, b, typed, Any())
         }
-        when (val result = editing.write(expected, next.base?.text ?: "", next.baseShown, next.from, next.to, next.typed, next.token)) {
+        var activeBurst = next
+        var result = editing.write(expected, activeBurst.base?.text ?: "", activeBurst.baseShown, activeBurst.from, activeBurst.to, activeBurst.typed, activeBurst.token)
+        // Mid-burst write interrupted by a peer's remote edit on the same block: retry once as a
+        // fresh single-step edit against expected so the writer can rebase cleanly without duplicating
+        // earlier characters of the burst.
+        if (result == NoteeShownWritten.Stale && expected != null && activeBurst.base?.text != expected?.text) {
+            activeBurst = NoteeShownBurst(expected, old, a, b, typed, Any())
+            result = editing.write(expected, expected!!.text, old, a, b, typed, activeBurst.token)
+        }
+        // Single-line blocks (Title, ListItem, CalloutTitle, DetailsLabel) refuse newlines: when
+        // pasting text containing line breaks or a trailing newline, collapse line breaks into
+        // single spaces instead of silently dropping the paste.
+        if (result == NoteeShownWritten.Refused && !isEnter && typed.any { it == '\n' || it == '\r' }) {
+            val collapsed = collapseSingleLinePaste(typed)
+            if (collapsed.isNotEmpty() || a < b) {
+                val fallbackBurst = NoteeShownBurst(expected, old, a, b, collapsed, Any())
+                val retry = editing.write(expected, expected?.text ?: "", old, a, b, collapsed, fallbackBurst.token)
+                if (retry is NoteeShownWritten.Written) {
+                    activeBurst = fallbackBurst
+                    result = retry
+                }
+            }
+        }
+        when (val written = result) {
             is NoteeShownWritten.Written -> {
-                // A writer may give back less than was typed (the space an item cannot start with goes
-                // with the key that would leave it there): never a negative count
-                val shownTyped = (result.shown.length - (next.baseShown.length - (next.to - next.from))).coerceAtLeast(0)
                 // The caret just after what was typed: what follows it is as it was. A line end
-                // typed in a note of \r\n is two characters there
-                val caret = result.shown.length - (old.length - b)
-                expected = result.block
+                // typed in a note of \r\n is two characters there; rebased writes supply their own caret.
+                val caret = written.caret ?: (written.shown.length - (old.length - b))
+                expected = written.block
                 editingAtLastWrite = editing
                 hasLocalWriteAhead = true
                 recentRemoteBeforeTexts.clear()
-                burst = NoteeShownBurst(next.base, next.baseShown, next.from, next.to, result.shown.substring(next.from, next.from + shownTyped), next.token)
-                committed = TextFieldValue(result.shown, TextRange(caret.coerceIn(0, result.shown.length)))
+                burst = if (written.caret != null) {
+                    null
+                } else {
+                    // A writer may give back less than was typed (the space an item cannot start with goes
+                    // with the key that would leave it there): never a negative count
+                    val shownTyped = (written.shown.length - (activeBurst.baseShown.length - (activeBurst.to - activeBurst.from))).coerceAtLeast(0)
+                    NoteeShownBurst(activeBurst.base, activeBurst.baseShown, activeBurst.from, activeBurst.to, written.shown.substring(activeBurst.from, activeBurst.from + shownTyped), activeBurst.token)
+                }
+                committed = TextFieldValue(written.shown, TextRange(caret.coerceIn(0, written.shown.length)))
                 value = committed
             }
             // Nothing is written: the text stays as it was, and the next key starts a new burst. An
@@ -699,6 +726,11 @@ internal class NoteeShownTextEditor(
         }
     }
 }
+
+private val MULTI_LINE_BREAK_REGEX = Regex("\n+")
+
+internal fun collapseSingleLinePaste(text: String): String =
+    text.replace("\r\n", "\n").replace('\r', '\n').trim('\n').replace(MULTI_LINE_BREAK_REGEX, " ")
 
 // The one change from old to new: from until to of old replaced by the text typed. caret is where the
 // field put the caret in new, at the end of what was typed, so that a letter typed among the same

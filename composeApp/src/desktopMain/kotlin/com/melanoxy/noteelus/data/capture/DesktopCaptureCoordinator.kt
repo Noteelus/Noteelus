@@ -447,11 +447,17 @@ class DesktopCaptureCoordinator(
         }
     }
 
+    private fun hasActiveCaptureOverlay(state: DesktopCaptureUiState): Boolean =
+        state.popoverVisible || state.clipboardPaletteVisible || state.expandedClipboardEntry != null || state.quickTextVisible
+
     override fun openClipboardPalette() {
-        val opening = !_uiState.value.clipboardPaletteVisible
+        val cur = _uiState.value
+        val opening = !cur.clipboardPaletteVisible
         if (opening) {
             backgroundSession.onAuxiliaryOverlayOpening()
-            DesktopAutoType.capturePreviousTarget()
+            if (!hasActiveCaptureOverlay(cur)) {
+                DesktopAutoType.capturePreviousTarget()
+            }
         }
         _uiState.update {
             it.copy(
@@ -492,8 +498,11 @@ class DesktopCaptureCoordinator(
     }
 
     private fun openQuickTextCapture() {
+        val cur = _uiState.value
         backgroundSession.onAuxiliaryOverlayOpening()
-        DesktopAutoType.capturePreviousTarget()
+        if (!hasActiveCaptureOverlay(cur)) {
+            DesktopAutoType.capturePreviousTarget()
+        }
         _uiState.update {
             it.copy(
                 quickTextVisible = true,
@@ -1311,33 +1320,43 @@ class DesktopCaptureCoordinator(
     }
 
     private fun copyArtifactToClipboard(artifact: CapturedArtifact) {
-        clipboardMonitor.ignoreNextChange()
         val cb = Toolkit.getDefaultToolkit().systemClipboard
         when (artifact) {
             is CapturedArtifact.Image -> {
-                if (!copyPngToSystemClipboard(platform, artifact.pngBytes)) return
+                val ok = clipboardMonitor.runInternalClipboardWrite(expectedHash = null) {
+                    copyPngToSystemClipboard(platform, artifact.pngBytes)
+                }
+                if (!ok) return
                 clipboardMonitor.recordFromCaptureImage(artifact.pngBytes, artifact.width, artifact.height)
             }
             is CapturedArtifact.Video -> {
                 val file = File(artifact.localPath)
                 if (!file.isFile) return
-                cb.setContents(object : Transferable {
-                    override fun getTransferDataFlavors() = arrayOf(DataFlavor.javaFileListFlavor)
-                    override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.javaFileListFlavor
-                    override fun getTransferData(flavor: DataFlavor): Any =
-                        if (flavor == DataFlavor.javaFileListFlavor) listOf(file) else throw UnsupportedFlavorException(flavor)
-                }, null)
+                val expectedHash = "files:${file.absolutePath}"
+                val ok = clipboardMonitor.runInternalClipboardWrite(expectedHash = expectedHash) {
+                    runCatching {
+                        cb.setContents(object : Transferable {
+                            override fun getTransferDataFlavors() = arrayOf(DataFlavor.javaFileListFlavor)
+                            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.javaFileListFlavor
+                            override fun getTransferData(flavor: DataFlavor): Any =
+                                if (flavor == DataFlavor.javaFileListFlavor) listOf(file) else throw UnsupportedFlavorException(flavor)
+                        }, null)
+                    }.isSuccess
+                }
+                if (!ok) return
                 clipboardMonitor.recordFromCaptureFiles(listOf(file.absolutePath))
             }
         }
     }
 
     private fun copyTextToClipboard(text: String) {
-        clipboardMonitor.ignoreNextChange()
-        runCatching {
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+        val expectedHash = if (text.isNotEmpty()) "txt:${text.hashCode()}:${text.length}" else null
+        val ok = clipboardMonitor.runInternalClipboardWrite(expectedHash = expectedHash) {
+            runCatching {
+                Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+            }.isSuccess
         }
-        if (text.isNotEmpty()) {
+        if (ok && text.isNotEmpty()) {
             clipboardMonitor.recordFromCaptureText(text)
         }
     }
@@ -1608,6 +1627,7 @@ class DesktopCaptureCoordinator(
             onStopRecording = ::stopActiveVideoRecording,
             onCopyClipboard = ::copyClipboardEntryOnly,
             onInsertClipboardAtCursor = ::insertClipboardEntryAtCursor,
+            onSendClipboardToNoteelus = ::sendClipboardEntryToNoteelus,
             onToggleClipboardPaused = { setClipboardPaused(!settings.clipboardPaused) },
             onOpenClipboardUrl = ::openClipboardUrl,
             onExpandClipboardEntry = ::openExpandedClipboardPreview,

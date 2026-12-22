@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
 import com.melanoxy.noteelus.data.lan.LanDirectTransferService
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanSpaceService
+import com.melanoxy.noteelus.data.lan.mapSelectionRangeAcrossDiff
 import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
@@ -132,6 +133,7 @@ import com.melanoxy.noteelus.notee.noteePaneSelectionCopiedText
 import com.melanoxy.noteelus.notee.noteePaneSelectionReplace
 import com.melanoxy.noteelus.notee.noteeShownCaretInBlock
 import com.melanoxy.noteelus.notee.noteeShownRangeInBlock
+import com.melanoxy.noteelus.notee.noteeSourceEditOf
 import com.melanoxy.noteelus.notee.noteeSourceOffsetOf
 import com.melanoxy.noteelus.notee.isNoteeItemEmpty
 import com.melanoxy.noteelus.notee.noteeCalloutTypeEdit
@@ -1071,6 +1073,7 @@ class CompositionViewModel(
         val starts: Map<String, PaneItemSource>,
         val noteId: Long? = null,
         val byHistory: Boolean = false,
+        val remoteRevision: Long = 0L,
     )
 
     private val sourceStartsFlow = MutableStateFlow(ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap()))
@@ -1205,6 +1208,7 @@ class CompositionViewModel(
                     ).also {
                         sourceStartsFlow.value = ItemSourceStarts(
                             editorState.bufferId, editorState.textFieldValue.text, starts, editorState.noteId, editorState.byHistory,
+                            editorState.remoteRevision,
                         )
                     }
                         // Nothing suspends from here on: a newer text cannot cancel it half way
@@ -1311,11 +1315,13 @@ class CompositionViewModel(
                 byHistory = built.byHistory,
                 rangeOf = { key -> built.starts[key]?.takeIf { it.group == "" }?.range },
                 itemRangeOf = { key -> built.starts[key]?.range },
+                remoteRevision = built.remoteRevision,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
         searchBarEditorUiState = { noteEditorSession.searchBarEditorUiState },
         onCopyPaneSelection = ::copyPaneSelection,
         onReplacePaneSelection = ::replacePaneSelection,
+        onPasteTextInPane = ::pasteTextInPane,
         onUndoPane = { noteEditorSession.undo(noteEditorSession.editorStateFlow.value.bufferId) },
         onRedoPane = { noteEditorSession.redo(noteEditorSession.editorStateFlow.value.bufferId) },
         onPaneScrolledVisibleRange = noteEditorSession::clearPaneEditIfOutside,
@@ -1600,14 +1606,15 @@ class CompositionViewModel(
         }
     }
 
-    private fun copyPaneSelection(minSource: Int, maxSource: Int): String? {
+    private fun copyPaneSelection(noteText: String, minSource: Int, maxSource: Int): String? {
         val state = noteEditorSession.editorStateFlow.value
         val shown = endParagraph?.takeIf { it.bufferId == state.bufferId }?.shown
-        return noteePaneSelectionCopiedText(state.textFieldValue.text, minSource, maxSource, shown?.let { it::of })
+        return noteePaneSelectionCopiedText(noteText, minSource, maxSource, shown?.let { it::of })
     }
 
     private fun replacePaneSelection(
         expectedText: String,
+        expectedRemoteRevision: Long,
         minSource: Int,
         maxSource: Int,
         replacement: String,
@@ -1620,11 +1627,28 @@ class CompositionViewModel(
         val shown = endParagraph?.takeIf { it.bufferId == bufferId }?.shown
         var didReplace = false
         noteEditorSession.edit(bufferId, EditKind.Step) { value ->
-            if (value.text != expectedText) return@edit value
+            didReplace = false
+            val actualMin: Int
+            val actualMax: Int
+            if (value.text == expectedText) {
+                actualMin = minSource
+                actualMax = maxSource
+            } else {
+                val latestState = noteEditorSession.editorStateFlow.value
+                if (latestState.bufferId != bufferId || latestState.remoteRevision <= expectedRemoteRevision) {
+                    return@edit value
+                }
+                val (mappedMin, mappedMax) = mapSelectionRangeAcrossDiff(expectedText, value.text, minSource, maxSource)
+                actualMin = mappedMin
+                actualMax = mappedMax
+                if (actualMin >= actualMax && (value.text.isNotEmpty() || replacement.isEmpty())) {
+                    return@edit value
+                }
+            }
             val (written, caret) = noteePaneSelectionReplace(
                 note = value.text,
-                minSource = minSource,
-                maxSource = maxSource,
+                minSource = actualMin,
+                maxSource = actualMax,
                 replacement = replacement,
                 isRawNotee = isRawNotee,
                 valueOf = shown?.let { it::of },
@@ -1637,6 +1661,60 @@ class CompositionViewModel(
             TextFieldValue(written, TextRange(caret.coerceIn(0, written.length)))
         }
         return didReplace
+    }
+
+    private fun pasteTextInPane(
+        text: String,
+        isRawNotee: Boolean,
+        afterBlockKey: String?,
+    ): Boolean {
+        if (isOpenNoteReadOnlyStateFlow.value || text.isEmpty()) return false
+        val currentState = noteEditorSession.editorStateFlow.value
+        val bufferId = currentState.bufferId
+        val shown = endParagraph?.takeIf { it.bufferId == bufferId }?.shown
+        val built = sourceStarts.takeIf { it.bufferId == bufferId }
+        val anchorRange = afterBlockKey?.let { built?.starts?.get(it)?.range }
+        var didPaste = false
+        noteEditorSession.edit(bufferId, EditKind.Step) { value ->
+            didPaste = false
+            val note = value.text
+            if (isNoteeOfANewerVersion(note)) return@edit value
+            val lineEnd = noteeLineEndOf(note)
+            val normalized = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", lineEnd)
+            val source = if (isRawNotee) {
+                normalized
+            } else {
+                noteeSourceEditOf("", 0, 0, normalized, shown?.let { it::of })?.text ?: normalized
+            }
+            val (written, caret) = if (afterBlockKey != null) {
+                val baseRange = anchorRange ?: return@edit value
+                val targetRange = if (built != null && built.text == note) {
+                    baseRange
+                } else {
+                    val latestState = noteEditorSession.editorStateFlow.value
+                    if (built == null || latestState.bufferId != bufferId || latestState.remoteRevision <= built.remoteRevision) {
+                        return@edit value
+                    }
+                    val (mappedStart, mappedEndExclusive) = mapSelectionRangeAcrossDiff(built.text, note, baseRange.first, baseRange.last + 1)
+                    if (mappedEndExclusive <= mappedStart) return@edit value
+                    mappedStart..(mappedEndExclusive - 1)
+                }
+                val (edit, start) = noteeBlockInsertEdit(note, targetRange, source) ?: return@edit value
+                note.replaceRange(edit.start, edit.end, edit.text) to (start + source.length)
+            } else if (note.isEmpty()) {
+                source to source.length
+            } else {
+                val (at, inserted, start) = noteeParagraphAtTheEndOf(note, source)
+                note.replaceRange(at, at, inserted) to (start + source.length)
+            }
+            didPaste = true
+            pinnedParagraph = null
+            if (written.isNotEmpty()) {
+                selectionCaretToFocus = SelectionCaretToFocus(written, caret, null)
+            }
+            TextFieldValue(written, TextRange(caret.coerceIn(0, written.length)))
+        }
+        return didPaste
     }
 
     // Whether the part starting at at, in the note being built, is the block the + just wrote; it is

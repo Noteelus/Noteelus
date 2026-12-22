@@ -86,15 +86,21 @@ data class CompositionUiState(
     // The find and replace bar of the open note, shared with the editor
     val searchBarEditorUiState: () -> SearchBarEditorUiState? = { null },
     // Note-wide selection actions in the rendered pane (Cmd/Ctrl+A, Shift+click, drag across blocks)
-    val onCopyPaneSelection: (minSource: Int, maxSource: Int) -> String? = { _, _ -> null },
+    val onCopyPaneSelection: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null },
     val onReplacePaneSelection: (
         expectedText: String,
+        expectedRemoteRevision: Long,
         minSource: Int,
         maxSource: Int,
         replacement: String,
         isRawNotee: Boolean,
         focusRequest: NoteeFocusRequest?,
-    ) -> Boolean = { _, _, _, _, _, _ -> false },
+    ) -> Boolean = { _, _, _, _, _, _, _ -> false },
+    val onPasteTextInPane: (
+        text: String,
+        isRawNotee: Boolean,
+        afterBlockKey: String?,
+    ) -> Boolean = { _, _, _ -> false },
     val onUndoPane: () -> Unit = {},
     val onRedoPane: () -> Unit = {},
     val onPaneScrolledVisibleRange: (bufferId: Long, visibleRange: IntRange) -> Unit = { _, _ -> },
@@ -123,4 +129,5 @@ class PaneBuiltText(
     val byHistory: Boolean = false,
     val rangeOf: (itemKey: String) -> IntRange?,
     val itemRangeOf: (itemKey: String) -> IntRange? = rangeOf,
+    val remoteRevision: Long = 0L,
 )

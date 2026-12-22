@@ -87,6 +87,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.isFindOrReplaceShortcut
+import com.melanoxy.noteelus.data.local.domain.model.isPaneSelectionKey
 import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
 import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
@@ -353,6 +354,8 @@ fun CompositionScreen(
                 } else if (!isEditingTopBarTitle && !isSearchBarFocused && paneBlocks.isFallbackFocus && event.toShortcut() == KeyShortcut.REDO) {
                     compositionUiState.onRedoPane()
                     true
+                } else if (!isEditingTopBarTitle && !isSearchBarFocused && paneBlocks.isFallbackFocus && event.isPaneSelectionKey(Key.V)) {
+                    paneSelection.pasteTextFromClipboard()
                 } else !isEditingTopBarTitle && event.isPasteKey() && compositionUiState.onPasteFiles()
             }
             .onFocusChanged { paneBlocks.cardHasFocus = it.hasFocus }
@@ -609,6 +612,7 @@ fun CompositionScreen(
         paneSelection.clipboard = clipboardManager
         paneSelection.onCopyText = compositionUiState.onCopyPaneSelection
         paneSelection.onReplaceText = compositionUiState.onReplacePaneSelection
+        paneSelection.onPasteTextInPane = compositionUiState.onPasteTextInPane
         paneSelection.onDeleteBlock = paneBlocks.onDelete
         paneSelection.onPasteFiles = compositionUiState.onPasteFiles
         paneSelection.onUndo = compositionUiState.onUndoPane

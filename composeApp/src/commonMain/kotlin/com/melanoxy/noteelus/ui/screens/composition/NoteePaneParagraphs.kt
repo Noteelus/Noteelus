@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
+import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.notee.NoteeEdit
@@ -88,6 +89,72 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
         return when (val r = result) {
             is NoteeShownWritten.Written -> if (written == null) NoteeShownWritten.Stale else NoteeShownWritten.Written(
                 r.block.withTextVersion(written.second),
+                r.shown,
+                r.caret,
+            )
+            NoteeShownWritten.Stale -> {
+                if (written == null && expected.text == base && session.currentRemoteRevision() > expected.revision) {
+                    writeRebasedOnRemote(bufferId, expected, baseShown, from, to, typed, burst, valueOf, styled, writing)
+                } else {
+                    NoteeShownWritten.Stale
+                }
+            }
+            else -> r
+        }
+    }
+
+    private fun writeRebasedOnRemote(
+        bufferId: Long,
+        expected: NoteePaneBlock,
+        baseShown: String,
+        from: Int,
+        to: Int,
+        typed: String,
+        burst: Any,
+        valueOf: (String) -> NoteeShownValue,
+        styled: (String) -> AnnotatedString,
+        writing: (NoteePaneBlock) -> Unit,
+    ): NoteeShownWritten {
+        var result: NoteeShownWritten = NoteeShownWritten.Stale
+        var editedOffset: Int? = null
+        val committedVersion = session.editAndGetTextVersion(bufferId, EditKind.FieldKeys, burst) { value ->
+            result = NoteeShownWritten.Stale
+            editedOffset = null
+            val note = value.text
+            val resolved = session.resolveRemoteEditedBlock(bufferId, note, expected, kind = null, blocksOf = blocksCache::blocksOf)
+                ?: return@editAndGetTextVersion value
+            val (remoteBlock, current, _) = resolved
+            val remoteShown = parseNoteeInline(current, valueOf).text
+            val mappedFrom = mapOffsetAcrossDiff(baseShown, remoteShown, from)
+            val mappedTo = mapOffsetAcrossDiff(baseShown, remoteShown, to)
+            val rebasedFrom = minOf(mappedFrom, mappedTo)
+            val rebasedTo = maxOf(mappedFrom, mappedTo)
+            val edit = noteeSourceEditOf(current, rebasedFrom, rebasedTo, typed.withLineEnds(noteeLineEndOf(note)), valueOf) { changed ->
+                keepsItsBlocks(note, remoteBlock.start, current.length, changed)
+            }
+            if (edit == null) {
+                result = NoteeShownWritten.Refused
+                return@editAndGetTextVersion value
+            }
+            val text = current.replaceRange(edit.start, edit.end, edit.text)
+            val styledNew = styled(text)
+            val caret = (styledNew.length - (remoteShown.length - rebasedTo)).coerceIn(0, styledNew.length)
+            val change = changeOf(current, text)
+            val resultValue = value.replaceKeepingSelection(remoteBlock.start + change.start, remoteBlock.start + change.end, change.text)
+            editedOffset = (remoteBlock.start + change.start + change.text.length).coerceIn(0, resultValue.text.length)
+            result = NoteeShownWritten.Written(
+                NoteePaneBlock(remoteBlock.start, text, session.currentRemoteRevision()).also(writing),
+                styledNew,
+                caret = caret,
+            )
+            resultValue
+        }
+        if (result is NoteeShownWritten.Written && editedOffset != null) {
+            session.recordPaneEdit(bufferId, editedOffset!!)
+        }
+        return when (val r = result) {
+            is NoteeShownWritten.Written -> if (committedVersion == null) NoteeShownWritten.Stale else NoteeShownWritten.Written(
+                r.block.withTextVersion(committedVersion),
                 r.shown,
                 r.caret,
             )

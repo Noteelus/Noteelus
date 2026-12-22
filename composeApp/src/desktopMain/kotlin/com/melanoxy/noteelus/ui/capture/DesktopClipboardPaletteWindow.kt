@@ -24,7 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
@@ -215,38 +217,28 @@ internal fun DesktopClipboardPaletteContent(
         modifier = modifier
             .captureCardSurface(backgroundColor = Notee.colors.cardBg, borderColor = Notee.colors.borderSoft)
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val primary = if (KeychainPlatformActions.isMacOs) event.isMetaPressed else event.isCtrlPressed
-                val current = filtered.getOrNull(selectedIndex)
-                when {
-                    event.key == Key.Escape -> {
-                        onDismiss(); true
-                    }
-                    event.key == Key.DirectionDown -> {
-                        if (filtered.isNotEmpty()) onSelectIndex((selectedIndex + 1) % filtered.size)
-                        true
-                    }
-                    event.key == Key.DirectionUp -> {
-                        if (filtered.isNotEmpty()) onSelectIndex(if (selectedIndex <= 0) filtered.lastIndex else selectedIndex - 1)
-                        true
-                    }
-                    event.key == Key.Enter && primary -> {
-                        current?.let { onSendToNoteelus(it); onDismiss() }
-                        true
-                    }
-                    event.key == Key.Enter -> {
-                        current?.let { onInsertAtCursor(it, event.isShiftPressed); onDismiss() }
-                        true
-                    }
-                    primary && event.key == Key.P -> {
-                        current?.let(onTogglePin)
-                        true
-                    }
-                    primary && event.key == Key.Backspace -> {
-                        current?.let(onDeleteEntry)
-                        true
-                    }
-                    else -> false
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    onDismiss()
+                    true
+                } else if (!isLockedHidden) {
+                    handleClipboardListKeyEvent(
+                        event = event,
+                        entries = filtered,
+                        selectedIndex = selectedIndex,
+                        onSelectIndex = onSelectIndex,
+                        onInsertAtCursor = { entry, plain ->
+                            onDismiss()
+                            onInsertAtCursor(entry, plain)
+                        },
+                        onSendToNoteelus = { entry ->
+                            onDismiss()
+                            onSendToNoteelus(entry)
+                        },
+                        onTogglePin = onTogglePin,
+                        onDeleteEntry = onDeleteEntry,
+                    )
+                } else {
+                    false
                 }
             }
             .padding(12.dp),
@@ -314,5 +306,66 @@ internal fun DesktopClipboardPaletteContent(
                 }
             }
         }
+    }
+}
+
+internal fun clipboardQuickPickIndex(key: Key): Int? = when (key) {
+    Key.One, Key.NumPad1 -> 0
+    Key.Two, Key.NumPad2 -> 1
+    Key.Three, Key.NumPad3 -> 2
+    Key.Four, Key.NumPad4 -> 3
+    Key.Five, Key.NumPad5 -> 4
+    Key.Six, Key.NumPad6 -> 5
+    Key.Seven, Key.NumPad7 -> 6
+    Key.Eight, Key.NumPad8 -> 7
+    Key.Nine, Key.NumPad9 -> 8
+    else -> null
+}
+
+internal fun handleClipboardListKeyEvent(
+    event: KeyEvent,
+    entries: List<ClipboardEntry>,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    onInsertAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onSendToNoteelus: (ClipboardEntry) -> Unit,
+    onTogglePin: (ClipboardEntry) -> Unit,
+    onDeleteEntry: (ClipboardEntry) -> Unit,
+    isMacOs: Boolean = KeychainPlatformActions.isMacOs,
+): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    val primary = if (isMacOs) event.isMetaPressed else event.isCtrlPressed
+    val current = entries.getOrNull(selectedIndex)
+    val quickIdx = if (primary && !event.isAltPressed) clipboardQuickPickIndex(event.key) else null
+    return when {
+        quickIdx != null -> {
+            entries.getOrNull(quickIdx)?.let { onInsertAtCursor(it, event.isShiftPressed) }
+            true
+        }
+        event.key == Key.DirectionDown -> {
+            if (entries.isNotEmpty()) onSelectIndex((selectedIndex + 1) % entries.size)
+            true
+        }
+        event.key == Key.DirectionUp -> {
+            if (entries.isNotEmpty()) onSelectIndex(if (selectedIndex <= 0) entries.lastIndex else selectedIndex - 1)
+            true
+        }
+        (event.key == Key.Enter || event.key == Key.NumPadEnter) && primary -> {
+            current?.let(onSendToNoteelus)
+            true
+        }
+        event.key == Key.Enter || event.key == Key.NumPadEnter -> {
+            current?.let { onInsertAtCursor(it, event.isShiftPressed) }
+            true
+        }
+        primary && !event.isAltPressed && event.key == Key.P -> {
+            current?.let(onTogglePin)
+            true
+        }
+        primary && !event.isAltPressed && (event.key == Key.Backspace || event.key == Key.Delete) -> {
+            current?.let(onDeleteEntry)
+            true
+        }
+        else -> false
     }
 }

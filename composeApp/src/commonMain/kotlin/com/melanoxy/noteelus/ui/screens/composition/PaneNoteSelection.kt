@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
+import com.melanoxy.noteelus.data.lan.mapSelectionRangeAcrossDiff
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.isPaneSelectionKey
 import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
@@ -80,6 +82,7 @@ internal data class PaneActiveSelection(
     val anchor: PaneSelectionPoint,
     val end: PaneSelectionPoint,
     val singleBlockKey: String? = null,
+    val remoteRevision: Long = 0L,
 ) {
     val isForward: Boolean
         get() = anchor.sourceOffset < end.sourceOffset ||
@@ -131,15 +134,17 @@ internal class PaneNoteSelection {
     var builtProvider: () -> PaneBuiltText? = { null }
     var blocksProvider: () -> PaneBlocks? = { null }
     var clipboard: ClipboardManager? = null
-    var onCopyText: (minSource: Int, maxSource: Int) -> String? = { _, _ -> null }
+    var onCopyText: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null }
     var onReplaceText: (
         expectedText: String,
+        expectedRemoteRevision: Long,
         minSource: Int,
         maxSource: Int,
         replacement: String,
         isRawNotee: Boolean,
         focusRequest: NoteeFocusRequest?,
-    ) -> Boolean = { _, _, _, _, _, _ -> false }
+    ) -> Boolean = { _, _, _, _, _, _, _ -> false }
+    var onPasteTextInPane: (text: String, isRawNotee: Boolean, afterBlockKey: String?) -> Boolean = { _, _, _ -> false }
     var onDeleteBlock: ((itemKey: String) -> Unit)? = null
     var suppressSingleBlockPressUptime: Long = -1L
     var onPasteFiles: () -> Boolean = { false }
@@ -149,6 +154,7 @@ internal class PaneNoteSelection {
     // Live anchor of the caret/selection start in the note, preserved even when its block scrolls out of LazyColumn
     private var lastAnchorBufferId: Long = -1L
     private var lastAnchorNoteText: String = ""
+    private var lastAnchorRemoteRevision: Long = 0L
     private var lastAnchor: PaneSelectionPoint? = null
 
     // Provider of the currently focused single-block editor's anchor point, if one has focus now
@@ -193,6 +199,7 @@ internal class PaneNoteSelection {
         val built = builtProvider() ?: return
         lastAnchorBufferId = built.bufferId
         lastAnchorNoteText = built.text
+        lastAnchorRemoteRevision = built.remoteRevision
         lastAnchor = point
     }
 
@@ -216,6 +223,7 @@ internal class PaneNoteSelection {
             anchor = PaneSelectionPoint(start),
             end = PaneSelectionPoint(end),
             singleBlockKey = itemKey,
+            remoteRevision = built.remoteRevision,
         )
         keepsFocus = true
         runCatching { focusRequester.requestFocus() }
@@ -228,6 +236,14 @@ internal class PaneNoteSelection {
     }
 
     fun syncWithBuild(built: PaneBuiltText?) {
+        if (built != null && lastAnchor != null && lastAnchorBufferId == built.bufferId &&
+            lastAnchorNoteText != built.text && built.remoteRevision > lastAnchorRemoteRevision
+        ) {
+            val mapped = mapOffsetAcrossDiff(lastAnchorNoteText, built.text, lastAnchor!!.sourceOffset)
+            lastAnchorNoteText = built.text
+            lastAnchorRemoteRevision = built.remoteRevision
+            lastAnchor = PaneSelectionPoint(mapped)
+        }
         val current = active ?: return
         val blockKey = current.singleBlockKey
         if (blockKey != null && isSelectionBoxFocused && built != null && built.bufferId == current.bufferId) {
@@ -241,6 +257,7 @@ internal class PaneNoteSelection {
                         noteText = built.text,
                         anchor = PaneSelectionPoint(start),
                         end = PaneSelectionPoint(end),
+                        remoteRevision = built.remoteRevision,
                     )
                     return
                 }
@@ -248,9 +265,22 @@ internal class PaneNoteSelection {
             active = null
             return
         }
-        if (built == null || built.bufferId != current.bufferId || built.text != current.noteText) {
-            active = null
+        if (built != null && built.bufferId == current.bufferId && built.text == current.noteText) return
+        if (built != null && built.bufferId == current.bufferId && built.remoteRevision > current.remoteRevision) {
+            val (mappedMin, mappedMax) = mapSelectionRangeAcrossDiff(current.noteText, built.text, current.minSource, current.maxSource)
+            if (mappedMin < mappedMax) {
+                val nextAnchor = if (current.isForward) mappedMin else mappedMax
+                val nextEnd = if (current.isForward) mappedMax else mappedMin
+                active = current.copy(
+                    noteText = built.text,
+                    anchor = PaneSelectionPoint(nextAnchor),
+                    end = PaneSelectionPoint(nextEnd),
+                    remoteRevision = built.remoteRevision,
+                )
+                return
+            }
         }
+        active = null
     }
 
     fun currentAnchor(built: PaneBuiltText): PaneSelectionPoint {
@@ -258,6 +288,7 @@ internal class PaneNoteSelection {
         focusedAnchorProvider?.invoke()?.let {
             lastAnchorBufferId = built.bufferId
             lastAnchorNoteText = built.text
+            lastAnchorRemoteRevision = built.remoteRevision
             lastAnchor = it
             return it
         }
@@ -275,6 +306,7 @@ internal class PaneNoteSelection {
             noteText = built.text,
             anchor = PaneSelectionPoint(0),
             end = PaneSelectionPoint(built.text.length),
+            remoteRevision = built.remoteRevision,
         )
         keepsFocus = true
         if (isSelectionBoxFocused) runCatching { focusRequester.requestFocus() }
@@ -298,6 +330,7 @@ internal class PaneNoteSelection {
     ): Boolean {
         lastAnchorBufferId = built.bufferId
         lastAnchorNoteText = built.text
+        lastAnchorRemoteRevision = built.remoteRevision
         lastAnchor = start
 
         if (collapseSameBlockToField && start.textKey != null && start.textKey == arrival.textKey) {
@@ -313,6 +346,7 @@ internal class PaneNoteSelection {
             noteText = built.text,
             anchor = start,
             end = arrival,
+            remoteRevision = built.remoteRevision,
         )
         if (!next.hasSpan && start.textKey != null) {
             val target = targets[start.textKey]
@@ -364,6 +398,7 @@ internal class PaneNoteSelection {
             if (target != null) {
                 lastAnchorBufferId = built.bufferId
                 lastAnchorNoteText = built.text
+                lastAnchorRemoteRevision = built.remoteRevision
                 lastAnchor = start
                 target.selectSingle(start.shownOffset, arrival.shownOffset)
                 return true
@@ -374,6 +409,7 @@ internal class PaneNoteSelection {
             noteText = built.text,
             anchor = start,
             end = arrival,
+            remoteRevision = built.remoteRevision,
         )
         runCatching { focusRequester.requestFocus() }
         return true
@@ -537,7 +573,7 @@ internal class PaneNoteSelection {
     fun copySelection(): Boolean {
         val sel = active ?: return false
         if (sel.minSource >= sel.maxSource) return false
-        val shown = onCopyText(sel.minSource, sel.maxSource) ?: return false
+        val shown = onCopyText(sel.noteText, sel.minSource, sel.maxSource) ?: return false
         val raw = sel.noteText.substring(
             sel.minSource.coerceIn(0, sel.noteText.length),
             sel.maxSource.coerceIn(0, sel.noteText.length),
@@ -585,7 +621,7 @@ internal class PaneNoteSelection {
         val sel = active ?: return false
         if (sel.minSource >= sel.maxSource) return false
         val holdReq = if (holdFurtherKeys) NoteeFocusRequest(0) else null
-        val didReplace = onReplaceText(sel.noteText, sel.minSource, sel.maxSource, replacement, isRawNotee, holdReq)
+        val didReplace = onReplaceText(sel.noteText, sel.remoteRevision, sel.minSource, sel.maxSource, replacement, isRawNotee, holdReq)
         if (didReplace) {
             active = null
             pendingHeld = holdReq
@@ -593,15 +629,14 @@ internal class PaneNoteSelection {
         return didReplace
     }
 
-    private fun pasteIntoEmptyNote(): Boolean {
-        val built = builtProvider()?.takeIf { it.text.isEmpty() } ?: return false
+    fun pasteTextFromClipboard(afterBlockKey: String? = null): Boolean {
         if (onPasteFiles()) return true
         val clipText = runCatching { clipboard?.getText()?.text }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return false
         val rawMatch = NoteeCopiedPaneSelection.rawSource?.takeIf { NoteeCopiedPaneSelection.shownText == clipText }
         return if (rawMatch != null) {
-            onReplaceText(built.text, 0, 0, rawMatch, true, null)
+            onPasteTextInPane(rawMatch, true, afterBlockKey)
         } else {
-            onReplaceText(built.text, 0, 0, clipText, false, null)
+            onPasteTextInPane(clipText, false, afterBlockKey)
         }
     }
 
@@ -631,14 +666,14 @@ internal class PaneNoteSelection {
                 onRedo()
                 return true
             }
-            if (event.isPaneSelectionKey(Key.V) && pasteIntoEmptyNote()) {
+            if (event.isPaneSelectionKey(Key.V) && pasteTextFromClipboard()) {
                 return true
             }
             val typed = event.typedSelectionChar()
             val built = builtProvider()
             if (typed != null && built != null && built.text.isEmpty()) {
                 val holdReq = NoteeFocusRequest(0)
-                if (onReplaceText("", 0, 0, typed, false, holdReq)) {
+                if (onReplaceText("", built.remoteRevision, 0, 0, typed, false, holdReq)) {
                     pendingHeld = holdReq
                     return true
                 }
@@ -671,6 +706,13 @@ internal class PaneNoteSelection {
             return true
         }
         if (sel.singleBlockKey != null) {
+            if (event.isPaneSelectionKey(Key.V)) {
+                if (pasteTextFromClipboard(afterBlockKey = sel.singleBlockKey)) {
+                    clear()
+                    return true
+                }
+                return false
+            }
             val isPlain = !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed
             if ((event.key == Key.Backspace || event.key == Key.Delete) && isPlain) {
                 if (event.type == KeyEventType.KeyDown) deleteSelection()

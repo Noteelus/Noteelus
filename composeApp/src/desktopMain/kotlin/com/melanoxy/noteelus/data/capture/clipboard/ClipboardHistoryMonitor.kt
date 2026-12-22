@@ -22,7 +22,7 @@ import java.awt.datatransfer.UnsupportedFlavorException
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.imageio.ImageIO
 
 enum class ClipboardPasteResult {
@@ -41,7 +41,7 @@ class ClipboardHistoryMonitor(
     private val shouldSkipNoteelusCopy: () -> Boolean = { false },
 ) {
     private var pollJob: Job? = null
-    private val ignoreNextChanges = AtomicInteger(0)
+    private val ignoreNextChangeFlag = AtomicBoolean(false)
 
     @Volatile
     private var lastSeq: Long = Long.MIN_VALUE
@@ -72,7 +72,36 @@ class ClipboardHistoryMonitor(
     }
 
     fun ignoreNextChange() {
-        ignoreNextChanges.incrementAndGet()
+        ignoreNextChangeFlag.set(true)
+    }
+
+    internal fun runInternalClipboardWrite(expectedHash: String?, write: () -> Boolean): Boolean {
+        val seqBefore = runCatching { platform.getClipboardSequenceNumber() }.getOrNull()
+        ignoreNextChangeFlag.set(true)
+        val ok = runCatching(write).getOrDefault(false)
+        val seqAfter = runCatching { platform.getClipboardSequenceNumber() }.getOrNull()
+        val seqConfirm = runCatching { platform.getClipboardSequenceNumber() }.getOrNull()
+        if (!ok) {
+            if (seqAfter == null || seqBefore == null || seqAfter == seqBefore || seqAfter != seqConfirm) {
+                ignoreNextChangeFlag.set(false)
+            }
+            return false
+        }
+        if (expectedHash != null) {
+            lastHashSeen = expectedHash
+        }
+        if (seqAfter != null && seqConfirm != null && seqAfter == seqConfirm) {
+            if (seqBefore != null && seqAfter != seqBefore) {
+                lastSeq = seqAfter
+                ignoreNextChangeFlag.set(false)
+            } else if (expectedHash != null) {
+                // Hash deduplication already guards this write; don't risk swallowing a different copy.
+                ignoreNextChangeFlag.set(false)
+            }
+        } else if (expectedHash != null) {
+            ignoreNextChangeFlag.set(false)
+        }
+        return true
     }
 
     fun restoreToClipboard(
@@ -80,30 +109,45 @@ class ClipboardHistoryMonitor(
         plainTextOnly: Boolean = false,
         pasteImmediately: Boolean = false,
     ): Boolean {
-        ignoreNextChange()
         val toolkit = Toolkit.getDefaultToolkit()
         val clipboard = toolkit.systemClipboard
         val restored = when (entry.kind) {
             ClipboardItemKind.TEXT, ClipboardItemKind.URL -> {
                 val txt = entry.text.orEmpty()
-                runCatching { clipboard.setContents(StringSelection(txt), null) }.isSuccess
+                val hash = if (txt.isNotEmpty()) "txt:${txt.hashCode()}:${txt.length}" else null
+                runInternalClipboardWrite(expectedHash = hash) {
+                    runCatching { clipboard.setContents(StringSelection(txt), null) }.isSuccess
+                }
             }
             ClipboardItemKind.IMAGE -> {
                 if (plainTextOnly) {
-                    runCatching { clipboard.setContents(StringSelection(entry.previewTitle), null) }.isSuccess
+                    val txt = entry.previewTitle
+                    val hash = if (txt.isNotEmpty()) "txt:${txt.hashCode()}:${txt.length}" else null
+                    runInternalClipboardWrite(expectedHash = hash) {
+                        runCatching { clipboard.setContents(StringSelection(txt), null) }.isSuccess
+                    }
                 } else {
                     val imgFile = store.imageFileOf(entry) ?: return false
                     val pngBytes = runCatching { imgFile.readBytes() }.getOrNull() ?: return false
-                    copyPngToSystemClipboard(platform, pngBytes)
+                    runInternalClipboardWrite(expectedHash = null) {
+                        copyPngToSystemClipboard(platform, pngBytes)
+                    }
                 }
             }
             ClipboardItemKind.FILES -> {
                 if (plainTextOnly) {
-                    runCatching { clipboard.setContents(StringSelection(entry.filePaths.joinToString("\n")), null) }.isSuccess
+                    val txt = entry.filePaths.joinToString("\n")
+                    val hash = if (txt.isNotEmpty()) "txt:${txt.hashCode()}:${txt.length}" else null
+                    runInternalClipboardWrite(expectedHash = hash) {
+                        runCatching { clipboard.setContents(StringSelection(txt), null) }.isSuccess
+                    }
                 } else {
                     val files = entry.filePaths.map(::File).filter { it.exists() }
                     if (files.isEmpty()) return false
-                    runCatching { clipboard.setContents(FileListSelection(files), null) }.isSuccess
+                    val hash = "files:" + files.joinToString("\n") { it.absolutePath }
+                    runInternalClipboardWrite(expectedHash = hash) {
+                        runCatching { clipboard.setContents(FileListSelection(files), null) }.isSuccess
+                    }
                 }
             }
         }
@@ -175,8 +219,7 @@ class ClipboardHistoryMonitor(
         if (seq == lastSeq) return
         lastSeq = seq
 
-        if (ignoreNextChanges.get() > 0) {
-            ignoreNextChanges.decrementAndGet()
+        if (ignoreNextChangeFlag.compareAndSet(true, false)) {
             return
         }
         if (platform.isClipboardConcealed()) return

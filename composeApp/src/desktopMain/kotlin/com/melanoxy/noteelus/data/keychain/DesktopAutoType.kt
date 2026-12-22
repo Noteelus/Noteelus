@@ -10,6 +10,8 @@ import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
+import java.awt.Component
+import java.awt.Container
 import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.KeyboardFocusManager
@@ -41,9 +43,21 @@ object DesktopAutoType {
 
     private val overlayWindowTitles = setOf(
         "Noteelus Tray",
+        "Noteelus Sélection",
+        "Aperçu capture",
+        "Noteelus Toast",
+        "Enregistrement Noteelus",
+        "Capture texte Noteelus",
         "Noteelus Presse-papiers",
+        "Éditer la vidéo",
+        "Annoter la capture",
         "Aperçu presse-papiers",
         "Aperçu presse-papiers étendu",
+        "Noteelus Webclip",
+        "Noteelus Scroll Capture",
+        "Noteelus Scroll Border",
+        "Noteelus Agenda Reminder",
+        "Noteelus MCP Activity",
         "Noteelus Capture",
         "Noteelus Quick-Fill",
     )
@@ -54,7 +68,13 @@ object DesktopAutoType {
         "TaskListThumbnailWnd",
         "Progman",
         "WorkerW",
+        "Windows.UI.Core.CoreWindow",
     )
+
+    internal fun isOverlayWindowTitle(title: String?): Boolean {
+        if (title.isNullOrEmpty()) return false
+        return title in overlayWindowTitles || title.startsWith("Noteelus Sélection")
+    }
 
     @Volatile private var previousMacPid: Int = -1
     @Volatile private var previousWinHwnd: WinDef.HWND? = null
@@ -62,8 +82,21 @@ object DesktopAutoType {
     @Volatile private var previousTargetIsSelf: Boolean = false
     @Volatile private var previousSelfWindow: WeakReference<Window>? = null
 
+    private fun hasCapturedTarget(): Boolean =
+        previousTargetIsSelf || previousMacPid > 0 || previousWinHwnd != null || !previousLinuxWindowId.isNullOrBlank()
+
+    private fun hasFocusedOverlayWindow(): Boolean {
+        val kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        val active = kfm.activeWindow ?: kfm.focusedWindow
+        if (active != null && active.isShowing && active.isClipboardOverlayWindow()) return true
+        return Window.getWindows().any { it.isShowing && it.isFocused && it.isClipboardOverlayWindow() }
+    }
+
     fun capturePreviousTarget() {
         if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") return
+        // If one of our own capture/tray overlays currently holds focus (e.g. opening Palette or
+        // Quick Note while the Tray Popover is open), keep the original external/main target.
+        if (hasFocusedOverlayWindow() && hasCapturedTarget()) return
         val selfPid = ProcessHandle.current().pid().toInt()
         val activeSelfWin = findActiveNoteelusWindow()
         when {
@@ -120,7 +153,7 @@ object DesktopAutoType {
             is java.awt.Dialog -> this.title
             else -> null
         }
-        return title != null && title in overlayWindowTitles
+        return isOverlayWindowTitle(title)
     }
 
     private fun findActiveNoteelusWindow(): Window? {
@@ -135,11 +168,11 @@ object DesktopAutoType {
 
     private fun resolveWindowsTargetHwnd(): WinDef.HWND? {
         val fg = User32.INSTANCE.GetForegroundWindow()
-        if (fg != null && !isIgnoredWindowsShellWindow(fg)) return fg
+        if (fg != null && !isIgnoredWindowsShellWindow(fg, strictScan = false)) return fg
         var found: WinDef.HWND? = null
         User32.INSTANCE.EnumWindows(
             WinUser.WNDENUMPROC { hwnd, _ ->
-                if (hwnd != null && User32.INSTANCE.IsWindowVisible(hwnd) && !isIgnoredWindowsShellWindow(hwnd)) {
+                if (hwnd != null && User32.INSTANCE.IsWindowVisible(hwnd) && !isIgnoredWindowsShellWindow(hwnd, strictScan = true)) {
                     found = hwnd
                     false
                 } else {
@@ -151,7 +184,7 @@ object DesktopAutoType {
         return found ?: fg
     }
 
-    private fun isIgnoredWindowsShellWindow(hwnd: WinDef.HWND): Boolean {
+    private fun isIgnoredWindowsShellWindow(hwnd: WinDef.HWND, strictScan: Boolean): Boolean {
         val clsBuf = CharArray(128)
         val clsLen = User32.INSTANCE.GetClassName(hwnd, clsBuf, clsBuf.size)
         if (clsLen > 0) {
@@ -162,9 +195,24 @@ object DesktopAutoType {
         val titleLen = User32.INSTANCE.GetWindowText(hwnd, titleBuf, titleBuf.size)
         if (titleLen > 0) {
             val title = String(titleBuf, 0, titleLen)
-            if (title in overlayWindowTitles) return true
+            if (isOverlayWindowTitle(title)) return true
+        }
+        if (strictScan) {
+            val exStyle = runCatching { User32.INSTANCE.GetWindowLong(hwnd, WinUser.GWL_EXSTYLE) }.getOrDefault(0)
+            if ((exStyle and (WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE)) != 0) return true
+            if (isWindowsCloaked(hwnd)) return true
+            val rect = WinDef.RECT()
+            if (runCatching { User32.INSTANCE.GetWindowRect(hwnd, rect) }.getOrDefault(false)) {
+                if (rect.right <= rect.left || rect.bottom <= rect.top) return true
+            }
         }
         return false
+    }
+
+    private fun isWindowsCloaked(hwnd: WinDef.HWND): Boolean {
+        val cloaked = IntByReference(0)
+        val hr = runCatching { Dwmapi.INSTANCE.DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, cloaked, 4) }.getOrDefault(-1)
+        return hr == 0 && cloaked.value != 0
     }
 
     fun isMacAccessibilityGranted(): Boolean {
@@ -275,7 +323,7 @@ object DesktopAutoType {
                 else AutoTypePasteResult.Failed
             }
             isLinux -> {
-                if (pasteLinuxExternal()) AutoTypePasteResult.Pasted
+                if (typeLinux { pasteLinuxExternal() }) AutoTypePasteResult.Pasted
                 else AutoTypePasteResult.Failed
             }
             else -> AutoTypePasteResult.Failed
@@ -289,9 +337,10 @@ object DesktopAutoType {
                 SwingUtilities.invokeAndWait {
                     targetWin.toFront()
                     targetWin.requestFocus()
+                    findKeyListeningDescendant(targetWin)?.requestFocusInWindow()
                 }
             }
-            Thread.sleep(110)
+            waitForSelfWindowFocus(targetWin, timeoutMs = 260L)
         }
         return when {
             isMac -> {
@@ -315,16 +364,75 @@ object DesktopAutoType {
         }
     }
 
+    private fun waitForSelfWindowFocus(targetWin: Window, timeoutMs: Long) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            var ready = false
+            runCatching {
+                SwingUtilities.invokeAndWait {
+                    val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
+                    val ownerWin = owner?.let { SwingUtilities.getWindowAncestor(it) ?: (it as? Window) }
+                    ready = targetWin.isFocused && owner != null && ownerWin === targetWin &&
+                        !ownerWin.isClipboardOverlayWindow()
+                }
+            }
+            if (ready) return
+            Thread.sleep(20)
+        }
+    }
+
+    internal fun resolveAwtPasteTarget(
+        window: Window?,
+        focusOwner: Component? = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner,
+    ): Component? {
+        if (focusOwner != null && focusOwner !is Window) {
+            val ownerWin = SwingUtilities.getWindowAncestor(focusOwner)
+            val overlay = ownerWin?.isClipboardOverlayWindow() == true
+            val matchesWindow = window == null || ownerWin === window
+            if (!overlay && matchesWindow && focusOwner.keyListeners.isNotEmpty()) {
+                return focusOwner
+            }
+        }
+        if (window != null && !window.isClipboardOverlayWindow()) {
+            findKeyListeningDescendant(window)?.let { return it }
+            if (window.keyListeners.isNotEmpty()) return window
+        }
+        if (focusOwner != null && focusOwner !is Window) {
+            val ownerWin = SwingUtilities.getWindowAncestor(focusOwner)
+            if (ownerWin?.isClipboardOverlayWindow() != true && (window == null || ownerWin === window) && focusOwner.isFocusable) {
+                return focusOwner
+            }
+        }
+        return null
+    }
+
+    private fun findKeyListeningDescendant(container: Container): Component? {
+        for (child in container.components) {
+            if (!child.isVisible) continue
+            if (child !is Window && child.isFocusable && child.keyListeners.isNotEmpty()) {
+                return child
+            }
+            if (child is Container) {
+                findKeyListeningDescendant(child)?.let { return it }
+            }
+        }
+        return null
+    }
+
     private fun dispatchSyntheticAwtPaste(window: Window?, isMacMeta: Boolean): Boolean {
         var dispatched = false
         runCatching {
             SwingUtilities.invokeAndWait {
-                val target = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: window ?: return@invokeAndWait
+                val target = resolveAwtPasteTarget(window) ?: return@invokeAndWait
+                if (!target.isFocusOwner) {
+                    target.requestFocusInWindow()
+                }
                 val mods = if (isMacMeta) InputEvent.META_DOWN_MASK else InputEvent.CTRL_DOWN_MASK
+                val keyChar = if (isMacMeta) 'v' else '\u0016'
                 val now = System.currentTimeMillis()
                 val queue = Toolkit.getDefaultToolkit().systemEventQueue
-                queue.postEvent(KeyEvent(target, KeyEvent.KEY_PRESSED, now, mods, KeyEvent.VK_V, 'v'))
-                queue.postEvent(KeyEvent(target, KeyEvent.KEY_RELEASED, now + 10L, mods, KeyEvent.VK_V, 'v'))
+                queue.postEvent(KeyEvent(target, KeyEvent.KEY_PRESSED, now, mods, KeyEvent.VK_V, keyChar, KeyEvent.KEY_LOCATION_STANDARD))
+                queue.postEvent(KeyEvent(target, KeyEvent.KEY_RELEASED, now + 10L, mods, KeyEvent.VK_V, keyChar, KeyEvent.KEY_LOCATION_STANDARD))
                 dispatched = true
             }
         }
@@ -578,19 +686,44 @@ object DesktopAutoType {
 
     private fun sendWinCtrlCombo(vk: Int) {
         val user32 = User32.INSTANCE
-        val inputs = WinUser.INPUT().toArray(4) as Array<WinUser.INPUT>
         val keyUp = WinUser.KEYBDINPUT.KEYEVENTF_KEYUP.toLong()
+        // Release physically held Shift/Alt (e.g. after Shift+Enter in clipboard palette) so Ctrl+V
+        // is not delivered as Ctrl+Shift+V or Ctrl+Alt+V.
+        val heldModifiers = listOf(VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_MENU, VK_LMENU, VK_RMENU).filter { mod ->
+            (user32.GetAsyncKeyState(mod).toInt() and 0x8000) != 0
+        }
+        val total = heldModifiers.size + 4
+        val inputs = WinUser.INPUT().toArray(total) as Array<WinUser.INPUT>
         fun fill(idx: Int, code: Int, flags: Long) {
             inputs[idx].type = WinDef.DWORD(WinUser.INPUT.INPUT_KEYBOARD.toLong())
             inputs[idx].input.setType("ki")
             inputs[idx].input.ki.wVk = WinDef.WORD(code.toLong())
             inputs[idx].input.ki.dwFlags = WinDef.DWORD(flags)
         }
-        fill(0, VK_CONTROL, 0)
-        fill(1, vk, 0)
-        fill(2, vk, keyUp)
-        fill(3, VK_CONTROL, keyUp)
-        user32.SendInput(WinDef.DWORD(4), inputs, inputs[0].size())
+        var idx = 0
+        for (mod in heldModifiers) {
+            fill(idx++, mod, keyUp)
+        }
+        fill(idx++, VK_CONTROL, 0)
+        fill(idx++, vk, 0)
+        fill(idx++, vk, keyUp)
+        fill(idx, VK_CONTROL, keyUp)
+        user32.SendInput(WinDef.DWORD(total.toLong()), inputs, inputs[0].size())
+    }
+
+    private interface Dwmapi : Library {
+        fun DwmGetWindowAttribute(
+            hwnd: WinDef.HWND,
+            dwAttribute: Int,
+            pvAttribute: IntByReference,
+            cbAttribute: Int,
+        ): Int
+
+        companion object {
+            val INSTANCE: Dwmapi by lazy {
+                Native.load("dwmapi", Dwmapi::class.java)
+            }
+        }
     }
 
     private interface ApplicationServices : Library {
@@ -627,7 +760,16 @@ object DesktopAutoType {
     private const val KEYEVENTF_UNICODE = 0x0004
     private const val VK_TAB = 0x09
     private const val VK_RETURN = 0x0D
+    private const val VK_SHIFT = 0x10
     private const val VK_CONTROL = 0x11
+    private const val VK_MENU = 0x12
+    private const val VK_LSHIFT = 0xA0
+    private const val VK_RSHIFT = 0xA1
+    private const val VK_LMENU = 0xA4
+    private const val VK_RMENU = 0xA5
     private const val VK_C = 0x43
     private const val VK_V = 0x56
+    private const val WS_EX_TOOLWINDOW = 0x00000080
+    private const val WS_EX_NOACTIVATE = 0x08000000
+    private const val DWMWA_CLOAKED = 14
 }

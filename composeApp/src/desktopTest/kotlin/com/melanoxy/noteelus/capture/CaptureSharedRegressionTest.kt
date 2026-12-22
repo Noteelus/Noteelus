@@ -12,11 +12,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
+import com.melanoxy.noteelus.ui.capture.DesktopClipboardPaletteContent
+import com.melanoxy.noteelus.ui.capture.DesktopTrayPopoverContent
 import com.melanoxy.noteelus.ui.capture.rememberFilteredClipboardEntries
 import com.melanoxy.noteelus.ui.capture.rememberSkiaImageBitmap
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -24,10 +30,16 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
+import java.awt.Canvas
+import java.awt.Frame
+import java.awt.GraphicsEnvironment
+import java.awt.event.KeyAdapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class CaptureSharedRegressionTest {
@@ -166,6 +178,178 @@ class CaptureSharedRegressionTest {
             scene.hoverAt(shiftedBounds.center.x, shiftedBounds.center.y)
             waitFrames(scene) { recordedY.last() > initialY }
             assertTrue(recordedY.last() > initialY, "Expected hover center Y to increase from $initialY to ${recordedY.last()}")
+        }
+    }
+
+    @Test
+    fun trayPopoverClipboardTabHandlesKeyboardNavigationInsertPinDeleteAndQuickPick() {
+        val now = 1_766_232_000_000L
+        val e1 = ClipboardEntry("e1", ClipboardItemKind.TEXT, text = "Premier élément", createdAtMs = now, contentHash = "1")
+        val e2 = ClipboardEntry("e2", ClipboardItemKind.TEXT, text = "Deuxième élément", createdAtMs = now - 1000, contentHash = "2")
+        val e3 = ClipboardEntry("e3", ClipboardItemKind.TEXT, text = "Troisième élément", createdAtMs = now - 2000, contentHash = "3")
+        val snapshot = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = true)
+            .toSnapshot(clipboardCount = 3, availableNotes = emptyList())
+
+        val inserted = mutableListOf<Pair<String, Boolean>>()
+        val sentToNoteelus = mutableListOf<String>()
+        val pinned = mutableListOf<String>()
+        val deleted = mutableListOf<String>()
+        var dismissCount = 0
+
+        TestScene(width = 328, height = 432) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                DesktopTrayPopoverContent(
+                    activeTab = 1,
+                    onActiveTabChange = {},
+                    isRecording = false,
+                    recordingSeconds = 0,
+                    isLockedHidden = false,
+                    settingsSnapshot = snapshot,
+                    allEntries = listOf(e1, e2, e3),
+                    searchEntries = { _, list -> list },
+                    imageFileOf = { null },
+                    onDismiss = { dismissCount++ },
+                    onOpenMainWindow = {},
+                    onOpenSettings = {},
+                    onQuitApp = {},
+                    onSelectDestination = {},
+                    onTriggerAction = {},
+                    onTriggerOcr = {},
+                    onStopRecording = {},
+                    onCopyClipboard = { _, _ -> },
+                    onInsertClipboardAtCursor = { entry, plain -> inserted += entry.id to plain },
+                    onSendClipboardToNoteelus = { entry -> sentToNoteelus += entry.id },
+                    onToggleClipboardPaused = {},
+                    onTogglePin = { entry -> pinned += entry.id },
+                    onDeleteEntry = { entry -> deleted += entry.id },
+                    onClearUnpinned = {},
+                    autoFocusClipboardSearch = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            scene.renderFrame()
+
+            // ArrowDown selects e2; Shift+Enter inserts e2 as plain text and dismisses
+            scene.pressKey(Key.DirectionDown)
+            scene.renderFrame()
+            scene.pressKey(Key.Enter, withShift = true)
+            scene.renderFrame()
+            assertEquals(listOf("e2" to true), inserted)
+            assertEquals(1, dismissCount)
+
+            // Cmd/Ctrl+P pins e2; Cmd/Ctrl+Backspace deletes e2
+            scene.pressKey(Key.P, withCommandKey = true)
+            scene.pressKey(Key.Backspace, withCommandKey = true)
+            scene.renderFrame()
+            assertEquals(listOf("e2"), pinned)
+            assertEquals(listOf("e2"), deleted)
+
+            // Cmd/Ctrl+Enter sends e2 to Noteelus and dismisses
+            scene.pressKey(Key.Enter, withCommandKey = true)
+            scene.renderFrame()
+            assertEquals(listOf("e2"), sentToNoteelus)
+            assertEquals(2, dismissCount)
+
+            // Cmd/Ctrl+3 quick-picks 3rd entry directly at cursor
+            scene.pressKey(Key.Three, withCommandKey = true)
+            scene.renderFrame()
+            assertEquals(listOf("e2" to true, "e3" to false), inserted)
+            assertEquals(3, dismissCount)
+        }
+    }
+
+    @Test
+    fun clipboardPaletteHandlesCmdOrCtrlNumberQuickPick() {
+        val now = 1_766_232_000_000L
+        val e1 = ClipboardEntry("p1", ClipboardItemKind.TEXT, text = "Alpha", createdAtMs = now, contentHash = "1")
+        val e2 = ClipboardEntry("p2", ClipboardItemKind.TEXT, text = "Beta", createdAtMs = now - 1000, contentHash = "2")
+        val e3 = ClipboardEntry("p3", ClipboardItemKind.TEXT, text = "Gamma", createdAtMs = now - 2000, contentHash = "3")
+
+        val inserted = mutableListOf<Pair<String, Boolean>>()
+        var dismissCount = 0
+
+        TestScene(width = 560, height = 480) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                DesktopClipboardPaletteContent(
+                    isLockedHidden = false,
+                    filtered = listOf(e1, e2, e3),
+                    query = "",
+                    onQueryChange = {},
+                    selectedIndex = 0,
+                    onSelectIndex = {},
+                    isPaused = false,
+                    linkedNoteTitle = null,
+                    imageFileOf = { null },
+                    onCopyEntry = { _, _ -> },
+                    onInsertAtCursor = { entry, plain -> inserted += entry.id to plain },
+                    onSendToNoteelus = {},
+                    onTogglePin = {},
+                    onDeleteEntry = {},
+                    onTogglePaused = {},
+                    onClearUnpinned = {},
+                    onUnlockApp = {},
+                    onDismiss = { dismissCount++ },
+                    autoFocusSearch = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            scene.renderFrame()
+
+            scene.pressKey(Key.Two, withCommandKey = true)
+            scene.renderFrame()
+            assertEquals(listOf("p2" to false), inserted)
+            assertEquals(1, dismissCount)
+
+            scene.pressKey(Key.Three, withCommandKey = true, withShift = true)
+            scene.renderFrame()
+            assertEquals(listOf("p2" to false, "p3" to true), inserted)
+            assertEquals(2, dismissCount)
+        }
+    }
+
+    @Test
+    fun desktopAutoTypeRecognizesAllOverlayTitlesAndResolvesKeyListeningTarget() {
+        assertTrue(DesktopAutoType.isOverlayWindowTitle("Noteelus Tray"))
+        assertTrue(DesktopAutoType.isOverlayWindowTitle("Noteelus Toast"))
+        assertTrue(DesktopAutoType.isOverlayWindowTitle("Capture texte Noteelus"))
+        assertTrue(DesktopAutoType.isOverlayWindowTitle("Aperçu capture"))
+        assertTrue(DesktopAutoType.isOverlayWindowTitle("Noteelus Webclip"))
+        assertTrue(DesktopAutoType.isOverlayWindowTitle("Noteelus Sélection 1"))
+        assertTrue(DesktopAutoType.isOverlayWindowTitle("Noteelus MCP Activity"))
+        assertFalse(DesktopAutoType.isOverlayWindowTitle("Noteelus"))
+        assertFalse(DesktopAutoType.isOverlayWindowTitle("Safari"))
+        assertFalse(DesktopAutoType.isOverlayWindowTitle(null))
+
+        if (!GraphicsEnvironment.isHeadless()) {
+            val bareFrame = Frame("Noteelus")
+            val trayOverlay = Frame("Noteelus Tray")
+            val mainWithLayer = Frame("Noteelus")
+            val skiaLikeLayer = Canvas().apply {
+                isFocusable = true
+                addKeyListener(object : KeyAdapter() {})
+            }
+            val overlayLayer = Canvas().apply {
+                isFocusable = true
+                addKeyListener(object : KeyAdapter() {})
+            }
+            trayOverlay.add(overlayLayer)
+            mainWithLayer.add(skiaLikeLayer)
+            try {
+                // Bare JFrame with no KeyListener must NOT be selected as synthetic paste target
+                assertNull(DesktopAutoType.resolveAwtPasteTarget(bareFrame, focusOwner = null))
+                // Overlay window focusOwner must be ignored and main window's key-listening child resolved instead
+                assertSame(skiaLikeLayer, DesktopAutoType.resolveAwtPasteTarget(mainWithLayer, focusOwner = overlayLayer))
+                // When focusOwner is null, resolves key-listening descendant inside main window
+                assertSame(skiaLikeLayer, DesktopAutoType.resolveAwtPasteTarget(mainWithLayer, focusOwner = null))
+            } finally {
+                bareFrame.dispose()
+                trayOverlay.dispose()
+                mainWithLayer.dispose()
+            }
         }
     }
 }
