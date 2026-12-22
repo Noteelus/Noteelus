@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /stats/
+Disallow: /dashboard/
 
 Sitemap: https://noteelus.github.io/sitemap.xml

@@ -700,6 +700,9 @@
     <string name="crash_dialog_copy">Copy report</string>
     <string name="crash_dialog_copied">Report copied</string>
     <string name="crash_dialog_dismiss">Ignore</string>
+    <string name="crash_dialog_auto_sent_notice">An anonymous report without exception messages was sent automatically.</string>
+    <string name="settings_crash_auto_send">Send anonymous crash reports</string>
+    <string name="settings_crash_auto_send_desc">Automatically send sanitized stack traces on restart after a crash. Note content, exception messages, and identifiers are never included.</string>
 
 <!-- FAVORITES -->
     <string name="snackbar_open_note_to_bookmark">Open a note to make it a favourite</string>

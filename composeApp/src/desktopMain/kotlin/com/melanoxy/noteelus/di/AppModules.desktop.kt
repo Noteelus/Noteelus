@@ -73,6 +73,10 @@ import com.melanoxy.noteelus.data.lan.LAN_ROOM_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport
 import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
+import com.melanoxy.noteelus.data.services.CrashEventReporter
+import com.melanoxy.noteelus.data.services.KtorCrashEventSender
+import com.melanoxy.noteelus.data.services.NoOpCrashEventSender
+import com.melanoxy.noteelus.data.services.crashEventHttpClient
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.DesktopAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.DisabledAppUpdatePlatform
@@ -208,6 +212,17 @@ actual fun platformModule() = module {
             enabled = updatesEnabled,
         )
     }
+    single {
+        val crashReportingEnabled = System.getProperty(CRASH_REPORT_SWITCH) != "off" &&
+            System.getProperty(UPDATE_SWITCH) != "off" &&
+            !keysStayInMemory()
+        CrashEventReporter(
+            sender = if (crashReportingEnabled) KtorCrashEventSender(crashEventHttpClient(Java)) else NoOpCrashEventSender,
+            settings = get(),
+            isAvailable = true,
+            sendingEnabled = crashReportingEnabled,
+        )
+    }
     single<LanTransport> {
         if (System.getProperty(LAN_SWITCH) == "off" || System.getProperty(DRIVE_SWITCH) == "off") {
             UnavailableLanTransport
@@ -249,6 +264,9 @@ const val LAN_SWITCH = "noteelus.lan"
 
 // The system property that disables update checks for tests, self-test, demo, and perf runs
 const val UPDATE_SWITCH = "noteelus.update"
+
+// The system property that disables anonymous crash event uploads for tests, self-test, demo, and perf runs
+const val CRASH_REPORT_SWITCH = "noteelus.crashReporting"
 
 // The system property that disables native desktop notifications for tests, self-test, demo, and perf runs
 const val NOTIFICATIONS_SWITCH = "noteelus.notifications"

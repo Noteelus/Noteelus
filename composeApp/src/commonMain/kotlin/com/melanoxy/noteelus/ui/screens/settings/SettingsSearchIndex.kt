@@ -43,6 +43,7 @@ import noteelus.composeapp.generated.resources.settings_animate_gifs
 import noteelus.composeapp.generated.resources.settings_ask_import_destination
 import noteelus.composeapp.generated.resources.settings_auto_backup
 import noteelus.composeapp.generated.resources.settings_contact_support
+import noteelus.composeapp.generated.resources.settings_crash_auto_send
 import noteelus.composeapp.generated.resources.settings_containers
 import noteelus.composeapp.generated.resources.settings_dark_background
 import noteelus.composeapp.generated.resources.settings_demo_notes
@@ -506,6 +507,7 @@ fun rememberSettingsSearchEntries(
     val tUpdates = stringResource(Res.string.settings_updates)
     val tUpdatesAuto = stringResource(Res.string.settings_updates_auto_check)
     val tCrashLog = stringResource(Res.string.about_crash_log)
+    val tCrashAutoSend = stringResource(Res.string.settings_crash_auto_send)
     val tUserGuide = stringResource(Res.string.settings_user_guide)
     val tContactSupport = stringResource(Res.string.settings_contact_support)
 
@@ -632,6 +634,7 @@ fun rememberSettingsSearchEntries(
             // ABOUT
             add(SettingsSearchEntry("about_updates", SettingsSection.ABOUT, "$tUpdates · $tUpdatesAuto", "", secAbout, "version release check update install mise à jour version", isAvailable = hasAppUpdater))
             add(SettingsSearchEntry("about_crash", SettingsSection.ABOUT, tCrashLog, "", secAbout, "diagnostics debug error stacktrace crash log github rapport plantage erreur"))
+            add(SettingsSearchEntry("about_crash_auto_send", SettingsSection.ABOUT, tCrashAutoSend, "", secAbout, "crash anonymous automatic report telemetry plantage anonyme envoi automatique"))
             add(SettingsSearchEntry("about_guide_support", SettingsSection.ABOUT, "$tUserGuide · $tContactSupport", "", secAbout, "help documentation manual email support guide utilisateur aide contact"))
         }
     }

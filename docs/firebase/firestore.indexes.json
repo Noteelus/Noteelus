@@ -17,5 +17,11 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "crashEvents",
+      "fieldPath": "stackTrace",
+      "indexes": []
+    }
+  ]
 }

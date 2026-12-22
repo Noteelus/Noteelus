@@ -7,7 +7,8 @@ Ce guide explique comment activer la collecte quotidienne automatique des statis
 - **1 GitHub Action quotidienne** (`site/.github/workflows/sync-stats.yml`, sur le dépôt **public** `Noteelus/noteelus.github.io`, donc minutes gratuites et illimitées).
 - **2 écritures Firestore de synthèse par jour** (sur 20 000/jour gratuites) + **nettoyage automatique** des `siteDaily/YYYY-MM-DD` de plus de 35 jours :
   - `publicStats/summary` (< 1 Ko) : affiché discrètement dans `/community/` (1 lecture mise en cache 30 min en `sessionStorage`).
-  - `adminStats/dashboard` (~30–80 Ko) : lisible uniquement par l'admin sur `https://noteelus.github.io/stats/` (`noindex`, non référencé dans le menu public), avec en plus le **Live Today** lu directement depuis `siteDaily/{aujourd'hui}` (2 lectures total par ouverture).
+  - `adminStats/dashboard` (~30–80 Ko) : lisible uniquement par l'admin sur `https://noteelus.github.io/dashboard/` (`noindex`, non référencé dans le menu public ; `/stats/` redirige vers `/dashboard/`), avec en plus le **Live Today** lu depuis `siteDaily/{aujourd'hui}` et les **50 derniers crash events live** lus depuis `crashEvents` (3 lectures total par ouverture).
+- **Événements de crash anonymes (`crashEvents/{eventId}`)** : envoi automatique au redémarrage après un plantage (désactivable dans *Paramètres → À propos*), messages d'exception toujours retirés via `withoutMessages`, dédup + plafond 5/jour/appareil, et purge automatique dans `sync_stats.py` (> 30 jours ou > 500 documents).
 - Les historiques de plus de 400 jours sont archivés automatiquement par année dans `adminStats/archive_YYYY`.
 - **Auto-entretien permanent :** si aucun commit n'a eu lieu sur `main` depuis 45 jours, le workflow pousse un commit vide `[skip ci]` (sans redéployer GitHub Pages) pour éviter que GitHub ne mette le cron en pause après 60 jours. La clé Service Account Firebase n'expire pas.
 
@@ -17,8 +18,9 @@ Ce guide explique comment activer la collecte quotidienne automatique des statis
 
 1. Ouvrez [console.firebase.google.com](https://console.firebase.google.com/) → projet `noteelus-community`.
 2. Allez dans **Build → Firestore Database → Rules**.
-3. Remplacez le contenu par celui de `docs/firebase/firestore.rules` (qui ajoute `publicStats` en lecture publique / écriture interdite et `adminStats` en lecture admin / écriture interdite).
-4. Cliquez sur **Publish**.
+3. Remplacez le contenu par celui de `docs/firebase/firestore.rules` (qui ajoute `publicStats`, `adminStats` et `crashEvents` en création validée / lecture & suppression admin uniquement).
+4. Dans **Firestore Database → Indexes → Single-field**, désactivez l'indexation sur `crashEvents.stackTrace` (ou déployez `docs/firebase/firestore.indexes.json`).
+5. Cliquez sur **Publish**.
 
 ---
 
@@ -72,7 +74,7 @@ gh workflow run sync-stats.yml --repo Noteelus/noteelus.github.io
 
 Puis vérifiez le résultat :
 - **Stats publiques :** `https://noteelus.github.io/community/` (bandeau compact en haut de la page).
-- **Dashboard privé admin :** `https://noteelus.github.io/stats/` (ou via le bouton **Stats** qui apparaît à côté de votre badge **Team** dans `/community/` une fois connecté).
+- **Dashboard privé admin :** `https://noteelus.github.io/dashboard/` (ou via le bouton **Dashboard** qui apparaît à côté de votre badge **Team** dans `/community/` une fois connecté).
 
 ### Test local sans écrire dans Firestore
 

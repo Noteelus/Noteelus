@@ -68,7 +68,7 @@
 <main class="prose-wrap">
   <article class="prose">
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: December 20, 2026</p>
+    <p class="updated">Last updated: December 22, 2026</p>
 
     <h2>Developer and contact</h2>
     <p>
@@ -80,7 +80,14 @@
     <h2>Local storage and zero data collection</h2>
     <p>
       Notes and attachments are stored on the user's own device, in the app's private storage.
-      There is no Noteelus account and no Noteelus server. The developer receives no data: no analytics, no ads, no tracking, no telemetry. Crash logs stay on the device.
+      There is no Noteelus account and no Noteelus server. The developer receives no analytics, no ads, no tracking, and no usage telemetry.
+    </p>
+
+    <h2>Anonymous crash reports (opt-out)</h2>
+    <p>
+      If Noteelus closes unexpectedly on Desktop, Android, or iOS, the next launch automatically sends a minimal, sanitized crash event to Cloud Firestore (version, platform/OS summary, exception class name, stack frames, and a short crash fingerprint) to help fix bugs.
+      Exception messages are always stripped before sending, and note contents, filenames, attachments, passwords, encryption keys, and user/device identifiers are never included.
+      Reports are deduplicated per fingerprint and capped at 5 per day per device. You can disable automatic crash reporting anytime in <strong>Settings → About → Send anonymous crash reports</strong>.
     </p>
 
     <h2>Optional Google Drive, Calendar &amp; Tasks sync</h2>
@@ -139,7 +146,7 @@
 
     <h2>Anonymous aggregate counters on noteelus.github.io</h2>
     <p>
-      The Noteelus desktop and mobile apps remain 100% local with zero analytics, zero telemetry, and zero developer servers.
+      The Noteelus desktop and mobile apps remain local-first with no Noteelus account, no usage analytics, and no developer servers (aside from optional sanitized crash events described above).
       Separate from the app, this static website increments anonymous daily aggregate counters (total visits, download clicks, browser language, timezone region, and referring domain) in Cloud Firestore so the developer can understand which platforms and guides are useful.
       No cookies, IP addresses, device fingerprints, user identifiers, advertising, or third-party trackers are used.
     </p>

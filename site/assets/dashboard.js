@@ -1,4 +1,4 @@
-/* Noteelus Stats — quiet editorial admin dashboard (2 Firestore reads, strict DOM rendering). */
+/* Noteelus Dashboard — quiet editorial admin dashboard (3 Firestore reads, strict DOM rendering). */
 (function () {
   var FIREBASE_VER = "11.6.1";
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -20,6 +20,7 @@
     user: null,
     data: null,
     liveToday: null,
+    liveCrashes: [],
     metric: "dDl",
     range: "30",
     detailTab: "search",
@@ -39,6 +40,7 @@
     dashboard: document.getElementById("st-dashboard"),
     demoBanner: document.getElementById("st-demo-banner"),
     metaLine: document.getElementById("st-meta-line"),
+    exportJsonBtn: document.getElementById("st-export-json-btn"),
     refreshBtn: document.getElementById("st-refresh-btn"),
     signoutBtn: document.getElementById("st-signout-btn"),
     emptyCard: document.getElementById("st-empty-card"),
@@ -55,6 +57,11 @@
     platforms: document.getElementById("st-platforms"),
     detailBtns: Array.prototype.slice.call(document.querySelectorAll("#st-detail-tabs [data-detail]")),
     detailBody: document.getElementById("st-detail-body"),
+    crashSub: document.getElementById("st-crash-sub"),
+    crashExportBtn: document.getElementById("st-crash-export-btn"),
+    crashClearAll: document.getElementById("st-crash-clear-all"),
+    crashMeta: document.getElementById("st-crash-meta"),
+    crashList: document.getElementById("st-crash-list"),
     relSub: document.getElementById("st-rel-sub"),
     relToggle: document.getElementById("st-rel-toggle"),
     relTbody: document.getElementById("st-releases-tbody"),
@@ -76,6 +83,21 @@
       });
     }
     return node;
+  }
+
+  function downloadJson(filename, payload) {
+    try {
+      var json = JSON.stringify(payload, null, 2);
+      var blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    } catch (_) {}
   }
 
   function clearNode(node) {
@@ -232,7 +254,7 @@
       els.signinBtn.hidden = true;
       els.gateSignoutBtn.hidden = false;
     } else {
-      els.gateTitle.textContent = "Stats";
+      els.gateTitle.textContent = "Dashboard";
       els.gateDesc.textContent = "Admin access only. Sign in with Google to continue.";
       els.signinBtn.hidden = false;
       els.gateSignoutBtn.hidden = true;
@@ -261,7 +283,8 @@
         gscI: 45 + ((i * 11) % 60),
         ghV: 18 + ((i * 9) % 32),
         vis: 22 + ((i * 5) % 28),
-        sDl: Math.max(0, delta - (i % 4) - dDelta)
+        sDl: Math.max(0, delta - (i % 4) - dDelta),
+        cr: i % 9 === 0 ? 2 : (i % 5 === 0 ? 1 : 0)
       });
     }
     var upd30Tot = Math.max(0, cum - 620 - 184);
@@ -275,7 +298,8 @@
         site: { ok: true },
         gsc: { ok: true },
         traffic: { ok: true },
-        community: { ok: true }
+        community: { ok: true },
+        crashes: { ok: true }
       },
       downloads: {
         total: cum,
@@ -401,6 +425,39 @@
           { repo: "site", num: 3, state: "closed", title: "Crash (1.0.247): IllegalArgumentException", comments: 1, date: "2026-12-18", url: "https://github.com/Noteelus/noteelus.github.io/issues/3", crash: true }
         ]
       },
+      crashes: {
+        total30d: 4,
+        total7d: 3,
+        today: 1,
+        uniqueGroups30d: 2,
+        byPlatform: { macos: 2, android: 1, windows: 1 },
+        byVersion: [{ v: "1.0.266", c: 3 }, { v: "1.0.262", c: 1 }],
+        groups: [
+          {
+            fp: "9a7b3c1d2e4f5061",
+            ex: "java.lang.IllegalStateException",
+            count: 3,
+            firstSeen: new Date(now.getTime() - 2 * 86400000).toISOString(),
+            lastSeen: new Date(now.getTime() - 1800000).toISOString(),
+            versions: ["1.0.266", "1.0.262"],
+            platforms: ["macos", "windows"],
+            sampleSystem: "Mac OS X 15.2 (aarch64), Java 21.0.5",
+            sampleTrace: "java.lang.IllegalStateException\n\tat com.melanoxy.noteelus.ui.Editor.save(Editor.kt:142)\n\tat com.melanoxy.noteelus.AppKt.App(App.kt:212)"
+          },
+          {
+            fp: "1122aabb3344ccdd",
+            ex: "java.io.IOException",
+            count: 1,
+            firstSeen: new Date(now.getTime() - 6 * 86400000).toISOString(),
+            lastSeen: new Date(now.getTime() - 6 * 86400000).toISOString(),
+            versions: ["1.0.266"],
+            platforms: ["android"],
+            sampleSystem: "Android 16 (API 36)",
+            sampleTrace: "java.io.IOException\n\tat com.melanoxy.noteelus.data.drive.DriveClient.upload(DriveClient.kt:88)"
+          }
+        ],
+        prunedDocs: 0
+      },
       seo: {
         health: {
           pages: 146,
@@ -521,7 +578,7 @@
     clearNode(els.chartSvg);
     els.chartTip.hidden = true;
 
-    var kinds = { dDl: "bar", dDlD: "bar", dl: "line", vis: "bar", sDl: "bar", gscC: "bar", gscI: "line", ghV: "bar" };
+    var kinds = { dDl: "bar", dDlD: "bar", dl: "line", vis: "bar", sDl: "bar", gscC: "bar", gscI: "line", ghV: "bar", cr: "bar" };
     var kind = kinds[state.metric] || "bar";
     var rows = allRows;
     if (state.range !== "all") {
@@ -1163,6 +1220,224 @@
     }
   }
 
+  function toIsoTime(val) {
+    if (!val) return "";
+    if (typeof val === "string") return val;
+    if (typeof val.toDate === "function") {
+      try { return val.toDate().toISOString(); } catch (_) {}
+    }
+    if (typeof val.seconds === "number") {
+      return new Date(val.seconds * 1000).toISOString();
+    }
+    return "";
+  }
+
+  function mergeCrashGroups(data) {
+    var syncedAt = (data && data.updatedAt) ? String(data.updatedAt) : "";
+    var hist = (data && data.crashes) || {};
+    var groupsByFp = {};
+    var byPlat = {};
+    var platSrc = hist.byPlatform || {};
+    Object.keys(platSrc).forEach(function (k) { byPlat[k] = Number(platSrc[k] || 0); });
+
+    (Array.isArray(hist.groups) ? hist.groups : []).forEach(function (g) {
+      if (!g || !g.fp) return;
+      groupsByFp[g.fp] = {
+        fp: String(g.fp),
+        ex: String(g.ex || "UnknownException"),
+        count: Number(g.count || 0),
+        firstSeen: String(g.firstSeen || ""),
+        lastSeen: String(g.lastSeen || ""),
+        versions: Array.isArray(g.versions) ? g.versions.slice() : [],
+        platforms: Array.isArray(g.platforms) ? g.platforms.slice() : [],
+        sampleSystem: String(g.sampleSystem || "?"),
+        sampleTrace: String(g.sampleTrace || ""),
+        liveDocIds: [],
+        isLiveNew: false
+      };
+    });
+
+    var liveNewCount = 0;
+    var todayUtc = new Date().toISOString().slice(0, 10);
+    var liveTodayCount = 0;
+    (state.liveCrashes || []).forEach(function (ev) {
+      if (!ev || !ev.id) return;
+      var ts = toIsoTime(ev.createdAt);
+      var fp = String(ev.fingerprint || "unknown");
+      var plat = String(ev.platform || "other").toLowerCase();
+      var ver = String(ev.version || "?");
+      var isNewer = Boolean(syncedAt && ts && ts > syncedAt) || !syncedAt;
+      if (ts && ts.slice(0, 10) === todayUtc && isNewer) liveTodayCount++;
+
+      var grp = groupsByFp[fp];
+      if (!grp) {
+        grp = {
+          fp: fp,
+          ex: String(ev.exceptionClass || "UnknownException"),
+          count: 0,
+          firstSeen: ts,
+          lastSeen: ts,
+          versions: ver ? [ver] : [],
+          platforms: plat ? [plat] : [],
+          sampleSystem: String(ev.system || "?"),
+          sampleTrace: String(ev.stackTrace || ""),
+          liveDocIds: [],
+          isLiveNew: false
+        };
+        groupsByFp[fp] = grp;
+      }
+      grp.liveDocIds.push(ev.id);
+      if (isNewer) {
+        grp.count += 1;
+        grp.isLiveNew = true;
+        liveNewCount += 1;
+        byPlat[plat] = (byPlat[plat] || 0) + 1;
+        if (ts && (!grp.lastSeen || ts > grp.lastSeen)) {
+          grp.lastSeen = ts;
+          grp.sampleSystem = String(ev.system || grp.sampleSystem);
+          if (ev.stackTrace) grp.sampleTrace = String(ev.stackTrace);
+        }
+        if (ver && grp.versions.indexOf(ver) === -1 && grp.versions.length < 6) grp.versions.push(ver);
+        if (plat && grp.platforms.indexOf(plat) === -1) grp.platforms.push(plat);
+      } else if (!grp.sampleTrace && ev.stackTrace) {
+        grp.sampleTrace = String(ev.stackTrace);
+      }
+    });
+
+    var groups = Object.keys(groupsByFp).map(function (fp) { return groupsByFp[fp]; });
+    groups.sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return String(b.lastSeen || "").localeCompare(String(a.lastSeen || ""));
+    });
+
+    return {
+      total30d: Number(hist.total30d || 0) + liveNewCount,
+      today: Number(hist.today || 0) + liveTodayCount,
+      uniqueGroups: groups.length,
+      liveNewCount: liveNewCount,
+      byPlatform: byPlat,
+      groups: groups
+    };
+  }
+
+  function renderCrashes(data) {
+    if (!els.crashList || !els.crashSub || !els.crashMeta) return;
+    clearNode(els.crashList);
+    clearNode(els.crashMeta);
+
+    var merged = mergeCrashGroups(data);
+    var subParts = [
+      fmtInt(merged.total30d) + " events (30d)",
+      fmtInt(merged.uniqueGroups) + " groups"
+    ];
+    if (merged.today > 0) subParts.push(fmtInt(merged.today) + " today");
+    els.crashSub.textContent = subParts.join(" · ");
+    if (els.crashExportBtn) {
+      els.crashExportBtn.hidden = !(merged.groups.length > 0 || state.liveCrashes.length > 0);
+    }
+    if (els.crashClearAll) {
+      var liveCount = state.liveCrashes.length;
+      if (liveCount > 0 && fb && !useDemoMode) {
+        els.crashClearAll.hidden = false;
+        els.crashClearAll.disabled = false;
+        els.crashClearAll.textContent = "Clear all live (" + fmtInt(liveCount) + ")";
+      } else {
+        els.crashClearAll.hidden = true;
+      }
+    }
+
+    var platKeys = Object.keys(merged.byPlatform).sort(function (a, b) {
+      return merged.byPlatform[b] - merged.byPlatform[a];
+    });
+    if (merged.liveNewCount > 0 || platKeys.length > 0) {
+      els.crashMeta.hidden = false;
+      if (merged.liveNewCount > 0) {
+        els.crashMeta.appendChild(el("span", "st-crash-pill st-crash-pill-live", "+" + fmtInt(merged.liveNewCount) + " live since sync"));
+      }
+      platKeys.forEach(function (k) {
+        if (merged.byPlatform[k] > 0) {
+          els.crashMeta.appendChild(el("span", "st-crash-pill", k + ": " + fmtInt(merged.byPlatform[k])));
+        }
+      });
+    } else {
+      els.crashMeta.hidden = true;
+    }
+
+    if (!merged.groups.length) {
+      els.crashList.appendChild(el("p", "st-crash-empty", "No crash events recorded in the last 30 days."));
+      return;
+    }
+
+    merged.groups.forEach(function (grp) {
+      var details = el("details", "st-crash-item");
+      var summary = el("summary", "st-crash-summary");
+
+      var main = el("span", "st-crash-main");
+      main.appendChild(el("span", "st-crash-count", fmtInt(grp.count) + "×"));
+      main.appendChild(el("span", "st-crash-ex", grp.ex));
+      if (grp.isLiveNew) {
+        main.appendChild(el("span", "st-crash-pill st-crash-pill-live", "live"));
+      }
+      summary.appendChild(main);
+
+      var right = el("span", "st-crash-right");
+      var verTxt = grp.versions.slice(0, 2).join(", ");
+      if (verTxt) right.appendChild(el("span", "", "v" + verTxt));
+      if (grp.platforms.length) right.appendChild(el("span", "", grp.platforms.join("/")));
+      if (grp.lastSeen) right.appendChild(el("span", "", formatRelative(grp.lastSeen)));
+      summary.appendChild(right);
+      details.appendChild(summary);
+
+      var body = el("div", "st-crash-body");
+      var detailParts = [
+        "Fingerprint: " + grp.fp,
+        "System: " + grp.sampleSystem
+      ];
+      if (grp.versions.length) detailParts.push("Versions: " + grp.versions.join(", "));
+      body.appendChild(el("div", "st-crash-detail-line", detailParts.join(" · ")));
+
+      if (grp.sampleTrace) {
+        body.appendChild(el("pre", "st-crash-trace", grp.sampleTrace));
+      }
+
+      var actions = el("div", "st-crash-actions");
+      var copyBtn = el("button", "st-text-btn", "Copy trace");
+      copyBtn.type = "button";
+      copyBtn.addEventListener("click", function () {
+        var text = grp.ex + " (" + grp.versions.join(", ") + " · " + grp.sampleSystem + ")\n" + grp.sampleTrace;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            copyBtn.textContent = "Copied";
+            setTimeout(function () { copyBtn.textContent = "Copy trace"; }, 1400);
+          }).catch(function () {});
+        }
+      });
+      actions.appendChild(copyBtn);
+
+      if (grp.liveDocIds.length > 0 && fb && !useDemoMode) {
+        var delBtn = el("button", "st-text-btn st-crash-del", "Delete raw (" + grp.liveDocIds.length + ")");
+        delBtn.type = "button";
+        delBtn.addEventListener("click", function () {
+          delBtn.disabled = true;
+          delBtn.textContent = "Deleting…";
+          Promise.all(grp.liveDocIds.map(function (id) {
+            return fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, "crashEvents", id)).catch(function () {});
+          })).then(function () {
+            var idSet = {};
+            grp.liveDocIds.forEach(function (id) { idSet[id] = true; });
+            state.liveCrashes = state.liveCrashes.filter(function (ev) { return !idSet[ev.id]; });
+            if (state.data) renderCrashes(state.data);
+          });
+        });
+        actions.appendChild(delBtn);
+      }
+
+      body.appendChild(actions);
+      details.appendChild(body);
+      els.crashList.appendChild(details);
+    });
+  }
+
   function renderReleases(data) {
     clearNode(els.relTbody);
     var all = (data.downloads && data.downloads.recentReleases) || [];
@@ -1254,6 +1529,7 @@
     renderSplitStrip(data);
     renderPlatforms(data);
     renderDetailPanel(data);
+    renderCrashes(data);
     renderReleases(data);
 
     clearNode(els.foot);
@@ -1275,6 +1551,21 @@
     els.foot.appendChild(el("span", "", "Daily sync 06:15 UTC"));
   }
 
+  function seedDemoLiveCrashes() {
+    state.liveCrashes = [
+      {
+        id: "demo_live_1",
+        fingerprint: "9a7b3c1d2e4f5061",
+        version: "1.0.266",
+        platform: "macos",
+        system: "Mac OS X 15.2 (aarch64), Java 21.0.5",
+        exceptionClass: "java.lang.IllegalStateException",
+        stackTrace: "java.lang.IllegalStateException\n\tat com.melanoxy.noteelus.ui.Editor.save(Editor.kt:142)\n\tat com.melanoxy.noteelus.AppKt.App(App.kt:212)",
+        createdAt: new Date(Date.now() + 60000).toISOString()
+      }
+    ];
+  }
+
   async function loadDashboard() {
     els.gate.hidden = true;
     els.dashboard.hidden = true;
@@ -1282,20 +1573,35 @@
 
     if (useDemoMode) {
       state.liveToday = { visits: 34, dl_total: 7 };
+      seedDemoLiveCrashes();
       renderDashboard(buildDemoData());
       return;
     }
 
     try {
       var todayUtc = new Date().toISOString().slice(0, 10);
+      var crashesQuery = fb.fsMod.query(
+        fb.fsMod.collection(fb.db, "crashEvents"),
+        fb.fsMod.orderBy("createdAt", "desc"),
+        fb.fsMod.limit(50)
+      );
       var snaps = await Promise.all([
         fb.fsMod.getDoc(fb.fsMod.doc(fb.db, "adminStats", "dashboard")),
-        fb.fsMod.getDoc(fb.fsMod.doc(fb.db, "siteDaily", todayUtc)).catch(function () { return null; })
+        fb.fsMod.getDoc(fb.fsMod.doc(fb.db, "siteDaily", todayUtc)).catch(function () { return null; }),
+        fb.fsMod.getDocs(crashesQuery).catch(function () { return null; })
       ]);
       state.liveToday = snaps[1] && snaps[1].exists() ? snaps[1].data() : null;
+      state.liveCrashes = [];
+      if (snaps[2] && typeof snaps[2].forEach === "function") {
+        snaps[2].forEach(function (d) {
+          var obj = d.data() || {};
+          obj.id = d.id;
+          state.liveCrashes.push(obj);
+        });
+      }
       renderDashboard(snaps[0].exists() ? snaps[0].data() : null);
     } catch (err) {
-      var msg = err && err.code ? String(err.code) : "Could not load stats";
+      var msg = err && err.code ? String(err.code) : "Could not load dashboard";
       showGate("forbidden", msg);
     }
   }
@@ -1354,6 +1660,37 @@
     els.gateSignoutBtn.addEventListener("click", handleSignOut);
     els.signoutBtn.addEventListener("click", handleSignOut);
     els.refreshBtn.addEventListener("click", loadDashboard);
+    if (els.exportJsonBtn) {
+      els.exportJsonBtn.addEventListener("click", function () {
+        if (!state.data) return;
+        var day = new Date().toISOString().slice(0, 10);
+        downloadJson("noteelus-dashboard-" + day + ".json", {
+          exportedAt: new Date().toISOString(),
+          dashboard: state.data,
+          liveToday: state.liveToday,
+          liveCrashes: state.liveCrashes
+        });
+      });
+    }
+    if (els.crashExportBtn) {
+      els.crashExportBtn.addEventListener("click", function () {
+        if (!state.data) return;
+        var merged = mergeCrashGroups(state.data);
+        var day = new Date().toISOString().slice(0, 10);
+        downloadJson("noteelus-crashes-" + day + ".json", {
+          exportedAt: new Date().toISOString(),
+          summary: {
+            total30d: merged.total30d,
+            today: merged.today,
+            uniqueGroups: merged.uniqueGroups,
+            liveNewCount: merged.liveNewCount,
+            byPlatform: merged.byPlatform
+          },
+          groups: merged.groups,
+          liveRaw: state.liveCrashes
+        });
+      });
+    }
 
     els.metricBtns.forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -1381,12 +1718,30 @@
       state.showAllReleases = !state.showAllReleases;
       if (state.data) renderReleases(state.data);
     });
+
+    if (els.crashClearAll) {
+      els.crashClearAll.addEventListener("click", function () {
+        if (!fb || useDemoMode || !state.liveCrashes.length) return;
+        var ids = state.liveCrashes.map(function (ev) { return ev.id; }).filter(Boolean);
+        if (!ids.length) return;
+        if (!window.confirm("Delete all " + ids.length + " live crash event document(s) from Firestore?")) return;
+        els.crashClearAll.disabled = true;
+        els.crashClearAll.textContent = "Clearing…";
+        Promise.all(ids.map(function (id) {
+          return fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, "crashEvents", id)).catch(function () {});
+        })).then(function () {
+          state.liveCrashes = [];
+          if (state.data) renderCrashes(state.data);
+        });
+      });
+    }
   }
 
   function boot() {
     wireEvents();
     if (useDemoMode) {
       state.liveToday = { visits: 34, dl_total: 7 };
+      seedDemoLiveCrashes();
       renderDashboard(buildDemoData());
       return;
     }

@@ -25,7 +25,9 @@ import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.crash_dialog_auto_sent_notice
 import noteelus.composeapp.generated.resources.crash_dialog_body
 import noteelus.composeapp.generated.resources.crash_dialog_copied
 import noteelus.composeapp.generated.resources.crash_dialog_copy
@@ -42,6 +44,7 @@ fun CrashReportDialog(
     onReportGitHub: () -> Unit,
     onCopy: () -> Unit,
     onDismiss: () -> Unit,
+    autoSent: Boolean = false,
 ) {
     var copied by remember(report) { mutableStateOf(false) }
 
@@ -73,6 +76,15 @@ fun CrashReportDialog(
                         color = Notee.colors.textMuted,
                     ),
                 )
+                if (autoSent) {
+                    Text(
+                        text = stringResource(Res.string.crash_dialog_auto_sent_notice),
+                        style = NoteeStyle().copy(
+                            fontSize = SmallTextSize,
+                            color = Notee.colors.accent,
+                        ),
+                    )
+                }
                 SelectionContainer(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = report.take(MAX_DIALOG_PREVIEW_CHARS),

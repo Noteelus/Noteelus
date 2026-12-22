@@ -697,6 +697,9 @@
     <string name="crash_dialog_copy">Raporu kopyala</string>
     <string name="crash_dialog_copied">Rapor kopyalandı</string>
     <string name="crash_dialog_dismiss">Yoksay</string>
+    <string name="crash_dialog_auto_sent_notice">İstisna mesajları olmadan anonim bir rapor otomatik olarak gönderildi.</string>
+    <string name="settings_crash_auto_send">Anonim çökme raporlarını gönder</string>
+    <string name="settings_crash_auto_send_desc">Çökmeden sonra yeniden başlatıldığında temizlenmiş yığın izlerini otomatik olarak gönderir. Not içeriği, istisna mesajları ve kimlik bilgileri asla eklenmez.</string>
     <string name="snackbar_open_note_to_bookmark">Favoriye eklemek için bir not açın</string>
     <string name="settings_title">Ayarlar</string>
     <string name="settings_close">Kapat</string>

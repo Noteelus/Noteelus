@@ -220,7 +220,7 @@
     "com.setup.issues": "Abrir GitHub Issues",
     "com.setup.email": "Enviar e-mail",
     "com.demo.banner": "Modo de pré-visualização local: o Firebase ainda não foi configurado. As alterações ficam apenas na memória (veja docs/COMMUNITY_FIREBASE_SETUP.md).",
-    "com.stats.admin": "Estatísticas",
+    "com.stats.admin": "Painel",
     "com.stats.downloads": "Downloads",
     "com.stats.latest": "Mais recente",
     "com.stats.releases": "Versões",

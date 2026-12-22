@@ -159,7 +159,7 @@ def run_audit(site_dir: pathlib.Path | None = None) -> dict[str, Any]:
 
     for path in html_files:
         rel = path.relative_to(root).as_posix()
-        if rel.startswith("stats/") or rel.startswith(".github/"):
+        if rel.startswith("stats/") or rel.startswith("dashboard/") or rel.startswith(".github/"):
             continue
         route = html_to_route(root, path)
         if route in SKIP_PATHS:
@@ -202,7 +202,7 @@ def run_audit(site_dir: pathlib.Path | None = None) -> dict[str, Any]:
             target = normalize_internal_href(raw_href, route)
             if not target:
                 continue
-            if target.startswith("/stats"):
+            if target.startswith("/stats") or target.startswith("/dashboard"):
                 continue
             if not route_exists(root, target):
                 key = f"{route} -> {target}"

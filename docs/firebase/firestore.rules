@@ -263,5 +263,26 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    match /crashEvents/{eventId} {
+      allow read, delete: if isAdmin();
+      allow update: if false;
+
+      allow create: if eventId.size() >= 16
+        && eventId.size() <= 40
+        && request.resource.data.keys().hasOnly([
+          'fingerprint', 'version', 'platform', 'system', 'exceptionClass', 'stackTrace', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'fingerprint', 'version', 'platform', 'system', 'exceptionClass', 'stackTrace', 'createdAt'
+        ])
+        && validStr(request.resource.data.fingerprint, 8, 32)
+        && validStr(request.resource.data.version, 1, 32)
+        && request.resource.data.platform in ['android', 'macos', 'windows', 'linux', 'ios', 'web', 'other']
+        && validStr(request.resource.data.system, 1, 140)
+        && validStr(request.resource.data.exceptionClass, 1, 180)
+        && validStr(request.resource.data.stackTrace, 1, 4000)
+        && request.resource.data.createdAt == request.time;
+    }
   }
 }

@@ -952,6 +952,160 @@ def fetch_site_daily(
     return data, daily_map, {"ok": True, "note": note}
 
 
+CRASH_RETENTION_DAYS = 30
+CRASH_MAX_DOCS_KEEP = 500
+CRASH_PLATFORMS = ("android", "macos", "windows", "linux", "ios", "web", "other")
+
+
+def fetch_crash_events(
+    project_id: str,
+    fs_token: str,
+    today_dt: dt.date,
+) -> tuple[dict[str, Any], dict[str, int], dict[str, Any]]:
+    base = f"{fs_base_url(project_id)}/crashEvents"
+    cutoff_prune = (today_dt - dt.timedelta(days=CRASH_RETENTION_DAYS)).isoformat()
+    cutoff_30 = (today_dt - dt.timedelta(days=29)).isoformat()
+    cutoff_7 = (today_dt - dt.timedelta(days=6)).isoformat()
+    today_str = today_dt.isoformat()
+
+    raw_docs: list[tuple[str, str, dict[str, Any]]] = []
+    page_token = ""
+    for _ in range(10):
+        url = f"{base}?pageSize=100"
+        if page_token:
+            url += f"&pageToken={urllib.parse.quote(page_token, safe='')}"
+        status, body = http_json(url, headers={"Authorization": f"Bearer {fs_token}"})
+        if status == 404:
+            break
+        if status >= 400 or not isinstance(body, dict):
+            empty = {
+                "total30d": 0,
+                "total7d": 0,
+                "today": 0,
+                "uniqueGroups30d": 0,
+                "byPlatform": {},
+                "byVersion": [],
+                "groups": [],
+                "prunedDocs": 0,
+            }
+            return empty, {}, {"ok": False, "note": f"crashEvents read failed (HTTP {status})"}
+        for raw_doc in body.get("documents") or []:
+            name = str(raw_doc.get("name") or "")
+            event_id = name.rsplit("/", 1)[-1]
+            if not event_id:
+                continue
+            doc = from_fs_doc(raw_doc)
+            created_at = str(doc.get("createdAt") or raw_doc.get("createTime") or "")
+            raw_docs.append((created_at, event_id, doc))
+        page_token = str(body.get("nextPageToken") or "")
+        if not page_token:
+            break
+
+    raw_docs.sort(key=lambda item: item[0], reverse=True)
+
+    pruned = 0
+    kept_docs: list[tuple[str, str, dict[str, Any]]] = []
+    for idx, (created_at, event_id, doc) in enumerate(raw_docs):
+        day = created_at[:10] if len(created_at) >= 10 else ""
+        too_old = bool(day and DAY_ID_RE.match(day) and day < cutoff_prune)
+        over_cap = idx >= CRASH_MAX_DOCS_KEEP
+        if too_old or over_cap:
+            try:
+                fs_delete_doc(project_id, fs_token, f"crashEvents/{event_id}")
+                pruned += 1
+            except Exception as e:
+                print(f"WARN pruning crashEvents/{event_id}: {e}", file=sys.stderr)
+            continue
+        kept_docs.append((created_at, event_id, doc))
+
+    total_30 = 0
+    total_7 = 0
+    total_today = 0
+    by_platform: dict[str, int] = {}
+    by_version: dict[str, int] = {}
+    daily_map: dict[str, int] = {}
+    groups_map: dict[str, dict[str, Any]] = {}
+
+    for created_at, _event_id, doc in kept_docs:
+        day = created_at[:10] if len(created_at) >= 10 and DAY_ID_RE.match(created_at[:10]) else today_str
+        if day < cutoff_30:
+            continue
+
+        total_30 += 1
+        daily_map[day] = daily_map.get(day, 0) + 1
+        if day >= cutoff_7:
+            total_7 += 1
+        if day == today_str:
+            total_today += 1
+
+        plat = str(doc.get("platform") or "other").lower()
+        if plat not in CRASH_PLATFORMS:
+            plat = "other"
+        by_platform[plat] = by_platform.get(plat, 0) + 1
+
+        ver = str(doc.get("version") or "?").strip()[:32] or "?"
+        by_version[ver] = by_version.get(ver, 0) + 1
+
+        fp = str(doc.get("fingerprint") or "unknown").strip()[:16] or "unknown"
+        ex = str(doc.get("exceptionClass") or "UnknownException").strip()[:180]
+        sys_str = str(doc.get("system") or "?").strip()[:140]
+        trace = str(doc.get("stackTrace") or "").strip()[:1500]
+        ts = created_at or f"{day}T00:00:00Z"
+
+        grp = groups_map.get(fp)
+        if grp is None:
+            groups_map[fp] = {
+                "fp": fp,
+                "ex": ex,
+                "count": 1,
+                "firstSeen": ts,
+                "lastSeen": ts,
+                "versions": [ver],
+                "platforms": [plat],
+                "sampleSystem": sys_str,
+                "sampleTrace": trace,
+            }
+        else:
+            grp["count"] += 1
+            if ts < grp["firstSeen"]:
+                grp["firstSeen"] = ts
+            if ts > grp["lastSeen"]:
+                grp["lastSeen"] = ts
+                grp["sampleSystem"] = sys_str
+                if trace:
+                    grp["sampleTrace"] = trace
+            if ver not in grp["versions"] and len(grp["versions"]) < 6:
+                grp["versions"].append(ver)
+            if plat not in grp["platforms"]:
+                grp["platforms"].append(plat)
+
+    sorted_groups = sorted(
+        groups_map.values(),
+        key=lambda g: (g["count"], g["lastSeen"]),
+        reverse=True,
+    )[:25]
+
+    version_rows = [
+        {"v": v, "c": c}
+        for v, c in sorted(by_version.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+    ]
+
+    data = {
+        "total30d": total_30,
+        "total7d": total_7,
+        "today": total_today,
+        "uniqueGroups30d": len(groups_map),
+        "byPlatform": by_platform,
+        "byVersion": version_rows,
+        "groups": sorted_groups,
+        "prunedDocs": pruned,
+    }
+    note = f"{total_30} events, {len(groups_map)} groups (30d)"
+    if pruned:
+        note += f", pruned {pruned}"
+    return data, daily_map, {"ok": True, "note": note}
+
+
 # ---------------------------------------------------------------------------
 # History compaction & deltas
 # ---------------------------------------------------------------------------
@@ -966,6 +1120,7 @@ def merge_history(
     gsc: dict[str, Any] | None,
     traffic: dict[str, Any] | None,
     site_daily_map: dict[str, dict[str, int]] | None = None,
+    crash_daily_map: dict[str, int] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], dict[str, int], dict[str, int]]:
     by_date: dict[str, dict[str, Any]] = {}
     for item in prior_history:
@@ -1005,6 +1160,7 @@ def merge_history(
         "ghV": gh_latest_v,
         "vis": int((site_daily_map or {}).get(today_str, {}).get("vis", 0)),
         "sDl": int((site_daily_map or {}).get(today_str, {}).get("sDl", 0)),
+        "cr": int((crash_daily_map or {}).get(today_str, 0)),
     }
     by_date[today_str] = entry
 
@@ -1013,6 +1169,11 @@ def merge_history(
             if sd in by_date:
                 by_date[sd]["vis"] = int(svals.get("vis") or 0)
                 by_date[sd]["sDl"] = int(svals.get("sDl") or 0)
+
+    if crash_daily_map:
+        for cd, cval in crash_daily_map.items():
+            if cd in by_date:
+                by_date[cd]["cr"] = int(cval or 0)
 
     # Backfill daily GSC clicks/impressions onto matching historical dates when present.
     if gsc and gsc.get("daily"):
@@ -1180,6 +1341,17 @@ def main() -> int:
 
     site_data: dict[str, Any] | None = None
     site_daily_map: dict[str, dict[str, int]] = {}
+    crashes_data: dict[str, Any] = {
+        "total30d": 0,
+        "total7d": 0,
+        "today": 0,
+        "uniqueGroups30d": 0,
+        "byPlatform": {},
+        "byVersion": [],
+        "groups": [],
+        "prunedDocs": 0,
+    }
+    crash_daily_map: dict[str, int] = {}
     if sa_info is not None:
         fs_token = get_oauth_token(sa_info, [FIRESTORE_SCOPE])
         try:
@@ -1191,9 +1363,11 @@ def main() -> int:
 
         community_data, sources["community"] = fetch_community(project_id, fs_token)
         site_data, site_daily_map, sources["site"] = fetch_site_daily(project_id, fs_token, today_dt)
+        crashes_data, crash_daily_map, sources["crashes"] = fetch_crash_events(project_id, fs_token, today_dt)
     else:
         sources["community"] = {"ok": False, "note": "Skipped in --dry-run (no Firestore credentials)"}
         sources["site"] = {"ok": False, "note": "Skipped in --dry-run (no Firestore credentials)"}
+        sources["crashes"] = {"ok": False, "note": "Skipped in --dry-run (no Firestore credentials)"}
 
     # 5. Google Search Console (optional)
     if args.dry_run:
@@ -1212,6 +1386,7 @@ def main() -> int:
         gsc=gsc_data,
         traffic=traffic_data,
         site_daily_map=site_daily_map,
+        crash_daily_map=crash_daily_map,
     )
     downloads["deltas"] = deltas
     downloads["split"] = split
@@ -1270,6 +1445,7 @@ def main() -> int:
         "issues": issues_data,
         "github": github_payload,
         "community": community_data,
+        "crashes": crashes_data,
         "meta": {"docBytes": 0, "historyDays": len(history)},
     }
     raw_size = len(json.dumps(admin_doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
@@ -1290,6 +1466,7 @@ def main() -> int:
                     "adminStats_history_today": history[-1] if history else None,
                     "adminStats_github": github_payload,
                     "adminStats_issues": issues_data,
+                    "adminStats_crashes": crashes_data,
                     "adminStats_seo_health": seo_health,
                 },
                 indent=2,
@@ -1318,6 +1495,7 @@ def main() -> int:
     print(
         f"Synced stats to Firestore ({project_id}): "
         f"downloads={downloads['total']}, releases={downloads['releasesCount']}, "
+        f"crashes30d={crashes_data['total30d']}, "
         f"publicStats={pub_size}B, adminStats={raw_size}B, historyDays={len(history)}"
     )
     for k, v in sources.items():

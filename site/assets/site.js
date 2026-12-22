@@ -597,6 +597,7 @@
         host === "127.0.0.1" ||
         window.location.protocol === "file:" ||
         path.indexOf("/stats") === 0 ||
+        path.indexOf("/dashboard") === 0 ||
         navigator.webdriver === true ||
         /bot|crawl|spider|slurp|lighthouse|headless|preview/i.test(ua)
       ) {

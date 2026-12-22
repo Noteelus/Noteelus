@@ -697,6 +697,9 @@
     <string name="crash_dialog_copy">Copiar informe</string>
     <string name="crash_dialog_copied">Informe copiado</string>
     <string name="crash_dialog_dismiss">Ignorar</string>
+    <string name="crash_dialog_auto_sent_notice">Se ha enviado automáticamente un informe anónimo sin mensajes de excepción.</string>
+    <string name="settings_crash_auto_send">Enviar informes de fallos anónimos</string>
+    <string name="settings_crash_auto_send_desc">Envía automáticamente trazas técnicas depuradas al reiniciar tras un fallo. Nunca se incluyen notas, mensajes de excepción ni identificadores.</string>
     <string name="snackbar_open_note_to_bookmark">Abre una nota para marcarla como favorita</string>
     <string name="settings_title">Ajustes</string>
     <string name="settings_close">Cerrar</string>

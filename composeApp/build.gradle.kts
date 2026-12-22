@@ -333,6 +333,8 @@ tasks.named<Test>("desktopTest") {
     systemProperty("noteelus.drive", "off")
     // Nor check GitHub for updates while tests run
     systemProperty("noteelus.update", "off")
+    // Nor upload crash events while tests run
+    systemProperty("noteelus.crashReporting", "off")
     // Nor start the local MCP HTTP server while tests run
     systemProperty("noteelus.mcp", "off")
     // Nor start local semantic background indexing while tests run

@@ -53,6 +53,9 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSet
 import com.melanoxy.noteelus.data.lan.AndroidLanTransport
 import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport
+import com.melanoxy.noteelus.data.services.CrashEventReporter
+import com.melanoxy.noteelus.data.services.KtorCrashEventSender
+import com.melanoxy.noteelus.data.services.crashEventHttpClient
 import com.melanoxy.noteelus.data.update.AndroidAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
@@ -139,6 +142,12 @@ actual fun platformModule(
             platform = AndroidAppUpdatePlatform(androidContext(), updateDownloadHttpClient(OkHttp)),
             settings = get(),
             scope = get(),
+        )
+    }
+    single {
+        CrashEventReporter(
+            sender = KtorCrashEventSender(crashEventHttpClient(OkHttp)),
+            settings = get(),
         )
     }
     single<LanTransport> {

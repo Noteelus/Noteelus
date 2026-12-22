@@ -727,6 +727,9 @@
     <string name="crash_dialog_copy">Копировать отчёт</string>
     <string name="crash_dialog_copied">Отчёт скопирован</string>
     <string name="crash_dialog_dismiss">Игнорировать</string>
+    <string name="crash_dialog_auto_sent_notice">Анонимный отчёт без текстов исключений отправлен автоматически.</string>
+    <string name="settings_crash_auto_send">Отправлять анонимные отчёты о сбоях</string>
+    <string name="settings_crash_auto_send_desc">Автоматически отправлять очищенную трассировку стека при перезапуске после сбоя. Заметки, тексты исключений и идентификаторы никогда не передаются.</string>
     <string name="snackbar_open_note_to_bookmark">Откройте заметку, чтобы добавить её в избранное</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_close">Закрыть</string>

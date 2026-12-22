@@ -220,7 +220,7 @@
     "com.setup.issues": "Открыть GitHub Issues",
     "com.setup.email": "Написать в поддержку",
     "com.demo.banner": "Локальный предпросмотр: Firebase ещё не настроен. Изменения хранятся только в памяти (см. docs/COMMUNITY_FIREBASE_SETUP.md).",
-    "com.stats.admin": "Статистика",
+    "com.stats.admin": "Панель",
     "com.stats.downloads": "Загрузки",
     "com.stats.latest": "Последняя",
     "com.stats.releases": "Релизы",

@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.crash_dialog_auto_sent_notice
 import noteelus.composeapp.generated.resources.crash_dialog_body
 import noteelus.composeapp.generated.resources.crash_dialog_copied
 import noteelus.composeapp.generated.resources.crash_dialog_copy
@@ -69,6 +70,26 @@ class CrashReportDialogTest {
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == dismissLabel } == true
             }
             waitUntil("onDismiss called") { dismissed.get() }
+        }
+    }
+
+    @Test
+    fun dialogShowsAutoSentNoticeWhenEnabled() = runBlocking {
+        val noticeText = getString(Res.string.crash_dialog_auto_sent_notice)
+        val reportSample = "2026-12-22T05:10:00Z\nNoteelus 1.0.266 — macOS\njava.lang.IllegalStateException: test crash"
+
+        TestScene {
+            NoteeTheme {
+                CrashReportDialog(
+                    report = reportSample,
+                    autoSent = true,
+                    onReportGitHub = {},
+                    onCopy = {},
+                    onDismiss = {},
+                )
+            }
+        }.use { scene ->
+            assertTrue(scene.texts.any { it.first == noticeText })
         }
     }
 }

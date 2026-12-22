@@ -220,7 +220,7 @@
     "com.setup.issues": "GitHub Issues'u Aç",
     "com.setup.email": "Destek e-postası gönder",
     "com.demo.banner": "Yerel önizleme modu: Firebase henüz yapılandırılmadı. Değişiklikler yalnızca bellekte tutulur (bkz. docs/COMMUNITY_FIREBASE_SETUP.md).",
-    "com.stats.admin": "İstatistik",
+    "com.stats.admin": "Panel",
     "com.stats.downloads": "İndirme",
     "com.stats.latest": "Son sürüm",
     "com.stats.releases": "Sürümler",

@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSet
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.services.BrowserOpener
+import com.melanoxy.noteelus.data.services.CrashEventReporter
 import com.melanoxy.noteelus.data.services.EmailComposer
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -31,6 +32,7 @@ import com.melanoxy.noteelus.data.services.KtorApiFetcher
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.NoNoteeKeyStore
 import com.melanoxy.noteelus.data.services.NoOpBrowserOpener
+import com.melanoxy.noteelus.data.services.NoOpCrashEventSender
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
@@ -147,6 +149,14 @@ actual fun platformModule() = module {
     single<AgendaReminderNotifier> { WebAgendaReminderNotifier() }
     single { AppLock(InMemoryLockStore(), get(), get()) }
     single { LanRoomKeyStore(InMemoryLockStore()) }
+    single {
+        CrashEventReporter(
+            sender = NoOpCrashEventSender,
+            settings = get(),
+            isAvailable = false,
+            sendingEnabled = false,
+        )
+    }
     single<LanTransport> { UnavailableLanTransport }
     single<LanDirectDiskWriter> { UnavailableLanDirectDiskWriter() }
 }

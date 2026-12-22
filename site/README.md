@@ -95,9 +95,10 @@ Seal any container with its own password and one-time recovery key: titles, bodi
 
 ## Network &amp; Privacy Transparency {#privacy}
 
-Noteelus ships **zero analytics, zero telemetry, and zero Noteelus backend servers**:
+Noteelus ships **zero analytics, zero ads, and zero Noteelus backend servers**:
 
 - **Offline by default**: Notes, formulas, charts, maps, exports, and encrypted containers run 100% locally.
+- **Anonymous crash reports (opt-out)**: On restart after an unexpected crash, Desktop, Android, and iOS send a sanitized stack trace (exception messages, note text, and identifiers always stripped; capped at 5/day) to help fix bugs. Turn it off anytime in *Settings → About → Send anonymous crash reports*.
 - **Optional Google Drive & Calendar sync**: A single Google sign-in connects `drive.file` (interacting only with the `Noteelus` folder created by the app, where sealed containers upload already encrypted and agenda magnets/tasks sync privately) plus optional Google Calendar access (`calendar.events`, `calendar.calendarlist.readonly`).
 - **Optional map lookup / `::api` blocks**: Online city geocoding (Photon OSM) or user-written `::api` fetches only run when explicitly triggered inside a note.
 

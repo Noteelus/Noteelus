@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "27";
+  var BUNDLE_VER = "28";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },
@@ -246,7 +246,7 @@
       "com.setup.issues": "Open GitHub Issues",
       "com.setup.email": "Email support",
       "com.demo.banner": "Local preview mode: Firebase is not configured yet. Changes stay in memory only (see docs/COMMUNITY_FIREBASE_SETUP.md).",
-      "com.stats.admin": "Stats",
+      "com.stats.admin": "Dashboard",
       "com.stats.downloads": "Downloads",
       "com.stats.latest": "Latest",
       "com.stats.releases": "Releases",

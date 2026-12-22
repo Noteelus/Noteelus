@@ -682,6 +682,9 @@
     <string name="crash_dialog_copy">复制报告</string>
     <string name="crash_dialog_copied">报告已复制</string>
     <string name="crash_dialog_dismiss">忽略</string>
+    <string name="crash_dialog_auto_sent_notice">已自动发送不含异常消息的匿名报告。</string>
+    <string name="settings_crash_auto_send">发送匿名崩溃报告</string>
+    <string name="settings_crash_auto_send_desc">崩溃重启后自动发送脱敏的堆栈跟踪。绝不包含笔记内容、异常消息或任何身份标识。</string>
     <string name="snackbar_open_note_to_bookmark">请先打开一篇笔记再添加到收藏</string>
     <string name="settings_title">设置</string>
     <string name="settings_close">关闭</string>

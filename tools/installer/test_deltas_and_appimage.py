@@ -416,6 +416,80 @@ class InstallerDeltaAndAppImageTest(unittest.TestCase):
             self.assertTrue((social / "keep.png").is_file())
             self.assertEqual(["Noteelus-1.0.14-windows.exe"], sorted(p.name for p in cache.iterdir()))
 
+    def test_fetch_crash_events_groups_counts_and_prunes(self) -> None:
+        import datetime as dt
+
+        def make_doc(event_id: str, created_at: str, fp: str, ex: str, plat: str, ver: str) -> dict:
+            return {
+                "name": f"projects/noteelus-community/databases/(default)/documents/crashEvents/{event_id}",
+                "fields": {
+                    "fingerprint": {"stringValue": fp},
+                    "version": {"stringValue": ver},
+                    "platform": {"stringValue": plat},
+                    "system": {"stringValue": f"{plat} test"},
+                    "exceptionClass": {"stringValue": ex},
+                    "stackTrace": {"stringValue": f"{ex}\n\tat Foo.bar(Foo.kt:1)"},
+                    "createdAt": {"timestampValue": created_at},
+                },
+            }
+
+        docs = [
+            make_doc("evt_today_1_000001", "2026-12-22T05:00:00Z", "0123456789abcdef", "java.lang.IllegalStateException", "macos", "1.0.266"),
+            make_doc("evt_today_2_000002", "2026-12-22T04:00:00Z", "0123456789abcdef", "java.lang.IllegalStateException", "windows", "1.0.266"),
+            make_doc("evt_week_1_0000003", "2026-12-18T10:00:00Z", "fedcba9876543210", "java.io.IOException", "android", "1.0.265"),
+            make_doc("evt_old_1_00000004", "2026-11-10T10:00:00Z", "1111222233334444", "java.lang.RuntimeException", "linux", "1.0.200"),
+        ]
+        # Add 500 more recent docs to verify >500 cap pruning as well
+        for i in range(499):
+            docs.append(
+                make_doc(
+                    f"evt_cap_{i:04d}_000000",
+                    f"2026-12-10T12:{i % 60:02d}:{i % 60:02d}Z",
+                    f"{i:016x}",
+                    "java.lang.NullPointerException",
+                    "android",
+                    "1.0.260",
+                )
+            )
+
+        deleted: list[str] = []
+        orig_http = sync_stats_mod.http_json
+        orig_del = sync_stats_mod.fs_delete_doc
+        try:
+            sync_stats_mod.http_json = lambda *args, **kwargs: (200, {"documents": docs})
+            sync_stats_mod.fs_delete_doc = lambda _proj, _tok, path: deleted.append(path)
+            data, daily, status = sync_stats_mod.fetch_crash_events("noteelus-community", "tok", dt.date(2026, 12, 22))
+        finally:
+            sync_stats_mod.http_json = orig_http
+            sync_stats_mod.fs_delete_doc = orig_del
+
+        self.assertTrue(status["ok"])
+        self.assertEqual(3, data["prunedDocs"])
+        self.assertIn("crashEvents/evt_old_1_00000004", deleted)
+        self.assertEqual(500, data["total30d"])
+        self.assertEqual(3, data["total7d"])
+        self.assertEqual(2, data["today"])
+        self.assertEqual(2, daily["2026-12-22"])
+        self.assertEqual(1, daily["2026-12-18"])
+        self.assertEqual("0123456789abcdef", data["groups"][0]["fp"])
+        self.assertEqual(2, data["groups"][0]["count"])
+        self.assertEqual(["macos", "windows"], data["groups"][0]["platforms"])
+        self.assertEqual({"v": "1.0.260", "c": 497}, data["byVersion"][0])
+        self.assertEqual({"v": "1.0.266", "c": 2}, data["byVersion"][1])
+
+        hist, _arch, _deltas, _split = sync_stats_mod.merge_history(
+            prior_history=[{"d": "2026-12-18", "dl": 100, "dDl": 0}],
+            today_str="2026-12-22",
+            downloads={"total": 110, "deltaTotal": 0, "platforms": {"android": 40, "windows": 30, "macArm": 20, "macIntel": 15, "linux": 5}},
+            total_stars=1,
+            threads_count=1,
+            gsc=None,
+            traffic=None,
+            crash_daily_map=daily,
+        )
+        self.assertEqual(1, hist[0]["cr"])
+        self.assertEqual(2, hist[-1]["cr"])
+
 
 if __name__ == "__main__":
     unittest.main()

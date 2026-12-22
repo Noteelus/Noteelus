@@ -220,7 +220,7 @@
     "com.setup.issues": "打开 GitHub Issues",
     "com.setup.email": "发送支持邮件",
     "com.demo.banner": "本地预览模式：尚未配置 Firebase，所有更改仅保存在内存中（详见 docs/COMMUNITY_FIREBASE_SETUP.md）。",
-    "com.stats.admin": "统计",
+    "com.stats.admin": "控制台",
     "com.stats.downloads": "下载次数",
     "com.stats.latest": "最新版本",
     "com.stats.releases": "发布版本",

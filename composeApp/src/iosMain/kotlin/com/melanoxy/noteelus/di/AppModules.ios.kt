@@ -42,6 +42,9 @@ import com.melanoxy.noteelus.data.lan.LAN_ROOM_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport
 import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
+import com.melanoxy.noteelus.data.services.CrashEventReporter
+import com.melanoxy.noteelus.data.services.KtorCrashEventSender
+import com.melanoxy.noteelus.data.services.crashEventHttpClient
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.IosAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
@@ -90,6 +93,12 @@ actual fun platformModule() = module {
             platform = IosAppUpdatePlatform,
             settings = get(),
             scope = get(),
+        )
+    }
+    single {
+        CrashEventReporter(
+            sender = KtorCrashEventSender(crashEventHttpClient(Darwin)),
+            settings = get(),
         )
     }
     single<LanTransport> { UnavailableLanTransport }

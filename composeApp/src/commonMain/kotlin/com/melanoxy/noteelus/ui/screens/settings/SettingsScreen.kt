@@ -157,6 +157,7 @@ import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.BackupFolder
+import com.melanoxy.noteelus.data.services.CrashEventReporter
 import com.melanoxy.noteelus.data.services.DesktopGraphicsBridge
 import com.melanoxy.noteelus.data.services.DesktopRenderApiMode
 import com.melanoxy.noteelus.data.services.DesktopVsyncMode
@@ -180,6 +181,8 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
 import kotlin.math.roundToInt
+import noteelus.composeapp.generated.resources.settings_crash_auto_send
+import noteelus.composeapp.generated.resources.settings_crash_auto_send_desc
 import noteelus.composeapp.generated.resources.settings_export_action
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -398,6 +401,7 @@ fun SettingsScreen(
     containerDialogs: ContainerDialogs? = currentKoinScope().getOrNull(),
     phoneInstaller: PhoneInstaller? = currentKoinScope().getOrNull(),
     appUpdater: AppUpdater? = currentKoinScope().getOrNull(),
+    crashEventReporter: CrashEventReporter? = currentKoinScope().getOrNull(),
     clipboardController: SecureClipboardController? = currentKoinScope().getOrNull(),
     lanDiskWriter: LanDirectDiskWriter? = currentKoinScope().getOrNull(),
     sharedDriveService: SharedDriveService? = currentKoinScope().getOrNull(),
@@ -1585,6 +1589,17 @@ fun SettingsScreen(
                                         description = stringResource(Res.string.settings_updates_auto_check_detail),
                                         checked = autoCheck,
                                         onCheckedChange = { appUpdater.setAutoCheckEnabled(it) },
+                                    )
+                                }
+                            },
+                            if (crashEventReporter?.isAvailable != true) null else {
+                                {
+                                    val autoSendCrashes by crashEventReporter.autoSendEnabled.collectAsState()
+                                    SettingsSwitchRow(
+                                        label = stringResource(Res.string.settings_crash_auto_send),
+                                        description = stringResource(Res.string.settings_crash_auto_send_desc),
+                                        checked = autoSendCrashes,
+                                        onCheckedChange = { crashEventReporter.setAutoSendEnabled(it) },
                                     )
                                 }
                             },

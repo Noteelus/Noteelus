@@ -6,6 +6,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.data.services.CrashAutoSendOutcome
+import com.melanoxy.noteelus.data.services.CrashEventReporter
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
@@ -153,6 +155,7 @@ fun App(
         val containerVault = lockScope.getOrNull<ContainerVault>()
         val containerDialogs = lockScope.getOrNull<ContainerDialogs>()
         val appUpdater = lockScope.getOrNull<AppUpdater>()
+        val crashEventReporter = lockScope.getOrNull<CrashEventReporter>()
         val fileStorageManager = lockScope.getOrNull<FileStorageManager>()
         val externalFileOpenQueue = lockScope.getOrNull<ExternalFileOpenQueue>()
         val tinyExternalSession = lockScope.getOrNull<TinyExternalSession>()
@@ -261,11 +264,24 @@ fun App(
             }
         }
         var pendingCrashReport by remember { mutableStateOf<String?>(null) }
+        var pendingCrashAutoSent by remember { mutableStateOf(false) }
         var checkedPendingCrash by remember { mutableStateOf(false) }
-        LaunchedEffect(fileStorageManager, lockState.isLocked) {
+        LaunchedEffect(fileStorageManager, lockState.isLocked, crashEventReporter) {
             if (!lockState.isLocked && !checkedPendingCrash && fileStorageManager != null) {
                 checkedPendingCrash = true
-                pendingCrashReport = fileStorageManager.readPendingCrashReport()
+                val report = fileStorageManager.readPendingCrashReport()
+                pendingCrashReport = report
+                pendingCrashAutoSent = false
+                if (report != null && crashEventReporter != null) {
+                    appScope.launch {
+                        val outcome = crashEventReporter.reportPendingCrashIfEnabled(report)
+                        if (outcome == CrashAutoSendOutcome.Sent || outcome == CrashAutoSendOutcome.DuplicateToday) {
+                            if (pendingCrashReport == report) {
+                                pendingCrashAutoSent = true
+                            }
+                        }
+                    }
+                }
             }
         }
         // What the owner typed is saved as the lock comes on, and what the lock hides is closed: a
@@ -278,6 +294,7 @@ fun App(
                 isUpdateDialogOpen = false
                 if (pendingCrashReport != null) {
                     pendingCrashReport = null
+                    pendingCrashAutoSent = false
                     checkedPendingCrash = false
                 }
                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -565,6 +582,7 @@ fun App(
                 pendingCrashReport?.let { report ->
                     CrashReportDialog(
                         report = report,
+                        autoSent = pendingCrashAutoSent,
                         onReportGitHub = {
                             runCatching {
                                 uriHandler.openUri(
@@ -572,6 +590,7 @@ fun App(
                                 )
                             }
                             pendingCrashReport = null
+                            pendingCrashAutoSent = false
                             coroutineScope.launch { fileStorageManager?.clearPendingCrashReport() }
                         },
                         onCopy = {
@@ -582,6 +601,7 @@ fun App(
                         },
                         onDismiss = {
                             pendingCrashReport = null
+                            pendingCrashAutoSent = false
                             coroutineScope.launch { fileStorageManager?.clearPendingCrashReport() }
                         },
                     )
