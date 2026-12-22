@@ -74,7 +74,7 @@ class DesktopCaptureSettings(
         set(value) = settings.setInt(KEY_CLIPBOARD_MAX, value.coerceIn(20, 2000))
 
     var clipboardHideWhenLocked: Boolean
-        get() = settings.boolean(KEY_CLIPBOARD_HIDE_LOCKED) ?: false
+        get() = settings.boolean(KEY_CLIPBOARD_HIDE_LOCKED) ?: true
         set(value) = settings.setBoolean(KEY_CLIPBOARD_HIDE_LOCKED, value)
 
     var clipboardExcludedApps: String

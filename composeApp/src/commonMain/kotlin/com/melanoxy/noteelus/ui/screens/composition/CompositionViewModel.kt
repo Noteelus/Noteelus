@@ -2791,6 +2791,7 @@ class CompositionViewModel(
                             title = latestTarget.title,
                             content = updatedContent,
                             noteUpdatedMillis = Clock.System.now().toEpochMilliseconds(),
+                            noteId = targetId,
                         )
                         whiteboardRefreshVersion.update { it + 1 }
                     } else {
@@ -2820,6 +2821,7 @@ class CompositionViewModel(
                                 title = noteTitle,
                                 content = after.textFieldValue.text,
                                 noteUpdatedMillis = Clock.System.now().toEpochMilliseconds(),
+                                noteId = open.noteId,
                             )
                         }
                         whiteboardRefreshVersion.update { it + 1 }

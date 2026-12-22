@@ -43,11 +43,13 @@ private fun comparePreRelease(a: String, b: String): Int {
 fun parseSemVer(raw: String): SemVer? {
     val trimmed = raw.trim().removePrefix("v").removePrefix("V")
     if (trimmed.isEmpty()) return null
+    val buildMeta = trimmed.substringAfter('+', missingDelimiterValue = "")
+    if (buildMeta.isNotEmpty() && !SEMVER_META_REGEX.matches(buildMeta)) return null
     val withoutBuild = trimmed.substringBefore('+')
     val dashIndex = withoutBuild.indexOf('-')
     val core = if (dashIndex >= 0) withoutBuild.substring(0, dashIndex) else withoutBuild
     val preRelease = if (dashIndex >= 0) {
-        withoutBuild.substring(dashIndex + 1).takeIf { it.isNotEmpty() } ?: return null
+        withoutBuild.substring(dashIndex + 1).takeIf { it.isNotEmpty() && SEMVER_META_REGEX.matches(it) } ?: return null
     } else {
         null
     }
@@ -69,3 +71,5 @@ fun isNewerVersion(candidate: String, current: String): Boolean {
     val currentVer = parseSemVer(current) ?: return false
     return candidateVer > currentVer
 }
+
+private val SEMVER_META_REGEX = Regex("^[0-9A-Za-z.-]+$")

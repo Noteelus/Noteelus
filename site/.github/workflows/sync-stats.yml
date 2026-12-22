@@ -9,20 +9,24 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Google Auth helper
-        run: python3 -m pip install -q google-auth requests
+      - name: Install pinned Google Auth helper
+        run: python3 -m pip install -q "google-auth==2.38.0" "requests==2.32.3"
       - name: Sync GitHub, Search Console, and Community stats
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -31,6 +35,15 @@ jobs:
           GH_TRAFFIC_TOKEN: ${{ secrets.GH_TRAFFIC_TOKEN }}
           GSC_SITE_URL: ${{ vars.GSC_SITE_URL || 'https://noteelus.github.io/' }}
         run: python3 scripts/sync_stats.py
+
+  heartbeat:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Keep scheduled workflow active (45-day heartbeat)
         run: |
           LAST_TS=$(git log -1 --format=%ct)

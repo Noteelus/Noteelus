@@ -364,15 +364,21 @@ object DesktopAutoType {
     private fun sendLinuxText(text: String): Boolean {
         if (text.isEmpty()) return true
         if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
-            val proc = ProcessBuilder("wtype", "--", text)
+            val proc = ProcessBuilder("wtype", "-")
                 .redirectErrorStream(true)
                 .start()
+            runCatching {
+                proc.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            }
             if (proc.waitFor(5, TimeUnit.SECONDS) && proc.exitValue() == 0) return true
         }
         if (com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) {
-            val proc = ProcessBuilder("xdotool", "type", "--clearmodifiers", "--delay", "4", "--", text)
+            val proc = ProcessBuilder("xdotool", "type", "--clearmodifiers", "--delay", "4", "--file", "-")
                 .redirectErrorStream(true)
                 .start()
+            runCatching {
+                proc.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            }
             return proc.waitFor(8, TimeUnit.SECONDS) && proc.exitValue() == 0
         }
         return false

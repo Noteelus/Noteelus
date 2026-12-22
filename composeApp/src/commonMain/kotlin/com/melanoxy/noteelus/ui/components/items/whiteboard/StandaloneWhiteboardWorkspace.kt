@@ -238,6 +238,7 @@ fun StandaloneWhiteboardWorkspace(
                 title = noteTitle,
                 content = updatedContent,
                 noteUpdatedMillis = Clock.System.now().toEpochMilliseconds(),
+                noteId = noteId,
             )
         }
     }

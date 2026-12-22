@@ -84,13 +84,15 @@ fun readNoteeApiRequest(fenceTitle: String, body: String, valueOf: (String) -> N
         val colon = line.indexOf(':')
         val headerName = if (colon > 0) line.substring(0, colon) else ""
         val isAName = headerName.isNotEmpty() && headerName[0].isAsciiLetter() && headerName.all { it.isAsciiLetterOrDigit() || it == '-' }
-        if (!isAName) return NoteeApiCard(NoteeApiProblem.HeaderExpected, listOf(line))
+        if (!isAName || headerName.lowercase() in RESTRICTED_API_HEADERS) return NoteeApiCard(NoteeApiProblem.HeaderExpected, listOf(line))
         val value = filler.fill(line.substring(colon + 1).trimNoteeSpaces(), isInTheAddress = false, header = headerName)
             ?: return filler.card!!
         headerName to value
     }
     return NoteeApiRequest(name, host, address.substring(0, restStart) + path, headers)
 }
+
+private val RESTRICTED_API_HEADERS = setOf("host", "connection", "transfer-encoding", "content-length", "upgrade", "proxy-authorization")
 
 private fun Char.isAsciiLetterOrDigit() = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
 

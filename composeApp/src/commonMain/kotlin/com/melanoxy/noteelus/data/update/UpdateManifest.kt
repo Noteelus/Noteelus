@@ -70,7 +70,7 @@ fun isTrustedInfoUrl(rawUrl: String): Boolean {
     val path = url.encodedPath
     if (hasTraversal(path)) return false
     return url.host.equals("noteelus.github.io", ignoreCase = true) ||
-        (url.host.equals("github.com", ignoreCase = true) && path.startsWith(REPO_INFO_PREFIX))
+        (url.host.equals("github.com", ignoreCase = true) && (path == REPO_INFO_PREFIX || path.startsWith("$REPO_INFO_PREFIX/")))
 }
 
 fun isValidSha256(value: String?): Boolean =
@@ -85,11 +85,14 @@ private fun parseSafeHttpsUrl(rawUrl: String): Url? {
         return null
     }
     if (url.protocol != URLProtocol.HTTPS) return null
+    if (url.specifiedPort != 0 && url.specifiedPort != 443) return null
     if (url.user != null || url.password != null) return null
     return url
 }
 
 private fun hasTraversal(encodedPath: String): Boolean =
-    encodedPath.split('/').any { it == ".." || it == "." } || '%' in encodedPath && (
-        encodedPath.contains("%2e", ignoreCase = true) || encodedPath.contains("%2f", ignoreCase = true) || encodedPath.contains("%5c", ignoreCase = true)
-    )
+    '\\' in encodedPath ||
+        encodedPath.split('/').any { it == ".." || it == "." } ||
+        ('%' in encodedPath && (
+            encodedPath.contains("%2e", ignoreCase = true) || encodedPath.contains("%2f", ignoreCase = true) || encodedPath.contains("%5c", ignoreCase = true)
+            ))

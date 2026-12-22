@@ -790,6 +790,9 @@ def resolve_old_artifact(
     if offline:
         return None
     url = urls_by_version.get(from_version, {}).get(name) or f"{RELEASE_BASE_URL}/v{from_version}/{name}"
+    if not url.startswith("https://github.com/Noteelus/noteelus.github.io/releases/download/"):
+        print(f"  Refusing untrusted baseline URL for {name}: {url}")
+        return None
     cache_dir.mkdir(parents=True, exist_ok=True)
     tmp = cached.with_suffix(cached.suffix + ".part")
     try:

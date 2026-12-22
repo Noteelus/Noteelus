@@ -57,13 +57,24 @@ internal class DesktopSingleInstanceServer(
 
     private fun writeIpcFile() {
         ipcFile.parentFile?.mkdirs()
-        ipcFile.writeText("$port\n$token\n", StandardCharsets.UTF_8)
-        runCatching {
-            Files.setPosixFilePermissions(
-                ipcFile.toPath(),
-                setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
+        val ownerPerms = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+        val tmpPath = runCatching {
+            Files.createTempFile(
+                ipcFile.parentFile.toPath(),
+                "ipc-",
+                ".tmp",
+                java.nio.file.attribute.PosixFilePermissions.asFileAttribute(ownerPerms),
             )
+        }.getOrElse {
+            Files.createTempFile(ipcFile.parentFile.toPath(), "ipc-", ".tmp")
         }
+        Files.write(tmpPath, "$port\n$token\n".toByteArray(StandardCharsets.UTF_8))
+        Files.move(
+            tmpPath,
+            ipcFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+        )
+        runCatching { Files.setPosixFilePermissions(ipcFile.toPath(), ownerPerms) }
     }
 
     private fun acceptLoop() {
@@ -84,7 +95,11 @@ internal class DesktopSingleInstanceServer(
                 client.soTimeout = IPC_READ_TIMEOUT_MS
                 val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))
                 val incomingToken = reader.readLine() ?: return
-                if (incomingToken != token) return
+                val tokenMatch = java.security.MessageDigest.isEqual(
+                    incomingToken.toByteArray(StandardCharsets.UTF_8),
+                    token.toByteArray(StandardCharsets.UTF_8),
+                )
+                if (!tokenMatch) return
 
                 val files = mutableListOf<File>()
                 val seen = HashSet<String>()

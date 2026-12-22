@@ -6,6 +6,8 @@
     <exclude domain="sharedpref" path="noteelus_keys.xml" />
     <exclude domain="sharedpref" path="noteelus_vault_bio.xml" />
     <exclude domain="sharedpref" path="noteelus_lock.xml" />
+    <exclude domain="sharedpref" path="noteelus_lan_rooms.xml" />
+    <exclude domain="sharedpref" path="calendar_accounts.xml" />
     <exclude domain="sharedpref" path="drive_account.xml" />
     <exclude domain="sharedpref" path="drive_secondary_accounts.xml" />
     <exclude domain="file" path="open" />

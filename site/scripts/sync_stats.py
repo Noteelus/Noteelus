@@ -832,8 +832,17 @@ def fetch_site_daily(
     out7 = {"kofi": 0, "support": 0, "github": 0, "rss": 0}
     daily_map: dict[str, dict[str, int]] = {}
 
+    def safe_int(val: Any, cap: int = 10_000_000) -> int:
+        if isinstance(val, bool):
+            return 0
+        try:
+            n = int(val) if isinstance(val, (int, float)) else int(str(val).strip())
+        except (TypeError, ValueError):
+            return 0
+        return max(0, min(n, cap))
+
     for day_id, doc in raw_docs:
-        if day_id < cutoff_prune:
+        if day_id < cutoff_prune or day_id > today_str:
             try:
                 fs_delete_doc(project_id, fs_token, f"siteDaily/{day_id}")
                 pruned += 1
@@ -841,8 +850,8 @@ def fetch_site_daily(
                 print(f"WARN pruning siteDaily/{day_id}: {e}", file=sys.stderr)
             continue
 
-        day_vis = int(doc.get("visits") or 0)
-        day_dl = int(doc.get("dl_total") or 0)
+        day_vis = safe_int(doc.get("visits"))
+        day_dl = safe_int(doc.get("dl_total"))
         daily_map[day_id] = {"vis": day_vis, "sDl": day_dl}
 
         if day_id == today_str:
@@ -851,24 +860,24 @@ def fetch_site_daily(
         if day_id >= cutoff_7:
             v7 += day_vis
             dl7 += day_dl
-            out7["kofi"] += int(doc.get("out_kofi") or 0)
-            out7["support"] += int(doc.get("out_support") or 0)
-            out7["github"] += int(doc.get("out_github") or 0)
-            out7["rss"] += int(doc.get("out_rss") or 0)
+            out7["kofi"] += safe_int(doc.get("out_kofi"))
+            out7["support"] += safe_int(doc.get("out_support"))
+            out7["github"] += safe_int(doc.get("out_github"))
+            out7["rss"] += safe_int(doc.get("out_rss"))
         if day_id >= cutoff_30:
             v30 += day_vis
             dl30 += day_dl
-            dl_plat["mac"] += int(doc.get("dl_mac") or 0)
-            dl_plat["macIntel"] += int(doc.get("dl_mac_intel") or 0)
-            dl_plat["win"] += int(doc.get("dl_win") or 0)
-            dl_plat["linux"] += int(doc.get("dl_linux") or 0)
-            dl_plat["android"] += int(doc.get("dl_android") or 0)
-            out30["kofi"] += int(doc.get("out_kofi") or 0)
-            out30["support"] += int(doc.get("out_support") or 0)
-            out30["github"] += int(doc.get("out_github") or 0)
-            out30["rss"] += int(doc.get("out_rss") or 0)
+            dl_plat["mac"] += safe_int(doc.get("dl_mac"))
+            dl_plat["macIntel"] += safe_int(doc.get("dl_mac_intel"))
+            dl_plat["win"] += safe_int(doc.get("dl_win"))
+            dl_plat["linux"] += safe_int(doc.get("dl_linux"))
+            dl_plat["android"] += safe_int(doc.get("dl_android"))
+            out30["kofi"] += safe_int(doc.get("out_kofi"))
+            out30["support"] += safe_int(doc.get("out_support"))
+            out30["github"] += safe_int(doc.get("out_github"))
+            out30["rss"] += safe_int(doc.get("out_rss"))
             for k, val in doc.items():
-                n = int(val) if isinstance(val, (int, float)) else 0
+                n = safe_int(val)
                 if n <= 0:
                     continue
                 if k.startswith("cc_"):

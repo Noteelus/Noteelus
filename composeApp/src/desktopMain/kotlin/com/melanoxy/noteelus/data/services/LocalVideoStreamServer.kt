@@ -29,7 +29,7 @@ internal class LocalVideoStreamServer(
     private val token = randomHexToken()
     private val expectedPath = "/$token/$safeName"
     private val contentType = mimeTypeOf(safeName)
-    private val executor = Executors.newCachedThreadPool { runnable ->
+    private val executor = Executors.newFixedThreadPool(4) { runnable ->
         Thread(runnable, "noteelus-video-stream").apply { isDaemon = true }
     }
     private val server: HttpServer = HttpServer.create(
@@ -45,7 +45,9 @@ internal class LocalVideoStreamServer(
 
     private fun handle(exchange: HttpExchange) {
         try {
-            if (closed.get() || exchange.requestURI.path != expectedPath) {
+            val reqPath = exchange.requestURI.path.orEmpty()
+            val pathOk = java.security.MessageDigest.isEqual(reqPath.toByteArray(Charsets.UTF_8), expectedPath.toByteArray(Charsets.UTF_8))
+            if (closed.get() || !pathOk) {
                 exchange.sendResponseHeaders(404, -1)
                 return
             }

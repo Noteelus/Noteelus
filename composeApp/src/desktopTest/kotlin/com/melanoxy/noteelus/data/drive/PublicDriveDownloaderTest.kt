@@ -60,7 +60,7 @@ class PublicDriveDownloaderTest {
 
     @Test
     fun handlesVirusScanConfirmHtmlViaFakeDrive() = runTest {
-        val fakeDrive = FakeDrive()
+        val fakeDrive = FakeDrive(idPrefix = "fakeDriveId")
         val payload = ByteArray(128) { it.toByte() }
         val file = fakeDrive.addRawFile("att.bin", payload)
         fakeDrive.grantAnyoneReader(file.id)
@@ -75,7 +75,7 @@ class PublicDriveDownloaderTest {
 
     @Test
     fun returnsNotFoundOrPrivateForPrivateOrMissingFile() = runTest {
-        val fakeDrive = FakeDrive()
+        val fakeDrive = FakeDrive(idPrefix = "fakeDriveId")
         val privateFile = fakeDrive.addRawFile("secret.txt", "secret".encodeToByteArray())
         val downloader = PublicDriveDownloader(driveHttpClient(fakeDrive.engine()))
 
@@ -85,19 +85,20 @@ class PublicDriveDownloaderTest {
 
     @Test
     fun returnsFailedForRateLimitUnexpectedHtmlAndTooManyRedirectsWhile404AndLoginReturnNotFoundOrPrivate() = runTest {
+        val sampleId = "sampleDriveId0001"
         val e401 = MockEngine { respond("unauth", HttpStatusCode.Unauthorized) }
-        assertTrue(PublicDriveDownloader(HttpClient(e401)).downloadText("f1") is PublicDownloadOutcome.Failed)
+        assertTrue(PublicDriveDownloader(HttpClient(e401)).downloadText(sampleId) is PublicDownloadOutcome.Failed)
 
         val e403 = MockEngine { respond("rate limit", HttpStatusCode.Forbidden) }
-        assertTrue(PublicDriveDownloader(HttpClient(e403)).downloadText("f1") is PublicDownloadOutcome.Failed)
+        assertTrue(PublicDriveDownloader(HttpClient(e403)).downloadText(sampleId) is PublicDownloadOutcome.Failed)
 
         val e404 = MockEngine { respond("missing", HttpStatusCode.NotFound) }
-        assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, PublicDriveDownloader(HttpClient(e404)).downloadText("f1"))
+        assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, PublicDriveDownloader(HttpClient(e404)).downloadText(sampleId))
 
         val captiveHtml = MockEngine {
             respond("<html><body>Captive portal</body></html>", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/html"))
         }
-        assertTrue(PublicDriveDownloader(HttpClient(captiveHtml)).downloadText("f1") is PublicDownloadOutcome.Failed)
+        assertTrue(PublicDriveDownloader(HttpClient(captiveHtml)).downloadText(sampleId) is PublicDownloadOutcome.Failed)
 
         val loginHtml = MockEngine {
             respond(
@@ -106,11 +107,26 @@ class PublicDriveDownloaderTest {
                 headersOf(HttpHeaders.ContentType, "text/html"),
             )
         }
-        assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, PublicDriveDownloader(HttpClient(loginHtml)).downloadText("f1"))
+        assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, PublicDriveDownloader(HttpClient(loginHtml)).downloadText(sampleId))
 
         val loopEngine = MockEngine {
-            respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://drive.google.com/uc?id=f1&loop=1"))
+            respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://drive.google.com/uc?id=$sampleId&loop=1"))
         }
-        assertTrue(PublicDriveDownloader(HttpClient(loopEngine) { followRedirects = false }).downloadText("f1") is PublicDownloadOutcome.Failed)
+        assertTrue(PublicDriveDownloader(HttpClient(loopEngine) { followRedirects = false }).downloadText(sampleId) is PublicDownloadOutcome.Failed)
+    }
+
+    @Test
+    fun rejectsMalformedFileIdsBeforeMakingNetworkRequest() = runTest {
+        var called = false
+        val engine = MockEngine {
+            called = true
+            respond("should not happen", HttpStatusCode.OK)
+        }
+        val downloader = PublicDriveDownloader(HttpClient(engine))
+        for (badId in listOf("", "short", "../etc/passwd", "validId12345&foo=bar", "id with spaces 123")) {
+            val outcome = downloader.downloadText(badId)
+            assertEquals(PublicDownloadOutcome.Failed("invalid_file_id"), outcome)
+        }
+        assertFalse(called)
     }
 }

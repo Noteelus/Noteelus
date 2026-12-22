@@ -34,9 +34,12 @@ class DesktopMcpHttpServer(
 ) : Closeable {
 
     private val closed = AtomicBoolean(false)
-    private val executor = Executors.newCachedThreadPool { runnable ->
-        Thread(runnable, "noteelus-mcp-http").apply { isDaemon = true }
-    }
+    private val executor = java.util.concurrent.ThreadPoolExecutor(
+        2, 8, 60L, java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.ArrayBlockingQueue(32),
+        { runnable -> Thread(runnable, "noteelus-mcp-http").apply { isDaemon = true } },
+        java.util.concurrent.ThreadPoolExecutor.AbortPolicy(),
+    )
     private val server: HttpServer = bindLoopback(preferredPort).apply {
         executor = this@DesktopMcpHttpServer.executor
         createContext("/mcp", ::handleMcp)

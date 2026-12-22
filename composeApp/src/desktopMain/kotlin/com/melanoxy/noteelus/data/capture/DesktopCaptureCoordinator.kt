@@ -168,6 +168,7 @@ class DesktopCaptureCoordinator(
         settings = settings,
         noteWriter = noteWriter,
         scope = scope,
+        shouldSkipNoteelusCopy = { vault?.isAnyOpen == true || appLock?.state?.value?.isLocked == true },
     )
     val videoService = DesktopVideoCaptureService(platform, trayController, scope)
 
@@ -468,6 +469,7 @@ class DesktopCaptureCoordinator(
     }
 
     override fun triggerCapture(action: CaptureShortcutAction) {
+        if (appLock?.state?.value?.isLocked == true) return
         when (action) {
             CaptureShortcutAction.CLIPBOARD_HISTORY -> openClipboardPalette()
             CaptureShortcutAction.TEXT_CAPTURE -> openQuickTextCapture()

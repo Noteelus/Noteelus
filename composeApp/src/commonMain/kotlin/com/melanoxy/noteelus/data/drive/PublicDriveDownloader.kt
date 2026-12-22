@@ -11,10 +11,13 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import io.ktor.http.encodeURLQueryComponent
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
+import kotlinx.io.readByteArray
 
 sealed interface PublicDownloadOutcome<out T> {
     data class Ok<T>(val value: T) : PublicDownloadOutcome<T>
@@ -26,6 +29,8 @@ sealed interface PublicDownloadOutcome<out T> {
 private const val MAX_REDIRECTS = 5
 private const val PUBLIC_TIMEOUT_MILLIS = 60_000L
 private const val STREAM_TIMEOUT_MILLIS = 15 * 60_000L
+private const val MAX_PUBLIC_TEXT_BYTES = 16L * 1024 * 1024 + 1
+private val SAFE_DRIVE_FILE_ID = Regex("^[A-Za-z0-9_-]{10,128}$")
 private val VIRUS_UUID_REGEX = Regex("""name="uuid"\s+value="([^"]+)"""")
 
 // Unauthenticated downloader for Google Drive public "anyone with the link" files.
@@ -33,7 +38,15 @@ private val VIRUS_UUID_REGEX = Regex("""name="uuid"\s+value="([^"]+)"""")
 class PublicDriveDownloader(private val http: HttpClient) {
 
     suspend fun downloadText(fileId: String): PublicDownloadOutcome<String> {
-        return fetch(fileId, PUBLIC_TIMEOUT_MILLIS) { response -> response.bodyAsText() }
+        return fetch(fileId, PUBLIC_TIMEOUT_MILLIS) { response ->
+            val channel = response.bodyAsChannel()
+            val bytes = channel.readRemaining(MAX_PUBLIC_TEXT_BYTES).readByteArray()
+            channel.cancel(null)
+            if (bytes.size.toLong() >= MAX_PUBLIC_TEXT_BYTES) {
+                throw IllegalStateException("response_too_large")
+            }
+            bytes.decodeToString()
+        }
     }
 
     suspend fun downloadTo(fileId: String, write: suspend (ByteReadChannel) -> Unit): PublicDownloadOutcome<Unit> {
@@ -45,14 +58,18 @@ class PublicDriveDownloader(private val http: HttpClient) {
         timeoutMillis: Long,
         read: suspend (HttpResponse) -> T,
     ): PublicDownloadOutcome<T> {
+        val safeId = fileId.trim()
+        if (!SAFE_DRIVE_FILE_ID.matches(safeId)) {
+            return PublicDownloadOutcome.Failed("invalid_file_id")
+        }
         val webApiKey = platformPublicDriveApiKey()
         val initialUrl = if (webApiKey.isNotEmpty()) {
-            "https://www.googleapis.com/drive/v3/files/$fileId?alt=media&supportsAllDrives=true&key=$webApiKey"
+            "https://www.googleapis.com/drive/v3/files/$safeId?alt=media&supportsAllDrives=true&key=$webApiKey"
         } else {
-            "https://drive.google.com/uc?export=download&id=$fileId"
+            "https://drive.google.com/uc?export=download&id=$safeId"
         }
         return try {
-            fetchUrl(fileId, initialUrl, timeoutMillis, allowHtmlConfirmRetry = webApiKey.isEmpty(), read = read)
+            fetchUrl(safeId, initialUrl, timeoutMillis, allowHtmlConfirmRetry = webApiKey.isEmpty(), read = read)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IOException) {
@@ -114,7 +131,7 @@ class PublicDriveDownloader(private val http: HttpClient) {
                             if (allowHtmlConfirmRetry && ("drive.usercontent.google.com/download" in html || "confirm=" in html)) {
                                 val uuid = VIRUS_UUID_REGEX.find(html)?.groupValues?.getOrNull(1)
                                 val base = "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
-                                htmlConfirmUrl = if (uuid != null) "$base&uuid=$uuid" else base
+                                htmlConfirmUrl = if (uuid != null) "$base&uuid=${uuid.encodeURLQueryComponent()}" else base
                             } else if ("accounts.google.com" in html || "ServiceLogin" in html) {
                                 terminalOutcome = PublicDownloadOutcome.NotFoundOrPrivate
                             } else {

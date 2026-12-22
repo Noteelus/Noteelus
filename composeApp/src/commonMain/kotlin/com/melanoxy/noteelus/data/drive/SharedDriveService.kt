@@ -1642,16 +1642,32 @@ class SharedDriveService(
     ) {
         val mgr = storage ?: return
         val baseDir = mgr.getStoragePath()
+        val maxFiles = 200
+        val maxFileBytes = 50L * 1024 * 1024
+        val maxTotalBytes = 200L * 1024 * 1024
+        val safeDriveId = Regex("^[A-Za-z0-9_-]{10,128}$")
+        var totalDownloaded = 0L
         val toDownload = attachments.filter { att ->
             if (!STORED_NAME.matches(att.storedName)) return@filter false
+            if (!safeDriveId.matches(att.driveFileId.trim())) return@filter false
             val path = "$baseDir/${att.storedName}"
             !runCatching { mgr.fileExists(path) }.getOrDefault(false)
-        }
+        }.take(maxFiles)
         toDownload.forEachIndexed { index, att ->
+            if (totalDownloaded >= maxTotalBytes) return@forEachIndexed
             onProgress(ShareOperationProgress.DownloadingAttachments(current = index + 1, total = toDownload.size))
             try {
                 downloader.downloadTo(att.driveFileId) { channel ->
+                    val remaining = maxTotalBytes - totalDownloaded
+                    val budget = minOf(maxFileBytes, remaining)
+                    val path = "$baseDir/${att.storedName}"
                     mgr.saveFileNamed(att.storedName, channel, size = null)
+                    val sz = runCatching { mgr.fileSize(path) }.getOrNull() ?: 0L
+                    if (sz > budget) {
+                        runCatching { mgr.deleteFile(path) }
+                    } else {
+                        totalDownloaded += sz
+                    }
                 }
             } catch (_: WrongSizeException) {
                 runCatching {

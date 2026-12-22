@@ -502,8 +502,10 @@ internal class DriveAttachments(
             val isOpen = currentVault?.isOpen(row.uuid) == true
             val currentKeyFp = currentVault?.keyFingerprintOf(row.uuid)
             val copyComparator = sealedCopyComparator(currentKeyFp)
-            val fileGroups = onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
-                .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+            val fileGroups = onDrive.filter { file ->
+                val remoteUuid = file.appProperties[DRIVE_STORED_NAME] ?: return@filter false
+                folderId in file.parents && uuidPartOf(remoteUuid) == remoteUuid
+            }.groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
             val there = fileGroups
                 .mapValues { (_, same) -> same.maxWith(copyComparator) }
                 .toMutableMap()
@@ -512,8 +514,10 @@ internal class DriveAttachments(
                     mutatedDrive = true
                 }
             }
-            val posterGroups = postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
-                .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+            val posterGroups = postersOnDrive.filter { file ->
+                val remoteUuid = file.appProperties[DRIVE_STORED_NAME] ?: return@filter false
+                folderId in file.parents && uuidPartOf(remoteUuid) == remoteUuid
+            }.groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
             val postersThere = posterGroups
                 .mapValues { (_, same) -> same.maxWith(copyComparator) }
                 .toMutableMap()

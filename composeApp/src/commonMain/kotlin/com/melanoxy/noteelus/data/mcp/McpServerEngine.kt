@@ -1088,7 +1088,7 @@ class McpServerEngine(
 
         val before = preEditContent
         val after = postEditContent ?: resolved.content
-        val snapshotSaved = before != null && before != after
+        val snapshotSaved = before != null && before != after && !resolved.isEncrypted
         if (snapshotSaved) {
             versionHistoryStore.recordSnapshot(
                 noteUuid = resolved.note.uuid,
@@ -1769,14 +1769,16 @@ class McpServerEngine(
                 is McpAttachFileResult.Error -> return@withAccessibleNote McpToolCallResult.error(outcome.message, code = "ATTACH_ERROR")
             }
             if (appendToNote) {
-                versionHistoryStore.recordSnapshot(
-                    noteUuid = resolved.note.uuid,
-                    title = resolved.note.title,
-                    content = resolved.content,
-                    noteUpdatedMillis = resolved.note.updatedInstant.toEpochMilliseconds(),
-                    savedAtMillis = clock.now().toEpochMilliseconds(),
-                    reason = NoteSnapshotReason.MCP_EDIT,
-                )
+                if (!resolved.isEncrypted) {
+                    versionHistoryStore.recordSnapshot(
+                        noteUuid = resolved.note.uuid,
+                        title = resolved.note.title,
+                        content = resolved.content,
+                        noteUpdatedMillis = resolved.note.updatedInstant.toEpochMilliseconds(),
+                        savedAtMillis = clock.now().toEpochMilliseconds(),
+                        reason = NoteSnapshotReason.MCP_EDIT,
+                    )
+                }
                 noteRepository.appendOrPrependNoteContent(resolved.note.id, attached.markdownEmbed, prepend = false)
             }
             McpToolCallResult.json(buildJsonObject {
@@ -2121,7 +2123,7 @@ class McpServerEngine(
         if (!applied) {
             return@withAccessibleNote McpToolCallResult.error("Failed to apply whiteboard update.", code = "EDIT_FAILED")
         }
-        if (preEdit != null && preEdit != postEdit) {
+        if (preEdit != null && preEdit != postEdit && !targetResolved.isEncrypted) {
             versionHistoryStore.recordSnapshot(
                 noteUuid = targetResolved.note.uuid,
                 title = targetResolved.note.title,

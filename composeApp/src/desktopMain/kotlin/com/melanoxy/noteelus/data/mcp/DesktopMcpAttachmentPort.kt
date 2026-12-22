@@ -185,6 +185,9 @@ class DesktopMcpAttachmentPort(
         if (size <= 0L) {
             return@withContext McpAttachFileResult.Error("File is empty: ${file.name}")
         }
+        if (size > 100L * 1024 * 1024) {
+            return@withContext McpAttachFileResult.Error("File exceeds 100 MB limit: ${file.name}")
+        }
 
         val originalName = file.name
         val ext = originalName.substringAfterLast('.', "").lowercase()
@@ -323,10 +326,15 @@ class DesktopMcpAttachmentPort(
 
     companion object {
         private val SENSITIVE_BASENAMES = setOf(
-            ".env", ".netrc", ".npmrc", ".pypirc", ".git-credentials",
+            ".env", ".netrc", ".npmrc", ".pypirc", ".git-credentials", ".gitconfig",
+            ".zsh_history", ".bash_history", ".sh_history", ".pgpass", ".claude.json",
+            "claude_desktop_config.json", "mcp.json", "local.properties",
             "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
             "credentials", "credentials.json", "shadow", "master.passwd",
+            "cookies", "login data", "logins.json", "key4.db",
         )
+
+        private val SENSITIVE_EXTENSIONS = setOf("pem", "key", "p12", "pfx", "jks", "keystore", "kdbx")
 
         internal fun defaultSensitiveRoots(): List<File> {
             val home = System.getProperty("user.home")?.let(::File)
@@ -334,9 +342,12 @@ class DesktopMcpAttachmentPort(
                 runCatching { add(appDataDirectory().canonicalFile) }
                 if (home != null) {
                     listOf(
-                        ".ssh", ".gnupg", ".aws", ".kube", ".docker",
-                        ".config/gh", ".config/gcloud",
+                        ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker",
+                        ".config/gh", ".config/gcloud", ".cursor", ".noteelus",
                         "Library/Keychains",
+                        "Library/Application Support/Claude",
+                        "Library/Application Support/Google/Chrome",
+                        "Library/Application Support/Firefox",
                     ).forEach { rel ->
                         runCatching { add(File(home, rel).canonicalFile) }
                     }
@@ -350,7 +361,8 @@ class DesktopMcpAttachmentPort(
         internal fun checkSensitivePath(canonicalFile: File, blockedRoots: List<File>): String? {
             val path = canonicalFile.toPath().normalize()
             val name = canonicalFile.name.lowercase()
-            if (name in SENSITIVE_BASENAMES || name.startsWith(".env.")) {
+            val ext = name.substringAfterLast('.', "")
+            if (name in SENSITIVE_BASENAMES || name.startsWith(".env.") || ext in SENSITIVE_EXTENSIONS) {
                 return "Access to credential/secret file '${canonicalFile.name}' is blocked."
             }
             for (root in blockedRoots) {

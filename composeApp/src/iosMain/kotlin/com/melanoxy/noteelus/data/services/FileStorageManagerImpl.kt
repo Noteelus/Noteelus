@@ -144,8 +144,8 @@ class FileStorageManagerImpl : FileStorageManager {
     }
 
     private fun isFileInAppDirectory(fileURL: NSURL): Boolean {
-        val base = getAppSupportDirectory().URLByStandardizingPath?.path?.trimEnd('/') ?: return false
-        val target = fileURL.URLByStandardizingPath?.path?.trimEnd('/') ?: return false
+        val base = getAppSupportDirectory().URLByResolvingSymlinksInPath?.path?.trimEnd('/') ?: return false
+        val target = fileURL.URLByResolvingSymlinksInPath?.path?.trimEnd('/') ?: return false
         return target == base || target.startsWith("$base/")
     }
 }

@@ -205,7 +205,7 @@ class DesktopMcpStdioBridge(
     ): ProxyAttempt {
         return try {
             val builder = HttpRequest.newBuilder()
-                .uri(URI.create(info.url))
+                .uri(URI.create("http://127.0.0.1:${info.port}/mcp"))
                 .timeout(Duration.ofSeconds(60))
                 .header("Content-Type", "application/json; charset=utf-8")
                 .header("Accept", "application/json")

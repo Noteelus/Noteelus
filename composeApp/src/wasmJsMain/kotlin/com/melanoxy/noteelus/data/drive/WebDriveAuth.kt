@@ -316,7 +316,9 @@ class WebDriveAuth(
         val email: String,
         val accessToken: String,
         val expiresAtMillis: Long,
-    )
+    ) {
+        override fun toString(): String = "InMemoryGrant(email=$email, accessToken=<redacted>, expiresAtMillis=$expiresAtMillis)"
+    }
 
     private val mutex = Mutex()
     private val lateTokenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -671,6 +673,8 @@ class WebDriveAuth(
                 loginHint = email,
             )
             if (resp.accessToken.isNotBlank()) {
+                val actualEmail = runCatching { driveAccountEmail(http, resp.accessToken) }.getOrNull()
+                if (actualEmail == null || !actualEmail.equals(email, ignoreCase = true)) return
                 mutex.withLock {
                     secondaryGrants[key] = InMemoryGrant(
                         email = email,

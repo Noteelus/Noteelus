@@ -45,7 +45,7 @@ private val EVENT_ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 private val CRASH_ISO_LINE = Regex("^\\d{4}-\\d{2}-\\d{2}T\\S+.*")
 private val CRASH_HEADER_LINE = Regex("^Noteelus\\s+([^\\s—-]+)(?:\\s+[—-]\\s+(.+))?$")
 private val CRASH_CLASS_LINE = Regex("^\\s*(?:Caused by: |Suppressed: )?([A-Za-z_][\\w$]*(?:\\.[A-Za-z_][\\w$]*)*)(?::.*)?$")
-private val FRAME_LINE = Regex("^\\s*at [^\\s(]+\\(.*\\)\\s*$")
+private val FRAME_LINE = Regex("^\\s*at [A-Za-z0-9_.$<>/\\-]+\\((?:[A-Za-z0-9_.\\-$]+:\\d+|Unknown Source|Native Method|Compiled Code)\\)\\s*$")
 
 data class CrashEventPayload(
     val fingerprint: String,

@@ -283,4 +283,50 @@ class DeltaPatcherTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun rejectsNbd1BombAndChainedSymlinkEscape() {
+        val root = Files.createTempDirectory("noteelus-delta-sec-test").toFile()
+        try {
+            val oldBytes = "OLD-DATA-".repeat(20).encodeToByteArray()
+            val oldFile = File(root, "old.bin").apply { writeBytes(oldBytes) }
+            val outFile = File(root, "out.bin")
+
+            // Oversized newSize header in NBD1 (output bomb)
+            val bombPatch = File(root, "bomb.nbd1")
+            writeNbd1(
+                bombPatch,
+                oldBytes,
+                oldBytes,
+                ops = { writeByte(2); writeInt(4); write("test".encodeToByteArray()) },
+                overrideNewSize = 5_000_000_000L,
+            )
+            assertFalse(applyNbd1Patch(oldFile, bombPatch, outFile))
+            assertFalse(outFile.exists())
+
+            // Chained symlink escape in NTD1 (symlink placed first, add writes through it)
+            val oldDir = File(root, "oldDir").apply { mkdirs() }
+            val payload = "PWNED".encodeToByteArray()
+            val chainZip = File(root, "chain.ndelta")
+            val chainManifest = """
+                {
+                  "format": "NTD1",
+                  "entries": [
+                    {"path":"sub","op":"symlink","target":"../outside"},
+                    {"path":"sub/escape.txt","op":"add","sha256":"${sha256Hex(payload)}","dataEntry":"files/0"}
+                  ]
+                }
+            """.trimIndent()
+            ZipOutputStream(chainZip.outputStream()).use { zos ->
+                zos.putNextEntry(ZipEntry("manifest.json")); zos.write(chainManifest.toByteArray()); zos.closeEntry()
+                zos.putNextEntry(ZipEntry("files/0")); zos.write(payload); zos.closeEntry()
+            }
+            val chainOut = File(root, "chain-out")
+            val outside = File(root, "outside").apply { mkdirs() }
+            assertFalse(applyNtd1TreePatch(oldDir, chainZip, chainOut, applyPosixPermissions = true))
+            assertFalse(File(outside, "escape.txt").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

@@ -79,6 +79,7 @@ async function fetchDriveRangeBytes(entry, start, end, signal) {
                 Range: `bytes=${start}-${end}`,
             },
             cache: 'no-store',
+            redirect: 'error',
             signal,
         });
     };
@@ -461,10 +462,17 @@ async function handleStreamFetch(request, streamId) {
         return new Response('Stream not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     }
     const totalSize = entry.plainSize;
+    const rawMime = String(entry.mimeType || '').split(';', 1)[0].trim().toLowerCase();
+    const safeMime = (rawMime.startsWith('video/') || rawMime.startsWith('audio/') || rawMime === 'application/pdf' || (rawMime.startsWith('image/') && rawMime !== 'image/svg+xml'))
+        ? rawMime
+        : 'application/octet-stream';
     const baseHeaders = {
-        'Content-Type': entry.mimeType,
+        'Content-Type': safeMime,
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'Content-Security-Policy': 'sandbox',
     };
 
     if (request.method === 'HEAD') {

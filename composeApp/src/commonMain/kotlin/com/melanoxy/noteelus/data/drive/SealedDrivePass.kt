@@ -511,6 +511,7 @@ internal class SealedDrivePass(
     // A container that came sealed from Drive, with its key file: locked here, its folders and notes
     // follow in the same pass
     private suspend fun importContainer(uuid: String, folder: DriveFile, tree: SealedTree, spaceContext: DriveSpaceContext) {
+        if (uuid.isBlank() || uuid == "." || uuid == ".." || '/' in uuid || '\\' in uuid || ':' in uuid || uuid.any { it.code < 0x20 }) return
         if (dao.containerByUuid(uuid) != null) return
         val key = tree.keyOf(folder.id, null) ?: return
         val keyText = drive.download(key.id)

@@ -95,5 +95,5 @@ class IosBrowserOpener : BrowserOpener {
     private fun percentEncode(value: String): String? =
         (value as NSString).stringByAddingPercentEncodingWithAllowedCharacters(
             NSCharacterSet.URLQueryAllowedCharacterSet
-        )
+        )?.replace("&", "%26")?.replace("=", "%3D")?.replace("+", "%2B")
 }

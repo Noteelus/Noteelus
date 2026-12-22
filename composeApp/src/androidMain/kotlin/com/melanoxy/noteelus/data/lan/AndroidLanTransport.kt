@@ -108,7 +108,10 @@ class AndroidLanTransport(
             jobs += scope.launch(Dispatchers.IO) {
                 while (isActive && !server.isClosed) {
                     val client = runCatching { server.accept() }.getOrNull() ?: break
-                    incomingConnFlow.tryEmit(AndroidSocketLanConnection(client))
+                    val conn = AndroidSocketLanConnection(client)
+                    if (!incomingConnFlow.tryEmit(conn)) {
+                        runCatching { client.close() }
+                    }
                 }
             }
         }
@@ -204,8 +207,10 @@ class AndroidLanTransport(
                     activeRooms = beacon.rooms,
                     lastSeenMillis = now,
                 )
-                peersByDeviceId[peer.deviceId] = peer
-                publishPeers()
+                if (peersByDeviceId.containsKey(peer.deviceId) || peersByDeviceId.size < 128) {
+                    peersByDeviceId[peer.deviceId] = peer
+                    publishPeers()
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -304,6 +309,7 @@ private class AndroidSocketLanConnection(
     init {
         runCatching { socket.tcpNoDelay = true }
         runCatching { socket.keepAlive = true }
+        runCatching { socket.soTimeout = 30_000 }
     }
 
     override val remoteHost: String = socket.inetAddress?.hostAddress.orEmpty()
@@ -320,9 +326,16 @@ private class AndroidSocketLanConnection(
                     break
                 }
                 if (length <= 0 || length > LAN_MAX_FRAME_BYTES) break
-                val buffer = ByteArray(length)
-                input.readFully(buffer)
-                emit(buffer)
+                val buffer = ByteArray(minOf(length, 65_536))
+                val out = java.io.ByteArrayOutputStream(minOf(length, 65_536))
+                var remaining = length
+                while (remaining > 0) {
+                    val toRead = minOf(remaining, buffer.size)
+                    input.readFully(buffer, 0, toRead)
+                    out.write(buffer, 0, toRead)
+                    remaining -= toRead
+                }
+                emit(out.toByteArray())
             }
         } catch (_: Exception) {
             // Closed or EOF

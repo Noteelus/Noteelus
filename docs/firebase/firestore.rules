@@ -27,8 +27,28 @@ service cloud.firestore {
         || request.time > get(rateLimitPath(uid)).data.lastPostAt + duration.value(20, 's');
     }
 
-    function touchesRateLimit(uid) {
-      return isAdmin() || getAfter(rateLimitPath(uid)).data.lastPostAt == request.time;
+    function touchesRateLimit(uid, docId) {
+      return isAdmin()
+        || (getAfter(rateLimitPath(uid)).data.lastPostAt == request.time
+          && getAfter(rateLimitPath(uid)).data.lastDocId == docId);
+    }
+
+    function validAuthorPhoto(url) {
+      return url is string && url.size() <= 300
+        && (url == '' || url.matches('^https://lh[0-9]*\\.googleusercontent\\.com/.*'));
+    }
+
+    function pad2(n) {
+      return n < 10 ? ('0' + string(n)) : string(n);
+    }
+
+    function utcDateStr(ts) {
+      return string(ts.year()) + '-' + pad2(ts.month()) + '-' + pad2(ts.day());
+    }
+
+    function isRecentUtcDay(dayId) {
+      return dayId == utcDateStr(request.time)
+        || dayId == utcDateStr(request.time - duration.value(24, 'h'));
     }
 
     match /threads/{threadId} {
@@ -37,7 +57,7 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && isNotBanned(request.auth.uid)
         && passesCooldown(request.auth.uid)
-        && touchesRateLimit(request.auth.uid)
+        && touchesRateLimit(request.auth.uid, threadId)
         && request.resource.data.keys().hasOnly([
           'category', 'title', 'body', 'authorUid', 'authorName', 'authorPhoto',
           'status', 'pinned', 'locked',
@@ -55,7 +75,7 @@ service cloud.firestore {
         && validStr(request.resource.data.body, 10, 4000)
         && request.resource.data.authorUid == request.auth.uid
         && validStr(request.resource.data.authorName, 1, 60)
-        && validStr(request.resource.data.authorPhoto, 0, 300)
+        && validAuthorPhoto(request.resource.data.authorPhoto)
         && request.resource.data.status == 'open'
         && request.resource.data.pinned == false
         && request.resource.data.locked == false
@@ -83,6 +103,7 @@ service cloud.firestore {
         ||
         // 2. Author edit
         (isSignedIn()
+          && isNotBanned(request.auth.uid)
           && resource.data.authorUid == request.auth.uid
           && !resource.data.locked
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -94,7 +115,10 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
           && (
             request.resource.data.status == resource.data.status
-            || (resource.data.category == 'question' && request.resource.data.status in ['open', 'answered'])
+            || (resource.data.category == 'question'
+              && resource.data.status in ['open', 'answered']
+              && request.resource.data.category == 'question'
+              && request.resource.data.status in ['open', 'answered'])
           ))
         ||
         // 3. Atomic Upvote / Unvote
@@ -128,6 +152,7 @@ service cloud.firestore {
         ||
         // 5. Atomic Reply Decrement
         (isSignedIn()
+          && isNotBanned(request.auth.uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'replyCount', 'lastDeletedReplyId'
           ])
@@ -139,7 +164,7 @@ service cloud.firestore {
           && !existsAfter(/databases/$(database)/documents/threads/$(threadId)/replies/$(request.resource.data.lastDeletedReplyId)));
 
       allow delete: if isAdmin()
-        || (isSignedIn() && resource.data.authorUid == request.auth.uid && resource.data.replyCount == 0);
+        || (isSignedIn() && isNotBanned(request.auth.uid) && resource.data.authorUid == request.auth.uid && resource.data.replyCount == 0);
 
       match /replies/{replyId} {
         allow read: if true;
@@ -147,7 +172,7 @@ service cloud.firestore {
         allow create: if isSignedIn()
           && isNotBanned(request.auth.uid)
           && passesCooldown(request.auth.uid)
-          && touchesRateLimit(request.auth.uid)
+          && touchesRateLimit(request.auth.uid, replyId)
           && exists(/databases/$(database)/documents/threads/$(threadId))
           && (!get(/databases/$(database)/documents/threads/$(threadId)).data.locked || isAdmin())
           && request.resource.data.keys().hasOnly([
@@ -159,21 +184,30 @@ service cloud.firestore {
           && validStr(request.resource.data.body, 2, 3000)
           && request.resource.data.authorUid == request.auth.uid
           && validStr(request.resource.data.authorName, 1, 60)
-          && validStr(request.resource.data.authorPhoto, 0, 300)
+          && validAuthorPhoto(request.resource.data.authorPhoto)
           && request.resource.data.isAdmin == isAdmin()
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time
           && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.replyCount
-             == get(/databases/$(database)/documents/threads/$(threadId)).data.replyCount + 1;
+             == get(/databases/$(database)/documents/threads/$(threadId)).data.replyCount + 1
+          && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.lastReplyId == replyId;
 
         allow update: if isSignedIn()
+          && isNotBanned(request.auth.uid)
           && (resource.data.authorUid == request.auth.uid || isAdmin())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'updatedAt'])
           && validStr(request.resource.data.body, 2, 3000)
           && request.resource.data.updatedAt == request.time;
 
         allow delete: if isSignedIn()
-          && (resource.data.authorUid == request.auth.uid || isAdmin());
+          && isNotBanned(request.auth.uid)
+          && (resource.data.authorUid == request.auth.uid || isAdmin())
+          && (
+            (!existsAfter(/databases/$(database)/documents/threads/$(threadId)) && isAdmin())
+            || (getAfter(/databases/$(database)/documents/threads/$(threadId)).data.replyCount
+                  == get(/databases/$(database)/documents/threads/$(threadId)).data.replyCount - 1
+                && getAfter(/databases/$(database)/documents/threads/$(threadId)).data.lastDeletedReplyId == replyId)
+          );
       }
 
       match /votes/{uid} {
@@ -201,14 +235,16 @@ service cloud.firestore {
       allow create: if isAdmin()
         || (isSignedIn()
           && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['lastPostAt'])
-          && request.resource.data.keys().hasAll(['lastPostAt'])
+          && request.resource.data.keys().hasOnly(['lastPostAt', 'lastDocId'])
+          && request.resource.data.keys().hasAll(['lastPostAt', 'lastDocId'])
+          && validStr(request.resource.data.lastDocId, 1, 128)
           && request.resource.data.lastPostAt == request.time);
 
       allow update: if isAdmin()
         || (isSignedIn()
           && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastPostAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastPostAt', 'lastDocId'])
+          && validStr(request.resource.data.lastDocId, 1, 128)
           && request.resource.data.lastPostAt == request.time
           && !resource.data.get('banned', false)
           && request.time > resource.data.lastPostAt + duration.value(20, 's'));
@@ -238,7 +274,7 @@ service cloud.firestore {
     match /siteDaily/{dayId} {
       allow read: if isAdmin();
 
-      allow create: if dayId.matches('^20[2-9][0-9]-[0-1][0-9]-[0-3][0-9]$')
+      allow create: if isRecentUtcDay(dayId)
         && request.resource.data.keys().size() >= 1
         && request.resource.data.keys().size() <= 8
         && initOne('visits')
@@ -247,9 +283,13 @@ service cloud.firestore {
         && initOne('dl_mac_intel')
         && initOne('dl_win')
         && initOne('dl_linux')
-        && initOne('dl_android');
+        && initOne('dl_android')
+        && initOne('out_kofi')
+        && initOne('out_support')
+        && initOne('out_github')
+        && initOne('out_rss');
 
-      allow update: if dayId.matches('^20[2-9][0-9]-[0-1][0-9]-[0-3][0-9]$')
+      allow update: if isRecentUtcDay(dayId)
         && request.resource.data.diff(resource.data).affectedKeys().size() >= 1
         && request.resource.data.diff(resource.data).affectedKeys().size() <= 8
         && request.resource.data.keys().size() <= 250
@@ -259,7 +299,11 @@ service cloud.firestore {
         && incOne('dl_mac_intel')
         && incOne('dl_win')
         && incOne('dl_linux')
-        && incOne('dl_android');
+        && incOne('dl_android')
+        && incOne('out_kofi')
+        && incOne('out_support')
+        && incOne('out_github')
+        && incOne('out_rss');
 
       allow delete: if false;
     }

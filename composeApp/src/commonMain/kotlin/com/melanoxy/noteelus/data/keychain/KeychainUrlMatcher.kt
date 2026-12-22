@@ -11,6 +11,7 @@ object KeychainUrlMatcher {
         "co.jp", "ne.jp", "or.jp",
         "gouv.fr", "asso.fr", "com.fr",
         "com.br", "com.mx", "co.in", "co.za", "com.cn",
+        "github.io", "appspot.com", "azurewebsites.net", "co.kr", "com.tw",
     )
 
     private val ANDROID_GENERIC_PREFIXES = setOf(

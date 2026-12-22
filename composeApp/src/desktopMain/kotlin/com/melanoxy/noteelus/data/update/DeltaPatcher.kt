@@ -118,7 +118,7 @@ internal fun applyNbdzPatchStream(
         val newSize = dataIn.readLong()
         val newSha = ByteArray(32).also { dataIn.readFully(it) }
         val windowLog = dataIn.readUnsignedByte()
-        if (oldSize < 0L || newSize < 0L || oldSize > NBDZ_MAX_FILE_BYTES || windowLog !in 10..28) return false
+        if (oldSize < 0L || newSize < 0L || oldSize > NBDZ_MAX_FILE_BYTES || newSize > NBDZ_MAX_FILE_BYTES * 2L || windowLog !in 10..28) return false
 
         if (oldFile.length() != oldSize) return false
         if (!sha256Bytes(oldFile).contentEquals(oldSha)) return false
@@ -180,7 +180,7 @@ internal fun applyNbd1PatchStream(
         val oldSha = ByteArray(32).also { dataIn.readFully(it) }
         val newSize = dataIn.readLong()
         val newSha = ByteArray(32).also { dataIn.readFully(it) }
-        if (oldSize < 0L || newSize < 0L) return false
+        if (oldSize < 0L || newSize < 0L || newSize > NBDZ_MAX_FILE_BYTES * 2L) return false
 
         if (oldFile.length() != oldSize) return false
         if (!sha256Bytes(oldFile).contentEquals(oldSha)) return false
@@ -200,7 +200,7 @@ internal fun applyNbd1PatchStream(
                         NBD1_OP_COPY -> {
                             val offset = dataIn.readLong()
                             val length = dataIn.readInt()
-                            if (offset < 0L || length <= 0 || offset + length.toLong() > oldSize) {
+                            if (offset < 0L || length <= 0 || length.toLong() > oldSize - offset || length.toLong() > newSize - written) {
                                 return failAndDelete(outFile)
                             }
                             oldRaf.seek(offset)
@@ -217,7 +217,7 @@ internal fun applyNbd1PatchStream(
                         }
                         NBD1_OP_INSERT -> {
                             val length = dataIn.readInt()
-                            if (length <= 0) return failAndDelete(outFile)
+                            if (length <= 0 || length.toLong() > newSize - written) return failAndDelete(outFile)
                             var rem = length
                             while (rem > 0) {
                                 val toRead = minOf(rem, buffer.size)
@@ -273,27 +273,47 @@ internal fun applyNtd1TreePatch(
         val oldCanonical = oldRootDir.canonicalFile
         val outCanonical = outRootDir.canonicalFile
 
+        val outReal = outCanonical.toPath().toRealPath()
+
         ZipFile(deltaZipFile).use { zip ->
             val manifestEntry = zip.getEntry("manifest.json") ?: return failDir(outRootDir)
-            val manifestText = zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val manifestBytes = zip.getInputStream(manifestEntry).use { input ->
+                val cap = 8 * 1024 * 1024 + 1
+                val buf = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(16_384)
+                var total = 0
+                while (true) {
+                    val r = input.read(chunk)
+                    if (r < 0) break
+                    total += r
+                    if (total > cap) return failDir(outRootDir)
+                    buf.write(chunk, 0, r)
+                }
+                buf.toByteArray()
+            }
+            val manifestText = manifestBytes.toString(Charsets.UTF_8)
             val manifest = deltaJson.decodeFromString(Ntd1Manifest.serializer(), manifestText)
             if (manifest.format != "NTD1") return failDir(outRootDir)
+            if (manifest.entries.size > 50_000) return failDir(outRootDir)
 
-            for (entry in manifest.entries) {
+            val regularEntries = manifest.entries.filter { it.op != "symlink" }
+            val symlinkEntries = manifest.entries.filter { it.op == "symlink" }
+            var totalWritten = 0L
+            val maxTotalBytes = 1024L * 1024 * 1024
+
+            for (entry in regularEntries) {
                 val destFile = resolveSafeChild(outCanonical, entry.path) ?: return failDir(outRootDir)
-                destFile.parentFile?.mkdirs()
+                val parentFile = destFile.parentFile ?: return failDir(outRootDir)
+                parentFile.mkdirs()
+                if (!parentFile.toPath().toRealPath().startsWith(outReal)) return failDir(outRootDir)
+                if (Files.isSymbolicLink(destFile.toPath())) return failDir(outRootDir)
+                val remainingBytes = maxTotalBytes - totalWritten
+                if (remainingBytes < 0L) return failDir(outRootDir)
 
                 val ok = when (entry.op) {
-                    "symlink" -> {
-                        val target = entry.target
-                        target != null && isSafeSymlinkTarget(outCanonical, destFile, target) && runCatching {
-                            Files.createSymbolicLink(destFile.toPath(), Paths.get(target))
-                            true
-                        }.getOrDefault(false)
-                    }
                     "copy" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
                         val srcFile = resolveSafeChild(oldCanonical, entry.path) ?: return@materializeVerifiedFile false
-                        srcFile.isFile && copyFileWithSha256(srcFile, destFile)?.equals(expectedSha, ignoreCase = true) == true
+                        srcFile.isFile && copyFileWithSha256(srcFile, destFile, maxBytes = remainingBytes)?.equals(expectedSha, ignoreCase = true) == true
                     }
                     "patch" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
                         val srcFile = resolveSafeChild(oldCanonical, entry.oldPath ?: entry.path) ?: return@materializeVerifiedFile false
@@ -305,11 +325,26 @@ internal fun applyNtd1TreePatch(
                     "add" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
                         val zipEntry = entry.dataEntry?.let(zip::getEntry) ?: return@materializeVerifiedFile false
                         zip.getInputStream(zipEntry).use { input ->
-                            writeStreamWithSha256(input, destFile)
+                            writeStreamWithSha256(input, destFile, maxBytes = remainingBytes)
                         }?.equals(expectedSha, ignoreCase = true) == true
                     }
                     else -> false
                 }
+                if (!ok) return failDir(outRootDir)
+                totalWritten += destFile.length()
+                if (totalWritten > maxTotalBytes) return failDir(outRootDir)
+            }
+
+            for (entry in symlinkEntries) {
+                val destFile = resolveSafeChild(outCanonical, entry.path) ?: return failDir(outRootDir)
+                val parentFile = destFile.parentFile ?: return failDir(outRootDir)
+                parentFile.mkdirs()
+                if (!parentFile.toPath().toRealPath().startsWith(outReal)) return failDir(outRootDir)
+                val target = entry.target
+                val ok = target != null && isSafeSymlinkTarget(outReal, destFile, target) && runCatching {
+                    Files.createSymbolicLink(destFile.toPath(), Paths.get(target))
+                    true
+                }.getOrDefault(false)
                 if (!ok) return failDir(outRootDir)
             }
         }
@@ -321,7 +356,7 @@ internal fun applyNtd1TreePatch(
 }
 
 private fun resolveSafeChild(rootCanonical: File, relPath: String): File? {
-    if (relPath.isEmpty() || relPath.startsWith('/') || '\\' in relPath) return null
+    if (relPath.isEmpty() || relPath.startsWith('/') || '\\' in relPath || ':' in relPath) return null
     val parts = relPath.split('/')
     if (parts.any { it.isEmpty() || it == "." || it == ".." }) return null
     val resolved = File(rootCanonical, relPath).toPath().normalize().toFile()
@@ -330,11 +365,12 @@ private fun resolveSafeChild(rootCanonical: File, relPath: String): File? {
     return resolved
 }
 
-private fun isSafeSymlinkTarget(outCanonical: File, linkFile: File, target: String): Boolean {
-    if (target.isEmpty() || target.startsWith('/') || '\\' in target) return false
-    val linkParent = linkFile.parentFile?.toPath()?.normalize() ?: return false
-    val resolvedTarget = linkParent.resolve(target).normalize()
-    return resolvedTarget.startsWith(outCanonical.toPath().normalize())
+private fun isSafeSymlinkTarget(outReal: java.nio.file.Path, linkFile: File, target: String): Boolean {
+    if (target.isEmpty() || target.startsWith('/') || '\\' in target || ':' in target) return false
+    val linkParentReal = runCatching { linkFile.parentFile?.toPath()?.toRealPath() }.getOrNull() ?: return false
+    if (!linkParentReal.startsWith(outReal)) return false
+    val resolvedTarget = linkParentReal.resolve(target).normalize()
+    return resolvedTarget.startsWith(outReal)
 }
 
 private inline fun materializeVerifiedFile(
@@ -351,22 +387,29 @@ private inline fun materializeVerifiedFile(
 
 private fun applyExecutableFlag(file: File, mode: Int?) {
     if (mode != null && (mode and 0b001_001_001) != 0) {
-        file.setExecutable(true, false)
+        file.setExecutable(true, true)
     }
 }
 
-private fun copyFileWithSha256(src: File, dst: File): String? =
-    src.inputStream().use { writeStreamWithSha256(it, dst) }
+private fun copyFileWithSha256(src: File, dst: File, maxBytes: Long = Long.MAX_VALUE): String? =
+    src.inputStream().use { writeStreamWithSha256(it, dst, maxBytes) }
 
-private fun writeStreamWithSha256(input: InputStream, dst: File): String? {
+private fun writeStreamWithSha256(input: InputStream, dst: File, maxBytes: Long = Long.MAX_VALUE): String? {
     return try {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(PATCH_BUFFER_SIZE)
+        var written = 0L
         BufferedOutputStream(dst.outputStream(), PATCH_BUFFER_SIZE).use { out ->
             while (true) {
                 val read = input.read(buffer)
                 if (read < 0) break
                 if (read > 0) {
+                    written += read
+                    if (written > maxBytes) {
+                        out.close()
+                        dst.delete()
+                        return null
+                    }
                     out.write(buffer, 0, read)
                     digest.update(buffer, 0, read)
                 }

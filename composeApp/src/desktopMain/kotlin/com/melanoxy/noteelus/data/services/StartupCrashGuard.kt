@@ -62,8 +62,12 @@ object StartupCrashGuard {
         } else {
             recordWithoutKoin(throwable)
         }
-        runCatching { throwable.printStackTrace(System.err) }
-        maybeShowDialog(throwable, redactMessages = crashNet?.shouldRedactMessages() ?: false)
+        val redact = crashNet?.shouldRedactMessages() ?: false
+        runCatching {
+            if (redact) System.err.println(withoutMessages(throwable.stackTraceToString()))
+            else throwable.printStackTrace(System.err)
+        }
+        maybeShowDialog(throwable, redactMessages = redact)
     }
 
     internal fun maybeShowDialog(

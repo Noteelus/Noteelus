@@ -8,12 +8,15 @@ import com.melanoxy.noteelus.notee.extractDomainFromUrl
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.java.Java
-import io.ktor.client.request.get
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
-import io.ktor.client.statement.readRawBytes
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readRemaining
+import kotlinx.io.readByteArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Toolkit
@@ -32,7 +35,13 @@ class DesktopWebClipService(
 ) {
     private val httpClient: HttpClient by lazy {
         HttpClient(Java) {
-            followRedirects = true
+            followRedirects = false
+            expectSuccess = false
+            install(HttpTimeout) {
+                connectTimeoutMillis = 8_000L
+                socketTimeoutMillis = 15_000L
+                requestTimeoutMillis = 20_000L
+            }
         }
     }
 
@@ -160,19 +169,21 @@ class DesktopWebClipService(
     }
 
     internal suspend fun fetchText(url: String): Result<String> = runCatching {
-        val response = httpClient.get(url) {
-            header(HttpHeaders.UserAgent, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Noteelus/1.0")
-        }
-        response.bodyAsText()
+        val (bytes, _) = fetchPublicBytes(
+            initialUrl = url,
+            maxBytes = 2L * 1024 * 1024,
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Noteelus/1.0",
+        ) ?: error("URL bloquée ou inaccessible")
+        bytes.decodeToString()
     }
 
     internal suspend fun downloadImageAttachment(url: String, stem: String): CaptureAttachmentInput? = runCatching {
-        val response = httpClient.get(url) {
-            header(HttpHeaders.UserAgent, "Mozilla/5.0 Noteelus/1.0")
-        }
-        val bytes = response.readRawBytes()
-        if (bytes.isEmpty() || bytes.size > 15 * 1024 * 1024) return@runCatching null
-        val ct = response.contentType()?.contentSubtype?.lowercase().orEmpty()
+        val (bytes, ct) = fetchPublicBytes(
+            initialUrl = url,
+            maxBytes = 15L * 1024 * 1024,
+            userAgent = "Mozilla/5.0 Noteelus/1.0",
+        ) ?: return@runCatching null
+        if (bytes.isEmpty() || !WebUrlGuard.hasValidImageMagic(bytes)) return@runCatching null
         val ext = when {
             "png" in ct -> "png"
             "webp" in ct -> "webp"
@@ -187,6 +198,38 @@ class DesktopWebClipService(
             bytes = bytes,
         )
     }.getOrNull()
+
+    private suspend fun fetchPublicBytes(
+        initialUrl: String,
+        maxBytes: Long,
+        userAgent: String,
+    ): Pair<ByteArray, String>? {
+        var currentUrl = WebUrlGuard.validatePublicHttpUrl(initialUrl) ?: return null
+        repeat(5) {
+            var nextLocation: String? = null
+            var result: Pair<ByteArray, String>? = null
+            httpClient.prepareGet(currentUrl) {
+                header(HttpHeaders.UserAgent, userAgent)
+            }.execute { response ->
+                val status = response.status.value
+                if (status in 300..399) {
+                    val loc = response.headers[HttpHeaders.Location] ?: return@execute
+                    nextLocation = runCatching { java.net.URI(currentUrl).resolve(loc).toString() }.getOrNull()
+                } else if (response.status.isSuccess()) {
+                    val channel = response.bodyAsChannel()
+                    val bytes = channel.readRemaining(maxBytes + 1).readByteArray()
+                    channel.cancel(null)
+                    if (bytes.size.toLong() <= maxBytes) {
+                        result = bytes to response.contentType()?.contentSubtype?.lowercase().orEmpty()
+                    }
+                }
+            }
+            if (result != null) return result
+            val next = nextLocation ?: return null
+            currentUrl = WebUrlGuard.validatePublicHttpUrl(next) ?: return null
+        }
+        return null
+    }
 
     private fun normalizeUrl(raw: String): String {
         val trimmed = raw.trim()

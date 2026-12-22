@@ -387,7 +387,6 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
     }
 
     override fun ocrPng(pngPath: String): Result<String> = runCatching {
-        val escapedPath = pngPath.replace("'", "''")
         val script = """
             Add-Type -AssemblyName System.Runtime.WindowsRuntime
             ${'$'}null = [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
@@ -400,7 +399,7 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                 ${'$'}netTask.Wait(-1) | Out-Null
                 ${'$'}netTask.Result
             }
-            ${'$'}file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync('$escapedPath')) ([Windows.Storage.StorageFile])
+            ${'$'}file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync(${'$'}env:NOTEELUS_OCR_PNG)) ([Windows.Storage.StorageFile])
             ${'$'}stream = Await (${'$'}file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
             ${'$'}decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync(${'$'}stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
             ${'$'}bitmap = Await (${'$'}decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
@@ -409,9 +408,12 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
             [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
             ${'$'}res.Lines | ForEach-Object { Write-Output ${'$'}_.Text }
         """.trimIndent()
-        val proc = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
+        val sysRoot = (System.getenv("SystemRoot") ?: "C:\\Windows").trimEnd('\\', '/')
+        val psExe = "$sysRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+        val pb = ProcessBuilder(psExe, "-NoProfile", "-NonInteractive", "-Command", script)
             .redirectErrorStream(true)
-            .start()
+        pb.environment()["NOTEELUS_OCR_PNG"] = pngPath
+        val proc = pb.start()
         val out = proc.inputStream.bufferedReader(Charsets.UTF_8).readText().trim()
         check(proc.waitFor(15, TimeUnit.SECONDS) && proc.exitValue() == 0) { "Windows OCR failed: $out" }
         out
@@ -522,7 +524,9 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                 }
             }
         """.trimIndent()
-        val proc = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
+        val sysRoot = (System.getenv("SystemRoot") ?: "C:\\Windows").trimEnd('\\', '/')
+        val psExe = "$sysRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+        val proc = ProcessBuilder(psExe, "-NoProfile", "-NonInteractive", "-Command", script)
             .redirectErrorStream(true)
             .start()
         if (!proc.waitFor(4, TimeUnit.SECONDS)) {
@@ -546,9 +550,10 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
         cropH: Double,
         outPngPath: String,
     ): Result<String?> = runCatching {
+        val safeUrl = WebUrlGuard.validatePublicHttpUrl(url) ?: error("URL non autorisée pour Webclip")
         val browserExe = findWindowsHeadlessBrowser()
             ?: error("Microsoft Edge ou Google Chrome requis sur Windows pour actualiser une carte Webclip")
-        val profileDir = File(appDataDirectory(), "webclip-profile").apply { mkdirs() }
+        val profileDir = java.nio.file.Files.createTempDirectory("noteelus-webclip-profile-").toFile()
         val rawShot = File.createTempFile("noteelus-webclip-", ".png")
         try {
             val vw = viewportW.coerceIn(320, 4096)
@@ -560,7 +565,8 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                 "--window-size=$vw,$vh",
                 "--user-data-dir=${profileDir.absolutePath}",
                 "--screenshot=${rawShot.absolutePath}",
-                url,
+                "--",
+                safeUrl,
             ).redirectErrorStream(true).start()
             check(proc.waitFor(25, TimeUnit.SECONDS) && rawShot.isFile && rawShot.length() > 0L) {
                 "Browser headless snapshot failed"
@@ -581,6 +587,7 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
             null
         } finally {
             rawShot.delete()
+            runCatching { profileDir.deleteRecursively() }
         }
     }
 

@@ -18,6 +18,7 @@ plugins {
 // local.properties (google.desktop.clientSecret=), or else the environment variable
 // NOTEELUS_GOOGLE_DESKTOP_SECRET. It is never in git. Without it the build still works, the constant
 // is empty, and the app says Drive is not set up in this build
+@org.gradle.work.DisableCachingByDefault(because = "Embeds local OAuth secret")
 abstract class DriveSecretSource : DefaultTask() {
     @get:Input abstract val secret: Property<String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty

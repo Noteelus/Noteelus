@@ -27,6 +27,12 @@ class WhiteboardStorageService(
     private val snapshotThrottleMutex = Mutex()
     private val lastSnapshotMillisByNoteUuid = HashMap<String, Long>()
 
+    init {
+        vault?.onLock {
+            imageCache.keys.removeAll { it.startsWith("s:") }
+        }
+    }
+
     private suspend fun resolveSealedFiles(noteId: Long?): SealedNoteFiles? {
         val v = vault ?: return null
         val container = noteId?.let { v.containerOfNote(it) } ?: return null
@@ -131,8 +137,10 @@ class WhiteboardStorageService(
         content: String,
         noteUpdatedMillis: Long,
         force: Boolean = false,
+        noteId: Long? = null,
     ) {
         val store = versionHistory ?: return
+        if (noteId != null && vault?.containerOfNote(noteId) != null) return
         val now = Clock.System.now().toEpochMilliseconds()
         val shouldRecord = snapshotThrottleMutex.withLock {
             val prev = lastSnapshotMillisByNoteUuid[noteUuid]

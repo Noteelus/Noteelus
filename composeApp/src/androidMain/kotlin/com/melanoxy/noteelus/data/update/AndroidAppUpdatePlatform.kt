@@ -132,13 +132,19 @@ class AndroidAppUpdatePlatform(
         expectedSha256: String?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult {
+        if (!isTrustedDownloadUrl(url)) return UpdateDownloadResult.Failed("Untrusted download URL")
+        if (!isValidSha256(expectedSha256)) return UpdateDownloadResult.IntegrityMismatch
         partFile.delete()
         return try {
             downloadClient.prepareGet(url).execute { response ->
                 if (!response.status.isSuccess()) {
                     return@execute UpdateDownloadResult.Failed("HTTP ${response.status.value}")
                 }
+                val maxDownloadBytes = 512L * 1024 * 1024
                 val totalBytes = response.contentLength() ?: expectedSize
+                if (totalBytes != null && totalBytes > maxDownloadBytes) {
+                    return@execute UpdateDownloadResult.Failed("Download too large")
+                }
                 val channel = response.bodyAsChannel()
                 val digest = MessageDigest.getInstance("SHA-256")
                 val buffer = ByteArray(32_768)
@@ -150,16 +156,20 @@ class AndroidAppUpdatePlatform(
                         val read = channel.readAvailable(buffer)
                         if (read < 0) break
                         if (read == 0) continue
+                        downloaded += read
+                        if (downloaded > maxDownloadBytes) {
+                            partFile.delete()
+                            return@execute UpdateDownloadResult.Failed("Download too large")
+                        }
                         out.write(buffer, 0, read)
                         digest.update(buffer, 0, read)
-                        downloaded += read
                         onProgress(downloaded, totalBytes)
                     }
                     out.flush()
                 }
 
                 val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!expectedSha256.isNullOrBlank() && !actualSha.equals(expectedSha256.trim(), ignoreCase = true)) {
+                if (!actualSha.equals(expectedSha256!!.trim(), ignoreCase = true)) {
                     partFile.delete()
                     return@execute UpdateDownloadResult.IntegrityMismatch
                 }
@@ -182,6 +192,10 @@ class AndroidAppUpdatePlatform(
         val ctx = FileKit.currentContext ?: appContext
 
         return try {
+            if (!verifyApkMatchesInstalledApp(ctx, file)) {
+                file.delete()
+                return UpdateInstallResult.Failed("APK signature or package mismatch")
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
                 val manageIntent = Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -210,6 +224,33 @@ class AndroidAppUpdatePlatform(
         val ALLOWED_EXTENSIONS = setOf("apk")
         val DELTA_EXTENSIONS = setOf("ndelta")
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+    }
+
+    @Suppress("DEPRECATION")
+    private fun verifyApkMatchesInstalledApp(ctx: android.content.Context, apkFile: File): Boolean {
+        val pm = ctx.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            android.content.pm.PackageManager.GET_SIGNATURES
+        }
+        val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags) ?: return false
+        if (archiveInfo.packageName != ctx.packageName) return false
+        val installedInfo = pm.getPackageInfo(ctx.packageName, flags)
+        val archiveCerts = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archiveInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray() }
+        } else {
+            archiveInfo.signatures?.map { it.toByteArray() }
+        } ?: return false
+        val installedCerts = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            installedInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray() }
+        } else {
+            installedInfo.signatures?.map { it.toByteArray() }
+        } ?: return false
+        if (archiveCerts.isEmpty() || installedCerts.isEmpty()) return false
+        val archiveDigests = archiveCerts.map { MessageDigest.getInstance("SHA-256").digest(it).toList() }.toSet()
+        val installedDigests = installedCerts.map { MessageDigest.getInstance("SHA-256").digest(it).toList() }.toSet()
+        return archiveDigests.intersect(installedDigests).isNotEmpty()
     }
 }
 

@@ -201,6 +201,7 @@ class DesktopAgendaReminderNotifier(
         val process = ProcessBuilder(
             "notify-send",
             "--app-name=Noteelus",
+            "--",
             title.take(120),
             body.take(280),
         ).redirectErrorStream(true).start()

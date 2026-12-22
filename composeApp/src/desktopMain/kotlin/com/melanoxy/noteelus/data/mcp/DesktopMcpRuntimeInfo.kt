@@ -41,11 +41,25 @@ internal fun constantTimeEquals(a: String, b: String): Boolean =
 
 internal fun writeTextAtomically(target: File, content: String, ownerOnly: Boolean = false) {
     target.parentFile?.mkdirs()
-    val tmp = File(target.parentFile, "${target.name}.noteelus.tmp")
     val ownerPerms = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
-    tmp.writeText(content, StandardCharsets.UTF_8)
+    val tmpPath = if (ownerOnly) {
+        runCatching {
+            Files.createTempFile(
+                target.parentFile.toPath(),
+                "${target.name}.",
+                ".tmp",
+                java.nio.file.attribute.PosixFilePermissions.asFileAttribute(ownerPerms),
+            )
+        }.getOrElse {
+            Files.createTempFile(target.parentFile.toPath(), "${target.name}.", ".tmp")
+        }
+    } else {
+        File(target.parentFile, "${target.name}.noteelus.tmp").toPath()
+    }
+    val tmp = tmpPath.toFile()
+    Files.write(tmpPath, content.toByteArray(StandardCharsets.UTF_8))
     if (ownerOnly) {
-        runCatching { Files.setPosixFilePermissions(tmp.toPath(), ownerPerms) }
+        runCatching { Files.setPosixFilePermissions(tmpPath, ownerPerms) }
     }
     try {
         try {

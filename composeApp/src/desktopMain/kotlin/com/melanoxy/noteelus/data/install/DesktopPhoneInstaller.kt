@@ -56,6 +56,7 @@ private class ServingSession(apk: ByteArray, host: String, lifetimeMillis: Long)
     private val timer: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "phone-install-timer").apply { isDaemon = true }
     }
+    private val httpExecutor = Executors.newFixedThreadPool(4) { task -> Thread(task, "phone-install").apply { isDaemon = true } }
     private val open = MutableStateFlow(true)
 
     override val isOpen: StateFlow<Boolean> = open
@@ -63,15 +64,17 @@ private class ServingSession(apk: ByteArray, host: String, lifetimeMillis: Long)
 
     init {
         server.createContext("/") { exchange -> answer(exchange, apk) }
-        server.executor = Executors.newCachedThreadPool { task -> Thread(task, "phone-install").apply { isDaemon = true } }
+        server.executor = httpExecutor
         server.start()
         timer.schedule({ close() }, lifetimeMillis, TimeUnit.MILLISECONDS)
     }
 
     private fun answer(exchange: HttpExchange, apk: ByteArray) = exchange.use {
+        val rawPath = exchange.requestURI.rawPath.orEmpty()
+        val matchesPath = java.security.MessageDigest.isEqual(rawPath.toByteArray(Charsets.UTF_8), path.toByteArray(Charsets.UTF_8))
         when {
             exchange.requestMethod != "GET" -> exchange.sendResponseHeaders(405, -1)
-            exchange.requestURI.rawPath != path -> exchange.sendResponseHeaders(404, -1)
+            !matchesPath -> exchange.sendResponseHeaders(404, -1)
             else -> {
                 exchange.responseHeaders.add("Content-Type", "application/vnd.android.package-archive")
                 exchange.responseHeaders.add("Content-Disposition", "attachment; filename=\"Noteelus.apk\"")
@@ -86,6 +89,7 @@ private class ServingSession(apk: ByteArray, host: String, lifetimeMillis: Long)
         if (!open.value) return
         open.value = false
         server.stop(0)
+        httpExecutor.shutdownNow()
         timer.shutdownNow()
     }
 }

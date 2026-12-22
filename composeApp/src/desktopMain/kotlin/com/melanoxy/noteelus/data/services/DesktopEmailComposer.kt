@@ -56,8 +56,18 @@ class DesktopEmailComposer : EmailComposer {
     }
 
     private fun writeEmlTempFile(draft: EmailDraft): File {
-        val dir = File(System.getProperty("java.io.tmpdir"), EML_DIR_NAME)
+        val dir = File(appDataDirectory(), EML_DIR_NAME)
         if (!dir.exists()) dir.mkdirs()
+        runCatching {
+            java.nio.file.Files.setPosixFilePermissions(
+                dir.toPath(),
+                setOf(
+                    java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                    java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+                    java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE,
+                ),
+            )
+        }
         pruneStaleEmlFiles(dir)
         val rawBase = sanitizeEmailFileName(draft.subject.ifBlank { "Noteelus" })
             .replace(Regex("[^A-Za-z0-9._-]+"), "_")
@@ -66,6 +76,15 @@ class DesktopEmailComposer : EmailComposer {
             .ifEmpty { "Noteelus" }
         val file = File(dir, "$rawBase-${System.currentTimeMillis()}.eml")
         file.writeBytes(buildEmlDraft(draft))
+        runCatching {
+            java.nio.file.Files.setPosixFilePermissions(
+                file.toPath(),
+                setOf(
+                    java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                    java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+                ),
+            )
+        }
         return file
     }
 

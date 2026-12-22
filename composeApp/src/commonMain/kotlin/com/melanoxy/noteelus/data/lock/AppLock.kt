@@ -187,7 +187,7 @@ class AppLock(
 
     // Each wrong try makes the next wait longer; a right one starts the count again
     suspend fun check(password: String): PasswordCheck = checking.withLock {
-        val kept = hash ?: return PasswordCheck.Right
+        val kept = hash ?: return if (stateFlow.value.systemUnlock) PasswordCheck.Wrong(0) else PasswordCheck.Right
         val retryAt = stateFlow.value.retryAtMillis
         if (now() < retryAt) return PasswordCheck.Waiting(retryAt)
         if (withContext(Dispatchers.Default) { kept.matches(password) }) {

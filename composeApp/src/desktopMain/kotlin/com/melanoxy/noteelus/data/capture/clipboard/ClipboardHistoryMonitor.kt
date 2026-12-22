@@ -38,6 +38,7 @@ class ClipboardHistoryMonitor(
     private val settings: DesktopCaptureSettings,
     private val noteWriter: CaptureNoteWriter,
     private val scope: CoroutineScope,
+    private val shouldSkipNoteelusCopy: () -> Boolean = { false },
 ) {
     private var pollJob: Job? = null
     private val ignoreNextChanges = AtomicInteger(0)
@@ -182,6 +183,10 @@ class ClipboardHistoryMonitor(
 
         val appInfo = platform.getFrontmostAppInfo()
         if (appInfo != null && isAppExcluded(appInfo.name, appInfo.identifier)) return
+        if (appInfo != null &&
+            shouldSkipNoteelusCopy() &&
+            (appInfo.name.contains("noteelus", ignoreCase = true) || appInfo.identifier?.contains("noteelus", ignoreCase = true) == true)
+        ) return
 
         val clipboard = Toolkit.getDefaultToolkit().systemClipboard
         val contents = runCatching { clipboard.getContents(null) }.getOrNull() ?: return

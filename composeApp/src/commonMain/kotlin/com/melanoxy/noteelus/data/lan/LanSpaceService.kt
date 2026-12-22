@@ -67,6 +67,8 @@ private const val META_RESYNC_COOLDOWN_MS = 3_000L
 private const val MAX_META_RESYNC_ATTEMPTS = 2
 private const val AUTH_HANDSHAKE_TIMEOUT_MS = 10_000L
 private const val AUTH_REJECT_DELAY_MS = 250L
+private const val MAX_PENDING_LAN_INVITES = 20
+private const val MAX_CONCURRENT_SEMANTIC_QUERIES = 2
 
 /**
  * Receives incoming one-shot direct LAN file/note transfers routed from [LanSpaceService].
@@ -134,6 +136,7 @@ class LanSpaceService(
 
     private val localMediaVersionState = MutableStateFlow(0L)
     val localMediaVersionFlow: StateFlow<Long> = localMediaVersionState.asStateFlow()
+    private val semanticQuerySemaphore = Semaphore(MAX_CONCURRENT_SEMANTIC_QUERIES)
 
     private data class LanNoteMeta(
         val noteId: Long,
@@ -1027,7 +1030,7 @@ class LanSpaceService(
                             }
                             challenge = msg
                             val salt = runCatching { Base64.decode(msg.saltBase64) }.getOrNull()
-                            if (salt == null) {
+                            if (salt == null || salt.size !in 16..64 || msg.iterations !in 100_000..600_000) {
                                 outcome = ProbeOutcome.Failed
                                 conn.close()
                                 return@collect
@@ -1207,7 +1210,7 @@ class LanSpaceService(
                                 if (!alreadyJoined && firstMsg.hostDeviceId != transport.localDeviceId) {
                                     val hostAddr = conn.remoteHost.ifBlank { "127.0.0.1" }
                                     pendingInvitesState.update { current ->
-                                        if (current.any { it.roomUuid == firstMsg.roomUuid }) current
+                                        if (current.any { it.roomUuid == firstMsg.roomUuid } || current.size >= MAX_PENDING_LAN_INVITES) current
                                         else current + LanInvitePrompt(
                                             roomUuid = firstMsg.roomUuid,
                                             roomName = firstMsg.roomName,
@@ -2009,9 +2012,13 @@ class LanSpaceService(
 
             is LanMessage.SemanticQueryRequest -> {
                 val embedder = semanticQueryEmbedder
-                if (embedder != null) {
+                if (embedder != null && semanticQuerySemaphore.tryAcquire()) {
                     scope.launch(Dispatchers.Default) {
-                        val result = runCatching { embedder(msg.query) }.getOrNull()
+                        val result = try {
+                            runCatching { embedder(msg.query) }.getOrNull()
+                        } finally {
+                            semanticQuerySemaphore.release()
+                        }
                         val res = if (result != null) {
                             LanMessage.SemanticQueryResponse(
                                 requestId = msg.requestId,
@@ -3817,19 +3824,26 @@ class LanSpaceService(
         if (chunk.totalChunks.toLong() * LAN_ATTACHMENT_CHUNK_BYTES > LAN_MAX_ATTACHMENT_BYTES + LAN_ATTACHMENT_CHUNK_BYTES) return
         val mgr = storage ?: return
         val bytes = runCatching { Base64.decode(chunk.dataBase64) }.getOrNull() ?: return
+        if (bytes.size > LAN_ATTACHMENT_CHUNK_BYTES) return
 
         val key = chunk.roomUuid to chunk.storedName
         val completed: ByteArray? = attachmentMutex.withLock {
-            activeAttachmentRequests[key]?.let { active ->
-                active.timeoutJob?.cancel()
-                active.timeoutJob = launchAttachmentTimeout(chunk.roomUuid, chunk.storedName, active.assignedPeerId)
-            }
+            val active = activeAttachmentRequests[key] ?: return@withLock null
+            active.timeoutJob?.cancel()
+            active.timeoutJob = launchAttachmentTimeout(chunk.roomUuid, chunk.storedName, active.assignedPeerId)
             val acc = incomingAttachments.getOrPut(key) { ChunkAccumulator(chunk.totalChunks) }
             if (acc.totalChunks != chunk.totalChunks) {
                 incomingAttachments[key] = ChunkAccumulator(chunk.totalChunks).also { it.chunks[chunk.chunkIndex] = bytes }
                 null
             } else {
                 acc.chunks[chunk.chunkIndex] = bytes
+                val runningTotal = acc.chunks.values.sumOf { it.size.toLong() }
+                if (runningTotal > LAN_MAX_ATTACHMENT_BYTES) {
+                    incomingAttachments.remove(key)
+                    activeAttachmentRequests.remove(key)?.timeoutJob?.cancel()
+                    setRoomTransferLocked(chunk.roomUuid, chunk.storedName, AttachmentTransfer.Failed)
+                    return@withLock null
+                }
                 if (acc.chunks.size == acc.totalChunks) {
                     incomingAttachments.remove(key)
                     val totalSize = (0 until acc.totalChunks).sumOf { acc.chunks[it]?.size ?: 0 }
@@ -3849,6 +3863,8 @@ class LanSpaceService(
         if (completed != null) {
             val saved = withContext(IoDispatcher) {
                 runCatching {
+                    val destPath = "${mgr.getStoragePath()}/${chunk.storedName}"
+                    if (runCatching { mgr.fileExists(destPath) }.getOrDefault(false)) return@runCatching true
                     noteFiles?.keep(listOf(chunk.storedName))
                     mgr.saveFileNamed(chunk.storedName, completed)
                 }.isSuccess

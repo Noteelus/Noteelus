@@ -511,6 +511,47 @@ class InstallerDeltaAndAppImageTest(unittest.TestCase):
         self.assertIn("crashEvents/evt_week_1_0000003", ver_deleted)
         self.assertIn("crashEvents/evt_old_1_00000004", ver_deleted)
 
+    def test_fetch_site_daily_sanitizes_poisoned_values_and_prunes_future_days(self) -> None:
+        import datetime as dt
+
+        docs = [
+            {
+                "name": "projects/noteelus-community/databases/(default)/documents/siteDaily/2026-12-22",
+                "fields": {
+                    "visits": {"stringValue": "not-a-number"},
+                    "dl_total": {"integerValue": "999999999999"},
+                    "cc_FR": {"integerValue": "-42"},
+                    "cc_US": {"integerValue": "7"},
+                    "out_kofi": {"booleanValue": True},
+                },
+            },
+            {
+                "name": "projects/noteelus-community/databases/(default)/documents/siteDaily/2099-01-01",
+                "fields": {
+                    "visits": {"integerValue": "500"},
+                },
+            },
+        ]
+        deleted: list[str] = []
+        orig_http = sync_stats_mod.http_json
+        orig_del = sync_stats_mod.fs_delete_doc
+        try:
+            sync_stats_mod.http_json = lambda *args, **kwargs: (200, {"documents": docs})
+            sync_stats_mod.fs_delete_doc = lambda _proj, _tok, path: deleted.append(path)
+            data, daily, status = sync_stats_mod.fetch_site_daily("noteelus-community", "tok", dt.date(2026, 12, 22))
+        finally:
+            sync_stats_mod.http_json = orig_http
+            sync_stats_mod.fs_delete_doc = orig_del
+
+        self.assertTrue(status["ok"])
+        self.assertIn("siteDaily/2099-01-01", deleted)
+        self.assertEqual(0, data["today"]["visits"])
+        self.assertEqual(10_000_000, data["today"]["dlClicks"])
+        self.assertEqual(0, data["outbound30d"]["kofi"])
+        self.assertEqual([{"cc": "US", "v": 7, "dl": 0, "conv": 0.0}], data["byCountry"])
+        self.assertEqual({"vis": 0, "sDl": 10_000_000}, daily["2026-12-22"])
+        self.assertNotIn("2099-01-01", daily)
+
 
 if __name__ == "__main__":
     unittest.main()

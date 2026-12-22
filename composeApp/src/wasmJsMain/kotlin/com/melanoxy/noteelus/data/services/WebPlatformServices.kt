@@ -51,7 +51,7 @@ private fun jsShowWebNotification(title: String, body: String): Unit = js(
 )
 
 private val BROWSER_VIEWABLE_EXTENSIONS = setOf(
-    "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "txt", "md", "json", "csv",
+    "pdf", "png", "jpg", "jpeg", "gif", "webp", "txt", "md", "json", "csv",
     "mp3", "wav", "m4a", "ogg", "mp4", "webm",
 )
 

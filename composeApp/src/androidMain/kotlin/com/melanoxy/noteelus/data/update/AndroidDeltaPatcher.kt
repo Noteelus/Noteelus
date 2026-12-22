@@ -76,7 +76,7 @@ private fun applyAndroidNbdzStream(
         val newSize = dataIn.readLong()
         val newSha = ByteArray(32).also { dataIn.readFully(it) }
         val windowLog = dataIn.readUnsignedByte()
-        if (oldSize < 0L || newSize < 0L || oldSize > ANDROID_NBDZ_MAX_FILE_BYTES || windowLog !in 10..28) return false
+        if (oldSize < 0L || newSize < 0L || oldSize > ANDROID_NBDZ_MAX_FILE_BYTES || newSize > ANDROID_NBDZ_MAX_FILE_BYTES * 2L || windowLog !in 10..28) return false
 
         if (oldFile.length() != oldSize) return false
         if (!sha256Bytes(oldFile).contentEquals(oldSha)) return false
@@ -137,7 +137,7 @@ private fun applyAndroidNbd1Stream(
         val oldSha = ByteArray(32).also { dataIn.readFully(it) }
         val newSize = dataIn.readLong()
         val newSha = ByteArray(32).also { dataIn.readFully(it) }
-        if (oldSize < 0L || newSize < 0L) return false
+        if (oldSize < 0L || newSize < 0L || newSize > ANDROID_NBDZ_MAX_FILE_BYTES * 2L) return false
 
         if (oldFile.length() != oldSize) return false
         if (!sha256Bytes(oldFile).contentEquals(oldSha)) return false
@@ -157,7 +157,7 @@ private fun applyAndroidNbd1Stream(
                         ANDROID_NBD1_OP_COPY -> {
                             val offset = dataIn.readLong()
                             val length = dataIn.readInt()
-                            if (offset < 0L || length <= 0 || offset + length.toLong() > oldSize) {
+                            if (offset < 0L || length <= 0 || length.toLong() > oldSize - offset || length.toLong() > newSize - written) {
                                 return failAndDelete(outFile)
                             }
                             oldRaf.seek(offset)
@@ -174,7 +174,7 @@ private fun applyAndroidNbd1Stream(
                         }
                         ANDROID_NBD1_OP_INSERT -> {
                             val length = dataIn.readInt()
-                            if (length <= 0) return failAndDelete(outFile)
+                            if (length <= 0 || length.toLong() > newSize - written) return failAndDelete(outFile)
                             var rem = length
                             while (rem > 0) {
                                 val toRead = minOf(rem, buffer.size)

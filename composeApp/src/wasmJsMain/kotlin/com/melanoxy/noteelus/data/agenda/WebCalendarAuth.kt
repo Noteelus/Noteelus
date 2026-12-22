@@ -29,7 +29,9 @@ class WebCalendarAuth(
         val email: String,
         val accessToken: String,
         val expiresAtMillis: Long,
-    )
+    ) {
+        override fun toString(): String = "CalendarGrant(email=$email, accessToken=<redacted>, expiresAtMillis=$expiresAtMillis)"
+    }
 
     private val mutex = Mutex()
     private val grants = linkedMapOf<String, CalendarGrant>()
@@ -52,6 +54,8 @@ class WebCalendarAuth(
             loginHint = email,
         )
         if (resp.accessToken.isBlank()) return false
+        val actualEmail = runCatching { calendarAccountEmail(http, resp.accessToken) }.getOrNull()
+        if (actualEmail == null || !actualEmail.equals(email, ignoreCase = true)) return false
         val key = email.lowercase()
         mutex.withLock {
             grants[key] = CalendarGrant(
@@ -73,7 +77,7 @@ class WebCalendarAuth(
             prompt = "select_account consent",
         )
         if (resp.accessToken.isBlank()) return null
-        val email = runCatching { driveAccountEmail(http, resp.accessToken) }.getOrNull() ?: return null
+        val email = runCatching { calendarAccountEmail(http, resp.accessToken) }.getOrNull() ?: return null
         val key = email.lowercase()
         mutex.withLock {
             grants[key] = CalendarGrant(

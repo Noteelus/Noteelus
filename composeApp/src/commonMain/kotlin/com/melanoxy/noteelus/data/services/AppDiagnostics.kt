@@ -42,20 +42,21 @@ object AppDiagnostics {
     ) {
         val target = sink ?: return
         try {
+            val redact = runCatching { keepsNoMessage() }.getOrDefault(true)
             val entry = buildString {
                 append(Clock.System.now())
                 append(" [")
                 append(tag)
                 append("] ")
                 append(event)
-                if (!details.isNullOrBlank()) {
+                if (!redact && !details.isNullOrBlank()) {
                     append(" (")
                     append(details)
                     append(')')
                 }
                 if (throwable != null) {
                     val rawTrace = throwable.stackTraceToString()
-                    val filtered = if (runCatching { keepsNoMessage() }.getOrDefault(true)) {
+                    val filtered = if (redact) {
                         withoutMessages(rawTrace)
                     } else {
                         rawTrace

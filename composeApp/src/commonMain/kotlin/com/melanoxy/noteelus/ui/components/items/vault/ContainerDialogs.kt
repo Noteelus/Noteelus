@@ -667,7 +667,7 @@ class ContainerDialogs(
     // again every half minute until it can, an hour at most
     fun copyRecoveryKey(shown: String) {
         val clipboard = clipboard ?: return
-        runCatching { clipboard.copy(shown) }
+        runCatching { clipboard.copySensitive(shown) }
         scope.launch {
             say(Res.string.recovery_copied)
             delay(clipboardMillis)

@@ -8,6 +8,8 @@ actual fun chainUncaughtExceptionHandler(crashNet: CrashNet) {
         StartupCrashGuard.onUncaughtException(throwable, redactMessages = crashNet.shouldRedactMessages())
         if (previousHandler != null) {
             previousHandler.uncaughtException(thread, throwable)
+        } else if (crashNet.shouldRedactMessages()) {
+            System.err.println(withoutMessages(throwable.stackTraceToString()))
         } else {
             throwable.printStackTrace()
         }

@@ -27,6 +27,7 @@ import com.melanoxy.noteelus.data.keychain.KeychainEntry
 import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
+import com.melanoxy.noteelus.data.keychain.KeychainUrlMatcher
 import com.melanoxy.noteelus.data.keychain.ParsedAutofillRequest
 import com.melanoxy.noteelus.data.keychain.TotpGenerator
 import com.melanoxy.noteelus.data.lock.AppLock
@@ -80,7 +81,16 @@ class NoteelusAutofillService : AutofillService() {
             val matches = if (appLocked) {
                 emptyList()
             } else {
-                repo.findMatches(webDomain = parsed.webDomain, androidPackage = parsed.activityPackage).take(5)
+                val trustedDomain = parsed.webDomain?.takeIf { isTrustedBrowserPackage(parsed.activityPackage) }
+                repo.findMatches(webDomain = trustedDomain, androidPackage = parsed.activityPackage)
+                    .filter { rec ->
+                        KeychainUrlMatcher.domainMatchScore(
+                            rec.entry,
+                            webDomain = trustedDomain,
+                            androidPackage = parsed.activityPackage,
+                        ) >= 80
+                    }
+                    .take(5)
             }
 
             val responseBuilder = FillResponse.Builder()
@@ -204,10 +214,16 @@ internal fun extractAssistStructure(structure: AssistStructure): ExtractedStruct
             val textVal = node.autofillValue?.takeIf { it.isText }?.textValue?.toString()
                 ?: node.text?.toString()
 
+            val safeWebDomain = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val scheme = node.webScheme?.lowercase()
+                if (scheme == null || scheme == "https") node.webDomain else null
+            } else {
+                node.webDomain
+            }
             nodes += AutofillNodeSnapshot(
                 nodeKey = key,
                 autofillHints = node.autofillHints?.toList().orEmpty(),
-                webDomain = node.webDomain,
+                webDomain = safeWebDomain,
                 htmlTag = htmlInfo?.tag,
                 htmlType = attrs["type"],
                 htmlName = attrs["name"],
@@ -367,3 +383,22 @@ private fun buildAuthDataset(
     builder.setAuthentication(pending.intentSender)
     return builder.build()
 }
+
+private val TRUSTED_BROWSER_PACKAGES = setOf(
+    "com.android.chrome",
+    "com.chrome.beta",
+    "com.chrome.dev",
+    "com.chrome.canary",
+    "org.mozilla.firefox",
+    "org.mozilla.firefox_beta",
+    "org.mozilla.fenix",
+    "com.brave.browser",
+    "com.microsoft.emmx",
+    "com.opera.browser",
+    "com.vivaldi.browser",
+    "com.duckduckgo.mobile.android",
+    "com.sec.android.app.sbrowser",
+)
+
+private fun isTrustedBrowserPackage(pkg: String?): Boolean =
+    pkg != null && pkg.trim().lowercase() in TRUSTED_BROWSER_PACKAGES

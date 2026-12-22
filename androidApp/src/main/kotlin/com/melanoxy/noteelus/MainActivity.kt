@@ -178,12 +178,27 @@ class MainActivity : FragmentActivity() {
 
         if (intent.getBooleanExtra(EXTRA_HANDLED_EXTERNAL_OPEN, false)) return
 
-        val uris = extractIncomingUris(intent)
+        val uris = extractIncomingUris(intent).filterNot(::isInternalPrivateUri)
         if (uris.isEmpty()) return
 
         intent.putExtra(EXTRA_HANDLED_EXTERNAL_OPEN, true)
         val queue = KoinPlatform.getKoin().getOrNull<ExternalFileOpenQueue>() ?: return
         queue.enqueue(uris.map { uri -> PlatformFile(uri, applicationContext) })
+    }
+
+    private fun isInternalPrivateUri(uri: Uri): Boolean {
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme == "file") {
+            val rawPath = uri.path ?: return true
+            val canonical = runCatching { java.io.File(rawPath).canonicalPath }.getOrNull() ?: return true
+            val dataDir = runCatching { java.io.File(applicationInfo.dataDir).canonicalPath }.getOrNull() ?: return true
+            return canonical == dataDir || canonical.startsWith("$dataDir/")
+        }
+        if (scheme == "content") {
+            val auth = uri.authority?.lowercase().orEmpty()
+            if (auth == "${packageName}.fileprovider".lowercase()) return true
+        }
+        return false
     }
 
     private fun maybeRequestAgendaNotificationPermission() {

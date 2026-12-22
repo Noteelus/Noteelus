@@ -69,17 +69,25 @@ private suspend fun webCryptoPbkdf2Sha256(
     for (i in password.indices) jsSetUint8(pwdArr, i, password[i].toInt() and 0xFF)
     val saltArr = jsNewUint8Array(salt.size)
     for (i in salt.indices) jsSetUint8(saltArr, i, salt[i].toInt() and 0xFF)
-    val resultArr = suspendCancellableCoroutine<JsAny> { cont ->
-        jsDerivePbkdf2Sha256(
-            password = pwdArr,
-            salt = saltArr,
-            iterations = iterations,
-            keyBytes = length,
-            onSuccess = { out -> if (cont.isActive) cont.resume(out) },
-            onError = { msg -> if (cont.isActive) cont.resumeWithException(IllegalStateException(msg)) },
-        )
+    return try {
+        val resultArr = suspendCancellableCoroutine<JsAny> { cont ->
+            jsDerivePbkdf2Sha256(
+                password = pwdArr,
+                salt = saltArr,
+                iterations = iterations,
+                keyBytes = length,
+                onSuccess = { out -> if (cont.isActive) cont.resume(out) },
+                onError = { msg -> if (cont.isActive) cont.resumeWithException(IllegalStateException(msg)) },
+            )
+        }
+        try {
+            ByteArray(length) { i -> jsGetUint8(resultArr, i).toByte() }
+        } finally {
+            for (i in 0 until length) jsSetUint8(resultArr, i, 0)
+        }
+    } finally {
+        for (i in password.indices) jsSetUint8(pwdArr, i, 0)
     }
-    return ByteArray(length) { i -> jsGetUint8(resultArr, i).toByte() }
 }
 
 private object WebSha256 : Sha256 {

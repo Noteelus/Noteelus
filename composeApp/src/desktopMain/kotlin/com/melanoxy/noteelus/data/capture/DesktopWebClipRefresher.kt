@@ -28,6 +28,8 @@ class DesktopWebClipRefresher(
         blockOrdinal: Int,
     ): WebClipRefreshResult = withContext(Dispatchers.IO) {
         if (noteId == null) return@withContext WebClipRefreshResult.Failure("Note non enregistrée")
+        val safeUrl = WebUrlGuard.validatePublicHttpUrl(meta.url)
+            ?: return@withContext WebClipRefreshResult.Failure("URL non autorisée")
         val nowIso = Instant.now().toString()
         val ordinalArg = blockOrdinal.takeIf { it >= 0 }
         val openText = noteRepository.noteEditorSession.editorStateFlow.value

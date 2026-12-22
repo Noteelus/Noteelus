@@ -91,9 +91,9 @@ expect fun crashSystemSummary(): String
 
 // A stack trace with its messages taken out: each exception's class, « Caused by: » and
 // « Suppressed: » with their classes, and the frames. A line that is none of these is a message's
-// A frame is « at <a name with no space>(<its file>) » and nothing else: a line of a message that
-// starts with « at » (a note's text quoted by an exception) is not one
-private val FRAME = Regex("^\\s*(at [^\\s(]+\\(.*\\)|\\.\\.\\. \\d+ more)\\s*$")
+// A frame is « at <method>(<File.kt:line|Unknown Source|Native Method|Compiled Code>) » and nothing else:
+// a line of a message that starts with « at » (a note's text quoted inside parens) is not one
+private val FRAME = Regex("^\\s*(at [A-Za-z0-9_.$<>/\\-]+\\((?:[A-Za-z0-9_.\\-$]+:\\d+|Unknown Source|Native Method|Compiled Code)\\)|\\.\\.\\. \\d+ more)\\s*$")
 private val HEADER = Regex("^(\\s*)(Caused by: |Suppressed: )?([\\w$.]+)(: .*)?$")
 
 internal fun withoutMessages(trace: String): String {

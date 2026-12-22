@@ -344,11 +344,14 @@ class DriveClient(
             .maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
     }
 
+    private fun escapeDriveQueryLiteral(value: String): String =
+        value.replace("\\", "\\\\").replace("'", "\\'")
+
     suspend fun listSealedPosterCopies(folderId: String, fileUuid: String): List<DriveFile> {
         return list(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_POSTER' } " +
-                "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
-                "and '$folderId' in parents and trashed = false"
+                "and appProperties has { key='$DRIVE_STORED_NAME' and value='${escapeDriveQueryLiteral(fileUuid)}' } " +
+                "and '${escapeDriveQueryLiteral(folderId)}' in parents and trashed = false"
         )
     }
 
@@ -360,15 +363,15 @@ class DriveClient(
     suspend fun listSealedFileCopies(folderId: String, fileUuid: String): List<DriveFile> {
         return list(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } " +
-                "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
-                "and '$folderId' in parents and trashed = false"
+                "and appProperties has { key='$DRIVE_STORED_NAME' and value='${escapeDriveQueryLiteral(fileUuid)}' } " +
+                "and '${escapeDriveQueryLiteral(folderId)}' in parents and trashed = false"
         )
     }
 
     suspend fun listSealedFileCopiesByUuid(fileUuid: String): List<DriveFile> {
         return list(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } " +
-                "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
+                "and appProperties has { key='$DRIVE_STORED_NAME' and value='${escapeDriveQueryLiteral(fileUuid)}' } " +
                 "and trashed = false"
         )
     }
@@ -414,7 +417,7 @@ class DriveClient(
     suspend fun findAttachment(storedName: String): DriveFile? {
         return list(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } " +
-                "and appProperties has { key='$DRIVE_STORED_NAME' and value='$storedName' } and trashed = false"
+                "and appProperties has { key='$DRIVE_STORED_NAME' and value='${escapeDriveQueryLiteral(storedName)}' } and trashed = false"
         ).firstOrNull()
     }
 
@@ -422,20 +425,21 @@ class DriveClient(
         val upgraded = thumbnailLink.replace(Regex("=s\\d+$"), "=s640")
         val candidates = if (upgraded != thumbnailLink) listOf(upgraded, thumbnailLink) else listOf(thumbnailLink)
         for (candidate in candidates) {
-            val bytes = fetchTrustedThumbnail(candidate, withAuth = true)
-                ?: fetchTrustedThumbnail(candidate, withAuth = false)
+            val bytes = fetchTrustedThumbnail(candidate, withAuth = false)
+                ?: fetchTrustedThumbnail(candidate, withAuth = true)
             if (bytes != null && bytes.isNotEmpty()) return bytes
         }
         return null
     }
 
-    private suspend fun fetchTrustedThumbnail(initialUrl: String, withAuth: Boolean = true): ByteArray? {
+    private suspend fun fetchTrustedThumbnail(initialUrl: String, withAuth: Boolean = false): ByteArray? {
         var currentUrl = initialUrl
         var refreshed = false
         var forceRefresh = false
         repeat(3) {
             if (!isTrustedGoogleHost(currentUrl)) return null
-            val token = if (withAuth) {
+            val sendAuth = withAuth && (runCatching { Url(currentUrl).host.lowercase() }.getOrNull() == "www.googleapis.com")
+            val token = if (sendAuth) {
                 runCatching { auth.accessToken(forceRefresh) }.getOrNull() ?: return null
             } else null
             forceRefresh = false

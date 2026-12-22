@@ -245,12 +245,12 @@ class DesktopAppUpdatePlatform(
         }
 
         if (isMac) {
-            val signExit = commandRunner(listOf("codesign", "--verify", "--deep", "--strict", stagedPartAppRoot.absolutePath))
+            val signExit = commandRunner(listOf("/usr/bin/codesign", "--verify", "--deep", "--strict", stagedPartAppRoot.absolutePath))
             if (signExit != 0) {
                 stagedPartContainer.deleteRecursively()
                 return UpdateDownloadResult.IntegrityMismatch
             }
-            runCatching { commandRunner(listOf("xattr", "-dr", "com.apple.quarantine", stagedPartAppRoot.absolutePath)) }
+            runCatching { commandRunner(listOf("/usr/bin/xattr", "-dr", "com.apple.quarantine", stagedPartAppRoot.absolutePath)) }
         }
 
         stagedContainer.deleteRecursively()
@@ -270,13 +270,19 @@ class DesktopAppUpdatePlatform(
         expectedSha256: String?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult {
+        if (!isTrustedDownloadUrl(url)) return UpdateDownloadResult.Failed("Untrusted download URL")
+        if (!isValidSha256(expectedSha256)) return UpdateDownloadResult.IntegrityMismatch
         partFile.delete()
         return try {
             downloadClient.prepareGet(url).execute { response ->
                 if (!response.status.isSuccess()) {
                     return@execute UpdateDownloadResult.Failed("HTTP ${response.status.value}")
                 }
+                val maxDownloadBytes = 512L * 1024 * 1024
                 val totalBytes = response.contentLength() ?: expectedSize
+                if (totalBytes != null && totalBytes > maxDownloadBytes) {
+                    return@execute UpdateDownloadResult.Failed("Download too large")
+                }
                 val channel = response.bodyAsChannel()
                 val digest = MessageDigest.getInstance("SHA-256")
                 val buffer = ByteArray(32_768)
@@ -288,16 +294,20 @@ class DesktopAppUpdatePlatform(
                         val read = channel.readAvailable(buffer)
                         if (read < 0) break
                         if (read == 0) continue
+                        downloaded += read
+                        if (downloaded > maxDownloadBytes) {
+                            partFile.delete()
+                            return@execute UpdateDownloadResult.Failed("Download too large")
+                        }
                         out.write(buffer, 0, read)
                         digest.update(buffer, 0, read)
-                        downloaded += read
                         onProgress(downloaded, totalBytes)
                     }
                     out.flush()
                 }
 
                 val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!expectedSha256.isNullOrBlank() && !actualSha.equals(expectedSha256.trim(), ignoreCase = true)) {
+                if (!actualSha.equals(expectedSha256!!.trim(), ignoreCase = true)) {
                     partFile.delete()
                     return@execute UpdateDownloadResult.IntegrityMismatch
                 }
@@ -480,9 +490,11 @@ class DesktopAppUpdatePlatform(
             """.trimIndent() + "\r\n"
         )
 
+        val sysRoot = (System.getenv("SystemRoot") ?: "C:\\Windows").trimEnd('\\', '/')
+        val psExe = "$sysRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
         processStarter(
             listOf(
-                "powershell.exe",
+                psExe,
                 "-NoProfile",
                 "-NonInteractive",
                 "-ExecutionPolicy",
@@ -513,28 +525,28 @@ class DesktopAppUpdatePlatform(
     private fun launchMacInstaller(pkgFile: File): UpdateInstallResult {
         val targetApp = macAppBundleProvider()
         if (targetApp == null || !macAppWritableCheck(targetApp)) {
-            processStarter(listOf("open", pkgFile.absolutePath))
+            processStarter(listOf("/usr/bin/open", pkgFile.absolutePath))
             return UpdateInstallResult.Launched(shouldExitApp = false)
         }
 
         val workDir = File(stagingDirProvider(), "apply-${System.currentTimeMillis()}")
         val expandedDir = File(workDir, "expanded")
         if (!workDir.mkdirs()) {
-            processStarter(listOf("open", pkgFile.absolutePath))
+            processStarter(listOf("/usr/bin/open", pkgFile.absolutePath))
             return UpdateInstallResult.Launched(shouldExitApp = false)
         }
 
-        val expandExit = commandRunner(listOf("pkgutil", "--expand-full", pkgFile.absolutePath, expandedDir.absolutePath))
+        val expandExit = commandRunner(listOf("/usr/sbin/pkgutil", "--expand-full", pkgFile.absolutePath, expandedDir.absolutePath))
         if (expandExit != 0) {
             workDir.deleteRecursively()
-            processStarter(listOf("open", pkgFile.absolutePath))
+            processStarter(listOf("/usr/bin/open", pkgFile.absolutePath))
             return UpdateInstallResult.Launched(shouldExitApp = false)
         }
 
         val extractedApp = findExtractedMacApp(expandedDir)
         if (extractedApp == null) {
             workDir.deleteRecursively()
-            processStarter(listOf("open", pkgFile.absolutePath))
+            processStarter(listOf("/usr/bin/open", pkgFile.absolutePath))
             return UpdateInstallResult.Launched(shouldExitApp = false)
         }
 
@@ -554,13 +566,13 @@ class DesktopAppUpdatePlatform(
         cleanupPaths: List<File>,
         fallbackPkg: File?,
     ): UpdateInstallResult {
-        val signExit = commandRunner(listOf("codesign", "--verify", "--deep", "--strict", newApp.absolutePath))
+        val signExit = commandRunner(listOf("/usr/bin/codesign", "--verify", "--deep", "--strict", newApp.absolutePath))
         if (signExit != 0) {
             workDir.deleteRecursively()
             return UpdateInstallResult.Failed("Invalid macOS app signature")
         }
 
-        runCatching { commandRunner(listOf("xattr", "-dr", "com.apple.quarantine", newApp.absolutePath)) }
+        runCatching { commandRunner(listOf("/usr/bin/xattr", "-dr", "com.apple.quarantine", newApp.absolutePath)) }
 
         val script = File(workDir, "apply-update.sh")
         val fallbackOpen = fallbackPkg?.absolutePath ?: targetApp.absolutePath
@@ -631,7 +643,7 @@ class DesktopAppUpdatePlatform(
     }
 
     private fun launchLinuxInstaller(appImageFile: File): UpdateInstallResult {
-        runCatching { appImageFile.setExecutable(true, false) }
+        runCatching { appImageFile.setExecutable(true, true) }
         val targetAppImage = linuxAppImageProvider()
         if (targetAppImage == null || !linuxAppImageWritableCheck(targetAppImage)) {
             val folder = appImageFile.parentFile ?: appImageFile
@@ -655,8 +667,10 @@ class DesktopAppUpdatePlatform(
             DOWNLOADED="$2"
             TARGET="$3"
             WORK_DIR="$4"
-            NEW_FILE="${'$'}{TARGET}.new.${'$'}$"
-            BACKUP_FILE="${'$'}{TARGET}.previous.${'$'}$"
+            TARGET_DIR="${'$'}(dirname "${'$'}TARGET")"
+            NEW_FILE="${'$'}(mktemp "${'$'}TARGET_DIR/.noteelus-new.XXXXXX")"
+            BACKUP_FILE="${'$'}(mktemp "${'$'}TARGET_DIR/.noteelus-prev.XXXXXX")"
+            rm -f "${'$'}BACKUP_FILE"
 
             i=0
             while kill -0 "${'$'}PID" 2>/dev/null; do
@@ -667,7 +681,7 @@ class DesktopAppUpdatePlatform(
                 sleep 0.2
             done
 
-            if cp "${'$'}DOWNLOADED" "${'$'}NEW_FILE" && chmod +x "${'$'}NEW_FILE"; then
+            if cp --no-dereference "${'$'}DOWNLOADED" "${'$'}NEW_FILE" && chmod 0700 "${'$'}NEW_FILE"; then
                 if mv "${'$'}TARGET" "${'$'}BACKUP_FILE"; then
                     if mv "${'$'}NEW_FILE" "${'$'}TARGET"; then
                         rm -f "${'$'}BACKUP_FILE" "${'$'}DOWNLOADED" 2>/dev/null || true

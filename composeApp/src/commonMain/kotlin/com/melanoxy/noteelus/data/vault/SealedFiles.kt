@@ -83,11 +83,25 @@ class SealedFiles(
         return root / "note-snapshots" / "$key.json"
     }
 
-    fun sealedFolder(containerUuid: String): Path = sealedRoot / containerUuid
+    private fun requireSafeSegment(raw: String): String {
+        require(raw.isNotEmpty() && raw != "." && raw != ".." && '/' !in raw && '\\' !in raw && ':' !in raw && raw.none { it.code < 0x20 }) {
+            "Unsafe path segment"
+        }
+        return raw
+    }
+
+    private fun safeChild(parent: Path, segment: String): Path {
+        val safe = requireSafeSegment(segment)
+        val child = (parent / safe).normalized()
+        require(child.parent == parent.normalized()) { "Path escapes parent directory" }
+        return child
+    }
+
+    fun sealedFolder(containerUuid: String): Path = safeChild(sealedRoot, containerUuid)
 
     // null for a name that is not one the app gives a file: such a file is not one of a note's
     fun sealedFile(containerUuid: String, storedName: String): Path? =
-        uuidPartOf(storedName)?.let { sealedFolder(containerUuid) / "$it.nfile" }
+        uuidPartOf(storedName)?.let { safeChild(sealedFolder(containerUuid), "$it.nfile") }
 
     // The path the pane is given for a sealed file: the folder of its container, its stored name
     fun shownPath(containerUuid: String, storedName: String): String = (sealedFolder(containerUuid) / storedName).toString()
@@ -106,7 +120,7 @@ class SealedFiles(
     }
 
     fun sealedPosterOf(containerUuid: String, uuid: String): Path =
-        sealedFolder(containerUuid) / "$uuid$SEALED_POSTER_EXTENSION"
+        safeChild(sealedFolder(containerUuid), "$uuid$SEALED_POSTER_EXTENSION")
 
     fun sealedPosterUuids(containerUuid: String): Set<String> {
         val folder = sealedFolder(containerUuid)
@@ -172,7 +186,7 @@ class SealedFiles(
             .filter { uuidPartOf(it) == it }.toSet()
     }
 
-    fun sealedFileOf(containerUuid: String, uuid: String): Path = sealedFolder(containerUuid) / "$uuid.nfile"
+    fun sealedFileOf(containerUuid: String, uuid: String): Path = safeChild(sealedFolder(containerUuid), "$uuid.nfile")
 
     // ---- A MERGE OF TWO ENCRYPTIONS ON ITS WAY (ContainerVault.mergeInto) ----
 
@@ -194,13 +208,13 @@ class SealedFiles(
     }
 
     // A file or poster sealed again under the adopted key, beside its old one until the commit
-    fun mergedFileOf(containerUuid: String, uuid: String): Path = mergeFolder(containerUuid) / "$uuid.nfile"
+    fun mergedFileOf(containerUuid: String, uuid: String): Path = safeChild(mergeFolder(containerUuid), "$uuid.nfile")
 
     fun mergedFiles(containerUuid: String): List<Path> = mergeFolder(containerUuid).let { folder ->
         if (fileSystem.exists(folder)) fileSystem.list(folder).filter { it.name.endsWith(".nfile") } else emptyList()
     }
 
-    fun mergedPosterOf(containerUuid: String, uuid: String): Path = mergeFolder(containerUuid) / "$uuid$SEALED_POSTER_EXTENSION"
+    fun mergedPosterOf(containerUuid: String, uuid: String): Path = safeChild(mergeFolder(containerUuid), "$uuid$SEALED_POSTER_EXTENSION")
 
     fun mergedPosters(containerUuid: String): List<Path> = mergeFolder(containerUuid).let { folder ->
         if (fileSystem.exists(folder)) fileSystem.list(folder).filter { it.name.endsWith(SEALED_POSTER_EXTENSION) } else emptyList()

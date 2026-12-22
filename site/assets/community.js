@@ -185,7 +185,7 @@
       clearNode(container);
       container.textContent = initials;
     };
-    if (photoUrl && /^https:\/\//i.test(photoUrl)) {
+    if (photoUrl && /^https:\/\/lh[0-9]*\.googleusercontent\.com\//i.test(photoUrl)) {
       var img = document.createElement("img");
       img.src = photoUrl;
       img.alt = "";
@@ -1392,7 +1392,7 @@
           body: body,
           authorUid: state.user.uid,
           authorName: (state.user.displayName || "User").slice(0, 60),
-          authorPhoto: (state.user.photoURL || "").slice(0, 300),
+          authorPhoto: (/^https:\/\/lh[0-9]*\.googleusercontent\.com\//i.test(state.user.photoURL || "") ? state.user.photoURL : "").slice(0, 300),
           status: "open",
           pinned: false,
           locked: false,
@@ -1405,7 +1405,7 @@
           lastActivityAt: nowTs
         });
         if (!isUserAdmin(state.user.uid)) {
-          batch.set(fs.doc(fb.db, "rateLimits", state.user.uid), { lastPostAt: nowTs }, { merge: true });
+          batch.set(fs.doc(fb.db, "rateLimits", state.user.uid), { lastPostAt: nowTs, lastDocId: threadRef.id }, { merge: true });
         }
         await batch.commit();
         els.postDialog.close();
@@ -1470,7 +1470,7 @@
         lastReplyId: replyRef.id
       });
       if (!isUserAdmin(state.user.uid)) {
-        batch.set(fs.doc(fb.db, "rateLimits", state.user.uid), { lastPostAt: nowTs }, { merge: true });
+        batch.set(fs.doc(fb.db, "rateLimits", state.user.uid), { lastPostAt: nowTs, lastDocId: replyRef.id }, { merge: true });
       }
       await batch.commit();
       els.replyInput.value = "";

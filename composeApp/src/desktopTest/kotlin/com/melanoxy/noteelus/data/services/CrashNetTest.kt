@@ -264,10 +264,10 @@ class CrashNetTest {
     fun aLineOfAMessageThatStartsLikeAFrameIsNotKept() {
         val storage = InMemoryFileStorageManager()
         val net = CrashNet(storage, keepsNoMessage = { true }) { error("no session here") }
-        net.record(IllegalStateException("une ligne\n\tat midi le secret se dit\nat minuit aussi\n... 3 more secrets"))
+        net.record(IllegalStateException("une ligne\n\tat midi le secret se dit\nat minuit aussi\nat com.evil.Fake(secret token here)\n... 3 more secrets"))
 
         val log = storage.crashLog.single()
-        kotlin.test.assertFalse("midi" in log || "minuit" in log || "secrets" in log, log)
+        kotlin.test.assertFalse("midi" in log || "minuit" in log || "secrets" in log || "secret token" in log, log)
         assertContains(log, "java.lang.IllegalStateException")
         assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
     }

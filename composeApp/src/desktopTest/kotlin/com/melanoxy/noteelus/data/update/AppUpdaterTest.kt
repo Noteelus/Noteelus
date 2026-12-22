@@ -452,13 +452,14 @@ class AppUpdaterTest {
                 },
                 commandRunner = { cmd ->
                     commands += cmd
-                    if (cmd.firstOrNull() == "pkgutil") {
+                    val bin = cmd.firstOrNull()?.substringAfterLast('/')
+                    if (bin == "pkgutil") {
                         val expanded = File(cmd.last())
                         val extracted = File(expanded, "Noteelus-app.pkg/Payload/Noteelus.app")
                         File(extracted, "Contents").mkdirs()
                         File(extracted, "Contents/Info.plist").writeText("new-plist")
                     }
-                    if (cmd.firstOrNull() == "codesign") codesignExit else 0
+                    if (bin == "codesign") codesignExit else 0
                 },
                 currentPidProvider = { 42424L },
             )
@@ -466,7 +467,7 @@ class AppUpdaterTest {
             // 1. Writable bundle -> expand, codesign verify, launch apply-update.sh, exit app
             val silentResult = platform.launchInstaller(pkg.absolutePath)
             assertEquals(UpdateInstallResult.Launched(shouldExitApp = true), silentResult)
-            assertEquals(listOf("pkgutil", "codesign", "xattr"), commands.map { it.first() })
+            assertEquals(listOf("/usr/sbin/pkgutil", "/usr/bin/codesign", "/usr/bin/xattr"), commands.map { it.first() })
             val shellCmd = started.single()
             assertEquals("/bin/sh", shellCmd[0])
             assertTrue(File(shellCmd[1]).isFile)
@@ -480,7 +481,7 @@ class AppUpdaterTest {
             appWritable = false
             val fallbackResult = platform.launchInstaller(pkg.absolutePath)
             assertEquals(UpdateInstallResult.Launched(shouldExitApp = false), fallbackResult)
-            assertEquals(listOf(listOf("open", pkg.absolutePath)), started)
+            assertEquals(listOf(listOf("/usr/bin/open", pkg.absolutePath)), started)
             assertTrue(commands.isEmpty())
 
             // 3. Invalid signature -> fails safely without opening installer
@@ -856,7 +857,7 @@ class AppUpdaterTest {
                 macAppBundleProvider = { macApp },
                 macAppWritableCheck = { true },
                 commandRunner = { cmd ->
-                    if (cmd.firstOrNull() == "codesign") {
+                    if (cmd.firstOrNull()?.substringAfterLast('/') == "codesign") {
                         macCodesignPaths += cmd.last()
                         codesignExit
                     } else 0
@@ -912,7 +913,7 @@ class AppUpdaterTest {
                 stagingDirProvider = { macStaging2 },
                 macAppBundleProvider = { macApp },
                 macAppWritableCheck = { true },
-                commandRunner = { cmd -> if (cmd.firstOrNull() == "codesign") 1 else 0 },
+                commandRunner = { cmd -> if (cmd.firstOrNull()?.substringAfterLast('/') == "codesign") 1 else 0 },
             )
             assertEquals(
                 UpdateDownloadResult.IntegrityMismatch,
@@ -974,7 +975,7 @@ class AppUpdaterTest {
             val winLaunch = winPlatform.launchInstaller(winStaged.filePath)
             assertEquals(UpdateInstallResult.Launched(shouldExitApp = true), winLaunch)
             val cmd = winStarted.single()
-            assertEquals("powershell.exe", cmd[0])
+            assertTrue(cmd[0].endsWith("\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"), "Unexpected powershell path: ${cmd[0]}")
             assertTrue(cmd.contains("1.0.267"))
             assertTrue(File(cmd[cmd.indexOf("-File") + 1]).isFile)
         } finally {

@@ -5,6 +5,7 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.HttpClientEngineConfig
 import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -50,6 +51,9 @@ fun <T : HttpClientEngineConfig> updateDownloadHttpClient(engineFactory: HttpCli
 private fun <T : HttpClientEngineConfig> HttpClientConfig<T>.configureUpdateClient(requestTimeout: Long) {
     followRedirects = true
     expectSuccess = false
+    install(HttpRedirect) {
+        allowHttpsDowngrade = false
+    }
     install(HttpTimeout) {
         connectTimeoutMillis = MANIFEST_CONNECT_TIMEOUT_MILLIS
         socketTimeoutMillis = MANIFEST_SOCKET_TIMEOUT_MILLIS

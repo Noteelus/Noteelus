@@ -387,9 +387,10 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
         cropH: Double,
         outPngPath: String,
     ): Result<String?> = runCatching {
+        val safeUrl = WebUrlGuard.validatePublicHttpUrl(url) ?: error("URL non autorisée pour Webclip")
         val browserExe = findLinuxHeadlessBrowser()
             ?: error("Chromium, Google Chrome, Brave, or Edge is required on Linux to refresh a Webclip card")
-        val profileDir = File(appDataDirectory(), "webclip-profile").apply { mkdirs() }
+        val profileDir = java.nio.file.Files.createTempDirectory("noteelus-webclip-profile-").toFile()
         val rawShot = File.createTempFile("noteelus-webclip-", ".png")
         try {
             val vw = viewportW.coerceIn(320, 4096)
@@ -401,7 +402,8 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
                 "--window-size=$vw,$vh",
                 "--user-data-dir=${profileDir.absolutePath}",
                 "--screenshot=${rawShot.absolutePath}",
-                url,
+                "--",
+                safeUrl,
             ).redirectErrorStream(true).start()
             check(proc.waitFor(25, TimeUnit.SECONDS) && rawShot.isFile && rawShot.length() > 0L) {
                 "Browser headless snapshot failed"
@@ -422,6 +424,7 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
             null
         } finally {
             rawShot.delete()
+            runCatching { profileDir.deleteRecursively() }
         }
     }
 
