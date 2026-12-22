@@ -8,6 +8,13 @@
   <updated>2026-12-22T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.271</id>
+    <title>Noteelus v1.0.271</title>
+    <updated>2026-12-22T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.271"/>
+    <summary type="text">- Fixed a staging race between background update pre-download and manual Download &amp; install that caused delta updates to fall back to the full installer, and added cooperative patch cancellation plus delta fallback diagnostics. - Added smooth edge fade on overflowing note tabs before trailing icons.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.270</id>
     <title>Noteelus v1.0.270</title>
     <updated>2026-12-22T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-17T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.241"/>
     <summary type="text">- Redesigned the Notes Map canvas as a minimalist Swiss Topographic Field powered by a real-time multiplatform SkSL/AGSL elevation-contour shader (Desktop, iOS, and Android 13+ with Canvas fallback): crisp analytic-gradient Swisstopo contour hairlines with subtle plateau tint and outer glow around each semantic cluster, an adaptive + architectural survey grid, understated single-ring focus selection with curved directional similarity arrows and tucked % badges, and per-island texture caching for zero-cost panning and inspector transitions.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.240</id>
-    <title>Noteelus v1.0.240</title>
-    <updated>2026-12-17T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.240"/>
-    <summary type="text">- Redesigned the Notes Map embedding view with real-time multiplatform SkSL/AGSL GPU shaders (Desktop, iOS, and Android 13+ with Canvas fallback): ray-marched 3D glossy iridescent 4-point stars with spring-damped cursor tilt and selection spin on focused/local-hub notes, 3D liquid-glass jewel orbs for indexed notes, faceted 3D prism crystals for indexed media, a quarter-resolution IGN-dithered volumetric cluster light-field with an interactive pointer light-well, luminous optical filaments with traveling photon pulses, and a prismatic 256D vector fingerprint ribbon in the inspector. - Refined </summary>
   </entry>
 </feed>
