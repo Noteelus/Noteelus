@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.270] - 2026-12-22
+- Added an **Install on my computer** guide in **Settings > Notes & data** on mobile and web with Share, Copy, and Open actions for the macOS, Windows, and Linux desktop installers plus Google Drive sync steps.
+- Added 3 monospace editor fonts (JetBrains Mono, IBM Plex Mono, PT Mono) and 3 rendered view fonts (Inter, Literata, Nunito), with typography settings grouped by view.
+- Added standalone file import and direct LAN send support in **Files**.
+
 ## [1.0.269] - 2026-12-22
 - Fixed stray backslash escapes before apostrophes in French crash-reporting labels.
 

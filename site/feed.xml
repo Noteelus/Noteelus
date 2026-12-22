@@ -8,6 +8,13 @@
   <updated>2026-12-22T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.270</id>
+    <title>Noteelus v1.0.270</title>
+    <updated>2026-12-22T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.270"/>
+    <summary type="text">- Added an Install on my computer guide in Settings &gt; Notes &amp; data on mobile and web with Share, Copy, and Open actions for the macOS, Windows, and Linux desktop installers plus Google Drive sync steps. - Added 3 monospace editor fonts (JetBrains Mono, IBM Plex Mono, PT Mono) and 3 rendered view fonts (Inter, Literata, Nunito), with typography settings grouped by view. - Added standalone file import and direct LAN send support in Files.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.269</id>
     <title>Noteelus v1.0.269</title>
     <updated>2026-12-22T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-17T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.240"/>
     <summary type="text">- Redesigned the Notes Map embedding view with real-time multiplatform SkSL/AGSL GPU shaders (Desktop, iOS, and Android 13+ with Canvas fallback): ray-marched 3D glossy iridescent 4-point stars with spring-damped cursor tilt and selection spin on focused/local-hub notes, 3D liquid-glass jewel orbs for indexed notes, faceted 3D prism crystals for indexed media, a quarter-resolution IGN-dithered volumetric cluster light-field with an interactive pointer light-well, luminous optical filaments with traveling photon pulses, and a prismatic 256D vector fingerprint ribbon in the inspector. - Refined </summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.236</id>
-    <title>Noteelus v1.0.236</title>
-    <updated>2026-12-17T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.236"/>
-    <summary type="text">- Replaced parallel Agenda sync loops with a single sequential AgendaSyncCoordinator (Drive pull -&gt; Google Calendar events and reminders -&gt; Google Tasks -&gt; single Drive push) gated on Drive pull success, with optimistic Drive revision checks, duplicate agenda.json convergence, and structured sync diagnostics. - Rewrote Google Tasks bidirectional sync around deterministic [noteelus:&lt;localKey&gt;] ID markers and removed all title-matching and tombstone-based local deletion heuristics (AgendaTaskDeduplication), eliminating accidental task deletions across devices. - Unified Agenda day, weekly, and b</summary>
   </entry>
 </feed>
