@@ -1647,7 +1647,7 @@ private fun MosaicTile(
             }
         }
         val checkBadgeShown = isChosen || isHovered || (hasAPointer && menuOpen)
-        val menuTopPad by animateDpAsState(if (checkBadgeShown) 30.dp else 6.dp, tween(durationMillis = 120))
+        val menuTopPad = if (hasAPointer || checkBadgeShown) 30.dp else 6.dp
         if (hasContextMenu && (!hasAPointer || isHovered || menuOpen)) {
             Box(
                 modifier = Modifier
