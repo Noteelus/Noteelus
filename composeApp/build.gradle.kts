@@ -632,29 +632,94 @@ tasks.register<Sync>("linuxSkikoNatives") {
 
 // Compose 1.12.2 cannot start ProGuard under Gradle 9.7: after it has written ProGuard's
 // configuration, its runner reads an output stream that Gradle no longer gives
-// ("getStandardOutput(...) must not be null"). Until the plugin is fixed, ProGuard is started here
-// from that configuration. Once the plugin's own run works again, this does nothing.
+// ("getStandardOutput(...) must not be null"). While running ProGuard directly from that
+// configuration, we also pass through already-100%-kept native/third-party jars as -libraryjars
+// (copied untouched to the output folder) so ProGuard spends time only on shrinkable bytecode.
 abstract class ProcessRunner @javax.inject.Inject constructor(val exec: org.gradle.process.ExecOperations)
 
 tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask>().configureEach {
     val pluginActions = actions.toList()
     val runner = project.objects.newInstance<ProcessRunner>()
-    val rootConfiguration = layout.buildDirectory.file("compose/tmp/$name/root-config.pro")
+    val tmpDir = layout.buildDirectory.dir("compose/tmp/$name")
+    val rootConfiguration = tmpDir.map { it.file("root-config.pro") }
+    val jarsConfiguration = tmpDir.map { it.file("jars-config.pro") }
+    val fastRootConfiguration = tmpDir.map { it.file("fast-root-config.pro") }
+    val fastJarsConfiguration = tmpDir.map { it.file("fast-jars-config.pro") }
     val proguardJars = proguardFiles
     val heap = maxHeapSize
+    val parallelRunner = rootProject.layout.projectDirectory.file("tools/installer/ParallelProGuard.java").asFile
+    val javaBin = org.gradle.internal.jvm.Jvm.current().javaExecutable.absolutePath
+    val passthroughPrefixes = listOf(
+        "onnxruntime-",
+        "skiko-awt-runtime-",
+        "zstd-jni-",
+        "javafx-",
+        "pdfbox-",
+        "fontbox-",
+        "jna-",
+    )
     actions.clear()
     doLast {
+        var configToRun = rootConfiguration.get().asFile
         try {
             pluginActions.forEach { it.execute(this) }
         } catch (failure: Exception) {
             val isThePluginBug = generateSequence<Throwable>(failure) { it.cause }
                 .any { it.message?.contains("getStandardOutput") == true }
             if (!isThePluginBug) throw failure
-            runner.exec.javaexec {
-                classpath(proguardJars)
-                mainClass.set("proguard.ProGuard")
-                maxHeapSize = heap.orNull ?: "4g"
-                args("@${rootConfiguration.get().asFile.absolutePath}")
+            val rawJars = jarsConfiguration.get().asFile
+            val rawRoot = rootConfiguration.get().asFile
+            if (rawJars.isFile && rawRoot.isFile) {
+                val lines = rawJars.readLines()
+                val outLines = ArrayList<String>(lines.size)
+                val inRe = Regex("""^-injars\s+'([^']+)'(.*)$""")
+                val outRe = Regex("""^-outjars\s+'([^']+)'(.*)$""")
+                var idx = 0
+                while (idx < lines.size) {
+                    val inMatch = inRe.matchEntire(lines[idx])
+                    val outMatch = if (inMatch != null && idx + 1 < lines.size) outRe.matchEntire(lines[idx + 1]) else null
+                    if (inMatch != null && outMatch != null) {
+                        val inPath = inMatch.groupValues[1]
+                        val outPath = outMatch.groupValues[1]
+                        val inFile = file(inPath)
+                        val outFile = file(outPath)
+                        val isPassthrough = passthroughPrefixes.any { inFile.name.startsWith(it) }
+                        if (isPassthrough && inFile.isFile) {
+                            outFile.parentFile?.mkdirs()
+                            inFile.copyTo(outFile, overwrite = true)
+                            outLines += "-libraryjars '$inPath'"
+                            idx += 2
+                            continue
+                        }
+                    }
+                    outLines += lines[idx]
+                    idx += 1
+                }
+                val fastJars = fastJarsConfiguration.get().asFile
+                fastJars.writeText(outLines.joinToString("\n") + "\n")
+                val fastRoot = fastRootConfiguration.get().asFile
+                fastRoot.writeText(rawRoot.readText().replace(rawJars.absolutePath, fastJars.absolutePath))
+                configToRun = fastRoot
+            }
+            val effectiveHeap = heap.orNull ?: "6g"
+            if (parallelRunner.isFile) {
+                runner.exec.exec {
+                    commandLine(
+                        javaBin,
+                        "-Xmx$effectiveHeap",
+                        "-cp",
+                        proguardJars.asPath,
+                        parallelRunner.absolutePath,
+                        "@${configToRun.absolutePath}",
+                    )
+                }
+            } else {
+                runner.exec.javaexec {
+                    classpath(proguardJars)
+                    mainClass.set("proguard.ProGuard")
+                    maxHeapSize = effectiveHeap
+                    args("@${configToRun.absolutePath}")
+                }
             }
         }
     }

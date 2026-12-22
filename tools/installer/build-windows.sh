@@ -39,7 +39,9 @@ if [ ! -d "$win_jdk/jmods" ]; then
     rm -f "$jdk_zip"
 fi
 
-JAVA_HOME="$mac_jdk" ./gradlew :composeApp:windowsAppJars :composeApp:windowsSkikoNatives
+if [ "${NOTEELUS_SKIP_GRADLE_SYNC:-0}" != "1" ]; then
+    JAVA_HOME="$mac_jdk" ./gradlew :composeApp:windowsAppJars :composeApp:windowsSkikoNatives
+fi
 
 # The Google sign-in's client secret reaches the jars from local.properties
 # (google.desktop.clientSecret) or NOTEELUS_GOOGLE_DESKTOP_SECRET, never from git. Without it the

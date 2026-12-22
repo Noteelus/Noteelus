@@ -46,7 +46,18 @@ source tools/jdk21.sh
 # Windows alone, an Android build that fails does not stop them: they are built without the .apk,
 # never with an older one, and their guide says the Android app is missing
 apk=androidApp/build/outputs/apk/release/androidApp-release.apk
-if [ "$what" = all ] || [ "$what" = android ]; then
+if [ "$what" = all ]; then
+    [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
+    # One parallel Gradle invocation overlaps Android APK, Desktop Kotlin, fast ProGuard, and all
+    # three cross-platform jar/native sync tasks inside a single warm daemon.
+    JAVA_HOME="$jdk" ./gradlew -Dorg.gradle.java.home="$jdk" \
+        :androidApp:assembleRelease \
+        :composeApp:proguardReleaseJars \
+        :composeApp:macIntelAppJars :composeApp:macIntelSkikoNatives \
+        :composeApp:windowsAppJars :composeApp:windowsSkikoNatives \
+        :composeApp:linuxAppJars :composeApp:linuxSkikoNatives
+    cp "$apk" "dist/Noteelus-$version-android.apk"
+elif [ "$what" = android ]; then
     ./gradlew :androidApp:assembleRelease
     cp "$apk" "dist/Noteelus-$version-android.apk"
 elif ! ./gradlew :androidApp:assembleRelease; then
@@ -149,7 +160,9 @@ build_mac_intel_pkg_cross() {
     fi
 
     # Compile, KSP, and ProGuard run natively on Apple silicon; only x86_64 Skiko/JavaFX/SQLite are swapped in.
-    JAVA_HOME="$host_jdk" ./gradlew -Dorg.gradle.java.home="$host_jdk" :composeApp:macIntelAppJars :composeApp:macIntelSkikoNatives
+    if [ "${NOTEELUS_SKIP_GRADLE_SYNC:-0}" != "1" ]; then
+        JAVA_HOME="$host_jdk" ./gradlew -Dorg.gradle.java.home="$host_jdk" :composeApp:macIntelAppJars :composeApp:macIntelSkikoNatives
+    fi
 
     local work
     work=$(mktemp -d)
@@ -256,7 +269,71 @@ ENTITLEMENTS
     )
 }
 
-if [ "$what" = mac ] && [ -n "${NOTEELUS_JDK:-}" ]; then
+if [ "$what" = all ]; then
+    ensure_intel_jdk
+    # Run arm64 self-test first (fast because proguardReleaseJars is already UP-TO-DATE), then
+    # package all four desktop installers concurrently.
+    NOTEELUS_JDK="$jdk" tools/self-test.sh
+    pkg_logs=$(mktemp -d)
+    trap 'rm -rf "$pkg_logs"' EXIT
+
+    (
+        JAVA_HOME="$jdk" ./gradlew -Dorg.gradle.java.home="$jdk" :composeApp:packageReleasePkg
+        app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
+        for jar in "$app/Contents/app"/onnxruntime-*.jar; do
+            [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/win-*' 'ai/onnxruntime/native/osx-x64/*' 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
+        done
+        for jar in "$app/Contents/app"/zstd-jni-*.jar; do
+            [ -f "$jar" ] && zip -q -d "$jar" 'aix/*' 'freebsd/*' 'linux/*' 'win/*' 'darwin/x86_64/*' > /dev/null || true
+        done
+        python3 tools/installer/normalize_jars.py "$app/Contents/app"
+        cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
+        /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
+        python3 tools/installer/patch_mac_info_plist.py "$app/Contents/Info.plist"
+        tools/signing/sign-mac.sh "$app"
+        file -b "$app/Contents/MacOS/Noteelus" | grep -q arm64 || { echo "Expected arm64 launcher in $app"; exit 1; }
+        file -b "$app/Contents/runtime/Contents/Home/lib/libjli.dylib" | grep -q arm64 || { echo "Expected arm64 Java runtime in $app"; exit 1; }
+        repackage_mac_pkg "$app" "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "dist/Noteelus-$version-mac-apple-silicon.pkg"
+        /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$app" >/dev/null 2>&1 || true
+        rm -rf "$app"
+    ) >"$pkg_logs/mac-arm64.log" 2>&1 &
+    pid_arm=$!
+
+    (
+        if [ -n "$jdk" ] && file -b "$jdk/bin/java" | grep -q arm64; then
+            NOTEELUS_SKIP_GRADLE_SYNC=1 build_mac_intel_pkg_cross "$jdk" "$intel_jdk"
+        else
+            build_mac_pkg "$intel_jdk" x86_64 mac-intel
+        fi
+    ) >"$pkg_logs/mac-x64.log" 2>&1 &
+    pid_x64=$!
+
+    NOTEELUS_SKIP_GRADLE_SYNC=1 tools/installer/build-windows.sh "dist/Noteelus-$version-windows.exe" >"$pkg_logs/windows.log" 2>&1 &
+    pid_win=$!
+
+    NOTEELUS_SKIP_GRADLE_SYNC=1 tools/installer/build-linux.sh "dist/Noteelus-$version-linux-x86_64.AppImage" >"$pkg_logs/linux.log" 2>&1 &
+    pid_lin=$!
+
+    pkg_fail=0
+    for entry in "mac-apple-silicon:$pid_arm:$pkg_logs/mac-arm64.log" "mac-intel:$pid_x64:$pkg_logs/mac-x64.log" "windows:$pid_win:$pkg_logs/windows.log" "linux:$pid_lin:$pkg_logs/linux.log"; do
+        name="${entry%%:*}"
+        rest="${entry#*:}"
+        pid="${rest%%:*}"
+        logf="${rest#*:}"
+        if wait "$pid"; then
+            echo "=== [$name] OK ==="
+            tail -n 5 "$logf"
+        else
+            echo "=== [$name] FAILED ==="
+            cat "$logf"
+            pkg_fail=1
+        fi
+    done
+    rm -rf "$pkg_logs"
+    trap - EXIT
+    [ "$pkg_fail" -eq 0 ] || exit 1
+elif [ "$what" = mac ] && [ -n "${NOTEELUS_JDK:-}" ]; then
     [ -n "$jdk" ] || { echo "NOTEELUS_JDK has no jpackage: $NOTEELUS_JDK"; exit 1; }
     if file -b "$jdk/bin/java" | grep -q x86_64; then
         build_mac_pkg "$jdk" x86_64 mac-intel
@@ -264,12 +341,12 @@ if [ "$what" = mac ] && [ -n "${NOTEELUS_JDK:-}" ]; then
         build_mac_pkg "$jdk" arm64 mac-apple-silicon
     fi
 else
-    if [ "$what" = all ] || [ "$what" = mac ] || [ "$what" = mac-apple-silicon ] || [ "$what" = mac-arm64 ]; then
+    if [ "$what" = mac ] || [ "$what" = mac-apple-silicon ] || [ "$what" = mac-arm64 ]; then
         [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
         build_mac_pkg "$jdk" arm64 mac-apple-silicon
     fi
 
-    if [ "$what" = all ] || [ "$what" = mac ] || [ "$what" = mac-intel ] || [ "$what" = mac-x64 ]; then
+    if [ "$what" = mac ] || [ "$what" = mac-intel ] || [ "$what" = mac-x64 ]; then
         ensure_intel_jdk
         if [ -n "$jdk" ] && file -b "$jdk/bin/java" | grep -q arm64; then
             build_mac_intel_pkg_cross "$jdk" "$intel_jdk"
@@ -277,14 +354,14 @@ else
             build_mac_pkg "$intel_jdk" x86_64 mac-intel
         fi
     fi
-fi
 
-if [ "$what" = all ] || [ "$what" = windows ]; then
-    tools/installer/build-windows.sh "dist/Noteelus-$version-windows.exe"
-fi
+    if [ "$what" = windows ]; then
+        tools/installer/build-windows.sh "dist/Noteelus-$version-windows.exe"
+    fi
 
-if [ "$what" = all ] || [ "$what" = linux ]; then
-    tools/installer/build-linux.sh "dist/Noteelus-$version-linux-x86_64.AppImage"
+    if [ "$what" = linux ]; then
+        tools/installer/build-linux.sh "dist/Noteelus-$version-linux-x86_64.AppImage"
+    fi
 fi
 
 case "$what" in

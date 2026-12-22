@@ -83,7 +83,9 @@ fi
 echo "$runtime_sha256  $runtime_bin" | shasum -a 256 -c - || {
     echo "The AppImage runtime binary does not match the expected SHA-256"; exit 1; }
 
-JAVA_HOME="$mac_jdk" ./gradlew :composeApp:linuxAppJars :composeApp:linuxSkikoNatives
+if [ "${NOTEELUS_SKIP_GRADLE_SYNC:-0}" != "1" ]; then
+    JAVA_HOME="$mac_jdk" ./gradlew :composeApp:linuxAppJars :composeApp:linuxSkikoNatives
+fi
 
 # Verify Google Drive desktop client secret reached the compiled jars (never print the secret).
 secret_source=composeApp/build/generated/driveSecret/kotlin/com/melanoxy/noteelus/data/drive/DriveBuildSecret.kt

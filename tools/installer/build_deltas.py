@@ -18,6 +18,7 @@ Formats:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import gzip
 import hashlib
 import io
@@ -30,6 +31,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import urllib.request
 import zipfile
 import zlib
@@ -209,7 +211,7 @@ def find_zstd_bin() -> str | None:
     return None
 
 
-def build_nbdz_bytes(old_b: bytes, new_b: bytes, *, level: int = 19) -> bytes | None:
+def build_nbdz_bytes(old_b: bytes, new_b: bytes, *, level: int = 11, threads: int = 4) -> bytes | None:
     """Computes an NBDZ binary delta wrapping a zstd --patch-from frame, or None if unavailable/too large."""
     zstd_bin = find_zstd_bin()
     n_old = len(old_b)
@@ -224,11 +226,8 @@ def build_nbdz_bytes(old_b: bytes, new_b: bytes, *, level: int = 19) -> bytes | 
         out_p = tmp / "patch.zst"
         old_p.write_bytes(old_b)
         new_p.write_bytes(new_b)
-        proc = subprocess.run(
-            [zstd_bin, f"-{level}", f"--long={window_log}", "--patch-from", str(old_p), str(new_p), "-o", str(out_p)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        cmd = [zstd_bin, f"-{level}", f"-T{max(1, threads)}", f"--long={window_log}", "--patch-from", str(old_p), str(new_p), "-o", str(out_p)]
+        proc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if proc.returncode != 0 or not out_p.is_file():
             return None
         payload = out_p.read_bytes()
@@ -236,8 +235,8 @@ def build_nbdz_bytes(old_b: bytes, new_b: bytes, *, level: int = 19) -> bytes | 
     return header + payload
 
 
-def create_nbdz(old_bytes: bytes, new_bytes: bytes, out_path: pathlib.Path, *, level: int = 19) -> int:
-    delta_bytes = build_nbdz_bytes(old_bytes, new_bytes, level=level)
+def create_nbdz(old_bytes: bytes, new_bytes: bytes, out_path: pathlib.Path, *, level: int = 11, threads: int = 4) -> int:
+    delta_bytes = build_nbdz_bytes(old_bytes, new_bytes, level=level, threads=threads)
     if delta_bytes is None:
         raise RuntimeError("zstd unavailable or file exceeds NBDZ 256 MiB limit")
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -246,13 +245,12 @@ def create_nbdz(old_bytes: bytes, new_bytes: bytes, out_path: pathlib.Path, *, l
 
 
 def build_best_patch_bytes(old_b: bytes, new_b: bytes) -> tuple[bytes, str]:
-    """Returns (patch_bytes, ext) picking the smaller of NBDZ (zstd) and NBD1 (gzip)."""
-    nbd1 = build_nbd1_bytes(old_b, new_b)
+    """Returns (patch_bytes, ext) preferring NBDZ (zstd --patch-from) and falling back to NBD1 (gzip)."""
     if len(old_b) >= 65536 and max(len(old_b), len(new_b)) <= NBDZ_MAX_FILE_BYTES:
         nbdz = build_nbdz_bytes(old_b, new_b)
-        if nbdz is not None and len(nbdz) < len(nbd1):
+        if nbdz is not None:
             return nbdz, "nbdz"
-    return nbd1, "nbd1"
+    return build_nbd1_bytes(old_b, new_b), "nbd1"
 
 
 def read_nbd1_header(path: pathlib.Path) -> tuple[int, str, int, str]:
@@ -481,9 +479,12 @@ def create_ntd1(
     to_version: str,
     platform: str,
     out_path: pathlib.Path,
+    *,
+    old_collected: tuple[dict[str, tuple[str, pathlib.Path]], dict[str, str]] | None = None,
+    new_collected: tuple[dict[str, tuple[str, pathlib.Path]], dict[str, str]] | None = None,
 ) -> int:
-    old_files, _old_symlinks = _collect_tree(old_dir)
-    new_files, new_symlinks = _collect_tree(new_dir)
+    old_files, _old_symlinks = old_collected if old_collected is not None else _collect_tree(old_dir)
+    new_files, new_symlinks = new_collected if new_collected is not None else _collect_tree(new_dir)
 
     old_by_jar_prefix: dict[str, list[str]] = {}
     for rel in old_files:
@@ -504,7 +505,7 @@ def create_ntd1(
             file_counter += 1
             zinfo = zipfile.ZipInfo(data_name, date_time=(2020, 1, 1, 0, 0, 0))
             zinfo.compress_type = zipfile.ZIP_DEFLATED
-            zf.writestr(zinfo, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            zf.writestr(zinfo, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
             entries.append({
                 "path": rel,
                 "op": "add",
@@ -546,7 +547,7 @@ def create_ntd1(
             if candidate_old_rel is not None and len(new_bytes) >= 65536:
                 old_bytes = old_files[candidate_old_rel][1].read_bytes()
                 patch_bytes, patch_ext = build_best_patch_bytes(old_bytes, new_bytes)
-                full_comp_len = len(zlib.compress(new_bytes, level=9))
+                full_comp_len = len(zlib.compress(new_bytes, level=6))
                 if len(patch_bytes) < full_comp_len:
                     patch_name = f"patches/{patch_counter}.{patch_ext}"
                     patch_counter += 1
@@ -580,7 +581,7 @@ def create_ntd1(
             zinfo,
             json.dumps(manifest, separators=(",", ":")).encode("utf-8"),
             compress_type=zipfile.ZIP_DEFLATED,
-            compresslevel=9,
+            compresslevel=6,
         )
 
     return out_path.stat().st_size
@@ -864,18 +865,34 @@ def generate_deltas(
         return []
 
     print(f"Generating deltas for v{target_version} from previous releases: {', '.join('v' + v for v in prev_versions)}")
-    created: list[pathlib.Path] = []
+    created_map: dict[tuple[str, str], pathlib.Path] = {}
+    cache_lock = threading.Lock()
+    print_lock = threading.Lock()
 
     with tempfile.TemporaryDirectory(prefix="noteelus-deltas-") as tmp_str:
         tmp_root = pathlib.Path(tmp_str)
         extracted_cache: dict[tuple[str, str], pathlib.Path] = {}
+        tree_meta_cache: dict[tuple[str, str], tuple[dict[str, tuple[str, pathlib.Path]], dict[str, str]]] = {}
 
-        def get_tree(plat: str, ver: str, installer: pathlib.Path) -> pathlib.Path:
+        def get_tree_and_meta(
+            plat: str,
+            ver: str,
+            installer: pathlib.Path,
+        ) -> tuple[pathlib.Path, tuple[dict[str, tuple[str, pathlib.Path]], dict[str, str]]]:
             key = (plat, ver)
-            if key not in extracted_cache:
-                extracted_cache[key] = extract_installer_tree(plat, installer, tmp_root / f"tree-{plat}-{ver}")
-            return extracted_cache[key]
+            with cache_lock:
+                if key in extracted_cache and key in tree_meta_cache:
+                    return extracted_cache[key], tree_meta_cache[key]
+            tree_dir = extract_installer_tree(plat, installer, tmp_root / f"tree-{plat}-{ver}")
+            collected = _collect_tree(tree_dir)
+            with cache_lock:
+                extracted_cache[key] = tree_dir
+                tree_meta_cache[key] = collected
+            return tree_dir, collected
 
+        # Resolve all baselines upfront (fast local/cache lookup or download) and extract tree artifacts once each.
+        jobs: list[tuple[str, str, pathlib.Path, pathlib.Path, int, str]] = []
+        tree_artifacts: dict[tuple[str, str], pathlib.Path] = {}
         for platform in platforms:
             new_name = ASSET_TEMPLATES[platform].format(version=target_version)
             new_path = dist_dir / new_name
@@ -884,53 +901,89 @@ def generate_deltas(
                 continue
             full_size = new_path.stat().st_size
             kind = DELTA_KIND[platform]
+            if kind == "tree":
+                tree_artifacts[(platform, target_version)] = new_path
 
             for from_ver in prev_versions:
                 old_path = resolve_old_artifact(platform, from_ver, dist_dir, cache_dir, urls_by_version, offline=offline)
                 if old_path is None:
                     print(f"[{platform}] Missing baseline for v{from_ver}; skipping.")
                     continue
+                if kind == "tree":
+                    tree_artifacts[(platform, from_ver)] = old_path
+                jobs.append((platform, from_ver, old_path, new_path, full_size, kind))
 
-                out_name = f"Noteelus-delta-{from_ver}-to-{target_version}-{platform}.ndelta"
-                out_path = dist_dir / out_name
-                if kind == "file":
-                    patch_bytes, _patch_ext = build_best_patch_bytes(old_path.read_bytes(), new_path.read_bytes())
-                    out_path.parent.mkdir(parents=True, exist_ok=True)
-                    out_path.write_bytes(patch_bytes)
-                    delta_size = len(patch_bytes)
-                else:
-                    old_tree = get_tree(platform, from_ver, old_path)
-                    new_tree = get_tree(platform, target_version, new_path)
-                    delta_size = create_ntd1(old_tree, new_tree, from_ver, target_version, platform, out_path)
+        max_workers = min(4, max(1, os.cpu_count() or 4))
 
-                ratio = delta_size / full_size if full_size > 0 else 1.0
-                if ratio >= max_ratio:
+        if tree_artifacts:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
+                futs = [
+                    pool.submit(get_tree_and_meta, plat, ver, path)
+                    for (plat, ver), path in tree_artifacts.items()
+                ]
+                for fut in futs:
+                    fut.result()
+
+        def run_job(job: tuple[str, str, pathlib.Path, pathlib.Path, int, str]) -> tuple[tuple[str, str], pathlib.Path | None]:
+            platform, from_ver, old_path, new_path, full_size, kind = job
+            out_name = f"Noteelus-delta-{from_ver}-to-{target_version}-{platform}.ndelta"
+            out_path = dist_dir / out_name
+            if kind == "file":
+                patch_bytes, _patch_ext = build_best_patch_bytes(old_path.read_bytes(), new_path.read_bytes())
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_bytes(patch_bytes)
+                delta_size = len(patch_bytes)
+            else:
+                old_tree, old_meta = get_tree_and_meta(platform, from_ver, old_path)
+                new_tree, new_meta = get_tree_and_meta(platform, target_version, new_path)
+                delta_size = create_ntd1(
+                    old_tree,
+                    new_tree,
+                    from_ver,
+                    target_version,
+                    platform,
+                    out_path,
+                    old_collected=old_meta,
+                    new_collected=new_meta,
+                )
+
+            ratio = delta_size / full_size if full_size > 0 else 1.0
+            if ratio >= max_ratio:
+                with print_lock:
                     print(
                         f"[{platform}] v{from_ver} -> v{target_version}: "
                         f"{delta_size / 1e6:.2f} MB ({ratio * 100:.1f}% of {full_size / 1e6:.2f} MB) >= {max_ratio * 100:.0f}% threshold; discarding."
                     )
-                    out_path.unlink(missing_ok=True)
-                    continue
+                out_path.unlink(missing_ok=True)
+                return (platform, from_ver), None
 
-                if verify:
-                    if kind == "file":
-                        _verify_generated_delta(platform, old_path, new_path, out_path, tmp_root, from_ver)
-                    else:
-                        _verify_generated_delta(
-                            platform,
-                            get_tree(platform, from_ver, old_path),
-                            get_tree(platform, target_version, new_path),
-                            out_path,
-                            tmp_root,
-                            from_ver,
-                        )
+            if verify:
+                if kind == "file":
+                    _verify_generated_delta(platform, old_path, new_path, out_path, tmp_root, from_ver)
+                else:
+                    old_tree, _ = get_tree_and_meta(platform, from_ver, old_path)
+                    new_tree, _ = get_tree_and_meta(platform, target_version, new_path)
+                    _verify_generated_delta(platform, old_tree, new_tree, out_path, tmp_root, from_ver)
 
+            with print_lock:
                 print(
                     f"[{platform}] v{from_ver} -> v{target_version}: "
                     f"{delta_size / 1e6:.2f} MB ({ratio * 100:.1f}% of {full_size / 1e6:.2f} MB) -> {out_name}"
                 )
-                created.append(out_path)
+            return (platform, from_ver), out_path
 
+        if jobs:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
+                for key, result_path in pool.map(run_job, jobs):
+                    if result_path is not None:
+                        created_map[key] = result_path
+
+    created: list[pathlib.Path] = []
+    for platform in platforms:
+        for from_ver in prev_versions:
+            p = created_map.get((platform, from_ver))
+            if p is not None:
+                created.append(p)
     return created
 
 
