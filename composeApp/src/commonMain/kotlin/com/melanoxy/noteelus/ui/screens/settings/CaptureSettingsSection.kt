@@ -218,15 +218,11 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
             )
         },
         {
-            SettingsRow(
+            SettingsDropdownRow(
                 label = stringResource(Res.string.capture_settings_video_audio),
-                below = {
-                    SettingsSegmented(
-                        options = audioLabels,
-                        selectedIndex = audioSources.indexOf(state.videoAudioSource).coerceAtLeast(0),
-                        onSelect = { idx -> controller.setVideoAudioSource(audioSources[idx]) },
-                    )
-                },
+                options = audioLabels,
+                selectedIndex = audioSources.indexOf(state.videoAudioSource).coerceAtLeast(0),
+                onSelect = { idx -> controller.setVideoAudioSource(audioSources[idx]) },
             )
         },
         // Local Clipboard History

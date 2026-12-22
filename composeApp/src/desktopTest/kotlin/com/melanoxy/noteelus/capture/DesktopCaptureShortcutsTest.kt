@@ -1,12 +1,18 @@
 package com.melanoxy.noteelus.capture
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.capture.CaptureAudioSource
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
@@ -22,16 +28,22 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.CaptureSettingsSection
 import com.melanoxy.noteelus.ui.screens.settings.mapComposeKeyToJvm
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.capture_settings_audio_both
+import noteelus.composeapp.generated.resources.capture_settings_audio_mic
+import noteelus.composeapp.generated.resources.capture_settings_audio_system
 import noteelus.composeapp.generated.resources.capture_settings_shortcut_recording
 import noteelus.composeapp.generated.resources.capture_settings_shortcuts_title
 import noteelus.composeapp.generated.resources.capture_settings_silent_save
+import noteelus.composeapp.generated.resources.capture_settings_video_audio
 import noteelus.composeapp.generated.resources.capture_shortcut_ocr
 import org.jetbrains.compose.resources.getString
 import java.awt.Component
 import java.awt.event.KeyEvent
+import java.io.File
 import java.util.Locale
 import javax.swing.JPanel
 import kotlin.test.Test
@@ -362,6 +374,103 @@ class DesktopCaptureShortcutsTest {
                     }
                     app.settle()
                     assertEquals(listOf(true, false), silentSaveCalls)
+                }
+            } finally {
+                DesktopCaptureBridge.detach()
+                Locale.setDefault(realLocale)
+            }
+        }
+    }
+
+    @Test
+    fun videoAudioSourceUsesDropdownAndPersistsSelection(): Unit = runBlocking {
+        val realLocale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        val deviceSettings = InMemoryDeviceSettings()
+        val settings = DesktopCaptureSettings(deviceSettings, isMacOs = true).apply {
+            videoAudioSource = CaptureAudioSource.MICROPHONE
+        }
+        val controller = object : DesktopCaptureController {
+            override fun setTrayEnabled(enabled: Boolean) = Unit
+            override fun setCloseToTray(enabled: Boolean) = Unit
+            override fun setDefaultDestination(kind: CaptureDestinationKind, noteId: Long?) = Unit
+            override fun setDirectSilentSave(enabled: Boolean) = Unit
+            override fun setVideoFormat(format: CaptureVideoFormat) = Unit
+            override fun setVideoFps(fps: Int) = Unit
+            override fun setVideoAudioSource(source: CaptureAudioSource) {
+                settings.videoAudioSource = source
+                DesktopCaptureBridge.update(settings.toSnapshot(0, emptyList()))
+            }
+            override fun setClipboardEnabled(enabled: Boolean) = Unit
+            override fun setClipboardPaused(paused: Boolean) = Unit
+            override fun setClipboardMaxItems(maxItems: Int) = Unit
+            override fun setClipboardHideWhenLocked(hide: Boolean) = Unit
+            override fun setClipboardExcludedApps(appsCsv: String) = Unit
+            override fun clearClipboardHistory() = Unit
+            override fun setLinkedNoteEnabled(enabled: Boolean) = Unit
+            override fun setLinkedNoteId(noteId: Long?) = Unit
+            override fun setLinkedNoteNewestFirst(newestFirst: Boolean) = Unit
+            override fun setLinkedNoteIncludeSourceApp(include: Boolean) = Unit
+            override fun setLinkedNoteIncludeImages(include: Boolean) = Unit
+            override fun setShortcut(action: CaptureShortcutAction, enabled: Boolean, keyCode: Int, modifiersMask: Int) = Unit
+            override fun resetShortcutsToDefaults() = Unit
+            override fun setShortcutRecording(active: Boolean) = Unit
+            override fun openClipboardPalette() = Unit
+            override fun openCapturePopover() = Unit
+            override fun triggerCapture(action: CaptureShortcutAction) = Unit
+        }
+        val hasText: (String) -> (SemanticsNode) -> Boolean = { target ->
+            { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == target } == true }
+        }
+
+        EditorTestApp().use { app ->
+            try {
+                DesktopCaptureBridge.attach(controller, settings.toSnapshot(0, emptyList()))
+                TestScene(width = 300, height = 900, density = 1f) {
+                    NoteeTheme {
+                        Box(
+                            modifier = Modifier
+                                .width(300.dp)
+                                .background(Notee.colors.windowBg)
+                                .padding(8.dp),
+                        ) {
+                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                CaptureSettingsSection()
+                            }
+                        }
+                    }
+                }.use { scene ->
+                    scene.renderFrame()
+                    val audioLabel = getString(Res.string.capture_settings_video_audio)
+                    val micLabel = getString(Res.string.capture_settings_audio_mic)
+                    val systemLabel = getString(Res.string.capture_settings_audio_system)
+                    val bothLabel = getString(Res.string.capture_settings_audio_both)
+
+                    val labelBounds = scene.allBoundsOf(hasText(audioLabel)).firstOrNull()
+                    val triggerBounds = scene.allBoundsOf(hasText(micLabel)).firstOrNull()
+                    assertTrue(labelBounds != null, "Expected video audio label on frame 1")
+                    assertTrue(triggerBounds != null, "Expected selected Microphone trigger on frame 1")
+                    assertTrue(
+                        triggerBounds.top >= labelBounds.bottom,
+                        "Expected dropdown trigger (${triggerBounds.top}) stacked below label (${labelBounds.bottom}) in 300dp panel",
+                    )
+                    assertTrue(
+                        scene.allBoundsOf(hasText(systemLabel)).isEmpty(),
+                        "Expected non-selected audio options to remain hidden inside the dropdown until opened",
+                    )
+
+                    if (System.getenv("NOTEELUS_CAPTURE_AUDIO_SETTINGS_PREVIEW") == "1") {
+                        val outDir = File("/Users/maguillaud/.gemini/antigravity/brain/8454f3a0-5558-4afa-acac-aef6ed31700a/scratch").apply { mkdirs() }
+                        File(outDir, "capture-audio-dropdown.png").writeBytes(scene.png())
+                    }
+
+                    scene.clickOn(hasText(audioLabel))
+                    scene.renderFrame()
+                    app.waitUntil("audio dropdown opens") { scene.boundsOf(hasText(bothLabel)) != null }
+                    scene.clickOn(hasText(bothLabel))
+                    app.waitUntil("video audio source updates to BOTH") {
+                        settings.videoAudioSource == CaptureAudioSource.BOTH
+                    }
                 }
             } finally {
                 DesktopCaptureBridge.detach()
