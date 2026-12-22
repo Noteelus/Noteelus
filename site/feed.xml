@@ -8,6 +8,13 @@
   <updated>2026-12-22T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.268</id>
+    <title>Noteelus v1.0.268</title>
+    <updated>2026-12-22T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.268"/>
+    <summary type="text">- Added anonymous crash diagnostics (opt-out in Settings &gt; About, scoped to the latest app release) to help detect and fix crashes faster. - Hardened security across Google Drive sync and shared links, WebClip fetches, delta and full app updates, LAN rooms, local MCP server, encrypted vault snapshots, Android Autofill and intents, crash log redaction, and Noteelus Anywhere web sandboxing. - Improved sealed video streaming fallback and suppressed benign shutdown interrupts.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.267</id>
     <title>Noteelus v1.0.267</title>
     <updated>2026-12-22T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-16T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.230"/>
     <summary type="text">- Fixed Agenda startup sync so Google Calendar and Google Tasks sync automatically trigger once Spaces finish loading from local storage, and added immediate local deduplication of bare duplicate tasks and phantom subtask copies whenever Agenda opens (including offline and cross-Space).</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.229</id>
-    <title>Noteelus v1.0.229</title>
-    <updated>2026-12-16T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.229"/>
-    <summary type="text">- Fixed Agenda Google Tasks sync creating duplicate tasks, phantom top-level copies of subtasks, and resurrecting deleted tasks across devices by always pulling Google Drive agenda.json before reconciling with Google Tasks and automatically cleaning up bare local/remote duplicates. - Added Spacebar shortcut in Desktop screenshot capture to toggle between Area and Window selection modes.</summary>
   </entry>
 </feed>

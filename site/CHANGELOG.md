@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.268] - 2026-12-22
+- Added anonymous crash diagnostics (opt-out in Settings > About, scoped to the latest app release) to help detect and fix crashes faster.
+- Hardened security across Google Drive sync and shared links, WebClip fetches, delta and full app updates, LAN rooms, local MCP server, encrypted vault snapshots, Android Autofill and intents, crash log redaction, and Noteelus Anywhere web sandboxing.
+- Improved sealed video streaming fallback and suppressed benign shutdown interrupts.
+
 ## [1.0.267] - 2026-12-22
 - Added in-app binary and tree delta updates (`.ndelta`, depth 3) across macOS Apple Silicon, macOS Intel, Windows, Linux AppImage, and Android with Zstandard (`NBDZ`) compression, deterministic JAR packaging, decoupled phone APK resources, and automatic full-installer fallback.
 - Added Linux AppImage update metadata (`X-AppImage-*` desktop entry fields, embedded `.upd_info` `gh-releases-zsync` string) and `.AppImage.zsync` release artifacts for AppManager and AppImageUpdate compatibility.
