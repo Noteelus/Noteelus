@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.269] - 2026-12-22
+- Fixed stray backslash escapes before apostrophes in French crash-reporting labels.
+
 ## [1.0.268] - 2026-12-22
 - Added anonymous crash diagnostics (opt-out in Settings > About, scoped to the latest app release) to help detect and fix crashes faster.
 - Hardened security across Google Drive sync and shared links, WebClip fetches, delta and full app updates, LAN rooms, local MCP server, encrypted vault snapshots, Android Autofill and intents, crash log redaction, and Noteelus Anywhere web sandboxing.

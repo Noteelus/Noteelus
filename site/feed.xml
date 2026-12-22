@@ -8,6 +8,13 @@
   <updated>2026-12-22T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.269</id>
+    <title>Noteelus v1.0.269</title>
+    <updated>2026-12-22T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.269"/>
+    <summary type="text">- Fixed stray backslash escapes before apostrophes in French crash-reporting labels.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.268</id>
     <title>Noteelus v1.0.268</title>
     <updated>2026-12-22T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-17T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.236"/>
     <summary type="text">- Replaced parallel Agenda sync loops with a single sequential AgendaSyncCoordinator (Drive pull -&gt; Google Calendar events and reminders -&gt; Google Tasks -&gt; single Drive push) gated on Drive pull success, with optimistic Drive revision checks, duplicate agenda.json convergence, and structured sync diagnostics. - Rewrote Google Tasks bidirectional sync around deterministic [noteelus:&lt;localKey&gt;] ID markers and removed all title-matching and tombstone-based local deletion heuristics (AgendaTaskDeduplication), eliminating accidental task deletions across devices. - Unified Agenda day, weekly, and b</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.230</id>
-    <title>Noteelus v1.0.230</title>
-    <updated>2026-12-16T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.230"/>
-    <summary type="text">- Fixed Agenda startup sync so Google Calendar and Google Tasks sync automatically trigger once Spaces finish loading from local storage, and added immediate local deduplication of bare duplicate tasks and phantom subtask copies whenever Agenda opens (including offline and cross-Space).</summary>
   </entry>
 </feed>
