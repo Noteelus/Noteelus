@@ -1,12 +1,40 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#121316">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <script>if(window.top!==window.self){try{window.top.location=window.location.href;}catch(_){document.documentElement.style.display="none";}}</script>
-    <title>Noteelus Anywhere</title>
+    <title>Noteelus Anywhere · Web Notes via Google Drive</title>
+    <meta name="description" content="Open and edit your Noteelus notes in your browser via your own Google Drive, with no install required. Free web companion to the offline desktop and Android apps.">
+    <link rel="canonical" href="https://noteelus.github.io/anywhere/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Noteelus">
+    <meta property="og:title" content="Noteelus Anywhere · Web Notes via Google Drive">
+    <meta property="og:description" content="Open and edit your Noteelus notes in your browser via your own Google Drive, with no install required. Free web companion to the offline desktop and Android apps.">
+    <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=8">
+    <meta property="og:url" content="https://noteelus.github.io/anywhere/">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Noteelus Anywhere · Web Notes via Google Drive">
+    <meta name="twitter:description" content="Open and edit your Noteelus notes in your browser via your own Google Drive, with no install required. Free web companion to the offline desktop and Android apps.">
+    <meta name="twitter:image" content="https://noteelus.github.io/assets/og.png?v=8">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Noteelus Anywhere",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": "Web",
+      "browserRequirements": "Requires WebAssembly and JavaScript",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "description": "Open and edit your Noteelus notes in your browser via your own Google Drive, with no install required. Free web companion to the offline desktop and Android apps.",
+      "url": "https://noteelus.github.io/anywhere/",
+      "image": "https://noteelus.github.io/assets/icon-512.png?v=3",
+      "author": { "@type": "Organization", "name": "Noteelus", "url": "https://noteelus.github.io/" }
+    }
+    </script>
     <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
     <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
     <style>
@@ -57,6 +85,7 @@
             to { transform: rotate(360deg); }
         }
         #noteelus-splash-title {
+            margin: 0;
             font-size: 20px;
             font-weight: 600;
             letter-spacing: -0.02em;
@@ -78,9 +107,15 @@
     <div id="noteelus-splash">
         <img class="noteelus-splash-icon" src="../assets/icon-112.png?v=4" srcset="../assets/icon-112.png?v=4 1x, ../assets/icon-256.png?v=4 2x" width="56" height="56" alt="">
         <div class="noteelus-spinner"></div>
-        <div id="noteelus-splash-title">Noteelus Anywhere</div>
+        <h1 id="noteelus-splash-title">Noteelus Anywhere</h1>
         <div id="noteelus-splash-sub">Loading WebAssembly…</div>
     </div>
+    <noscript>
+        <div style="padding:24px;text-align:center;font-family:sans-serif">
+            <p>Noteelus Anywhere requires JavaScript and WebAssembly to open your notes via Google Drive.</p>
+            <p><a href="/">Noteelus home</a> · <a href="/download/">Download the offline desktop &amp; Android apps</a></p>
+        </div>
+    </noscript>
     <div id="ComposeTarget"></div>
     <script>
         window.__noteelusHideSplash = function() {

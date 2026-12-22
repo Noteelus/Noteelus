@@ -1,6 +1,6 @@
 # Noteelus
 
-> Free, open-source, offline-first notes app for macOS, Windows, Linux, and Android. Local storage by default, no Noteelus account, no ads, and no telemetry inside the app.
+> Free, open-source (GNU AGPL-3.0), offline-first notes app for macOS, Windows, Linux, and Android, plus optional browser access via Google Drive. Local storage by default, no Noteelus account, no ads, and no telemetry inside the app.
 
 Noteelus combines plain-text writing with live math tables and charts, offline 2D and 3D travel maps, a weekly agenda, infinite whiteboards, a unified media gallery, Spaces, and password-locked encrypted folders. Optional sync works directly through the user's own Google Drive, Google Calendar, and Google Tasks.
 
@@ -8,22 +8,35 @@ Noteelus combines plain-text writing with live math tables and charts, offline 2
 
 - [Home](https://noteelus.github.io/): Overview of features and platforms.
 - [Download](https://noteelus.github.io/download/): Direct installers for macOS (Apple Silicon & Intel `.pkg`), Windows (`.exe`), Linux (`.AppImage`), and Android (`.apk`).
+- [Noteelus Anywhere](https://noteelus.github.io/anywhere/): Browser access via the user's own Google Drive (no install required).
 - [User Guide](https://noteelus.github.io/guide/): Documentation across 7 languages (English, French, Spanish, Portuguese, Russian, Turkish, Simplified Chinese).
 - [Community](https://noteelus.github.io/community/): Public questions, ideas, and bug reports.
 - [Release Notes](https://noteelus.github.io/release-notes/): Changelog timeline for desktop and mobile releases.
 - [Releases Feed (Atom)](https://noteelus.github.io/feed.xml): Subscribe to new Noteelus versions.
 - [Privacy Policy](https://noteelus.github.io/privacy.html): Local-first storage, encrypted vaults, optional Google API Limited Use.
-- [Source Code (GitHub)](https://github.com/Noteelus/Noteelus): Main repository.
+- [Source Code (GitHub)](https://github.com/Noteelus/Noteelus): Main repository (GNU AGPL-3.0).
+
+## Packages & Directories
+
+- [Homebrew Tap (macOS)](https://github.com/Noteelus/homebrew-tap): `brew tap noteelus/tap && brew install --cask noteelus`
+- [Scoop Bucket (Windows)](https://github.com/Noteelus/scoop-bucket): `scoop bucket add noteelus https://github.com/Noteelus/scoop-bucket && scoop install noteelus/noteelus`
+- [AppImageHub (Linux)](https://appimage.github.io/Noteelus/)
+- [itch.io](https://mattazerty.itch.io/noteelus)
+- [OpenDesktop.org](https://www.opendesktop.org/p/2385017/)
+- [Framalibre (FR)](https://framalibre.org/notices/noteelus.html)
 
 ## Comparisons & Use Cases
 
 - [Notion alternative (offline & free)](https://noteelus.github.io/compare/notion-alternative/)
 - [Obsidian alternative (simpler, built-in charts & maps)](https://noteelus.github.io/compare/obsidian-alternative/)
+- [Evernote & OneNote alternative (free, no limits)](https://noteelus.github.io/compare/evernote-onenote-alternative/)
+- [Linux notes app (portable AppImage)](https://noteelus.github.io/compare/linux-notes-app/)
 - [Math & charts notes app](https://noteelus.github.io/compare/math-charts-notes-app/)
 - [Offline travel planner app](https://noteelus.github.io/compare/offline-travel-planner-app/)
 - [Password-protected notes app](https://noteelus.github.io/compare/password-protected-notes-app/)
 - [Alternative gratuite à Notion (FR)](https://noteelus.github.io/fr/alternative-notion/)
 - [Application de notes hors-ligne (FR)](https://noteelus.github.io/fr/application-notes-hors-ligne/)
+- [Carnet de voyage hors-ligne (FR)](https://noteelus.github.io/fr/carnet-de-voyage-hors-ligne/)
 
 ## Guide Highlights
 
