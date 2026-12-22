@@ -16,7 +16,7 @@
 (function(){var r=document.documentElement;try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)r.setAttribute("data-theme","dark");}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=26">
-<link rel="stylesheet" href="/assets/dashboard.css?v=1">
+<link rel="stylesheet" href="/assets/dashboard.css?v=2">
 </head>
 <body>
 
@@ -94,11 +94,12 @@
       <section class="st-band st-chart-band" aria-label="Time series">
         <div class="st-band-controls">
           <div class="st-tabs" role="tablist" aria-label="Metric" id="st-metric-tabs">
-            <button type="button" class="st-tab" role="tab" data-metric="dDl" aria-selected="true">Downloads</button>
+            <button type="button" class="st-tab" role="tab" data-metric="dDl" aria-selected="true">Downloads &amp; updates</button>
+            <button type="button" class="st-tab" role="tab" data-metric="sDl" aria-selected="false">New (site)</button>
             <button type="button" class="st-tab" role="tab" data-metric="dDlD" aria-selected="false">Delta updates</button>
+            <button type="button" class="st-tab" role="tab" data-metric="dDlFullUpd" aria-selected="false">Full upd / GH</button>
             <button type="button" class="st-tab" role="tab" data-metric="dl" aria-selected="false">Cumulative</button>
             <button type="button" class="st-tab" role="tab" data-metric="vis" aria-selected="false">Site visits</button>
-            <button type="button" class="st-tab" role="tab" data-metric="sDl" aria-selected="false">Site clicks</button>
             <button type="button" class="st-tab" role="tab" data-metric="gscC" aria-selected="false">Search</button>
             <button type="button" class="st-tab" role="tab" data-metric="gscI" aria-selected="false">Impressions</button>
             <button type="button" class="st-tab" role="tab" data-metric="ghV" aria-selected="false">GitHub</button>
@@ -112,6 +113,7 @@
           </div>
         </div>
         <div class="st-chart-summary" id="st-chart-summary">—</div>
+        <div class="st-chart-legend" id="st-chart-legend" hidden></div>
         <div class="st-chart-wrap">
           <svg class="st-chart-svg" id="st-chart-svg" viewBox="0 0 880 220" role="img" aria-label="Trend chart"></svg>
           <div class="st-chart-tip" id="st-chart-tip" hidden></div>
@@ -173,8 +175,9 @@
               <tr>
                 <th>Version</th>
                 <th>Date</th>
-                <th class="num">Total</th>
+                <th class="num">Full</th>
                 <th class="num">Delta</th>
+                <th class="num">Total</th>
                 <th class="num">Android</th>
                 <th class="num">Win</th>
                 <th class="num">Mac ARM</th>
@@ -195,6 +198,6 @@
 
 <script src="/assets/site.js?v=21" defer></script>
 <script src="/community/firebase-config.js?v=3" defer></script>
-<script type="module" src="/assets/dashboard.js?v=1"></script>
+<script type="module" src="/assets/dashboard.js?v=2"></script>
 </body>
 </html>

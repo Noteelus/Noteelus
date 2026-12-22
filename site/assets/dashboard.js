@@ -49,6 +49,7 @@
     metricBtns: Array.prototype.slice.call(document.querySelectorAll("#st-metric-tabs [data-metric]")),
     rangeBtns: Array.prototype.slice.call(document.querySelectorAll("#st-range-tabs [data-range]")),
     chartSummary: document.getElementById("st-chart-summary"),
+    chartLegend: document.getElementById("st-chart-legend"),
     chartSvg: document.getElementById("st-chart-svg"),
     chartTip: document.getElementById("st-chart-tip"),
     chartEmpty: document.getElementById("st-chart-empty"),
@@ -500,6 +501,10 @@
     var deltas = dl.deltas || {};
 
     var dlSub = el("div", "st-fig-sub");
+    var fullTot = dl.fullTotal !== undefined
+      ? Number(dl.fullTotal || 0)
+      : Math.max(0, Number(dl.total || 0) - Number(dl.deltaTotal || 0));
+    var deltaTot = Number(dl.deltaTotal || 0);
     if ((deltas.d1 || 0) > 0) {
       dlSub.appendChild(el("span", "st-accent-num", "+" + fmtInt(deltas.d1)));
       dlSub.appendChild(document.createTextNode(" 24h · "));
@@ -507,12 +512,15 @@
     if ((deltas.d7 || 0) > 0) {
       dlSub.appendChild(document.createTextNode("+" + fmtInt(deltas.d7) + " 7d · "));
     }
-    if ((dl.deltaTotal || 0) > 0) {
-      dlSub.appendChild(el("span", "st-delta-num", fmtInt(dl.deltaTotal) + " Δ"));
-      dlSub.appendChild(document.createTextNode(" · "));
+    if (deltaTot > 0) {
+      dlSub.appendChild(document.createTextNode(fmtInt(fullTot) + " full · "));
+      dlSub.appendChild(el("span", "st-delta-num", fmtInt(deltaTot) + " delta"));
+    } else {
+      dlSub.appendChild(document.createTextNode(fmtInt(dl.releasesCount || 0) + " releases"));
     }
-    dlSub.appendChild(document.createTextNode(fmtInt(dl.releasesCount || 0) + " releases"));
-    els.figures.appendChild(makeFigure("Downloads", fmtInt(dl.total || 0), dlSub));
+    var dlFig = makeFigure("Downloads & updates", fmtInt(dl.total || 0), dlSub);
+    dlFig.title = "Total GitHub release downloads = Full installers (new + full updates) + Delta (.ndelta) in-app updates (" + fmtInt(dl.releasesCount || 0) + " releases)";
+    els.figures.appendChild(dlFig);
 
     var site = data.site;
     var s30 = (site && site.days30) || { visits: 0, dlClicks: 0, convPct: 0 };
@@ -551,10 +559,40 @@
     els.figures.appendChild(makeFigure("Community threads", fmtInt(com.threads || 0), cSub));
   }
 
+  function rowBreakdown(r) {
+    var total = Math.max(0, Number(r.dDl || 0));
+    var delta = Math.min(total, Math.max(0, Number(r.dDlD || 0)));
+    var fullAssets = Math.max(0, total - delta);
+    var siteClicks = Math.max(0, Number(r.sDl || 0));
+    var newSite = Math.min(fullAssets, siteClicks);
+    var fullUpd = Math.max(0, fullAssets - newSite);
+    return { total: total, newSite: newSite, delta: delta, fullUpd: fullUpd, fullAssets: fullAssets, siteClicks: siteClicks };
+  }
+
+  function metricValue(r, metric) {
+    if (metric === "dDlFullUpd") return rowBreakdown(r).fullUpd;
+    return Number(r[metric] || 0);
+  }
+
+  function buildLegendRow(className) {
+    var row = el("div", className);
+    [
+      ["is-new", "New installs (site clicks)"],
+      ["is-delta", "Delta updates (.ndelta)"],
+      ["is-full-upd", "Full updates / direct GitHub"]
+    ].forEach(function (pair) {
+      var item = el("span", "st-legend-item");
+      item.appendChild(el("span", "st-legend-dot " + pair[0]));
+      item.appendChild(document.createTextNode(pair[1]));
+      row.appendChild(item);
+    });
+    return row;
+  }
+
   function hasMetricData(history, metric) {
     if (!Array.isArray(history) || !history.length) return false;
     if (metric === "dl" || metric === "dDl") return true;
-    return history.some(function (row) { return Number(row[metric] || 0) > 0; });
+    return history.some(function (row) { return metricValue(row, metric) > 0; });
   }
 
   function renderChart(data) {
@@ -576,9 +614,10 @@
     });
 
     clearNode(els.chartSvg);
+    if (els.chartLegend) clearNode(els.chartLegend);
     els.chartTip.hidden = true;
 
-    var kinds = { dDl: "bar", dDlD: "bar", dl: "line", vis: "bar", sDl: "bar", gscC: "bar", gscI: "line", ghV: "bar", cr: "bar" };
+    var kinds = { dDl: "stacked", dDlD: "bar", dDlFullUpd: "bar", dl: "line", vis: "bar", sDl: "bar", gscC: "bar", gscI: "line", ghV: "bar", cr: "bar" };
     var kind = kinds[state.metric] || "bar";
     var rows = allRows;
     if (state.range !== "all") {
@@ -588,6 +627,7 @@
 
     if (!rows.length) {
       els.chartSummary.textContent = "";
+      if (els.chartLegend) els.chartLegend.hidden = true;
       els.chartSvg.style.display = "none";
       els.chartEmpty.textContent = "History builds daily after the first sync.";
       els.chartEmpty.hidden = false;
@@ -597,7 +637,7 @@
     els.chartSvg.style.display = "block";
     els.chartEmpty.hidden = true;
 
-    var vals = rows.map(function (r) { return Number(r[state.metric] || 0); });
+    var vals = rows.map(function (r) { return metricValue(r, state.metric); });
     var sum = vals.reduce(function (a, b) { return a + b; }, 0);
     var maxV = Math.max.apply(null, vals.concat([1]));
     var minV = kind === "line" ? Math.min.apply(null, vals) : 0;
@@ -606,11 +646,34 @@
       maxV = maxV + 1;
     }
 
-    if (state.metric === "dl") {
-      var gain = vals.length >= 2 ? vals[vals.length - 1] - vals[0] : 0;
-      els.chartSummary.textContent = fmtInt(vals[vals.length - 1]) + " total · +" + fmtInt(gain) + " over " + rows.length + "d";
+    if (state.metric === "dDl") {
+      var totNew = 0;
+      var totDelta = 0;
+      var totFullUpd = 0;
+      rows.forEach(function (r) {
+        var b = rowBreakdown(r);
+        totNew += b.newSite;
+        totDelta += b.delta;
+        totFullUpd += b.fullUpd;
+      });
+      els.chartSummary.textContent = "";
+      els.chartSummary.appendChild(document.createTextNode(fmtInt(sum) + " total · "));
+      els.chartSummary.appendChild(el("span", "st-new-num", fmtInt(totNew) + " new (site)"));
+      els.chartSummary.appendChild(document.createTextNode(" · "));
+      els.chartSummary.appendChild(el("span", "st-delta-num", fmtInt(totDelta) + " delta"));
+      els.chartSummary.appendChild(document.createTextNode(" · " + fmtInt(totFullUpd) + " full upd/GH · " + rows.length + "d"));
+      if (els.chartLegend) {
+        els.chartLegend.appendChild(buildLegendRow("st-chart-legend-inner"));
+        els.chartLegend.hidden = false;
+      }
     } else {
-      els.chartSummary.textContent = fmtInt(sum) + " total · peak " + fmtInt(Math.max.apply(null, vals)) + "/day · " + rows.length + "d";
+      if (els.chartLegend) els.chartLegend.hidden = true;
+      if (state.metric === "dl") {
+        var gain = vals.length >= 2 ? vals[vals.length - 1] - vals[0] : 0;
+        els.chartSummary.textContent = fmtInt(vals[vals.length - 1]) + " total · +" + fmtInt(gain) + " over " + rows.length + "d";
+      } else {
+        els.chartSummary.textContent = fmtInt(sum) + " total · peak " + fmtInt(Math.max.apply(null, vals)) + "/day · " + rows.length + "d";
+      }
     }
 
     var W = 880;
@@ -650,20 +713,57 @@
     });
 
     var barNodes = [];
-    if (kind === "bar") {
+    if (kind === "stacked") {
       var slotW = plotW / Math.max(rows.length, 1);
       var barW = Math.max(3, Math.min(24, slotW * 0.62));
       rows.forEach(function (r, idx) {
         var bx = padL + idx * slotW + (slotW - barW) / 2;
+        var b = rowBreakdown(r);
+        var g = svgEl("g", { class: "st-bar-group" });
+        var curY = padT + plotH;
+        [
+          [b.newSite, "st-series-bar st-bar-new"],
+          [b.delta, "st-series-bar st-bar-delta"],
+          [b.fullUpd, "st-series-bar st-bar-full-upd"]
+        ].forEach(function (seg) {
+          var v = seg[0];
+          if (v <= 0) return;
+          var h = Math.max(2, (v / maxV) * plotH);
+          var sy = Math.max(padT, curY - h);
+          var actualH = Math.max(0, curY - sy);
+          g.appendChild(svgEl("rect", {
+            x: bx.toFixed(1),
+            y: sy.toFixed(1),
+            width: barW.toFixed(1),
+            height: actualH.toFixed(1),
+            class: seg[1]
+          }));
+          curY = sy;
+        });
+        barNodes.push(g);
+        els.chartSvg.appendChild(g);
+      });
+    } else if (kind === "bar") {
+      var singleClass = state.metric === "dDlD"
+        ? "st-series-bar st-bar-delta"
+        : state.metric === "sDl"
+          ? "st-series-bar st-bar-new"
+          : state.metric === "dDlFullUpd"
+            ? "st-series-bar st-bar-full-upd"
+            : "st-series-bar";
+      var slotW2 = plotW / Math.max(rows.length, 1);
+      var barW2 = Math.max(3, Math.min(24, slotW2 * 0.62));
+      rows.forEach(function (r, idx) {
+        var bx = padL + idx * slotW2 + (slotW2 - barW2) / 2;
         var by = yFor(vals[idx]);
         var bh = Math.max(vals[idx] > 0 ? 2 : 0, padT + plotH - by);
         var rect = svgEl("rect", {
           x: bx.toFixed(1),
           y: by.toFixed(1),
-          width: barW.toFixed(1),
+          width: barW2.toFixed(1),
           height: bh.toFixed(1),
           rx: 1.5,
-          class: "st-series-bar"
+          class: singleClass
         });
         barNodes.push(rect);
         els.chartSvg.appendChild(rect);
@@ -688,6 +788,7 @@
 
     var hitRect = svgEl("rect", { x: padL, y: padT, width: plotW, height: plotH, fill: "transparent" });
     var activeBar = -1;
+    var isBarLike = kind === "bar" || kind === "stacked";
     function onPointer(ev) {
       var rect = els.chartSvg.getBoundingClientRect();
       if (!rect.width) return;
@@ -699,7 +800,7 @@
         barNodes[idx].classList.add("is-active");
         activeBar = idx;
       }
-      var cx = kind === "bar" ? padL + idx * (plotW / rows.length) + (plotW / rows.length) / 2 : xFor(idx);
+      var cx = isBarLike ? padL + idx * (plotW / rows.length) + (plotW / rows.length) / 2 : xFor(idx);
       var cy = yFor(vals[idx]);
       crosshair.setAttribute("x1", cx.toFixed(1));
       crosshair.setAttribute("x2", cx.toFixed(1));
@@ -709,15 +810,21 @@
         hoverDot.setAttribute("cy", cy.toFixed(1));
         hoverDot.setAttribute("visibility", "visible");
       }
-      var tipText = rows[idx].d + "  ·  " + fmtInt(vals[idx]);
-      if (state.metric === "dDl" && Number(rows[idx].dDlD || 0) > 0) {
-        tipText += " (" + fmtInt(rows[idx].dDlD) + " delta)";
+      var tipText;
+      if (state.metric === "dDl") {
+        var br = rowBreakdown(rows[idx]);
+        tipText = rows[idx].d + " · " + fmtInt(br.total) + " total — " +
+          fmtInt(br.newSite) + " new · " +
+          fmtInt(br.delta) + " delta · " +
+          fmtInt(br.fullUpd) + " full upd/GH";
+      } else {
+        tipText = rows[idx].d + "  ·  " + fmtInt(vals[idx]);
       }
       els.chartTip.textContent = tipText;
       els.chartTip.hidden = false;
       var pctLeft = (cx / W) * 100;
-      els.chartTip.style.left = pctLeft > 68 ? "auto" : Math.max(4, pctLeft) + "%";
-      els.chartTip.style.right = pctLeft > 68 ? (100 - pctLeft) + "%" : "auto";
+      els.chartTip.style.left = pctLeft > 62 ? "auto" : Math.max(4, pctLeft) + "%";
+      els.chartTip.style.right = pctLeft > 62 ? (100 - pctLeft) + "%" : "auto";
     }
     hitRect.addEventListener("pointermove", onPointer);
     hitRect.addEventListener("pointerdown", onPointer);
@@ -772,25 +879,27 @@
       }
       wrap.appendChild(bar);
       var txt = el("span");
-      txt.appendChild(document.createTextNode(fmtInt(newC) + " new · "));
+      txt.appendChild(el("span", "st-new-num", fmtInt(newC) + " new"));
+      txt.appendChild(document.createTextNode(" · "));
       if (deltaC > 0) {
         var updSum = deltaC + fullUpdC;
-        var share = updSum > 0 ? " (" + fmtPct((deltaC / updSum) * 100) + " Δ)" : "";
+        var share = updSum > 0 ? " · " + fmtPct((deltaC / updSum) * 100) + " updates via delta" : "";
         txt.appendChild(el("span", "st-delta-num", fmtInt(deltaC) + " delta"));
-        txt.appendChild(document.createTextNode(" · " + fmtInt(fullUpdC) + " full upd/GH" + share));
+        txt.appendChild(document.createTextNode(" · " + fmtInt(fullUpdC) + " full upd / GH" + share));
       } else {
-        txt.appendChild(document.createTextNode(fmtInt(fullUpdC) + " updates/GH"));
+        txt.appendChild(document.createTextNode(fmtInt(fullUpdC) + " full upd / GH"));
       }
       wrap.appendChild(txt);
       return wrap;
     }
 
+    els.splitStrip.appendChild(buildLegendRow("st-split-legend"));
     els.splitStrip.appendChild(pair("7d", n7, d7, fu7));
     els.splitStrip.appendChild(pair("30d", n30, d30, fu30));
     if (Number(dl.deltaTotal || 0) > 0) {
       var fullTot = dl.fullTotal !== undefined ? Number(dl.fullTotal || 0) : Math.max(0, Number(dl.total || 0) - Number(dl.deltaTotal || 0));
       var allTime = el("div", "st-split-total");
-      allTime.textContent = "All-time: " + fmtInt(dl.deltaTotal) + " delta / " + fmtInt(fullTot) + " full";
+      allTime.textContent = "All-time releases: " + fmtInt(fullTot) + " full installers · " + fmtInt(dl.deltaTotal) + " delta updates (.ndelta)";
       if (Number(dl.zsyncChecks || 0) > 0) {
         allTime.textContent += " · " + fmtInt(dl.zsyncChecks) + " .zsync checks";
       }
@@ -814,6 +923,12 @@
       var w = (Number(r.bar || r.primaryNum || 0) / maxVal) * 100;
       bg.style.width = (w > 0 ? Math.max(2, w) : 0).toFixed(1) + "%";
       row.appendChild(bg);
+      if (Number(r.deltaBar || 0) > 0) {
+        var db = el("div", "st-row-bg-delta");
+        var dw = (Number(r.deltaBar) / maxVal) * 100;
+        db.style.width = (dw > 0 ? Math.max(1.5, dw) : 0).toFixed(1) + "%";
+        row.appendChild(db);
+      }
       var lbl = el("span", "st-row-label", r.label);
       if (r.title) lbl.title = r.title;
       row.appendChild(lbl);
@@ -834,8 +949,10 @@
     var p = dl.platforms || {};
     var dp = dl.deltaPlatforms || {};
     var deltaTot = Number(dl.deltaTotal || 0);
-    var total = Math.max(1, Number(dl.total || 0));
-    els.platSub.textContent = fmtInt(dl.total || 0) + " total" + (deltaTot > 0 ? " · " + fmtInt(deltaTot) + " delta" : "");
+    var totalNum = Number(dl.total || 0);
+    var fullTot = dl.fullTotal !== undefined ? Number(dl.fullTotal || 0) : Math.max(0, totalNum - deltaTot);
+    var total = Math.max(1, totalNum);
+    els.platSub.textContent = fmtInt(totalNum) + " total" + (deltaTot > 0 ? " · " + fmtInt(fullTot) + " full · " + fmtInt(deltaTot) + " delta" : "");
 
     var items = [
       { label: "Android", val: Number(p.android || 0), dVal: Number(dp.android || 0) },
@@ -848,15 +965,20 @@
     els.platforms.appendChild(
       buildPropList(
         "OS",
-        deltaTot > 0 ? "Downloads / Share · Δ" : "Downloads / Share",
+        deltaTot > 0 ? "Total · Full / Delta" : "Downloads / Share",
         items.map(function (it) {
           var fullVal = Math.max(0, it.val - it.dVal);
-          var sec = fmtPct((it.val / total) * 100);
-          if (it.dVal > 0) sec += " · " + fmtInt(it.dVal) + "Δ";
+          var sharePct = fmtPct((it.val / total) * 100);
+          var sec = it.dVal > 0
+            ? (fmtInt(fullVal) + " full · " + fmtInt(it.dVal) + " delta")
+            : sharePct;
           return {
             label: it.label,
-            title: it.dVal > 0 ? (fmtInt(it.val) + " total (" + fmtInt(it.dVal) + " delta, " + fmtInt(fullVal) + " full)") : "",
+            title: it.dVal > 0
+              ? (fmtInt(it.val) + " total (" + sharePct + ") = " + fmtInt(fullVal) + " full installers + " + fmtInt(it.dVal) + " delta updates")
+              : (fmtInt(it.val) + " total (" + sharePct + ")"),
             primaryNum: it.val,
+            deltaBar: it.dVal,
             primary: fmtInt(it.val),
             secondary: sec
           };
@@ -1450,7 +1572,7 @@
     var all = (data.downloads && data.downloads.recentReleases) || [];
     var limit = state.showAllReleases ? all.length : Math.min(10, all.length);
     var shown = all.slice(0, limit);
-    els.relSub.textContent = shown.length + " of " + fmtInt((data.downloads && data.downloads.releasesCount) || all.length);
+    els.relSub.textContent = shown.length + " of " + fmtInt((data.downloads && data.downloads.releasesCount) || all.length) + " · Full = installers, Delta = .ndelta patches";
     if (all.length > 10) {
       els.relToggle.hidden = false;
       els.relToggle.textContent = state.showAllReleases ? "Show 10" : "Show all " + all.length;
@@ -1463,34 +1585,46 @@
       var p = r.p || {};
       var dp = r.dp || {};
       var rTot = Number(r.total || 0);
-      var rDelta = Number(r.d || 0);
+      var rDelta = Math.min(rTot, Math.max(0, Number(r.d || 0)));
+      var rFull = Math.max(0, rTot - rDelta);
       var tr = el("tr");
       tr.appendChild(el("td", "mono", r.tag || "—"));
       tr.appendChild(el("td", "muted", r.date || "—"));
+      var fullTd = el("td", "num", fmtInt(rFull));
+      fullTd.title = fmtInt(rFull) + " full installer downloads (new installs + full updates)";
+      tr.appendChild(fullTd);
+      var deltaTd = el("td", rDelta > 0 ? "num st-delta-num" : "num muted", rDelta > 0 ? (fmtInt(rDelta) + (rTot > 0 ? " (" + fmtPct((rDelta / rTot) * 100) + ")" : "")) : "—");
+      if (rDelta > 0) {
+        deltaTd.title = fmtInt(rDelta) + " delta updates (.ndelta) out of " + fmtInt(rTot) + " total";
+      }
+      tr.appendChild(deltaTd);
       var totTd = el("td", "num");
       totTd.appendChild(el("strong", "", fmtInt(rTot)));
       tr.appendChild(totTd);
-      var deltaTd = el("td", rDelta > 0 ? "num st-delta-num" : "num muted", rDelta > 0 ? (fmtInt(rDelta) + (rTot > 0 ? " (" + fmtPct((rDelta / rTot) * 100) + ")" : "")) : "—");
-      if (rDelta > 0) {
-        deltaTd.title = fmtInt(rDelta) + " delta, " + fmtInt(Math.max(0, rTot - rDelta)) + " full";
-      }
-      tr.appendChild(deltaTd);
       ["a", "w", "ms", "mi", "l"].forEach(function (k) {
         var pv = Number(p[k] || 0);
-        var dv = Number(dp[k] || 0);
+        var dv = Math.min(pv, Math.max(0, Number(dp[k] || 0)));
+        var fv = Math.max(0, pv - dv);
         var td = el("td", "num muted");
-        td.appendChild(document.createTextNode(fmtInt(pv)));
         if (dv > 0) {
-          td.title = fmtInt(pv) + " total (" + fmtInt(dv) + " delta, " + fmtInt(Math.max(0, pv - dv)) + " full)";
-          td.appendChild(el("span", "st-delta-badge", "·" + fmtInt(dv) + "Δ"));
+          td.appendChild(document.createTextNode(fmtInt(fv)));
+          td.appendChild(el("span", "st-delta-badge", "+" + fmtInt(dv) + "Δ"));
+          td.title = fmtInt(fv) + " full + " + fmtInt(dv) + " delta = " + fmtInt(pv) + " total";
+        } else {
+          td.appendChild(document.createTextNode(fmtInt(pv)));
         }
         tr.appendChild(td);
       });
       var barTd = el("td", "bar-col");
       var track = el("div", "st-thin-bar");
-      var fill = el("div", "st-thin-bar-fill");
-      fill.style.width = ((rTot / maxTot) * 100).toFixed(1) + "%";
-      track.appendChild(fill);
+      var fullFill = el("div", "st-thin-bar-full");
+      fullFill.style.width = ((rFull / maxTot) * 100).toFixed(1) + "%";
+      track.appendChild(fullFill);
+      if (rDelta > 0) {
+        var deltaFill = el("div", "st-thin-bar-delta");
+        deltaFill.style.width = ((rDelta / maxTot) * 100).toFixed(1) + "%";
+        track.appendChild(deltaFill);
+      }
       barTd.appendChild(track);
       tr.appendChild(barTd);
       els.relTbody.appendChild(tr);
