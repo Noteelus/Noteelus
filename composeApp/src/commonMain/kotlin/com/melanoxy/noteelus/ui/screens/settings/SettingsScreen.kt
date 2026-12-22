@@ -2623,6 +2623,7 @@ private fun LanReceiveSettingsCard(
                 SettingsRow(
                     label = label,
                     labelColor = Notee.colors.textMuted,
+                    trailingGoesUnderWhenNarrow = true,
                     trailing = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (!customDiskFolder.isNullOrBlank()) {

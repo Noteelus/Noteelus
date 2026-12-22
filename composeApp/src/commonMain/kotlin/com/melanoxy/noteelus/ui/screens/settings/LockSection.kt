@@ -140,6 +140,7 @@ fun LockSection(appLock: AppLock, showHeader: Boolean = true) {
                         description = systemKind?.let {
                             stringResource(Res.string.lock_settings_system_only, stringResource(it.methodName))
                         },
+                        trailingGoesUnderWhenNarrow = true,
                         trailing = { SettingsAction(stringResource(Res.string.lock_settings_add_password), onClick = appLock::askForPassword) },
                     )
                 }

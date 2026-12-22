@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -573,6 +575,11 @@ fun SettingsSegmented(
     }
 }
 
+private val DropdownInlineGap = 10.dp
+private val DropdownStackedGap = 8.dp
+private val DropdownMinInlineRowWidthWithDescription = 460.dp
+private val DropdownMinInlineTextWidthWithDescription = 260.dp
+
 @Composable
 fun SettingsDropdownRow(
     label: String,
@@ -583,32 +590,45 @@ fun SettingsDropdownRow(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selectedLabel = options.getOrElse(selectedIndex) { options.firstOrNull().orEmpty() }
-    SettingsRow(
-        label = label,
-        description = description,
+    Layout(
         modifier = Modifier
+            .fillMaxWidth()
             .clickable(role = Role.DropdownList) { expanded = true }
-            .pointerHoverIcon(PointerIcon.Hand),
-        trailing = {
-            Box {
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = RowPadding, vertical = 10.dp),
+        content = {
+            Column {
+                Text(label, style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text))
+                if (description != null) {
+                    Text(
+                        description,
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Box(propagateMinConstraints = true) {
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(Notee.colors.insetBg)
                         .border(0.5.dp, Notee.colors.border, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = selectedLabel,
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).padding(end = 6.dp),
                         style = NoteeStyle().copy(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = Notee.colors.text,
                         ),
                     )
-                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = "▾",
                         style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
@@ -632,7 +652,57 @@ fun SettingsDropdownRow(
                 }
             }
         },
-    )
+    ) { measurables, constraints ->
+        val textMeasurable = measurables[0]
+        val triggerMeasurable = measurables[1]
+        val inlineGapPx = DropdownInlineGap.roundToPx()
+        val stackedGapPx = DropdownStackedGap.roundToPx()
+
+        if (!constraints.hasBoundedWidth) {
+            val triggerPlaceable = triggerMeasurable.measure(Constraints(minWidth = 0))
+            val textPlaceable = textMeasurable.measure(Constraints(minWidth = 0))
+            val width = textPlaceable.width + inlineGapPx + triggerPlaceable.width
+            val height = maxOf(textPlaceable.height, triggerPlaceable.height)
+            return@Layout layout(width, height) {
+                textPlaceable.placeRelative(0, (height - textPlaceable.height) / 2)
+                triggerPlaceable.placeRelative(width - triggerPlaceable.width, (height - triggerPlaceable.height) / 2)
+            }
+        }
+
+        val maxWidth = constraints.maxWidth
+        val textNaturalWidth = textMeasurable.maxIntrinsicWidth(Constraints.Infinity)
+        val triggerNaturalWidth = triggerMeasurable.maxIntrinsicWidth(Constraints.Infinity)
+        val placeInline = if (description == null) {
+            textNaturalWidth + inlineGapPx + triggerNaturalWidth <= maxWidth
+        } else {
+            val remainingForText = maxWidth - triggerNaturalWidth - inlineGapPx
+            maxWidth >= DropdownMinInlineRowWidthWithDescription.roundToPx() &&
+                remainingForText >= DropdownMinInlineTextWidthWithDescription.roundToPx() &&
+                triggerNaturalWidth <= (maxWidth * 0.4f).toInt()
+        }
+
+        if (placeInline) {
+            val triggerPlaceable = triggerMeasurable.measure(
+                Constraints(minWidth = 0, maxWidth = (maxWidth - inlineGapPx).coerceAtLeast(0))
+            )
+            val textPlaceable = textMeasurable.measure(
+                Constraints(minWidth = 0, maxWidth = (maxWidth - triggerPlaceable.width - inlineGapPx).coerceAtLeast(0))
+            )
+            val height = maxOf(textPlaceable.height, triggerPlaceable.height)
+            layout(maxWidth, height) {
+                textPlaceable.placeRelative(0, (height - textPlaceable.height) / 2)
+                triggerPlaceable.placeRelative(maxWidth - triggerPlaceable.width, (height - triggerPlaceable.height) / 2)
+            }
+        } else {
+            val textPlaceable = textMeasurable.measure(Constraints(minWidth = 0, maxWidth = maxWidth))
+            val triggerPlaceable = triggerMeasurable.measure(Constraints(minWidth = maxWidth, maxWidth = maxWidth))
+            val height = textPlaceable.height + stackedGapPx + triggerPlaceable.height
+            layout(maxWidth, height) {
+                textPlaceable.placeRelative(0, 0)
+                triggerPlaceable.placeRelative(0, textPlaceable.height + stackedGapPx)
+            }
+        }
+    }
 }
 
 // A thin track in the accent and a white knob. onValueChangeFinished comes when a drag ends

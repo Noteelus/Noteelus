@@ -555,6 +555,7 @@ private fun CaptureNoteDropdownRow(
     var expanded by remember { mutableStateOf(false) }
     SettingsRow(
         label = label,
+        trailingGoesUnderWhenNarrow = true,
         trailing = {
             Box {
                 SettingsAction(text = selectedTitle) { expanded = true }
