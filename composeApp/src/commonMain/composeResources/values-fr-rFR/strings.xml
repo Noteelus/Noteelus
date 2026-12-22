@@ -692,9 +692,9 @@
     <string name="crash_dialog_copy">Copier le rapport</string>
     <string name="crash_dialog_copied">Rapport copié</string>
     <string name="crash_dialog_dismiss">Ignorer</string>
-    <string name="crash_dialog_auto_sent_notice">Un rapport anonyme sans messages d\'exception a été envoyé automatiquement.</string>
+    <string name="crash_dialog_auto_sent_notice">Un rapport anonyme sans messages d'exception a été envoyé automatiquement.</string>
     <string name="settings_crash_auto_send">Envoyer les rapports de plantage anonymes</string>
-    <string name="settings_crash_auto_send_desc">Envoie automatiquement les traces techniques nettoyées au redémarrage après un plantage. Vos notes, les messages d\'exception et tout identifiant ne sont jamais inclus.</string>
+    <string name="settings_crash_auto_send_desc">Envoie automatiquement les traces techniques nettoyées au redémarrage après un plantage. Vos notes, les messages d'exception et tout identifiant ne sont jamais inclus.</string>
 
 <!-- FAVORITES -->
     <string name="snackbar_open_note_to_bookmark">Ouvrez une note pour la mettre en favori</string>
