@@ -170,9 +170,9 @@ class AppUpdater(
         activeJob = scope.launch {
             var lastEmitMillis = 0L
             var lastEmitBytes = -PROGRESS_EMIT_STEP_BYTES
-            var currentExpectedTotal: Long? = asset.size
             val matchingDelta = findMatchingDelta(asset)
-            stateFlow.value = AppUpdateState.Downloading(update, 0L, matchingDelta?.size ?: asset.size)
+            var currentExpectedTotal: Long? = matchingDelta?.size ?: asset.size
+            stateFlow.value = AppUpdateState.Downloading(update, 0L, currentExpectedTotal)
 
             val downloadResult = try {
                 downloadAssetWithDeltaFallback(
@@ -321,7 +321,6 @@ class AppUpdater(
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult {
         if (delta != null) {
-            onResetTotal(delta.size)
             val deltaResult = platform.downloadDeltaToStaging(
                 asset = asset,
                 delta = delta,

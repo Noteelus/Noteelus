@@ -844,6 +844,7 @@ class AppUpdaterTest {
             var macHttp = 0
             var codesignExit = 0
             val macStarted = mutableListOf<List<String>>()
+            val macCodesignPaths = mutableListOf<String>()
             val macPlatform = DesktopAppUpdatePlatform(
                 downloadClient = updateDownloadHttpClient(MockEngine {
                     macHttp++
@@ -854,7 +855,12 @@ class AppUpdaterTest {
                 stagingDirProvider = { macStaging },
                 macAppBundleProvider = { macApp },
                 macAppWritableCheck = { true },
-                commandRunner = { cmd -> if (cmd.firstOrNull() == "codesign") codesignExit else 0 },
+                commandRunner = { cmd ->
+                    if (cmd.firstOrNull() == "codesign") {
+                        macCodesignPaths += cmd.last()
+                        codesignExit
+                    } else 0
+                },
                 processStarter = { cmd -> macStarted += cmd; ProcessBuilder("true").start() },
                 currentPidProvider = { 5151L },
             )
@@ -873,6 +879,8 @@ class AppUpdaterTest {
             val macStaged = assertIs<UpdateDownloadResult.Success>(
                 macPlatform.downloadDeltaToStaging(macAsset, macDelta, "1.0.267") { _, _ -> }
             )
+            assertTrue(macStaged.filePath.endsWith("${File.separator}Noteelus.app"))
+            assertTrue(macCodesignPaths.single().endsWith("${File.separator}Noteelus.app"))
             assertEquals("new-plist", File(macStaged.filePath, "Contents/Info.plist").readText())
             assertEquals(1, macHttp)
 
@@ -883,11 +891,14 @@ class AppUpdaterTest {
             assertEquals(macStaged.filePath, macCached.filePath)
             assertEquals(1, macHttp)
 
-            // Launch staged .app directory runs apply-update.sh
+            // Launch staged .app directory runs apply-update.sh and cleans parent container + ready marker
             val macLaunch = macPlatform.launchInstaller(macStaged.filePath)
             assertEquals(UpdateInstallResult.Launched(shouldExitApp = true), macLaunch)
-            assertEquals("/bin/sh", macStarted.single()[0])
-            assertEquals(macStaged.filePath, macStarted.single()[3])
+            val macCmd = macStarted.single()
+            assertEquals("/bin/sh", macCmd[0])
+            assertEquals(macStaged.filePath, macCmd[3])
+            assertEquals(File(macStaged.filePath).parentFile.absolutePath, macCmd[7])
+            assertTrue(macCmd[8].endsWith(".ready"))
 
             // Failed codesign rejects delta cleanly
             codesignExit = 1

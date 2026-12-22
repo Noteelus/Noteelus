@@ -69,9 +69,6 @@ DELTA_KIND = {
 WIN_KEEP_TOP = {"noteelus.exe", "noteelus.ico", "app", "runtime"}
 JAR_HASH_RE = re.compile(r"^(.+)-[0-9a-f]{16,64}\.jar$", re.IGNORECASE)
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
-DELTA_NAME_RE = re.compile(
-    r"^Noteelus-delta-(?P<from>[^-]+)-to-(?P<to>[^-]+)-(?P<platform>mac-apple-silicon|mac-intel|windows|linux-x64|android)\.ndelta$"
-)
 
 
 def parse_semver(raw: str) -> tuple[int, int, int] | None:
@@ -125,7 +122,7 @@ def build_nbd1_bytes(old_b: bytes, new_b: bytes, *, key_len: int = 32, min_match
     new_sha = sha256_bytes(new_b)
 
     buf = io.BytesIO()
-    with gzip.GzipFile(filename="", mode="wb", compresslevel=6, fileobj=buf, mtime=0) as gz:
+    with gzip.GzipFile(filename="", mode="wb", compresslevel=9, fileobj=buf, mtime=0) as gz:
         gz.write(NBD1_MAGIC)
         gz.write(struct.pack(">Q", n_old))
         gz.write(old_sha)
@@ -136,8 +133,8 @@ def build_nbd1_bytes(old_b: bytes, new_b: bytes, *, key_len: int = 32, min_match
             if n_new > 0:
                 _write_insert_ops(gz, new_b)
         else:
-            # ~1/1024 anchor density for files <= 60 MB, ~1/2048 for larger files.
-            pat = re.compile(rb"\x00[\x00-\x3f]" if n_new <= 60 * 1024 * 1024 else rb"\x00[\x00-\x1f]")
+            # Anchor on ZIP local headers plus ~1/1024 (<=60 MB) or ~1/2048 (>60 MB) content markers.
+            pat = re.compile(rb"PK\x03\x04|\x00[\x00-\x3f]" if n_new <= 60 * 1024 * 1024 else rb"PK\x03\x04|\x00[\x00-\x1f]")
             idx: dict[bytes, int] = {}
             for m in pat.finditer(old_b):
                 p = m.start()
@@ -344,6 +341,21 @@ def create_ntd1(
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out_path, "w") as zf:
+        def add_file_entry(rel: str, data: bytes, sha: str, mode: int) -> None:
+            nonlocal file_counter
+            data_name = f"files/{file_counter}"
+            file_counter += 1
+            zinfo = zipfile.ZipInfo(data_name, date_time=(2020, 1, 1, 0, 0, 0))
+            zinfo.compress_type = zipfile.ZIP_DEFLATED
+            zf.writestr(zinfo, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            entries.append({
+                "path": rel,
+                "op": "add",
+                "sha256": sha,
+                "dataEntry": data_name,
+                "mode": mode,
+            })
+
         for rel in all_paths:
             if rel in new_symlinks:
                 entries.append({
@@ -360,7 +372,6 @@ def create_ntd1(
                 entries.append({
                     "path": rel,
                     "op": "copy",
-                    "oldSha256": old_entry[0],
                     "sha256": new_sha,
                     "mode": mode,
                 })
@@ -374,14 +385,11 @@ def create_ntd1(
                 if pref is not None and pref in old_by_jar_prefix:
                     candidate_old_rel = old_by_jar_prefix[pref][0]
 
-            new_size = new_p.stat().st_size
-            used_patch = False
-            if candidate_old_rel is not None and new_size >= 65536:
-                old_sha, old_p = old_files[candidate_old_rel]
-                new_bytes = new_p.read_bytes()
-                old_bytes = old_p.read_bytes()
+            new_bytes = new_p.read_bytes()
+            if candidate_old_rel is not None and len(new_bytes) >= 65536:
+                old_bytes = old_files[candidate_old_rel][1].read_bytes()
                 patch_bytes = build_nbd1_bytes(old_bytes, new_bytes)
-                full_comp_len = len(zlib.compress(new_bytes, level=6))
+                full_comp_len = len(zlib.compress(new_bytes, level=9))
                 if len(patch_bytes) < full_comp_len:
                     patch_name = f"patches/{patch_counter}.nbd1"
                     patch_counter += 1
@@ -391,7 +399,6 @@ def create_ntd1(
                     entry = {
                         "path": rel,
                         "op": "patch",
-                        "oldSha256": old_sha,
                         "sha256": new_sha,
                         "patchEntry": patch_name,
                         "mode": mode,
@@ -399,36 +406,9 @@ def create_ntd1(
                     if candidate_old_rel != rel:
                         entry["oldPath"] = candidate_old_rel
                     entries.append(entry)
-                    used_patch = True
-                else:
-                    data_name = f"files/{file_counter}"
-                    file_counter += 1
-                    zinfo = zipfile.ZipInfo(data_name, date_time=(2020, 1, 1, 0, 0, 0))
-                    zinfo.compress_type = zipfile.ZIP_DEFLATED
-                    zf.writestr(zinfo, new_bytes, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
-                    entries.append({
-                        "path": rel,
-                        "op": "add",
-                        "sha256": new_sha,
-                        "dataEntry": data_name,
-                        "mode": mode,
-                    })
-                    used_patch = True
+                    continue
 
-            if not used_patch:
-                new_bytes = new_p.read_bytes()
-                data_name = f"files/{file_counter}"
-                file_counter += 1
-                zinfo = zipfile.ZipInfo(data_name, date_time=(2020, 1, 1, 0, 0, 0))
-                zinfo.compress_type = zipfile.ZIP_DEFLATED
-                zf.writestr(zinfo, new_bytes, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
-                entries.append({
-                    "path": rel,
-                    "op": "add",
-                    "sha256": new_sha,
-                    "dataEntry": data_name,
-                    "mode": mode,
-                })
+            add_file_entry(rel, new_bytes, new_sha, mode)
 
         manifest = {
             "format": "NTD1",
@@ -443,7 +423,7 @@ def create_ntd1(
             zinfo,
             json.dumps(manifest, separators=(",", ":")).encode("utf-8"),
             compress_type=zipfile.ZIP_DEFLATED,
-            compresslevel=6,
+            compresslevel=9,
         )
 
     return out_path.stat().st_size
@@ -477,7 +457,9 @@ def apply_ntd1(old_dir: pathlib.Path, delta_path: pathlib.Path, out_dir: pathlib
             out_path.parent.mkdir(parents=True, exist_ok=True)
             if op == "symlink":
                 target = entry["target"]
-                if target.startswith("/") or "\\" in target:
+                root_resolved = out_dir.resolve()
+                resolved_target = (out_path.parent / target).resolve()
+                if not target or target.startswith("/") or "\\" in target or (resolved_target != root_resolved and root_resolved not in resolved_target.parents):
                     raise ValueError(f"Unsafe symlink target: {target!r}")
                 os.symlink(target, out_path)
             elif op == "copy":
@@ -667,22 +649,26 @@ def resolve_old_artifact(
         return None
 
 
-def verify_delta(platform: str, old_path: pathlib.Path, new_path: pathlib.Path, delta_path: pathlib.Path, tmp_root: pathlib.Path) -> None:
+def _verify_generated_delta(
+    platform: str,
+    old_source: pathlib.Path,
+    new_source: pathlib.Path,
+    delta_path: pathlib.Path,
+    tmp_root: pathlib.Path,
+    from_ver: str,
+) -> None:
     if DELTA_KIND[platform] == "file":
-        rebuilt = tmp_root / f"verify-{platform}-{delta_path.stem}.bin"
-        apply_nbd1(old_path, delta_path, rebuilt, expected_new_sha256=sha256_file_hex(new_path))
+        rebuilt = tmp_root / f"verify-{platform}-{from_ver}.bin"
+        apply_nbd1(old_source, delta_path, rebuilt, expected_new_sha256=sha256_file_hex(new_source))
         rebuilt.unlink(missing_ok=True)
     else:
-        old_tree = extract_installer_tree(platform, old_path, tmp_root / f"v-old-{platform}-{old_path.stem}")
-        new_tree = extract_installer_tree(platform, new_path, tmp_root / f"v-new-{platform}-{new_path.stem}")
-        out_tree = tmp_root / f"v-out-{platform}-{delta_path.stem}"
-        apply_ntd1(old_tree, delta_path, out_tree)
-        new_files, new_links = _collect_tree(new_tree)
-        out_files, out_links = _collect_tree(out_tree)
-        if new_links != out_links:
-            raise RuntimeError(f"Symlink mismatch verifying {delta_path.name}")
-        if {k: v[0] for k, v in new_files.items()} != {k: v[0] for k, v in out_files.items()}:
-            raise RuntimeError(f"Tree file hash mismatch verifying {delta_path.name}")
+        out_tree = tmp_root / f"verify-{platform}-{from_ver}"
+        apply_ntd1(old_source, delta_path, out_tree)
+        expected_f, expected_l = _collect_tree(new_source)
+        actual_f, actual_l = _collect_tree(out_tree)
+        if expected_l != actual_l or {k: v[0] for k, v in expected_f.items()} != {k: v[0] for k, v in actual_f.items()}:
+            delta_path.unlink(missing_ok=True)
+            raise RuntimeError(f"Verification failed for {delta_path.name}")
         shutil.rmtree(out_tree, ignore_errors=True)
 
 
@@ -766,18 +752,16 @@ def generate_deltas(
 
                 if verify:
                     if kind == "file":
-                        rebuilt = tmp_root / f"verify-{platform}-{from_ver}.bin"
-                        apply_nbd1(old_path, out_path, rebuilt, expected_new_sha256=sha256_file_hex(new_path))
-                        rebuilt.unlink(missing_ok=True)
+                        _verify_generated_delta(platform, old_path, new_path, out_path, tmp_root, from_ver)
                     else:
-                        out_tree = tmp_root / f"verify-{platform}-{from_ver}"
-                        apply_ntd1(get_tree(platform, from_ver, old_path), out_path, out_tree)
-                        expected_f, expected_l = _collect_tree(get_tree(platform, target_version, new_path))
-                        actual_f, actual_l = _collect_tree(out_tree)
-                        if expected_l != actual_l or {k: v[0] for k, v in expected_f.items()} != {k: v[0] for k, v in actual_f.items()}:
-                            out_path.unlink(missing_ok=True)
-                            raise RuntimeError(f"Verification failed for {out_name}")
-                        shutil.rmtree(out_tree, ignore_errors=True)
+                        _verify_generated_delta(
+                            platform,
+                            get_tree(platform, from_ver, old_path),
+                            get_tree(platform, target_version, new_path),
+                            out_path,
+                            tmp_root,
+                            from_ver,
+                        )
 
                 print(
                     f"[{platform}] v{from_ver} -> v{target_version}: "

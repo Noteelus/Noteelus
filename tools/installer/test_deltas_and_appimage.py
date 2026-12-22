@@ -52,12 +52,16 @@ class InstallerDeltaAndAppImageTest(unittest.TestCase):
             with zipfile.ZipFile(j1, "w") as z:
                 zi = zipfile.ZipInfo("b.class", date_time=(2024, 5, 1, 10, 20, 30))
                 z.writestr(zi, b"class-b", compress_type=zipfile.ZIP_DEFLATED)
+                zi = zipfile.ZipInfo("install/Noteelus.apk.bin", date_time=(2024, 5, 1, 10, 20, 31))
+                z.writestr(zi, b"fake-apk-bytes", compress_type=zipfile.ZIP_DEFLATED)
                 zi = zipfile.ZipInfo("a.class", date_time=(2024, 5, 1, 10, 20, 32))
                 z.writestr(zi, b"class-a", compress_type=zipfile.ZIP_DEFLATED)
 
             with zipfile.ZipFile(j2, "w") as z:
                 zi = zipfile.ZipInfo("a.class", date_time=(2026, 12, 22, 1, 2, 4))
                 z.writestr(zi, b"class-a", compress_type=zipfile.ZIP_DEFLATED)
+                zi = zipfile.ZipInfo("install/Noteelus.apk.bin", date_time=(2026, 12, 22, 1, 2, 5))
+                z.writestr(zi, b"fake-apk-bytes", compress_type=zipfile.ZIP_DEFLATED)
                 zi = zipfile.ZipInfo("b.class", date_time=(2026, 12, 22, 2, 3, 4))
                 z.writestr(zi, b"class-b", compress_type=zipfile.ZIP_DEFLATED)
 
@@ -72,6 +76,10 @@ class InstallerDeltaAndAppImageTest(unittest.TestCase):
             self.assertFalse(normalize_jars.normalize_jar(signed))
             self.assertEqual(sha256_hex(j1), sha256_hex(j2))
             self.assertEqual(signed_before, signed.read_bytes())
+
+            with zipfile.ZipFile(j1, "r") as z:
+                self.assertEqual(zipfile.ZIP_STORED, z.getinfo("install/Noteelus.apk.bin").compress_type)
+                self.assertEqual(zipfile.ZIP_DEFLATED, z.getinfo("a.class").compress_type)
 
     def test_embed_appimage_update_info_and_preserve_magic(self) -> None:
         runtime_bin = INSTALLER_DIR / "cache" / "type2-runtime-20251108-x86_64"
@@ -101,18 +109,39 @@ class InstallerDeltaAndAppImageTest(unittest.TestCase):
             bin_file.write_bytes(os.urandom(128 * 1024))
             zsync_file = tmp / "Noteelus-1.0.266-linux-x86_64.AppImage.zsync"
             subprocess.run([zsyncmake, "-u", bin_file.name, "-o", str(zsync_file), str(bin_file)], check=True)
+            raw_before = zsync_file.read_bytes()
+            body_before = raw_before.split(b"\n\n", 1)[1]
+            self.assertTrue(embed_appimage.ensure_zsync_sha1(bin_file, zsync_file))
+            # Running a second time is a no-op
+            self.assertFalse(embed_appimage.ensure_zsync_sha1(bin_file, zsync_file))
+
             raw = zsync_file.read_bytes()
-            header = raw.split(b"\n\n", 1)[0].decode("ascii", errors="replace")
+            header_bytes, body_after = raw.split(b"\n\n", 1)
+            header = header_bytes.decode("ascii", errors="replace")
             header_lower = header.lower()
             expected_sha1 = hashlib.sha1(bin_file.read_bytes()).hexdigest().lower()
-            expected_sha256 = hashlib.sha256(bin_file.read_bytes()).hexdigest().lower()
+            self.assertEqual(body_before, body_after)
             self.assertTrue(header.startswith("zsync:"))
             self.assertIn(f"URL: {bin_file.name}", header)
-            self.assertTrue(
-                f"sha-1: {expected_sha1}" in header_lower
-                or f"file-hash: sha-256:{expected_sha256}" in header_lower,
-                f"Expected SHA-1 or File-Hash SHA-256 in zsync header:\n{header}",
-            )
+            self.assertIn(f"sha-1: {expected_sha1}", header_lower)
+
+    def test_apply_ntd1_rejects_escaping_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = pathlib.Path(tmp_str)
+            old_dir = tmp / "old"
+            old_dir.mkdir()
+            out_dir = tmp / "out"
+            evil_zip = tmp / "evil.ndelta"
+            manifest = {
+                "format": "NTD1",
+                "entries": [
+                    {"path": "sub/escape", "op": "symlink", "target": "../../etc/passwd"},
+                ],
+            }
+            with zipfile.ZipFile(evil_zip, "w") as zf:
+                zf.writestr("manifest.json", json.dumps(manifest))
+            with self.assertRaises(ValueError):
+                build_deltas.apply_ntd1(old_dir, evil_zip, out_dir)
 
     def test_depth_3_discovery_and_ratio_guard(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_str:

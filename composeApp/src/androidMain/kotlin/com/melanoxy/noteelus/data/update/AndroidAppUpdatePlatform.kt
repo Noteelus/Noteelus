@@ -42,22 +42,14 @@ class AndroidAppUpdatePlatform(
         val safeName = sanitizeUpdateFileName(fileName, ALLOWED_EXTENSIONS)
             ?: return@withContext UpdateDownloadResult.Failed("Unsupported APK file name")
         val dir = stagingDirProvider()
-        runCatching {
-            dir.mkdirs()
-            dir.listFiles()?.forEach { existing ->
-                if (existing.name != safeName) existing.delete()
-            }
-        }
+        cleanStagingDir(dir, keepName = safeName)
         val partFile = File(dir, "$safeName.part")
         val destFile = File(dir, safeName)
 
-        if (destFile.isFile && !expectedSha256.isNullOrBlank()) {
-            val existingSha = runCatching { sha256Hex(destFile) }.getOrNull()
-            if (existingSha != null && existingSha.equals(expectedSha256.trim(), ignoreCase = true)) {
-                val len = destFile.length()
-                onProgress(len, len)
-                return@withContext UpdateDownloadResult.Success(destFile.absolutePath)
-            }
+        findCachedVerifiedFile(destFile, expectedSha256)?.let { cached ->
+            val len = cached.length()
+            onProgress(len, len)
+            return@withContext UpdateDownloadResult.Success(cached.absolutePath)
         }
 
         downloadFileVerified(
@@ -84,13 +76,10 @@ class AndroidAppUpdatePlatform(
         runCatching { dir.mkdirs() }
 
         val destFile = File(dir, safeApkName)
-        if (destFile.isFile && !asset.sha256.isNullOrBlank()) {
-            val existingSha = runCatching { sha256Hex(destFile) }.getOrNull()
-            if (existingSha != null && existingSha.equals(asset.sha256.trim(), ignoreCase = true)) {
-                val len = destFile.length()
-                onProgress(len, len)
-                return@withContext UpdateDownloadResult.Success(destFile.absolutePath)
-            }
+        findCachedVerifiedFile(destFile, asset.sha256)?.let { cached ->
+            val len = cached.length()
+            onProgress(len, len)
+            return@withContext UpdateDownloadResult.Success(cached.absolutePath)
         }
 
         val baseApk = sourceApkProvider()?.takeIf { it.isFile && it.canRead() } ?: return@withContext null
@@ -101,11 +90,7 @@ class AndroidAppUpdatePlatform(
             }
         }
 
-        runCatching {
-            dir.listFiles()?.forEach { existing ->
-                if (existing.name != safeApkName) existing.delete()
-            }
-        }
+        cleanStagingDir(dir, keepName = safeApkName)
         val deltaFile = File(dir, safeDeltaName)
         val deltaPartFile = File(dir, "$safeDeltaName.part")
         val fullPartFile = File(dir, "$safeApkName.part")
@@ -135,11 +120,7 @@ class AndroidAppUpdatePlatform(
             return@withContext UpdateDownloadResult.IntegrityMismatch
         }
 
-        destFile.delete()
-        if (!fullPartFile.renameTo(destFile)) {
-            fullPartFile.copyTo(destFile, overwrite = true)
-            fullPartFile.delete()
-        }
+        replaceFile(fullPartFile, destFile)
         UpdateDownloadResult.Success(destFile.absolutePath)
     }
 
@@ -183,11 +164,7 @@ class AndroidAppUpdatePlatform(
                     return@execute UpdateDownloadResult.IntegrityMismatch
                 }
 
-                destFile.delete()
-                if (!partFile.renameTo(destFile)) {
-                    partFile.copyTo(destFile, overwrite = true)
-                    partFile.delete()
-                }
+                replaceFile(partFile, destFile)
                 UpdateDownloadResult.Success(destFile.absolutePath)
             }
         } catch (_: CancellationException) {
@@ -233,6 +210,29 @@ class AndroidAppUpdatePlatform(
         val ALLOWED_EXTENSIONS = setOf("apk")
         val DELTA_EXTENSIONS = setOf("ndelta")
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+    }
+}
+
+private fun cleanStagingDir(dir: File, keepName: String? = null) {
+    runCatching {
+        dir.mkdirs()
+        dir.listFiles()?.forEach { existing ->
+            if (keepName == null || existing.name != keepName) existing.delete()
+        }
+    }
+}
+
+private fun findCachedVerifiedFile(file: File, expectedSha256: String?): File? {
+    if (!file.isFile || expectedSha256.isNullOrBlank()) return null
+    val existingSha = runCatching { sha256Hex(file) }.getOrNull() ?: return null
+    return file.takeIf { existingSha.equals(expectedSha256.trim(), ignoreCase = true) }
+}
+
+private fun replaceFile(source: File, dest: File) {
+    dest.delete()
+    if (!source.renameTo(dest)) {
+        source.copyTo(dest, overwrite = true)
+        source.delete()
     }
 }
 

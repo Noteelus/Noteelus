@@ -146,15 +146,11 @@ if [ -f "${appimage}.zsync" ]; then
     header=$(LC_ALL=C awk 'BEGIN{RS="\r?\n\r?\n"} {print; exit}' "${appimage}.zsync")
     printf '%s\n' "$header" | grep -q '^zsync:'
     printf '%s\n' "$header" | grep -qx "URL: ${expected_url}"
-    if printf '%s\n' "$header" | grep -qix "SHA-1: ${expected_sha1}"; then
-        echo ".zsync verified (URL=${expected_url}, SHA-1=${expected_sha1})"
-    elif printf '%s\n' "$header" | grep -qix "File-Hash: SHA-256:${expected_sha256}"; then
-        echo ".zsync verified (URL=${expected_url}, SHA-256=${expected_sha256})"
-    else
-        echo "Error: .zsync digest did not match $appimage"
-        printf '%s\n' "$header"
-        exit 1
+    printf '%s\n' "$header" | grep -qix "SHA-1: ${expected_sha1}"
+    if printf '%s\n' "$header" | grep -qi '^File-Hash:'; then
+        printf '%s\n' "$header" | grep -qix "File-Hash: SHA-256:${expected_sha256}"
     fi
+    echo ".zsync verified (URL=${expected_url}, SHA-1=${expected_sha1})"
 fi
 
 echo "Linux AppImage smoke tests PASSED."

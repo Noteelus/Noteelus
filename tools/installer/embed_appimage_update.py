@@ -2,9 +2,12 @@
 """Reads or embeds the .upd_info ELF64 section of an AppImage binary."""
 from __future__ import annotations
 
+import hashlib
+import os
 import pathlib
 import struct
 import sys
+import tempfile
 
 
 def find_upd_info_section(data: bytes | bytearray) -> tuple[int, int]:
@@ -87,13 +90,58 @@ def embed_upd_info(appimage_path: pathlib.Path, update_info: str) -> None:
         raise RuntimeError(f"Verification failed: expected {update_info!r}, got {actual!r}")
 
 
+def ensure_zsync_sha1(appimage_path: pathlib.Path, zsync_path: pathlib.Path) -> bool:
+    """Ensures a .zsync header contains a legacy SHA-1 line for AppImageUpdate/zsync2 compatibility.
+
+    Homebrew's zsync 0.8.0 emits `File-Hash: SHA-256:...` instead of `SHA-1:`. Inserting `SHA-1:`
+    keeps the binary checksum section byte-for-byte intact while preserving compatibility with
+    older zsync 0.6.x parsers. Returns True if the file was modified, False if SHA-1 was already present.
+    """
+    raw = zsync_path.read_bytes()
+    sep = b"\n\n"
+    idx = raw.find(sep)
+    if idx < 0:
+        raise ValueError(f"Invalid .zsync file (missing header separator): {zsync_path}")
+    header = raw[:idx].decode("utf-8", errors="strict")
+    body = raw[idx:]
+    if any(line.lower().startswith("sha-1:") for line in header.splitlines()):
+        return False
+
+    digest = hashlib.sha1()
+    with appimage_path.open("rb") as f:
+        while True:
+            chunk = f.read(65536)
+            if not chunk:
+                break
+            digest.update(chunk)
+    sha1_hex = digest.hexdigest().lower()
+
+    updated_header = f"{header}\nSHA-1: {sha1_hex}"
+    fd, tmp_name = tempfile.mkstemp(prefix=".zsync-", dir=str(zsync_path.parent))
+    os.close(fd)
+    tmp_path = pathlib.Path(tmp_name)
+    try:
+        tmp_path.write_bytes(updated_header.encode("utf-8") + body)
+        os.replace(tmp_path, zsync_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return True
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[1] == "--read":
         print(read_upd_info(pathlib.Path(argv[2])))
         return 0
+    if len(argv) == 4 and argv[1] == "--ensure-zsync-sha1":
+        modified = ensure_zsync_sha1(pathlib.Path(argv[2]), pathlib.Path(argv[3]))
+        state = "added SHA-1 header" if modified else "SHA-1 header already present"
+        print(f"Verified {argv[3]} ({state})")
+        return 0
     if len(argv) != 3:
         print(f"Usage: {argv[0]} <appimage_path> <update_info_string>", file=sys.stderr)
         print(f"       {argv[0]} --read <appimage_path>", file=sys.stderr)
+        print(f"       {argv[0]} --ensure-zsync-sha1 <appimage_path> <zsync_path>", file=sys.stderr)
         return 2
     embed_upd_info(pathlib.Path(argv[1]), argv[2])
     print(f"Embedded .upd_info in {argv[1]}: {argv[2]}")

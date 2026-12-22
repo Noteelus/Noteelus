@@ -14,6 +14,20 @@ import zipfile
 
 FIXED_DATE_TIME = (2020, 1, 1, 0, 0, 0)
 SIGNATURE_EXTS = (".sf", ".dsa", ".rsa", ".ec")
+ALREADY_COMPRESSED_EXTS = (
+    ".apk",
+    ".bin",
+    ".zip",
+    ".jar",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".gif",
+    ".mp4",
+    ".webm",
+    ".woff2",
+)
 FILE_ATTR = 0o644 << 16
 DIR_ATTR = 0o755 << 16
 UNIX_CREATE_SYSTEM = 3
@@ -40,7 +54,8 @@ def normalize_jar(jar_path: pathlib.Path) -> bool:
             with zipfile.ZipFile(tmp_path, "w") as zout:
                 for info in infos:
                     is_dir = info.is_dir()
-                    comp_type = zipfile.ZIP_STORED if is_dir else info.compress_type
+                    already_compressed = info.filename.lower().endswith(ALREADY_COMPRESSED_EXTS)
+                    comp_type = zipfile.ZIP_STORED if (is_dir or already_compressed) else zipfile.ZIP_DEFLATED
                     out_info = zipfile.ZipInfo(filename=info.filename, date_time=FIXED_DATE_TIME)
                     out_info.compress_type = comp_type
                     out_info.extra = b""

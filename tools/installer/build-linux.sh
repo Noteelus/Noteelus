@@ -230,5 +230,6 @@ rm -f "$squashfs"
 update_info="gh-releases-zsync|Noteelus|noteelus.github.io|latest|Noteelus-*-linux-x86_64.AppImage.zsync"
 python3 tools/installer/embed_appimage_update.py "$out" "$update_info"
 "$zsyncmake_bin" -u "$(basename "$out")" -o "${out}.zsync" "$out"
+python3 tools/installer/embed_appimage_update.py --ensure-zsync-sha1 "$out" "${out}.zsync"
 
 ls -lh "$out" "${out}.zsync"

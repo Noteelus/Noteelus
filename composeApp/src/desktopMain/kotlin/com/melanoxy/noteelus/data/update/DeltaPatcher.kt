@@ -36,7 +36,6 @@ internal data class Ntd1Entry(
     val path: String,
     val op: String,
     val oldPath: String? = null,
-    val oldSha256: String? = null,
     val sha256: String? = null,
     val patchEntry: String? = null,
     val dataEntry: String? = null,
@@ -187,47 +186,36 @@ internal fun applyNtd1TreePatch(
                 val destFile = resolveSafeChild(outCanonical, entry.path) ?: return failDir(outRootDir)
                 destFile.parentFile?.mkdirs()
 
-                when (entry.op) {
+                val ok = when (entry.op) {
                     "symlink" -> {
-                        val target = entry.target ?: return failDir(outRootDir)
-                        if (!isSafeSymlinkTarget(outCanonical, destFile, target)) return failDir(outRootDir)
-                        Files.createSymbolicLink(destFile.toPath(), Paths.get(target))
+                        val target = entry.target
+                        target != null && isSafeSymlinkTarget(outCanonical, destFile, target) && runCatching {
+                            Files.createSymbolicLink(destFile.toPath(), Paths.get(target))
+                            true
+                        }.getOrDefault(false)
                     }
-                    "copy" -> {
-                        val expectedSha = entry.sha256?.takeIf { isValidSha256(it) } ?: return failDir(outRootDir)
-                        val srcFile = resolveSafeChild(oldCanonical, entry.path) ?: return failDir(outRootDir)
-                        if (!srcFile.isFile) return failDir(outRootDir)
-                        val copiedSha = copyFileWithSha256(srcFile, destFile) ?: return failDir(outRootDir)
-                        if (!copiedSha.equals(expectedSha, ignoreCase = true)) return failDir(outRootDir)
-                        if (applyPosixPermissions) applyExecutableFlag(destFile, entry.mode)
+                    "copy" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
+                        val srcFile = resolveSafeChild(oldCanonical, entry.path) ?: return@materializeVerifiedFile false
+                        srcFile.isFile && copyFileWithSha256(srcFile, destFile)?.equals(expectedSha, ignoreCase = true) == true
                     }
-                    "patch" -> {
-                        val expectedSha = entry.sha256?.takeIf { isValidSha256(it) } ?: return failDir(outRootDir)
-                        val oldRel = entry.oldPath ?: entry.path
-                        val srcFile = resolveSafeChild(oldCanonical, oldRel) ?: return failDir(outRootDir)
-                        if (!srcFile.isFile) return failDir(outRootDir)
-                        val patchName = entry.patchEntry ?: return failDir(outRootDir)
-                        val zipEntry = zip.getEntry(patchName) ?: return failDir(outRootDir)
-                        val ok = zip.getInputStream(zipEntry).use { raw ->
+                    "patch" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
+                        val srcFile = resolveSafeChild(oldCanonical, entry.oldPath ?: entry.path) ?: return@materializeVerifiedFile false
+                        val zipEntry = entry.patchEntry?.let(zip::getEntry) ?: return@materializeVerifiedFile false
+                        srcFile.isFile && zip.getInputStream(zipEntry).use { raw ->
                             GZIPInputStream(BufferedInputStream(raw, PATCH_BUFFER_SIZE)).use { gz ->
                                 applyNbd1PatchStream(srcFile, gz, destFile, expectedOutputSha256 = expectedSha)
                             }
                         }
-                        if (!ok) return failDir(outRootDir)
-                        if (applyPosixPermissions) applyExecutableFlag(destFile, entry.mode)
                     }
-                    "add" -> {
-                        val expectedSha = entry.sha256?.takeIf { isValidSha256(it) } ?: return failDir(outRootDir)
-                        val dataName = entry.dataEntry ?: return failDir(outRootDir)
-                        val zipEntry = zip.getEntry(dataName) ?: return failDir(outRootDir)
-                        val actualSha = zip.getInputStream(zipEntry).use { input ->
+                    "add" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
+                        val zipEntry = entry.dataEntry?.let(zip::getEntry) ?: return@materializeVerifiedFile false
+                        zip.getInputStream(zipEntry).use { input ->
                             writeStreamWithSha256(input, destFile)
-                        } ?: return failDir(outRootDir)
-                        if (!actualSha.equals(expectedSha, ignoreCase = true)) return failDir(outRootDir)
-                        if (applyPosixPermissions) applyExecutableFlag(destFile, entry.mode)
+                        }?.equals(expectedSha, ignoreCase = true) == true
                     }
-                    else -> return failDir(outRootDir)
+                    else -> false
                 }
+                if (!ok) return failDir(outRootDir)
             }
         }
         true
@@ -252,6 +240,18 @@ private fun isSafeSymlinkTarget(outCanonical: File, linkFile: File, target: Stri
     val linkParent = linkFile.parentFile?.toPath()?.normalize() ?: return false
     val resolvedTarget = linkParent.resolve(target).normalize()
     return resolvedTarget.startsWith(outCanonical.toPath().normalize())
+}
+
+private inline fun materializeVerifiedFile(
+    entry: Ntd1Entry,
+    applyPosixPermissions: Boolean,
+    destFile: File,
+    writeAndVerify: (expectedSha: String) -> Boolean,
+): Boolean {
+    val expectedSha = entry.sha256?.takeIf { isValidSha256(it) } ?: return false
+    if (!writeAndVerify(expectedSha)) return false
+    if (applyPosixPermissions) applyExecutableFlag(destFile, entry.mode)
+    return true
 }
 
 private fun applyExecutableFlag(file: File, mode: Int?) {
