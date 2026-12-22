@@ -127,7 +127,7 @@ fun PhoneInstallDialog(installer: PhoneInstaller, driveConnected: Boolean = fals
                                 .background(Notee.colors.insetBg)
                                 .border(0.5.dp, Notee.colors.border, RoundedCornerShape(CornerShapeInSize))
                         )
-                        Note(stringResource(Res.string.phone_install_preparing))
+                        InstallGuideNote(stringResource(Res.string.phone_install_preparing))
                     }
                     offer is PhoneInstallOffer.Serving && isOpen -> {
                         QrTile(QrCode.encode(offer.url))
@@ -139,7 +139,7 @@ fun PhoneInstallDialog(installer: PhoneInstaller, driveConnected: Boolean = fals
                                 textAlign = TextAlign.Center,
                             )
                         }
-                        Steps(
+                        InstallGuideSteps(
                             listOfNotNull(
                                 stringResource(Res.string.phone_install_step_scan),
                                 stringResource(Res.string.phone_install_step_allow),
@@ -147,14 +147,14 @@ fun PhoneInstallDialog(installer: PhoneInstaller, driveConnected: Boolean = fals
                                 if (driveConnected) stringResource(Res.string.phone_install_step_drive) else null,
                             ),
                         )
-                        Note(stringResource(Res.string.phone_install_same_network))
+                        InstallGuideNote(stringResource(Res.string.phone_install_same_network))
                     }
-                    offer is PhoneInstallOffer.Serving -> Note(stringResource(Res.string.phone_install_expired))
-                    offer is PhoneInstallOffer.NoNetwork -> Note(stringResource(Res.string.phone_install_no_network))
-                    else -> Note(stringResource(Res.string.phone_install_no_apk))
+                    offer is PhoneInstallOffer.Serving -> InstallGuideNote(stringResource(Res.string.phone_install_expired))
+                    offer is PhoneInstallOffer.NoNetwork -> InstallGuideNote(stringResource(Res.string.phone_install_no_network))
+                    else -> InstallGuideNote(stringResource(Res.string.phone_install_no_apk))
                 }
                 HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border, modifier = Modifier.padding(vertical = DefaultPadding))
-                Note(stringResource(Res.string.phone_install_iphone))
+                InstallGuideNote(stringResource(Res.string.phone_install_iphone))
             }
         },
     )
@@ -210,7 +210,7 @@ private fun QrTile(matrix: QrMatrix) {
 }
 
 @Composable
-private fun Steps(steps: List<String>) {
+internal fun InstallGuideSteps(steps: List<String>) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MediumPadding)) {
         steps.forEachIndexed { index, step ->
             Row(verticalAlignment = Alignment.Top) {
@@ -226,7 +226,7 @@ private fun Steps(steps: List<String>) {
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun InstallGuideNote(text: String) {
     Text(
         text = text,
         textAlign = TextAlign.Center,

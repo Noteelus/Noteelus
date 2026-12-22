@@ -164,6 +164,7 @@ import com.melanoxy.noteelus.data.services.DesktopRenderApiMode
 import com.melanoxy.noteelus.data.services.DesktopVsyncMode
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.buildGitHubCrashIssueUrl
 import com.melanoxy.noteelus.data.services.clearCrashLog
 import com.melanoxy.noteelus.data.services.readCrashLog
@@ -203,8 +204,17 @@ import noteelus.composeapp.generated.resources.settings_search_empty
 import noteelus.composeapp.generated.resources.settings_search_placeholder
 import noteelus.composeapp.generated.resources.settings_demo_notes
 import noteelus.composeapp.generated.resources.settings_demo_notes_action
+import noteelus.composeapp.generated.resources.settings_desktop_install
+import noteelus.composeapp.generated.resources.settings_desktop_install_action
+import noteelus.composeapp.generated.resources.settings_desktop_install_detail
 import noteelus.composeapp.generated.resources.settings_phone_install
+import noteelus.composeapp.generated.resources.settings_desktop_install
+import noteelus.composeapp.generated.resources.settings_desktop_install_action
+import noteelus.composeapp.generated.resources.settings_desktop_install_detail
 import noteelus.composeapp.generated.resources.settings_phone_install_action
+import noteelus.composeapp.generated.resources.settings_desktop_install
+import noteelus.composeapp.generated.resources.settings_desktop_install_action
+import noteelus.composeapp.generated.resources.settings_desktop_install_detail
 import noteelus.composeapp.generated.resources.settings_phone_install_detail
 import noteelus.composeapp.generated.resources.settings_demo_notes_detail
 import noteelus.composeapp.generated.resources.web_session_ephemeral_notice
@@ -409,6 +419,8 @@ fun SettingsScreen(
     containerVault: ContainerVault? = currentKoinScope().getOrNull(),
     containerDialogs: ContainerDialogs? = currentKoinScope().getOrNull(),
     phoneInstaller: PhoneInstaller? = currentKoinScope().getOrNull(),
+    noteSharer: NoteSharer? = currentKoinScope().getOrNull(),
+    showDesktopInstall: Boolean = !platformIsDesktop() || platformIsWeb(),
     appUpdater: AppUpdater? = currentKoinScope().getOrNull(),
     crashEventReporter: CrashEventReporter? = currentKoinScope().getOrNull(),
     clipboardController: SecureClipboardController? = currentKoinScope().getOrNull(),
@@ -426,6 +438,7 @@ fun SettingsScreen(
         coroutineScope.launch { userPreferencesRepository.block() }
     }
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
+    var isDesktopGuideOpen by remember { mutableStateOf(false) }
     var isUpdateDialogOpen by remember { mutableStateOf(false) }
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
@@ -536,6 +549,7 @@ fun SettingsScreen(
         showMcpSection = showMcpSection,
         showSemanticSection = showSemanticSection,
         hasPhoneInstaller = phoneInstaller != null && platformIsDesktop(),
+        showDesktopInstall = showDesktopInstall,
         hasAppUpdater = appUpdater != null,
     )
     val searchIndex = remember(catalogEntries) { PrecomputedSettingsIndex(catalogEntries) }
@@ -1569,6 +1583,17 @@ fun SettingsScreen(
                                     )
                                 }
                             },
+                            // Installer sur mon ordinateur: counterpart on mobile (and web) to get the desktop app
+                            if (!showDesktopInstall) null else {
+                                {
+                                    SettingsRow(
+                                        label = stringResource(Res.string.settings_desktop_install),
+                                        description = stringResource(Res.string.settings_desktop_install_detail),
+                                        modifier = Modifier.clickable(role = Role.Button) { isDesktopGuideOpen = true },
+                                        trailing = { SettingsAction(stringResource(Res.string.settings_desktop_install_action)) { isDesktopGuideOpen = true } },
+                                    )
+                                }
+                            },
                         )
                     }
                     }
@@ -1682,6 +1707,13 @@ fun SettingsScreen(
         }
 
         if (isPhoneGuideOpen && phoneInstaller != null) PhoneInstallDialog(phoneInstaller, driveConnected = driveAccount is DriveAccount.SignedIn) { isPhoneGuideOpen = false }
+        if (isDesktopGuideOpen) {
+            DesktopInstallDialog(
+                driveConnected = driveAccount is DriveAccount.SignedIn,
+                noteSharer = noteSharer,
+                noteeManager = noteeManager,
+            ) { isDesktopGuideOpen = false }
+        }
         if (isUpdateDialogOpen && appUpdater != null) AppUpdateDialog(appUpdater) { isUpdateDialogOpen = false }
 
         secondaryToDisconnect?.let { status ->

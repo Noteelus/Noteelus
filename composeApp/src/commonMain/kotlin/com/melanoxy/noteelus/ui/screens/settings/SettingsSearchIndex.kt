@@ -55,6 +55,7 @@ import noteelus.composeapp.generated.resources.settings_graphics_vsync
 import noteelus.composeapp.generated.resources.settings_language
 import noteelus.composeapp.generated.resources.settings_launch_at_startup
 import noteelus.composeapp.generated.resources.settings_line_numbers
+import noteelus.composeapp.generated.resources.settings_desktop_install
 import noteelus.composeapp.generated.resources.settings_phone_install
 import noteelus.composeapp.generated.resources.settings_pretty_font
 import noteelus.composeapp.generated.resources.settings_pretty_line_spacing
@@ -413,6 +414,7 @@ fun rememberSettingsSearchEntries(
     showMcpSection: Boolean,
     showSemanticSection: Boolean,
     hasPhoneInstaller: Boolean,
+    showDesktopInstall: Boolean = !isDesktop,
     hasAppUpdater: Boolean,
 ): List<SettingsSearchEntry> {
     val secGeneral = stringResource(Res.string.settings_section_general)
@@ -505,6 +507,7 @@ fun rememberSettingsSearchEntries(
     val tExportAll = stringResource(Res.string.settings_export_all)
     val tDemoNotes = stringResource(Res.string.settings_demo_notes)
     val tPhoneInstall = stringResource(Res.string.settings_phone_install)
+    val tDesktopInstall = stringResource(Res.string.settings_desktop_install)
 
     val tUpdates = stringResource(Res.string.settings_updates)
     val tUpdatesAuto = stringResource(Res.string.settings_updates_auto_check)
@@ -524,6 +527,7 @@ fun rememberSettingsSearchEntries(
         showMcpSection,
         showSemanticSection,
         hasPhoneInstaller,
+        showDesktopInstall,
         hasAppUpdater,
         secGeneral,
         secGoogle,
@@ -629,6 +633,7 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("data_export", SettingsSection.NOTES_AND_DATA, tExportAll, "", secNotesData, "pdf markdown zip export all notes exporter tout"))
             add(SettingsSearchEntry("data_demo", SettingsSection.NOTES_AND_DATA, tDemoNotes, "", secNotesData, "examples tutorial starter welcome notes démonstration exemples tutoriel"))
             add(SettingsSearchEntry("data_phone", SettingsSection.NOTES_AND_DATA, tPhoneInstall, "", secNotesData, "apk qr code android mobile sideload installer téléphone", isAvailable = hasPhoneInstaller && isDesktop))
+            add(SettingsSearchEntry("data_desktop", SettingsSection.NOTES_AND_DATA, tDesktopInstall, "", secNotesData, "desktop computer pc mac macos windows linux appimage pkg exe download installer ordinateur bureau télécharger", isAvailable = showDesktopInstall))
 
             // SHORTCUTS
             add(SettingsSearchEntry("short_all", SettingsSection.SHORTCUTS, secShortcuts, "", secShortcuts, "hotkeys keybindings cmd ctrl shift bold italic underline undo redo find replace back forward agenda files notes map raccourcis clavier", isAvailable = isDesktop))
