@@ -180,6 +180,8 @@ data class NoteeAttachedFile(
     val sizeBytes: Long? = null,
     // Locally cached poster path (plain video-posters/ or encrypted .poster.jpg) when available
     val posterPath: String? = null,
+    // Owning encrypted container UUID when rendered from an encrypted note (avoids note-switch races)
+    val sealedContainerUuid: String? = null,
 ) {
     // Unique key identifying playback state for both local files (`path`) and online-only streams (`stream:<name>`)
     val playbackKey: String get() = path.ifEmpty { "stream:$name" }

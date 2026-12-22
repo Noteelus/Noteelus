@@ -449,6 +449,10 @@ private class SealedThreadSafeSource(
         }
         return try {
             deferred.await()
+        } catch (e: CancellationException) {
+            throw if (closed) IOException("stream cancelled") else e
+        } catch (e: IllegalStateException) {
+            throw if (closed) IOException("stream closed") else e
         } finally {
             if (isNew) {
                 withContext(NonCancellable) {

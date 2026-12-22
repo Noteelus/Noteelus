@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.ui.screens.composition.FileType
 // plaintext copies into open/
 class SealedNoteFiles(
     private val vault: ContainerVault,
-    private val containerUuid: String,
+    val containerUuid: String,
     private val opensMediaIntoFiles: Boolean,
     private val streamsMedia: Boolean = false,
 ) {

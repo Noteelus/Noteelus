@@ -569,7 +569,7 @@ class CompositionViewModel(
     private var pendingTempOpenName: String? = null
 
     private suspend fun onlinePosterPath(file: NoteeAttachedFile): String? {
-        val sealedContainerUuid = noteEditorSession.editorStateFlow.value.noteId?.let { noteId ->
+        val sealedContainerUuid = file.sealedContainerUuid ?: noteEditorSession.editorStateFlow.value.noteId?.let { noteId ->
             vault?.containerOfNote(noteId)?.uuid
         }
         if (sealedContainerUuid != null) {
@@ -768,8 +768,9 @@ class CompositionViewModel(
                 onPlayStream = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
                     calls.of1(item.key, "play stream") { file ->
                         viewModelScope.launch {
-                            val noteId = noteEditorSession.editorStateFlow.value.noteId
-                            val containerUuid = noteId?.let { vault?.containerOfNote(it)?.uuid }
+                            val containerUuid = file.sealedContainerUuid ?: noteEditorSession.editorStateFlow.value.noteId?.let {
+                                vault?.containerOfNote(it)?.uuid
+                            }
                             attachments.playOrPauseStream(file, containerUuid)
                         }
                     }

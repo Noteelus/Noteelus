@@ -92,7 +92,18 @@ internal class LocalVideoStreamServer(
             }
         } catch (_: IOException) {
             // Client disconnected or stream was cancelled on close
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            if (!closed.get()) {
+                AppDiagnostics.recordError(
+                    tag = "stream-http",
+                    event = "range_handler_error",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(safeName)} size=${runCatching { source.size }.getOrNull()}",
+                    throwable = e,
+                )
+            }
         } catch (e: Exception) {
+            if (closed.get()) return
             AppDiagnostics.recordError(
                 tag = "stream-http",
                 event = "range_handler_error",

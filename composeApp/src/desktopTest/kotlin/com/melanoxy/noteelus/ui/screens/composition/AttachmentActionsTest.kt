@@ -667,4 +667,58 @@ class AttachmentActionsTest {
             AppDiagnostics.reset()
         }
     }
+
+    @Test
+    fun posterOfUsesAttachedFileSealedContainerUuidWhenCurrentNoteChanged() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val capturedContainerUuid = AtomicReference<String?>("UNSET")
+            val fakePicture = ImageBitmap(4, 4)
+            val actions = AttachmentActions(
+                scope = scope,
+                storage = { storage },
+                opener = { object : FileOpener { override suspend fun open(path: String) {} } },
+                player = { FakeSoundPlayer() },
+                videos = {
+                    object : VideoPlayer {
+                        override fun playsItself(name: String): Boolean = true
+                        override val supportsStreaming: Boolean = true
+                        override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
+                        override suspend fun posterOfStream(
+                            name: String,
+                            source: RandomAccessByteSource,
+                            maxWidth: Int,
+                            atMillis: Long,
+                        ): VideoPoster = VideoPoster(fakePicture, 640, 360, 10_000L)
+                        override suspend fun load(path: String): Video = error("unused")
+                    }
+                },
+                say = {},
+                vault = { null },
+                currentSealedContainerUuid = { null }, // simulates note switch race
+                openStream = { _, containerUuid ->
+                    capturedContainerUuid.set(containerUuid)
+                    object : RandomAccessByteSource {
+                        override val size: Long = 1024L
+                        override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int = -1
+                        override fun close() = Unit
+                    }
+                },
+            )
+
+            val file = NoteeAttachedFile(
+                alt = "clip",
+                name = "a7e29a01-9c12-432b-b4f2-9234567890ab.mp4",
+                path = "",
+                hasIgnoredAttributes = false,
+                sealedContainerUuid = "container-uuid-123",
+            )
+            val poster = actions.posterOf(file, 640)
+            assertEquals(640 to 360, poster?.width to poster?.height)
+            assertEquals("container-uuid-123", capturedContainerUuid.get())
+        } finally {
+            scope.cancel()
+        }
+    }
 }

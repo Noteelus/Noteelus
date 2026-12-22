@@ -903,4 +903,144 @@ class DriveVideoStreamingTest {
             a.close()
         }
     }
+
+    @Test
+    fun localVideoStreamServerCloseInterruptsBlockedRunBlockingWithoutLoggingRangeError() {
+        val storage = com.melanoxy.noteelus.data.services.InMemoryFileStorageManager()
+        com.melanoxy.noteelus.data.services.AppDiagnostics.install(storage) { false }
+        try {
+            val readEntered = java.util.concurrent.CountDownLatch(1)
+            val handlerDone = java.util.concurrent.CountDownLatch(1)
+            val blockingSource = object : RandomAccessByteSource {
+                override val size: Long = 4096L
+                override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                    readEntered.countDown()
+                    return try {
+                        runBlocking {
+                            kotlinx.coroutines.CompletableDeferred<Int>().await()
+                        }
+                    } finally {
+                        handlerDone.countDown()
+                    }
+                }
+                override fun close() = Unit // mimic NonClosingByteSource during poster scrubbing
+            }
+
+            val server = LocalVideoStreamServer("sample.mp4", blockingSource)
+            val clientThread = Thread {
+                runCatching {
+                    val conn = (URI(server.url).toURL().openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("Range", "bytes=0-1023")
+                        connectTimeout = 2_000
+                        readTimeout = 2_000
+                    }
+                    try {
+                        conn.inputStream.readAllBytes()
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+
+            assertTrue(readEntered.await(2, java.util.concurrent.TimeUnit.SECONDS), "handler must enter readAt")
+            server.close()
+            assertTrue(handlerDone.await(2, java.util.concurrent.TimeUnit.SECONDS), "handler must unwind after server.close()")
+            clientThread.join(1_000L)
+            Thread.sleep(50L)
+            assertTrue(
+                storage.crashLog.none { "range_handler_error" in it },
+                "Interrupted handler on server close must not record range_handler_error: ${storage.crashLog}",
+            )
+        } finally {
+            com.melanoxy.noteelus.data.services.AppDiagnostics.reset()
+        }
+    }
+
+    @Test
+    fun sealedThreadSafeSourceCloseThrowsIoExceptionInsteadOfCancellationException() {
+        val key = containerKey()
+        val plaintext = ByteArray(100_000) { i -> ((i * 23 + 7) and 0xFF).toByte() }
+        val sealedOut = ByteArrayOutputStream()
+        cipher.sealFile(key, NOTE, ByteArrayInputStream(plaintext)::read, sealedOut::write)
+        val sealedBytes = sealedOut.toByteArray()
+
+        val readEntered = java.util.concurrent.CountDownLatch(1)
+        val unblockSource = java.util.concurrent.CountDownLatch(1)
+        val stalledSource = object : RandomAccessByteSource {
+            override val size: Long = sealedBytes.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                if (position >= FILE_HEADER_BYTES && position < FILE_HEADER_BYTES + SEALED_CHUNK_BYTES) {
+                    readEntered.countDown()
+                    unblockSource.await()
+                }
+                val count = minOf(length, sealedBytes.size - position.toInt())
+                sealedBytes.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+                return count
+            }
+            override fun close() {
+                unblockSource.countDown()
+            }
+        }
+
+        val reader = assertIs<FileReaderOpening.Opened>(cipher.openFileReader(key, NOTE, stalledSource)).reader
+        val safeSource = reader.asThreadSafeSource(prefetchChunks = 0)
+        val failureRef = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val readerDone = java.util.concurrent.CountDownLatch(1)
+        val readerThread = Thread {
+            try {
+                safeSource.readAt(0L, ByteArray(1024), 0, 1024)
+            } catch (t: Throwable) {
+                failureRef.set(t)
+            } finally {
+                readerDone.countDown()
+            }
+        }.apply { isDaemon = true; start() }
+
+        assertTrue(readEntered.await(2, java.util.concurrent.TimeUnit.SECONDS), "reader thread must enter stalled read")
+        safeSource.close()
+        assertTrue(readerDone.await(2, java.util.concurrent.TimeUnit.SECONDS), "stalled readAt must exit promptly on close")
+        readerThread.join(1_000L)
+        val thrown = assertNotNull(failureRef.get(), "readAt must throw when closed mid-read")
+        assertTrue(thrown is kotlinx.io.IOException, "Expected IOException on close, got ${thrown::class.qualifiedName}: $thrown")
+    }
+
+    @Test
+    fun openVideoStreamWithNullContainerFallsBackToOpenEncryptedContainerWithoutUnavailableLog() = runBlocking<Unit> {
+        val storage = com.melanoxy.noteelus.data.services.InMemoryFileStorageManager()
+        com.melanoxy.noteelus.data.services.AppDiagnostics.install(storage) { false }
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val box = a.container("CoffreFallback")
+            val noteId = a.noteIn(box, "VideoNote", "Base")
+            a.encrypt(box)
+            val videoBytes = ByteArray(96_000) { i -> ((i * 41 + 3) and 0xFF).toByte() }
+            val sealedVideo = checkNotNull(a.vaultHere().sealNewFile(noteId, "clip.mp4", videoBytes))
+            a.type(noteId, "![Clip]($sealedVideo)\n")
+            a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+            a.syncedWithFiles()
+
+            val stream = assertNotNull(a.sync.openVideoStream(sealedVideo, sealedContainerUuid = null))
+            try {
+                assertEquals(videoBytes.size.toLong(), stream.size)
+                val readBack = ByteArray(videoBytes.size)
+                var offset = 0
+                while (offset < readBack.size) {
+                    val n = stream.readAt(offset.toLong(), readBack, offset, readBack.size - offset)
+                    assertTrue(n > 0)
+                    offset += n
+                }
+                assertContentEquals(videoBytes, readBack)
+            } finally {
+                stream.close()
+            }
+            assertTrue(
+                storage.crashLog.none { "open_video_stream_unavailable" in it },
+                "Expected no open_video_stream_unavailable when open encrypted container has the video: ${storage.crashLog}",
+            )
+        } finally {
+            a.close()
+            com.melanoxy.noteelus.data.services.AppDiagnostics.reset()
+        }
+    }
 }

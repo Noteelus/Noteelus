@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPA
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.forgetFilesGone
@@ -665,8 +666,16 @@ class MultiAccountDriveSync(
         }
         targetService?.openVideoStream(storedName, sealedContainerUuid)?.let { return it }
         if (sealedContainerUuid == null && targetService == null) {
-            for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-                other.openVideoStream(storedName, null)?.let { return it }
+            val candidates = listOf(primary) + workersFlow.value.map { it.service }
+            for (other in candidates) {
+                other.openVideoStream(storedName, null, logUnavailable = false)?.let { return it }
+            }
+            if (candidates.any { it.isSignedIn }) {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "open_video_stream_unavailable",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(storedName)} sealed=false reason=not_on_drive",
+                )
             }
         }
         return null

@@ -65,7 +65,7 @@ internal suspend fun attachmentItemsOf(
                 val place = NoteeEmbedPlace(start, end, index)
                 if (isPendingImportDest(embed.dest)) {
                     endGallery()
-                    val pendingFile = attachedFile(embed = embed, path = "").copy(place = place)
+                    val pendingFile = attachedFile(embed = embed, path = "", sealedContainerUuid = sealedIn?.containerUuid).copy(place = place)
                     items += CompositionItem.Attachment(
                         nextKey(), NoteeAttachmentUiState(NoteeAttachmentKind.Importing, listOf(pendingFile)))
                 } else if (isWebAddress(embed.dest)) {
@@ -106,6 +106,7 @@ internal suspend fun attachmentItemsOf(
                             isTempFetch = isOnlineOnlyMissing && kind == NoteeAttachmentKind.Missing,
                             sizeBytes = sizeBytes,
                             posterPath = localPosterPath,
+                            sealedContainerUuid = sealedIn?.containerUuid,
                         ).copy(place = place)
                         items += CompositionItem.Attachment(
                             nextKey(), NoteeAttachmentUiState(kind, listOf(resolvedFile)))
@@ -126,7 +127,7 @@ private suspend fun attachedFile(embed: NoteeEmbed, storage: FileStorageManager,
     // A storage name is a plain file name: anything that could lead out of the folder is not looked up
     if ('/' in embed.dest || '\\' in embed.dest || embed.dest == "." || embed.dest == "..") return null
     when (val sealed = sealedIn?.fileOf(embed.dest)) {
-        is PaneFile.At -> return attachedFile(embed, sealed.path)
+        is PaneFile.At -> return attachedFile(embed, sealed.path, sealedContainerUuid = sealedIn.containerUuid)
         PaneFile.Missing -> return null
         PaneFile.NotSealedYet, null -> Unit
     }
@@ -138,7 +139,7 @@ private suspend fun attachedFile(embed: NoteeEmbed, storage: FileStorageManager,
     } catch (e: Exception) {
         false
     }
-    if (exists) return attachedFile(embed, path)
+    if (exists) return attachedFile(embed, path, sealedContainerUuid = sealedIn?.containerUuid)
     val tempExists = try {
         storage.tempFileExists(embed.dest)
     } catch (e: CancellationException) {
@@ -146,7 +147,9 @@ private suspend fun attachedFile(embed: NoteeEmbed, storage: FileStorageManager,
     } catch (_: Exception) {
         false
     }
-    return if (tempExists) attachedFile(embed, "${storage.getTempStoragePath()}/${embed.dest}", isTemporary = true) else null
+    return if (tempExists) {
+        attachedFile(embed, "${storage.getTempStoragePath()}/${embed.dest}", isTemporary = true, sealedContainerUuid = sealedIn?.containerUuid)
+    } else null
 }
 
 // A picture reads its {…} and ignores only what does not read in it, a video reads its width and
@@ -158,6 +161,7 @@ private fun attachedFile(
     isTempFetch: Boolean = false,
     sizeBytes: Long? = null,
     posterPath: String? = null,
+    sealedContainerUuid: String? = null,
 ): NoteeAttachedFile {
     val type = FileType.fromExtension(embed.dest.substringAfterLast('.', ""))
     val look = when (type) {
@@ -173,6 +177,7 @@ private fun attachedFile(
         isTempFetch = isTempFetch,
         sizeBytes = sizeBytes,
         posterPath = posterPath,
+        sealedContainerUuid = sealedContainerUuid,
     )
 }
 

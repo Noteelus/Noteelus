@@ -2442,23 +2442,28 @@ internal class DriveAttachments(
     suspend fun openVideoStream(
         storedName: String,
         sealedContainerUuid: String? = null,
+        logUnavailable: Boolean = true,
     ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
         val ext = AppDiagnostics.safeExtensionOf(storedName)
         if (sealedContainerUuid != null) {
             val vault = vault ?: run {
-                AppDiagnostics.recordError(
-                    tag = "drive",
-                    event = "open_video_stream_unavailable",
-                    details = "ext=$ext sealed=true reason=no_vault",
-                )
+                if (logUnavailable) {
+                    AppDiagnostics.recordError(
+                        tag = "drive",
+                        event = "open_video_stream_unavailable",
+                        details = "ext=$ext sealed=true reason=no_vault",
+                    )
+                }
                 return null
             }
             val fileUuid = uuidPartOf(storedName) ?: run {
-                AppDiagnostics.recordError(
-                    tag = "drive",
-                    event = "open_video_stream_unavailable",
-                    details = "ext=$ext sealed=true reason=bad_uuid",
-                )
+                if (logUnavailable) {
+                    AppDiagnostics.recordError(
+                        tag = "drive",
+                        event = "open_video_stream_unavailable",
+                        details = "ext=$ext sealed=true reason=bad_uuid",
+                    )
+                }
                 return null
             }
             val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid, accountKey)?.fileId
@@ -2585,7 +2590,13 @@ internal class DriveAttachments(
             if (!sawSizedCopy) {
                 var plainRemote = findPlainAttachmentCachedOrTargeted(storedName)
                 if (plainRemote != null && plainRemote.size == null) {
-                    val refreshed = runCatching { drive.findAttachment(storedName) }.getOrNull()
+                    val refreshed = try {
+                        drive.findAttachment(storedName)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
                     if (refreshed != null) {
                         upsertRemoteCached(refreshed)
                         plainRemote = refreshed
@@ -2614,29 +2625,101 @@ internal class DriveAttachments(
                 folderId == null -> "no_folder"
                 else -> "not_on_drive"
             }
-            AppDiagnostics.recordError(
-                tag = "drive",
-                event = "open_video_stream_unavailable",
-                details = "ext=$ext sealed=true reason=$reason",
-            )
+            if (logUnavailable) {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "open_video_stream_unavailable",
+                    details = "ext=$ext sealed=true reason=$reason",
+                )
+            }
             return null
         }
-        var remote = findPlainAttachmentCachedOrTargeted(storedName)
-        if (remote != null && remote.size == null) {
-            val refreshed = runCatching { drive.findAttachment(storedName) }.getOrNull()
+        var remote = oldestCopies(
+            dao.remoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENT))
+                .filter { !it.trashed }
+                .map { it.toDriveFile() }
+        )[storedName]
+        var listFailed = false
+        if (remote == null || remote.size == null) {
+            val refreshed = try {
+                drive.findAttachment(storedName)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                listFailed = true
+                if (logUnavailable) {
+                    AppDiagnostics.recordError(
+                        tag = "drive",
+                        event = "open_video_stream_list_failed",
+                        details = "ext=$ext sealed=false",
+                        throwable = t,
+                    )
+                }
+                null
+            }
             if (refreshed != null) {
                 upsertRemoteCached(refreshed)
                 remote = refreshed
             }
         }
         val size = remote?.size
+        if (remote == null) {
+            val currentVault = vault
+            if (currentVault != null && currentVault.state.value.open.isNotEmpty()) {
+                val sealedMatch = findCachedOrTargetedSealedOnDrive(storedName)
+                val sealedSize = sealedMatch?.second?.size
+                if (sealedMatch != null && sealedSize != null) {
+                    val (ownerContainerUuid, sealedRemote) = sealedMatch
+                    val fileUuid = uuidPartOf(storedName)
+                    if (fileUuid != null) {
+                        updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
+                        if (platformIsWeb()) {
+                            val webStream = openWebSealedDriveStream(
+                                fileId = sealedRemote.id,
+                                storedName = storedName,
+                                sealedSize = sealedSize,
+                                containerUuid = ownerContainerUuid,
+                                fileUuid = fileUuid,
+                                keyBytesProvider = { currentVault.copyContainerKeyBytes(ownerContainerUuid) },
+                                tokenProvider = { forceRefresh -> drive.accessToken(forceRefresh) },
+                            )
+                            if (webStream != null) {
+                                currentVault.clearDamagedFile(ownerContainerUuid, storedName)
+                                return webStream
+                            }
+                        } else {
+                            val raw = openDriveRangeSource(drive, sealedRemote.id, sealedSize)
+                            if (raw != null) {
+                                val reader = currentVault.openSealedFileReader(ownerContainerUuid, storedName, raw)
+                                if (reader != null) {
+                                    currentVault.clearDamagedFile(ownerContainerUuid, storedName)
+                                    return reader.asThreadSafeSource()
+                                }
+                                AppDiagnostics.recordError(
+                                    tag = "drive",
+                                    event = "open_video_stream_reader_null",
+                                    details = "ext=$ext sealedSize=$sealedSize",
+                                )
+                                runCatching { raw.close() }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (remote == null || size == null) {
-            val reason = if (remote == null) "not_on_drive" else "no_size"
-            AppDiagnostics.recordError(
-                tag = "drive",
-                event = "open_video_stream_unavailable",
-                details = "ext=$ext sealed=false reason=$reason",
-            )
+            if (logUnavailable) {
+                val reason = when {
+                    listFailed -> "list_failed"
+                    remote != null -> "no_size"
+                    else -> "not_on_drive"
+                }
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "open_video_stream_unavailable",
+                    details = "ext=$ext sealed=false reason=$reason",
+                )
+            }
             return null
         }
         updatePlainRemoteAttachments {
@@ -2697,7 +2780,13 @@ internal class DriveAttachments(
                 .map { it.toDriveFile() }
         )[name]
         if (cached != null) return cached
-        return runCatching { drive.findAttachment(name) }.getOrNull()?.also { found ->
+        return try {
+            drive.findAttachment(name)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }?.also { found ->
             upsertRemoteCached(found)
         }
     }
@@ -2762,7 +2851,13 @@ internal class DriveAttachments(
         for ((fileUuid, name) in byUuid) {
             for (row in rows) {
                 val folderId = row.fileId ?: continue
-                val found = runCatching { drive.findSealedFile(folderId, fileUuid) }.getOrNull()
+                val found = try {
+                    drive.findSealedFile(folderId, fileUuid)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
                 if (found != null) {
                     upsertRemoteCached(found)
                     if (name !in result) result[name] = row.uuid to found

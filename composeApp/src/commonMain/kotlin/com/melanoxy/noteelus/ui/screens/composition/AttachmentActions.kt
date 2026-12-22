@@ -318,9 +318,15 @@ internal class AttachmentActions(
                 // in the same note never close each other's stream mid-decode (reserving
                 // activePosterStream for interactive scrubbing in the preview frame picker).
                 cardPosterStreamPermits.withPermit {
-                    val sealedUuid = currentSealedContainerUuid()
+                    val sealedUuid = sealedContainerUuidOf(file)
                     val oneShot = withContext(IoDispatcher) {
-                        runCatching { openStream?.invoke(file.name, sealedUuid) }.getOrNull()
+                        try {
+                            openStream?.invoke(file.name, sealedUuid)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            null
+                        }
                     } ?: return@withPermit null
                     videos().posterOfStream(file.name, oneShot, width, atMillis)
                 }
@@ -504,6 +510,7 @@ internal class AttachmentActions(
     }
 
     private suspend fun sealedContainerUuidOf(file: NoteeAttachedFile): String? {
+        file.sealedContainerUuid?.let { return it }
         val currentVault = vault() ?: return null
         return if (file.path.isNotEmpty() && currentVault.isSealedPath(file.path)) {
             currentVault.containerUuidOfShownPath(file.path)
