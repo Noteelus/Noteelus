@@ -73,6 +73,7 @@ if [ ! -d "$linux_jdk/jmods" ]; then
     rm -rf "$linux_jdk"
     mkdir -p "$linux_jdk"
     tar -xzf "$linux_jdk_tar" -C "$linux_jdk" --strip-components=1
+    rm -f "$linux_jdk_tar"
 fi
 
 if [ ! -f "$runtime_bin" ]; then

@@ -33,6 +33,7 @@ def _load_module(name: str, path: pathlib.Path):
 normalize_jars = _load_module("normalize_jars", INSTALLER_DIR / "normalize_jars.py")
 embed_appimage = _load_module("embed_appimage_update", INSTALLER_DIR / "embed_appimage_update.py")
 build_deltas = _load_module("build_deltas", INSTALLER_DIR / "build_deltas.py")
+prune_dist_mod = _load_module("prune_dist", INSTALLER_DIR / "prune_dist.py")
 build_manifest_mod = _load_module("build_update_manifest", MANIFEST_SCRIPT)
 sync_stats_mod = _load_module("sync_stats", SYNC_STATS_SCRIPT)
 
@@ -371,6 +372,49 @@ class InstallerDeltaAndAppImageTest(unittest.TestCase):
         self.assertEqual(12, split["delta7d"])
         self.assertEqual(10, split["fullUpd7d"])
         self.assertEqual(22, split["upd7d"])
+
+    def test_prune_dist_keeps_recent_releases_and_cleans_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = pathlib.Path(tmp_str)
+            dist = tmp / "dist"
+            cache = tmp / "prev-releases"
+            social = dist / "social"
+            social.mkdir(parents=True)
+            cache.mkdir(parents=True)
+            (social / "keep.png").write_bytes(b"img")
+
+            for ver in ("1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15"):
+                (dist / f"Noteelus-{ver}-android.apk").write_bytes(b"a" * 100)
+                (dist / f"Noteelus-{ver}-linux-x86_64.AppImage.zsync").write_bytes(b"z" * 10)
+            # Deltas: 1.0.15 references baselines 1.0.14, 1.0.12, and 1.0.11 -> keep those 3 + 1.0.15 (prune orphan 1.0.13 & older 1.0.10)
+            (dist / "Noteelus-delta-1.0.11-to-1.0.15-android.ndelta").write_bytes(b"d")
+            (dist / "Noteelus-delta-1.0.12-to-1.0.15-android.ndelta").write_bytes(b"d")
+            (dist / "Noteelus-delta-1.0.14-to-1.0.15-android.ndelta").write_bytes(b"d")
+            (dist / "Noteelus-delta-1.0.13-to-1.0.14-android.ndelta").write_bytes(b"d")
+
+            # Cache: old version and duplicate of kept dist file should be removed; unique kept baseline stays
+            (cache / "Noteelus-1.0.10-android.apk").write_bytes(b"c")
+            (cache / "Noteelus-1.0.14-android.apk").write_bytes(b"c")
+            (cache / "Noteelus-1.0.14-windows.exe").write_bytes(b"c")
+
+            prune_dist_mod.prune_dist(dist_dir=dist, cache_dir=cache, keep_releases=4)
+
+            remaining_dist = sorted(p.name for p in dist.iterdir() if p.is_file())
+            self.assertEqual(
+                [
+                    "Noteelus-1.0.11-android.apk",
+                    "Noteelus-1.0.12-android.apk",
+                    "Noteelus-1.0.14-android.apk",
+                    "Noteelus-1.0.15-android.apk",
+                    "Noteelus-1.0.15-linux-x86_64.AppImage.zsync",
+                    "Noteelus-delta-1.0.11-to-1.0.15-android.ndelta",
+                    "Noteelus-delta-1.0.12-to-1.0.15-android.ndelta",
+                    "Noteelus-delta-1.0.14-to-1.0.15-android.ndelta",
+                ],
+                remaining_dist,
+            )
+            self.assertTrue((social / "keep.png").is_file())
+            self.assertEqual(["Noteelus-1.0.14-windows.exe"], sorted(p.name for p in cache.iterdir()))
 
 
 if __name__ == "__main__":

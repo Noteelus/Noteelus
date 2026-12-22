@@ -299,4 +299,6 @@ esac
 python3 tools/installer/build_deltas.py --version "$version" --depth 3 --dist dist --platforms "$delta_platforms" \
     || echo "Warning: delta generation skipped/incomplete"
 
+python3 tools/installer/prune_dist.py --keep-releases 4 || true
+
 ls -lh dist

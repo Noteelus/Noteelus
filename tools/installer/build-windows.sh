@@ -36,6 +36,7 @@ if [ ! -d "$win_jdk/jmods" ]; then
         "https://corretto.aws/downloads/resources/$jdk_release/amazon-corretto-$jdk_release-windows-x64-jdk.zip"
     echo "$jdk_sha256  $jdk_zip" | shasum -a 256 -c - || { echo "The Windows JDK is not the expected file"; exit 1; }
     unzip -q -o "$jdk_zip" -d "$cache"
+    rm -f "$jdk_zip"
 fi
 
 JAVA_HOME="$mac_jdk" ./gradlew :composeApp:windowsAppJars :composeApp:windowsSkikoNatives
