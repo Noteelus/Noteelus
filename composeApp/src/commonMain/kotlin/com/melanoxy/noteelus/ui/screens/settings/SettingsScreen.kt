@@ -151,6 +151,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
@@ -175,8 +176,10 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
+import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
@@ -255,8 +258,14 @@ import noteelus.composeapp.generated.resources.settings_dark_graphite
 import noteelus.composeapp.generated.resources.settings_dark_ink
 import noteelus.composeapp.generated.resources.settings_dark_moka
 import noteelus.composeapp.generated.resources.settings_editor_font
+import noteelus.composeapp.generated.resources.settings_editor_group_editor
+import noteelus.composeapp.generated.resources.settings_editor_group_rendered
+import noteelus.composeapp.generated.resources.settings_editor_group_shared
 import noteelus.composeapp.generated.resources.settings_editor_line_spacing
 import noteelus.composeapp.generated.resources.settings_editor_sample
+import noteelus.composeapp.generated.resources.settings_font
+import noteelus.composeapp.generated.resources.settings_line_spacing
+import noteelus.composeapp.generated.resources.settings_pretty_font
 import noteelus.composeapp.generated.resources.settings_pretty_line_spacing
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_language
@@ -422,6 +431,7 @@ fun SettingsScreen(
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
     val paneLineSpacing by userPreferencesRepository.paneLineSpacingFlow.collectAsState()
+    val paneFont by userPreferencesRepository.paneFontFlow.collectAsState()
     val defaultNoteMediaStorage by userPreferencesRepository.defaultNoteMediaStorageFlow.collectAsState()
     val askExternalImportDestination by userPreferencesRepository.askExternalImportDestinationFlow.collectAsState()
     val lanReceiveAskConfirmation by userPreferencesRepository.lanReceiveAskConfirmationFlow.collectAsState()
@@ -1170,11 +1180,7 @@ fun SettingsScreen(
                 )
                 val themeSubtitlePart = themeOptions[ThemeMode.entries.indexOf(preferences.themeMode)]
                 val accentSubtitlePart = accentSwatches[AccentColor.entries.indexOf(preferences.accentColor)].second
-                val editorFontLabel = when (preferences.editorFont) {
-                    EditorFont.Mono -> "JetBrains Mono"
-                    EditorFont.Inter -> "Inter"
-                }
-                val editorSubtitle = "$editorFontLabel · ${(preferences.textScale * 100f).roundToInt()} %"
+                val editorSubtitle = "${preferences.editorFont.displayName} · ${paneFont.displayName} · ${(preferences.textScale * 100f).roundToInt()} %"
 
                 if (hasLaterVisibleSection(
                         SettingsSection.APPEARANCE to true,
@@ -1245,7 +1251,7 @@ fun SettingsScreen(
                     }
                     }
 
-                    // ÉDITEUR
+                    // ÉDITEUR ET RENDU
                     if (isSectionVisible(SettingsSection.EDITOR)) {
                     SectionBlock(
                         section = SettingsSection.EDITOR,
@@ -1254,7 +1260,74 @@ fun SettingsScreen(
                         icon = SettingsSectionIcons.Editor,
                         showDivider = isSectionVisible(SettingsSection.WINDOW, platformIsDesktop()),
                     ) {
+                        SettingsSubGroupHeader(stringResource(Res.string.settings_editor_group_shared), first = true)
                         SettingsCard(
+                            {
+                                SettingsRow(
+                                    label = stringResource(Res.string.settings_text_size),
+                                    trailing = { PercentText(preferences.textScale) },
+                                    below = {
+                                        SettingsSlider(preferences.textScale, TEXT_SCALE_RANGE) { scale ->
+                                            launchPref { setTextScale(scale) }
+                                        }
+                                    },
+                                )
+                            },
+                            // A phone shows one pane at a time: nothing to scroll together
+                            if (!platformIsDesktop()) null else {
+                                {
+                                    SettingsSwitchRow(
+                                        label = stringResource(Res.string.settings_scroll_sync),
+                                        description = stringResource(Res.string.settings_scroll_sync_detail),
+                                        checked = preferences.scrollSync,
+                                        onCheckedChange = { checked -> launchPref { setScrollSync(checked) } },
+                                    )
+                                }
+                            },
+                        )
+
+                        SettingsSubGroupHeader(stringResource(Res.string.settings_editor_group_editor))
+                        SettingsCard(
+                            {
+                                val editorFontOptions = EditorFont.entries.map { font ->
+                                    FontChoiceOption(
+                                        shortLabel = font.shortLabel,
+                                        fullName = font.displayName,
+                                        fontFamily = EditorFontFamily(font),
+                                        sampleWeight = FontWeight.Normal,
+                                    )
+                                }
+                                SettingsRow(
+                                    label = stringResource(Res.string.settings_font),
+                                    trailing = { ValueLabel(preferences.editorFont.displayName) },
+                                    below = {
+                                        SettingsFontPicker(
+                                            options = editorFontOptions,
+                                            selectedIndex = EditorFont.entries.indexOf(preferences.editorFont),
+                                            onSelect = { index -> launchPref { setEditorFont(EditorFont.entries[index]) } },
+                                        )
+                                    },
+                                )
+                            },
+                            {
+                                SettingsRow(
+                                    label = stringResource(Res.string.settings_line_spacing),
+                                    trailing = { PercentText(preferences.editorLineSpacing) },
+                                    below = {
+                                        SettingsSlider(preferences.editorLineSpacing, EDITOR_LINE_SPACING_RANGE) { spacing ->
+                                            launchPref { setEditorLineSpacing(spacing) }
+                                        }
+                                    },
+                                )
+                            },
+                            {
+                                // The size, the font and the spacing together, as the editor will show them
+                                EditorSamplePreview(
+                                    textScale = preferences.textScale,
+                                    style = EditorStyle(font = preferences.editorFont, lineSpacing = preferences.editorLineSpacing)
+                                        .copy(color = Notee.colors.text),
+                                )
+                            },
                             {
                                 SettingsSwitchRow(
                                     label = stringResource(Res.string.settings_line_numbers),
@@ -1278,59 +1351,34 @@ fun SettingsScreen(
                                     onCheckedChange = { checked -> launchPref { setShowIdentifiers(checked) } },
                                 )
                             },
-                            // A phone shows one pane at a time: nothing to scroll together
-                            if (!platformIsDesktop()) null else {
-                                {
-                                    SettingsSwitchRow(
-                                        label = stringResource(Res.string.settings_scroll_sync),
-                                        description = stringResource(Res.string.settings_scroll_sync_detail),
-                                        checked = preferences.scrollSync,
-                                        onCheckedChange = { checked -> launchPref { setScrollSync(checked) } },
+                        )
+
+                        SettingsSubGroupHeader(stringResource(Res.string.settings_editor_group_rendered))
+                        SettingsCard(
+                            {
+                                val paneFontOptions = PaneFont.entries.map { font ->
+                                    FontChoiceOption(
+                                        shortLabel = font.shortLabel,
+                                        fullName = font.displayName,
+                                        fontFamily = NoteeFontFamily(font),
+                                        sampleWeight = FontWeight.SemiBold,
                                     )
                                 }
-                            },
-                            {
                                 SettingsRow(
-                                    label = stringResource(Res.string.settings_text_size),
-                                    trailing = { PercentText(preferences.textScale) },
+                                    label = stringResource(Res.string.settings_font),
+                                    trailing = { ValueLabel(paneFont.displayName) },
                                     below = {
-                                        SettingsSlider(preferences.textScale, TEXT_SCALE_RANGE) { scale ->
-                                            launchPref { setTextScale(scale) }
-                                        }
+                                        SettingsFontPicker(
+                                            options = paneFontOptions,
+                                            selectedIndex = PaneFont.entries.indexOf(paneFont),
+                                            onSelect = { index -> launchPref { setPaneFont(PaneFont.entries[index]) } },
+                                        )
                                     },
                                 )
                             },
                             {
-                                SettingsRow(label = stringResource(Res.string.settings_editor_font), below = {
-                                    SettingsSegmented(
-                                        options = listOf("JetBrains Mono", "Inter"),
-                                        selectedIndex = EditorFont.entries.indexOf(preferences.editorFont),
-                                        onSelect = { index -> launchPref { setEditorFont(EditorFont.entries[index]) } },
-                                    )
-                                })
-                            },
-                            {
                                 SettingsRow(
-                                    label = stringResource(Res.string.settings_editor_line_spacing),
-                                    trailing = { PercentText(preferences.editorLineSpacing) },
-                                    below = {
-                                        SettingsSlider(preferences.editorLineSpacing, EDITOR_LINE_SPACING_RANGE) { spacing ->
-                                            launchPref { setEditorLineSpacing(spacing) }
-                                        }
-                                    },
-                                )
-                            },
-                            {
-                                // The size, the font and the spacing together, as the editor will show them
-                                EditorSamplePreview(
-                                    textScale = preferences.textScale,
-                                    style = EditorStyle(font = preferences.editorFont, lineSpacing = preferences.editorLineSpacing)
-                                        .copy(color = Notee.colors.text),
-                                )
-                            },
-                            {
-                                SettingsRow(
-                                    label = stringResource(Res.string.settings_pretty_line_spacing),
+                                    label = stringResource(Res.string.settings_line_spacing),
                                     trailing = { PercentText(paneLineSpacing) },
                                     below = {
                                         SettingsSlider(paneLineSpacing, EDITOR_LINE_SPACING_RANGE) { spacing ->
@@ -1340,10 +1388,10 @@ fun SettingsScreen(
                                 )
                             },
                             {
-                                // The size and the spacing together, as the rendered pane will show them
+                                // The size, the font and the spacing together, as the rendered pane will show them
                                 EditorSamplePreview(
                                     textScale = preferences.textScale,
-                                    style = NoteeStyle(lineSpacing = paneLineSpacing)
+                                    style = NoteeStyle(lineSpacing = paneLineSpacing, font = paneFont)
                                         .copy(fontWeight = FontWeight.Normal, color = Notee.colors.text),
                                 )
                             },
@@ -1774,6 +1822,17 @@ private fun rememberSharingSettingsCallbacks(
         onJoinLanRoom = { room, peer ->
             dispatchOrRun(ActionBarAction.JoinLanRoom(room, peer)) { lanSpaceService?.joinLanRoom(room, peer) }
         },
+    )
+}
+
+@Composable
+private fun ValueLabel(text: String) {
+    Text(
+        text = text,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        style = NoteeStyle(font = PaneFont.Inter).copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
     )
 }
 

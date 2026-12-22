@@ -5,6 +5,7 @@ import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import androidx.room3.ColumnTypeConverters
 import com.melanoxy.noteelus.Platform
+import com.melanoxy.noteelus.data.local.database.converters.EditorFontConverter
 import com.melanoxy.noteelus.data.local.database.converters.PlatformConverter
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -25,7 +26,8 @@ val TEXT_SCALE_RANGE = 0.8f..1.6f
 
 @Entity(tableName = USER_PREFERENCES_TABLE_NAME)
 @ColumnTypeConverters(
-    PlatformConverter::class
+    PlatformConverter::class,
+    EditorFontConverter::class,
 )
 data class UserPreferencesEntity (
     @PrimaryKey(autoGenerate = true)

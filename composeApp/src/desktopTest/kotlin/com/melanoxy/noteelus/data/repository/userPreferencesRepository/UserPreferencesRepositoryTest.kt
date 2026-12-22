@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptDesktopLayout
@@ -223,6 +224,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(AppLanguage.System, fresh.language)
         assertEquals(false, fresh.trashAutoEmpty)
         assertEquals(EditorFont.Mono, fresh.editorFont)
+        assertEquals(PaneFont.Inter, repository.paneFontFlow.value)
         assertEquals(1.0f, fresh.editorLineSpacing)
         assertEquals(true, fresh.scrollSync)
         assertEquals(false, fresh.autoBackupEnabled)
@@ -233,7 +235,8 @@ class UserPreferencesRepositoryTest {
         repository.setAccentColor(AccentColor.Violet)
         repository.setLanguage(AppLanguage.English)
         repository.setTrashAutoEmpty(true)
-        repository.setEditorFont(EditorFont.Inter)
+        repository.setEditorFont(EditorFont.IbmPlexMono)
+        repository.setPaneFont(PaneFont.Literata)
         repository.setEditorLineSpacing(1.5f)
         repository.setScrollSync(false)
         repository.setAutoBackup(true, "/Users/me/Backups")
@@ -247,7 +250,8 @@ class UserPreferencesRepositoryTest {
         assertEquals(AccentColor.Violet, written.accentColor)
         assertEquals(AppLanguage.English, written.language)
         assertEquals(true, written.trashAutoEmpty)
-        assertEquals(EditorFont.Inter, written.editorFont)
+        assertEquals(EditorFont.IbmPlexMono, written.editorFont)
+        assertEquals(PaneFont.Literata, repository.paneFontFlow.value)
         assertEquals(1.5f, written.editorLineSpacing)
         assertEquals(false, written.scrollSync)
         assertEquals(true, written.autoBackupEnabled)
@@ -255,6 +259,16 @@ class UserPreferencesRepositoryTest {
         assertEquals(1234L, written.lastAutoBackupMillis)
         assertEquals(true, written.explorerFavouritesOnly)
         assertEquals("2,7", written.explorerOpenFolderIds)
+
+        repository.setEditorFont(EditorFont.PtMono)
+        repository.setPaneFont(PaneFont.Nunito)
+        assertEquals(EditorFont.PtMono, preferences().editorFont)
+        assertEquals(PaneFont.Nunito, repository.paneFontFlow.value)
+        // Legacy "Inter" value stored in Room DB falls back safely to JetBrains Mono
+        assertEquals(EditorFont.Mono, EditorFont.fromWire("Inter"))
+        assertEquals(EditorFont.Mono, EditorFont.fromWire(null))
+        assertEquals(EditorFont.Mono, EditorFont.fromWire("UnknownFont"))
+        assertEquals(PaneFont.Inter, PaneFont.fromWire("UnknownFont"))
     }
 
     @Test

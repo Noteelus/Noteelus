@@ -155,7 +155,7 @@ fun TextFieldWithLineCount(
     showLineNumbers: Boolean = preferences?.isEditorShowLineNumber ?: true,
     editorFont: EditorFont = preferences?.editorFont ?: EditorFont.Mono,
     editorLineSpacing: Float = preferences?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
-    // Réglages: the tables' columns lined up on the screen, with the monospaced font only
+    // Réglages: the tables' columns lined up on the screen (all editor fonts are monospaced)
     alignTables: Boolean = preferences?.alignEditorTables ?: true,
     // Held by the screen, for the pane beside it to scroll with the note
     scrollState: ScrollState = rememberScrollState(),
@@ -275,8 +275,8 @@ fun TextFieldWithLineCount(
         }
     }
     val maxColumns = if (columnWidth > 0f && textWidth > 0) ((textWidth - 1) / columnWidth).toInt() else 0
-    // Lined up with the monospaced font only, and none while the width is not known
-    val columns = if (alignTables && editorFont == EditorFont.Mono) maxColumns else 0
+    // All editor fonts are monospaced; none while the width is not known
+    val columns = if (alignTables) maxColumns else 0
     // The column each table wider than the editor is scrolled to: the note's own
     val tableScrolls = remember(bufferId) { EditorTableScrolls() }
     tableScrolls.version // a table scrolled by a wheel or a finger shows anew

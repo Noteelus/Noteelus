@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
@@ -506,6 +507,7 @@ fun NoteeMainScreen(
     val userPreferences by remember(userPreferencesRepository) {
         userPreferencesRepository.userPreferencesFlow
     }.collectAsState(null)
+    val paneFont by userPreferencesRepository.paneFontFlow.collectAsState()
     val textScale = userPreferences?.textScale ?: 1.0f
 
     // The editor and the pane of the split scroll together, as Réglages say. Full screen shows the pane alone
@@ -1008,6 +1010,8 @@ fun NoteeMainScreen(
             exportItemsOf = compositionViewModel::exportItemsOf,
             darkBackground = userPreferences?.darkBackground ?: DarkBackground.Graphite,
             accent = userPreferences?.accentColor ?: AccentColor.Coral,
+            paneFont = paneFont,
+            editorFont = userPreferences?.editorFont ?: EditorFont.Mono,
         )
 
         exportPreviewState?.let { previewState ->

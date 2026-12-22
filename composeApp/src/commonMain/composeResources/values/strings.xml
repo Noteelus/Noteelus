@@ -714,7 +714,7 @@
     <string name="settings_reopen_last_note">Reopen the last note at launch</string>
     <string name="settings_launch_at_startup">Launch at startup</string>
     <string name="settings_launch_at_startup_desc">Automatically start Noteelus at login, minimized to the menu bar / system tray.</string>
-    <string name="settings_section_editor">Editor</string>
+    <string name="settings_section_editor">Editor &amp; view</string>
     <string name="settings_line_numbers">Line numbers</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_section_window">Window</string>
@@ -829,6 +829,12 @@
 
     <!-- RÉGLAGES V2: ÉDITEUR -->
     <string name="settings_editor_font">Editor font</string>
+    <string name="settings_editor_group_shared">Both views</string>
+    <string name="settings_editor_group_editor">Editor</string>
+    <string name="settings_editor_group_rendered">Rendered view</string>
+    <string name="settings_font">Font</string>
+    <string name="settings_line_spacing">Line spacing</string>
+    <string name="settings_pretty_font">Rendered view font</string>
     <string name="settings_editor_line_spacing">Editor line spacing</string>
     <string name="settings_pretty_line_spacing">Pretty view line spacing</string>
     <string name="settings_editor_sample">First line of sample\nSecond line of sample</string>
@@ -873,7 +879,7 @@
     <string name="settings_scroll_sync">Synchronised scrolling</string>
     <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
     <string name="settings_align_tables">Line up the columns of tables</string>
-    <string name="settings_align_tables_detail">On the screen only, with JetBrains Mono: the note's text does not change</string>
+    <string name="settings_align_tables_detail">On the screen only: the note's text does not change</string>
     <string name="settings_show_identifiers">Show identifiers</string>
     <string name="settings_show_identifiers_detail">In the editor, links to notes and files as the note keeps them, with their identifiers</string>
     <string name="editor_fold_image">image</string>

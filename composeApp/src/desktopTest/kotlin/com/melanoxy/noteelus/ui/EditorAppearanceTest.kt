@@ -13,6 +13,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -23,6 +24,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -58,26 +60,31 @@ class EditorAppearanceTest {
         TestScene {
             NoteeTheme {
                 val defaultStyle = EditorStyle()
-                assertEquals(EditorFontFamily(), defaultStyle.fontFamily)
+                assertEquals(EditorFontFamily(EditorFont.Mono), defaultStyle.fontFamily)
                 assertEquals(DefaultTextSize * 1.2, defaultStyle.lineHeight)
 
-                val interStyle = EditorStyle(font = EditorFont.Inter, lineSpacing = 1.5f)
-                assertEquals(NoteeFontFamily(), interStyle.fontFamily)
-                assertEquals(DefaultTextSize * 1.2 * 1.5f, interStyle.lineHeight)
+                for (font in EditorFont.entries) {
+                    val style = EditorStyle(font = font, lineSpacing = 1.5f)
+                    assertEquals(EditorFontFamily(font), style.fontFamily)
+                    assertEquals(DefaultTextSize * 1.2 * 1.5f, style.lineHeight)
+                }
+
+                for (font in PaneFont.entries) {
+                    val style = NoteeStyle(lineSpacing = 1.25f, font = font)
+                    assertEquals(NoteeFontFamily(font), style.fontFamily)
+                    assertEquals(DefaultTextSize * 1.2 * 1.25f, style.lineHeight)
+                }
             }
         }.use {
             // Evaluated in composition above
         }
     }
 
-    // At spacing 1.5, and also with Inter, each gutter number sits level with its text line.
+    // At spacing 1.5, across all three monospace fonts, each gutter number sits level with its text line.
     // Compare the bounds of the number « 3 » with the third line of the text, within one pixel.
     @Test
-    fun gutterNumbersSitLevelWithTextLinesAtSpacingAndWithInter() = runBlocking {
-        val cases = listOf(
-            EditorFont.Mono to 1.5f,
-            EditorFont.Inter to 1.5f,
-        )
+    fun gutterNumbersSitLevelWithTextLinesAtSpacingForAllMonoFonts() = runBlocking {
+        val cases = EditorFont.entries.map { it to 1.5f }
 
         for ((font, spacing) in cases) {
             val text = "Line 1\nLine 2\nLine 3"
@@ -158,16 +165,26 @@ class EditorAppearanceTest {
             app.settle()
 
             assertEquals(EditorFont.Mono, preferences.userPreferencesFlow.first().editorFont)
+            assertEquals(PaneFont.Inter, preferences.paneFontFlow.value)
             assertEquals(EDITOR_LINE_SPACING_DEFAULT, preferences.userPreferencesFlow.first().editorLineSpacing)
 
-            // Choosing Inter in LeftRightSelector stores EditorFont.Inter
-            val inter: (SemanticsNode) -> Boolean = { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Inter" } == true
+            // Choosing IBM Plex / PT Mono in the editor font picker stores the corresponding EditorFont
+            val ibmPlex: (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "IBM Plex" } == true
             }
-            scene.scrollIntoView(inter)
-            scene.clickOn(inter)
-            app.waitUntil("EditorFont.Inter is stored") {
-                preferences.userPreferencesFlow.first().editorFont == EditorFont.Inter
+            scene.scrollIntoView(ibmPlex)
+            scene.clickOn(ibmPlex)
+            app.waitUntil("EditorFont.IbmPlexMono is stored") {
+                preferences.userPreferencesFlow.first().editorFont == EditorFont.IbmPlexMono
+            }
+
+            val ptMono: (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "PT Mono" } == true
+            }
+            scene.scrollIntoView(ptMono)
+            scene.clickOn(ptMono)
+            app.waitUntil("EditorFont.PtMono is stored") {
+                preferences.userPreferencesFlow.first().editorFont == EditorFont.PtMono
             }
 
             // Moving the editor line spacing slider stores an editor spacing within the range while leaving pretty view spacing at 1.0
@@ -186,6 +203,25 @@ class EditorAppearanceTest {
             assertEquals(EDITOR_LINE_SPACING_DEFAULT, preferences.paneLineSpacingFlow.value)
             app.settle()
             scene.renderFrame()
+
+            // Choosing Literata / Nunito in the rendered view font picker stores the corresponding PaneFont
+            val literata: (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Literata" } == true
+            }
+            scene.scrollIntoView(literata)
+            scene.clickOn(literata)
+            app.waitUntil("PaneFont.Literata is stored") {
+                preferences.paneFontFlow.value == PaneFont.Literata
+            }
+
+            val nunito: (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Nunito" } == true
+            }
+            scene.scrollIntoView(nunito)
+            scene.clickOn(nunito)
+            app.waitUntil("PaneFont.Nunito is stored") {
+                preferences.paneFontFlow.value == PaneFont.Nunito
+            }
 
             // Moving the pretty view line spacing slider stores a pretty view spacing independently of the editor spacing
             val prettySpacingSlider: (SemanticsNode) -> Boolean = { node ->

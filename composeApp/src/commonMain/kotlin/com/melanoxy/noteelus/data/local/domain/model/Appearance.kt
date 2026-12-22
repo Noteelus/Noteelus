@@ -14,8 +14,35 @@ enum class AccentColor { Coral, Blue, Green, Violet, Gold }
 // System follows the device's language
 enum class AppLanguage { System, French, English, Spanish, Portuguese, Russian, Turkish, Chinese }
 
-// Mono is JetBrains Mono, the editor's font until now; Inter is the rendered pane's
-enum class EditorFont { Mono, Inter }
+// Three distinct, readable monospace fonts for the raw editor
+enum class EditorFont(val wireValue: String, val displayName: String, val shortLabel: String) {
+    Mono("Mono", "JetBrains Mono", "JetBrains"),
+    IbmPlexMono("IbmPlexMono", "IBM Plex Mono", "IBM Plex"),
+    PtMono("PtMono", "PT Mono", "PT Mono");
+
+    companion object {
+        fun fromWire(raw: String?): EditorFont = when (raw) {
+            "IbmPlexMono" -> IbmPlexMono
+            "PtMono" -> PtMono
+            else -> Mono // "Mono", legacy "Inter", null, or unknown safely fall back to JetBrains Mono
+        }
+    }
+}
+
+// Three distinct, readable fonts for the rendered note view
+enum class PaneFont(val wireValue: String, val displayName: String, val shortLabel: String) {
+    Inter("Inter", "Inter", "Inter"),
+    Literata("Literata", "Literata", "Literata"),
+    Nunito("Nunito", "Nunito", "Nunito");
+
+    companion object {
+        fun fromWire(raw: String?): PaneFont = when (raw) {
+            "Literata" -> Literata
+            "Nunito" -> Nunito
+            else -> Inter
+        }
+    }
+}
 
 // The editor's line spacing, as a factor of the spacing it has today
 const val EDITOR_LINE_SPACING_DEFAULT = 1.0f

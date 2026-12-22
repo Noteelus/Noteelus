@@ -158,7 +158,11 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeEntriesOf
 import androidx.compose.runtime.collectAsState
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.ui.theme.LocalEditorFont
+import com.melanoxy.noteelus.ui.theme.LocalPaneFont
 import com.melanoxy.noteelus.ui.theme.LocalPaneLineSpacing
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -176,6 +180,8 @@ fun CompositionScreen(
     // A finger's pane: the phone's, or a test's that draws it (as a parameter or through LocalPaneIsTouch)
     isTouch: Boolean = LocalPaneIsTouch.current ?: !platformIsDesktop(),
     paneLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.paneLineSpacingFlow?.collectAsState()?.value ?: EDITOR_LINE_SPACING_DEFAULT,
+    paneFont: PaneFont = currentKoinScope().getOrNull<UserPreferencesRepository>()?.paneFontFlow?.collectAsState()?.value ?: PaneFont.Inter,
+    editorFont: EditorFont = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorFont ?: EditorFont.Mono,
     embeddedUnderTabs: Boolean = false,
     embeddedTopStartRounded: Boolean = false,
 ) {
@@ -705,6 +711,8 @@ fun CompositionScreen(
             // What the pictures' controls read, in a note that can change as in one that cannot
             LocalPaneIsTouch provides isTouch,
             LocalPaneLineSpacing provides paneLineSpacing,
+            LocalPaneFont provides paneFont,
+            LocalEditorFont provides editorFont,
             LocalPaneTouchCaretTracker provides touchCaretTracker,
         ) {
             Box(
@@ -1010,19 +1018,31 @@ private fun NoteeCompositionItemContent(
             uiState = item.uiState
         )
 
-        is CompositionItem.Graph -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+        is CompositionItem.Graph -> CompositionLocalProvider(
+            LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT,
+            LocalPaneFont provides PaneFont.Inter,
+        ) {
             PaneGraph(item = item, onEditInEditor = onEditInEditor)
         }
 
-        is CompositionItem.Map -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+        is CompositionItem.Map -> CompositionLocalProvider(
+            LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT,
+            LocalPaneFont provides PaneFont.Inter,
+        ) {
             PaneMap(item = item, onEditInEditor = onEditInEditor)
         }
 
-        is CompositionItem.Whiteboard -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+        is CompositionItem.Whiteboard -> CompositionLocalProvider(
+            LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT,
+            LocalPaneFont provides PaneFont.Inter,
+        ) {
             PaneWhiteboard(item = item, onEditInEditor = onEditInEditor)
         }
 
-        is CompositionItem.Variable -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+        is CompositionItem.Variable -> CompositionLocalProvider(
+            LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT,
+            LocalPaneFont provides PaneFont.Inter,
+        ) {
             NoteeVariable(
                 modifier = Modifier,
                 uiState = item.uiState
@@ -1064,7 +1084,10 @@ private fun NoteeCompositionItemContent(
             }
         }
 
-        is CompositionItem.Api -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+        is CompositionItem.Api -> CompositionLocalProvider(
+            LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT,
+            LocalPaneFont provides PaneFont.Inter,
+        ) {
             NoteeApi(
                 modifier = Modifier,
                 uiState = item.uiState
@@ -1109,7 +1132,10 @@ private fun NoteeCompositionItemContent(
             menuKey = item.key,
         )
 
-        is CompositionItem.Attachment -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+        is CompositionItem.Attachment -> CompositionLocalProvider(
+            LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT,
+            LocalPaneFont provides PaneFont.Inter,
+        ) {
             NoteeAttachment(
                 modifier = Modifier,
                 uiState = item.uiState,
@@ -1117,7 +1143,10 @@ private fun NoteeCompositionItemContent(
             )
         }
 
-        is CompositionItem.NoteLink -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+        is CompositionItem.NoteLink -> CompositionLocalProvider(
+            LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT,
+            LocalPaneFont provides PaneFont.Inter,
+        ) {
             NoteeNoteLink(
                 modifier = Modifier,
                 uiState = item.uiState

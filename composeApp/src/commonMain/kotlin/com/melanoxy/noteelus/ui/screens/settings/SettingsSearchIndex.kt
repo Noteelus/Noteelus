@@ -56,6 +56,7 @@ import noteelus.composeapp.generated.resources.settings_language
 import noteelus.composeapp.generated.resources.settings_launch_at_startup
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_phone_install
+import noteelus.composeapp.generated.resources.settings_pretty_font
 import noteelus.composeapp.generated.resources.settings_pretty_line_spacing
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
 import noteelus.composeapp.generated.resources.settings_scroll_sync
@@ -492,6 +493,7 @@ fun rememberSettingsSearchEntries(
     val tScrollSync = stringResource(Res.string.settings_scroll_sync)
     val tTextSize = stringResource(Res.string.settings_text_size)
     val tEditorFont = stringResource(Res.string.settings_editor_font)
+    val tPrettyFont = stringResource(Res.string.settings_pretty_font)
     val tEditorSpacing = stringResource(Res.string.settings_editor_line_spacing)
     val tPrettySpacing = stringResource(Res.string.settings_pretty_line_spacing)
 
@@ -615,7 +617,7 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("ed_tables", SettingsSection.EDITOR, tAlignTables, "", secEditor, "markdown tables pipe alignment tableaux aligner"))
             add(SettingsSearchEntry("ed_identifiers", SettingsSection.EDITOR, tIdentifiers, "", secEditor, "uuid block ids identifiants blocs"))
             add(SettingsSearchEntry("ed_scroll_sync", SettingsSection.EDITOR, tScrollSync, "", secEditor, "split pane preview scroll synchronization défilement synchronisé", isAvailable = isDesktop))
-            add(SettingsSearchEntry("ed_font_size", SettingsSection.EDITOR, "$tEditorFont · $tTextSize", "", secEditor, "jetbrains mono inter font scale zoom typography police taille texte zoom"))
+            add(SettingsSearchEntry("ed_font_size", SettingsSection.EDITOR, "$tEditorFont · $tPrettyFont · $tTextSize", "", secEditor, "jetbrains mono ibm plex pt mono inter literata nunito serif sans font scale zoom typography police rendu taille texte"))
             add(SettingsSearchEntry("ed_spacing", SettingsSection.EDITOR, "$tEditorSpacing · $tPrettySpacing", "", secEditor, "line height interligne espacement lignes"))
 
             // WINDOW

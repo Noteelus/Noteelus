@@ -40,11 +40,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.data.services.PdfPage
 import com.melanoxy.noteelus.data.services.pdfOf
 import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.LocalEditorFont
+import com.melanoxy.noteelus.ui.theme.LocalPaneFont
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeColors
@@ -252,13 +256,15 @@ fun NoteSnapshotHost(
     exportItemsOf: (suspend (NoteEditorState, NoteeColors, Boolean) -> List<CompositionItem>)? = null,
     darkBackground: DarkBackground = DarkBackground.Graphite,
     accent: AccentColor = AccentColor.Coral,
+    paneFont: PaneFont = PaneFont.Inter,
+    editorFont: EditorFont = EditorFont.Mono,
 ) {
     DisposableEffect(snapshotter) {
         snapshotter.hosts.update { it + 1 }
         onDispose { snapshotter.hosts.update { it - 1 } }
     }
     val request by snapshotter.requestStateFlow.collectAsState()
-    request?.let { key(it) { NoteSnapshot(it, itemsOf, exportItemsOf, darkBackground, accent) } }
+    request?.let { key(it) { NoteSnapshot(it, itemsOf, exportItemsOf, darkBackground, accent, paneFont, editorFont) } }
 }
 
 @Composable
@@ -268,6 +274,8 @@ private fun NoteSnapshot(
     exportItemsOf: (suspend (NoteEditorState, NoteeColors, Boolean) -> List<CompositionItem>)?,
     darkBackground: DarkBackground,
     accent: AccentColor,
+    paneFont: PaneFont,
+    editorFont: EditorFont,
 ) {
     val isDark = request.options.theme == ExportTheme.Dark
     val colors = remember(isDark, darkBackground, accent) {
@@ -328,6 +336,8 @@ private fun NoteSnapshot(
             LocalPageBreaks provides { tableRows += it },
             LocalDrawsPdf provides request.forPdf,
             LocalPictureLoads provides pictureLoads,
+            LocalPaneFont provides paneFont,
+            LocalEditorFont provides editorFont,
         ) {
             Column(
                 modifier = Modifier

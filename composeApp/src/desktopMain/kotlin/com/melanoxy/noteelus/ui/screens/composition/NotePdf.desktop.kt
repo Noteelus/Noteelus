@@ -28,7 +28,10 @@ internal actual val DRAWS_PDF = true
 
 // The fonts the app ships, which the system may not have: a PDF draws its text in them
 private val BUNDLED_FONTS = listOf(
-    "inter_light", "inter_regular", "inter_medium", "inter_semi_bold", "inter_bold", "jetbrains_mono_regular",
+    "inter_light", "inter_regular", "inter_medium", "inter_semi_bold", "inter_bold",
+    "literata_regular", "literata_medium", "literata_semi_bold", "literata_bold",
+    "nunito_light", "nunito_regular", "nunito_semi_bold", "nunito_bold",
+    "jetbrains_mono_regular", "ibm_plex_mono_regular", "pt_mono_regular",
 )
 private var bundledTypefaces: List<Typeface>? = null
 

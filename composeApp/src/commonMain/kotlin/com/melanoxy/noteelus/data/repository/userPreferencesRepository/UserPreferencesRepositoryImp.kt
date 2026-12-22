@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
@@ -29,6 +30,7 @@ private const val ANIMATE_GIFS_KEY = "animateGifs"
 private const val SHOW_IDENTIFIERS_KEY = "showIdentifiers"
 private const val ACTIVE_SPACE_ID_KEY = "activeSpaceId"
 private const val PANE_LINE_SPACING_KEY = "paneLineSpacing"
+private const val PANE_FONT_KEY = "paneFont"
 private const val DEFAULT_NOTE_MEDIA_STORAGE_KEY = "default_note_media_storage"
 private const val ASK_EXTERNAL_IMPORT_DESTINATION_KEY = "askExternalImportDestination"
 private const val LAN_RECEIVE_ASK_CONFIRM_KEY = "lan.direct.ask_confirm"
@@ -87,6 +89,14 @@ class UserPreferencesRepositoryImp(
         val coerced = spacing.coerceIn(EDITOR_LINE_SPACING_RANGE)
         paneLineSpacing.value = coerced
         withContext(Dispatchers.Default) { deviceSettings.setFloat(PANE_LINE_SPACING_KEY, coerced) }
+    }
+
+    private val paneFont = MutableStateFlow(PaneFont.fromWire(deviceSettings.string(PANE_FONT_KEY)))
+    override val paneFontFlow: StateFlow<PaneFont> = paneFont.asStateFlow()
+
+    override suspend fun setPaneFont(paneFont: PaneFont) {
+        this.paneFont.value = paneFont
+        withContext(Dispatchers.Default) { deviceSettings.setString(PANE_FONT_KEY, paneFont.wireValue) }
     }
 
     private val defaultNoteMediaStorage = MutableStateFlow(

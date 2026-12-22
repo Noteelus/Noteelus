@@ -9,14 +9,25 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.ibm_plex_mono_regular
 import noteelus.composeapp.generated.resources.inter_bold
 import noteelus.composeapp.generated.resources.inter_light
 import noteelus.composeapp.generated.resources.inter_medium
 import noteelus.composeapp.generated.resources.inter_regular
 import noteelus.composeapp.generated.resources.inter_semi_bold
 import noteelus.composeapp.generated.resources.jetbrains_mono_regular
+import noteelus.composeapp.generated.resources.literata_bold
+import noteelus.composeapp.generated.resources.literata_medium
+import noteelus.composeapp.generated.resources.literata_regular
+import noteelus.composeapp.generated.resources.literata_semi_bold
+import noteelus.composeapp.generated.resources.nunito_bold
+import noteelus.composeapp.generated.resources.nunito_light
+import noteelus.composeapp.generated.resources.nunito_regular
+import noteelus.composeapp.generated.resources.nunito_semi_bold
+import noteelus.composeapp.generated.resources.pt_mono_regular
 import org.jetbrains.compose.resources.Font
 
 /*
@@ -35,22 +46,43 @@ FontWeight.Black      // W900
 
 // ---- FONT ----
 
+val LocalEditorFont = compositionLocalOf { EditorFont.Mono }
+val LocalPaneFont = compositionLocalOf { PaneFont.Inter }
+
 @Composable
-fun EditorFontFamily() = FontFamily(
+fun EditorFontFamily(font: EditorFont = EditorFont.Mono) = FontFamily(
     Font(
-        resource = Res.font.jetbrains_mono_regular,
-        weight = FontWeight.Normal
+        resource = when (font) {
+            EditorFont.Mono -> Res.font.jetbrains_mono_regular
+            EditorFont.IbmPlexMono -> Res.font.ibm_plex_mono_regular
+            EditorFont.PtMono -> Res.font.pt_mono_regular
+        },
+        weight = FontWeight.Normal,
     ),
 )
 
 @Composable
-fun NoteeFontFamily() = FontFamily(
-    Font(Res.font.inter_light,FontWeight.Light),
-    Font(Res.font.inter_regular),
-    Font(Res.font.inter_medium,FontWeight.Medium),
-    Font(Res.font.inter_semi_bold,FontWeight.SemiBold),
-    Font(Res.font.inter_bold,FontWeight.Bold)
-)
+fun NoteeFontFamily(font: PaneFont = PaneFont.Inter) = when (font) {
+    PaneFont.Inter -> FontFamily(
+        Font(Res.font.inter_light, FontWeight.Light),
+        Font(Res.font.inter_regular),
+        Font(Res.font.inter_medium, FontWeight.Medium),
+        Font(Res.font.inter_semi_bold, FontWeight.SemiBold),
+        Font(Res.font.inter_bold, FontWeight.Bold),
+    )
+    PaneFont.Literata -> FontFamily(
+        Font(Res.font.literata_regular, FontWeight.Normal),
+        Font(Res.font.literata_medium, FontWeight.Medium),
+        Font(Res.font.literata_semi_bold, FontWeight.SemiBold),
+        Font(Res.font.literata_bold, FontWeight.Bold),
+    )
+    PaneFont.Nunito -> FontFamily(
+        Font(Res.font.nunito_light, FontWeight.Light),
+        Font(Res.font.nunito_regular, FontWeight.Normal),
+        Font(Res.font.nunito_semi_bold, FontWeight.SemiBold),
+        Font(Res.font.nunito_bold, FontWeight.Bold),
+    )
+}
 
 
 // ---- TYPOGRAPHY ----
@@ -74,10 +106,7 @@ fun EditorStyle(
     lineSpacing: Float = EDITOR_LINE_SPACING_DEFAULT,
 ) = TextStyle(
     fontSize = DefaultTextSize,
-    fontFamily = when (font) {
-        EditorFont.Mono -> EditorFontFamily()
-        EditorFont.Inter -> NoteeFontFamily()
-    },
+    fontFamily = EditorFontFamily(font),
     fontWeight = FontWeight.SemiBold,
     lineHeight = DefaultTextSize * 1.2 * lineSpacing,
     lineHeightStyle = LineHeightStyle(
@@ -92,9 +121,10 @@ val LocalPaneLineSpacing = compositionLocalOf { EDITOR_LINE_SPACING_DEFAULT }
 @Composable
 fun NoteeStyle(
     lineSpacing: Float = LocalPaneLineSpacing.current,
+    font: PaneFont = LocalPaneFont.current,
 ) = TextStyle(
     fontSize = DefaultTextSize,
-    fontFamily =  NoteeFontFamily(),//FontFamily.Monospace,
+    fontFamily = NoteeFontFamily(font),
     fontWeight = FontWeight.SemiBold,
     lineHeight = DefaultTextSize * 1.2 * lineSpacing,
     fontFeatureSettings = pdfFontFeatures(),

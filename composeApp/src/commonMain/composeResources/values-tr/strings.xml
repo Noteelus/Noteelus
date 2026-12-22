@@ -707,7 +707,7 @@
     <string name="settings_reopen_last_note">Başlangıçta son notu yeniden aç</string>
     <string name="settings_launch_at_startup">Başlangıçta çalıştır</string>
     <string name="settings_launch_at_startup_desc">Oturum açıldığında Noteelus’u otomatik olarak sistem tepsisinde başlatır.</string>
-    <string name="settings_section_editor">Düzenleyici</string>
+    <string name="settings_section_editor">Düzenleyici ve görünüm</string>
     <string name="settings_line_numbers">Satır numaraları</string>
     <string name="settings_text_size">Metin boyutu</string>
     <string name="settings_section_window">Pencere</string>
@@ -830,6 +830,12 @@
     <string name="lock_remove_button">Kilidi kaldır</string>
     <string name="lock_remove_text">Uygulama parolasız açılacak ve asma kilit yeni bir parola isteyecektir.</string>
     <string name="settings_editor_font">Düzenleyici yazı tipi</string>
+    <string name="settings_editor_group_shared">Her iki görünüm</string>
+    <string name="settings_editor_group_editor">Düzenleyici</string>
+    <string name="settings_editor_group_rendered">Biçimli görünüm</string>
+    <string name="settings_font">Yazı tipi</string>
+    <string name="settings_line_spacing">Satır aralığı</string>
+    <string name="settings_pretty_font">Biçimli görünüm yazı tipi</string>
     <string name="settings_editor_line_spacing">Düzenleyici satır aralığı</string>
     <string name="settings_pretty_line_spacing">Biçimli görünüm satır aralığı</string>
     <string name="settings_editor_sample">Örneğin ilk satırı\nÖrneğin ikinci satırı</string>
@@ -872,7 +878,7 @@
     <string name="settings_scroll_sync">Eşzamanlı kaydırma</string>
     <string name="settings_scroll_sync_detail">Yan yana görünümde düzenleyici ve işlenmiş not birlikte kayar</string>
     <string name="settings_align_tables">Tablo sütunlarını hizala</string>
-    <string name="settings_align_tables_detail">Yalnızca ekranda, JetBrains Mono ile: notun metni değişmez</string>
+    <string name="settings_align_tables_detail">Yalnızca ekranda: notun metni değişmez</string>
     <string name="settings_show_identifiers">Tanımlayıcıları göster</string>
     <string name="settings_show_identifiers_detail">Düzenleyicide, notlara ve dosyalara bağlantıları notun sakladığı şekilde, tanımlayıcılarıyla göster</string>
     <string name="editor_fold_image">görsel</string>

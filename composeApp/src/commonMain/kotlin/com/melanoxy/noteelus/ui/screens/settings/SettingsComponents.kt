@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +75,7 @@ import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -96,6 +98,91 @@ fun SettingsSectionHeader(title: String) {
         style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp, color = Notee.colors.textMuted),
         modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp),
     )
+}
+
+@Composable
+fun SettingsSubGroupHeader(title: String, first: Boolean = false) {
+    Text(
+        text = title.uppercase(),
+        style = NoteeStyle().copy(
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.65.sp,
+            color = Notee.colors.textMuted.copy(alpha = if (Notee.colors.isDark) 0.8f else 0.85f),
+        ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 6.dp, top = if (first) 2.dp else 12.dp, bottom = 4.dp),
+    )
+}
+
+data class FontChoiceOption(
+    val shortLabel: String,
+    val fullName: String,
+    val fontFamily: FontFamily,
+    val sampleWeight: FontWeight = FontWeight.SemiBold,
+)
+
+@Composable
+fun SettingsFontPicker(
+    options: List<FontChoiceOption>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        options.forEachIndexed { index, option ->
+            val isSelected = index == selectedIndex
+            val cardShape = RoundedCornerShape(8.dp)
+            val borderColor = if (isSelected) Notee.colors.accent else Notee.colors.cardBorder.copy(alpha = 0.85f)
+            val bgColor = if (isSelected) Notee.colors.selectedBg else Notee.colors.insetBg
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (isSelected) Modifier.shadow(1.dp, cardShape) else Modifier)
+                    .clip(cardShape)
+                    .background(bgColor)
+                    .border(if (isSelected) 1.25.dp else 0.5.dp, borderColor, cardShape)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics {
+                        selected = isSelected
+                        contentDescription = option.fullName
+                    }
+                    .clickable(role = Role.Button) { onSelect(index) }
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "Aa",
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle(font = PaneFont.Inter).copy(
+                        fontFamily = option.fontFamily,
+                        fontSize = 17.sp,
+                        lineHeight = 21.sp,
+                        fontWeight = option.sampleWeight,
+                        color = if (isSelected) Notee.colors.text else Notee.colors.textMuted,
+                    ),
+                )
+                Text(
+                    text = option.shortLabel,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle(font = PaneFont.Inter).copy(
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) Notee.colors.text else Notee.colors.textMuted,
+                    ),
+                )
+            }
+        }
+    }
 }
 
 /**

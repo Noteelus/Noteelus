@@ -707,7 +707,7 @@
     <string name="settings_reopen_last_note">Reabrir la última nota al iniciar</string>
     <string name="settings_launch_at_startup">Iniciar al arrancar</string>
     <string name="settings_launch_at_startup_desc">Inicia Noteelus automáticamente al iniciar sesión, minimizado en la barra del sistema.</string>
-    <string name="settings_section_editor">Editor</string>
+    <string name="settings_section_editor">Editor y vista</string>
     <string name="settings_line_numbers">Números de línea</string>
     <string name="settings_text_size">Tamaño del texto</string>
     <string name="settings_section_window">Ventana</string>
@@ -830,6 +830,12 @@
     <string name="lock_remove_button">Quitar el bloqueo</string>
     <string name="lock_remove_text">La app se abrirá sin contraseña y el candado pedirá una nueva.</string>
     <string name="settings_editor_font">Fuente del editor</string>
+    <string name="settings_editor_group_shared">Ambas vistas</string>
+    <string name="settings_editor_group_editor">Editor</string>
+    <string name="settings_editor_group_rendered">Vista formateada</string>
+    <string name="settings_font">Fuente</string>
+    <string name="settings_line_spacing">Interlineado</string>
+    <string name="settings_pretty_font">Fuente de la vista formateada</string>
     <string name="settings_editor_line_spacing">Interlineado del editor</string>
     <string name="settings_pretty_line_spacing">Interlineado de la vista formateada</string>
     <string name="settings_editor_sample">Primera línea de ejemplo\nSegunda línea de ejemplo</string>
@@ -872,7 +878,7 @@
     <string name="settings_scroll_sync">Desplazamiento sincronizado</string>
     <string name="settings_scroll_sync_detail">Lado a lado, el editor y la nota renderizada se desplazan juntos</string>
     <string name="settings_align_tables">Alinear las columnas de las tablas</string>
-    <string name="settings_align_tables_detail">Solo en pantalla, con JetBrains Mono: el texto de la nota no cambia</string>
+    <string name="settings_align_tables_detail">Solo en pantalla: el texto de la nota no cambia</string>
     <string name="settings_show_identifiers">Mostrar identificadores</string>
     <string name="settings_show_identifiers_detail">En el editor, enlaces a notas y archivos tal como los guarda la nota, con sus identificadores</string>
     <string name="editor_fold_image">imagen</string>

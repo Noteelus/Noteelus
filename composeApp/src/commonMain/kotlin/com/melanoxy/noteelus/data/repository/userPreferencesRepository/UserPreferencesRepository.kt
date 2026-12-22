@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
@@ -62,6 +63,10 @@ interface UserPreferencesRepository {
     // so that the Room database schema stays untouched
     val paneLineSpacingFlow: StateFlow<Float>
     suspend fun setPaneLineSpacing(spacing: Float) // brought into EDITOR_LINE_SPACING_RANGE, NaN is ignored
+    // « Police du rendu », independent from the editor's monospace font. Kept in DeviceSettings
+    val paneFontFlow: StateFlow<PaneFont>
+        get() = paneFontFallback
+    suspend fun setPaneFont(paneFont: PaneFont) = Unit
     // Default Google Drive attachment storage policy for newly created notes.
     val defaultNoteMediaStorageFlow: StateFlow<NoteMediaStorage>
         get() = defaultMediaStorageFallback
@@ -82,6 +87,7 @@ interface UserPreferencesRepository {
     suspend fun setLanReceiveDiskFolder(folder: String?) = Unit
 }
 
+private val paneFontFallback = MutableStateFlow(PaneFont.Inter)
 private val defaultMediaStorageFallback = MutableStateFlow(NoteMediaStorage.ONLINE_ONLY_LARGE)
 private val askExternalImportDestinationFallback = MutableStateFlow(false)
 private val lanReceiveAskConfirmationFallback = MutableStateFlow(true)

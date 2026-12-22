@@ -737,7 +737,7 @@
     <string name="settings_reopen_last_note">Открывать последнюю заметку при запуске</string>
     <string name="settings_launch_at_startup">Запускать при входе в систему</string>
     <string name="settings_launch_at_startup_desc">Автоматически запускает Noteelus при входе в систему, свернутым в системный трей.</string>
-    <string name="settings_section_editor">Редактор</string>
+    <string name="settings_section_editor">Редактор и просмотр</string>
     <string name="settings_line_numbers">Номера строк</string>
     <string name="settings_text_size">Размер текста</string>
     <string name="settings_section_window">Окно</string>
@@ -868,6 +868,12 @@
     <string name="lock_remove_button">Убрать блокировку</string>
     <string name="lock_remove_text">Приложение будет открываться без пароля, а значок замка предложит задать новый.</string>
     <string name="settings_editor_font">Шрифт редактора</string>
+    <string name="settings_editor_group_shared">Оба вида</string>
+    <string name="settings_editor_group_editor">Редактор</string>
+    <string name="settings_editor_group_rendered">Просмотр</string>
+    <string name="settings_font">Шрифт</string>
+    <string name="settings_line_spacing">Межстрочный интервал</string>
+    <string name="settings_pretty_font">Шрифт просмотра</string>
     <string name="settings_editor_line_spacing">Межстрочный интервал редактора</string>
     <string name="settings_pretty_line_spacing">Межстрочный интервал просмотра</string>
     <string name="settings_editor_sample">Первая строка примера\nВторая строка примера</string>
@@ -910,7 +916,7 @@
     <string name="settings_scroll_sync">Синхронная прокрутка</string>
     <string name="settings_scroll_sync_detail">В режиме рядом редактор и просмотр прокручиваются вместе</string>
     <string name="settings_align_tables">Выравнивать столбцы таблиц</string>
-    <string name="settings_align_tables_detail">Только на экране, со шрифтом JetBrains Mono: текст заметки не меняется</string>
+    <string name="settings_align_tables_detail">Только на экране: текст заметки не меняется</string>
     <string name="settings_show_identifiers">Показывать идентификаторы</string>
     <string name="settings_show_identifiers_detail">В редакторе ссылки на заметки и файлы отображаются с их идентификаторами, как они хранятся в заметке</string>
     <string name="editor_fold_image">изображение</string>

@@ -60,6 +60,7 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
+import com.melanoxy.noteelus.ui.theme.LocalEditorFont
 import com.melanoxy.noteelus.ui.theme.LocalPaneLineSpacing
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -84,6 +85,7 @@ fun NoteeCode(
     menuKey: String? = null,
 ) {
     val lineSpacing = LocalPaneLineSpacing.current
+    val editorFont = LocalEditorFont.current
     val forExport = LocalPictureLoads.current != null || LocalDrawsPdf.current
 
     if (editing != null) {
@@ -98,7 +100,7 @@ fun NoteeCode(
                     .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
                     .padding(MediumPadding),
                 text = code,
-                style = EditorStyle(lineSpacing = lineSpacing).copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
+                style = EditorStyle(font = editorFont, lineSpacing = lineSpacing).copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
                 editing = editing,
                 menuKey = menuKey,
             )
@@ -129,7 +131,7 @@ fun NoteeCode(
                         .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
                         .padding(MediumPadding),
                     text = displayed,
-                    style = EditorStyle(lineSpacing = lineSpacing).copy(
+                    style = EditorStyle(font = editorFont, lineSpacing = lineSpacing).copy(
                         color = Notee.colors.text,
                         fontWeight = FontWeight.Normal
                     )

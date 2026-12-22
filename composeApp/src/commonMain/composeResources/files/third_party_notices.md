@@ -330,3 +330,22 @@ SOFTWARE.
 - **Copyright**: **Unconfirmed**
 - **Origin confirmation**: Origin is **unconfirmed**: the file and type names (`Scrollbar`, `ScrollbarAdapter`, `SliderAdapter`, `ScrollbarStyle`, `ScrollOnPressTrack`, `ScrollbarDrag`) resemble the Compose Multiplatform desktop scrollbar (JetBrains, Apache-2.0), but no upstream project, copyright holder, or licence could be confirmed.
 - **Per-file headers**: Headers were left as they are; this needs to be resolved by the repository owner.
+
+## 6. Bundled Fonts (SIL OFL 1.1)
+
+- **IBM Plex Mono** (`composeApp/src/commonMain/composeResources/font/ibm_plex_mono_regular.ttf`)
+  - **Upstream URL**: https://github.com/google/fonts/tree/main/ofl/ibmplexmono
+  - **Licence (SPDX)**: OFL-1.1
+  - **Copyright**: `Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"`
+- **PT Mono** (`composeApp/src/commonMain/composeResources/font/pt_mono_regular.ttf`)
+  - **Upstream URL**: https://github.com/google/fonts/tree/main/ofl/ptmono
+  - **Licence (SPDX)**: OFL-1.1
+  - **Copyright**: `Copyright (c) 2011, ParaType Ltd. (http://www.paratype.com/public), with Reserved Font Names "PT Sans", "PT Serif", "PT Mono" and "ParaType".`
+- **Literata** (`composeApp/src/commonMain/composeResources/font/literata_{regular,medium,semi_bold,bold}.ttf`)
+  - **Upstream URL**: https://github.com/googlefonts/literata
+  - **Licence (SPDX)**: OFL-1.1
+  - **Copyright**: `Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)`
+- **Nunito** (`composeApp/src/commonMain/composeResources/font/nunito_{light,regular,semi_bold,bold}.ttf`)
+  - **Upstream URL**: https://github.com/google/fonts/tree/57661967c8617c151bfbb804945cf64b21d5dad6/ofl/nunito
+  - **Licence (SPDX)**: OFL-1.1
+  - **Copyright**: `Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)`

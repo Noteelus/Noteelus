@@ -692,7 +692,7 @@
     <string name="settings_reopen_last_note">启动时重新打开上次的笔记</string>
     <string name="settings_launch_at_startup">开机自动启动</string>
     <string name="settings_launch_at_startup_desc">登录系统时自动启动 Noteelus，并最小化到菜单栏 / 托盘。</string>
-    <string name="settings_section_editor">编辑器</string>
+    <string name="settings_section_editor">编辑器与预览</string>
     <string name="settings_line_numbers">行号</string>
     <string name="settings_text_size">字体大小</string>
     <string name="settings_section_window">窗口</string>
@@ -811,6 +811,12 @@
     <string name="lock_remove_button">移除锁定</string>
     <string name="lock_remove_text">应用将无需密码直接打开，点击挂锁图标时将提示设置新密码。</string>
     <string name="settings_editor_font">编辑器字体</string>
+    <string name="settings_editor_group_shared">两种视图</string>
+    <string name="settings_editor_group_editor">编辑器</string>
+    <string name="settings_editor_group_rendered">预览视图</string>
+    <string name="settings_font">字体</string>
+    <string name="settings_line_spacing">行距</string>
+    <string name="settings_pretty_font">预览视图字体</string>
     <string name="settings_editor_line_spacing">编辑器行距</string>
     <string name="settings_pretty_line_spacing">预览视图行距</string>
     <string name="settings_editor_sample">示例第一行\n示例第二行</string>
@@ -853,7 +859,7 @@
     <string name="settings_scroll_sync">同步滚动</string>
     <string name="settings_scroll_sync_detail">并排视图下，编辑器与渲染后的笔记同步滚动</string>
     <string name="settings_align_tables">对齐表格列</string>
-    <string name="settings_align_tables_detail">仅在屏幕显示时使用 JetBrains Mono 对齐：不会修改笔记文本</string>
+    <string name="settings_align_tables_detail">仅在屏幕显示时对齐：不会修改笔记文本</string>
     <string name="settings_show_identifiers">显示标识符</string>
     <string name="settings_show_identifiers_detail">在编辑器中按笔记存储的原样显示笔记和文件链接及其标识符</string>
     <string name="editor_fold_image">图片</string>
