@@ -1235,6 +1235,10 @@
   function mergeCrashGroups(data) {
     var syncedAt = (data && data.updatedAt) ? String(data.updatedAt) : "";
     var hist = (data && data.crashes) || {};
+    var targetVer = String(
+      hist.targetVersion ||
+      ((data && data.downloads && data.downloads.latestVersion) || "")
+    ).trim().replace(/^v/i, "");
     var groupsByFp = {};
     var byPlat = {};
     var platSrc = hist.byPlatform || {};
@@ -1265,7 +1269,8 @@
       var ts = toIsoTime(ev.createdAt);
       var fp = String(ev.fingerprint || "unknown");
       var plat = String(ev.platform || "other").toLowerCase();
-      var ver = String(ev.version || "?");
+      var ver = String(ev.version || "?").trim().replace(/^v/i, "");
+      if (targetVer && ver !== targetVer) return;
       var isNewer = Boolean(syncedAt && ts && ts > syncedAt) || !syncedAt;
       if (ts && ts.slice(0, 10) === todayUtc && isNewer) liveTodayCount++;
 
@@ -1315,6 +1320,7 @@
       today: Number(hist.today || 0) + liveTodayCount,
       uniqueGroups: groups.length,
       liveNewCount: liveNewCount,
+      targetVersion: targetVer,
       byPlatform: byPlat,
       groups: groups
     };
@@ -1330,6 +1336,7 @@
       fmtInt(merged.total30d) + " events (30d)",
       fmtInt(merged.uniqueGroups) + " groups"
     ];
+    if (merged.targetVersion) subParts.unshift("v" + merged.targetVersion + " only");
     if (merged.today > 0) subParts.push(fmtInt(merged.today) + " today");
     els.crashSub.textContent = subParts.join(" · ");
     if (els.crashExportBtn) {

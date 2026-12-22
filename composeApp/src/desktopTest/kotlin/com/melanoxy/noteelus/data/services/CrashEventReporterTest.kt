@@ -179,4 +179,32 @@ class CrashEventReporterTest {
         currentDay = "2026-12-24"
         assertEquals(CrashAutoSendOutcome.Disabled, reporter.reportPendingCrashIfEnabled(r6))
     }
+
+    @Test
+    fun reporterSkipsOutdatedVersionAndAllowsLatestOrNewerWithoutConsumingQuota() = runTest {
+        val settings = InMemoryDeviceSettings()
+        val sent = mutableListOf<CrashEventPayload>()
+        val reporter = CrashEventReporter(
+            sender = CrashEventSender { payload ->
+                sent += payload
+                true
+            },
+            settings = settings,
+            todayUtc = { "2026-12-22" },
+            latestVersionProvider = { "v1.0.267" },
+        )
+
+        val oldReport = sampleReport(version = "1.0.266", frameMethod = "com.melanoxy.noteelus.Old.run")
+        assertEquals(CrashAutoSendOutcome.OutdatedVersion, reporter.reportPendingCrashIfEnabled(oldReport))
+        assertEquals(0, sent.size)
+        assertNull(settings.string(KEY_CRASH_DAILY_BUCKET))
+
+        val latestReport = sampleReport(version = "1.0.267", frameMethod = "com.melanoxy.noteelus.Latest.run")
+        assertEquals(CrashAutoSendOutcome.Sent, reporter.reportPendingCrashIfEnabled(latestReport))
+        assertEquals(1, sent.size)
+
+        val devReport = sampleReport(version = "1.0.268", frameMethod = "com.melanoxy.noteelus.Dev.run")
+        assertEquals(CrashAutoSendOutcome.Sent, reporter.reportPendingCrashIfEnabled(devReport))
+        assertEquals(2, sent.size)
+    }
 }

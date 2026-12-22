@@ -59,6 +59,7 @@ import com.melanoxy.noteelus.data.services.crashEventHttpClient
 import com.melanoxy.noteelus.data.update.AndroidAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
+import com.melanoxy.noteelus.data.update.UpdateFetchResult
 import com.melanoxy.noteelus.data.update.updateDownloadHttpClient
 import com.melanoxy.noteelus.data.update.updateHttpClient
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
@@ -145,9 +146,11 @@ actual fun platformModule(
         )
     }
     single {
+        val versionFetcher = KtorUpdateManifestFetcher(updateHttpClient(OkHttp))
         CrashEventReporter(
             sender = KtorCrashEventSender(crashEventHttpClient(OkHttp)),
             settings = get(),
+            latestVersionProvider = { (versionFetcher.fetch() as? UpdateFetchResult.Success)?.manifest?.version },
         )
     }
     single<LanTransport> {

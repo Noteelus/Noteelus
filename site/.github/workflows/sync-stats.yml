@@ -1,6 +1,9 @@
 name: Sync Noteelus stats to Firestore
 
 on:
+  push:
+    branches: ["main"]
+    paths: ["update.json"]
   schedule:
     - cron: "15 6 * * *"
   workflow_dispatch:

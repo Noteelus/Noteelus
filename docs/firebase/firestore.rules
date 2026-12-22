@@ -264,6 +264,16 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function publicSummaryPath() {
+      return /databases/$(database)/documents/publicStats/summary;
+    }
+
+    function isLatestAppVersion(ver) {
+      return !exists(publicSummaryPath())
+        || get(publicSummaryPath()).data.get('latestAppVersion', '') == ''
+        || ver == get(publicSummaryPath()).data.get('latestAppVersion', '');
+    }
+
     match /crashEvents/{eventId} {
       allow read, delete: if isAdmin();
       allow update: if false;
@@ -278,6 +288,7 @@ service cloud.firestore {
         ])
         && validStr(request.resource.data.fingerprint, 8, 32)
         && validStr(request.resource.data.version, 1, 32)
+        && isLatestAppVersion(request.resource.data.version)
         && request.resource.data.platform in ['android', 'macos', 'windows', 'linux', 'ios', 'web', 'other']
         && validStr(request.resource.data.system, 1, 140)
         && validStr(request.resource.data.exceptionClass, 1, 180)

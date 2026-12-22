@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.update.parseSemVer
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -66,6 +67,7 @@ object NoOpCrashEventSender : CrashEventSender {
 enum class CrashAutoSendOutcome {
     Disabled,
     InvalidReport,
+    OutdatedVersion,
     DuplicateToday,
     RateLimited,
     Sent,
@@ -289,6 +291,7 @@ class CrashEventReporter(
     private val currentVersion: () -> String = { getAppVersion() },
     private val systemSummary: () -> String = { crashSystemSummary() },
     private val todayUtc: () -> String = { Clock.System.now().toString().take(10) },
+    private val latestVersionProvider: (suspend () -> String?)? = null,
 ) {
     private val _autoSendEnabled = MutableStateFlow(settings.boolean(KEY_AUTO_SEND_CRASH_REPORTS) ?: true)
     val autoSendEnabled: StateFlow<Boolean> = _autoSendEnabled.asStateFlow()
@@ -307,6 +310,25 @@ class CrashEventReporter(
             currentVersion = runCatching { currentVersion() }.getOrDefault("?"),
             systemSummary = runCatching { systemSummary() }.getOrDefault("?"),
         ) ?: return CrashAutoSendOutcome.InvalidReport
+
+        val provider = latestVersionProvider
+        if (provider != null) {
+            val latest = runCatching { provider.invoke() }.getOrNull()
+                ?.trim()
+                ?.removePrefix("v")
+                ?.removePrefix("V")
+                ?.takeIf { it.isNotEmpty() }
+            if (latest != null) {
+                val currentSv = parseSemVer(payload.version)
+                val latestSv = parseSemVer(latest)
+                val isOutdated = if (currentSv != null && latestSv != null) {
+                    currentSv < latestSv
+                } else {
+                    payload.version != latest
+                }
+                if (isOutdated) return CrashAutoSendOutcome.OutdatedVersion
+            }
+        }
 
         val today = todayUtc()
         val bucket = parseDailyBucket(settings.string(KEY_CRASH_DAILY_BUCKET), today)

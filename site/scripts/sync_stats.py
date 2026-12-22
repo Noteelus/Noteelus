@@ -961,8 +961,10 @@ def fetch_crash_events(
     project_id: str,
     fs_token: str,
     today_dt: dt.date,
+    latest_app_version: str = "",
 ) -> tuple[dict[str, Any], dict[str, int], dict[str, Any]]:
     base = f"{fs_base_url(project_id)}/crashEvents"
+    target_ver = latest_app_version.strip().lstrip("vV")
     cutoff_prune = (today_dt - dt.timedelta(days=CRASH_RETENTION_DAYS)).isoformat()
     cutoff_30 = (today_dt - dt.timedelta(days=29)).isoformat()
     cutoff_7 = (today_dt - dt.timedelta(days=6)).isoformat()
@@ -987,6 +989,7 @@ def fetch_crash_events(
                 "byVersion": [],
                 "groups": [],
                 "prunedDocs": 0,
+                "targetVersion": target_ver,
             }
             return empty, {}, {"ok": False, "note": f"crashEvents read failed (HTTP {status})"}
         for raw_doc in body.get("documents") or []:
@@ -1007,9 +1010,11 @@ def fetch_crash_events(
     kept_docs: list[tuple[str, str, dict[str, Any]]] = []
     for idx, (created_at, event_id, doc) in enumerate(raw_docs):
         day = created_at[:10] if len(created_at) >= 10 else ""
+        doc_ver = str(doc.get("version") or "").strip().lstrip("vV")
+        outdated = bool(target_ver and doc_ver != target_ver)
         too_old = bool(day and DAY_ID_RE.match(day) and day < cutoff_prune)
         over_cap = idx >= CRASH_MAX_DOCS_KEEP
-        if too_old or over_cap:
+        if outdated or too_old or over_cap:
             try:
                 fs_delete_doc(project_id, fs_token, f"crashEvents/{event_id}")
                 pruned += 1
@@ -1099,6 +1104,7 @@ def fetch_crash_events(
         "byVersion": version_rows,
         "groups": sorted_groups,
         "prunedDocs": pruned,
+        "targetVersion": target_ver,
     }
     note = f"{total_30} events, {len(groups_map)} groups (30d)"
     if pruned:
@@ -1341,6 +1347,7 @@ def main() -> int:
 
     site_data: dict[str, Any] | None = None
     site_daily_map: dict[str, dict[str, int]] = {}
+    latest_app_version = str(downloads.get("latestVersion") or "").strip().lstrip("vV")
     crashes_data: dict[str, Any] = {
         "total30d": 0,
         "total7d": 0,
@@ -1350,6 +1357,7 @@ def main() -> int:
         "byVersion": [],
         "groups": [],
         "prunedDocs": 0,
+        "targetVersion": latest_app_version,
     }
     crash_daily_map: dict[str, int] = {}
     if sa_info is not None:
@@ -1363,7 +1371,9 @@ def main() -> int:
 
         community_data, sources["community"] = fetch_community(project_id, fs_token)
         site_data, site_daily_map, sources["site"] = fetch_site_daily(project_id, fs_token, today_dt)
-        crashes_data, crash_daily_map, sources["crashes"] = fetch_crash_events(project_id, fs_token, today_dt)
+        crashes_data, crash_daily_map, sources["crashes"] = fetch_crash_events(
+            project_id, fs_token, today_dt, latest_app_version=latest_app_version
+        )
     else:
         sources["community"] = {"ok": False, "note": "Skipped in --dry-run (no Firestore credentials)"}
         sources["site"] = {"ok": False, "note": "Skipped in --dry-run (no Firestore credentials)"}
@@ -1402,6 +1412,7 @@ def main() -> int:
         "updatedAt": updated_at,
         "downloadsTotal": downloads["total"],
         "latestVersion": downloads["latestVersion"],
+        "latestAppVersion": latest_app_version,
         "releasesCount": downloads["releasesCount"],
         "platforms": {
             "android": downloads["platforms"]["android"],

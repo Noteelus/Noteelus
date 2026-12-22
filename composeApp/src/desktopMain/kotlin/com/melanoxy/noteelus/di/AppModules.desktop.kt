@@ -81,6 +81,7 @@ import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.DesktopAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.DisabledAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
+import com.melanoxy.noteelus.data.update.UpdateFetchResult
 import com.melanoxy.noteelus.data.update.updateDownloadHttpClient
 import com.melanoxy.noteelus.data.update.updateHttpClient
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
@@ -216,11 +217,15 @@ actual fun platformModule() = module {
         val crashReportingEnabled = System.getProperty(CRASH_REPORT_SWITCH) != "off" &&
             System.getProperty(UPDATE_SWITCH) != "off" &&
             !keysStayInMemory()
+        val versionFetcher = if (crashReportingEnabled) KtorUpdateManifestFetcher(updateHttpClient(Java)) else null
         CrashEventReporter(
             sender = if (crashReportingEnabled) KtorCrashEventSender(crashEventHttpClient(Java)) else NoOpCrashEventSender,
             settings = get(),
             isAvailable = true,
             sendingEnabled = crashReportingEnabled,
+            latestVersionProvider = versionFetcher?.let { fetcher ->
+                { (fetcher.fetch() as? UpdateFetchResult.Success)?.manifest?.version }
+            },
         )
     }
     single<LanTransport> {

@@ -490,6 +490,27 @@ class InstallerDeltaAndAppImageTest(unittest.TestCase):
         self.assertEqual(1, hist[0]["cr"])
         self.assertEqual(2, hist[-1]["cr"])
 
+        # Verify latest_app_version filters and prunes older versions
+        ver_deleted: list[str] = []
+        orig_http = sync_stats_mod.http_json
+        orig_del = sync_stats_mod.fs_delete_doc
+        try:
+            sync_stats_mod.http_json = lambda *args, **kwargs: (200, {"documents": docs[:4]})
+            sync_stats_mod.fs_delete_doc = lambda _proj, _tok, path: ver_deleted.append(path)
+            vdata, _vdaily, vstatus = sync_stats_mod.fetch_crash_events(
+                "noteelus-community", "tok", dt.date(2026, 12, 22), latest_app_version="v1.0.266"
+            )
+        finally:
+            sync_stats_mod.http_json = orig_http
+            sync_stats_mod.fs_delete_doc = orig_del
+
+        self.assertTrue(vstatus["ok"])
+        self.assertEqual("1.0.266", vdata["targetVersion"])
+        self.assertEqual(2, vdata["total30d"])
+        self.assertEqual(2, vdata["prunedDocs"])
+        self.assertIn("crashEvents/evt_week_1_0000003", ver_deleted)
+        self.assertIn("crashEvents/evt_old_1_00000004", ver_deleted)
+
 
 if __name__ == "__main__":
     unittest.main()
