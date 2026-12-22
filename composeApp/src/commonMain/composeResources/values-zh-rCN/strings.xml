@@ -1785,6 +1785,9 @@
     <string name="webclip_mode_easel">网页卡片</string>
     <string name="webclip_mode_bookmark">书签</string>
     <string name="webclip_mode_article">文章</string>
+    <string name="webclip_auto_resync_label">自动</string>
+    <string name="webclip_auto_resync_on">打开此笔记时自动同步（已开启）</string>
+    <string name="webclip_auto_resync_off">打开此笔记时自动同步（已关闭）</string>
 
     <!-- 托盘图标、截屏与剪贴板历史 -->
     <string name="settings_section_capture">托盘、截屏与剪贴板</string>

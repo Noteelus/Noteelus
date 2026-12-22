@@ -1869,6 +1869,9 @@
     <string name="webclip_mode_easel">Веб-карточка</string>
     <string name="webclip_mode_bookmark">Закладка</string>
     <string name="webclip_mode_article">Статья</string>
+    <string name="webclip_auto_resync_label">Авто</string>
+    <string name="webclip_auto_resync_on">Автообновление при открытии заметки (вкл.)</string>
+    <string name="webclip_auto_resync_off">Автообновление при открытии заметки (выкл.)</string>
 
     <!-- Значок в трее, захват и буфер обмена -->
     <string name="settings_section_capture">Трей, Захват и Буфер обмена</string>

@@ -1813,6 +1813,9 @@
     <string name="webclip_mode_easel">Web card</string>
     <string name="webclip_mode_bookmark">Bookmark</string>
     <string name="webclip_mode_article">Article</string>
+    <string name="webclip_auto_resync_label">Auto</string>
+    <string name="webclip_auto_resync_on">Auto-resync when opening this note (on)</string>
+    <string name="webclip_auto_resync_off">Auto-resync when opening this note (off)</string>
 
     <!-- Desktop Tray, Capture Suite & Clipboard History Settings -->
     <string name="settings_section_capture">Tray, Capture &amp; Clipboard</string>

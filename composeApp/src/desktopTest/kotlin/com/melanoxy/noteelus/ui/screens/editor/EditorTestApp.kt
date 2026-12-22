@@ -298,6 +298,8 @@ class EditorTestApp(
     biometricStore: com.melanoxy.noteelus.data.services.NoteeKeyStore? = null,
     val fileStorageManager: InMemoryFileStorageManager = InMemoryFileStorageManager(),
     val mediaEditorEngine: com.melanoxy.noteelus.data.services.MediaEditorEngine = com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine(),
+    private val webClipRefresher: com.melanoxy.noteelus.data.capture.WebClipRefresher? = null,
+    private val deviceSettings: com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings? = null,
     defaultSpaceName: String? = "Personal",
 ) : AutoCloseable {
 
@@ -398,6 +400,8 @@ class EditorTestApp(
                     if (vault != null) SealedPdfDocumentRenderer(pdfRenderer) { vault } else pdfRenderer
                 }
                 single<com.melanoxy.noteelus.data.services.MediaEditorEngine> { mediaEditorEngine }
+                webClipRefresher?.let { refresher -> single<com.melanoxy.noteelus.data.capture.WebClipRefresher> { refresher } }
+                deviceSettings?.let { settings -> single<com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings> { settings } }
                 single { noteSnapshotter }
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }

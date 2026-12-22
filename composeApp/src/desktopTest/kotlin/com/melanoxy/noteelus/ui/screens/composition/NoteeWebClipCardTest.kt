@@ -127,4 +127,51 @@ class NoteeWebClipCardTest {
             Locale.setDefault(prevLocale)
         }
     }
+
+    @Test
+    fun autoResyncToggleRendersTriggersCallbackAndFormatsUtcTimestamp() {
+        val prevLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            var toggled = 0
+            val uiState = NoteeWebClipUiState(
+                meta = NoteeWebClipMeta(
+                    title = "Noteelus Guide",
+                    url = "https://noteelus.github.io/guide/",
+                    mode = NoteeWebClipMode.BOOKMARK,
+                    domain = "noteelus.github.io",
+                    updatedIso = "2026-12-20T12:40:00Z",
+                ),
+                canRefresh = true,
+                isAutoResyncEnabled = true,
+                onRefresh = {},
+                onToggleAutoResync = { toggled += 1 },
+            )
+
+            TestScene(width = 760, height = 420, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.windowBg).padding(16.dp)) {
+                        NoteeWebClipCard(uiState = uiState) {
+                            Text("Preview")
+                        }
+                    }
+                }
+            }.use { scene ->
+                scene.settle()
+
+                val autoBtn = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "webclip_auto_resync_button" },
+                )
+                val allTexts = scene.texts.map { it.first }
+                assertTrue(allTexts.contains("Auto"), "Auto toggle missing in $allTexts")
+                assertTrue(allTexts.any { it.startsWith("Updated 2026-12-") }, "Local formatted timestamp missing in $allTexts")
+
+                scene.clickAt(autoBtn.center.x, autoBtn.center.y)
+                scene.settle()
+                assertEquals(1, toggled)
+            }
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
 }

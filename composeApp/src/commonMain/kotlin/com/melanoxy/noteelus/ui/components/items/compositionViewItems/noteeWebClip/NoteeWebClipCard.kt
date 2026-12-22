@@ -52,8 +52,10 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.notee.NoteeWebClipMeta
 import com.melanoxy.noteelus.notee.NoteeWebClipMode
+import com.melanoxy.noteelus.ui.components.fileTree.formatLocalDate
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -61,6 +63,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.webclip_auto_resync_label
+import noteelus.composeapp.generated.resources.webclip_auto_resync_off
+import noteelus.composeapp.generated.resources.webclip_auto_resync_on
 import noteelus.composeapp.generated.resources.webclip_mode_article
 import noteelus.composeapp.generated.resources.webclip_mode_bookmark
 import noteelus.composeapp.generated.resources.webclip_mode_easel
@@ -76,6 +81,8 @@ data class NoteeWebClipUiState(
     val canRefresh: Boolean = false,
     val refreshError: String? = null,
     val onRefresh: (() -> Unit)? = null,
+    val isAutoResyncEnabled: Boolean = false,
+    val onToggleAutoResync: (() -> Unit)? = null,
 )
 
 private val WebClipIconRefresh: ImageVector by lazy {
@@ -160,6 +167,12 @@ private fun webClipMonogram(domain: String?, title: String): String {
     val source = domain?.takeIf { it.isNotBlank() } ?: title
     val letter = source.firstOrNull { it.isLetterOrDigit() } ?: 'W'
     return letter.uppercaseChar().toString()
+}
+
+private fun formatWebClipUpdatedLabel(raw: String): String {
+    val parsed = runCatching { kotlin.time.Instant.parse(raw.trim()) }.getOrNull()
+    return if (parsed != null) formatLocalDate(parsed.toEpochMilliseconds(), "yyyy-MM-dd HH:mm")
+    else raw.replace('T', ' ').take(16)
 }
 
 @Composable
@@ -256,6 +269,57 @@ fun NoteeWebClipCard(
                                     contentDescription = null,
                                     tint = Notee.colors.textMuted,
                                     modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    if (uiState.canRefresh && uiState.onToggleAutoResync != null) {
+                        val autoResyncTooltip = if (uiState.isAutoResyncEnabled) {
+                            Res.string.webclip_auto_resync_on
+                        } else {
+                            Res.string.webclip_auto_resync_off
+                        }
+                        val autoResyncTooltipText = stringResource(autoResyncTooltip)
+                        val autoResyncShape = RoundedCornerShape(7.dp)
+                        val autoResyncBorder = if (uiState.isAutoResyncEnabled) {
+                            Notee.colors.accent.copy(alpha = 0.45f)
+                        } else {
+                            Notee.colors.cardBorder
+                        }
+                        val autoResyncBg = if (uiState.isAutoResyncEnabled) {
+                            Notee.colors.accent.copy(alpha = 0.14f)
+                        } else {
+                            Color.Transparent
+                        }
+                        val autoResyncTextColor = if (uiState.isAutoResyncEnabled) {
+                            Notee.colors.accent
+                        } else {
+                            Notee.colors.textMuted
+                        }
+                        NoteeTooltip(labelResourceId = autoResyncTooltip) {
+                            Box(
+                                modifier = Modifier
+                                    .testTag("webclip_auto_resync_button")
+                                    .height(26.dp)
+                                    .clip(autoResyncShape)
+                                    .border(1.dp, autoResyncBorder, autoResyncShape)
+                                    .background(autoResyncBg)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .semantics { contentDescription = autoResyncTooltipText }
+                                    .clickable(role = Role.Switch) { uiState.onToggleAutoResync.invoke() }
+                                    .padding(horizontal = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.webclip_auto_resync_label),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = EditorStyle().copy(
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = autoResyncTextColor,
+                                    ),
                                 )
                             }
                         }
@@ -401,7 +465,7 @@ fun NoteeWebClipCard(
             ) {
                 if (updated != null) {
                     Text(
-                        text = stringResource(Res.string.webclip_updated_at, updated.replace('T', ' ').take(16)),
+                        text = stringResource(Res.string.webclip_updated_at, formatWebClipUpdatedLabel(updated)),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),

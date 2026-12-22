@@ -1813,6 +1813,9 @@
     <string name="webclip_mode_easel">Web kartı</string>
     <string name="webclip_mode_bookmark">Yer imi</string>
     <string name="webclip_mode_article">Makale</string>
+    <string name="webclip_auto_resync_label">Oto</string>
+    <string name="webclip_auto_resync_on">Bu not açıldığında otomatik yenileme (açık)</string>
+    <string name="webclip_auto_resync_off">Bu not açıldığında otomatik yenileme (kapalı)</string>
 
     <!-- Sistem Tepsisi, Yakalama ve Pano Geçmişi -->
     <string name="settings_section_capture">Tepsi, Yakalama &amp; Pano</string>

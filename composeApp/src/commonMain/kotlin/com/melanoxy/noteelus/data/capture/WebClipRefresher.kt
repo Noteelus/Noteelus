@@ -18,6 +18,7 @@ interface WebClipRefresher {
         blockStart: Int,
         blockEnd: Int,
         meta: NoteeWebClipMeta,
+        blockOrdinal: Int = -1,
     ): WebClipRefreshResult
 }
 
@@ -28,5 +29,6 @@ object UnavailableWebClipRefresher : WebClipRefresher {
         blockStart: Int,
         blockEnd: Int,
         meta: NoteeWebClipMeta,
+        blockOrdinal: Int,
     ): WebClipRefreshResult = WebClipRefreshResult.Failure("Webclip refresh is only available on Desktop")
 }

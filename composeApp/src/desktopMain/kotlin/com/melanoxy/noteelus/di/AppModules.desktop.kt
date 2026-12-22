@@ -225,12 +225,16 @@ actual fun platformModule() = module {
         )
     }
     single<com.melanoxy.noteelus.data.capture.WebClipRefresher> {
-        com.melanoxy.noteelus.data.capture.DesktopWebClipRefresher(
-            platform = get(),
-            webClipService = get(),
-            noteRepository = get(),
-            noteFiles = get(),
-        )
+        if (System.getProperty(DRIVE_SWITCH) == "off") {
+            com.melanoxy.noteelus.data.capture.UnavailableWebClipRefresher
+        } else {
+            com.melanoxy.noteelus.data.capture.DesktopWebClipRefresher(
+                platform = get(),
+                webClipService = get(),
+                noteRepository = get(),
+                noteFiles = get(),
+            )
+        }
     }
     single<com.melanoxy.noteelus.data.lan.LanDirectDiskWriter> {
         com.melanoxy.noteelus.data.lan.DesktopLanDirectDiskWriter()

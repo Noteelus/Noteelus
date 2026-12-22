@@ -1808,6 +1808,9 @@
     <string name="webclip_mode_easel">Carte web</string>
     <string name="webclip_mode_bookmark">Signet</string>
     <string name="webclip_mode_article">Article</string>
+    <string name="webclip_auto_resync_label">Auto</string>
+    <string name="webclip_auto_resync_on">Synchro auto à l'ouverture de cette note (active)</string>
+    <string name="webclip_auto_resync_off">Synchro auto à l'ouverture de cette note (inactive)</string>
 
     <!-- Réglages Tray, Capture & Presse-papiers -->
     <string name="settings_section_capture">Tray, Captures &amp; Presse-papiers</string>

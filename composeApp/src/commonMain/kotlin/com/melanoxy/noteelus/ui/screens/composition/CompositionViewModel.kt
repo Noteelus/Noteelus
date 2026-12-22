@@ -340,6 +340,7 @@ import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.utils.platformIsWeb
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
@@ -351,8 +352,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlin.math.abs
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
@@ -438,6 +440,7 @@ import noteelus.composeapp.generated.resources.composition_api_http_error
 import com.melanoxy.noteelus.data.capture.UnavailableWebClipRefresher
 import com.melanoxy.noteelus.data.capture.WebClipRefreshResult
 import com.melanoxy.noteelus.data.capture.WebClipRefresher
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
@@ -448,6 +451,8 @@ import com.melanoxy.noteelus.data.whiteboard.BoardElement
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
+import com.melanoxy.noteelus.notee.collectWebClipContainers
+import com.melanoxy.noteelus.notee.hasWebClipSnapshot
 import com.melanoxy.noteelus.notee.isWebClip
 import com.melanoxy.noteelus.notee.noteeBoardAlignWrite
 import com.melanoxy.noteelus.notee.noteeBoardHeightWrite
@@ -504,6 +509,7 @@ class CompositionViewModel(
     private val videoPlayer: VideoPlayer by inject()
     private val pdfRenderer: PdfDocumentRenderer = getKoin().getOrNull() ?: UnsupportedPdfDocumentRenderer
     private val webClipRefresher: WebClipRefresher = getKoin().getOrNull() ?: UnavailableWebClipRefresher
+    private val deviceSettings: DeviceSettings? = getKoin().getOrNull()
     // Brings the files of a note from Drive; none where Drive is not in the graph
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val driveTransfers = driveSync?.attachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
@@ -900,6 +906,8 @@ class CompositionViewModel(
     private val sectionsOpenedOrClosed = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val webClipsRefreshing = MutableStateFlow<Set<String>>(emptySet())
     private val webClipErrors = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val webClipAutoResyncNotes = MutableStateFlow(loadWebClipAutoResyncNotes())
+    private val autoFetchedInitialWebClips = MutableStateFlow<Set<String>>(emptySet())
 
     // Moves on when a paragraph gives back its key, so that the pane is built again without the pin
     private val paragraphPinChanges = MutableStateFlow(0)
@@ -954,6 +962,7 @@ class CompositionViewModel(
     init {
         refreshKeys()
         loadSavedApiAnswers()
+        observeWebClipAutoResync()
         // A sound stops and temporary online-only media clears when its note is left
         viewModelScope.launch {
             noteEditorSession.editorStateFlow.map { it.bufferId }.distinctUntilChanged().drop(1).collect {
@@ -1149,6 +1158,7 @@ class CompositionViewModel(
             .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
             .combine(webClipsRefreshing) { state, _ -> state }
             .combine(webClipErrors) { state, _ -> state }
+            .combine(webClipAutoResyncNotes) { state, _ -> state }
             .combine(apiAnswers) { (editorState, sections), answers -> Triple(editorState, sections, answers) }
             .combine(listedKeys) { state, _ -> state }
             // A new theme lays the note out again in its colours
@@ -1881,6 +1891,7 @@ class CompositionViewModel(
         }
         // The :::details sections read so far
         var sectionRank = 0
+        var webClipOrdinal = 0
 
         // The items of these parts, the empty lines that show among them. A container holds the items
         // of its own parts: the parser puts 8 containers at most one inside the other, so that this
@@ -2071,17 +2082,34 @@ class CompositionViewModel(
                         // when its opener says {open}. Any other container is of a newer version
                         is NoteeBlock.Container -> if (block.isWebClip()) {
                             val meta = parseWebClipMeta(block)
-                            val refreshing = key in webClipsRefreshing.value
-                            val refreshErr = webClipErrors.value[key]
+                            val ordinal = webClipOrdinal++
+                            val refreshKey = webClipRefreshKey(openNoteId, bufferId, ordinal)
+                            val refreshing = refreshKey in webClipsRefreshing.value
+                            val refreshErr = webClipErrors.value[refreshKey]
+                            val isReadOnly = openNoteId != null && isOpenNoteReadOnlyStateFlow.value
+                            val canRefreshClip = webClipRefresher.isSupported && isWebUrl(meta.url) && openNoteId != null && !isReadOnly
+                            val autoResyncOn = openNoteId != null && openNoteId in webClipAutoResyncNotes.value
                             CompositionItem.WebClip(
                                 key = key,
                                 uiState = NoteeWebClipUiState(
                                     meta = meta,
                                     isRefreshing = refreshing,
-                                    canRefresh = webClipRefresher.isSupported && isWebUrl(meta.url),
+                                    canRefresh = canRefreshClip,
                                     refreshError = refreshErr,
-                                    onRefresh = calls.of0(key, "webclip-refresh") {
-                                        refreshWebClip(key, openNoteId, block.start, block.end, meta)
+                                    onRefresh = if (canRefreshClip) {
+                                        calls.of0(key, "webclip-refresh") {
+                                            refreshWebClip(refreshKey, openNoteId, block.start, block.end, meta, ordinal)
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    isAutoResyncEnabled = autoResyncOn,
+                                    onToggleAutoResync = if (canRefreshClip) {
+                                        calls.of0(key, "webclip-auto-resync") {
+                                            toggleWebClipAutoResync(openNoteId)
+                                        }
+                                    } else {
+                                        null
                                     },
                                 ),
                                 items = itemsOf(block.blocks, group = key, container = block),
@@ -4303,26 +4331,100 @@ class CompositionViewModel(
         writeLineRemoved(built.bufferId, paragraph)
     }
 
+    private fun loadWebClipAutoResyncNotes(): Set<Long> =
+        deviceSettings?.string(KEY_WEBCLIP_AUTO_RESYNC_NOTES)
+            ?.split(',')
+            ?.mapNotNull { it.trim().toLongOrNull() }
+            ?.toSet()
+            .orEmpty()
+
+    private fun toggleWebClipAutoResync(noteId: Long) {
+        val next = webClipAutoResyncNotes.updateAndGet { current ->
+            if (noteId in current) current - noteId else current + noteId
+        }
+        deviceSettings?.setString(
+            KEY_WEBCLIP_AUTO_RESYNC_NOTES,
+            next.sorted().joinToString(","),
+        )
+    }
+
+    private fun webClipRefreshKey(noteId: Long?, bufferId: Long, ordinal: Int): String =
+        if (noteId != null) "$noteId:$ordinal" else "draft-$bufferId:$ordinal"
+
+    private fun observeWebClipAutoResync() {
+        viewModelScope.launch(Dispatchers.Default) {
+            noteEditorSession.editorStateFlow
+                .map { Triple(it.bufferId, it.noteId, it.textFieldValue.text) }
+                .distinctUntilChangedBy { it.first to it.second }
+                .collectLatest { (bufferId, noteId, text) ->
+                    if (!webClipRefresher.isSupported || noteId == null) return@collectLatest
+                    if (isOpenNoteReadOnlyStateFlow.value) return@collectLatest
+                    val containers = collectWebClipContainers(parseNoteeBlocks(text))
+                    if (containers.isEmpty()) return@collectLatest
+                    val autoResyncEnabled = noteId in webClipAutoResyncNotes.value
+                    containers.forEachIndexed { ordinal, container ->
+                        val meta = parseWebClipMeta(container)
+                        if (!isWebUrl(meta.url)) return@forEachIndexed
+                        val needsInitialSnapshot = !hasWebClipSnapshot(text, container) && meta.updatedIso == null
+                        val initialToken = "$noteId:$ordinal:${meta.url}"
+                        val isFirstInitialFetch = if (needsInitialSnapshot) {
+                            var added = false
+                            autoFetchedInitialWebClips.update { current ->
+                                if (initialToken in current) {
+                                    added = false
+                                    current
+                                } else {
+                                    added = true
+                                    current + initialToken
+                                }
+                            }
+                            added
+                        } else {
+                            false
+                        }
+                        val shouldRefresh = autoResyncEnabled || isFirstInitialFetch
+                        if (!shouldRefresh) return@forEachIndexed
+                        val refreshKey = webClipRefreshKey(noteId, bufferId, ordinal)
+                        refreshWebClipSuspend(refreshKey, noteId, container.start, container.end, meta, ordinal)
+                    }
+                }
+        }
+    }
+
     private fun refreshWebClip(
-        key: String,
+        refreshKey: String,
         noteId: Long?,
         blockStart: Int,
         blockEnd: Int,
         meta: com.melanoxy.noteelus.notee.NoteeWebClipMeta,
+        blockOrdinal: Int,
     ) {
         if (!webClipRefresher.isSupported) return
-        if (key in webClipsRefreshing.value) return
-        webClipsRefreshing.update { it + key }
-        webClipErrors.update { it - key }
+        if (refreshKey in webClipsRefreshing.value) return
         viewModelScope.launch {
-            try {
-                when (val result = webClipRefresher.refresh(noteId, blockStart, blockEnd, meta)) {
-                    is WebClipRefreshResult.Success -> webClipErrors.update { it - key }
-                    is WebClipRefreshResult.Failure -> webClipErrors.update { it + (key to result.reason) }
-                }
-            } finally {
-                webClipsRefreshing.update { it - key }
+            refreshWebClipSuspend(refreshKey, noteId, blockStart, blockEnd, meta, blockOrdinal)
+        }
+    }
+
+    private suspend fun refreshWebClipSuspend(
+        refreshKey: String,
+        noteId: Long?,
+        blockStart: Int,
+        blockEnd: Int,
+        meta: com.melanoxy.noteelus.notee.NoteeWebClipMeta,
+        blockOrdinal: Int,
+    ) {
+        if (!webClipRefresher.isSupported) return
+        if (refreshKey in webClipsRefreshing.value) return
+        webClipsRefreshing.update { it + refreshKey }
+        webClipErrors.update { it - refreshKey }
+        try {
+            when (val result = webClipRefresher.refresh(noteId, blockStart, blockEnd, meta, blockOrdinal = blockOrdinal)) {
+                is WebClipRefreshResult.Success -> webClipErrors.update { it - refreshKey }
+                is WebClipRefreshResult.Failure -> webClipErrors.update { it + (refreshKey to result.reason) }
             }
+        } finally {
+            webClipsRefreshing.update { it - refreshKey }
         }
     }
 
@@ -4730,6 +4832,8 @@ class CompositionViewModel(
         stopListeningToLocks?.invoke()
     }
 }
+
+private const val KEY_WEBCLIP_AUTO_RESYNC_NOTES = "webclip_auto_resync_notes"
 
 // A part of the note that fails to become an item is shown as an error line, with its text as typed,
 // so that it does not take the rest of the rendered pane with it

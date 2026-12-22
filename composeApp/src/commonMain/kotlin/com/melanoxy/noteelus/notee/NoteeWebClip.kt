@@ -116,11 +116,34 @@ private fun escapeWebClipAttr(value: String): String = buildString(value.length)
 private fun escapeWebClipLabel(value: String): String =
     value.replace('\r', ' ').replace('\n', ' ').replace("[", "(").replace("]", ")").trim()
 
+fun collectWebClipContainers(blocks: List<NoteeBlock>): List<NoteeBlock.Container> {
+    val result = mutableListOf<NoteeBlock.Container>()
+    fun walk(list: List<NoteeBlock>) {
+        for (block in list) {
+            if (block is NoteeBlock.Container) {
+                if (block.isWebClip()) result += block
+                walk(block.blocks)
+            }
+        }
+    }
+    walk(blocks)
+    return result
+}
+
+fun hasWebClipSnapshot(noteText: String, container: NoteeBlock.Container): Boolean {
+    val meta = parseWebClipMeta(container)
+    return when (meta.mode) {
+        NoteeWebClipMode.ARTICLE -> container.blocks.any { it !is NoteeBlock.Blank }
+        NoteeWebClipMode.BOOKMARK, NoteeWebClipMode.EASEL -> findFirstEmbedInfo(noteText, container.blocks) != null
+    }
+}
+
 fun formatWebClipBlock(
     meta: NoteeWebClipMeta,
     imageStoredName: String? = null,
     imageAlt: String = meta.title,
     bodyMarkdown: String? = null,
+    imageAttributesSuffix: String = "",
 ): String {
     val label = escapeWebClipLabel(meta.title.ifBlank { meta.domain ?: meta.url })
     val attrs = buildList {
@@ -141,7 +164,7 @@ fun formatWebClipBlock(
         append(":::webclip[$label]{${attrs.joinToString(" ")}}\n")
         if (!imageStoredName.isNullOrBlank()) {
             val safeAlt = escapeWebClipLabel(imageAlt.ifBlank { "Webclip" })
-            append("![$safeAlt]($imageStoredName)\n")
+            append("![$safeAlt]($imageStoredName)$imageAttributesSuffix\n")
         }
         if (!bodyMarkdown.isNullOrBlank()) {
             append(bodyMarkdown.trim()).append('\n')
@@ -158,24 +181,79 @@ fun updateWebClipBlockInNote(
     newUpdatedIso: String,
     newTitle: String? = null,
     newExcerpt: String? = null,
+    newBodyMarkdown: String? = null,
+    expectedUrl: String? = null,
+    expectedMode: NoteeWebClipMode? = null,
+    blockOrdinal: Int? = null,
 ): String? {
-    if (blockStart < 0 || blockEnd > noteText.length || blockStart >= blockEnd) return null
     val blocks = parseNoteeBlocks(noteText)
-    val container = findWebClipContainer(blocks, blockStart, blockEnd) ?: return null
+    val container = findTargetWebClipContainer(
+        blocks = blocks,
+        noteTextLength = noteText.length,
+        blockStart = blockStart,
+        blockEnd = blockEnd,
+        expectedUrl = expectedUrl,
+        expectedMode = expectedMode,
+        blockOrdinal = blockOrdinal,
+    ) ?: return null
     val meta = parseWebClipMeta(container)
     val updatedMeta = meta.copy(
         title = newTitle?.takeIf { it.isNotBlank() } ?: meta.title,
         updatedIso = newUpdatedIso,
         excerpt = newExcerpt?.takeIf { it.isNotBlank() } ?: meta.excerpt,
     )
-    val existingFirstEmbed = findFirstEmbedDest(noteText, container.blocks)
-    val finalImage = newImageStoredName ?: existingFirstEmbed
+    val existingEmbed = findFirstEmbedInfo(noteText, container.blocks)
+    val finalImage = newImageStoredName ?: existingEmbed?.dest
+    val finalBody = when {
+        newBodyMarkdown != null -> newBodyMarkdown
+        updatedMeta.mode == NoteeWebClipMode.ARTICLE ->
+            extractArticleBodyMarkdown(noteText, container.blocks, existingEmbed?.dest)
+        else -> null
+    }
     val replacement = formatWebClipBlock(
         meta = updatedMeta,
         imageStoredName = finalImage,
         imageAlt = updatedMeta.title,
+        bodyMarkdown = finalBody,
+        imageAttributesSuffix = existingEmbed?.attributesSuffix.orEmpty(),
     )
     return noteText.substring(0, container.start) + replacement + noteText.substring(container.end)
+}
+
+private data class WebClipEmbedInfo(
+    val dest: String,
+    val attributesSuffix: String,
+)
+
+private fun findTargetWebClipContainer(
+    blocks: List<NoteeBlock>,
+    noteTextLength: Int,
+    blockStart: Int,
+    blockEnd: Int,
+    expectedUrl: String?,
+    expectedMode: NoteeWebClipMode?,
+    blockOrdinal: Int?,
+): NoteeBlock.Container? {
+    if (blockStart in 0 until blockEnd && blockEnd <= noteTextLength) {
+        findWebClipContainer(blocks, blockStart, blockEnd)?.let { return it }
+    }
+    val all = collectWebClipContainers(blocks)
+    if (blockOrdinal != null) {
+        val byOrdinal = all.getOrNull(blockOrdinal)
+        if (byOrdinal != null) {
+            val m = parseWebClipMeta(byOrdinal)
+            val urlMatches = expectedUrl == null || m.url == expectedUrl
+            val modeMatches = expectedMode == null || m.mode == expectedMode
+            if (urlMatches && modeMatches) return byOrdinal
+        }
+    }
+    if (expectedUrl != null) {
+        return all.filter {
+            val m = parseWebClipMeta(it)
+            m.url == expectedUrl && (expectedMode == null || m.mode == expectedMode)
+        }.singleOrNull()
+    }
+    return null
 }
 
 private fun findWebClipContainer(blocks: List<NoteeBlock>, start: Int, end: Int): NoteeBlock.Container? {
@@ -188,17 +266,45 @@ private fun findWebClipContainer(blocks: List<NoteeBlock>, start: Int, end: Int)
     return null
 }
 
-private fun findFirstEmbedDest(noteText: String, blocks: List<NoteeBlock>): String? {
+private fun findFirstEmbedInfo(noteText: String, blocks: List<NoteeBlock>): WebClipEmbedInfo? {
     for (block in blocks) {
         when (block) {
             is NoteeBlock.Paragraph -> {
                 val slice = noteText.substring(block.start, block.end)
-                val dest = noteeEmbedSpansOf(slice)?.firstOrNull()?.embed?.dest
-                if (!dest.isNullOrBlank()) return dest
+                val span = noteeEmbedSpansOf(slice)?.firstOrNull()
+                if (span != null && span.embed.dest.isNotBlank()) {
+                    val attrs = span.embed.attributes.orEmpty()
+                    return WebClipEmbedInfo(dest = span.embed.dest, attributesSuffix = attrs)
+                }
             }
-            is NoteeBlock.Container -> findFirstEmbedDest(noteText, block.blocks)?.let { return it }
+            is NoteeBlock.Container -> findFirstEmbedInfo(noteText, block.blocks)?.let { return it }
             else -> Unit
         }
     }
     return null
+}
+
+private fun extractArticleBodyMarkdown(
+    noteText: String,
+    blocks: List<NoteeBlock>,
+    leadingCoverDest: String?,
+): String? {
+    val firstNonBlank = blocks.indexOfFirst { it !is NoteeBlock.Blank }
+    if (firstNonBlank < 0) return null
+    val startIndex = if (leadingCoverDest != null) {
+        val block = blocks[firstNonBlank]
+        if (block is NoteeBlock.Paragraph) {
+            val slice = noteText.substring(block.start, block.end)
+            val spans = noteeEmbedSpansOf(slice)
+            if (spans?.size == 1 && spans[0].embed.dest == leadingCoverDest) firstNonBlank + 1 else firstNonBlank
+        } else {
+            firstNonBlank
+        }
+    } else {
+        firstNonBlank
+    }
+    val remaining = blocks.drop(startIndex)
+    val first = remaining.firstOrNull { it !is NoteeBlock.Blank } ?: return null
+    val last = remaining.lastOrNull { it !is NoteeBlock.Blank } ?: return null
+    return noteText.substring(first.start, last.end).trim().takeIf { it.isNotBlank() }
 }

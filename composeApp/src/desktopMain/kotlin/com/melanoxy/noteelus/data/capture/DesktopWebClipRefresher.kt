@@ -25,9 +25,13 @@ class DesktopWebClipRefresher(
         blockStart: Int,
         blockEnd: Int,
         meta: NoteeWebClipMeta,
+        blockOrdinal: Int,
     ): WebClipRefreshResult = withContext(Dispatchers.IO) {
         if (noteId == null) return@withContext WebClipRefreshResult.Failure("Note non enregistrée")
         val nowIso = Instant.now().toString()
+        val ordinalArg = blockOrdinal.takeIf { it >= 0 }
+        val openText = noteRepository.noteEditorSession.editorStateFlow.value
+            .takeIf { it.noteId == noteId }?.textFieldValue?.text
 
         when (meta.mode) {
             NoteeWebClipMode.EASEL -> {
@@ -54,7 +58,7 @@ class DesktopWebClipRefresher(
                     if (pngBytes.isEmpty()) {
                         return@withContext WebClipRefreshResult.Failure("Capture vide")
                     }
-                    val batch = noteFiles.batch(noteId = noteId, draftPlace = null, openText = null, legend = newTitle ?: meta.title)
+                    val batch = noteFiles.batch(noteId = noteId, draftPlace = null, openText = openText, legend = newTitle ?: meta.title)
                     val stored = batch.store("webclip-${System.currentTimeMillis()}.png", "png", pngBytes)
                     val updated = try {
                         noteRepository.transformNoteContent(noteId) { current ->
@@ -65,6 +69,9 @@ class DesktopWebClipRefresher(
                                 newImageStoredName = stored.storedName,
                                 newUpdatedIso = nowIso,
                                 newTitle = newTitle,
+                                expectedUrl = meta.url,
+                                expectedMode = meta.mode,
+                                blockOrdinal = ordinalArg,
                             )
                         }
                     } catch (_: ContainerLockedException) {
@@ -77,15 +84,40 @@ class DesktopWebClipRefresher(
                 }
             }
 
-            NoteeWebClipMode.BOOKMARK, NoteeWebClipMode.ARTICLE -> {
+            NoteeWebClipMode.BOOKMARK -> {
                 val html = webClipService.fetchText(meta.url).getOrElse { err ->
                     return@withContext WebClipRefreshResult.Failure(err.message ?: "Téléchargement impossible")
                 }
                 val extracted = WebClipArticleExtractor.extract(html, meta.url)
                 val cover = extracted.heroImageUrl?.let { webClipService.downloadImageAttachment(it, "webclip-cover") }
-                val storedName = cover?.bytes?.let { bytes ->
-                    noteFiles.batch(noteId = noteId, draftPlace = null, openText = null, legend = extracted.title)
+                var storedName = cover?.bytes?.let { bytes ->
+                    noteFiles.batch(noteId = noteId, draftPlace = null, openText = openText, legend = extracted.title)
                         .store(cover.fileName, cover.extension, bytes).storedName
+                }
+                if (storedName == null && platform.isSupported) {
+                    val tmpPng = File.createTempFile("noteelus-webclip-bookmark-", ".png")
+                    try {
+                        val snap = platform.captureWebclipSnapshot(
+                            url = meta.url,
+                            viewportW = 1280,
+                            viewportH = 800,
+                            scrollY = 0,
+                            cropL = 0.0,
+                            cropT = 0.0,
+                            cropW = 1.0,
+                            cropH = 1.0,
+                            outPngPath = tmpPng.absolutePath,
+                        )
+                        if (snap.isSuccess && tmpPng.isFile && tmpPng.length() > 0L) {
+                            val pngBytes = tmpPng.readBytes()
+                            if (pngBytes.isNotEmpty()) {
+                                storedName = noteFiles.batch(noteId = noteId, draftPlace = null, openText = openText, legend = extracted.title)
+                                    .store("webclip-${System.currentTimeMillis()}.png", "png", pngBytes).storedName
+                            }
+                        }
+                    } finally {
+                        runCatching { tmpPng.delete() }
+                    }
                 }
                 val updated = try {
                     noteRepository.transformNoteContent(noteId) { current ->
@@ -97,6 +129,55 @@ class DesktopWebClipRefresher(
                             newUpdatedIso = nowIso,
                             newTitle = extracted.title,
                             newExcerpt = extracted.excerpt,
+                            expectedUrl = meta.url,
+                            expectedMode = meta.mode,
+                            blockOrdinal = ordinalArg,
+                        )
+                    }
+                } catch (_: ContainerLockedException) {
+                    return@withContext WebClipRefreshResult.Failure("Conteneur verrouillé")
+                }
+                if (updated) WebClipRefreshResult.Success(noteId, storedName)
+                else WebClipRefreshResult.Failure("Bloc Webclip modifié ou introuvable")
+            }
+
+            NoteeWebClipMode.ARTICLE -> {
+                val html = webClipService.fetchText(meta.url).getOrElse { err ->
+                    return@withContext WebClipRefreshResult.Failure(err.message ?: "Téléchargement impossible")
+                }
+                val extracted = WebClipArticleExtractor.extract(html, meta.url)
+                val batch = noteFiles.batch(noteId = noteId, draftPlace = null, openText = openText, legend = extracted.title)
+                val cover = extracted.heroImageUrl?.let { webClipService.downloadImageAttachment(it, "webclip-cover") }
+                val storedName = cover?.bytes?.let { bytes ->
+                    batch.store(cover.fileName, cover.extension, bytes).storedName
+                }
+                var rewrittenBody = extracted.markdownBody
+                val extraImages = extracted.imageUrls
+                    .filter { it != extracted.heroImageUrl }
+                    .take(12)
+                    .mapIndexedNotNull { idx, imgUrl ->
+                        webClipService.downloadImageAttachment(imgUrl, "webclip-img-$idx")?.let { imgUrl to it }
+                    }
+                for ((remoteUrl, imgAtt) in extraImages) {
+                    val stored = imgAtt.bytes?.let { batch.store(imgAtt.fileName, imgAtt.extension, it) }
+                    if (stored != null) {
+                        rewrittenBody = rewrittenBody.replace("]($remoteUrl)", "](${stored.storedName})")
+                    }
+                }
+                val updated = try {
+                    noteRepository.transformNoteContent(noteId) { current ->
+                        updateWebClipBlockInNote(
+                            noteText = current,
+                            blockStart = blockStart,
+                            blockEnd = blockEnd,
+                            newImageStoredName = storedName,
+                            newUpdatedIso = nowIso,
+                            newTitle = extracted.title,
+                            newExcerpt = extracted.excerpt,
+                            newBodyMarkdown = rewrittenBody,
+                            expectedUrl = meta.url,
+                            expectedMode = meta.mode,
+                            blockOrdinal = ordinalArg,
                         )
                     }
                 } catch (_: ContainerLockedException) {

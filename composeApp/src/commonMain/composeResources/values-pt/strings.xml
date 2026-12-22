@@ -1813,6 +1813,9 @@
     <string name="webclip_mode_easel">Cartão web</string>
     <string name="webclip_mode_bookmark">Marcador</string>
     <string name="webclip_mode_article">Artigo</string>
+    <string name="webclip_auto_resync_label">Auto</string>
+    <string name="webclip_auto_resync_on">Sincronização automática ao abrir esta nota (ativa)</string>
+    <string name="webclip_auto_resync_off">Sincronização automática ao abrir esta nota (inativa)</string>
 
     <!-- Área de notificação, Capturas e Área de transferência -->
     <string name="settings_section_capture">Bandeja, Capturas e Área de transferência</string>

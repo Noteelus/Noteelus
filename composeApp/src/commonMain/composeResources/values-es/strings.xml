@@ -1813,6 +1813,9 @@
     <string name="webclip_mode_easel">Tarjeta web</string>
     <string name="webclip_mode_bookmark">Marcador</string>
     <string name="webclip_mode_article">Artículo</string>
+    <string name="webclip_auto_resync_label">Auto</string>
+    <string name="webclip_auto_resync_on">Sincronización automática al abrir esta nota (activada)</string>
+    <string name="webclip_auto_resync_off">Sincronización automática al abrir esta nota (desactivada)</string>
 
     <!-- Bandeja, Capturas y Portapapeles -->
     <string name="settings_section_capture">Bandeja, Capturas y Portapapeles</string>
