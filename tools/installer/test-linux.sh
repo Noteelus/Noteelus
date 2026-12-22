@@ -110,4 +110,51 @@ docker run --rm -i --platform linux/amd64 \
         echo "$out" | grep -qi "noteelus"
     '
 
+echo "=== 3. Checking AppImage update metadata and desktop entry ==="
+docker run --rm --platform linux/amd64 \
+    -v "$abs_appimage:/app/Noteelus.AppImage:ro" \
+    -e APPIMAGE_EXTRACT_AND_RUN=1 \
+    -e LC_ALL=C.UTF-8 \
+    -e LANG=C.UTF-8 \
+    -e EXPECTED_VERSION="$version" \
+    "$image_tag" \
+    bash -lc '
+        set -euo pipefail
+        '"$PREP_SNIPPET"'
+        expected_upd="gh-releases-zsync|Noteelus|noteelus.github.io|latest|Noteelus-*-linux-x86_64.AppImage.zsync"
+        actual_upd=$("$BIN" --appimage-updateinformation)
+        echo "updateinformation: $actual_upd"
+        [ "$actual_upd" = "$expected_upd" ]
+        cd /tmp
+        rm -rf squashfs-root
+        "$BIN" --appimage-extract noteelus.desktop >/dev/null
+        desktop=squashfs-root/noteelus.desktop
+        cat "$desktop"
+        grep -qx "X-AppImage-Homepage=https://noteelus.github.io/" "$desktop"
+        grep -qx "X-AppImage-Name=Noteelus" "$desktop"
+        grep -qx "X-AppImage-Version=${EXPECTED_VERSION}" "$desktop"
+        grep -qx "X-AppImage-Arch=x86_64" "$desktop"
+        grep -qx "X-AppImage-UpdateURL=https://github.com/Noteelus/noteelus.github.io" "$desktop"
+        rm -rf squashfs-root
+    '
+
+if [ -f "${appimage}.zsync" ]; then
+    echo "=== 4. Verifying ${appimage}.zsync ==="
+    expected_url="$(basename "$appimage")"
+    expected_sha1="$(shasum -a 1 "$appimage" | awk '{print $1}')"
+    expected_sha256="$(shasum -a 256 "$appimage" | awk '{print $1}')"
+    header=$(LC_ALL=C awk 'BEGIN{RS="\r?\n\r?\n"} {print; exit}' "${appimage}.zsync")
+    printf '%s\n' "$header" | grep -q '^zsync:'
+    printf '%s\n' "$header" | grep -qx "URL: ${expected_url}"
+    if printf '%s\n' "$header" | grep -qix "SHA-1: ${expected_sha1}"; then
+        echo ".zsync verified (URL=${expected_url}, SHA-1=${expected_sha1})"
+    elif printf '%s\n' "$header" | grep -qix "File-Hash: SHA-256:${expected_sha256}"; then
+        echo ".zsync verified (URL=${expected_url}, SHA-256=${expected_sha256})"
+    else
+        echo "Error: .zsync digest did not match $appimage"
+        printf '%s\n' "$header"
+        exit 1
+    fi
+fi
+
 echo "Linux AppImage smoke tests PASSED."

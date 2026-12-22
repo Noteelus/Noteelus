@@ -206,7 +206,35 @@ def fs_delete_doc(project_id: str, token: str, doc_path: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+DELTA_ASSET_RE = re.compile(
+    r"^Noteelus-delta-[^-]+-to-[^-]+-(mac-apple-silicon|mac-intel|windows|linux-x64|android)\.ndelta$",
+    re.I,
+)
+DELTA_PLATFORM_MAP = {
+    "mac-apple-silicon": "macArm",
+    "mac-intel": "macIntel",
+    "windows": "windows",
+    "linux-x64": "linux",
+    "android": "android",
+}
+
+
+def classify_asset_detail(name: str) -> tuple[str, str]:
+    """Returns (platform_category, kind) where kind is 'full', 'delta', or 'meta'."""
+    if name.lower().endswith(".zsync"):
+        return "other", "meta"
+    m = DELTA_ASSET_RE.match(name)
+    if m:
+        return DELTA_PLATFORM_MAP[m.group(1).lower()], "delta"
+    return classify_asset(name), "full"
+
+
 def classify_asset(name: str) -> str:
+    if name.lower().endswith(".zsync"):
+        return "other"
+    m = DELTA_ASSET_RE.match(name)
+    if m:
+        return DELTA_PLATFORM_MAP[m.group(1).lower()]
     if re.search(r"android.*\.apk$", name, re.I):
         return "android"
     if re.search(r"windows.*\.exe$", name, re.I):
@@ -254,7 +282,16 @@ def fetch_releases(site_repo: str, gh_token: str | None) -> dict[str, Any]:
         "linux": 0,
         "other": 0,
     }
+    delta_platforms = {
+        "android": 0,
+        "windows": 0,
+        "macArm": 0,
+        "macIntel": 0,
+        "linux": 0,
+    }
     total = 0
+    delta_total = 0
+    zsync_checks = 0
     latest_version = ""
     latest_date = ""
     recent: list[dict[str, Any]] = []
@@ -269,33 +306,57 @@ def fetch_releases(site_repo: str, gh_token: str | None) -> dict[str, Any]:
             latest_date = pub
 
         rel_p = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
+        rel_dp = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
         rel_total = 0
+        rel_delta = 0
         for asset in rel.get("assets") or []:
             cnt = int(asset.get("download_count") or 0)
-            cat = classify_asset(str(asset.get("name") or ""))
+            cat, kind = classify_asset_detail(str(asset.get("name") or ""))
+            if kind == "meta":
+                zsync_checks += cnt
+                continue
             platforms[cat] += cnt
             rel_total += cnt
-            if cat == "android":
-                rel_p["a"] += cnt
-            elif cat == "windows":
-                rel_p["w"] += cnt
-            elif cat == "macArm":
-                rel_p["ms"] += cnt
-            elif cat == "macIntel":
-                rel_p["mi"] += cnt
-            elif cat == "linux":
-                rel_p["l"] += cnt
+            if kind == "delta":
+                delta_total += cnt
+                rel_delta += cnt
+                if cat in delta_platforms:
+                    delta_platforms[cat] += cnt
+            short_key = {
+                "android": "a",
+                "windows": "w",
+                "macArm": "ms",
+                "macIntel": "mi",
+                "linux": "l",
+            }.get(cat)
+            if short_key is not None:
+                rel_p[short_key] += cnt
+                if kind == "delta":
+                    rel_dp[short_key] += cnt
         total += rel_total
         if len(recent) < RECENT_RELEASES_LIMIT:
-            recent.append({"tag": tag, "date": pub, "total": rel_total, "p": rel_p})
+            recent.append(
+                {
+                    "tag": tag,
+                    "date": pub,
+                    "total": rel_total,
+                    "d": rel_delta,
+                    "p": rel_p,
+                    "dp": rel_dp,
+                }
+            )
 
     published_count = sum(1 for r in all_releases if not r.get("draft"))
     return {
         "total": total,
+        "fullTotal": max(0, total - delta_total),
+        "deltaTotal": delta_total,
+        "zsyncChecks": zsync_checks,
         "releasesCount": published_count,
         "latestVersion": latest_version,
         "latestDate": latest_date,
         "platforms": platforms,
+        "deltaPlatforms": delta_platforms,
         "recentReleases": recent,
     }
 
@@ -928,6 +989,8 @@ def merge_history(
         "d": today_str,
         "dl": int(downloads["total"]),
         "dDl": 0,
+        "dlD": int(downloads.get("deltaTotal") or 0),
+        "dDlD": 0,
         "p": {
             "a": int(p["android"]),
             "w": int(p["windows"]),
@@ -967,19 +1030,26 @@ def merge_history(
 
     sorted_rows = [by_date[k] for k in sorted(by_date.keys())]
 
-    # Recompute dDl accurately from previous entry.
+    # Recompute dDl and dDlD accurately from previous entry.
     for idx, row in enumerate(sorted_rows):
         if idx == 0:
             row["dDl"] = 0
+            row["dDlD"] = 0
         else:
             prev_dl = int(sorted_rows[idx - 1].get("dl") or 0)
             row["dDl"] = max(0, int(row.get("dl") or 0) - prev_dl)
+            if "dlD" in sorted_rows[idx - 1] and "dlD" in row:
+                prev_dld = int(sorted_rows[idx - 1].get("dlD") or 0)
+                row["dDlD"] = max(0, int(row.get("dlD") or 0) - prev_dld)
+            else:
+                row["dDlD"] = 0
 
     # Compute d1, d7, d30 deltas relative to today.
     cur_total = int(downloads["total"])
+    cur_delta_total = int(downloads.get("deltaTotal") or 0)
     today_dt = dt.date.fromisoformat(today_str)
 
-    def delta_since(days: int) -> int:
+    def delta_since(days: int, field: str, current_val: int) -> int:
         cutoff = (today_dt - dt.timedelta(days=days)).isoformat()
         ref_row = None
         for r in sorted_rows:
@@ -990,28 +1060,47 @@ def merge_history(
         if ref_row is None:
             # If history is shorter than window, use earliest snapshot (0 if only 1 day).
             if len(sorted_rows) >= 2 and days > 1:
-                return max(0, cur_total - int(sorted_rows[0].get("dl") or 0))
+                return max(0, current_val - int(sorted_rows[0].get(field) or 0))
             return 0
-        return max(0, cur_total - int(ref_row.get("dl") or 0))
+        return max(0, current_val - int(ref_row.get(field) or 0))
 
-    deltas = {"d1": delta_since(1), "d7": delta_since(7), "d30": delta_since(30)}
+    deltas = {
+        "d1": delta_since(1, "dl", cur_total),
+        "d7": delta_since(7, "dl", cur_total),
+        "d30": delta_since(30, "dl", cur_total),
+        "deltaD1": delta_since(1, "dlD", cur_delta_total),
+        "deltaD7": delta_since(7, "dlD", cur_delta_total),
+        "deltaD30": delta_since(30, "dlD", cur_delta_total),
+    }
 
-    def split_window(days: int) -> tuple[int, int]:
+    def split_window(days: int) -> tuple[int, int, int, int]:
         cutoff = (today_dt - dt.timedelta(days=days - 1)).isoformat()
         new_cnt = 0
-        upd_cnt = 0
+        delta_cnt = 0
+        full_upd_cnt = 0
         for r in sorted_rows:
             if r["d"] < cutoff:
                 continue
             s_dl = int(r.get("sDl") or 0)
             d_dl = int(r.get("dDl") or 0)
+            d_delta = int(r.get("dDlD") or 0)
             new_cnt += s_dl
-            upd_cnt += max(0, d_dl - s_dl)
-        return new_cnt, upd_cnt
+            delta_cnt += d_delta
+            full_upd_cnt += max(0, d_dl - s_dl - d_delta)
+        return new_cnt, delta_cnt + full_upd_cnt, delta_cnt, full_upd_cnt
 
-    new7, upd7 = split_window(7)
-    new30, upd30 = split_window(30)
-    split = {"new7d": new7, "upd7d": upd7, "new30d": new30, "upd30d": upd30}
+    new7, upd7, delta7, full_upd7 = split_window(7)
+    new30, upd30, delta30, full_upd30 = split_window(30)
+    split = {
+        "new7d": new7,
+        "upd7d": upd7,
+        "delta7d": delta7,
+        "fullUpd7d": full_upd7,
+        "new30d": new30,
+        "upd30d": upd30,
+        "delta30d": delta30,
+        "fullUpd30d": full_upd30,
+    }
 
     # Keep only last MAX_HISTORY_DAYS in main dashboard doc; archive older rows by year.
     archive_by_year: dict[str, list[dict[str, Any]]] = {}

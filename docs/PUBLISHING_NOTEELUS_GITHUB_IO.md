@@ -34,14 +34,20 @@ La page `https://noteelus.github.io/download/` détecte le système du visiteur 
 # 2. (Optionnel si Docker est lancé) Smoke test du binaire Linux
 ./tools/installer/test-linux.sh
 
-# 3. Publier la release sur Noteelus/noteelus.github.io
+# 3. Publier la release sur Noteelus/noteelus.github.io (installeurs + .zsync AppImage + deltas .ndelta)
 VERSION=$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' composeApp/build.gradle.kts)
+EXTRA_ASSETS=()
+[ -f "dist/Noteelus-$VERSION-linux-x86_64.AppImage.zsync" ] && EXTRA_ASSETS+=("dist/Noteelus-$VERSION-linux-x86_64.AppImage.zsync")
+for d in dist/Noteelus-delta-*-to-"$VERSION"-*.ndelta; do
+  [ -f "$d" ] && EXTRA_ASSETS+=("$d")
+done
 gh release create "v$VERSION" \
   "dist/Noteelus-$VERSION-mac-apple-silicon.pkg" \
   "dist/Noteelus-$VERSION-mac-intel.pkg" \
   "dist/Noteelus-$VERSION-windows.exe" \
   "dist/Noteelus-$VERSION-linux-x86_64.AppImage" \
   "dist/Noteelus-$VERSION-android.apk" \
+  "${EXTRA_ASSETS[@]}" \
   --repo Noteelus/noteelus.github.io \
   --title "Noteelus $VERSION" \
   --notes "See full changelog at https://noteelus.github.io/release-notes/#v$VERSION"

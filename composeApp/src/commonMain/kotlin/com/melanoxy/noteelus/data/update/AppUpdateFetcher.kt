@@ -118,18 +118,19 @@ class KtorUpdateManifestFetcher(
             val dto = json.decodeFromString(GitHubReleaseDto.serializer(), text)
             val cleanVersion = dto.tagName.trim().removePrefix("v").removePrefix("V")
             if (parseSemVer(cleanVersion) == null) return null
+            val deltasByPlatform = parseGitHubDeltas(dto.assets, cleanVersion)
             val mapped = buildMap {
-                findAsset(dto.assets) { name ->
+                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.MAC_APPLE_SILICON.key].orEmpty()) { name ->
                     name.matches(MAC_APPLE_SILICON_REGEX) ||
                         (name.matches(MAC_GENERIC_PKG_REGEX) && !name.contains(INTEL_MARKER_REGEX))
                 }?.let { put(UpdatePlatformKey.MAC_APPLE_SILICON.key, it) }
-                findAsset(dto.assets) { it.matches(MAC_INTEL_REGEX) }
+                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.MAC_INTEL.key].orEmpty()) { it.matches(MAC_INTEL_REGEX) }
                     ?.let { put(UpdatePlatformKey.MAC_INTEL.key, it) }
-                findAsset(dto.assets) { it.matches(WINDOWS_REGEX) }
+                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.WINDOWS.key].orEmpty()) { it.matches(WINDOWS_REGEX) }
                     ?.let { put(UpdatePlatformKey.WINDOWS.key, it) }
-                findAsset(dto.assets) { it.matches(LINUX_X64_REGEX) }
+                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.LINUX_X64.key].orEmpty()) { it.matches(LINUX_X64_REGEX) }
                     ?.let { put(UpdatePlatformKey.LINUX_X64.key, it) }
-                findAsset(dto.assets) { it.matches(ANDROID_REGEX) }
+                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.ANDROID.key].orEmpty()) { it.matches(ANDROID_REGEX) }
                     ?.let { put(UpdatePlatformKey.ANDROID.key, it) }
             }
             UpdateManifest(
@@ -145,7 +146,43 @@ class KtorUpdateManifestFetcher(
         }
     }
 
-    private fun findAsset(assets: List<GitHubAssetDto>, predicate: (String) -> Boolean): UpdateAsset? {
+    private fun parseGitHubDeltas(assets: List<GitHubAssetDto>, targetVersion: String): Map<String, List<UpdateDelta>> {
+        val grouped = mutableMapOf<String, MutableList<UpdateDelta>>()
+        for (dto in assets) {
+            val match = DELTA_ASSET_REGEX.matchEntire(dto.name) ?: continue
+            val fromVersion = match.groupValues[1]
+            val toVersion = match.groupValues[2]
+            val platformKey = match.groupValues[3]
+            if (toVersion != targetVersion) continue
+            if (parseSemVer(fromVersion) == null) continue
+            val kind = if (platformKey == UpdatePlatformKey.LINUX_X64.key || platformKey == UpdatePlatformKey.ANDROID.key) {
+                "file"
+            } else {
+                "tree"
+            }
+            val sha256 = dto.digest?.trim()?.takeIf { it.startsWith("sha256:", ignoreCase = true) }
+                ?.substringAfter(':')?.lowercase()?.takeIf { isValidSha256(it) }
+            grouped.getOrPut(platformKey) { mutableListOf() }.add(
+                UpdateDelta(
+                    fromVersion = fromVersion,
+                    kind = kind,
+                    name = dto.name,
+                    url = dto.downloadUrl,
+                    size = dto.size,
+                    sha256 = sha256,
+                )
+            )
+        }
+        return grouped.mapValues { (_, list) ->
+            list.sortedByDescending { parseSemVer(it.fromVersion) }
+        }
+    }
+
+    private fun findAsset(
+        assets: List<GitHubAssetDto>,
+        deltas: List<UpdateDelta>,
+        predicate: (String) -> Boolean,
+    ): UpdateAsset? {
         val dto = assets.firstOrNull { predicate(it.name) } ?: return null
         val sha256 = dto.digest?.trim()?.takeIf { it.startsWith("sha256:", ignoreCase = true) }
             ?.substringAfter(':')?.lowercase()?.takeIf { isValidSha256(it) }
@@ -154,6 +191,7 @@ class KtorUpdateManifestFetcher(
             url = dto.downloadUrl,
             size = dto.size,
             sha256 = sha256,
+            deltas = deltas,
         )
     }
 
@@ -181,5 +219,6 @@ class KtorUpdateManifestFetcher(
         val WINDOWS_REGEX = Regex(""".*windows.*\.exe$""", RegexOption.IGNORE_CASE)
         val LINUX_X64_REGEX = Regex(""".*linux.*(x86_64|amd64|x64).*\.AppImage$""", RegexOption.IGNORE_CASE)
         val ANDROID_REGEX = Regex(""".*android.*\.apk$""", RegexOption.IGNORE_CASE)
+        val DELTA_ASSET_REGEX = Regex("""^Noteelus-delta-([^-]+)-to-([^-]+)-(mac-apple-silicon|mac-intel|windows|linux-x64|android)\.ndelta$""")
     }
 }

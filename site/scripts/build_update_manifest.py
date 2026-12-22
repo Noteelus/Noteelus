@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Generates site/update.json from site/CHANGELOG.md and local installers in dist/."""
 import argparse
+import gzip
 import hashlib
 import json
 import pathlib
 import re
+import struct
 import subprocess
 import urllib.request
 
@@ -19,6 +21,19 @@ GITHUB_LATEST_RELEASE_URL = f"https://api.github.com/repos/{GITHUB_REPO}/release
 RELEASE_BASE_URL = f"https://github.com/{GITHUB_REPO}/releases/download"
 RELEASE_NOTES_BASE_URL = "https://noteelus.github.io/release-notes/"
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+DELTA_ASSET_RE = re.compile(
+    r"^Noteelus-delta-(?P<from>[^-]+)-to-(?P<to>[^-]+)-(?P<platform>mac-apple-silicon|mac-intel|windows|linux-x64|android)\.ndelta$"
+)
+MAX_DELTA_DEPTH = 3
+
+DELTA_KIND = {
+    "mac-apple-silicon": "tree",
+    "mac-intel": "tree",
+    "windows": "tree",
+    "linux-x64": "file",
+    "android": "file",
+}
 
 ASSET_SPECS = [
     ("mac-apple-silicon", "Noteelus-{version}-mac-apple-silicon.pkg"),
@@ -27,6 +42,39 @@ ASSET_SPECS = [
     ("linux-x64", "Noteelus-{version}-linux-x86_64.AppImage"),
     ("android", "Noteelus-{version}-android.apk"),
 ]
+
+
+def _semver_key(ver: str) -> tuple[int, int, int]:
+    m = SEMVER_RE.match(ver.strip().lstrip("vV"))
+    if not m:
+        return (0, 0, 0)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+
+def _read_nbd1_from_sha256(path: pathlib.Path) -> str | None:
+    try:
+        with gzip.open(path, "rb") as gz:
+            header = gz.read(84)
+        if len(header) == 84 and header[:4] == b"NBD1":
+            return header[12:44].hex().lower()
+    except Exception:
+        pass
+    return None
+
+
+def _existing_delta_from_sha(existing_assets: dict, platform_key: str, delta_name: str) -> str | None:
+    prev = existing_assets.get(platform_key)
+    if not isinstance(prev, dict):
+        return None
+    deltas = prev.get("deltas")
+    if not isinstance(deltas, list):
+        return None
+    for item in deltas:
+        if isinstance(item, dict) and item.get("name") == delta_name:
+            raw = item.get("fromSha256")
+            if isinstance(raw, str) and SHA256_RE.match(raw):
+                return raw.lower()
+    return None
 
 
 def parse_releases(md_text: str) -> list[dict]:
@@ -147,6 +195,41 @@ def _parse_github_digest(digest: object) -> str | None:
     return hex_part.lower() if SHA256_RE.match(hex_part) else None
 
 
+def _build_local_deltas(
+    version: str,
+    platform_key: str,
+    dist_dir: pathlib.Path,
+    existing_assets: dict,
+) -> list[dict]:
+    if not dist_dir.is_dir():
+        return []
+    items: list[dict] = []
+    for candidate in sorted(dist_dir.iterdir()):
+        if not candidate.is_file():
+            continue
+        m = DELTA_ASSET_RE.match(candidate.name)
+        if not m or m.group("to") != version or m.group("platform") != platform_key:
+            continue
+        from_ver = m.group("from")
+        kind = DELTA_KIND[platform_key]
+        checksum, size = sha256_and_size(candidate)
+        entry: dict = {
+            "fromVersion": from_ver,
+            "kind": kind,
+            "name": candidate.name,
+            "url": f"{RELEASE_BASE_URL}/v{version}/{candidate.name}",
+            "size": size,
+            "sha256": checksum,
+        }
+        if kind == "file":
+            from_sha = _read_nbd1_from_sha256(candidate) or _existing_delta_from_sha(existing_assets, platform_key, candidate.name)
+            if from_sha is not None:
+                entry["fromSha256"] = from_sha
+        items.append(entry)
+    items.sort(key=lambda d: _semver_key(d["fromVersion"]), reverse=True)
+    return items[:MAX_DELTA_DEPTH]
+
+
 def _build_local_assets(version: str, dist_dir: pathlib.Path, existing_assets: dict) -> dict[str, dict]:
     assets: dict[str, dict] = {}
     for key, template in ASSET_SPECS:
@@ -157,12 +240,16 @@ def _build_local_assets(version: str, dist_dir: pathlib.Path, existing_assets: d
             checksum, size = sha256_and_size(candidate)
         else:
             checksum, size = _existing_asset_fallback(existing_assets, key)
-        assets[key] = {
+        asset_entry: dict = {
             "name": name,
             "url": url,
             "size": size,
             "sha256": checksum,
         }
+        deltas = _build_local_deltas(version, key, dist_dir, existing_assets)
+        if deltas:
+            asset_entry["deltas"] = deltas
+        assets[key] = asset_entry
     return assets
 
 
@@ -249,12 +336,50 @@ def build_manifest(
                 checksum = gh_sha or prev_sha
                 size = gh_size or prev_size
 
-            assets[key] = {
+            asset_entry: dict = {
                 "name": name,
                 "url": url,
                 "size": size,
                 "sha256": checksum,
             }
+
+            deltas: list[dict] = []
+            for d_name, d_asset in gh_assets.items():
+                m = DELTA_ASSET_RE.match(d_name)
+                if not m or m.group("to") != version or m.group("platform") != key:
+                    continue
+                from_ver = m.group("from")
+                kind = DELTA_KIND[key]
+                d_url = d_asset.get("browser_download_url") or f"{RELEASE_BASE_URL}/v{version}/{d_name}"
+                d_raw_size = d_asset.get("size")
+                d_size = d_raw_size if isinstance(d_raw_size, int) and not isinstance(d_raw_size, bool) and d_raw_size > 0 else None
+                d_sha = _parse_github_digest(d_asset.get("digest"))
+                d_candidate = dist_dir / d_name
+                if d_candidate.is_file():
+                    if d_sha is None or d_size is None:
+                        disk_sha, disk_size = sha256_and_size(d_candidate)
+                        d_sha = d_sha or disk_sha
+                        d_size = d_size if (d_size is not None and d_size == disk_size) else disk_size
+                d_entry: dict = {
+                    "fromVersion": from_ver,
+                    "kind": kind,
+                    "name": d_name,
+                    "url": d_url,
+                    "size": d_size,
+                    "sha256": d_sha,
+                }
+                if kind == "file":
+                    from_sha = (_read_nbd1_from_sha256(d_candidate) if d_candidate.is_file() else None) or _existing_delta_from_sha(
+                        existing_assets, key, d_name
+                    )
+                    if from_sha is not None:
+                        d_entry["fromSha256"] = from_sha
+                deltas.append(d_entry)
+            deltas.sort(key=lambda d: _semver_key(d["fromVersion"]), reverse=True)
+            if deltas:
+                asset_entry["deltas"] = deltas[:MAX_DELTA_DEPTH]
+
+            assets[key] = asset_entry
 
         return _make_manifest(
             version=version,

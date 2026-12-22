@@ -23,11 +23,23 @@ data class UpdateManifest(
 )
 
 @Serializable
+data class UpdateDelta(
+    val fromVersion: String,
+    val kind: String,
+    val name: String,
+    val url: String,
+    val size: Long? = null,
+    val sha256: String? = null,
+    val fromSha256: String? = null,
+)
+
+@Serializable
 data class UpdateAsset(
     val name: String,
     val url: String,
     val size: Long? = null,
     val sha256: String? = null,
+    val deltas: List<UpdateDelta> = emptyList(),
 )
 
 enum class UpdatePlatformKey(val key: String) {

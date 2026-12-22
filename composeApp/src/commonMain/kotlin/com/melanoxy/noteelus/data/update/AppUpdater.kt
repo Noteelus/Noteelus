@@ -170,17 +170,24 @@ class AppUpdater(
         activeJob = scope.launch {
             var lastEmitMillis = 0L
             var lastEmitBytes = -PROGRESS_EMIT_STEP_BYTES
-            stateFlow.value = AppUpdateState.Downloading(update, 0L, asset.size)
+            var currentExpectedTotal: Long? = asset.size
+            val matchingDelta = findMatchingDelta(asset)
+            stateFlow.value = AppUpdateState.Downloading(update, 0L, matchingDelta?.size ?: asset.size)
 
             val downloadResult = try {
-                platform.downloadToStaging(
-                    url = asset.url,
-                    fileName = asset.name,
-                    expectedSize = asset.size,
-                    expectedSha256 = asset.sha256,
+                downloadAssetWithDeltaFallback(
+                    asset = asset,
+                    targetVersion = update.version,
+                    delta = matchingDelta,
+                    onResetTotal = { newTotal ->
+                        currentExpectedTotal = newTotal
+                        lastEmitBytes = -PROGRESS_EMIT_STEP_BYTES
+                        lastEmitMillis = 0L
+                        stateFlow.value = AppUpdateState.Downloading(update, 0L, newTotal)
+                    },
                 ) { downloadedBytes, totalBytes ->
                     val currentMillis = now()
-                    val effectiveTotal = totalBytes ?: asset.size
+                    val effectiveTotal = totalBytes ?: currentExpectedTotal
                     val isDone = effectiveTotal != null && downloadedBytes >= effectiveTotal
                     if (isDone ||
                         downloadedBytes - lastEmitBytes >= PROGRESS_EMIT_STEP_BYTES ||
@@ -272,12 +279,13 @@ class AppUpdater(
         if (!isTrustedDownloadUrl(asset.url)) return
         preDownloadJob?.cancel()
         preDownloadJob = scope.launch {
+            val matchingDelta = findMatchingDelta(asset)
             val downloadResult = try {
-                platform.downloadToStaging(
-                    url = asset.url,
-                    fileName = asset.name,
-                    expectedSize = asset.size,
-                    expectedSha256 = asset.sha256,
+                downloadAssetWithDeltaFallback(
+                    asset = asset,
+                    targetVersion = update.version,
+                    delta = matchingDelta,
+                    onResetTotal = {},
                 ) { _, _ -> }
             } catch (_: CancellationException) {
                 return@launch
@@ -296,6 +304,44 @@ class AppUpdater(
                 }
             }
         }
+    }
+
+    private fun findMatchingDelta(asset: UpdateAsset): UpdateDelta? =
+        asset.deltas.firstOrNull { delta ->
+            delta.fromVersion == currentVersion &&
+                isTrustedDownloadUrl(delta.url) &&
+                isValidSha256(delta.sha256)
+        }
+
+    private suspend fun downloadAssetWithDeltaFallback(
+        asset: UpdateAsset,
+        targetVersion: String,
+        delta: UpdateDelta?,
+        onResetTotal: (Long?) -> Unit,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): UpdateDownloadResult {
+        if (delta != null) {
+            onResetTotal(delta.size)
+            val deltaResult = platform.downloadDeltaToStaging(
+                asset = asset,
+                delta = delta,
+                targetVersion = targetVersion,
+                onProgress = onProgress,
+            )
+            when (deltaResult) {
+                is UpdateDownloadResult.Success, UpdateDownloadResult.Cancelled -> return deltaResult
+                null, is UpdateDownloadResult.Failed, UpdateDownloadResult.IntegrityMismatch -> {
+                    onResetTotal(asset.size)
+                }
+            }
+        }
+        return platform.downloadToStaging(
+            url = asset.url,
+            fileName = asset.name,
+            expectedSize = asset.size,
+            expectedSha256 = asset.sha256,
+            onProgress = onProgress,
+        )
     }
 
     private suspend fun launchDownloadedFile(update: AvailableUpdate, filePath: String) {

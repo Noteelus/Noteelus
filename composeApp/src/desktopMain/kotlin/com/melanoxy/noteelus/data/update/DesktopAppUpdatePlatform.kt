@@ -46,6 +46,8 @@ class DesktopAppUpdatePlatform(
     private val stagingDirProvider: () -> File = { File(appDataDirectory(), "updates") },
     private val macAppBundleProvider: () -> File? = { detectCurrentMacAppBundle() },
     private val macAppWritableCheck: (File) -> Boolean = { canSilentlyReplaceMacApp(it) },
+    private val windowsAppDirProvider: () -> File? = { detectCurrentWindowsAppDir() },
+    private val windowsAppWritableCheck: (File) -> Boolean = { canSilentlyReplaceWindowsApp(it) },
     private val linuxAppImageProvider: () -> File? = { detectCurrentLinuxAppImage() },
     private val linuxAppImageWritableCheck: (File) -> Boolean = { canSilentlyReplaceLinuxAppImage(it) },
     private val processStarter: (List<String>) -> Process = { cmd ->
@@ -97,7 +99,195 @@ class DesktopAppUpdatePlatform(
             }
         }
 
-        try {
+        return@withContext downloadFileVerified(
+            url = url,
+            partFile = partFile,
+            destFile = destFile,
+            expectedSize = expectedSize,
+            expectedSha256 = expectedSha256,
+            onProgress = onProgress,
+        )
+    }
+
+    override suspend fun downloadDeltaToStaging(
+        asset: UpdateAsset,
+        delta: UpdateDelta,
+        targetVersion: String,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): UpdateDownloadResult? = withContext(Dispatchers.IO) {
+        val safeDeltaName = sanitizeUpdateFileName(delta.name, DELTA_EXTENSIONS) ?: return@withContext null
+        val safeFullName = sanitizeUpdateFileName(asset.name, ALLOWED_EXTENSIONS) ?: return@withContext null
+        val deltaSha = delta.sha256?.trim()?.takeIf { isValidSha256(it) } ?: return@withContext null
+        val dir = stagingDirProvider()
+        runCatching { dir.mkdirs() }
+
+        when {
+            platformKey == UpdatePlatformKey.LINUX_X64 && delta.kind == "file" -> {
+                val destFile = File(dir, safeFullName)
+                if (destFile.isFile && !asset.sha256.isNullOrBlank()) {
+                    val existingSha = runCatching { sha256Hex(destFile) }.getOrNull()
+                    if (existingSha != null && existingSha.equals(asset.sha256.trim(), ignoreCase = true)) {
+                        val len = destFile.length()
+                        onProgress(len, len)
+                        return@withContext UpdateDownloadResult.Success(destFile.absolutePath)
+                    }
+                }
+                val baseAppImage = linuxAppImageProvider()?.takeIf { it.isFile && it.canRead() } ?: return@withContext null
+                if (!delta.fromSha256.isNullOrBlank()) {
+                    val currentSha = runCatching { sha256Hex(baseAppImage) }.getOrNull() ?: return@withContext null
+                    if (!currentSha.equals(delta.fromSha256.trim(), ignoreCase = true)) {
+                        return@withContext null
+                    }
+                }
+                val deltaFile = File(dir, safeDeltaName)
+                val deltaPartFile = File(dir, "$safeDeltaName.part")
+                val fullPartFile = File(dir, "$safeFullName.part")
+                runCatching {
+                    dir.listFiles()?.forEach { existing ->
+                        if (existing.name != safeFullName) existing.deleteRecursively()
+                    }
+                }
+                val dl = downloadFileVerified(
+                    url = delta.url,
+                    partFile = deltaPartFile,
+                    destFile = deltaFile,
+                    expectedSize = delta.size,
+                    expectedSha256 = deltaSha,
+                    onProgress = onProgress,
+                )
+                if (dl !is UpdateDownloadResult.Success) {
+                    deltaFile.delete()
+                    return@withContext dl
+                }
+                val patched = applyNbd1Patch(
+                    oldFile = baseAppImage,
+                    patchFile = deltaFile,
+                    outFile = fullPartFile,
+                    expectedOutputSha256 = asset.sha256,
+                )
+                deltaFile.delete()
+                if (!patched) {
+                    fullPartFile.delete()
+                    return@withContext UpdateDownloadResult.IntegrityMismatch
+                }
+                moveReplacing(fullPartFile, destFile)
+                UpdateDownloadResult.Success(destFile.absolutePath)
+            }
+            (platformKey == UpdatePlatformKey.MAC_APPLE_SILICON || platformKey == UpdatePlatformKey.MAC_INTEL) && delta.kind == "tree" -> {
+                val targetApp = macAppBundleProvider()?.takeIf { macAppWritableCheck(it) } ?: return@withContext null
+                downloadAndApplyTreeDelta(
+                    dir = dir,
+                    baseDir = targetApp,
+                    delta = delta,
+                    safeDeltaName = safeDeltaName,
+                    deltaSha = deltaSha,
+                    targetVersion = targetVersion,
+                    isMac = true,
+                    onProgress = onProgress,
+                )
+            }
+            platformKey == UpdatePlatformKey.WINDOWS && delta.kind == "tree" -> {
+                val targetDir = windowsAppDirProvider()?.takeIf { windowsAppWritableCheck(it) } ?: return@withContext null
+                downloadAndApplyTreeDelta(
+                    dir = dir,
+                    baseDir = targetDir,
+                    delta = delta,
+                    safeDeltaName = safeDeltaName,
+                    deltaSha = deltaSha,
+                    targetVersion = targetVersion,
+                    isMac = false,
+                    onProgress = onProgress,
+                )
+            }
+            else -> null
+        }
+    }
+
+    private suspend fun downloadAndApplyTreeDelta(
+        dir: File,
+        baseDir: File,
+        delta: UpdateDelta,
+        safeDeltaName: String,
+        deltaSha: String,
+        targetVersion: String,
+        isMac: Boolean,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): UpdateDownloadResult? {
+        val safeVer = targetVersion.replace(Regex("[^0-9A-Za-z._-]"), "_")
+        val stagedDir = File(dir, "delta-app-$safeVer")
+        val readyMarker = File(dir, "delta-app-$safeVer.ready")
+        val stagedPartDir = File(dir, "delta-app-$safeVer.part")
+        val deltaFile = File(dir, safeDeltaName)
+        val deltaPartFile = File(dir, "$safeDeltaName.part")
+
+        if (isValidStagedTreeDir(stagedDir, isMac) && readyMarker.isFile) {
+            val recordedSha = runCatching { readyMarker.readText().trim() }.getOrNull()
+            if (recordedSha != null && recordedSha.equals(deltaSha, ignoreCase = true)) {
+                val sz = delta.size ?: 0L
+                onProgress(sz, sz)
+                return UpdateDownloadResult.Success(stagedDir.absolutePath)
+            }
+        }
+
+        runCatching {
+            dir.listFiles()?.forEach { existing ->
+                existing.deleteRecursively()
+            }
+        }
+
+        val dl = downloadFileVerified(
+            url = delta.url,
+            partFile = deltaPartFile,
+            destFile = deltaFile,
+            expectedSize = delta.size,
+            expectedSha256 = deltaSha,
+            onProgress = onProgress,
+        )
+        if (dl !is UpdateDownloadResult.Success) {
+            deltaFile.delete()
+            return dl
+        }
+
+        val patched = applyNtd1TreePatch(
+            oldRootDir = baseDir,
+            deltaZipFile = deltaFile,
+            outRootDir = stagedPartDir,
+            applyPosixPermissions = isMac,
+        )
+        deltaFile.delete()
+        if (!patched || !isValidStagedTreeDir(stagedPartDir, isMac)) {
+            stagedPartDir.deleteRecursively()
+            return UpdateDownloadResult.IntegrityMismatch
+        }
+
+        if (isMac) {
+            val signExit = commandRunner(listOf("codesign", "--verify", "--deep", "--strict", stagedPartDir.absolutePath))
+            if (signExit != 0) {
+                stagedPartDir.deleteRecursively()
+                return UpdateDownloadResult.IntegrityMismatch
+            }
+            runCatching { commandRunner(listOf("xattr", "-dr", "com.apple.quarantine", stagedPartDir.absolutePath)) }
+        }
+
+        stagedDir.deleteRecursively()
+        if (!stagedPartDir.renameTo(stagedDir)) {
+            stagedPartDir.copyRecursively(stagedDir, overwrite = true)
+            stagedPartDir.deleteRecursively()
+        }
+        readyMarker.writeText(deltaSha)
+        return UpdateDownloadResult.Success(stagedDir.absolutePath)
+    }
+
+    private suspend fun downloadFileVerified(
+        url: String,
+        partFile: File,
+        destFile: File,
+        expectedSize: Long?,
+        expectedSha256: String?,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): UpdateDownloadResult {
+        partFile.delete()
+        return try {
             downloadClient.prepareGet(url).execute { response ->
                 if (!response.status.isSuccess()) {
                     return@execute UpdateDownloadResult.Failed("HTTP ${response.status.value}")
@@ -128,16 +318,7 @@ class DesktopAppUpdatePlatform(
                     return@execute UpdateDownloadResult.IntegrityMismatch
                 }
 
-                try {
-                    Files.move(
-                        partFile.toPath(),
-                        destFile.toPath(),
-                        StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE,
-                    )
-                } catch (_: AtomicMoveNotSupportedException) {
-                    Files.move(partFile.toPath(), destFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                }
+                moveReplacing(partFile, destFile)
                 UpdateDownloadResult.Success(destFile.absolutePath)
             }
         } catch (_: CancellationException) {
@@ -149,15 +330,34 @@ class DesktopAppUpdatePlatform(
         }
     }
 
+    private fun moveReplacing(source: File, dest: File) {
+        try {
+            Files.move(
+                source.toPath(),
+                dest.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
     override suspend fun launchInstaller(filePath: String): UpdateInstallResult = withContext(Dispatchers.IO) {
         val file = File(filePath)
-        if (!file.isFile) return@withContext UpdateInstallResult.Failed("Installer file missing")
+        if (!file.exists()) return@withContext UpdateInstallResult.Failed("Installer file missing")
         try {
             when (platformKey) {
-                UpdatePlatformKey.MAC_APPLE_SILICON, UpdatePlatformKey.MAC_INTEL -> launchMacInstaller(file)
+                UpdatePlatformKey.MAC_APPLE_SILICON, UpdatePlatformKey.MAC_INTEL -> {
+                    if (file.isDirectory) launchMacStagedApp(file) else launchMacInstaller(file)
+                }
                 UpdatePlatformKey.WINDOWS -> {
-                    processStarter(listOf(file.absolutePath, "/S", "/RELAUNCH"))
-                    UpdateInstallResult.Launched(shouldExitApp = true)
+                    if (file.isDirectory) {
+                        launchWindowsStagedDir(file)
+                    } else {
+                        processStarter(listOf(file.absolutePath, "/S", "/RELAUNCH"))
+                        UpdateInstallResult.Launched(shouldExitApp = true)
+                    }
                 }
                 UpdatePlatformKey.LINUX_X64 -> launchLinuxInstaller(file)
                 else -> UpdateInstallResult.Failed("Unsupported desktop platform")
@@ -165,6 +365,199 @@ class DesktopAppUpdatePlatform(
         } catch (e: Exception) {
             UpdateInstallResult.Failed(e.message.orEmpty())
         }
+    }
+
+    private fun launchMacStagedApp(stagedApp: File): UpdateInstallResult {
+        if (!isValidStagedTreeDir(stagedApp, isMac = true)) {
+            return UpdateInstallResult.Failed("Staged macOS app bundle invalid")
+        }
+        val targetApp = macAppBundleProvider()
+            ?: return UpdateInstallResult.Failed("Current macOS app bundle not found")
+        if (!macAppWritableCheck(targetApp)) {
+            return UpdateInstallResult.Failed("Current macOS app bundle is not writable")
+        }
+        val signExit = commandRunner(listOf("codesign", "--verify", "--deep", "--strict", stagedApp.absolutePath))
+        if (signExit != 0) {
+            return UpdateInstallResult.Failed("Invalid macOS app signature")
+        }
+        runCatching { commandRunner(listOf("xattr", "-dr", "com.apple.quarantine", stagedApp.absolutePath)) }
+
+        val workDir = File(stagingDirProvider(), "apply-${System.currentTimeMillis()}")
+        if (!workDir.mkdirs()) {
+            return UpdateInstallResult.Failed("Could not create update work directory")
+        }
+        val readyMarker = File(stagedApp.parentFile, "${stagedApp.name}.ready")
+        val script = File(workDir, "apply-update.sh")
+        script.writeText(
+            """
+            #!/bin/sh
+            set -eu
+            PID="$1"
+            NEW_APP="$2"
+            TARGET_APP="$3"
+            WORK_DIR="$4"
+            READY_MARKER="$5"
+            BACKUP_APP="${'$'}{TARGET_APP}.previous.${'$'}$"
+
+            i=0
+            while kill -0 "${'$'}PID" 2>/dev/null; do
+                i=${'$'}((i + 1))
+                if [ "${'$'}i" -ge 150 ]; then
+                    break
+                fi
+                sleep 0.2
+            done
+
+            if mv "${'$'}TARGET_APP" "${'$'}BACKUP_APP"; then
+                if mv "${'$'}NEW_APP" "${'$'}TARGET_APP"; then
+                    rm -rf "${'$'}BACKUP_APP" "${'$'}WORK_DIR" "${'$'}READY_MARKER" 2>/dev/null || true
+                    open "${'$'}TARGET_APP"
+                    exit 0
+                else
+                    mv "${'$'}BACKUP_APP" "${'$'}TARGET_APP" 2>/dev/null || true
+                fi
+            fi
+
+            rm -rf "${'$'}WORK_DIR" 2>/dev/null || true
+            open "${'$'}TARGET_APP"
+            """.trimIndent() + "\n"
+        )
+        script.setExecutable(true, true)
+
+        processStarter(
+            listOf(
+                "/bin/sh",
+                script.absolutePath,
+                currentPidProvider().toString(),
+                stagedApp.absolutePath,
+                targetApp.absolutePath,
+                workDir.absolutePath,
+                readyMarker.absolutePath,
+            )
+        )
+        return UpdateInstallResult.Launched(shouldExitApp = true)
+    }
+
+    private fun launchWindowsStagedDir(stagedDir: File): UpdateInstallResult {
+        if (!isValidStagedTreeDir(stagedDir, isMac = false)) {
+            return UpdateInstallResult.Failed("Staged Windows update directory invalid")
+        }
+        val targetDir = windowsAppDirProvider()
+            ?: return UpdateInstallResult.Failed("Current Windows installation directory not found")
+        if (!windowsAppWritableCheck(targetDir)) {
+            return UpdateInstallResult.Failed("Current Windows installation directory is not writable")
+        }
+        val targetVersion = runCatching {
+            val cfg = File(stagedDir, "app/Noteelus.cfg").readText()
+            Regex("""-Djpackage\.app-version=([^\r\n]+)""").find(cfg)?.groupValues?.get(1)?.trim()
+        }.getOrNull().orEmpty()
+
+        val workDir = File(stagingDirProvider(), "apply-${System.currentTimeMillis()}")
+        if (!workDir.mkdirs()) {
+            return UpdateInstallResult.Failed("Could not create update work directory")
+        }
+        val readyMarker = File(stagedDir.parentFile, "${stagedDir.name}.ready")
+        val script = File(workDir, "apply-update.ps1")
+        script.writeText(
+            """
+            param(
+                [int]${'$'}AppPid,
+                [string]${'$'}StagedDir,
+                [string]${'$'}TargetDir,
+                [string]${'$'}WorkDir,
+                [string]${'$'}ReadyMarker,
+                [string]${'$'}NewVersion
+            )
+            ${'$'}ErrorActionPreference = 'Stop'
+
+            for (${'$'}i = 0; ${'$'}i -lt 150; ${'$'}i++) {
+                if (-not (Get-Process -Id ${'$'}AppPid -ErrorAction SilentlyContinue)) { break }
+                Start-Sleep -Milliseconds 200
+            }
+            ${'$'}exePath = Join-Path ${'$'}TargetDir 'Noteelus.exe'
+            for (${'$'}i = 0; ${'$'}i -lt 60; ${'$'}i++) {
+                if (-not (Test-Path ${'$'}exePath)) { break }
+                try {
+                    ${'$'}fs = [System.IO.File]::Open(${'$'}exePath, 'Open', 'Write', 'None')
+                    ${'$'}fs.Close()
+                    break
+                } catch {
+                    Start-Sleep -Milliseconds 500
+                }
+            }
+
+            ${'$'}items = @('app', 'runtime', 'Noteelus.exe', 'Noteelus.ico')
+            ${'$'}backups = @{}
+            ${'$'}applied = @()
+            try {
+                foreach (${'$'}name in ${'$'}items) {
+                    ${'$'}src = Join-Path ${'$'}StagedDir ${'$'}name
+                    ${'$'}dst = Join-Path ${'$'}TargetDir ${'$'}name
+                    if (-not (Test-Path ${'$'}src)) { continue }
+                    if (Test-Path ${'$'}dst) {
+                        ${'$'}bak = "${'$'}dst.previous.${'$'}PID"
+                        if (Test-Path ${'$'}bak) { Remove-Item -LiteralPath ${'$'}bak -Recurse -Force }
+                        Move-Item -LiteralPath ${'$'}dst -Destination ${'$'}bak
+                        ${'$'}backups[${'$'}name] = ${'$'}bak
+                    }
+                    Move-Item -LiteralPath ${'$'}src -Destination ${'$'}dst
+                    ${'$'}applied += ${'$'}name
+                }
+                if (${'$'}NewVersion) {
+                    ${'$'}regKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Noteelus'
+                    if (Test-Path ${'$'}regKey) {
+                        Set-ItemProperty -Path ${'$'}regKey -Name 'DisplayVersion' -Value ${'$'}NewVersion
+                    }
+                }
+                foreach (${'$'}bak in ${'$'}backups.Values) {
+                    Remove-Item -LiteralPath ${'$'}bak -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                Remove-Item -LiteralPath ${'$'}StagedDir -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath ${'$'}ReadyMarker -Force -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath ${'$'}WorkDir -Recurse -Force -ErrorAction SilentlyContinue
+            } catch {
+                foreach (${'$'}name in ${'$'}applied) {
+                    ${'$'}dst = Join-Path ${'$'}TargetDir ${'$'}name
+                    if (Test-Path ${'$'}dst) { Remove-Item -LiteralPath ${'$'}dst -Recurse -Force -ErrorAction SilentlyContinue }
+                }
+                foreach (${'$'}name in ${'$'}backups.Keys) {
+                    ${'$'}dst = Join-Path ${'$'}TargetDir ${'$'}name
+                    ${'$'}bak = ${'$'}backups[${'$'}name]
+                    if (Test-Path ${'$'}bak) { Move-Item -LiteralPath ${'$'}bak -Destination ${'$'}dst -ErrorAction SilentlyContinue }
+                }
+            }
+            if (Test-Path ${'$'}exePath) {
+                Start-Process -FilePath ${'$'}exePath
+            }
+            """.trimIndent() + "\r\n"
+        )
+
+        processStarter(
+            listOf(
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                script.absolutePath,
+                "-AppPid",
+                currentPidProvider().toString(),
+                "-StagedDir",
+                stagedDir.absolutePath,
+                "-TargetDir",
+                targetDir.absolutePath,
+                "-WorkDir",
+                workDir.absolutePath,
+                "-ReadyMarker",
+                readyMarker.absolutePath,
+                "-NewVersion",
+                targetVersion,
+            )
+        )
+        return UpdateInstallResult.Launched(shouldExitApp = true)
     }
 
     private fun launchMacInstaller(pkgFile: File): UpdateInstallResult {
@@ -342,7 +735,44 @@ class DesktopAppUpdatePlatform(
 
     private companion object {
         val ALLOWED_EXTENSIONS = setOf("pkg", "exe", "appimage")
+        val DELTA_EXTENSIONS = setOf("ndelta")
     }
+}
+
+private fun isValidStagedTreeDir(dir: File, isMac: Boolean): Boolean =
+    if (isMac) {
+        dir.isDirectory && File(dir, "Contents/Info.plist").isFile
+    } else {
+        dir.isDirectory && File(dir, "Noteelus.exe").isFile && File(dir, "app/Noteelus.cfg").isFile
+    }
+
+internal fun detectCurrentWindowsAppDir(
+    commandPath: String? = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull(),
+    javaHome: String? = System.getProperty("java.home"),
+): File? {
+    val candidates = listOfNotNull(commandPath, javaHome)
+    for (rawPath in candidates) {
+        var current: File? = File(rawPath)
+        while (current != null) {
+            if (File(current, "Noteelus.exe").isFile &&
+                File(current, "app/Noteelus.cfg").isFile &&
+                File(current, "runtime/bin/java.exe").isFile
+            ) {
+                return current
+            }
+            current = current.parentFile
+        }
+    }
+    return null
+}
+
+internal fun canSilentlyReplaceWindowsApp(targetDir: File): Boolean {
+    if (!File(targetDir, "Noteelus.exe").isFile || !File(targetDir, "app/Noteelus.cfg").isFile) return false
+    val appDir = File(targetDir, "app")
+    val runtimeDir = File(targetDir, "runtime")
+    return Files.isWritable(targetDir.toPath()) &&
+        Files.isWritable(appDir.toPath()) &&
+        (!runtimeDir.exists() || Files.isWritable(runtimeDir.toPath()))
 }
 
 internal fun detectCurrentLinuxAppImage(

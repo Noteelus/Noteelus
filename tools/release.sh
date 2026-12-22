@@ -110,6 +110,7 @@ build_mac_pkg() {
     for jar in "$app/Contents/app"/onnxruntime-*.jar; do
         [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/win-*' "$ort_drop" 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
     done
+    python3 tools/installer/normalize_jars.py "$app/Contents/app"
     cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
         || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
@@ -170,6 +171,7 @@ build_mac_intel_pkg_cross() {
         for jar in "$work"/input/onnxruntime-*.jar; do
             [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/win-*' 'ai/onnxruntime/native/osx-aarch64/*' 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
         done
+        python3 tools/installer/normalize_jars.py "$work/input"
         local main_jar
         main_jar=$(basename "$work"/input/composeApp-desktop*.jar)
 
@@ -272,5 +274,17 @@ fi
 if [ "$what" = all ] || [ "$what" = linux ]; then
     tools/installer/build-linux.sh "dist/Noteelus-$version-linux-x86_64.AppImage"
 fi
+
+case "$what" in
+    all) delta_platforms="mac-apple-silicon,mac-intel,windows,linux-x64,android" ;;
+    mac) delta_platforms="mac-apple-silicon,mac-intel" ;;
+    mac-apple-silicon|mac-arm64) delta_platforms="mac-apple-silicon" ;;
+    mac-intel|mac-x64) delta_platforms="mac-intel" ;;
+    windows) delta_platforms="windows" ;;
+    linux) delta_platforms="linux-x64" ;;
+    android) delta_platforms="android" ;;
+esac
+python3 tools/installer/build_deltas.py --version "$version" --depth 3 --dist dist --platforms "$delta_platforms" \
+    || echo "Warning: delta generation skipped/incomplete"
 
 ls -lh dist

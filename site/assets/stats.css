@@ -4,6 +4,7 @@
   --st-bar-tint-strong: rgba(27, 27, 30, .14);
   --st-chart-bar: rgba(27, 27, 30, .78);
   --st-chart-area: rgba(27, 27, 30, .06);
+  --st-delta: #2E7D6B;
 }
 
 [data-theme="dark"] {
@@ -11,6 +12,7 @@
   --st-bar-tint-strong: rgba(236, 239, 244, .18);
   --st-chart-bar: rgba(236, 239, 244, .76);
   --st-chart-area: rgba(236, 239, 244, .08);
+  --st-delta: #5AB8A1;
 }
 
 .st-wrap {
@@ -431,7 +433,21 @@
 }
 
 .st-split-new { background: var(--coral); height: 100%; }
+.st-split-delta { background: var(--st-delta); height: 100%; }
 .st-split-upd { background: var(--ink); opacity: .6; height: 100%; }
+
+.st-delta-num { color: var(--st-delta); font-weight: 600; }
+.st-delta-badge {
+  color: var(--st-delta);
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 3px;
+}
+.st-split-total {
+  width: 100%;
+  font-size: 11.5px;
+  color: var(--faint);
+}
 
 .st-split-strip strong { color: var(--ink); font-weight: 600; }
 

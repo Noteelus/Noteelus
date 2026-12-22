@@ -75,6 +75,9 @@ for jar in "$image"/app/onnxruntime-*.jar; do
     [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/osx-*' 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
 done
 
+# Rewrite unsigned JARs deterministically so unchanged dependencies stay byte-identical across builds.
+python3 tools/installer/normalize_jars.py "$image/app"
+
 # java.exe stays in the runtime: with it a start that fails can be run from a terminal to read
 # the error (docs/WINDOWS-AGENT.md)
 # The runtime is left uncompressed: the installer compresses it better than jlink would, and an

@@ -14,7 +14,7 @@
 (function(){var r=document.documentElement;try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)r.setAttribute("data-theme","dark");}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=26">
-<link rel="stylesheet" href="/assets/stats.css?v=4">
+<link rel="stylesheet" href="/assets/stats.css?v=5">
 </head>
 <body>
 
@@ -91,6 +91,7 @@
         <div class="st-band-controls">
           <div class="st-tabs" role="tablist" aria-label="Metric" id="st-metric-tabs">
             <button type="button" class="st-tab" role="tab" data-metric="dDl" aria-selected="true">Downloads</button>
+            <button type="button" class="st-tab" role="tab" data-metric="dDlD" aria-selected="false">Delta updates</button>
             <button type="button" class="st-tab" role="tab" data-metric="dl" aria-selected="false">Cumulative</button>
             <button type="button" class="st-tab" role="tab" data-metric="vis" aria-selected="false">Site visits</button>
             <button type="button" class="st-tab" role="tab" data-metric="sDl" aria-selected="false">Site clicks</button>
@@ -155,6 +156,7 @@
                 <th>Version</th>
                 <th>Date</th>
                 <th class="num">Total</th>
+                <th class="num">Delta</th>
                 <th class="num">Android</th>
                 <th class="num">Win</th>
                 <th class="num">Mac ARM</th>
@@ -175,6 +177,6 @@
 
 <script src="/assets/site.js?v=19" defer></script>
 <script src="/community/firebase-config.js?v=3" defer></script>
-<script type="module" src="/assets/stats.js?v=5"></script>
+<script type="module" src="/assets/stats.js?v=6"></script>
 </body>
 </html>

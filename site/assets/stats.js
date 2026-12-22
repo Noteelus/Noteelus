@@ -243,22 +243,30 @@
     var history = [];
     var now = new Date();
     var cum = 620;
+    var cumDelta = 0;
     for (var i = 29; i >= 0; i--) {
       var dt = new Date(now.getTime() - i * 86400000);
       var ds = dt.toISOString().slice(0, 10);
       var delta = i === 29 ? 0 : 4 + ((i * 7) % 13);
+      var dDelta = i < 12 ? Math.max(0, Math.round(delta * 0.45)) : 0;
       cum += delta;
+      cumDelta += dDelta;
       history.push({
         d: ds,
         dl: cum,
         dDl: delta,
+        dlD: cumDelta,
+        dDlD: dDelta,
         gscC: 2 + (i % 5),
         gscI: 45 + ((i * 11) % 60),
         ghV: 18 + ((i * 9) % 32),
         vis: 22 + ((i * 5) % 28),
-        sDl: Math.max(0, delta - (i % 4))
+        sDl: Math.max(0, delta - (i % 4) - dDelta)
       });
     }
+    var upd30Tot = Math.max(0, cum - 620 - 184);
+    var delta30Tot = cumDelta;
+    var fullUpd30Tot = Math.max(0, upd30Tot - delta30Tot);
     return {
       updatedAt: now.toISOString(),
       sources: {
@@ -271,17 +279,30 @@
       },
       downloads: {
         total: cum,
+        fullTotal: cum - cumDelta,
+        deltaTotal: cumDelta,
+        zsyncChecks: 19,
         releasesCount: 146,
-        latestVersion: "v1.0.254",
-        deltas: { d1: 9, d7: 64, d30: cum - 620 },
-        split: { new7d: 42, upd7d: 22, new30d: 184, upd30d: Math.max(0, cum - 620 - 184) },
+        latestVersion: "v1.0.266",
+        deltas: { d1: 9, d7: 64, d30: cum - 620, deltaD1: 4, deltaD7: 26, deltaD30: delta30Tot },
+        split: {
+          new7d: 26,
+          upd7d: 38,
+          delta7d: 26,
+          fullUpd7d: 12,
+          new30d: 184,
+          upd30d: upd30Tot,
+          delta30d: delta30Tot,
+          fullUpd30d: fullUpd30Tot
+        },
         platforms: { android: 248, windows: 233, macArm: 205, macIntel: 157, linux: 2, other: 0 },
+        deltaPlatforms: { android: 14, windows: 18, macArm: 16, macIntel: 6, linux: 2 },
         recentReleases: [
-          { tag: "v1.0.254", date: "2026-12-20", total: 6, p: { a: 1, w: 1, ms: 2, mi: 1, l: 1 } },
-          { tag: "v1.0.253", date: "2026-12-18", total: 35, p: { a: 5, w: 25, ms: 4, mi: 1, l: 0 } },
-          { tag: "v1.0.250", date: "2026-12-18", total: 17, p: { a: 5, w: 7, ms: 3, mi: 2, l: 0 } },
-          { tag: "v1.0.249", date: "2026-12-18", total: 4, p: { a: 1, w: 1, ms: 1, mi: 1, l: 0 } },
-          { tag: "v1.0.248", date: "2026-12-18", total: 6, p: { a: 3, w: 1, ms: 1, mi: 1, l: 0 } }
+          { tag: "v1.0.266", date: "2026-12-21", total: 24, d: 15, p: { a: 5, w: 7, ms: 6, mi: 4, l: 2 }, dp: { a: 3, w: 5, ms: 4, mi: 2, l: 1 } },
+          { tag: "v1.0.262", date: "2026-12-21", total: 35, d: 18, p: { a: 5, w: 15, ms: 9, mi: 4, l: 2 }, dp: { a: 2, w: 8, ms: 5, mi: 2, l: 1 } },
+          { tag: "v1.0.250", date: "2026-12-18", total: 17, d: 0, p: { a: 5, w: 7, ms: 3, mi: 2, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } },
+          { tag: "v1.0.249", date: "2026-12-18", total: 4, d: 0, p: { a: 1, w: 1, ms: 1, mi: 1, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } },
+          { tag: "v1.0.248", date: "2026-12-18", total: 6, d: 0, p: { a: 3, w: 1, ms: 1, mi: 1, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } }
         ]
       },
       history: history,
@@ -429,6 +450,10 @@
     if ((deltas.d7 || 0) > 0) {
       dlSub.appendChild(document.createTextNode("+" + fmtInt(deltas.d7) + " 7d · "));
     }
+    if ((dl.deltaTotal || 0) > 0) {
+      dlSub.appendChild(el("span", "st-delta-num", fmtInt(dl.deltaTotal) + " Δ"));
+      dlSub.appendChild(document.createTextNode(" · "));
+    }
     dlSub.appendChild(document.createTextNode(fmtInt(dl.releasesCount || 0) + " releases"));
     els.figures.appendChild(makeFigure("Downloads", fmtInt(dl.total || 0), dlSub));
 
@@ -496,7 +521,7 @@
     clearNode(els.chartSvg);
     els.chartTip.hidden = true;
 
-    var kinds = { dDl: "bar", dl: "line", vis: "bar", sDl: "bar", gscC: "bar", gscI: "line", ghV: "bar" };
+    var kinds = { dDl: "bar", dDlD: "bar", dl: "line", vis: "bar", sDl: "bar", gscC: "bar", gscI: "line", ghV: "bar" };
     var kind = kinds[state.metric] || "bar";
     var rows = allRows;
     if (state.range !== "all") {
@@ -627,7 +652,11 @@
         hoverDot.setAttribute("cy", cy.toFixed(1));
         hoverDot.setAttribute("visibility", "visible");
       }
-      els.chartTip.textContent = rows[idx].d + "  ·  " + fmtInt(vals[idx]);
+      var tipText = rows[idx].d + "  ·  " + fmtInt(vals[idx]);
+      if (state.metric === "dDl" && Number(rows[idx].dDlD || 0) > 0) {
+        tipText += " (" + fmtInt(rows[idx].dDlD) + " delta)";
+      }
+      els.chartTip.textContent = tipText;
       els.chartTip.hidden = false;
       var pctLeft = (cx / W) * 100;
       els.chartTip.style.left = pctLeft > 68 ? "auto" : Math.max(4, pctLeft) + "%";
@@ -647,40 +676,69 @@
 
   function renderSplitStrip(data) {
     clearNode(els.splitStrip);
-    var split = data.downloads && data.downloads.split;
+    var dl = data.downloads || {};
+    var split = dl.split;
     if (!split) {
       els.splitStrip.hidden = true;
       return;
     }
     var n7 = Number(split.new7d || 0);
     var u7 = Number(split.upd7d || 0);
+    var d7 = Number(split.delta7d || 0);
+    var fu7 = split.fullUpd7d !== undefined ? Number(split.fullUpd7d || 0) : Math.max(0, u7 - d7);
     var n30 = Number(split.new30d || 0);
     var u30 = Number(split.upd30d || 0);
-    if (n7 + u7 + n30 + u30 === 0) {
+    var d30 = Number(split.delta30d || 0);
+    var fu30 = split.fullUpd30d !== undefined ? Number(split.fullUpd30d || 0) : Math.max(0, u30 - d30);
+    if (n7 + u7 + n30 + u30 === 0 && Number(dl.deltaTotal || 0) === 0) {
       els.splitStrip.hidden = true;
       return;
     }
 
-    function pair(lbl, newC, updC) {
-      var tot = newC + updC;
+    function pair(lbl, newC, deltaC, fullUpdC) {
+      var tot = newC + deltaC + fullUpdC;
       var wrap = el("div", "st-split-pair");
       wrap.appendChild(el("strong", "", lbl));
       var bar = el("div", "st-split-bar");
       if (tot > 0) {
         var bn = el("div", "st-split-new");
         bn.style.width = ((newC / tot) * 100).toFixed(1) + "%";
-        var bu = el("div", "st-split-upd");
-        bu.style.width = ((updC / tot) * 100).toFixed(1) + "%";
         bar.appendChild(bn);
+        if (deltaC > 0) {
+          var bd = el("div", "st-split-delta");
+          bd.style.width = ((deltaC / tot) * 100).toFixed(1) + "%";
+          bar.appendChild(bd);
+        }
+        var bu = el("div", "st-split-upd");
+        bu.style.width = ((fullUpdC / tot) * 100).toFixed(1) + "%";
         bar.appendChild(bu);
       }
       wrap.appendChild(bar);
-      wrap.appendChild(el("span", "", fmtInt(newC) + " new · " + fmtInt(updC) + " updates/GH"));
+      var txt = el("span");
+      txt.appendChild(document.createTextNode(fmtInt(newC) + " new · "));
+      if (deltaC > 0) {
+        var updSum = deltaC + fullUpdC;
+        var share = updSum > 0 ? " (" + fmtPct((deltaC / updSum) * 100) + " Δ)" : "";
+        txt.appendChild(el("span", "st-delta-num", fmtInt(deltaC) + " delta"));
+        txt.appendChild(document.createTextNode(" · " + fmtInt(fullUpdC) + " full upd/GH" + share));
+      } else {
+        txt.appendChild(document.createTextNode(fmtInt(fullUpdC) + " updates/GH"));
+      }
+      wrap.appendChild(txt);
       return wrap;
     }
 
-    els.splitStrip.appendChild(pair("7d", n7, u7));
-    els.splitStrip.appendChild(pair("30d", n30, u30));
+    els.splitStrip.appendChild(pair("7d", n7, d7, fu7));
+    els.splitStrip.appendChild(pair("30d", n30, d30, fu30));
+    if (Number(dl.deltaTotal || 0) > 0) {
+      var fullTot = dl.fullTotal !== undefined ? Number(dl.fullTotal || 0) : Math.max(0, Number(dl.total || 0) - Number(dl.deltaTotal || 0));
+      var allTime = el("div", "st-split-total");
+      allTime.textContent = "All-time: " + fmtInt(dl.deltaTotal) + " delta / " + fmtInt(fullTot) + " full";
+      if (Number(dl.zsyncChecks || 0) > 0) {
+        allTime.textContent += " · " + fmtInt(dl.zsyncChecks) + " .zsync checks";
+      }
+      els.splitStrip.appendChild(allTime);
+    }
     els.splitStrip.hidden = false;
   }
 
@@ -717,27 +775,33 @@
     clearNode(els.platforms);
     var dl = data.downloads || {};
     var p = dl.platforms || {};
+    var dp = dl.deltaPlatforms || {};
+    var deltaTot = Number(dl.deltaTotal || 0);
     var total = Math.max(1, Number(dl.total || 0));
-    els.platSub.textContent = fmtInt(dl.total || 0) + " total";
+    els.platSub.textContent = fmtInt(dl.total || 0) + " total" + (deltaTot > 0 ? " · " + fmtInt(deltaTot) + " delta" : "");
 
     var items = [
-      { label: "Android", val: Number(p.android || 0) },
-      { label: "Windows", val: Number(p.windows || 0) },
-      { label: "macOS Apple Silicon", val: Number(p.macArm || 0) },
-      { label: "macOS Intel", val: Number(p.macIntel || 0) },
-      { label: "Linux", val: Number(p.linux || 0) }
+      { label: "Android", val: Number(p.android || 0), dVal: Number(dp.android || 0) },
+      { label: "Windows", val: Number(p.windows || 0), dVal: Number(dp.windows || 0) },
+      { label: "macOS Apple Silicon", val: Number(p.macArm || 0), dVal: Number(dp.macArm || 0) },
+      { label: "macOS Intel", val: Number(p.macIntel || 0), dVal: Number(dp.macIntel || 0) },
+      { label: "Linux", val: Number(p.linux || 0), dVal: Number(dp.linux || 0) }
     ].sort(function (a, b) { return b.val - a.val; });
 
     els.platforms.appendChild(
       buildPropList(
         "OS",
-        "Downloads / Share",
+        deltaTot > 0 ? "Downloads / Share · Δ" : "Downloads / Share",
         items.map(function (it) {
+          var fullVal = Math.max(0, it.val - it.dVal);
+          var sec = fmtPct((it.val / total) * 100);
+          if (it.dVal > 0) sec += " · " + fmtInt(it.dVal) + "Δ";
           return {
             label: it.label,
+            title: it.dVal > 0 ? (fmtInt(it.val) + " total (" + fmtInt(it.dVal) + " delta, " + fmtInt(fullVal) + " full)") : "",
             primaryNum: it.val,
             primary: fmtInt(it.val),
-            secondary: fmtPct((it.val / total) * 100)
+            secondary: sec
           };
         })
       )
@@ -1115,21 +1179,35 @@
     var maxTot = Math.max.apply(null, all.map(function (r) { return Number(r.total || 0); }).concat([1]));
     shown.forEach(function (r) {
       var p = r.p || {};
+      var dp = r.dp || {};
+      var rTot = Number(r.total || 0);
+      var rDelta = Number(r.d || 0);
       var tr = el("tr");
       tr.appendChild(el("td", "mono", r.tag || "—"));
       tr.appendChild(el("td", "muted", r.date || "—"));
       var totTd = el("td", "num");
-      totTd.appendChild(el("strong", "", fmtInt(r.total || 0)));
+      totTd.appendChild(el("strong", "", fmtInt(rTot)));
       tr.appendChild(totTd);
-      tr.appendChild(el("td", "num muted", fmtInt(p.a || 0)));
-      tr.appendChild(el("td", "num muted", fmtInt(p.w || 0)));
-      tr.appendChild(el("td", "num muted", fmtInt(p.ms || 0)));
-      tr.appendChild(el("td", "num muted", fmtInt(p.mi || 0)));
-      tr.appendChild(el("td", "num muted", fmtInt(p.l || 0)));
+      var deltaTd = el("td", rDelta > 0 ? "num st-delta-num" : "num muted", rDelta > 0 ? (fmtInt(rDelta) + (rTot > 0 ? " (" + fmtPct((rDelta / rTot) * 100) + ")" : "")) : "—");
+      if (rDelta > 0) {
+        deltaTd.title = fmtInt(rDelta) + " delta, " + fmtInt(Math.max(0, rTot - rDelta)) + " full";
+      }
+      tr.appendChild(deltaTd);
+      ["a", "w", "ms", "mi", "l"].forEach(function (k) {
+        var pv = Number(p[k] || 0);
+        var dv = Number(dp[k] || 0);
+        var td = el("td", "num muted");
+        td.appendChild(document.createTextNode(fmtInt(pv)));
+        if (dv > 0) {
+          td.title = fmtInt(pv) + " total (" + fmtInt(dv) + " delta, " + fmtInt(Math.max(0, pv - dv)) + " full)";
+          td.appendChild(el("span", "st-delta-badge", "·" + fmtInt(dv) + "Δ"));
+        }
+        tr.appendChild(td);
+      });
       var barTd = el("td", "bar-col");
       var track = el("div", "st-thin-bar");
       var fill = el("div", "st-thin-bar-fill");
-      fill.style.width = ((Number(r.total || 0) / maxTot) * 100).toFixed(1) + "%";
+      fill.style.width = ((rTot / maxTot) * 100).toFixed(1) + "%";
       track.appendChild(fill);
       barTd.appendChild(track);
       tr.appendChild(barTd);

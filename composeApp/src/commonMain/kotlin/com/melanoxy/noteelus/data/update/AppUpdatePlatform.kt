@@ -28,6 +28,18 @@ interface AppUpdatePlatform {
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult
 
+    /**
+     * Optional delta download and reconstruction into staging. Returning `null` (or a failure
+     * result) tells [AppUpdater] to fall back transparently to [downloadToStaging] with the full
+     * installer.
+     */
+    suspend fun downloadDeltaToStaging(
+        asset: UpdateAsset,
+        delta: UpdateDelta,
+        targetVersion: String,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): UpdateDownloadResult? = null
+
     suspend fun launchInstaller(filePath: String): UpdateInstallResult
 }
 

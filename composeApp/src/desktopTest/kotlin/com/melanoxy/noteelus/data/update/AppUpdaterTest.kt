@@ -13,9 +13,14 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.util.zip.GZIPOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -596,6 +601,403 @@ class AppUpdaterTest {
         assertEquals(123456789L, linuxAsset.size)
     }
 
+    @Test
+    fun fetcherParsesDeltasFromManifestAndGitHubReleaseFallback() = runTest {
+        val deltaSha = "d".repeat(64)
+        val fromSha = "c".repeat(64)
+        val manifestJson = """
+            {
+              "schemaVersion": 1,
+              "version": "1.0.267",
+              "assets": {
+                "android": {
+                  "name": "Noteelus-1.0.267-android.apk",
+                  "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-1.0.267-android.apk",
+                  "size": 17000000,
+                  "sha256": "${"a".repeat(64)}",
+                  "deltas": [
+                    {
+                      "fromVersion": "1.0.266",
+                      "kind": "file",
+                      "name": "Noteelus-delta-1.0.266-to-1.0.267-android.ndelta",
+                      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-delta-1.0.266-to-1.0.267-android.ndelta",
+                      "size": 7500000,
+                      "sha256": "$deltaSha",
+                      "fromSha256": "$fromSha"
+                    }
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+        val manifestEngine = MockEngine {
+            respond(manifestJson, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val manifestResult = KtorUpdateManifestFetcher(updateHttpClient(manifestEngine)).fetch()
+        assertIs<UpdateFetchResult.Success>(manifestResult)
+        val androidDelta = manifestResult.manifest.assets["android"]?.deltas?.single()
+        assertNotNull(androidDelta)
+        assertEquals("1.0.266", androidDelta.fromVersion)
+        assertEquals("file", androidDelta.kind)
+        assertEquals(7_500_000L, androidDelta.size)
+        assertEquals(deltaSha, androidDelta.sha256)
+        assertEquals(fromSha, androidDelta.fromSha256)
+
+        val ghJson = """
+            {
+              "tag_name": "v1.0.267",
+              "published_at": "2026-12-22T10:00:00Z",
+              "assets": [
+                {
+                  "name": "Noteelus-1.0.267-mac-apple-silicon.pkg",
+                  "browser_download_url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-1.0.267-mac-apple-silicon.pkg",
+                  "size": 150000000
+                },
+                {
+                  "name": "Noteelus-delta-1.0.264-to-1.0.267-mac-apple-silicon.ndelta",
+                  "browser_download_url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-delta-1.0.264-to-1.0.267-mac-apple-silicon.ndelta",
+                  "size": 25000000,
+                  "digest": "sha256:$deltaSha"
+                },
+                {
+                  "name": "Noteelus-delta-1.0.266-to-1.0.267-mac-apple-silicon.ndelta",
+                  "browser_download_url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-delta-1.0.266-to-1.0.267-mac-apple-silicon.ndelta",
+                  "size": 18000000,
+                  "digest": "sha256:$deltaSha"
+                }
+              ]
+            }
+        """.trimIndent()
+        val ghEngine = MockEngine { request ->
+            if (request.url.encodedPath.endsWith("update.json")) {
+                respond("not found", HttpStatusCode.NotFound)
+            } else {
+                respond(ghJson, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            }
+        }
+        val ghResult = KtorUpdateManifestFetcher(updateHttpClient(ghEngine)).fetch()
+        assertIs<UpdateFetchResult.Success>(ghResult)
+        val macDeltas = ghResult.manifest.assets["mac-apple-silicon"]?.deltas.orEmpty()
+        assertEquals(listOf("1.0.266", "1.0.264"), macDeltas.map { it.fromVersion })
+        assertEquals(listOf("tree", "tree"), macDeltas.map { it.kind })
+    }
+
+    @Test
+    fun updaterUsesMatchingDeltaFallsBackOnErrorAndRespectsCancellation() = runTest(StandardTestDispatcher()) {
+        val deltaUrl = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.71/Noteelus-delta-1.0.70-to-1.0.71-mac-apple-silicon.ndelta"
+        val manifest = UpdateManifest(
+            version = "1.0.71",
+            assets = mapOf(
+                UpdatePlatformKey.MAC_APPLE_SILICON.key to UpdateAsset(
+                    name = "Noteelus-1.0.71-mac-apple-silicon.pkg",
+                    url = validPkgUrl,
+                    size = 1000L,
+                    sha256 = "0".repeat(64),
+                    deltas = listOf(
+                        UpdateDelta(
+                            fromVersion = "1.0.70",
+                            kind = "tree",
+                            name = "Noteelus-delta-1.0.70-to-1.0.71-mac-apple-silicon.ndelta",
+                            url = deltaUrl,
+                            size = 200L,
+                            sha256 = "1".repeat(64),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val platform = FakeUpdatePlatform()
+        val updater = makeUpdater(
+            currentVersion = "1.0.70",
+            fetcher = UpdateManifestFetcher { UpdateFetchResult.Success(manifest) },
+            platform = platform,
+        )
+        // 1. Delta succeeds -> full installer is never called
+        val updater1 = makeUpdater(
+            currentVersion = "1.0.70",
+            fetcher = UpdateManifestFetcher { UpdateFetchResult.Success(manifest) },
+            platform = platform,
+        )
+        platform.nextDelta = UpdateDownloadResult.Success("/tmp/staged-app")
+        updater1.checkNow()
+        advanceUntilIdle()
+        updater1.downloadAndInstall()
+        advanceUntilIdle()
+        assertEquals(1, platform.deltaCalls)
+        assertEquals(0, platform.fullCalls)
+        assertEquals("/tmp/staged-app", assertIs<AppUpdateState.ReadyToInstall>(updater1.state.value).localFilePath)
+
+        // 2. Delta returns IntegrityMismatch -> falls back to full installer transparently
+        val updater2 = makeUpdater(
+            currentVersion = "1.0.70",
+            fetcher = UpdateManifestFetcher { UpdateFetchResult.Success(manifest) },
+            platform = platform,
+        )
+        platform.nextDelta = UpdateDownloadResult.IntegrityMismatch
+        platform.nextDownload = UpdateDownloadResult.Success("/tmp/full.pkg")
+        updater2.checkNow()
+        advanceUntilIdle()
+        updater2.downloadAndInstall()
+        advanceUntilIdle()
+        assertEquals(2, platform.deltaCalls)
+        assertEquals(1, platform.fullCalls)
+        assertEquals("/tmp/full.pkg", assertIs<AppUpdateState.ReadyToInstall>(updater2.state.value).localFilePath)
+
+        // 3. Delta cancelled by user -> does NOT fall back to full download
+        val updater3 = makeUpdater(
+            currentVersion = "1.0.70",
+            fetcher = UpdateManifestFetcher { UpdateFetchResult.Success(manifest) },
+            platform = platform,
+        )
+        platform.nextDelta = UpdateDownloadResult.Cancelled
+        updater3.checkNow()
+        advanceUntilIdle()
+        updater3.downloadAndInstall()
+        advanceUntilIdle()
+        assertEquals(3, platform.deltaCalls)
+        assertEquals(1, platform.fullCalls)
+        assertIs<AppUpdateState.Available>(updater3.state.value)
+
+        // 4. Installed version not covered by depth-3 deltas -> goes straight to full installer
+        val olderUpdater = makeUpdater(
+            currentVersion = "1.0.65",
+            fetcher = UpdateManifestFetcher { UpdateFetchResult.Success(manifest) },
+            platform = platform,
+        )
+        olderUpdater.checkNow()
+        advanceUntilIdle()
+        olderUpdater.downloadAndInstall()
+        advanceUntilIdle()
+        assertEquals(3, platform.deltaCalls)
+        assertEquals(2, platform.fullCalls)
+    }
+
+    @Test
+    fun desktopLinuxFileDeltaChecksBaselineShaAndPatchesAppImage() = runTest {
+        val root = Files.createTempDirectory("noteelus-linux-delta").toFile()
+        try {
+            val staging = File(root, "staging").apply { mkdirs() }
+            val oldBytes = "LINUX-APPIMAGE-BASE-".repeat(100).encodeToByteArray()
+            val newBytes = "LINUX-APPIMAGE-BASE-".repeat(90).encodeToByteArray() + "NEW-VER".encodeToByteArray()
+            val oldSha = MessageDigest.getInstance("SHA-256").digest(oldBytes).joinToString("") { "%02x".format(it) }
+            val newSha = MessageDigest.getInstance("SHA-256").digest(newBytes).joinToString("") { "%02x".format(it) }
+            val patchBytes = makeNbd1Bytes(oldBytes, newBytes)
+            val patchSha = MessageDigest.getInstance("SHA-256").digest(patchBytes).joinToString("") { "%02x".format(it) }
+
+            val baseAppImage = File(root, "Noteelus.AppImage").apply { writeBytes(oldBytes) }
+            var httpCalls = 0
+            val engine = MockEngine {
+                httpCalls++
+                respond(patchBytes, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, patchBytes.size.toString()))
+            }
+            val platform = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(engine),
+                osName = "Linux",
+                osArch = "amd64",
+                stagingDirProvider = { staging },
+                linuxAppImageProvider = { baseAppImage },
+            )
+            val asset = UpdateAsset(
+                name = "Noteelus-1.0.267-linux-x86_64.AppImage",
+                url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-1.0.267-linux-x86_64.AppImage",
+                size = newBytes.size.toLong(),
+                sha256 = newSha,
+            )
+
+            // Mismatched fromSha256 skips HTTP download and returns null for full fallback
+            val wrongBaseDelta = UpdateDelta(
+                fromVersion = "1.0.266",
+                kind = "file",
+                name = "Noteelus-delta-1.0.266-to-1.0.267-linux-x64.ndelta",
+                url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-delta-1.0.266-to-1.0.267-linux-x64.ndelta",
+                size = patchBytes.size.toLong(),
+                sha256 = patchSha,
+                fromSha256 = "e".repeat(64),
+            )
+            assertNull(platform.downloadDeltaToStaging(asset, wrongBaseDelta, "1.0.267") { _, _ -> })
+            assertEquals(0, httpCalls)
+
+            // Matching fromSha256 downloads patch and reconstructs exact AppImage
+            val goodDelta = wrongBaseDelta.copy(fromSha256 = oldSha)
+            val ok = platform.downloadDeltaToStaging(asset, goodDelta, "1.0.267") { _, _ -> }
+            val success = assertIs<UpdateDownloadResult.Success>(ok)
+            assertEquals(newBytes.toList(), File(success.filePath).readBytes().toList())
+            assertEquals(1, httpCalls)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun desktopMacAndWindowsTreeDeltaStageReuseCacheAndLaunch() = runTest {
+        val root = Files.createTempDirectory("noteelus-tree-delta").toFile()
+        try {
+            // --- macOS ---
+            val macStaging = File(root, "mac-staging").apply { mkdirs() }
+            val macApp = File(root, "Applications/Noteelus.app").apply {
+                File(this, "Contents").mkdirs()
+                File(this, "Contents/Info.plist").writeText("old-plist")
+            }
+            val newPlistBytes = "new-plist".encodeToByteArray()
+            val macDeltaBytes = makeSingleAddNtd1Bytes("Contents/Info.plist", newPlistBytes, "mac-apple-silicon")
+            val macDeltaSha = shaHex(macDeltaBytes)
+            var macHttp = 0
+            var codesignExit = 0
+            val macStarted = mutableListOf<List<String>>()
+            val macPlatform = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(MockEngine {
+                    macHttp++
+                    respond(macDeltaBytes, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, macDeltaBytes.size.toString()))
+                }),
+                osName = "Mac OS X",
+                osArch = "aarch64",
+                stagingDirProvider = { macStaging },
+                macAppBundleProvider = { macApp },
+                macAppWritableCheck = { true },
+                commandRunner = { cmd -> if (cmd.firstOrNull() == "codesign") codesignExit else 0 },
+                processStarter = { cmd -> macStarted += cmd; ProcessBuilder("true").start() },
+                currentPidProvider = { 5151L },
+            )
+            val macAsset = UpdateAsset(
+                name = "Noteelus-1.0.267-mac-apple-silicon.pkg",
+                url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-1.0.267-mac-apple-silicon.pkg",
+            )
+            val macDelta = UpdateDelta(
+                fromVersion = "1.0.266",
+                kind = "tree",
+                name = "Noteelus-delta-1.0.266-to-1.0.267-mac-apple-silicon.ndelta",
+                url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-delta-1.0.266-to-1.0.267-mac-apple-silicon.ndelta",
+                size = macDeltaBytes.size.toLong(),
+                sha256 = macDeltaSha,
+            )
+            val macStaged = assertIs<UpdateDownloadResult.Success>(
+                macPlatform.downloadDeltaToStaging(macAsset, macDelta, "1.0.267") { _, _ -> }
+            )
+            assertEquals("new-plist", File(macStaged.filePath, "Contents/Info.plist").readText())
+            assertEquals(1, macHttp)
+
+            // Reusing cache avoids second HTTP call
+            val macCached = assertIs<UpdateDownloadResult.Success>(
+                macPlatform.downloadDeltaToStaging(macAsset, macDelta, "1.0.267") { _, _ -> }
+            )
+            assertEquals(macStaged.filePath, macCached.filePath)
+            assertEquals(1, macHttp)
+
+            // Launch staged .app directory runs apply-update.sh
+            val macLaunch = macPlatform.launchInstaller(macStaged.filePath)
+            assertEquals(UpdateInstallResult.Launched(shouldExitApp = true), macLaunch)
+            assertEquals("/bin/sh", macStarted.single()[0])
+            assertEquals(macStaged.filePath, macStarted.single()[3])
+
+            // Failed codesign rejects delta cleanly
+            codesignExit = 1
+            val macStaging2 = File(root, "mac-staging-2").apply { mkdirs() }
+            val macPlatformBadSig = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(MockEngine {
+                    respond(macDeltaBytes, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, macDeltaBytes.size.toString()))
+                }),
+                osName = "Mac OS X",
+                osArch = "aarch64",
+                stagingDirProvider = { macStaging2 },
+                macAppBundleProvider = { macApp },
+                macAppWritableCheck = { true },
+                commandRunner = { cmd -> if (cmd.firstOrNull() == "codesign") 1 else 0 },
+            )
+            assertEquals(
+                UpdateDownloadResult.IntegrityMismatch,
+                macPlatformBadSig.downloadDeltaToStaging(macAsset, macDelta, "1.0.267") { _, _ -> },
+            )
+
+            // --- Windows ---
+            val winStaging = File(root, "win-staging").apply { mkdirs() }
+            val winDir = File(root, "WinApp").apply {
+                File(this, "app").mkdirs()
+                File(this, "runtime/bin").mkdirs()
+                File(this, "Noteelus.exe").writeText("old-exe")
+                File(this, "app/Noteelus.cfg").writeText("java-options=-Djpackage.app-version=1.0.266\n")
+                File(this, "runtime/bin/java.exe").writeText("java")
+            }
+            val newExe = "new-exe".encodeToByteArray()
+            val newCfg = "java-options=-Djpackage.app-version=1.0.267\n".encodeToByteArray()
+            val winDeltaBytes = ByteArrayOutputStream().apply {
+                ZipOutputStream(this).use { zos ->
+                    val mf = """
+                        {"format":"NTD1","entries":[
+                          {"path":"Noteelus.exe","op":"add","sha256":"${shaHex(newExe)}","dataEntry":"files/0"},
+                          {"path":"app/Noteelus.cfg","op":"add","sha256":"${shaHex(newCfg)}","dataEntry":"files/1"}
+                        ]}
+                    """.trimIndent()
+                    zos.putNextEntry(ZipEntry("manifest.json")); zos.write(mf.toByteArray()); zos.closeEntry()
+                    zos.putNextEntry(ZipEntry("files/0")); zos.write(newExe); zos.closeEntry()
+                    zos.putNextEntry(ZipEntry("files/1")); zos.write(newCfg); zos.closeEntry()
+                }
+            }.toByteArray()
+            val winStarted = mutableListOf<List<String>>()
+            val winPlatform = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(MockEngine {
+                    respond(winDeltaBytes, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, winDeltaBytes.size.toString()))
+                }),
+                osName = "Windows 11",
+                osArch = "amd64",
+                stagingDirProvider = { winStaging },
+                windowsAppDirProvider = { winDir },
+                windowsAppWritableCheck = { true },
+                processStarter = { cmd -> winStarted += cmd; ProcessBuilder("true").start() },
+                currentPidProvider = { 6262L },
+            )
+            val winAsset = UpdateAsset(
+                name = "Noteelus-1.0.267-windows.exe",
+                url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-1.0.267-windows.exe",
+            )
+            val winDelta = UpdateDelta(
+                fromVersion = "1.0.266",
+                kind = "tree",
+                name = "Noteelus-delta-1.0.266-to-1.0.267-windows.ndelta",
+                url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.267/Noteelus-delta-1.0.266-to-1.0.267-windows.ndelta",
+                size = winDeltaBytes.size.toLong(),
+                sha256 = shaHex(winDeltaBytes),
+            )
+            val winStaged = assertIs<UpdateDownloadResult.Success>(
+                winPlatform.downloadDeltaToStaging(winAsset, winDelta, "1.0.267") { _, _ -> }
+            )
+            val winLaunch = winPlatform.launchInstaller(winStaged.filePath)
+            assertEquals(UpdateInstallResult.Launched(shouldExitApp = true), winLaunch)
+            val cmd = winStarted.single()
+            assertEquals("powershell.exe", cmd[0])
+            assertTrue(cmd.contains("1.0.267"))
+            assertTrue(File(cmd[cmd.indexOf("-File") + 1]).isFile)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun shaHex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun makeNbd1Bytes(oldBytes: ByteArray, newBytes: ByteArray): ByteArray =
+        ByteArrayOutputStream().apply {
+            GZIPOutputStream(this).use { gz ->
+                DataOutputStream(gz).use { dos ->
+                    dos.write("NBD1".toByteArray(Charsets.US_ASCII))
+                    dos.writeLong(oldBytes.size.toLong())
+                    dos.write(MessageDigest.getInstance("SHA-256").digest(oldBytes))
+                    dos.writeLong(newBytes.size.toLong())
+                    dos.write(MessageDigest.getInstance("SHA-256").digest(newBytes))
+                    dos.writeByte(2); dos.writeInt(newBytes.size); dos.write(newBytes)
+                    dos.writeByte(0)
+                }
+            }
+        }.toByteArray()
+
+    private fun makeSingleAddNtd1Bytes(path: String, bytes: ByteArray, platform: String): ByteArray =
+        ByteArrayOutputStream().apply {
+            ZipOutputStream(this).use { zos ->
+                val mf = """{"format":"NTD1","platform":"$platform","entries":[{"path":"$path","op":"add","sha256":"${shaHex(bytes)}","dataEntry":"files/0","mode":420}]}"""
+                zos.putNextEntry(ZipEntry("manifest.json")); zos.write(mf.toByteArray()); zos.closeEntry()
+                zos.putNextEntry(ZipEntry("files/0")); zos.write(bytes); zos.closeEntry()
+            }
+        }.toByteArray()
+
     private class FakeUpdatePlatform(
         private val silentSupported: Boolean = false,
     ) : AppUpdatePlatform {
@@ -603,7 +1005,10 @@ class AppUpdaterTest {
         override val supportsInAppInstall: Boolean = true
         override val supportsSilentUpdate: Boolean = silentSupported
         var nextDownload: UpdateDownloadResult = UpdateDownloadResult.Success("/tmp/update.pkg")
+        var nextDelta: UpdateDownloadResult? = null
         var nextInstall: UpdateInstallResult = UpdateInstallResult.Launched(shouldExitApp = silentSupported)
+        var fullCalls: Int = 0
+        var deltaCalls: Int = 0
 
         override suspend fun downloadToStaging(
             url: String,
@@ -612,9 +1017,21 @@ class AppUpdaterTest {
             expectedSha256: String?,
             onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
         ): UpdateDownloadResult {
+            fullCalls++
             onProgress(512L, 1024L)
             onProgress(1024L, 1024L)
             return nextDownload
+        }
+
+        override suspend fun downloadDeltaToStaging(
+            asset: UpdateAsset,
+            delta: UpdateDelta,
+            targetVersion: String,
+            onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+        ): UpdateDownloadResult? {
+            deltaCalls++
+            onProgress(100L, delta.size)
+            return nextDelta
         }
 
         override suspend fun launchInstaller(filePath: String): UpdateInstallResult = nextInstall

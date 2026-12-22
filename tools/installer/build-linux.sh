@@ -50,6 +50,15 @@ if [ -z "$mksquashfs_bin" ]; then
     exit 1
 fi
 
+zsyncmake_bin="$(command -v zsyncmake || true)"
+if [ -z "$zsyncmake_bin" ] && [ -x /opt/homebrew/bin/zsyncmake ]; then
+    zsyncmake_bin=/opt/homebrew/bin/zsyncmake
+fi
+if [ -z "$zsyncmake_bin" ]; then
+    echo "zsyncmake is required to generate AppImage .zsync metadata. Install it with: brew install zsync"
+    exit 1
+fi
+
 grep -q "Corretto-$jdk_release" "$mac_jdk/release" 2>/dev/null || {
     echo "Corretto $jdk_release is needed on the Mac, in $mac_jdk"; exit 1; }
 
@@ -115,6 +124,9 @@ for jar in "$appdir/usr/lib/app/"onnxruntime-*.jar; do
         'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
 done
 
+# Rewrite unsigned JARs deterministically so unchanged dependencies stay byte-identical across builds.
+python3 tools/installer/normalize_jars.py "$appdir/usr/lib/app"
+
 modules=$(grep -v '^#' tools/installer/runtime-modules.txt | grep -v '^$' | paste -sd, -)
 "$mac_jdk/bin/jlink" --module-path "$linux_jdk/jmods" --add-modules "$modules" \
     --strip-debug --no-man-pages --no-header-files --output "$appdir/usr/lib/runtime"
@@ -133,7 +145,7 @@ cp "$icon_src" "$appdir/.DirIcon"
 cp "$icon_src" "$appdir/usr/share/icons/hicolor/256x256/apps/noteelus.png"
 
 # Desktop entry
-cat > "$appdir/noteelus.desktop" <<'DESKTOP'
+cat > "$appdir/noteelus.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Noteelus
@@ -144,7 +156,12 @@ Categories=Office;Utility;
 Terminal=false
 StartupWMClass=com-melanoxy-noteelus-MainKt
 MimeType=text/markdown;text/plain;
-DESKTOP
+X-AppImage-Homepage=https://noteelus.github.io/
+X-AppImage-Name=Noteelus
+X-AppImage-Version=$version
+X-AppImage-Arch=x86_64
+X-AppImage-UpdateURL=https://github.com/Noteelus/noteelus.github.io
+EOF
 
 # AppStream metainfo
 cat > "$appdir/usr/share/metainfo/com.melanoxy.noteelus.appdata.xml" <<EOF
@@ -203,11 +220,15 @@ exec "\$JAVA_BIN" \\
 EOF
 chmod +x "$appdir/AppRun"
 
-"$mksquashfs_bin" "$appdir" "$squashfs" -root-owned -noappend -comp zstd -Xcompression-level 15 >/dev/null
+"$mksquashfs_bin" "$appdir" "$squashfs" -root-owned -noappend -repro-time 1577836800 -comp zstd -Xcompression-level 15 >/dev/null
 
 mkdir -p "$(dirname "$out")"
 cat "$runtime_bin" "$squashfs" > "$out"
 chmod +x "$out"
 rm -f "$squashfs"
 
-ls -lh "$out"
+update_info="gh-releases-zsync|Noteelus|noteelus.github.io|latest|Noteelus-*-linux-x86_64.AppImage.zsync"
+python3 tools/installer/embed_appimage_update.py "$out" "$update_info"
+"$zsyncmake_bin" -u "$(basename "$out")" -o "${out}.zsync" "$out"
+
+ls -lh "$out" "${out}.zsync"
