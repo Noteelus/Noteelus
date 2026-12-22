@@ -32,6 +32,7 @@ androidx-work = "2.12.0" # background Drive sync that survives app swipe/process
 androidx-media3 = "1.6.1" # in-process ExoPlayer with real adaptive buffering for mobile video playback
 onnxruntime = "1.23.2" # local EmbeddingGemma 2 inference on Desktop JVM (supports osx-aarch64, osx-x64, win-x64)
 pdfbox = "3.0.4" # in-app PDF page rendering on Desktop
+zstd-jni = "1.5.7-29" # Zstandard --patch-from decompression for NBDZ update deltas
 
 
 [libraries]
@@ -99,6 +100,8 @@ play-services-auth = { module = "com.google.android.gms:play-services-auth", ver
 onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 # Apache PDFBox for in-app PDF rendering on Desktop
 apache-pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+# Zstandard JNI bindings for NBDZ update delta decompression
+zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd-jni" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

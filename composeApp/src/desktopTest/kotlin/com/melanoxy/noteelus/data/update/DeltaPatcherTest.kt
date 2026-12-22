@@ -226,4 +226,61 @@ class DeltaPatcherTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun pythonGeneratedNbdzAppliesCleanlyInKotlinAndRejectsInvalidHeaders() {
+        val root = Files.createTempDirectory("noteelus-nbdz-test").toFile()
+        try {
+            val shared = ByteArray(150_000) { i -> ((i * 31 + 13) and 0xFF).toByte() }
+            val oldBytes = shared + "OLD-SECTION".repeat(500).encodeToByteArray()
+            val newBytes = shared.copyOfRange(0, 50_000) + "INSERTED".repeat(40).encodeToByteArray() +
+                shared.copyOfRange(50_000, shared.size) + "NEW-SECTION".repeat(500).encodeToByteArray()
+            val oldFile = File(root, "old.bin").apply { writeBytes(oldBytes) }
+            val newFile = File(root, "new.bin").apply { writeBytes(newBytes) }
+            val nbdzPatch = File(root, "patch.nbdz")
+
+            val script = """
+                import importlib.util, pathlib, sys
+                spec = importlib.util.spec_from_file_location("build_deltas", sys.argv[1])
+                m = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(m)
+                if m.find_zstd_bin() is None:
+                    sys.exit(42)
+                m.create_nbdz(pathlib.Path(sys.argv[2]).read_bytes(), pathlib.Path(sys.argv[3]).read_bytes(), pathlib.Path(sys.argv[4]))
+            """.trimIndent()
+            val scriptPath = File(System.getProperty("user.dir")).parentFile
+                ?.resolve("tools/installer/build_deltas.py")
+                ?.takeIf { it.isFile }
+                ?: File("tools/installer/build_deltas.py")
+            val proc = ProcessBuilder(
+                "python3", "-c", script,
+                scriptPath.absolutePath,
+                oldFile.absolutePath, newFile.absolutePath, nbdzPatch.absolutePath,
+            ).inheritIO().start()
+            val code = proc.waitFor()
+            if (code == 42) return
+            assertEquals(0, code)
+
+            val rebuilt = File(root, "rebuilt.bin")
+            assertTrue(applyNbd1Patch(oldFile, nbdzPatch, rebuilt, expectedOutputSha256 = sha256Hex(newBytes)))
+            assertEquals(newBytes.toList(), rebuilt.readBytes().toList())
+
+            // Reject bad expected output SHA
+            assertFalse(applyNbd1Patch(oldFile, nbdzPatch, rebuilt, expectedOutputSha256 = "0".repeat(64)))
+            assertFalse(rebuilt.exists())
+
+            // Reject tampered baseline file
+            val badOld = File(root, "bad-old.bin").apply { writeBytes(ByteArray(oldBytes.size) { 0x42 }) }
+            assertFalse(applyNbd1Patch(badOld, nbdzPatch, rebuilt))
+            assertFalse(rebuilt.exists())
+
+            // Reject invalid windowLog (> 28)
+            val badWindow = nbdzPatch.readBytes().also { it[84] = 29 }
+            val badWindowFile = File(root, "bad-win.nbdz").apply { writeBytes(badWindow) }
+            assertFalse(applyNbd1Patch(oldFile, badWindowFile, rebuilt))
+            assertFalse(rebuilt.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

@@ -4,6 +4,8 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.File
+import java.io.InputStream
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -88,14 +90,23 @@ private class ServingSession(apk: ByteArray, host: String, lifetimeMillis: Long)
     }
 }
 
-private fun bundledApk(): ByteArray? =
-    DesktopPhoneInstaller::class.java.getResourceAsStream(APK_RESOURCE)?.use { it.readBytes() }
+private fun openBundledApkStream(): InputStream? {
+    val resourcesDir = System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() }
+    if (resourcesDir != null) {
+        val externalFile = File(resourcesDir, APK_RESOURCE.removePrefix("/"))
+        if (externalFile.isFile) return externalFile.inputStream()
+    }
+    return DesktopPhoneInstaller::class.java.getResourceAsStream(APK_RESOURCE)
+}
+
+internal fun bundledApk(): ByteArray? =
+    openBundledApkStream()?.use { it.readBytes() }
 
 // For the self-test: the size of the .apk this build carries, null when it carries none, and that it
 // is still the signed one: a zip, with the block of its signature, which a phone checks before it
 // installs anything
 internal fun bundledApkSize(): Long? =
-    DesktopPhoneInstaller::class.java.getResourceAsStream(APK_RESOURCE)?.use { stream ->
+    openBundledApkStream()?.use { stream ->
         val bytes = stream.readBytes()
         check(isSignedApk(bytes)) { "the .apk carried lost its signature: a phone would refuse it" }
         bytes.size.toLong()

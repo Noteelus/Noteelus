@@ -113,7 +113,6 @@ docker run --rm -i --platform linux/amd64 \
 echo "=== 3. Checking AppImage update metadata and desktop entry ==="
 docker run --rm --platform linux/amd64 \
     -v "$abs_appimage:/app/Noteelus.AppImage:ro" \
-    -e APPIMAGE_EXTRACT_AND_RUN=1 \
     -e LC_ALL=C.UTF-8 \
     -e LANG=C.UTF-8 \
     -e EXPECTED_VERSION="$version" \

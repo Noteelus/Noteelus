@@ -144,12 +144,31 @@ class DesktopPhoneInstallerTest {
     fun theApkTheBuildCarriesIsTheSignedOneWhenThereIsOne() {
         val built = java.io.File("../androidApp/build/outputs/apk/release/androidApp-release.apk").takeIf { it.isFile }
             ?: java.io.File("androidApp/build/outputs/apk/release/androidApp-release.apk").takeIf { it.isFile }
-        val carried = DesktopPhoneInstaller::class.java.getResourceAsStream("/install/Noteelus.apk.bin")?.use { it.readBytes() }
+        val carried = bundledApk()
         if (built == null) {
             assertEquals(null, carried, "an .apk is carried with none built")
             return
         }
         assertContentEquals(built.readBytes(), checkNotNull(carried) { "the built .apk is not carried" })
         assertEquals(built.length(), bundledApkSize())
+    }
+
+    @Test
+    fun bundledApkLoadsFromComposeResourcesDirWhenPresent() {
+        val tmpDir = java.nio.file.Files.createTempDirectory("noteelus-phone-apk-dir").toFile()
+        val prev = System.getProperty("compose.application.resources.dir")
+        try {
+            val signed = "PK".encodeToByteArray() + ByteArray(200) { 3 } + "APK Sig Block 42".encodeToByteArray() + ByteArray(64)
+            val installFile = java.io.File(tmpDir, "install/Noteelus.apk.bin")
+            installFile.parentFile.mkdirs()
+            installFile.writeBytes(signed)
+            System.setProperty("compose.application.resources.dir", tmpDir.absolutePath)
+            assertContentEquals(signed, checkNotNull(bundledApk()))
+            assertEquals(signed.size.toLong(), bundledApkSize())
+        } finally {
+            if (prev == null) System.clearProperty("compose.application.resources.dir")
+            else System.setProperty("compose.application.resources.dir", prev)
+            tmpDir.deleteRecursively()
+        }
     }
 }

@@ -57,10 +57,15 @@ if (Select-String -Path $secretSource -SimpleMatch 'GOOGLE_DESKTOP_CLIENT_SECRET
 }
 
 if (Test-Path $image) { Remove-Item -Recurse -Force $image }
-New-Item -ItemType Directory -Force (Join-Path $image 'app') | Out-Null
+New-Item -ItemType Directory -Force (Join-Path $image 'app\resources') | Out-Null
 Copy-Item composeApp\build\windows\jars\*.jar (Join-Path $image 'app')
 # The drawing library sits next to the jars, as in Compose's own packaging on Windows
 Copy-Item composeApp\build\windows\natives\* (Join-Path $image 'app')
+$apk = 'androidApp\build\outputs\apk\release\androidApp-release.apk'
+if (Test-Path $apk) {
+    New-Item -ItemType Directory -Force (Join-Path $image 'app\resources\install') | Out-Null
+    Copy-Item $apk (Join-Path $image 'app\resources\install\Noteelus.apk.bin')
+}
 
 # The native libraries of other systems are taken out of the jars that carry one for each
 Add-Type -AssemblyName System.IO.Compression
@@ -78,6 +83,9 @@ Get-ChildItem (Join-Path $image 'app') -Filter 'jna-5*.jar' | ForEach-Object {
 }
 Get-ChildItem (Join-Path $image 'app') -Filter 'sqlite-bundled-jvm-*.jar' | ForEach-Object {
     Remove-JarEntries $_.FullName '^natives/(linux_|osx_)'
+}
+Get-ChildItem (Join-Path $image 'app') -Filter 'zstd-jni-*.jar' | ForEach-Object {
+    Remove-JarEntries $_.FullName '^(aix/|darwin/|freebsd/|linux/|win/x86/|win/aarch64/)'
 }
 
 # The runtime: the modules of runtime-modules.txt, and jdk.crypto.mscapi, which only exists on Windows

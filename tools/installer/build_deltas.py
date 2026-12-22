@@ -46,6 +46,8 @@ MAX_DELTA_RATIO = 0.85
 MAX_OP_BYTES = 16 * 1024 * 1024  # 16 MiB: safely fits in signed int32 on JVM DataInputStream
 
 NBD1_MAGIC = b"NBD1"
+NBDZ_MAGIC = b"NBDZ"
+NBDZ_MAX_FILE_BYTES = 1 << 28  # 256 MiB max window for zstd --patch-from
 OP_END = 0x00
 OP_COPY = 0x01
 OP_INSERT = 0x02
@@ -197,8 +199,76 @@ def create_nbd1(old_bytes: bytes, new_bytes: bytes, out_path: pathlib.Path) -> i
     return len(delta_bytes)
 
 
+def find_zstd_bin() -> str | None:
+    found = shutil.which("zstd")
+    if found:
+        return found
+    for candidate in ("/opt/homebrew/bin/zstd", "/usr/local/bin/zstd"):
+        if pathlib.Path(candidate).is_file():
+            return candidate
+    return None
+
+
+def build_nbdz_bytes(old_b: bytes, new_b: bytes, *, level: int = 19) -> bytes | None:
+    """Computes an NBDZ binary delta wrapping a zstd --patch-from frame, or None if unavailable/too large."""
+    zstd_bin = find_zstd_bin()
+    n_old = len(old_b)
+    n_new = len(new_b)
+    if not zstd_bin or n_old == 0 or max(n_old, n_new) > NBDZ_MAX_FILE_BYTES:
+        return None
+    window_log = max(20, min(28, max(n_old, n_new, 1).bit_length()))
+    with tempfile.TemporaryDirectory(prefix="noteelus-nbdz-") as tmp_str:
+        tmp = pathlib.Path(tmp_str)
+        old_p = tmp / "old.bin"
+        new_p = tmp / "new.bin"
+        out_p = tmp / "patch.zst"
+        old_p.write_bytes(old_b)
+        new_p.write_bytes(new_b)
+        proc = subprocess.run(
+            [zstd_bin, f"-{level}", f"--long={window_log}", "--patch-from", str(old_p), str(new_p), "-o", str(out_p)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if proc.returncode != 0 or not out_p.is_file():
+            return None
+        payload = out_p.read_bytes()
+    header = NBDZ_MAGIC + struct.pack(">Q", n_old) + sha256_bytes(old_b) + struct.pack(">Q", n_new) + sha256_bytes(new_b) + struct.pack(">B", window_log)
+    return header + payload
+
+
+def create_nbdz(old_bytes: bytes, new_bytes: bytes, out_path: pathlib.Path, *, level: int = 19) -> int:
+    delta_bytes = build_nbdz_bytes(old_bytes, new_bytes, level=level)
+    if delta_bytes is None:
+        raise RuntimeError("zstd unavailable or file exceeds NBDZ 256 MiB limit")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(delta_bytes)
+    return len(delta_bytes)
+
+
+def build_best_patch_bytes(old_b: bytes, new_b: bytes) -> tuple[bytes, str]:
+    """Returns (patch_bytes, ext) picking the smaller of NBDZ (zstd) and NBD1 (gzip)."""
+    nbd1 = build_nbd1_bytes(old_b, new_b)
+    if len(old_b) >= 65536 and max(len(old_b), len(new_b)) <= NBDZ_MAX_FILE_BYTES:
+        nbdz = build_nbdz_bytes(old_b, new_b)
+        if nbdz is not None and len(nbdz) < len(nbd1):
+            return nbdz, "nbdz"
+    return nbd1, "nbd1"
+
+
 def read_nbd1_header(path: pathlib.Path) -> tuple[int, str, int, str]:
-    """Returns (old_size, old_sha256_hex, new_size, new_sha256_hex) from an NBD1 file."""
+    """Returns (old_size, old_sha256_hex, new_size, new_sha256_hex) from an NBD1 or NBDZ file."""
+    with path.open("rb") as f:
+        prefix = f.read(4)
+    if prefix == NBDZ_MAGIC:
+        with path.open("rb") as f:
+            header = f.read(85)
+        if len(header) != 85 or header[:4] != NBDZ_MAGIC:
+            raise ValueError(f"Invalid NBDZ header in {path}")
+        old_size = struct.unpack_from(">Q", header, 4)[0]
+        old_sha = header[12:44].hex()
+        new_size = struct.unpack_from(">Q", header, 44)[0]
+        new_sha = header[52:84].hex()
+        return old_size, old_sha, new_size, new_sha
     with gzip.open(path, "rb") as gz:
         header = gz.read(4 + 8 + 32 + 8 + 32)
     if len(header) != 84 or header[:4] != NBD1_MAGIC:
@@ -292,6 +362,93 @@ def apply_nbd1_stream(old_path: pathlib.Path, gz_stream, out_path: pathlib.Path,
 def apply_nbd1(old_path: pathlib.Path, delta_path: pathlib.Path, out_path: pathlib.Path, expected_new_sha256: str | None = None) -> None:
     with gzip.open(delta_path, "rb") as gz:
         apply_nbd1_stream(old_path, gz, out_path, expected_new_sha256=expected_new_sha256)
+
+
+def apply_nbdz_stream(old_path: pathlib.Path, raw_stream, out_path: pathlib.Path, expected_new_sha256: str | None = None) -> None:
+    header = _read_exact(raw_stream, 85)
+    if header[:4] != NBDZ_MAGIC:
+        raise ValueError("Invalid NBDZ magic")
+    old_size = struct.unpack_from(">Q", header, 4)[0]
+    old_sha = header[12:44]
+    new_size = struct.unpack_from(">Q", header, 44)[0]
+    new_sha = header[52:84]
+    window_log = header[84]
+    if window_log < 10 or window_log > 28:
+        raise ValueError(f"Invalid NBDZ windowLog: {window_log}")
+    if old_size > NBDZ_MAX_FILE_BYTES:
+        raise ValueError(f"NBDZ old_size exceeds limit: {old_size}")
+    if old_path.stat().st_size != old_size:
+        raise ValueError(f"Old file size mismatch: {old_path.stat().st_size} != {old_size}")
+    actual_old_sha = bytes.fromhex(sha256_file_hex(old_path))
+    if actual_old_sha != old_sha:
+        raise ValueError("Old file SHA-256 mismatch")
+
+    zstd_bin = find_zstd_bin()
+    if not zstd_bin:
+        raise RuntimeError("zstd is required to apply NBDZ patches")
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="noteelus-nbdz-apply-") as tmp_str:
+        zst_p = pathlib.Path(tmp_str) / "patch.zst"
+        with zst_p.open("wb") as fz:
+            shutil.copyfileobj(raw_stream, fz, length=65536)
+        try:
+            subprocess.run(
+                [zstd_bin, "-d", "-f", f"--long={window_log}", "--patch-from", str(old_path), str(zst_p), "-o", str(out_path)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            if out_path.stat().st_size != new_size:
+                raise ValueError(f"Output size mismatch: {out_path.stat().st_size} != {new_size}")
+            actual_new_sha = bytes.fromhex(sha256_file_hex(out_path))
+            if actual_new_sha != new_sha:
+                raise ValueError("Output SHA-256 mismatch against NBDZ header")
+            if expected_new_sha256 and actual_new_sha.hex() != expected_new_sha256.lower():
+                raise ValueError("Output SHA-256 mismatch against expected hash")
+        except Exception:
+            out_path.unlink(missing_ok=True)
+            raise
+
+
+def apply_patch_stream(old_path: pathlib.Path, raw_stream, out_path: pathlib.Path, expected_new_sha256: str | None = None) -> None:
+    prefix = _read_exact(raw_stream, 4)
+    chained = io.BytesIO(prefix + raw_stream.read()) if not hasattr(raw_stream, "peek") else None
+    if chained is not None:
+        stream = chained
+    else:
+        stream = _PrefixStream(prefix, raw_stream)
+    if prefix[:2] == b"\x1f\x8b":
+        with gzip.GzipFile(fileobj=stream, mode="rb") as gz:
+            apply_nbd1_stream(old_path, gz, out_path, expected_new_sha256=expected_new_sha256)
+    elif prefix == NBDZ_MAGIC:
+        apply_nbdz_stream(old_path, stream, out_path, expected_new_sha256=expected_new_sha256)
+    else:
+        raise ValueError(f"Unknown patch format magic: {prefix!r}")
+
+
+class _PrefixStream:
+    def __init__(self, prefix: bytes, stream) -> None:
+        self._buf = prefix
+        self._stream = stream
+
+    def read(self, size: int = -1) -> bytes:
+        if self._buf:
+            if size is None or size < 0:
+                out = self._buf + self._stream.read()
+                self._buf = b""
+                return out
+            out = self._buf[:size]
+            self._buf = self._buf[size:]
+            if len(out) < size:
+                out += self._stream.read(size - len(out))
+            return out
+        return self._stream.read(size)
+
+
+def apply_patch(old_path: pathlib.Path, delta_path: pathlib.Path, out_path: pathlib.Path, expected_new_sha256: str | None = None) -> None:
+    with delta_path.open("rb") as raw:
+        apply_patch_stream(old_path, raw, out_path, expected_new_sha256=expected_new_sha256)
 
 
 def _jar_prefix(rel_posix: str) -> str | None:
@@ -388,10 +545,10 @@ def create_ntd1(
             new_bytes = new_p.read_bytes()
             if candidate_old_rel is not None and len(new_bytes) >= 65536:
                 old_bytes = old_files[candidate_old_rel][1].read_bytes()
-                patch_bytes = build_nbd1_bytes(old_bytes, new_bytes)
+                patch_bytes, patch_ext = build_best_patch_bytes(old_bytes, new_bytes)
                 full_comp_len = len(zlib.compress(new_bytes, level=9))
                 if len(patch_bytes) < full_comp_len:
-                    patch_name = f"patches/{patch_counter}.nbd1"
+                    patch_name = f"patches/{patch_counter}.{patch_ext}"
                     patch_counter += 1
                     zinfo = zipfile.ZipInfo(patch_name, date_time=(2020, 1, 1, 0, 0, 0))
                     zinfo.compress_type = zipfile.ZIP_STORED
@@ -475,8 +632,7 @@ def apply_ntd1(old_dir: pathlib.Path, delta_path: pathlib.Path, out_dir: pathlib
                 old_rel = entry.get("oldPath") or rel
                 src_path = _safe_rel_path(old_dir, old_rel)
                 with zf.open(entry["patchEntry"], "r") as raw_patch:
-                    with gzip.GzipFile(fileobj=raw_patch, mode="rb") as gz:
-                        apply_nbd1_stream(src_path, gz, out_path, expected_new_sha256=entry["sha256"])
+                    apply_patch_stream(src_path, raw_patch, out_path, expected_new_sha256=entry["sha256"])
                 mode = entry.get("mode")
                 if isinstance(mode, int):
                     os.chmod(out_path, mode)
@@ -659,7 +815,7 @@ def _verify_generated_delta(
 ) -> None:
     if DELTA_KIND[platform] == "file":
         rebuilt = tmp_root / f"verify-{platform}-{from_ver}.bin"
-        apply_nbd1(old_source, delta_path, rebuilt, expected_new_sha256=sha256_file_hex(new_source))
+        apply_patch(old_source, delta_path, rebuilt, expected_new_sha256=sha256_file_hex(new_source))
         rebuilt.unlink(missing_ok=True)
     else:
         out_tree = tmp_root / f"verify-{platform}-{from_ver}"
@@ -735,7 +891,10 @@ def generate_deltas(
                 out_name = f"Noteelus-delta-{from_ver}-to-{target_version}-{platform}.ndelta"
                 out_path = dist_dir / out_name
                 if kind == "file":
-                    delta_size = create_nbd1(old_path.read_bytes(), new_path.read_bytes(), out_path)
+                    patch_bytes, _patch_ext = build_best_patch_bytes(old_path.read_bytes(), new_path.read_bytes())
+                    out_path.parent.mkdir(parents=True, exist_ok=True)
+                    out_path.write_bytes(patch_bytes)
+                    delta_size = len(patch_bytes)
                 else:
                     old_tree = get_tree(platform, from_ver, old_path)
                     new_tree = get_tree(platform, target_version, new_path)

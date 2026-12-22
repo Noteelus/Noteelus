@@ -285,6 +285,8 @@ kotlin {
             implementation(libs.androidx.work.runtime.ktx)
             // in-process buffered video playback (local, encrypted, and Drive progressive streams)
             implementation(libs.androidx.media3.exoplayer)
+            // Zstandard JNI bindings (AAR for Android jniLibs/*.so) for NBDZ delta updates
+            implementation("com.github.luben:zstd-jni:${libs.versions.zstd.jni.get()}@aar")
         }
 
         desktopMain.dependencies {
@@ -305,6 +307,8 @@ kotlin {
             implementation(libs.onnxruntime)
             // Apache PDFBox for in-app PDF rendering on Desktop
             implementation(libs.apache.pdfbox)
+            // Zstandard JNI bindings for NBDZ delta updates
+            implementation(libs.zstd.jni)
         }
 
         desktopTest.dependencies {
@@ -333,6 +337,12 @@ tasks.named<Test>("desktopTest") {
     systemProperty("noteelus.mcp", "off")
     // Nor start local semantic background indexing while tests run
     systemProperty("noteelus.semantic", "off")
+    // Expose generated app resources (including install/Noteelus.apk.bin when built) to desktop tests
+    dependsOn("phoneApkResource")
+    systemProperty(
+        "compose.application.resources.dir",
+        layout.buildDirectory.dir("generated/appResources/common").get().asFile.absolutePath,
+    )
     // Nor the lock the owner may have set in it (data/lock/AppLock.kt)
     systemProperty("noteelus.lock", "memory")
     // Nor any item of his keychain: the api keys and the Drive sign-in stay in memory (di/AppModules.desktop.kt).
@@ -423,11 +433,13 @@ val compileMacCaptureDylib = tasks.register<Exec>("compileMacCaptureDylib") {
 }
 kotlin.sourceSets.getByName("desktopMain").resources.srcDir(compileMacCaptureDylib.map { macCaptureResourcesDir.get() })
 
-// The desktop app carries the Android .apk, to hand to a phone (Réglages > Installer sur mon
-// téléphone). It is taken from the release build of androidApp, which this task does not run: when
-// the .apk is not built, nothing is copied and the guide says so. tools/release.sh builds the .apk
-// before any desktop installer. Kept under a name that is not an archive's: ProGuard opens a nested
-// .apk as an archive and writes it again, without its signature, and a phone refuses that one
+// The desktop app carries the Android .apk as a standalone resource file under
+// $APPDIR/resources/install/Noteelus.apk.bin (outside composeApp-desktop.jar) to hand to a phone
+// (Réglages > Installer sur mon téléphone). Keeping it outside the JAR shrinks composeApp-desktop.jar,
+// speeds up ProGuard/packaging, and lets NTD1 tree deltas copy or patch it independently.
+// It is taken from the release build of androidApp, which this task does not run: when the .apk is
+// not built, nothing is copied and the guide says so. tools/release.sh builds the .apk before any
+// desktop installer.
 val phoneApkName = "Noteelus.apk.bin"
 val phoneApkResource = tasks.register<Sync>("phoneApkResource") {
     // The name is an input: a copy made under another name is not left in place
@@ -436,9 +448,14 @@ val phoneApkResource = tasks.register<Sync>("phoneApkResource") {
         rename { phoneApkName }
         into("install")
     }
-    into(layout.buildDirectory.dir("generated/phoneApk"))
+    into(layout.buildDirectory.dir("generated/appResources/common"))
+    doLast {
+        destinationDir.mkdirs()
+    }
 }
-kotlin.sourceSets.getByName("desktopMain").resources.srcDir(phoneApkResource)
+tasks.matching { it.name.startsWith("prepareAppResources") }.configureEach {
+    dependsOn(phoneApkResource)
+}
 
 compose.desktop {
     application {
@@ -464,11 +481,12 @@ compose.desktop {
             targetFormats(TargetFormat.Pkg, TargetFormat.Deb)
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
-            packageVersion = "1.0.266"
+            packageVersion = "1.0.267"
             // Only the Java modules the app needs go in the installer. The list is a file, shared
             // with the Windows build; a module missing from it only fails when the feature that
             // needs it is first used, so it says why each one is there
             modules(*runtimeModules.toTypedArray())
+            appResourcesRootDir.set(layout.buildDirectory.dir("generated/appResources"))
             // Built on Windows, the app also reads the roots Windows trusts (data/services/SystemTrust.kt),
             // as tools/installer/build-windows.sh adds it: the module only exists in a Windows JDK
             if (System.getProperty("os.name").startsWith("Windows")) modules("jdk.crypto.mscapi")

@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-21T00:00:00Z</updated>
+  <updated>2026-12-22T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.267</id>
+    <title>Noteelus v1.0.267</title>
+    <updated>2026-12-22T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.267"/>
+    <summary type="text">- Added in-app binary and tree delta updates (.ndelta, depth 3) across macOS Apple Silicon, macOS Intel, Windows, Linux AppImage, and Android with Zstandard (NBDZ) compression, deterministic JAR packaging, decoupled phone APK resources, and automatic full-installer fallback. - Added Linux AppImage update metadata (X-AppImage-* desktop entry fields, embedded .upd_info gh-releases-zsync string) and .AppImage.zsync release artifacts for AppManager and AppImageUpdate compatibility. - Improved Webclip cards to auto-fetch their initial snapshot, preserve block content on refresh, and support per-not</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.266</id>
     <title>Noteelus v1.0.266</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-16T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.229"/>
     <summary type="text">- Fixed Agenda Google Tasks sync creating duplicate tasks, phantom top-level copies of subtasks, and resurrecting deleted tasks across devices by always pulling Google Drive agenda.json before reconciling with Google Tasks and automatically cleaning up bare local/remote duplicates. - Added Spacebar shortcut in Desktop screenshot capture to toggle between Area and Window selection modes.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.228</id>
-    <title>Noteelus v1.0.228</title>
-    <updated>2026-12-16T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.228"/>
-    <summary type="text">- Simplified in-app update notifications to a single dismissible floating banner (plus subtle indicator dots and the Settings &gt; About update row) by removing the duplicate update cards from Settings and the mobile drawer, and hiding the floating banner while mobile overlays or the update dialog are open.</summary>
   </entry>
 </feed>

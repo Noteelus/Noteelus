@@ -58,10 +58,15 @@ else
 fi
 
 rm -rf "$image"
-mkdir -p "$image/app"
+mkdir -p "$image/app/resources"
 cp composeApp/build/windows/jars/*.jar "$image/app/"
 # The drawing library sits next to the jars, as in Compose's own packaging on Windows
 cp composeApp/build/windows/natives/* "$image/app/"
+apk="androidApp/build/outputs/apk/release/androidApp-release.apk"
+if [ -f "$apk" ]; then
+    mkdir -p "$image/app/resources/install"
+    cp "$apk" "$image/app/resources/install/Noteelus.apk.bin"
+fi
 
 # The native libraries of other systems are taken out of the jars that carry one for each
 for jar in "$image"/app/jna-5*.jar; do
@@ -73,6 +78,9 @@ for jar in "$image"/app/sqlite-bundled-jvm-*.jar; do
 done
 for jar in "$image"/app/onnxruntime-*.jar; do
     [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/osx-*' 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
+done
+for jar in "$image"/app/zstd-jni-*.jar; do
+    [ -f "$jar" ] && zip -q -d "$jar" 'aix/*' 'darwin/*' 'freebsd/*' 'linux/*' 'win/x86/*' 'win/aarch64/*' > /dev/null || true
 done
 
 # Rewrite unsigned JARs deterministically so unchanged dependencies stay byte-identical across builds.

@@ -53,6 +53,14 @@ def _semver_key(ver: str) -> tuple[int, int, int]:
 
 def _read_nbd1_from_sha256(path: pathlib.Path) -> str | None:
     try:
+        with path.open("rb") as f:
+            prefix = f.read(4)
+        if prefix == b"NBDZ":
+            with path.open("rb") as f:
+                header = f.read(85)
+            if len(header) == 85 and header[:4] == b"NBDZ":
+                return header[12:44].hex().lower()
+            return None
         with gzip.open(path, "rb") as gz:
             header = gz.read(84)
         if len(header) == 84 and header[:4] == b"NBD1":

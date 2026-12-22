@@ -103,6 +103,11 @@ mkdir -p "$appdir/usr/lib/app/resources" "$appdir/usr/share/icons/hicolor/256x25
 
 cp "$work/jars/"*.jar "$appdir/usr/lib/app/"
 cp "$work/natives/"* "$appdir/usr/lib/app/"
+apk="androidApp/build/outputs/apk/release/androidApp-release.apk"
+if [ -f "$apk" ]; then
+    mkdir -p "$appdir/usr/lib/app/resources/install"
+    cp "$apk" "$appdir/usr/lib/app/resources/install/Noteelus.apk.bin"
+fi
 
 # Keep only linux-x64 native libraries inside multi-platform jars.
 for jar in "$appdir/usr/lib/app/"jna-5*.jar; do
@@ -122,6 +127,12 @@ for jar in "$appdir/usr/lib/app/"onnxruntime-*.jar; do
         'ai/onnxruntime/native/osx-*' \
         'ai/onnxruntime/native/win-*' \
         'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
+done
+for jar in "$appdir/usr/lib/app/"zstd-jni-*.jar; do
+    [ -f "$jar" ] && zip -q -d "$jar" \
+        'aix/*' 'darwin/*' 'freebsd/*' 'win/*' \
+        'linux/aarch64/*' 'linux/arm/*' 'linux/i386/*' 'linux/loongarch64/*' \
+        'linux/mips64/*' 'linux/ppc64/*' 'linux/ppc64le/*' 'linux/riscv64/*' 'linux/s390x/*' > /dev/null || true
 done
 
 # Rewrite unsigned JARs deterministically so unchanged dependencies stay byte-identical across builds.

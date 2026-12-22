@@ -22,3 +22,7 @@
 # WorkManager background Drive sync & Agenda reminder workers
 -keep class com.melanoxy.noteelus.data.drive.DriveSyncWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
 -keep class com.melanoxy.noteelus.data.agenda.AgendaReminderWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+
+# Zstandard JNI bindings (NBDZ update delta decompression)
+-keep class com.github.luben.zstd.** { *; }
+-dontwarn com.github.luben.zstd.**

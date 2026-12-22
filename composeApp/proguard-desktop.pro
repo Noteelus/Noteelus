@@ -86,3 +86,7 @@
 -dontwarn org.apache.fontbox.**
 -dontwarn org.apache.commons.logging.**
 -dontwarn org.bouncycastle.**
+
+# Zstandard JNI bindings (NBDZ update delta decompression)
+-keep class com.github.luben.zstd.** { *; }
+-dontwarn com.github.luben.zstd.**

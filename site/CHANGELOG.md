@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.267] - 2026-12-22
+- Added in-app binary and tree delta updates (`.ndelta`, depth 3) across macOS Apple Silicon, macOS Intel, Windows, Linux AppImage, and Android with Zstandard (`NBDZ`) compression, deterministic JAR packaging, decoupled phone APK resources, and automatic full-installer fallback.
+- Added Linux AppImage update metadata (`X-AppImage-*` desktop entry fields, embedded `.upd_info` `gh-releases-zsync` string) and `.AppImage.zsync` release artifacts for AppManager and AppImageUpdate compatibility.
+- Improved Webclip cards to auto-fetch their initial snapshot, preserve block content on refresh, and support per-note auto-resync.
+
 ## [1.0.266] - 2026-12-21
 - Enforced automatic zero-knowledge key fingerprint (`keyFp`) verification and self-healing for encrypted Google Drive attachments and video posters: unlocked devices verify sealed files before uploading, automatically replace stale or mismatched Drive copies from healthy local copies, stamp legacy Drive files in place once without re-uploading, and refuse local eviction unless Drive holds a verified current-key copy, replacing the manual file recovery flow.
 - Refined desktop Explorer row hover interactions with an instant gradient hover pill, subtle 2dp icon nudge, and trailing icon tint transition.

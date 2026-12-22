@@ -143,6 +143,42 @@ class InstallerDeltaAndAppImageTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_deltas.apply_ntd1(old_dir, evil_zip, out_dir)
 
+    def test_nbdz_roundtrip_and_rejects_bad_hash(self) -> None:
+        if build_deltas.find_zstd_bin() is None:
+            self.skipTest("zstd CLI not installed")
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = pathlib.Path(tmp_str)
+            shared = os.urandom(120_000)
+            old_b = shared + b"OLD" * 2000
+            new_b = shared[:40_000] + b"MID" * 300 + shared[40_000:] + b"NEW" * 2000
+            old_p = tmp / "old.bin"
+            patch_p = tmp / "patch.ndelta"
+            out_p = tmp / "out.bin"
+            old_p.write_bytes(old_b)
+
+            sz = build_deltas.create_nbdz(old_b, new_b, patch_p)
+            self.assertLess(sz, len(new_b) // 4)
+            _o_sz, o_sha, n_sz, n_sha = build_deltas.read_nbd1_header(patch_p)
+            self.assertEqual(hashlib.sha256(old_b).hexdigest(), o_sha)
+            self.assertEqual(len(new_b), n_sz)
+            self.assertEqual(hashlib.sha256(new_b).hexdigest(), n_sha)
+
+            build_deltas.apply_patch(old_p, patch_p, out_p, expected_new_sha256=n_sha)
+            self.assertEqual(new_b, out_p.read_bytes())
+
+            # Reject bad expected hash and delete output
+            out_p.unlink()
+            with self.assertRaises(ValueError):
+                build_deltas.apply_patch(old_p, patch_p, out_p, expected_new_sha256="f" * 64)
+            self.assertFalse(out_p.exists())
+
+            # Reject bad baseline SHA-256
+            bad_old = tmp / "bad-old.bin"
+            bad_old.write_bytes(b"X" * len(old_b))
+            with self.assertRaises(ValueError):
+                build_deltas.apply_patch(bad_old, patch_p, out_p)
+            self.assertFalse(out_p.exists())
+
     def test_depth_3_discovery_and_ratio_guard(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = pathlib.Path(tmp_str)

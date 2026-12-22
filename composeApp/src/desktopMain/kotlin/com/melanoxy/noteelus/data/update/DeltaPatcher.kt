@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.update
 
+import com.github.luben.zstd.ZstdInputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.BufferedInputStream
@@ -19,7 +20,9 @@ private const val NBD1_OP_END = 0
 private const val NBD1_OP_COPY = 1
 private const val NBD1_OP_INSERT = 2
 private const val PATCH_BUFFER_SIZE = 65_536
+private const val NBDZ_MAX_FILE_BYTES = 1L shl 28 // 256 MiB max window for zstd --patch-from
 private val NBD1_MAGIC = byteArrayOf('N'.code.toByte(), 'B'.code.toByte(), 'D'.code.toByte(), '1'.code.toByte())
+private val NBDZ_MAGIC = byteArrayOf('N'.code.toByte(), 'B'.code.toByte(), 'D'.code.toByte(), 'Z'.code.toByte())
 private val deltaJson = Json { ignoreUnknownKeys = true }
 
 @Serializable
@@ -44,9 +47,9 @@ internal data class Ntd1Entry(
 )
 
 /**
- * Reconstructs [outFile] from [oldFile] and an `NBD1` gzip-compressed binary patch [patchFile].
- * Verifies old file size/SHA-256 before patching and output size/SHA-256 before returning true.
- * Deletes [outFile] on any failure.
+ * Reconstructs [outFile] from [oldFile] and an `NBD1` (gzip) or `NBDZ` (zstd `--patch-from`) binary
+ * patch [patchFile]. Verifies old file size/SHA-256 before patching and output size/SHA-256 before
+ * returning true. Deletes [outFile] on any failure.
  */
 internal fun applyNbd1Patch(
     oldFile: File,
@@ -56,11 +59,105 @@ internal fun applyNbd1Patch(
 ): Boolean {
     return try {
         patchFile.inputStream().use { raw ->
-            GZIPInputStream(BufferedInputStream(raw, PATCH_BUFFER_SIZE)).use { gz ->
-                applyNbd1PatchStream(oldFile, gz, outFile, expectedOutputSha256)
+            applyPatchStream(oldFile, raw, outFile, expectedOutputSha256)
+        }
+    } catch (_: Throwable) {
+        outFile.delete()
+        false
+    }
+}
+
+internal fun applyPatchStream(
+    oldFile: File,
+    rawStream: InputStream,
+    outFile: File,
+    expectedOutputSha256: String? = null,
+): Boolean {
+    if (!oldFile.isFile) return false
+    return try {
+        val buffered = BufferedInputStream(rawStream, PATCH_BUFFER_SIZE)
+        buffered.mark(4)
+        val header = ByteArray(4)
+        var readTotal = 0
+        while (readTotal < 4) {
+            val n = buffered.read(header, readTotal, 4 - readTotal)
+            if (n < 0) return false
+            readTotal += n
+        }
+        buffered.reset()
+        when {
+            header[0] == 0x1F.toByte() && header[1] == 0x8B.toByte() ->
+                GZIPInputStream(buffered).use { gz ->
+                    applyNbd1PatchStream(oldFile, gz, outFile, expectedOutputSha256)
+                }
+            header.contentEquals(NBDZ_MAGIC) ->
+                applyNbdzPatchStream(oldFile, buffered, outFile, expectedOutputSha256)
+            else -> false
+        }
+    } catch (_: Throwable) {
+        outFile.delete()
+        false
+    }
+}
+
+internal fun applyNbdzPatchStream(
+    oldFile: File,
+    rawStream: InputStream,
+    outFile: File,
+    expectedOutputSha256: String? = null,
+): Boolean {
+    if (!oldFile.isFile) return false
+    return try {
+        val dataIn = DataInputStream(rawStream)
+        val magic = ByteArray(4)
+        dataIn.readFully(magic)
+        if (!magic.contentEquals(NBDZ_MAGIC)) return false
+
+        val oldSize = dataIn.readLong()
+        val oldSha = ByteArray(32).also { dataIn.readFully(it) }
+        val newSize = dataIn.readLong()
+        val newSha = ByteArray(32).also { dataIn.readFully(it) }
+        val windowLog = dataIn.readUnsignedByte()
+        if (oldSize < 0L || newSize < 0L || oldSize > NBDZ_MAX_FILE_BYTES || windowLog !in 10..28) return false
+
+        if (oldFile.length() != oldSize) return false
+        if (!sha256Bytes(oldFile).contentEquals(oldSha)) return false
+
+        val oldBytes = oldFile.readBytes()
+        outFile.parentFile?.mkdirs()
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(PATCH_BUFFER_SIZE)
+        var written = 0L
+
+        ZstdInputStream(dataIn).use { zstdIn ->
+            zstdIn.setLongMax(windowLog)
+            zstdIn.setDict(oldBytes)
+            BufferedOutputStream(outFile.outputStream(), PATCH_BUFFER_SIZE).use { out ->
+                while (true) {
+                    val read = zstdIn.read(buffer)
+                    if (read < 0) break
+                    if (read > 0) {
+                        written += read
+                        if (written > newSize) return failAndDelete(outFile)
+                        out.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
+                    }
+                }
+                out.flush()
             }
         }
-    } catch (_: Exception) {
+
+        if (written != newSize) return failAndDelete(outFile)
+        val actualSha = digest.digest()
+        if (!actualSha.contentEquals(newSha)) return failAndDelete(outFile)
+        if (!expectedOutputSha256.isNullOrBlank()) {
+            val actualHex = actualSha.toHexLower()
+            if (!actualHex.equals(expectedOutputSha256.trim(), ignoreCase = true)) {
+                return failAndDelete(outFile)
+            }
+        }
+        true
+    } catch (_: Throwable) {
         outFile.delete()
         false
     }
@@ -202,9 +299,7 @@ internal fun applyNtd1TreePatch(
                         val srcFile = resolveSafeChild(oldCanonical, entry.oldPath ?: entry.path) ?: return@materializeVerifiedFile false
                         val zipEntry = entry.patchEntry?.let(zip::getEntry) ?: return@materializeVerifiedFile false
                         srcFile.isFile && zip.getInputStream(zipEntry).use { raw ->
-                            GZIPInputStream(BufferedInputStream(raw, PATCH_BUFFER_SIZE)).use { gz ->
-                                applyNbd1PatchStream(srcFile, gz, destFile, expectedOutputSha256 = expectedSha)
-                            }
+                            applyPatchStream(srcFile, raw, destFile, expectedOutputSha256 = expectedSha)
                         }
                     }
                     "add" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->

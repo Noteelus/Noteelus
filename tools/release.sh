@@ -104,11 +104,16 @@ build_mac_pkg() {
     # own scripts, pictures and settings: jpackage would sign ad hoc again
     local app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
     local ort_drop="ai/onnxruntime/native/osx-x64/*"
+    local zstd_drop="darwin/x86_64/*"
     if [ "$expected_arch" = "x86_64" ]; then
         ort_drop="ai/onnxruntime/native/osx-aarch64/*"
+        zstd_drop="darwin/aarch64/*"
     fi
     for jar in "$app/Contents/app"/onnxruntime-*.jar; do
         [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/win-*' "$ort_drop" 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
+    done
+    for jar in "$app/Contents/app"/zstd-jni-*.jar; do
+        [ -f "$jar" ] && zip -q -d "$jar" 'aix/*' 'freebsd/*' 'linux/*' 'win/*' "$zstd_drop" > /dev/null || true
     done
     python3 tools/installer/normalize_jars.py "$app/Contents/app"
     cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
@@ -171,6 +176,9 @@ build_mac_intel_pkg_cross() {
         for jar in "$work"/input/onnxruntime-*.jar; do
             [ -f "$jar" ] && zip -q -d "$jar" 'ai/onnxruntime/native/linux-*' 'ai/onnxruntime/native/win-*' 'ai/onnxruntime/native/osx-aarch64/*' 'ai/onnxruntime/native/*/*.dSYM/*' > /dev/null || true
         done
+        for jar in "$work"/input/zstd-jni-*.jar; do
+            [ -f "$jar" ] && zip -q -d "$jar" 'aix/*' 'freebsd/*' 'linux/*' 'win/*' 'darwin/aarch64/*' > /dev/null || true
+        done
         python3 tools/installer/normalize_jars.py "$work/input"
         local main_jar
         main_jar=$(basename "$work"/input/composeApp-desktop*.jar)
@@ -195,6 +203,10 @@ build_mac_intel_pkg_cross() {
         local app="$work/app-out/Noteelus.app"
         cp composeApp/build/mac-intel/natives/* "$app/Contents/app/"
         mkdir -p "$app/Contents/app/resources"
+        if [ -f "$apk" ]; then
+            mkdir -p "$app/Contents/app/resources/install"
+            cp "$apk" "$app/Contents/app/resources/install/Noteelus.apk.bin"
+        fi
         cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
         /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
             || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
