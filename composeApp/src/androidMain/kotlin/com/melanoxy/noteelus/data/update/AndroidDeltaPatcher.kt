@@ -29,8 +29,9 @@ internal fun applyAndroidNbd1Patch(
     patchFile: File,
     outFile: File,
     expectedOutputSha256: String? = null,
+    isCancelled: () -> Boolean = { false },
 ): Boolean {
-    if (!oldFile.isFile || !patchFile.isFile) return false
+    if (isCancelled() || !oldFile.isFile || !patchFile.isFile) return false
     return try {
         patchFile.inputStream().use { raw ->
             val buffered = BufferedInputStream(raw, ANDROID_PATCH_BUFFER_SIZE)
@@ -46,10 +47,10 @@ internal fun applyAndroidNbd1Patch(
             when {
                 header[0] == 0x1F.toByte() && header[1] == 0x8B.toByte() ->
                     GZIPInputStream(buffered).use { gz ->
-                        applyAndroidNbd1Stream(oldFile, gz, outFile, expectedOutputSha256)
+                        applyAndroidNbd1Stream(oldFile, gz, outFile, expectedOutputSha256, isCancelled)
                     }
                 header.contentEquals(ANDROID_NBDZ_MAGIC) ->
-                    applyAndroidNbdzStream(oldFile, buffered, outFile, expectedOutputSha256)
+                    applyAndroidNbdzStream(oldFile, buffered, outFile, expectedOutputSha256, isCancelled)
                 else -> false
             }
         }
@@ -64,7 +65,9 @@ private fun applyAndroidNbdzStream(
     rawStream: InputStream,
     outFile: File,
     expectedOutputSha256: String?,
+    isCancelled: () -> Boolean = { false },
 ): Boolean {
+    if (isCancelled()) return false
     return try {
         val dataIn = DataInputStream(rawStream)
         val magic = ByteArray(4)
@@ -92,6 +95,7 @@ private fun applyAndroidNbdzStream(
             zstdIn.setDict(oldBytes)
             BufferedOutputStream(outFile.outputStream(), ANDROID_PATCH_BUFFER_SIZE).use { out ->
                 while (true) {
+                    if (isCancelled()) return failAndDelete(outFile)
                     val read = zstdIn.read(buffer)
                     if (read < 0) break
                     if (read > 0) {
@@ -105,6 +109,7 @@ private fun applyAndroidNbdzStream(
             }
         }
 
+        if (isCancelled()) return failAndDelete(outFile)
         if (written != newSize) return failAndDelete(outFile)
         val actualSha = digest.digest()
         if (!actualSha.contentEquals(newSha)) return failAndDelete(outFile)
@@ -126,7 +131,9 @@ private fun applyAndroidNbd1Stream(
     gz: InputStream,
     outFile: File,
     expectedOutputSha256: String?,
+    isCancelled: () -> Boolean = { false },
 ): Boolean {
+    if (isCancelled()) return false
     return try {
         val dataIn = DataInputStream(BufferedInputStream(gz, ANDROID_PATCH_BUFFER_SIZE))
         val magic = ByteArray(4)
@@ -150,6 +157,7 @@ private fun applyAndroidNbd1Stream(
         RandomAccessFile(oldFile, "r").use { oldRaf ->
             BufferedOutputStream(outFile.outputStream(), ANDROID_PATCH_BUFFER_SIZE).use { out ->
                 while (true) {
+                    if (isCancelled()) return failAndDelete(outFile)
                     val op = dataIn.read()
                     if (op < 0) return failAndDelete(outFile)
                     when (op) {
@@ -163,6 +171,7 @@ private fun applyAndroidNbd1Stream(
                             oldRaf.seek(offset)
                             var rem = length
                             while (rem > 0) {
+                                if (isCancelled()) return failAndDelete(outFile)
                                 val toRead = minOf(rem, buffer.size)
                                 val read = oldRaf.read(buffer, 0, toRead)
                                 if (read <= 0) return failAndDelete(outFile)
@@ -177,6 +186,7 @@ private fun applyAndroidNbd1Stream(
                             if (length <= 0 || length.toLong() > newSize - written) return failAndDelete(outFile)
                             var rem = length
                             while (rem > 0) {
+                                if (isCancelled()) return failAndDelete(outFile)
                                 val toRead = minOf(rem, buffer.size)
                                 try {
                                     dataIn.readFully(buffer, 0, toRead)
@@ -196,6 +206,7 @@ private fun applyAndroidNbd1Stream(
             }
         }
 
+        if (isCancelled()) return failAndDelete(outFile)
         if (written != newSize) return failAndDelete(outFile)
         val actualSha = digest.digest()
         if (!actualSha.contentEquals(newSha)) return failAndDelete(outFile)

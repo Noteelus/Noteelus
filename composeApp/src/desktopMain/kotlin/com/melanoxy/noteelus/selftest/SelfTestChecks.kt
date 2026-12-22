@@ -125,6 +125,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("key store kept out") { app(); keyStoreKeptOut() },
     Check("lock kept out, and its hash") { app(); lockKeptOut() },
     Check("container cipher") { containerCipher() },
+    Check("delta patcher") { deltaPatcher() },
     Check("system unlock bridge") { systemUnlockBridge() },
     Check("phone app carried") { phoneAppCarried() },
     Check("encrypted container on disk") { app().encryptedContainer() },
@@ -214,6 +215,54 @@ private suspend fun SelfTestApp.demoContent(): String {
 private fun phoneAppCarried(): String {
     val size = com.melanoxy.noteelus.data.install.bundledApkSize() ?: return "NO .apk in this build: the guide says the Android app is missing"
     return "Noteelus.apk carried, signed, %.1f MB".format(java.util.Locale.ROOT, size / 1_000_000.0)
+}
+
+private fun deltaPatcher(): String {
+    val root = createTempDirectory("noteelus-delta-selftest").toFile()
+    try {
+        val oldBytes = ByteArray(8_192) { i -> ((i * 31 + 17) and 0xFF).toByte() }
+        val newBytes = oldBytes.copyOfRange(0, 4_096) +
+            "NOTEELUS-DELTA-SELFTEST-PAYLOAD".repeat(16).encodeToByteArray() +
+            oldBytes.copyOfRange(4_096, oldBytes.size)
+        val sha256 = java.security.MessageDigest.getInstance("SHA-256")
+        val oldSha = sha256.digest(oldBytes)
+        sha256.reset()
+        val newSha = sha256.digest(newBytes)
+        val newShaHex = newSha.joinToString("") { "%02x".format(it) }
+        val windowLog = 20
+        val payload = com.github.luben.zstd.ZstdCompressCtx().use { ctx ->
+            ctx.setLong(windowLog)
+            ctx.loadDict(oldBytes)
+            ctx.compress(newBytes)
+        }
+        val header = ByteArrayOutputStream(85).apply {
+            java.io.DataOutputStream(this).use { dos ->
+                dos.write("NBDZ".toByteArray(Charsets.US_ASCII))
+                dos.writeLong(oldBytes.size.toLong())
+                dos.write(oldSha)
+                dos.writeLong(newBytes.size.toLong())
+                dos.write(newSha)
+                dos.writeByte(windowLog)
+            }
+        }.toByteArray()
+        val patchBytes = header + payload
+        val oldFile = File(root, "old.bin").apply { writeBytes(oldBytes) }
+        val patchFile = File(root, "patch.nbdz").apply { writeBytes(patchBytes) }
+        val outFile = File(root, "out.bin")
+        var failure: String? = null
+        val ok = com.melanoxy.noteelus.data.update.applyNbd1Patch(
+            oldFile = oldFile,
+            patchFile = patchFile,
+            outFile = outFile,
+            expectedOutputSha256 = newShaHex,
+            onFailure = { failure = it },
+        )
+        check(ok) { "NBDZ round-trip failed: ${failure ?: "unknown"}" }
+        check(outFile.readBytes().contentEquals(newBytes)) { "NBDZ output bytes mismatch" }
+        return "NBDZ zstd --patch-from round-trip verified (${patchBytes.size} B)"
+    } finally {
+        root.deleteRecursively()
+    }
 }
 
 // The Mac's LocalAuthentication loads in the shrunk build and says whether this Mac can verify its

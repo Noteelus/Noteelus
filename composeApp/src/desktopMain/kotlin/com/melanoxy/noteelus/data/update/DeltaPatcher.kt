@@ -56,13 +56,16 @@ internal fun applyNbd1Patch(
     patchFile: File,
     outFile: File,
     expectedOutputSha256: String? = null,
+    isCancelled: () -> Boolean = { false },
+    onFailure: ((String) -> Unit)? = null,
 ): Boolean {
     return try {
         patchFile.inputStream().use { raw ->
-            applyPatchStream(oldFile, raw, outFile, expectedOutputSha256)
+            applyPatchStream(oldFile, raw, outFile, expectedOutputSha256, isCancelled, onFailure)
         }
-    } catch (_: Throwable) {
+    } catch (t: Throwable) {
         outFile.delete()
+        if (!isCancelled()) onFailure?.invoke("patch exception: ${t::class.simpleName}: ${t.message}")
         false
     }
 }
@@ -72,8 +75,14 @@ internal fun applyPatchStream(
     rawStream: InputStream,
     outFile: File,
     expectedOutputSha256: String? = null,
+    isCancelled: () -> Boolean = { false },
+    onFailure: ((String) -> Unit)? = null,
 ): Boolean {
-    if (!oldFile.isFile) return false
+    if (isCancelled()) return false
+    if (!oldFile.isFile) {
+        onFailure?.invoke("old file missing")
+        return false
+    }
     return try {
         val buffered = BufferedInputStream(rawStream, PATCH_BUFFER_SIZE)
         buffered.mark(4)
@@ -81,21 +90,28 @@ internal fun applyPatchStream(
         var readTotal = 0
         while (readTotal < 4) {
             val n = buffered.read(header, readTotal, 4 - readTotal)
-            if (n < 0) return false
+            if (n < 0) {
+                onFailure?.invoke("patch stream shorter than 4 bytes")
+                return false
+            }
             readTotal += n
         }
         buffered.reset()
         when {
             header[0] == 0x1F.toByte() && header[1] == 0x8B.toByte() ->
                 GZIPInputStream(buffered).use { gz ->
-                    applyNbd1PatchStream(oldFile, gz, outFile, expectedOutputSha256)
+                    applyNbd1PatchStream(oldFile, gz, outFile, expectedOutputSha256, isCancelled, onFailure)
                 }
             header.contentEquals(NBDZ_MAGIC) ->
-                applyNbdzPatchStream(oldFile, buffered, outFile, expectedOutputSha256)
-            else -> false
+                applyNbdzPatchStream(oldFile, buffered, outFile, expectedOutputSha256, isCancelled, onFailure)
+            else -> {
+                onFailure?.invoke("unknown patch magic")
+                false
+            }
         }
-    } catch (_: Throwable) {
+    } catch (t: Throwable) {
         outFile.delete()
+        if (!isCancelled()) onFailure?.invoke("patch stream exception: ${t::class.simpleName}: ${t.message}")
         false
     }
 }
@@ -105,23 +121,42 @@ internal fun applyNbdzPatchStream(
     rawStream: InputStream,
     outFile: File,
     expectedOutputSha256: String? = null,
+    isCancelled: () -> Boolean = { false },
+    onFailure: ((String) -> Unit)? = null,
 ): Boolean {
-    if (!oldFile.isFile) return false
+    if (isCancelled()) return false
+    if (!oldFile.isFile) {
+        onFailure?.invoke("old file missing")
+        return false
+    }
     return try {
         val dataIn = DataInputStream(rawStream)
         val magic = ByteArray(4)
         dataIn.readFully(magic)
-        if (!magic.contentEquals(NBDZ_MAGIC)) return false
+        if (!magic.contentEquals(NBDZ_MAGIC)) {
+            onFailure?.invoke("invalid NBDZ magic")
+            return false
+        }
 
         val oldSize = dataIn.readLong()
         val oldSha = ByteArray(32).also { dataIn.readFully(it) }
         val newSize = dataIn.readLong()
         val newSha = ByteArray(32).also { dataIn.readFully(it) }
         val windowLog = dataIn.readUnsignedByte()
-        if (oldSize < 0L || newSize < 0L || oldSize > NBDZ_MAX_FILE_BYTES || newSize > NBDZ_MAX_FILE_BYTES * 2L || windowLog !in 10..28) return false
+        if (oldSize < 0L || newSize < 0L || oldSize > NBDZ_MAX_FILE_BYTES || newSize > NBDZ_MAX_FILE_BYTES * 2L || windowLog !in 10..28) {
+            onFailure?.invoke("invalid NBDZ header bounds (old=$oldSize new=$newSize wlog=$windowLog)")
+            return false
+        }
 
-        if (oldFile.length() != oldSize) return false
-        if (!sha256Bytes(oldFile).contentEquals(oldSha)) return false
+        val actualOldSize = oldFile.length()
+        if (actualOldSize != oldSize) {
+            onFailure?.invoke("NBDZ old size mismatch ($actualOldSize != $oldSize)")
+            return false
+        }
+        if (!sha256Bytes(oldFile).contentEquals(oldSha)) {
+            onFailure?.invoke("NBDZ old sha256 mismatch")
+            return false
+        }
 
         val oldBytes = oldFile.readBytes()
         outFile.parentFile?.mkdirs()
@@ -134,11 +169,15 @@ internal fun applyNbdzPatchStream(
             zstdIn.setDict(oldBytes)
             BufferedOutputStream(outFile.outputStream(), PATCH_BUFFER_SIZE).use { out ->
                 while (true) {
+                    if (isCancelled()) return failAndDelete(outFile)
                     val read = zstdIn.read(buffer)
                     if (read < 0) break
                     if (read > 0) {
                         written += read
-                        if (written > newSize) return failAndDelete(outFile)
+                        if (written > newSize) {
+                            onFailure?.invoke("NBDZ output exceeded expected size ($written > $newSize)")
+                            return failAndDelete(outFile)
+                        }
                         out.write(buffer, 0, read)
                         digest.update(buffer, 0, read)
                     }
@@ -147,18 +186,27 @@ internal fun applyNbdzPatchStream(
             }
         }
 
-        if (written != newSize) return failAndDelete(outFile)
+        if (isCancelled()) return failAndDelete(outFile)
+        if (written != newSize) {
+            onFailure?.invoke("NBDZ output size mismatch ($written != $newSize)")
+            return failAndDelete(outFile)
+        }
         val actualSha = digest.digest()
-        if (!actualSha.contentEquals(newSha)) return failAndDelete(outFile)
+        if (!actualSha.contentEquals(newSha)) {
+            onFailure?.invoke("NBDZ output sha256 mismatch")
+            return failAndDelete(outFile)
+        }
         if (!expectedOutputSha256.isNullOrBlank()) {
             val actualHex = actualSha.toHexLower()
             if (!actualHex.equals(expectedOutputSha256.trim(), ignoreCase = true)) {
+                onFailure?.invoke("NBDZ output sha256 mismatch against expected hash")
                 return failAndDelete(outFile)
             }
         }
         true
-    } catch (_: Throwable) {
+    } catch (t: Throwable) {
         outFile.delete()
+        if (!isCancelled()) onFailure?.invoke("NBDZ exception: ${t::class.simpleName}: ${t.message}")
         false
     }
 }
@@ -168,22 +216,41 @@ internal fun applyNbd1PatchStream(
     gzStream: InputStream,
     outFile: File,
     expectedOutputSha256: String? = null,
+    isCancelled: () -> Boolean = { false },
+    onFailure: ((String) -> Unit)? = null,
 ): Boolean {
-    if (!oldFile.isFile) return false
+    if (isCancelled()) return false
+    if (!oldFile.isFile) {
+        onFailure?.invoke("old file missing")
+        return false
+    }
     return try {
         val dataIn = DataInputStream(BufferedInputStream(gzStream, PATCH_BUFFER_SIZE))
         val magic = ByteArray(4)
         dataIn.readFully(magic)
-        if (!magic.contentEquals(NBD1_MAGIC)) return false
+        if (!magic.contentEquals(NBD1_MAGIC)) {
+            onFailure?.invoke("invalid NBD1 magic")
+            return false
+        }
 
         val oldSize = dataIn.readLong()
         val oldSha = ByteArray(32).also { dataIn.readFully(it) }
         val newSize = dataIn.readLong()
         val newSha = ByteArray(32).also { dataIn.readFully(it) }
-        if (oldSize < 0L || newSize < 0L || newSize > NBDZ_MAX_FILE_BYTES * 2L) return false
+        if (oldSize < 0L || newSize < 0L || newSize > NBDZ_MAX_FILE_BYTES * 2L) {
+            onFailure?.invoke("invalid NBD1 header bounds (old=$oldSize new=$newSize)")
+            return false
+        }
 
-        if (oldFile.length() != oldSize) return false
-        if (!sha256Bytes(oldFile).contentEquals(oldSha)) return false
+        val actualOldSize = oldFile.length()
+        if (actualOldSize != oldSize) {
+            onFailure?.invoke("NBD1 old size mismatch ($actualOldSize != $oldSize)")
+            return false
+        }
+        if (!sha256Bytes(oldFile).contentEquals(oldSha)) {
+            onFailure?.invoke("NBD1 old sha256 mismatch")
+            return false
+        }
 
         outFile.parentFile?.mkdirs()
         val digest = MessageDigest.getInstance("SHA-256")
@@ -193,22 +260,31 @@ internal fun applyNbd1PatchStream(
         RandomAccessFile(oldFile, "r").use { oldRaf ->
             BufferedOutputStream(outFile.outputStream(), PATCH_BUFFER_SIZE).use { out ->
                 while (true) {
+                    if (isCancelled()) return failAndDelete(outFile)
                     val op = dataIn.read()
-                    if (op < 0) return failAndDelete(outFile)
+                    if (op < 0) {
+                        onFailure?.invoke("NBD1 unexpected EOF reading op")
+                        return failAndDelete(outFile)
+                    }
                     when (op) {
                         NBD1_OP_END -> break
                         NBD1_OP_COPY -> {
                             val offset = dataIn.readLong()
                             val length = dataIn.readInt()
                             if (offset < 0L || length <= 0 || length.toLong() > oldSize - offset || length.toLong() > newSize - written) {
+                                onFailure?.invoke("NBD1 out-of-bounds OP_COPY")
                                 return failAndDelete(outFile)
                             }
                             oldRaf.seek(offset)
                             var rem = length
                             while (rem > 0) {
+                                if (isCancelled()) return failAndDelete(outFile)
                                 val toRead = minOf(rem, buffer.size)
                                 val read = oldRaf.read(buffer, 0, toRead)
-                                if (read <= 0) return failAndDelete(outFile)
+                                if (read <= 0) {
+                                    onFailure?.invoke("NBD1 unexpected EOF reading old file")
+                                    return failAndDelete(outFile)
+                                }
                                 out.write(buffer, 0, read)
                                 digest.update(buffer, 0, read)
                                 written += read
@@ -217,13 +293,18 @@ internal fun applyNbd1PatchStream(
                         }
                         NBD1_OP_INSERT -> {
                             val length = dataIn.readInt()
-                            if (length <= 0 || length.toLong() > newSize - written) return failAndDelete(outFile)
+                            if (length <= 0 || length.toLong() > newSize - written) {
+                                onFailure?.invoke("NBD1 out-of-bounds OP_INSERT")
+                                return failAndDelete(outFile)
+                            }
                             var rem = length
                             while (rem > 0) {
+                                if (isCancelled()) return failAndDelete(outFile)
                                 val toRead = minOf(rem, buffer.size)
                                 try {
                                     dataIn.readFully(buffer, 0, toRead)
                                 } catch (_: EOFException) {
+                                    onFailure?.invoke("NBD1 unexpected EOF in OP_INSERT")
                                     return failAndDelete(outFile)
                                 }
                                 out.write(buffer, 0, toRead)
@@ -232,25 +313,37 @@ internal fun applyNbd1PatchStream(
                                 rem -= toRead
                             }
                         }
-                        else -> return failAndDelete(outFile)
+                        else -> {
+                            onFailure?.invoke("NBD1 unknown op $op")
+                            return failAndDelete(outFile)
+                        }
                     }
                 }
                 out.flush()
             }
         }
 
-        if (written != newSize) return failAndDelete(outFile)
+        if (isCancelled()) return failAndDelete(outFile)
+        if (written != newSize) {
+            onFailure?.invoke("NBD1 output size mismatch ($written != $newSize)")
+            return failAndDelete(outFile)
+        }
         val actualSha = digest.digest()
-        if (!actualSha.contentEquals(newSha)) return failAndDelete(outFile)
+        if (!actualSha.contentEquals(newSha)) {
+            onFailure?.invoke("NBD1 output sha256 mismatch")
+            return failAndDelete(outFile)
+        }
         if (!expectedOutputSha256.isNullOrBlank()) {
             val actualHex = actualSha.toHexLower()
             if (!actualHex.equals(expectedOutputSha256.trim(), ignoreCase = true)) {
+                onFailure?.invoke("NBD1 output sha256 mismatch against expected hash")
                 return failAndDelete(outFile)
             }
         }
         true
-    } catch (_: Exception) {
+    } catch (e: Exception) {
         outFile.delete()
+        if (!isCancelled()) onFailure?.invoke("NBD1 exception: ${e::class.simpleName}: ${e.message}")
         false
     }
 }
@@ -265,36 +358,58 @@ internal fun applyNtd1TreePatch(
     deltaZipFile: File,
     outRootDir: File,
     applyPosixPermissions: Boolean,
+    isCancelled: () -> Boolean = { false },
+    onFailure: ((String) -> Unit)? = null,
 ): Boolean {
-    if (!oldRootDir.isDirectory || !deltaZipFile.isFile) return false
+    if (isCancelled()) return false
+    if (!oldRootDir.isDirectory || !deltaZipFile.isFile) {
+        onFailure?.invoke("NTD1 old dir or delta zip missing")
+        return false
+    }
     return try {
         outRootDir.deleteRecursively()
-        if (!outRootDir.mkdirs()) return false
+        if (!outRootDir.mkdirs()) {
+            onFailure?.invoke("NTD1 could not create output dir")
+            return false
+        }
         val oldCanonical = oldRootDir.canonicalFile
         val outCanonical = outRootDir.canonicalFile
 
         val outReal = outCanonical.toPath().toRealPath()
 
         ZipFile(deltaZipFile).use { zip ->
-            val manifestEntry = zip.getEntry("manifest.json") ?: return failDir(outRootDir)
+            val manifestEntry = zip.getEntry("manifest.json") ?: run {
+                onFailure?.invoke("NTD1 manifest.json missing")
+                return failDir(outRootDir)
+            }
             val manifestBytes = zip.getInputStream(manifestEntry).use { input ->
                 val cap = 8 * 1024 * 1024 + 1
                 val buf = java.io.ByteArrayOutputStream()
                 val chunk = ByteArray(16_384)
                 var total = 0
                 while (true) {
+                    if (isCancelled()) return failDir(outRootDir)
                     val r = input.read(chunk)
                     if (r < 0) break
                     total += r
-                    if (total > cap) return failDir(outRootDir)
+                    if (total > cap) {
+                        onFailure?.invoke("NTD1 manifest.json exceeds size cap")
+                        return failDir(outRootDir)
+                    }
                     buf.write(chunk, 0, r)
                 }
                 buf.toByteArray()
             }
             val manifestText = manifestBytes.toString(Charsets.UTF_8)
             val manifest = deltaJson.decodeFromString(Ntd1Manifest.serializer(), manifestText)
-            if (manifest.format != "NTD1") return failDir(outRootDir)
-            if (manifest.entries.size > 50_000) return failDir(outRootDir)
+            if (manifest.format != "NTD1") {
+                onFailure?.invoke("NTD1 unsupported format: ${manifest.format}")
+                return failDir(outRootDir)
+            }
+            if (manifest.entries.size > 50_000) {
+                onFailure?.invoke("NTD1 too many entries: ${manifest.entries.size}")
+                return failDir(outRootDir)
+            }
 
             val regularEntries = manifest.entries.filter { it.op != "symlink" }
             val symlinkEntries = manifest.entries.filter { it.op == "symlink" }
@@ -302,55 +417,143 @@ internal fun applyNtd1TreePatch(
             val maxTotalBytes = 1024L * 1024 * 1024
 
             for (entry in regularEntries) {
-                val destFile = resolveSafeChild(outCanonical, entry.path) ?: return failDir(outRootDir)
-                val parentFile = destFile.parentFile ?: return failDir(outRootDir)
+                if (isCancelled()) return failDir(outRootDir)
+                val destFile = resolveSafeChild(outCanonical, entry.path) ?: run {
+                    onFailure?.invoke("NTD1 unsafe path: ${entry.path}")
+                    return failDir(outRootDir)
+                }
+                val parentFile = destFile.parentFile ?: run {
+                    onFailure?.invoke("NTD1 missing parent for: ${entry.path}")
+                    return failDir(outRootDir)
+                }
                 parentFile.mkdirs()
-                if (!parentFile.toPath().toRealPath().startsWith(outReal)) return failDir(outRootDir)
-                if (Files.isSymbolicLink(destFile.toPath())) return failDir(outRootDir)
+                if (!parentFile.toPath().toRealPath().startsWith(outReal)) {
+                    onFailure?.invoke("NTD1 parent escapes root: ${entry.path}")
+                    return failDir(outRootDir)
+                }
+                if (Files.isSymbolicLink(destFile.toPath())) {
+                    onFailure?.invoke("NTD1 destination is symlink: ${entry.path}")
+                    return failDir(outRootDir)
+                }
                 val remainingBytes = maxTotalBytes - totalWritten
-                if (remainingBytes < 0L) return failDir(outRootDir)
+                if (remainingBytes < 0L) {
+                    onFailure?.invoke("NTD1 exceeded max total bytes")
+                    return failDir(outRootDir)
+                }
 
+                var entryReason: String? = null
                 val ok = when (entry.op) {
                     "copy" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
-                        val srcFile = resolveSafeChild(oldCanonical, entry.path) ?: return@materializeVerifiedFile false
-                        srcFile.isFile && copyFileWithSha256(srcFile, destFile, maxBytes = remainingBytes)?.equals(expectedSha, ignoreCase = true) == true
+                        val srcFile = resolveSafeChild(oldCanonical, entry.path) ?: run {
+                            entryReason = "unsafe source path"
+                            return@materializeVerifiedFile false
+                        }
+                        if (!srcFile.isFile) {
+                            entryReason = "source file missing"
+                            return@materializeVerifiedFile false
+                        }
+                        val actual = copyFileWithSha256(srcFile, destFile, maxBytes = remainingBytes, isCancelled = isCancelled)
+                        if (actual == null) {
+                            if (!isCancelled()) entryReason = "copy read/write failed"
+                            false
+                        } else if (!actual.equals(expectedSha, ignoreCase = true)) {
+                            entryReason = "copy sha256 mismatch"
+                            false
+                        } else {
+                            true
+                        }
                     }
                     "patch" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
-                        val srcFile = resolveSafeChild(oldCanonical, entry.oldPath ?: entry.path) ?: return@materializeVerifiedFile false
-                        val zipEntry = entry.patchEntry?.let(zip::getEntry) ?: return@materializeVerifiedFile false
-                        srcFile.isFile && zip.getInputStream(zipEntry).use { raw ->
-                            applyPatchStream(srcFile, raw, destFile, expectedOutputSha256 = expectedSha)
+                        val srcFile = resolveSafeChild(oldCanonical, entry.oldPath ?: entry.path) ?: run {
+                            entryReason = "unsafe oldPath"
+                            return@materializeVerifiedFile false
+                        }
+                        val zipEntry = entry.patchEntry?.let(zip::getEntry) ?: run {
+                            entryReason = "patchEntry missing in zip"
+                            return@materializeVerifiedFile false
+                        }
+                        if (!srcFile.isFile) {
+                            entryReason = "source file missing"
+                            return@materializeVerifiedFile false
+                        }
+                        zip.getInputStream(zipEntry).use { raw ->
+                            applyPatchStream(
+                                oldFile = srcFile,
+                                rawStream = raw,
+                                outFile = destFile,
+                                expectedOutputSha256 = expectedSha,
+                                isCancelled = isCancelled,
+                                onFailure = { r -> entryReason = r },
+                            )
                         }
                     }
                     "add" -> materializeVerifiedFile(entry, applyPosixPermissions, destFile) { expectedSha ->
-                        val zipEntry = entry.dataEntry?.let(zip::getEntry) ?: return@materializeVerifiedFile false
-                        zip.getInputStream(zipEntry).use { input ->
-                            writeStreamWithSha256(input, destFile, maxBytes = remainingBytes)
-                        }?.equals(expectedSha, ignoreCase = true) == true
+                        val zipEntry = entry.dataEntry?.let(zip::getEntry) ?: run {
+                            entryReason = "dataEntry missing in zip"
+                            return@materializeVerifiedFile false
+                        }
+                        val actual = zip.getInputStream(zipEntry).use { input ->
+                            writeStreamWithSha256(input, destFile, maxBytes = remainingBytes, isCancelled = isCancelled)
+                        }
+                        if (actual == null) {
+                            if (!isCancelled()) entryReason = "add read/write failed"
+                            false
+                        } else if (!actual.equals(expectedSha, ignoreCase = true)) {
+                            entryReason = "add sha256 mismatch"
+                            false
+                        } else {
+                            true
+                        }
                     }
-                    else -> false
+                    else -> {
+                        entryReason = "unknown op ${entry.op}"
+                        false
+                    }
                 }
-                if (!ok) return failDir(outRootDir)
+                if (!ok) {
+                    if (!isCancelled()) {
+                        onFailure?.invoke("NTD1 entry failed (${entry.op} ${entry.path}): ${entryReason ?: "invalid sha256"}")
+                    }
+                    return failDir(outRootDir)
+                }
                 totalWritten += destFile.length()
-                if (totalWritten > maxTotalBytes) return failDir(outRootDir)
+                if (totalWritten > maxTotalBytes) {
+                    onFailure?.invoke("NTD1 exceeded max total bytes")
+                    return failDir(outRootDir)
+                }
             }
 
             for (entry in symlinkEntries) {
-                val destFile = resolveSafeChild(outCanonical, entry.path) ?: return failDir(outRootDir)
-                val parentFile = destFile.parentFile ?: return failDir(outRootDir)
+                if (isCancelled()) return failDir(outRootDir)
+                val destFile = resolveSafeChild(outCanonical, entry.path) ?: run {
+                    onFailure?.invoke("NTD1 unsafe symlink path: ${entry.path}")
+                    return failDir(outRootDir)
+                }
+                val parentFile = destFile.parentFile ?: run {
+                    onFailure?.invoke("NTD1 missing symlink parent: ${entry.path}")
+                    return failDir(outRootDir)
+                }
                 parentFile.mkdirs()
-                if (!parentFile.toPath().toRealPath().startsWith(outReal)) return failDir(outRootDir)
+                if (!parentFile.toPath().toRealPath().startsWith(outReal)) {
+                    onFailure?.invoke("NTD1 symlink parent escapes root: ${entry.path}")
+                    return failDir(outRootDir)
+                }
                 val target = entry.target
                 val ok = target != null && isSafeSymlinkTarget(outReal, destFile, target) && runCatching {
                     Files.createSymbolicLink(destFile.toPath(), Paths.get(target))
                     true
                 }.getOrDefault(false)
-                if (!ok) return failDir(outRootDir)
+                if (!ok) {
+                    if (!isCancelled()) onFailure?.invoke("NTD1 unsafe/failed symlink: ${entry.path}")
+                    return failDir(outRootDir)
+                }
             }
         }
+        if (isCancelled()) return failDir(outRootDir)
         true
-    } catch (_: Exception) {
+    } catch (e: Exception) {
         outRootDir.deleteRecursively()
+        if (!isCancelled()) onFailure?.invoke("NTD1 exception: ${e::class.simpleName}: ${e.message}")
         false
     }
 }
@@ -387,20 +590,36 @@ private inline fun materializeVerifiedFile(
 
 private fun applyExecutableFlag(file: File, mode: Int?) {
     if (mode != null && (mode and 0b001_001_001) != 0) {
-        file.setExecutable(true, true)
+        val ownerOnly = (mode and 0b000_001_001) == 0
+        file.setExecutable(true, ownerOnly)
     }
 }
 
-private fun copyFileWithSha256(src: File, dst: File, maxBytes: Long = Long.MAX_VALUE): String? =
-    src.inputStream().use { writeStreamWithSha256(it, dst, maxBytes) }
+private fun copyFileWithSha256(
+    src: File,
+    dst: File,
+    maxBytes: Long = Long.MAX_VALUE,
+    isCancelled: () -> Boolean = { false },
+): String? =
+    src.inputStream().use { writeStreamWithSha256(it, dst, maxBytes, isCancelled) }
 
-private fun writeStreamWithSha256(input: InputStream, dst: File, maxBytes: Long = Long.MAX_VALUE): String? {
+private fun writeStreamWithSha256(
+    input: InputStream,
+    dst: File,
+    maxBytes: Long = Long.MAX_VALUE,
+    isCancelled: () -> Boolean = { false },
+): String? {
     return try {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(PATCH_BUFFER_SIZE)
         var written = 0L
         BufferedOutputStream(dst.outputStream(), PATCH_BUFFER_SIZE).use { out ->
             while (true) {
+                if (isCancelled()) {
+                    out.close()
+                    dst.delete()
+                    return null
+                }
                 val read = input.read(buffer)
                 if (read < 0) break
                 if (read > 0) {

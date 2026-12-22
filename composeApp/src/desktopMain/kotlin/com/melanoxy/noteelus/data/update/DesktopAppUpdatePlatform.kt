@@ -9,14 +9,19 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.UUID
 
 fun detectDesktopUpdatePlatform(
     osName: String = System.getProperty("os.name").orEmpty(),
@@ -64,7 +69,10 @@ class DesktopAppUpdatePlatform(
             .waitFor()
     },
     private val currentPidProvider: () -> Long = { ProcessHandle.current().pid() },
+    private val logWarning: (String) -> Unit = { System.err.println(it) },
 ) : AppUpdatePlatform {
+
+    private val stagingMutex = Mutex()
 
     override val platformKey: UpdatePlatformKey = detectDesktopUpdatePlatform(osName, osArch)
     override val supportsInAppInstall: Boolean = platformKey != UpdatePlatformKey.UNSUPPORTED
@@ -77,28 +85,34 @@ class DesktopAppUpdatePlatform(
         expectedSha256: String?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult = withContext(Dispatchers.IO) {
-        val safeName = sanitizeUpdateFileName(fileName, ALLOWED_EXTENSIONS)
-            ?: return@withContext UpdateDownloadResult.Failed("Unsupported installer file name")
-        val dir = stagingDirProvider()
-        cleanStagingDir(dir, keepName = safeName)
-        val partFile = File(dir, "$safeName.part")
-        val destFile = File(dir, safeName)
-        partFile.delete()
+        stagingMutex.withLock {
+            val safeName = sanitizeUpdateFileName(fileName, ALLOWED_EXTENSIONS)
+                ?: return@withLock UpdateDownloadResult.Failed("Unsupported installer file name")
+            val dir = stagingDirProvider()
+            cleanStagingDir(dir, keepName = safeName)
+            val attemptId = UUID.randomUUID().toString().substring(0, 8)
+            val partFile = File(dir, "$safeName.$attemptId.part")
+            val destFile = File(dir, safeName)
 
-        findCachedVerifiedFile(destFile, expectedSha256)?.let { cached ->
-            val len = cached.length()
-            onProgress(len, len)
-            return@withContext UpdateDownloadResult.Success(cached.absolutePath)
+            findCachedVerifiedFile(destFile, expectedSha256)?.let { cached ->
+                val len = cached.length()
+                onProgress(len, len)
+                return@withLock UpdateDownloadResult.Success(cached.absolutePath)
+            }
+
+            try {
+                downloadFileVerified(
+                    url = url,
+                    partFile = partFile,
+                    destFile = destFile,
+                    expectedSize = expectedSize,
+                    expectedSha256 = expectedSha256,
+                    onProgress = onProgress,
+                )
+            } finally {
+                partFile.delete()
+            }
         }
-
-        return@withContext downloadFileVerified(
-            url = url,
-            partFile = partFile,
-            destFile = destFile,
-            expectedSize = expectedSize,
-            expectedSha256 = expectedSha256,
-            onProgress = onProgress,
-        )
     }
 
     override suspend fun downloadDeltaToStaging(
@@ -107,84 +121,108 @@ class DesktopAppUpdatePlatform(
         targetVersion: String,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult? = withContext(Dispatchers.IO) {
-        val safeDeltaName = sanitizeUpdateFileName(delta.name, DELTA_EXTENSIONS) ?: return@withContext null
-        val safeFullName = sanitizeUpdateFileName(asset.name, ALLOWED_EXTENSIONS) ?: return@withContext null
-        val deltaSha = delta.sha256?.trim()?.takeIf { isValidSha256(it) } ?: return@withContext null
-        val dir = stagingDirProvider()
-        runCatching { dir.mkdirs() }
+        stagingMutex.withLock {
+            val safeDeltaName = sanitizeUpdateFileName(delta.name, DELTA_EXTENSIONS) ?: return@withLock null
+            val safeFullName = sanitizeUpdateFileName(asset.name, ALLOWED_EXTENSIONS) ?: return@withLock null
+            val deltaSha = delta.sha256?.trim()?.takeIf { isValidSha256(it) } ?: return@withLock null
+            val dir = stagingDirProvider()
+            runCatching { dir.mkdirs() }
+            val attemptId = UUID.randomUUID().toString().substring(0, 8)
 
-        when {
-            platformKey == UpdatePlatformKey.LINUX_X64 && delta.kind == "file" -> {
-                val destFile = File(dir, safeFullName)
-                findCachedVerifiedFile(destFile, asset.sha256)?.let { cached ->
-                    val len = cached.length()
-                    onProgress(len, len)
-                    return@withContext UpdateDownloadResult.Success(cached.absolutePath)
-                }
-                val baseAppImage = linuxAppImageProvider()?.takeIf { it.isFile && it.canRead() } ?: return@withContext null
-                if (!delta.fromSha256.isNullOrBlank()) {
-                    val currentSha = runCatching { sha256Hex(baseAppImage) }.getOrNull() ?: return@withContext null
-                    if (!currentSha.equals(delta.fromSha256.trim(), ignoreCase = true)) {
-                        return@withContext null
+            when {
+                platformKey == UpdatePlatformKey.LINUX_X64 && delta.kind == "file" -> {
+                    val destFile = File(dir, safeFullName)
+                    findCachedVerifiedFile(destFile, asset.sha256)?.let { cached ->
+                        val len = cached.length()
+                        onProgress(len, len)
+                        return@withLock UpdateDownloadResult.Success(cached.absolutePath)
+                    }
+                    val baseAppImage = linuxAppImageProvider()?.takeIf { it.isFile && it.canRead() } ?: return@withLock null
+                    if (!delta.fromSha256.isNullOrBlank()) {
+                        val currentSha = runCatching { sha256Hex(baseAppImage) }.getOrNull() ?: return@withLock null
+                        if (!currentSha.equals(delta.fromSha256.trim(), ignoreCase = true)) {
+                            recordDeltaFallback(dir, "linux baseline sha256 mismatch for ${delta.name}")
+                            return@withLock null
+                        }
+                    }
+                    val deltaFile = File(dir, "$safeDeltaName.$attemptId.dl")
+                    val deltaPartFile = File(dir, "$safeDeltaName.$attemptId.part")
+                    val fullPartFile = File(dir, "$safeFullName.$attemptId.part")
+                    cleanStagingDir(dir, keepName = safeFullName)
+                    try {
+                        val dl = downloadFileVerified(
+                            url = delta.url,
+                            partFile = deltaPartFile,
+                            destFile = deltaFile,
+                            expectedSize = delta.size,
+                            expectedSha256 = deltaSha,
+                            onProgress = onProgress,
+                        )
+                        if (dl !is UpdateDownloadResult.Success) {
+                            if (dl !is UpdateDownloadResult.Cancelled) {
+                                recordDeltaFallback(dir, "delta download failed for ${delta.name}: $dl")
+                            }
+                            return@withLock dl
+                        }
+                        val job = currentCoroutineContext()[Job]
+                        val isCancelled = { job?.isActive == false }
+                        var failureReason: String? = null
+                        val patched = applyNbd1Patch(
+                            oldFile = baseAppImage,
+                            patchFile = deltaFile,
+                            outFile = fullPartFile,
+                            expectedOutputSha256 = asset.sha256,
+                            isCancelled = isCancelled,
+                            onFailure = { failureReason = it },
+                        )
+                        if (isCancelled()) {
+                            fullPartFile.delete()
+                            return@withLock UpdateDownloadResult.Cancelled
+                        }
+                        if (!patched) {
+                            fullPartFile.delete()
+                            recordDeltaFallback(dir, "linux patch failed for ${delta.name}: ${failureReason ?: "unknown"}")
+                            return@withLock UpdateDownloadResult.IntegrityMismatch
+                        }
+                        moveReplacing(fullPartFile, destFile)
+                        clearDeltaFallback(dir)
+                        UpdateDownloadResult.Success(destFile.absolutePath)
+                    } finally {
+                        deltaPartFile.delete()
+                        deltaFile.delete()
+                        fullPartFile.delete()
                     }
                 }
-                val deltaFile = File(dir, safeDeltaName)
-                val deltaPartFile = File(dir, "$safeDeltaName.part")
-                val fullPartFile = File(dir, "$safeFullName.part")
-                cleanStagingDir(dir, keepName = safeFullName)
-                val dl = downloadFileVerified(
-                    url = delta.url,
-                    partFile = deltaPartFile,
-                    destFile = deltaFile,
-                    expectedSize = delta.size,
-                    expectedSha256 = deltaSha,
-                    onProgress = onProgress,
-                )
-                if (dl !is UpdateDownloadResult.Success) {
-                    deltaFile.delete()
-                    return@withContext dl
+                (platformKey == UpdatePlatformKey.MAC_APPLE_SILICON || platformKey == UpdatePlatformKey.MAC_INTEL) && delta.kind == "tree" -> {
+                    val targetApp = macAppBundleProvider()?.takeIf { macAppWritableCheck(it) } ?: return@withLock null
+                    downloadAndApplyTreeDelta(
+                        dir = dir,
+                        baseDir = targetApp,
+                        delta = delta,
+                        safeDeltaName = safeDeltaName,
+                        deltaSha = deltaSha,
+                        targetVersion = targetVersion,
+                        attemptId = attemptId,
+                        isMac = true,
+                        onProgress = onProgress,
+                    )
                 }
-                val patched = applyNbd1Patch(
-                    oldFile = baseAppImage,
-                    patchFile = deltaFile,
-                    outFile = fullPartFile,
-                    expectedOutputSha256 = asset.sha256,
-                )
-                deltaFile.delete()
-                if (!patched) {
-                    fullPartFile.delete()
-                    return@withContext UpdateDownloadResult.IntegrityMismatch
+                platformKey == UpdatePlatformKey.WINDOWS && delta.kind == "tree" -> {
+                    val targetDir = windowsAppDirProvider()?.takeIf { windowsAppWritableCheck(it) } ?: return@withLock null
+                    downloadAndApplyTreeDelta(
+                        dir = dir,
+                        baseDir = targetDir,
+                        delta = delta,
+                        safeDeltaName = safeDeltaName,
+                        deltaSha = deltaSha,
+                        targetVersion = targetVersion,
+                        attemptId = attemptId,
+                        isMac = false,
+                        onProgress = onProgress,
+                    )
                 }
-                moveReplacing(fullPartFile, destFile)
-                UpdateDownloadResult.Success(destFile.absolutePath)
+                else -> null
             }
-            (platformKey == UpdatePlatformKey.MAC_APPLE_SILICON || platformKey == UpdatePlatformKey.MAC_INTEL) && delta.kind == "tree" -> {
-                val targetApp = macAppBundleProvider()?.takeIf { macAppWritableCheck(it) } ?: return@withContext null
-                downloadAndApplyTreeDelta(
-                    dir = dir,
-                    baseDir = targetApp,
-                    delta = delta,
-                    safeDeltaName = safeDeltaName,
-                    deltaSha = deltaSha,
-                    targetVersion = targetVersion,
-                    isMac = true,
-                    onProgress = onProgress,
-                )
-            }
-            platformKey == UpdatePlatformKey.WINDOWS && delta.kind == "tree" -> {
-                val targetDir = windowsAppDirProvider()?.takeIf { windowsAppWritableCheck(it) } ?: return@withContext null
-                downloadAndApplyTreeDelta(
-                    dir = dir,
-                    baseDir = targetDir,
-                    delta = delta,
-                    safeDeltaName = safeDeltaName,
-                    deltaSha = deltaSha,
-                    targetVersion = targetVersion,
-                    isMac = false,
-                    onProgress = onProgress,
-                )
-            }
-            else -> null
         }
     }
 
@@ -195,6 +233,7 @@ class DesktopAppUpdatePlatform(
         safeDeltaName: String,
         deltaSha: String,
         targetVersion: String,
+        attemptId: String,
         isMac: Boolean,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult? {
@@ -203,10 +242,10 @@ class DesktopAppUpdatePlatform(
         val stagedContainer = File(dir, "delta-app-$safeVer")
         val stagedAppRoot = File(stagedContainer, appDirName)
         val readyMarker = File(dir, "delta-app-$safeVer.ready")
-        val stagedPartContainer = File(dir, "delta-app-$safeVer.part")
+        val stagedPartContainer = File(dir, "delta-app-$safeVer.$attemptId.part")
         val stagedPartAppRoot = File(stagedPartContainer, appDirName)
-        val deltaFile = File(dir, safeDeltaName)
-        val deltaPartFile = File(dir, "$safeDeltaName.part")
+        val deltaFile = File(dir, "$safeDeltaName.$attemptId.dl")
+        val deltaPartFile = File(dir, "$safeDeltaName.$attemptId.part")
 
         if (isValidStagedTreeDir(stagedAppRoot, isMac) && readyMarker.isFile) {
             val recordedSha = runCatching { readyMarker.readText().trim() }.getOrNull()
@@ -219,47 +258,84 @@ class DesktopAppUpdatePlatform(
 
         cleanStagingDir(dir)
 
-        val dl = downloadFileVerified(
-            url = delta.url,
-            partFile = deltaPartFile,
-            destFile = deltaFile,
-            expectedSize = delta.size,
-            expectedSha256 = deltaSha,
-            onProgress = onProgress,
-        )
-        if (dl !is UpdateDownloadResult.Success) {
-            deltaFile.delete()
-            return dl
-        }
+        try {
+            val dl = downloadFileVerified(
+                url = delta.url,
+                partFile = deltaPartFile,
+                destFile = deltaFile,
+                expectedSize = delta.size,
+                expectedSha256 = deltaSha,
+                onProgress = onProgress,
+            )
+            if (dl !is UpdateDownloadResult.Success) {
+                if (dl !is UpdateDownloadResult.Cancelled) {
+                    recordDeltaFallback(dir, "delta download failed for ${delta.name}: $dl")
+                }
+                return dl
+            }
 
-        val patched = applyNtd1TreePatch(
-            oldRootDir = baseDir,
-            deltaZipFile = deltaFile,
-            outRootDir = stagedPartAppRoot,
-            applyPosixPermissions = isMac,
-        )
-        deltaFile.delete()
-        if (!patched || !isValidStagedTreeDir(stagedPartAppRoot, isMac)) {
-            stagedPartContainer.deleteRecursively()
-            return UpdateDownloadResult.IntegrityMismatch
-        }
-
-        if (isMac) {
-            val signExit = commandRunner(listOf("/usr/bin/codesign", "--verify", "--deep", "--strict", stagedPartAppRoot.absolutePath))
-            if (signExit != 0) {
+            val job = currentCoroutineContext()[Job]
+            val isCancelled = { job?.isActive == false }
+            var failureReason: String? = null
+            val patched = applyNtd1TreePatch(
+                oldRootDir = baseDir,
+                deltaZipFile = deltaFile,
+                outRootDir = stagedPartAppRoot,
+                applyPosixPermissions = isMac,
+                isCancelled = isCancelled,
+                onFailure = { failureReason = it },
+            )
+            if (isCancelled()) {
                 stagedPartContainer.deleteRecursively()
+                return UpdateDownloadResult.Cancelled
+            }
+            if (!patched || !isValidStagedTreeDir(stagedPartAppRoot, isMac)) {
+                stagedPartContainer.deleteRecursively()
+                recordDeltaFallback(dir, "tree patch failed for ${delta.name}: ${failureReason ?: "invalid staged tree"}")
                 return UpdateDownloadResult.IntegrityMismatch
             }
-            runCatching { commandRunner(listOf("/usr/bin/xattr", "-dr", "com.apple.quarantine", stagedPartAppRoot.absolutePath)) }
-        }
 
-        stagedContainer.deleteRecursively()
-        if (!stagedPartContainer.renameTo(stagedContainer)) {
-            stagedPartContainer.copyRecursively(stagedContainer, overwrite = true)
-            stagedPartContainer.deleteRecursively()
+            if (isMac) {
+                val signExit = commandRunner(listOf("/usr/bin/codesign", "--verify", "--deep", "--strict", stagedPartAppRoot.absolutePath))
+                if (isCancelled()) {
+                    stagedPartContainer.deleteRecursively()
+                    return UpdateDownloadResult.Cancelled
+                }
+                if (signExit != 0) {
+                    stagedPartContainer.deleteRecursively()
+                    recordDeltaFallback(dir, "macOS codesign verify failed (exit=$signExit) for ${delta.name}")
+                    return UpdateDownloadResult.IntegrityMismatch
+                }
+                runCatching { commandRunner(listOf("/usr/bin/xattr", "-dr", "com.apple.quarantine", stagedPartAppRoot.absolutePath)) }
+            }
+
+            stagedContainer.deleteRecursively()
+            if (!stagedPartContainer.renameTo(stagedContainer)) {
+                stagedPartContainer.copyRecursively(stagedContainer, overwrite = true)
+                stagedPartContainer.deleteRecursively()
+            }
+            readyMarker.writeText(deltaSha)
+            clearDeltaFallback(dir)
+            return UpdateDownloadResult.Success(stagedAppRoot.absolutePath)
+        } finally {
+            deltaPartFile.delete()
+            deltaFile.delete()
+            if (stagedPartContainer.exists()) {
+                stagedPartContainer.deleteRecursively()
+            }
         }
-        readyMarker.writeText(deltaSha)
-        return UpdateDownloadResult.Success(stagedAppRoot.absolutePath)
+    }
+
+    private fun recordDeltaFallback(dir: File, reason: String) {
+        logWarning("Noteelus update delta fallback: $reason")
+        runCatching {
+            dir.mkdirs()
+            File(dir, DELTA_DIAGNOSTIC_FILE).writeText(reason)
+        }
+    }
+
+    private fun clearDeltaFallback(dir: File) {
+        runCatching { File(dir, DELTA_DIAGNOSTIC_FILE).delete() }
     }
 
     private suspend fun downloadFileVerified(
@@ -797,11 +873,14 @@ internal fun canSilentlyReplaceMacApp(targetApp: File): Boolean {
         Files.isWritable(contents.toPath())
 }
 
+private const val DELTA_DIAGNOSTIC_FILE = "last-delta-fallback.txt"
+
 private fun cleanStagingDir(dir: File, keepName: String? = null) {
     runCatching {
         dir.mkdirs()
         dir.listFiles()?.forEach { existing ->
-            if (keepName == null || existing.name != keepName) existing.deleteRecursively()
+            val keep = (keepName != null && existing.name == keepName) || existing.name == DELTA_DIAGNOSTIC_FILE
+            if (!keep) existing.deleteRecursively()
         }
     }
 }

@@ -16,11 +16,16 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
+import java.util.UUID
 
 class AndroidAppUpdatePlatform(
     private val appContext: Context,
@@ -28,6 +33,8 @@ class AndroidAppUpdatePlatform(
     private val sourceApkProvider: () -> File? = { appContext.applicationInfo?.sourceDir?.let(::File) },
     private val stagingDirProvider: () -> File = { File(appContext.cacheDir, "updates") },
 ) : AppUpdatePlatform {
+
+    private val stagingMutex = Mutex()
 
     override val platformKey: UpdatePlatformKey = UpdatePlatformKey.ANDROID
     override val supportsInAppInstall: Boolean = true
@@ -39,27 +46,34 @@ class AndroidAppUpdatePlatform(
         expectedSha256: String?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult = withContext(Dispatchers.IO) {
-        val safeName = sanitizeUpdateFileName(fileName, ALLOWED_EXTENSIONS)
-            ?: return@withContext UpdateDownloadResult.Failed("Unsupported APK file name")
-        val dir = stagingDirProvider()
-        cleanStagingDir(dir, keepName = safeName)
-        val partFile = File(dir, "$safeName.part")
-        val destFile = File(dir, safeName)
+        stagingMutex.withLock {
+            val safeName = sanitizeUpdateFileName(fileName, ALLOWED_EXTENSIONS)
+                ?: return@withLock UpdateDownloadResult.Failed("Unsupported APK file name")
+            val dir = stagingDirProvider()
+            cleanStagingDir(dir, keepName = safeName)
+            val attemptId = UUID.randomUUID().toString().substring(0, 8)
+            val partFile = File(dir, "$safeName.$attemptId.part")
+            val destFile = File(dir, safeName)
 
-        findCachedVerifiedFile(destFile, expectedSha256)?.let { cached ->
-            val len = cached.length()
-            onProgress(len, len)
-            return@withContext UpdateDownloadResult.Success(cached.absolutePath)
+            findCachedVerifiedFile(destFile, expectedSha256)?.let { cached ->
+                val len = cached.length()
+                onProgress(len, len)
+                return@withLock UpdateDownloadResult.Success(cached.absolutePath)
+            }
+
+            try {
+                downloadFileVerified(
+                    url = url,
+                    partFile = partFile,
+                    destFile = destFile,
+                    expectedSize = expectedSize,
+                    expectedSha256 = expectedSha256,
+                    onProgress = onProgress,
+                )
+            } finally {
+                partFile.delete()
+            }
         }
-
-        downloadFileVerified(
-            url = url,
-            partFile = partFile,
-            destFile = destFile,
-            expectedSize = expectedSize,
-            expectedSha256 = expectedSha256,
-            onProgress = onProgress,
-        )
     }
 
     override suspend fun downloadDeltaToStaging(
@@ -68,60 +82,74 @@ class AndroidAppUpdatePlatform(
         targetVersion: String,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult? = withContext(Dispatchers.IO) {
-        if (delta.kind != "file") return@withContext null
-        val safeDeltaName = sanitizeUpdateFileName(delta.name, DELTA_EXTENSIONS) ?: return@withContext null
-        val safeApkName = sanitizeUpdateFileName(asset.name, ALLOWED_EXTENSIONS) ?: return@withContext null
-        val deltaSha = delta.sha256?.trim()?.takeIf { isValidSha256(it) } ?: return@withContext null
-        val dir = stagingDirProvider()
-        runCatching { dir.mkdirs() }
+        stagingMutex.withLock {
+            if (delta.kind != "file") return@withLock null
+            val safeDeltaName = sanitizeUpdateFileName(delta.name, DELTA_EXTENSIONS) ?: return@withLock null
+            val safeApkName = sanitizeUpdateFileName(asset.name, ALLOWED_EXTENSIONS) ?: return@withLock null
+            val deltaSha = delta.sha256?.trim()?.takeIf { isValidSha256(it) } ?: return@withLock null
+            val dir = stagingDirProvider()
+            runCatching { dir.mkdirs() }
 
-        val destFile = File(dir, safeApkName)
-        findCachedVerifiedFile(destFile, asset.sha256)?.let { cached ->
-            val len = cached.length()
-            onProgress(len, len)
-            return@withContext UpdateDownloadResult.Success(cached.absolutePath)
-        }
+            val destFile = File(dir, safeApkName)
+            findCachedVerifiedFile(destFile, asset.sha256)?.let { cached ->
+                val len = cached.length()
+                onProgress(len, len)
+                return@withLock UpdateDownloadResult.Success(cached.absolutePath)
+            }
 
-        val baseApk = sourceApkProvider()?.takeIf { it.isFile && it.canRead() } ?: return@withContext null
-        if (!delta.fromSha256.isNullOrBlank()) {
-            val currentSha = runCatching { sha256Hex(baseApk) }.getOrNull() ?: return@withContext null
-            if (!currentSha.equals(delta.fromSha256.trim(), ignoreCase = true)) {
-                return@withContext null
+            val baseApk = sourceApkProvider()?.takeIf { it.isFile && it.canRead() } ?: return@withLock null
+            if (!delta.fromSha256.isNullOrBlank()) {
+                val currentSha = runCatching { sha256Hex(baseApk) }.getOrNull() ?: return@withLock null
+                if (!currentSha.equals(delta.fromSha256.trim(), ignoreCase = true)) {
+                    return@withLock null
+                }
+            }
+
+            cleanStagingDir(dir, keepName = safeApkName)
+            val attemptId = UUID.randomUUID().toString().substring(0, 8)
+            val deltaFile = File(dir, "$safeDeltaName.$attemptId.dl")
+            val deltaPartFile = File(dir, "$safeDeltaName.$attemptId.part")
+            val fullPartFile = File(dir, "$safeApkName.$attemptId.part")
+
+            try {
+                val dl = downloadFileVerified(
+                    url = delta.url,
+                    partFile = deltaPartFile,
+                    destFile = deltaFile,
+                    expectedSize = delta.size,
+                    expectedSha256 = deltaSha,
+                    onProgress = onProgress,
+                )
+                if (dl !is UpdateDownloadResult.Success) {
+                    return@withLock dl
+                }
+
+                val job = currentCoroutineContext()[Job]
+                val isCancelled = { job?.isActive == false }
+                val patched = applyAndroidNbd1Patch(
+                    oldFile = baseApk,
+                    patchFile = deltaFile,
+                    outFile = fullPartFile,
+                    expectedOutputSha256 = asset.sha256,
+                    isCancelled = isCancelled,
+                )
+                if (isCancelled()) {
+                    fullPartFile.delete()
+                    return@withLock UpdateDownloadResult.Cancelled
+                }
+                if (!patched) {
+                    fullPartFile.delete()
+                    return@withLock UpdateDownloadResult.IntegrityMismatch
+                }
+
+                replaceFile(fullPartFile, destFile)
+                UpdateDownloadResult.Success(destFile.absolutePath)
+            } finally {
+                deltaPartFile.delete()
+                deltaFile.delete()
+                fullPartFile.delete()
             }
         }
-
-        cleanStagingDir(dir, keepName = safeApkName)
-        val deltaFile = File(dir, safeDeltaName)
-        val deltaPartFile = File(dir, "$safeDeltaName.part")
-        val fullPartFile = File(dir, "$safeApkName.part")
-
-        val dl = downloadFileVerified(
-            url = delta.url,
-            partFile = deltaPartFile,
-            destFile = deltaFile,
-            expectedSize = delta.size,
-            expectedSha256 = deltaSha,
-            onProgress = onProgress,
-        )
-        if (dl !is UpdateDownloadResult.Success) {
-            deltaFile.delete()
-            return@withContext dl
-        }
-
-        val patched = applyAndroidNbd1Patch(
-            oldFile = baseApk,
-            patchFile = deltaFile,
-            outFile = fullPartFile,
-            expectedOutputSha256 = asset.sha256,
-        )
-        deltaFile.delete()
-        if (!patched) {
-            fullPartFile.delete()
-            return@withContext UpdateDownloadResult.IntegrityMismatch
-        }
-
-        replaceFile(fullPartFile, destFile)
-        UpdateDownloadResult.Success(destFile.absolutePath)
     }
 
     private suspend fun downloadFileVerified(

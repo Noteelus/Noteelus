@@ -4,12 +4,14 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -100,12 +102,24 @@ class AppUpdater(
 
     var onRequestAppExit: (() -> Unit)? = null
 
+    private enum class PreDownloadAttach { Background, Foreground, Completed }
+
+    private class InFlightPreDownload(
+        val update: AvailableUpdate,
+        val attach: MutableStateFlow<PreDownloadAttach> = MutableStateFlow(PreDownloadAttach.Background),
+        val progress: MutableStateFlow<Pair<Long, Long?>>,
+        val completedFilePath: MutableStateFlow<String?> = MutableStateFlow(null),
+        var job: Job? = null,
+    )
+
     private var activeJob: Job? = null
-    private var preDownloadJob: Job? = null
+    private var activePreDownload: InFlightPreDownload? = null
+    private var previousCancelledJob: Job? = null
 
     /** Checks once per [checkIntervalMillis] when automatic checks are enabled. */
     fun checkIfDue() {
         if (!enabled || !autoCheckFlow.value) return
+        if (activeJob?.isActive == true) return
         val currentState = stateFlow.value
         if (currentState !is AppUpdateState.Idle && currentState !is AppUpdateState.UpToDate) return
         val lastCheck = settings.long(KEY_LAST_CHECK) ?: 0L
@@ -164,10 +178,51 @@ class AppUpdater(
             return
         }
 
-        preDownloadJob?.cancel()
-        preDownloadJob = null
-        activeJob?.cancel()
+        val inFlight = activePreDownload
+        if (inFlight != null &&
+            inFlight.update.version == update.version &&
+            inFlight.job?.isActive == true &&
+            inFlight.attach.compareAndSet(PreDownloadAttach.Background, PreDownloadAttach.Foreground)
+        ) {
+            activePreDownload = null
+            activeJob = inFlight.job
+            val (downloaded, total) = inFlight.progress.value
+            stateFlow.update { existing ->
+                if (existing is AppUpdateState.Downloading && existing.update.version == update.version) {
+                    existing
+                } else {
+                    AppUpdateState.Downloading(update, downloaded, total)
+                }
+            }
+            return
+        }
+
+        val completedPre = inFlight?.takeIf {
+            it.update.version == update.version && it.attach.value == PreDownloadAttach.Completed
+        }
+        val prevPreToCancel = if (completedPre == null) inFlight?.job else null
+        val prevActive = activeJob
+        val prevCancelled = previousCancelledJob
+        activePreDownload = null
+        previousCancelledJob = null
+        prevPreToCancel?.cancel()
+        prevActive?.cancel()
+        prevCancelled?.cancel()
+
         activeJob = scope.launch {
+            prevPreToCancel?.join()
+            prevActive?.join()
+            prevCancelled?.join()
+
+            if (completedPre != null) {
+                completedPre.job?.join()
+                val completedPath = completedPre.completedFilePath.value
+                if (completedPath != null) {
+                    launchDownloadedFile(update, completedPath)
+                    return@launch
+                }
+            }
+
             var lastEmitMillis = 0L
             var lastEmitBytes = -PROGRESS_EMIT_STEP_BYTES
             val matchingDelta = findMatchingDelta(asset)
@@ -203,42 +258,60 @@ class AppUpdater(
                 return@launch
             }
 
-            when (downloadResult) {
-                is UpdateDownloadResult.Success -> launchDownloadedFile(update, downloadResult.filePath)
-                UpdateDownloadResult.IntegrityMismatch -> {
-                    stateFlow.value = AppUpdateState.Error(UpdateErrorKind.IntegrityFailed, update)
-                }
-                UpdateDownloadResult.Cancelled -> {
-                    stateFlow.value = AppUpdateState.Available(update, isDismissed = true)
-                }
-                is UpdateDownloadResult.Failed -> {
-                    stateFlow.value = AppUpdateState.Error(UpdateErrorKind.DownloadFailed, update)
-                }
+            handleForegroundDownloadResult(update, downloadResult)
+        }
+    }
+
+    private suspend fun handleForegroundDownloadResult(update: AvailableUpdate, downloadResult: UpdateDownloadResult) {
+        when (downloadResult) {
+            is UpdateDownloadResult.Success -> launchDownloadedFile(update, downloadResult.filePath)
+            UpdateDownloadResult.IntegrityMismatch -> {
+                stateFlow.value = AppUpdateState.Error(UpdateErrorKind.IntegrityFailed, update)
+            }
+            UpdateDownloadResult.Cancelled -> {
+                stateFlow.value = AppUpdateState.Available(update, isDismissed = true)
+            }
+            is UpdateDownloadResult.Failed -> {
+                stateFlow.value = AppUpdateState.Error(UpdateErrorKind.DownloadFailed, update)
             }
         }
     }
 
     fun installDownloaded() {
         val ready = stateFlow.value as? AppUpdateState.ReadyToInstall ?: return
-        activeJob?.cancel()
+        val prevActive = activeJob
+        val prevCancelled = previousCancelledJob
+        previousCancelledJob = null
+        prevActive?.cancel()
+        prevCancelled?.cancel()
         activeJob = scope.launch {
+            prevActive?.join()
+            prevCancelled?.join()
             launchDownloadedFile(ready.update, ready.localFilePath)
         }
     }
 
     fun cancelDownload() {
         val downloading = stateFlow.value as? AppUpdateState.Downloading ?: return
-        activeJob?.cancel()
+        val job = activeJob
         activeJob = null
+        previousCancelledJob = job
+        job?.cancel()
         stateFlow.value = AppUpdateState.Available(downloading.update, isDismissed = true)
     }
 
     private fun launchCheck(silent: Boolean) {
         val previousState = stateFlow.value
-        preDownloadJob?.cancel()
-        preDownloadJob = null
-        activeJob?.cancel()
+        val prevPre = activePreDownload?.job
+        val prevActive = activeJob
+        val prevCancelled = previousCancelledJob
+        activePreDownload = null
+        previousCancelledJob = null
+        prevPre?.cancel()
+        prevActive?.cancel()
+        prevCancelled?.cancel()
         activeJob = scope.launch {
+            prevActive?.join()
             if (!silent) {
                 stateFlow.value = AppUpdateState.Checking
             }
@@ -260,6 +333,8 @@ class AppUpdater(
                                 isDismissed = isDismissed,
                             )
                             if (platform.supportsSilentUpdate && update.canInstallInApp && autoCheckFlow.value) {
+                                prevPre?.join()
+                                prevCancelled?.join()
                                 startBackgroundPreDownload(update)
                             }
                         }
@@ -277,31 +352,79 @@ class AppUpdater(
     private fun startBackgroundPreDownload(update: AvailableUpdate) {
         val asset = update.asset ?: return
         if (!isTrustedDownloadUrl(asset.url)) return
-        preDownloadJob?.cancel()
-        preDownloadJob = scope.launch {
-            val matchingDelta = findMatchingDelta(asset)
+        val prevPre = activePreDownload?.job
+        val prevCancelled = previousCancelledJob
+        previousCancelledJob = null
+        val matchingDelta = findMatchingDelta(asset)
+        val initialTotal = matchingDelta?.size ?: asset.size
+        val tracker = InFlightPreDownload(
+            update = update,
+            progress = MutableStateFlow(0L to initialTotal),
+        )
+        activePreDownload = tracker
+        tracker.job = scope.launch {
+            prevPre?.cancelAndJoin()
+            prevCancelled?.cancelAndJoin()
+            var lastEmitMillis = 0L
+            var lastEmitBytes = -PROGRESS_EMIT_STEP_BYTES
+            var currentExpectedTotal: Long? = initialTotal
             val downloadResult = try {
                 downloadAssetWithDeltaFallback(
                     asset = asset,
                     targetVersion = update.version,
                     delta = matchingDelta,
-                    onResetTotal = {},
-                ) { _, _ -> }
+                    onResetTotal = { newTotal ->
+                        currentExpectedTotal = newTotal
+                        lastEmitBytes = -PROGRESS_EMIT_STEP_BYTES
+                        lastEmitMillis = 0L
+                        tracker.progress.value = 0L to newTotal
+                        if (tracker.attach.value == PreDownloadAttach.Foreground) {
+                            stateFlow.value = AppUpdateState.Downloading(update, 0L, newTotal)
+                        }
+                    },
+                ) { downloadedBytes, totalBytes ->
+                    val effectiveTotal = totalBytes ?: currentExpectedTotal
+                    tracker.progress.value = downloadedBytes to effectiveTotal
+                    if (tracker.attach.value == PreDownloadAttach.Foreground) {
+                        val currentMillis = now()
+                        val isDone = effectiveTotal != null && downloadedBytes >= effectiveTotal
+                        if (isDone ||
+                            downloadedBytes - lastEmitBytes >= PROGRESS_EMIT_STEP_BYTES ||
+                            currentMillis - lastEmitMillis >= PROGRESS_EMIT_INTERVAL_MILLIS
+                        ) {
+                            lastEmitBytes = downloadedBytes
+                            lastEmitMillis = currentMillis
+                            stateFlow.value = AppUpdateState.Downloading(update, downloadedBytes, effectiveTotal)
+                        }
+                    }
+                }
             } catch (_: CancellationException) {
+                if (activePreDownload === tracker) activePreDownload = null
+                if (tracker.attach.value == PreDownloadAttach.Foreground) {
+                    stateFlow.value = AppUpdateState.Available(update, isDismissed = true)
+                }
                 return@launch
             }
-            if (downloadResult is UpdateDownloadResult.Success) {
-                val current = stateFlow.value
-                if (current is AppUpdateState.Available && current.update.version == update.version) {
-                    val isDismissed = settings.string(KEY_DISMISSED_VERSION) == update.version
-                    stateFlow.value = AppUpdateState.ReadyToInstall(
-                        update = update,
-                        localFilePath = downloadResult.filePath,
-                        needsInstallPermission = false,
-                        isDismissed = isDismissed,
-                        isSilentInstallReady = true,
-                    )
+
+            if (tracker.attach.compareAndSet(PreDownloadAttach.Background, PreDownloadAttach.Completed)) {
+                if (downloadResult is UpdateDownloadResult.Success) {
+                    tracker.completedFilePath.value = downloadResult.filePath
+                    val current = stateFlow.value
+                    if (current is AppUpdateState.Available && current.update.version == update.version) {
+                        val isDismissed = settings.string(KEY_DISMISSED_VERSION) == update.version
+                        stateFlow.value = AppUpdateState.ReadyToInstall(
+                            update = update,
+                            localFilePath = downloadResult.filePath,
+                            needsInstallPermission = false,
+                            isDismissed = isDismissed,
+                            isSilentInstallReady = true,
+                        )
+                    }
                 }
+                if (activePreDownload === tracker) activePreDownload = null
+            } else {
+                if (activePreDownload === tracker) activePreDownload = null
+                handleForegroundDownloadResult(update, downloadResult)
             }
         }
     }

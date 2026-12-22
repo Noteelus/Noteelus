@@ -6,9 +6,13 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -978,6 +982,195 @@ class AppUpdaterTest {
             assertTrue(cmd[0].endsWith("\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"), "Unexpected powershell path: ${cmd[0]}")
             assertTrue(cmd.contains("1.0.267"))
             assertTrue(File(cmd[cmd.indexOf("-File") + 1]).isFile)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun foregroundDownloadPromotesInFlightDeltaPreDownloadWithoutRestarting() = runTest(StandardTestDispatcher()) {
+        val deltaUrl = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.71/Noteelus-delta-1.0.70-to-1.0.71-mac-apple-silicon.ndelta"
+        val manifest = UpdateManifest(
+            version = "1.0.71",
+            assets = mapOf(
+                UpdatePlatformKey.MAC_APPLE_SILICON.key to UpdateAsset(
+                    name = "Noteelus-1.0.71-mac-apple-silicon.pkg",
+                    url = validPkgUrl,
+                    size = 1000L,
+                    sha256 = "0".repeat(64),
+                    deltas = listOf(
+                        UpdateDelta(
+                            fromVersion = "1.0.70",
+                            kind = "tree",
+                            name = "Noteelus-delta-1.0.70-to-1.0.71-mac-apple-silicon.ndelta",
+                            url = deltaUrl,
+                            size = 200L,
+                            sha256 = "1".repeat(64),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val deltaStarted = CompletableDeferred<Unit>()
+        val deltaRelease = CompletableDeferred<UpdateDownloadResult>()
+        var deltaCalls = 0
+        var fullCalls = 0
+        val launchedPaths = mutableListOf<String>()
+        val platform = object : AppUpdatePlatform {
+            override val platformKey = UpdatePlatformKey.MAC_APPLE_SILICON
+            override val supportsInAppInstall = true
+            override val supportsSilentUpdate = true
+
+            override suspend fun downloadToStaging(
+                url: String,
+                fileName: String,
+                expectedSize: Long?,
+                expectedSha256: String?,
+                onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+            ): UpdateDownloadResult {
+                fullCalls++
+                return UpdateDownloadResult.Success("/tmp/full.pkg")
+            }
+
+            override suspend fun downloadDeltaToStaging(
+                asset: UpdateAsset,
+                delta: UpdateDelta,
+                targetVersion: String,
+                onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+            ): UpdateDownloadResult? {
+                deltaCalls++
+                onProgress(100L, delta.size)
+                deltaStarted.complete(Unit)
+                return deltaRelease.await()
+            }
+
+            override suspend fun launchInstaller(filePath: String): UpdateInstallResult {
+                launchedPaths += filePath
+                return UpdateInstallResult.Launched(shouldExitApp = true)
+            }
+        }
+        val updater = makeUpdater(
+            currentVersion = "1.0.70",
+            fetcher = UpdateManifestFetcher { UpdateFetchResult.Success(manifest) },
+            platform = platform,
+        )
+        updater.checkNow()
+        testScheduler.runCurrent()
+        assertTrue(deltaStarted.isCompleted)
+        assertEquals(1, deltaCalls)
+
+        // User clicks Download & install while the background delta is still running
+        updater.downloadAndInstall()
+        val downloading = assertIs<AppUpdateState.Downloading>(updater.state.value)
+        assertEquals(100L, downloading.downloadedBytes)
+        assertEquals(200L, downloading.totalBytes)
+
+        // Releasing the original delta completes and launches without starting a second delta or full download
+        deltaRelease.complete(UpdateDownloadResult.Success("/tmp/staged-app"))
+        advanceUntilIdle()
+        assertEquals(1, deltaCalls)
+        assertEquals(0, fullCalls)
+        assertEquals(listOf("/tmp/staged-app"), launchedPaths)
+        assertIs<AppUpdateState.ReadyToInstall>(updater.state.value)
+    }
+
+    @Test
+    fun overlappingDesktopDeltaAttemptsDoNotDeleteActiveTempFilesAndCodesignCancelReturnsCancelled() = runTest {
+        val root = Files.createTempDirectory("noteelus-delta-race").toFile()
+        try {
+            val staging = File(root, "staging").apply { mkdirs() }
+            val macApp = File(root, "Applications/Noteelus.app").apply {
+                File(this, "Contents").mkdirs()
+                File(this, "Contents/Info.plist").writeText("old-plist")
+            }
+            val newPlistBytes = "new-plist".encodeToByteArray()
+            val macDeltaBytes = makeSingleAddNtd1Bytes("Contents/Info.plist", newPlistBytes, "mac-apple-silicon")
+            val macDeltaSha = shaHex(macDeltaBytes)
+            val macAsset = UpdateAsset(
+                name = "Noteelus-1.0.270-mac-apple-silicon.pkg",
+                url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.270/Noteelus-1.0.270-mac-apple-silicon.pkg",
+            )
+            val macDelta = UpdateDelta(
+                fromVersion = "1.0.269",
+                kind = "tree",
+                name = "Noteelus-delta-1.0.269-to-1.0.270-mac-apple-silicon.ndelta",
+                url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.270/Noteelus-delta-1.0.269-to-1.0.270-mac-apple-silicon.ndelta",
+                size = macDeltaBytes.size.toLong(),
+                sha256 = macDeltaSha,
+            )
+
+            // 1. Overlapping attempts serialize via stagingMutex and isolate temp filenames
+            val firstStarted = CompletableDeferred<Unit>()
+            val allowFirstCancel = CompletableDeferred<Unit>()
+            var reqCount = 0
+            val engine = MockEngine {
+                val n = ++reqCount
+                if (n == 1) {
+                    firstStarted.complete(Unit)
+                    allowFirstCancel.await()
+                }
+                respond(macDeltaBytes, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, macDeltaBytes.size.toString()))
+            }
+            val warnings = mutableListOf<String>()
+            val platform = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(engine),
+                osName = "Mac OS X",
+                osArch = "aarch64",
+                stagingDirProvider = { staging },
+                macAppBundleProvider = { macApp },
+                macAppWritableCheck = { true },
+                commandRunner = { 0 },
+                logWarning = { warnings += it },
+            )
+            val job1 = launch { platform.downloadDeltaToStaging(macAsset, macDelta, "1.0.270") { _, _ -> } }
+            firstStarted.await()
+            val job2 = async { platform.downloadDeltaToStaging(macAsset, macDelta, "1.0.270") { _, _ -> } }
+            job1.cancel()
+            allowFirstCancel.complete(Unit)
+            job1.join()
+            val res2 = assertIs<UpdateDownloadResult.Success>(job2.await())
+            assertTrue(File(res2.filePath, "Contents/Info.plist").isFile)
+            assertTrue(warnings.isEmpty(), "Unexpected delta fallback warnings: $warnings")
+            assertFalse(File(staging, "last-delta-fallback.txt").exists())
+
+            // 2. Cancellation during macOS codesign returns Cancelled (not IntegrityMismatch / full fallback)
+            val staging2 = File(root, "staging2").apply { mkdirs() }
+            val warnings2 = mutableListOf<String>()
+            var cancelJobRef: Job? = null
+            val platform2 = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(MockEngine {
+                    respond(macDeltaBytes, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, macDeltaBytes.size.toString()))
+                }),
+                osName = "Mac OS X",
+                osArch = "aarch64",
+                stagingDirProvider = { staging2 },
+                macAppBundleProvider = { macApp },
+                macAppWritableCheck = { true },
+                commandRunner = { cmd ->
+                    if (cmd.firstOrNull()?.substringAfterLast('/') == "codesign") {
+                        cancelJobRef?.cancel()
+                    }
+                    0
+                },
+                logWarning = { warnings2 += it },
+            )
+            var resAfterCancel: UpdateDownloadResult? = null
+            var threwCancel = false
+            val cancelJob = launch {
+                try {
+                    resAfterCancel = platform2.downloadDeltaToStaging(macAsset, macDelta, "1.0.270") { _, _ -> }
+                } catch (_: CancellationException) {
+                    threwCancel = true
+                }
+            }
+            cancelJobRef = cancelJob
+            cancelJob.join()
+            assertTrue(
+                threwCancel || resAfterCancel == UpdateDownloadResult.Cancelled,
+                "Expected Cancelled or CancellationException, got threwCancel=$threwCancel res=$resAfterCancel",
+            )
+            assertTrue(warnings2.isEmpty())
+            assertFalse(File(staging2, "last-delta-fallback.txt").exists())
         } finally {
             root.deleteRecursively()
         }

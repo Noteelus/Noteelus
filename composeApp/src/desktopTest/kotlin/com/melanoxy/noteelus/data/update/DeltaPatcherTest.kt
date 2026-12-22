@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
@@ -325,6 +326,58 @@ class DeltaPatcherTest {
             val outside = File(root, "outside").apply { mkdirs() }
             assertFalse(applyNtd1TreePatch(oldDir, chainZip, chainOut, applyPosixPermissions = true))
             assertFalse(File(outside, "escape.txt").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun ntd1Preserves0755And0700ExecutableModesAndRespectsCancellation() {
+        val root = Files.createTempDirectory("noteelus-delta-mode-test").toFile()
+        try {
+            val oldDir = File(root, "old").apply { mkdirs() }
+            val bin755 = "#!/bin/sh\necho 755\n".encodeToByteArray()
+            val bin700 = "#!/bin/sh\necho 700\n".encodeToByteArray()
+            val zipFile = File(root, "modes.ndelta")
+            val manifest = """
+                {
+                  "format": "NTD1",
+                  "entries": [
+                    {"path":"bin/public.sh","op":"add","sha256":"${sha256Hex(bin755)}","dataEntry":"files/0","mode":493},
+                    {"path":"bin/private.sh","op":"add","sha256":"${sha256Hex(bin700)}","dataEntry":"files/1","mode":448}
+                  ]
+                }
+            """.trimIndent()
+            ZipOutputStream(zipFile.outputStream()).use { zos ->
+                zos.putNextEntry(ZipEntry("manifest.json")); zos.write(manifest.toByteArray()); zos.closeEntry()
+                zos.putNextEntry(ZipEntry("files/0")); zos.write(bin755); zos.closeEntry()
+                zos.putNextEntry(ZipEntry("files/1")); zos.write(bin700); zos.closeEntry()
+            }
+
+            val outDir = File(root, "out")
+            assertTrue(applyNtd1TreePatch(oldDir, zipFile, outDir, applyPosixPermissions = true))
+            val isPosix = runCatching { Files.getPosixFilePermissions(File(outDir, "bin/public.sh").toPath()) }.isSuccess
+            if (isPosix) {
+                val p755 = PosixFilePermissions.toString(Files.getPosixFilePermissions(File(outDir, "bin/public.sh").toPath()))
+                val p700 = PosixFilePermissions.toString(Files.getPosixFilePermissions(File(outDir, "bin/private.sh").toPath()))
+                assertEquals("rwxr-xr-x", p755)
+                assertTrue(p700.startsWith("rwx") && p700[5] == '-' && p700[8] == '-', "Unexpected owner-only exec perms: $p700")
+            }
+
+            val cancelledOut = File(root, "cancelled-out")
+            var failureReported = false
+            assertFalse(
+                applyNtd1TreePatch(
+                    oldDir,
+                    zipFile,
+                    cancelledOut,
+                    applyPosixPermissions = true,
+                    isCancelled = { true },
+                    onFailure = { failureReported = true },
+                )
+            )
+            assertFalse(cancelledOut.exists())
+            assertFalse(failureReported)
         } finally {
             root.deleteRecursively()
         }
