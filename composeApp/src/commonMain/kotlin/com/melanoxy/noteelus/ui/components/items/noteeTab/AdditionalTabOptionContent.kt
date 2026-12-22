@@ -41,7 +41,6 @@ import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
 
 
@@ -68,7 +67,7 @@ fun AdditionalTabOptionContent(
 
     Row(
         // On a desktop the layout button is the last thing before the pane's edge: it keeps clear of it
-        modifier = modifier.height(DefaultBarSize).padding(start = SmallPadding, end = if (platformIsDesktop()) TabBarEndGap else 0.dp),
+        modifier = modifier.height(DefaultBarSize).padding(start = DefaultPadding, end = if (platformIsDesktop()) TabBarEndGap else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showsNoteButtons) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -140,6 +141,37 @@ class BarPicturesTest {
         Thread.sleep(1_200)
         renderFrame()
     }) { TabBar() }
+
+    // Narrow tab bar with overflowing tabs beside the maximize/minimize icon
+    @Test
+    fun tabBarOverflowFade() = shoot("bar-03-tabs-overflow", 360, 80, crop = intArrayOf(0, 0, 360, 48), act = {
+        val clipped = boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Finaliser la validation" } == true }
+        if (clipped != null) {
+            hoverAt(clipped.left + 20f * scale, clipped.center.y)
+            renderFrame()
+            Thread.sleep(300)
+            renderFrame()
+        }
+    }) {
+        val overflowTabs = listOf(
+            "Idées rapides",
+            "Notes de réunion",
+            "Finaliser la validation",
+            "Archivage",
+        ).mapIndexed { index, title ->
+            NoteTabStateItem(index = index, noteId = index + 1L, title = title, selected = index == 2)
+        }
+        val state = remember {
+            NoteeTabUiState(
+                tabListStateFlow = MutableStateFlow(overflowTabs),
+                onTabClick = {},
+                onAdditionalTabAction = {},
+            )
+        }
+        Column(Modifier.width(340.dp).background(Notee.colors.cardBg)) {
+            NoteeTabContent(noteeTabUiState = state, withDriveWarning = false)
+        }
+    }
 
     // The menu of a tab that is not the open one, on a right click
     @Test

@@ -134,7 +134,7 @@ fun NoteeTabContent(
         NoteeTabRow(
             selectedIndex = selectedTabIndex,
             accentColor = MaterialTheme.colorScheme.secondary,
-            modifier = modifier.weight(1f),
+            modifier = Modifier.weight(1f),
             // On the Mac a « + » shows when the mouse comes past the last tab: a click adds a note
             trailing = if (isDesktop && showNewNoteButton) {
                 { NewNoteAfterTabs { noteeTabUiState.onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) } }
