@@ -117,7 +117,7 @@ class NotesScreenTest {
 
         assertEquals(1, app.rowCount(NOTE_TABLE_NAME))
         assertEquals(1, app.rowCount(FOLDER_TABLE_NAME))
-        assertEquals(listOf(folder.copy(spaceId = app.noteRepository.activeSpaceIdFlow.value)), app.liveFolders())
+        assertEquals(listOf(folder), app.liveFolders())
         assertEquals("alpha text", app.databaseText(notes[0].id))
     }
 

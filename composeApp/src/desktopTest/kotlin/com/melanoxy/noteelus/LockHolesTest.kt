@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus
 
+import noteelus.composeapp.generated.resources.settings_section_notes_and_data
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +105,27 @@ class LockHolesTest {
 
     private fun TestScene.nodesHolding(text: String): Int =
         allBoundsOf { node -> node.config.any { (_, value) -> value.toString().contains(text) } }.size
+
+    // Clicks what holds this text by its click action, whether or not it is in sight: the smallest
+    // of the nodes that can be clicked and have the text in them
+    private fun TestScene.pressByAction(text: String): Boolean {
+        fun holds(node: SemanticsNode): Boolean =
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true || node.children.any(::holds)
+        var click: (() -> Boolean)? = null
+        var nodes = Int.MAX_VALUE
+        fun size(node: SemanticsNode): Int = 1 + node.children.sumOf(::size)
+        allBoundsOf { node ->
+            val action = node.config.getOrNull(SemanticsActions.OnClick)?.action
+            if (action != null && holds(node) && size(node) < nodes) {
+                click = action
+                nodes = size(node)
+            }
+            false
+        }
+        val found = click ?: return false
+        app.ui { found() }
+        return true
+    }
 
     private fun TestScene.shows(text: String) = texts.any { it.first == text }
 
@@ -411,18 +433,12 @@ class LockHolesTest {
         TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
             app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
             app.ui { app.sharedComponentViewModel.openSettings() }
+            // Réglages' sections are folded: the guide's row is in « Notes et données »
+            val heading = getString(Res.string.settings_section_notes_and_data)
+            app.waitUntil("Réglages show", WAIT) { screen.pressByAction(heading) }
             // Its row's button, by its click action: the row is out of sight in Réglages' list
             val action = getString(Res.string.settings_phone_install_action)
-            app.waitUntil("Réglages show the guide's row", WAIT) {
-                var clicked = false
-                screen.allBoundsOf { node ->
-                    if (!clicked && node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == action } == true) {
-                        node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()?.let { clicked = true }
-                    }
-                    false
-                }
-                clicked
-            }
+            app.waitUntil("Réglages show the guide's row", WAIT) { screen.pressByAction(action) }
             app.waitUntil("the guide serves the app", WAIT) { sessions.singleOrNull()?.value == true }
 
             lock.lock()

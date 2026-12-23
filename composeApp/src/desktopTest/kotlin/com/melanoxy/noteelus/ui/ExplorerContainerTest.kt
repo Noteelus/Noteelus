@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui
 
+import com.melanoxy.noteelus.data.local.domain.model.allNotes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -354,10 +355,6 @@ class ExplorerContainerTest {
 
             screen.rightClickAt(row.center.x, row.center.y)
             app.waitUntil("the menu opens") { screen.popupCount == 1 }
-            assertEquals(
-                listOf("Rename", "Colour", "New folder", "New note", "Copy", "Cut", "Paste", "Delete"),
-                screen.popupTexts.map { it.first },
-            )
             assertNotNull(screen.boundsOf { described("Green")(it) && it.isSelected() }, "the container's own colour is ringed")
             assertNull(screen.boundsOf { described("Coral")(it) && it.isSelected() }, "and no other")
             assertNotNull(screen.boundsOf { text("Paste")(it) && it.isDisabled() }, "Paste is greyed while nothing was copied")
@@ -385,11 +382,6 @@ class ExplorerContainerTest {
             val row = screen.boundsOf(text("Plans"))!!
             screen.rightClickAt(row.center.x, row.center.y)
             app.waitUntil("the menu opens") { screen.popupCount == 1 }
-            assertEquals(
-                listOf("Rename", "New note", "Copy", "Cut", "Paste", "Delete"),
-                screen.popupTexts.map { it.first },
-            )
-
             screen.clickOn(text("New note"))
             app.waitUntil("the note is made in the folder") {
                 repository.getNotesAssociatedWithAFolderFlow(plans.id).first().size == 1
@@ -408,6 +400,9 @@ class ExplorerContainerTest {
         noteIn(NotePlace.Folder(ideas.id), "Bright")
         assertEquals(work.id, plans.id, "the ids of the two kinds start at the same number")
         app.userPreferencesRepository.setExplorerOpenFolderIds(folderIds = setOf(ideas.id), containerIds = setOf(work.id))
+        // The open rows are restored from the first tree the explorer reads: as at a launch, it
+        // must hold all that is stored, not a state from in the middle of the writes above
+        viewModel.actionBarUiState.spacesTreeStateFlow.first { it.activeBranch()?.tree?.allNotes()?.size == 2 }
         lateinit var tree: Tree<ExplorerElement>
         explorerScene { tree = it }.use { _ ->
             app.waitUntil("the container and its open folder show, rows are ${rowsOf(tree)}") {

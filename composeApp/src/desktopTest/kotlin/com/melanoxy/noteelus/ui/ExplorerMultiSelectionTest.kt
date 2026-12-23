@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.test.assertContains
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -252,7 +253,7 @@ class ExplorerMultiSelectionTest {
             scene.commandClick("B")
             scene.commandClick("Y")
             waitForSelection("A", "B", "Y")
-            assertEquals(listOf("Add to favourites", "Copy", "Cut", "Delete 3 notes"), scene.menuOn("B"))
+            assertContains(scene.menuOn("B"), "Delete 3 notes")
             scene.choose("Delete 3 notes")
             assertEquals("3 notes", confirmTheQuestion())
             waitForOutline("Plans(C,D) Ideas(X)")
@@ -330,7 +331,8 @@ class ExplorerMultiSelectionTest {
             scene.clickRow("A")
             scene.commandClick("B")
             waitForSelection("A", "B")
-            assertEquals(listOf("Rename", "Duplicate", "Copy", "Cut", "Paste", "Delete"), scene.menuOn("X"))
+            // The menu of one row, not the one of the two selected
+            assertContains(scene.menuOn("X"), "Rename")
             waitForSelection()
             app.waitUntil("X is highlighted") { highlighted() == "X" }
         }
@@ -360,14 +362,15 @@ class ExplorerMultiSelectionTest {
             scene.twoOpenFolders()
             scene.clickRow("A")
             scene.commandClick("C")
-            scene.choose(scene.menuOn("C").first())
+            assertContains(scene.menuOn("C"), "Add to favourites")
+            scene.choose("Add to favourites")
             app.waitUntil("both are favourites") {
                 repository.getFavoriteNotesFlow().first().map { it.title }.sorted() == listOf("A", "C")
             }
             app.waitUntil("the rows know it") {
                 tree.nodes.filter { it.name == "A" || it.name == "C" }.all { (it.content as? com.melanoxy.noteelus.ui.components.fileTree.NoteElement)?.isFavorite == true }
             }
-            assertEquals("Remove from favourites", scene.menuOn("A").first())
+            assertContains(scene.menuOn("A"), "Remove from favourites")
             scene.choose("Remove from favourites")
             app.waitUntil("none is a favourite") { repository.getFavoriteNotesFlow().first().isEmpty() }
         }

@@ -194,7 +194,7 @@ class ExplorerDragTest {
             waitForOutline("Box(Inside(In)) Shelf(Loose())")
             app.waitUntil("Shelf opens to show it, rows are ${rows()}") { highlighted() == "Loose" }
             waitForRows("Box", "Shelf", "Loose")
-            scene.dragTo("Loose", Offset(scene.on("Loose").x, 560f))
+            scene.dragTo("Loose", Offset(scene.on("Loose").x, 400f))
             waitForOutline("Box(Inside(In)) Shelf() Loose()")
             app.waitUntil("Loose is at the root, highlighted") { highlighted() == "Loose" && rows() == listOf("Box", "Shelf", "Loose") }
             app.settle()

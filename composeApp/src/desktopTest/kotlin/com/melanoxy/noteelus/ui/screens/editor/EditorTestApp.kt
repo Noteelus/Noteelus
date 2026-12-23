@@ -514,9 +514,10 @@ class EditorTestApp(
 
     suspend fun folder(
         name: String,
-        vararg notes: Pair<String, String>
+        vararg notes: Pair<String, String>,
+        spaceId: Long? = null,
     ): Pair<FolderEntity, List<NoteEntity>> {
-        val folderId = folderDao.upsert(FolderEntity(name = name))
+        val folderId = folderDao.upsert(FolderEntity(name = name, spaceId = spaceId))
         notes.forEach { (title, content) ->
             noteDao.upsert(NoteEntity(folderId = folderId, title = title, content = content))
         }

@@ -142,12 +142,12 @@ class NoteeSuggestionsTest {
         assertEquals(listOf("var-ro", "var-ro-str", "var-ro-num", "var-ro-int", "var-ro-bool", "var-ro-choice"), line("::var-r‸"))
         val note = at("::no‸", "‸")!!
         assertEquals("::note[]{}" to 7, note.taken(note.choices.single(), "::no", 4, 4))
-        assertEquals(listOf("details"), line(":::‸"))
+        assertEquals(listOf("details", "webclip"), line(":::‸"))
     }
 
     @Test
     fun threeBackticksOfferTheBlocksOfNoteeThenTheLanguages() {
-        assertEquals(listOf("graph-bar", "graph-line", "graph-pie", "map-3d", "map-2d", "api", "kotlin", "python"), line("```‸"))
+        assertEquals(listOf("graph-bar", "graph-line", "graph-pie", "map-3d", "map-2d", "board", "api", "kotlin", "python"), line("```‸"))
         assertEquals(listOf("graph-bar", "graph-line", "graph-pie"), line("```gr‸"))
         assertEquals(listOf("map-3d", "map-2d"), line("```ma‸"))
         val graph = at("```graph-b‸", "‸")!!

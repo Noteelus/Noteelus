@@ -231,7 +231,7 @@ fun noteToGoogleDocHtml(
 private val HEADING_REGEX = Regex("^(#{1,6})\\s+(.+)$")
 private val UNORDERED_LIST_REGEX = Regex("^[-*+]\\s+(.*)$")
 private val ORDERED_LIST_REGEX = Regex("^\\d+[.)]\\s+(.*)$")
-private val CALLOUT_REGEX = Regex("^\\[!([A-Za-z]+)]\\s*(.*)$")
+private val CALLOUT_REGEX = Regex("^\\[!([A-Za-z]+)\\]\\s*(.*)$")
 private val TABLE_SEP_CELL_REGEX = Regex("^:?-{3,}:?$")
 
 private fun isTableSeparator(line: String): Boolean {
@@ -256,7 +256,7 @@ private fun escapeHtml(text: String): String = buildString(text.length) {
 }
 
 private val INLINE_CODE_REGEX = Regex("`([^`]+)`")
-private val LINK_REGEX = Regex("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)")
+private val LINK_REGEX = Regex("\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)")
 private val BOLD_ASTERISK_REGEX = Regex("\\*\\*(.+?)\\*\\*")
 private val BOLD_UNDERSCORE_REGEX = Regex("__(.+?)__")
 private val STRIKE_REGEX = Regex("~~(.+?)~~")

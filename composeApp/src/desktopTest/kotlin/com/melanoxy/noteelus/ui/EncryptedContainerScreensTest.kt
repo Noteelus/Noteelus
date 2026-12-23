@@ -390,13 +390,15 @@ class EncryptedContainerScreensTest {
 
         val poster = assertNotNull(videoUi.posterOf(videoFile, 640), "unlocked sealed video decodes its preview poster")
         assertNotNull(poster.picture, "poster picture is present")
-        assertEquals(listOf(expectedVideoOpen.toString() to 640), app.videoPlayer.posters.toList())
+        // Read from the sealed bytes in memory: no clear copy is written for a poster
+        assertEquals(listOf("stream:$videoStored" to 640), app.videoPlayer.posters.toList())
+        assertFalse(expectedVideoOpen.toFile().exists(), "video stays sealed until played")
         assertFalse(expectedPdfOpen.toFile().exists(), "pdf stays sealed until opened")
         assertTrue(app.noteeManager.snackbars.isEmpty())
 
         app.ui { videoUi.onPlayOrPause(videoFile) }
         app.waitUntil("the sealed video opens on demand and plays", WAIT) {
-            app.videoPlayer.playing == listOf(expectedVideoOpen.toString())
+            app.videoPlayer.playing == listOf("stream:$videoStored")
         }
         assertTrue(app.noteeManager.snackbars.isEmpty(), "playing a sealed video never says it is missing")
 

@@ -133,6 +133,12 @@ class FakeVideoPlayer : VideoPlayer {
         return VideoPoster(bitmap, width, height, 75_000L)
     }
 
+    // A sealed video plays from its bytes in memory, under no file of its own
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video {
+        runCatching { source.close() }
+        return load("stream:$name")
+    }
+
     override suspend fun posterOfStream(
         name: String,
         source: RandomAccessByteSource,

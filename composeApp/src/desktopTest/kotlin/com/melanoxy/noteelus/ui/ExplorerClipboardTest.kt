@@ -214,8 +214,10 @@ class ExplorerClipboardTest {
 
     @Test
     fun aCopiedFolderComesLastWithItsNotesWhateverIsSelected() = runBlocking {
-        val (work, _) = app.folder("Work", "Plan" to "a", "Ideas" to "b")
-        val (other, _) = app.folder("Other")
+        // Folders of the shown space, as every folder made in the app
+        val space = app.noteRepository.activeSpaceIdFlow.value
+        val (work, _) = app.folder("Work", "Plan" to "a", "Ideas" to "b", spaceId = space)
+        val (other, _) = app.folder("Other", spaceId = space)
 
         highlight(folderElement(work))
         copier()
@@ -230,8 +232,10 @@ class ExplorerClipboardTest {
 
     @Test
     fun aCutFolderFadesWithItsNotesAndStaysWhereItIs() = runBlocking {
-        val (work, notes) = app.folder("Work", "Plan" to "a")
-        val (other, _) = app.folder("Other")
+        // Folders of the shown space, as every folder made in the app
+        val space = app.noteRepository.activeSpaceIdFlow.value
+        val (work, notes) = app.folder("Work", "Plan" to "a", spaceId = space)
+        val (other, _) = app.folder("Other", spaceId = space)
 
         highlight(folderElement(work))
         couper()

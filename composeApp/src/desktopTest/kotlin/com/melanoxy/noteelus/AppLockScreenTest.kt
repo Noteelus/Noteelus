@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus
 
+import noteelus.composeapp.generated.resources.settings_section_lock
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -81,6 +83,27 @@ class AppLockScreenTest {
     // Every node of every layer, the popups' too, that holds the text in any of its properties
     private fun TestScene.nodesHolding(text: String): Int =
         allBoundsOf { node -> node.config.any { (_, value) -> value.toString().contains(text) } }.size
+
+    // Clicks what holds this text by its click action, whether or not it is in sight: the smallest
+    // of the nodes that can be clicked and have the text in them
+    private fun TestScene.pressByAction(text: String): Boolean {
+        fun holds(node: SemanticsNode): Boolean =
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true || node.children.any(::holds)
+        var click: (() -> Boolean)? = null
+        var nodes = Int.MAX_VALUE
+        fun size(node: SemanticsNode): Int = 1 + node.children.sumOf(::size)
+        allBoundsOf { node ->
+            val action = node.config.getOrNull(SemanticsActions.OnClick)?.action
+            if (action != null && holds(node) && size(node) < nodes) {
+                click = action
+                nodes = size(node)
+            }
+            false
+        }
+        val found = click ?: return false
+        app.ui { found() }
+        return true
+    }
 
     private fun TestScene.shows(text: String) = texts.any { it.first == text }
 
@@ -211,18 +234,12 @@ class AppLockScreenTest {
             app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
             app.noteeManager.requestSettings()
             val change = getString(Res.string.lock_settings_change)
+            // Réglages' sections are folded: Verrouillage opens by its heading, wherever it is
+            // in the list, and then shows its row
+            val heading = getString(Res.string.settings_section_lock)
+            app.waitUntil("Réglages show", WAIT) { screen.pressByAction(heading) }
             app.waitUntil("Verrouillage", WAIT) { screen.shows(change) }
-            // Verrouillage is near the top of Réglages: in sight once the panel has opened, which the
-            // clock of the frames has to move for
-            app.waitUntil("Verrouillage in sight", WAIT) {
-                screen.clockMillis += 1_000
-                delay(50)
-                screen.allBoundsOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == change } == true }
-                    .any { it.width > 0 && it.bottom < 600 }
-            }
-            screen.clockMillis += 5_000
-            app.settle()
-            screen.clickText(change)
+            assertTrue(screen.pressByAction(change))
             val button = getString(Res.string.lock_change_button)
             app.waitUntil("the dialog", WAIT) { screen.shows(button) }
 

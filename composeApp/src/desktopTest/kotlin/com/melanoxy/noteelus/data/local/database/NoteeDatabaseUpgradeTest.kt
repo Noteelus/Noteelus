@@ -51,10 +51,31 @@ class NoteeDatabaseUpgradeTest {
         }
     }
 
+    private val schemas = File("schemas/${NoteeDatabase::class.qualifiedName}")
+
+    // The version Room exported last, so that a new version needs no edit here
+    private val currentVersion = schemas.listFiles().orEmpty().maxOf { it.nameWithoutExtension.toInt() }
+
+    private fun schemaOf(version: Int) =
+        Json.parseToJsonElement(File(schemas, "$version.json").readText()).jsonObject.getValue("database").jsonObject
+
+    private fun SQLiteConnection.assertAtCurrentSchema() {
+        assertEquals(currentVersion.toLong(), readLong("PRAGMA user_version"))
+        val identityHash = schemaOf(currentVersion).getValue("identityHash").jsonPrimitive.content
+        assertEquals(listOf(listOf(identityHash)), readRows("SELECT identity_hash FROM room_master_table"))
+    }
+
+    // The guards an install of that version had: none on a table or a column that came later
+    private fun SQLiteConnection.createSealedRowGuards(version: Int) {
+        SEALED_ROW_TRIGGERS
+            .filterNot { version < 12 && it.contains("isKeychain") }
+            .filterNot { version < 24 && it.contains("ON semantic_vector") }
+            .forEach { execSQL(it) }
+    }
+
     // The file an install of that version left behind, built from its committed schema
     private fun writeDatabaseFromSchema(version: Int) {
-        val schema = File("schemas/${NoteeDatabase::class.qualifiedName}/$version.json").readText()
-        val database = Json.parseToJsonElement(schema).jsonObject.getValue("database").jsonObject
+        val database = schemaOf(version)
 
         withoutRoom { connection ->
             database.getValue("entities").jsonArray.map { it.jsonObject }.forEach { entity ->
@@ -100,7 +121,7 @@ class NoteeDatabaseUpgradeTest {
             assertEquals(listOf(containerId), reopened.folderDao().getAllFoldersFlow().first().map { it.containerId })
             assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
             reopened.close()
-            assertEquals(23, withoutRoom { it.readLong("PRAGMA user_version") })
+            withoutRoom { it.assertAtCurrentSchema() }
         }
     }
 
@@ -116,24 +137,24 @@ class NoteeDatabaseUpgradeTest {
     }
 
     @Test
-    fun aFreshInstallIsVersion12AsExported() = runTest {
+    fun aFreshInstallHasTheCurrentSchemaAsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
             // The guard of encrypted containers comes with the file, not with Room's schema
             assertEquals(
                 listOf(
+                    "plainSemanticInsert",
+                    "plainSemanticUpdate",
                     "sealedFolderInsert",
                     "sealedFolderUpdate",
                     "sealedKeychainInsert",
                     "sealedKeychainUpdate",
                     "sealedNoteInsert",
                     "sealedNoteUpdate",
+                    "sealedSemanticInsert",
+                    "sealedSemanticUpdate",
                 ),
                 connection.readRows("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").map { it.single() },
             )
@@ -144,7 +165,7 @@ class NoteeDatabaseUpgradeTest {
     fun aVersion11DatabaseMigratesToVersion12PreservingData() = runTest {
         writeDatabaseFromSchema(11)
         withoutRoom { connection ->
-            SEALED_ROW_TRIGGERS.filterNot { it.contains("isKeychain") }.forEach { connection.execSQL(it) }
+            connection.createSealedRowGuards(11)
             connection.execSQL("INSERT INTO space (id, name, uuid, position, creationInstant, updatedInstant) VALUES (1, 'Personnel', '$DEFAULT_SPACE_UUID', 0, 10, 100)")
             connection.execSQL("INSERT INTO container (id, name, color, updatedInstant, uuid, creationInstant, position, isEncrypted, spaceId) VALUES (1, 'Box11', 'Coral', 100, 'c11', 10, 0, 0, 1)")
             connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, containerId, spaceId) VALUES (1, 'Folder11', 100, 'f11', 10, 0, 1, 1)")
@@ -168,12 +189,8 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("mf11", database.sharedDriveDao().allSharedOut().single().manifestFileId)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
         }
     }
 
@@ -211,16 +228,14 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("", remote.baseContent)
         database.close()
 
-        withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-        }
+        withoutRoom { it.assertAtCurrentSchema() }
     }
 
     @Test
     fun aVersion18DatabaseMigratesToVersion19PreservingDataAndCreatingAgendaTables() = runTest {
         writeDatabaseFromSchema(18)
         withoutRoom { connection ->
-            SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
+            connection.createSealedRowGuards(18)
             connection.execSQL("INSERT INTO space (id, name, uuid, creationInstant, updatedInstant, position) VALUES (1, 'Personnel', '$DEFAULT_SPACE_UUID', 10, 100, 0)")
             connection.execSQL("INSERT INTO container (id, name, color, updatedInstant, uuid, creationInstant, position, isEncrypted, spaceId) VALUES (1, 'Box18', 'Coral', 100, 'c18', 10, 0, 0, 1)")
             connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, containerId, spaceId) VALUES (1, 'Folder18', 100, 'f18', 10, 0, 1, NULL)")
@@ -244,16 +259,14 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(1, database.agendaDao().templateCountForSpace(1L))
         database.close()
 
-        withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-        }
+        withoutRoom { it.assertAtCurrentSchema() }
     }
 
     @Test
     fun aVersion19DatabaseMigratesToVersion20PreservingPinnedNotesAndAddingDateIso() = runTest {
         writeDatabaseFromSchema(19)
         withoutRoom { connection ->
-            SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
+            connection.createSealedRowGuards(19)
             connection.execSQL("INSERT INTO space (id, name, uuid, creationInstant, updatedInstant, position) VALUES (1, 'Personnel', '$DEFAULT_SPACE_UUID', 10, 100, 0)")
             connection.execSQL("INSERT INTO container (id, name, color, updatedInstant, uuid, creationInstant, position, isEncrypted, spaceId) VALUES (1, 'Box19', 'Coral', 100, 'c19', 10, 0, 0, 1)")
             connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, containerId, spaceId) VALUES (1, 'Folder19', 100, 'f19', 10, 0, 1, NULL)")
@@ -286,12 +299,8 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(listOf("p-v19"), database.agendaDao().observePinnedNotes(listOf(1L)).first().map { it.uuid })
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
         }
     }
 
@@ -299,7 +308,7 @@ class NoteeDatabaseUpgradeTest {
     fun aVersion20DatabaseMigratesToVersion21PreservingEventsAndAddingRecurrenceRule() = runTest {
         writeDatabaseFromSchema(20)
         withoutRoom { connection ->
-            SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
+            connection.createSealedRowGuards(20)
             connection.execSQL("INSERT INTO space (id, name, uuid, creationInstant, updatedInstant, position) VALUES (1, 'Personnel', '$DEFAULT_SPACE_UUID', 10, 100, 0)")
             connection.execSQL(
                 "INSERT INTO agenda_calendar_event_cache " +
@@ -330,12 +339,8 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("RRULE:FREQ=WEEKLY", recurring?.recurrenceRule)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
         }
     }
 
@@ -343,7 +348,7 @@ class NoteeDatabaseUpgradeTest {
     fun aVersion21DatabaseMigratesToVersion22PreservingAgendaTasksAndNormalizingBoardStatus() = runTest {
         writeDatabaseFromSchema(21)
         withoutRoom { connection ->
-            SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
+            connection.createSealedRowGuards(21)
             connection.execSQL("INSERT INTO space (id, name, uuid, creationInstant, updatedInstant, position) VALUES (1, 'Personnel', '$DEFAULT_SPACE_UUID', 10, 100, 0)")
             connection.execSQL(
                 "INSERT INTO agenda_task (uuid, spaceId, dateIso, weekIso, title, done, priority, position, updatedAt) " +
@@ -367,16 +372,13 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(null, wkOpen?.completedAt)
         assertEquals("DONE", wkDone?.boardStatus)
         assertEquals(600L, wkDone?.completedAt)
-        assertEquals(null, dayOnly?.boardStatus)
-        assertEquals(null, dayOnly?.dueDateIso)
+        assertEquals("Day only", dayOnly?.title)
+        assertEquals("TODO", dayOnly?.boardStatus)
+        assertEquals("2026-12-10", dayOnly?.dueDateIso)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
         }
     }
 
@@ -384,7 +386,7 @@ class NoteeDatabaseUpgradeTest {
     fun aVersion22DatabaseMigratesToVersion23AddingSubtasksJson() = runTest {
         writeDatabaseFromSchema(22)
         withoutRoom { connection ->
-            SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
+            connection.createSealedRowGuards(22)
             connection.execSQL("INSERT INTO space (id, name, uuid, creationInstant, updatedInstant, position) VALUES (1, 'Personnel', '$DEFAULT_SPACE_UUID', 10, 100, 0)")
             connection.execSQL(
                 "INSERT INTO agenda_task (uuid, spaceId, dateIso, weekIso, title, done, priority, position, updatedAt, boardStatus, dueDateIso, completedAt) " +
@@ -411,12 +413,48 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(50, com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.completionPercent(decoded))
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
+        }
+    }
+
+    // Day and week tasks become board tasks: none is lost, and a date stays as the due date
+    @Test
+    fun aVersion28DatabaseMigratesToVersion29TurningDayAndWeekTasksIntoBoardTasks() = runTest {
+        writeDatabaseFromSchema(28)
+        withoutRoom { connection ->
+            connection.createSealedRowGuards(28)
+            fun task(uuid: String, dateIso: String, weekIso: String, done: Int, boardStatus: String, dueDateIso: String) {
+                connection.execSQL(
+                    "INSERT INTO agenda_task (uuid, spaceId, dateIso, weekIso, title, done, priority, position, updatedAt, " +
+                        "boardStatus, dueDateIso, subtasksJson, linkedTaskUuid, remindersEnabled) " +
+                        "VALUES ('$uuid', 1, $dateIso, $weekIso, 'title $uuid', $done, 1, 0, 500, $boardStatus, $dueDateIso, 'steps', 'other', 1)"
+                )
+            }
+            task("day", "'2026-12-10'", "'2026-W50'", 0, "NULL", "NULL")
+            task("week", "NULL", "'2026-W50'", 1, "NULL", "NULL")
+            task("due", "'2026-12-10'", "NULL", 0, "'DOING'", "'2026-12-20'")
+            task("board", "NULL", "NULL", 0, "'DOING'", "NULL")
+        }
+
+        val database = openDatabase()
+        database.agendaDao().taskByUuid("day")
+        database.close()
+
+        withoutRoom { connection ->
+            assertEquals(
+                listOf(
+                    listOf("board", "title board", "0", "DOING", null, null, null, "steps", "other", "1", "500"),
+                    listOf("day", "title day", "0", "TODO", "2026-12-10", null, null, "steps", "other", "1", "500"),
+                    listOf("due", "title due", "0", "DOING", "2026-12-20", null, null, "steps", "other", "1", "500"),
+                    listOf("week", "title week", "1", "DONE", null, null, null, "steps", "other", "1", "500"),
+                ),
+                connection.readRows(
+                    "SELECT uuid, title, done, boardStatus, dueDateIso, dateIso, weekIso, subtasksJson, linkedTaskUuid, " +
+                        "remindersEnabled, updatedAt FROM agenda_task ORDER BY uuid"
+                ),
+            )
+            connection.assertAtCurrentSchema()
         }
     }
 
@@ -440,9 +478,7 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("LOCAL", syncRow?.mediaStorage)
         database.close()
 
-        withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-        }
+        withoutRoom { it.assertAtCurrentSchema() }
     }
 
     @Test
@@ -469,12 +505,8 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(emptyList(), database.driveDao().remoteFiles(""))
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
         }
     }
 
@@ -500,12 +532,8 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("SafeNote", database.noteDao().getNoteById(1).first()?.title)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
         }
     }
 
@@ -513,7 +541,7 @@ class NoteeDatabaseUpgradeTest {
     fun aVersion10DatabaseMigratesContainersFoldersNotesAndDriveSyncToSpace1() = runTest {
         writeDatabaseFromSchema(10)
         withoutRoom { connection ->
-            SEALED_ROW_TRIGGERS.filterNot { it.contains("isKeychain") }.forEach { connection.execSQL(it) }
+            connection.createSealedRowGuards(10)
             connection.execSQL(
                 "INSERT INTO userPreferences (id, noteeIsAlwaysOnTop, isEditorStartInMinimalistMode, isEditorShowLineNumber, " +
                     "grantRecordingPermissionTimeAsked, appVersionCode, textScale, language) VALUES (1, 0, 1, 1, 0, 0, 1.0, 'French')"
@@ -559,20 +587,20 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(DEFAULT_SPACE_UUID, containerSync.spaceUuid)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/23.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            connection.assertAtCurrentSchema()
             assertEquals(
                 listOf(
+                    "plainSemanticInsert",
+                    "plainSemanticUpdate",
                     "sealedFolderInsert",
                     "sealedFolderUpdate",
                     "sealedKeychainInsert",
                     "sealedKeychainUpdate",
                     "sealedNoteInsert",
                     "sealedNoteUpdate",
+                    "sealedSemanticInsert",
+                    "sealedSemanticUpdate",
                 ),
                 connection.readRows("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").map { it.single() },
             )
@@ -612,7 +640,7 @@ class NoteeDatabaseUpgradeTest {
         database.close()
 
         withoutRoom { connection ->
-            assertEquals(23, connection.readLong("PRAGMA user_version"))
+            connection.assertAtCurrentSchema()
             assertEquals(emptyList(), connection.readRows("SELECT title, content FROM note"))
             assertEquals(0, connection.readLong("SELECT COUNT(*) FROM containerKey"))
         }
@@ -637,9 +665,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseOfANewerAppFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 24") }
+        withoutRoom { it.execSQL("PRAGMA user_version = ${currentVersion + 1}") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 24 to 23 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from ${currentVersion + 1} to $currentVersion was required")
     }
 
     @Test
