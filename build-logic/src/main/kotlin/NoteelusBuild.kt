@@ -22,3 +22,17 @@ val Project.moduleArchiveName: String
 /** ":data:agenda" gives "com.melanoxy.noteelus.data.agenda": the module's Android namespace */
 val Project.moduleNamespace: String
     get() = "com.melanoxy.noteelus." + path.removePrefix(":").replace(':', '.').lowercase()
+
+/** The JavaFX modules the videos need */
+val javaFxModules = listOf("base", "graphics", "media")
+
+/** The build of JavaFX for the machine that builds the app: each of its jars holds the natives of one platform */
+val javaFxPlatform: String = run {
+    val os = System.getProperty("os.name").lowercase()
+    val isArm = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
+    when {
+        "mac" in os -> if (isArm) "mac-aarch64" else "mac"
+        "win" in os -> "win"
+        else -> if (isArm) "linux-aarch64" else "linux"
+    }
+}

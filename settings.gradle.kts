@@ -39,7 +39,11 @@ include(":core:common")
 include(":core:resources")
 include(":core:database")
 include(":core:crypto")
-include(":core:designsystem")
 include(":core:filekit")
+include(":core:designsystem")
 include(":core:notee")
+include(":core:platform")
+
+// What the tests of several modules share: no module's main code uses these
 include(":testing:fixtures")
+include(":testing:platform")

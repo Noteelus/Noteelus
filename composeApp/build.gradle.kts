@@ -146,18 +146,6 @@ val downloadWebVendorAssets = tasks.register<DownloadWebVendorAssets>("downloadW
     outputDir.set(layout.buildDirectory.dir("generated/webVendorResources"))
 }
 
-// The JavaFX modules the videos need, and the build of them for the machine that builds the app
-val javaFxModules = listOf("base", "graphics", "media")
-val javaFxPlatform = run {
-    val os = System.getProperty("os.name").lowercase()
-    val isArm = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
-    when {
-        "mac" in os -> if (isArm) "mac-aarch64" else "mac"
-        "win" in os -> "win"
-        else -> if (isArm) "linux-aarch64" else "linux"
-    }
-}
-
 kotlin {
     android {
         androidResources {
@@ -203,6 +191,7 @@ kotlin {
             implementation(projects.core.designsystem)
             implementation(projects.core.filekit)
             implementation(projects.core.notee)
+            implementation(projects.core.platform)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
@@ -268,7 +257,8 @@ kotlin {
             implementation(libs.dbus.java.transport.native.unixsocket)
             implementation(libs.ktor.client.java)
             // The videos: JavaFX Media plays them with the system's decoders. Its jars hold the
-            // natives of one platform each, this machine's here; the Windows app gets its own
+            // natives of one platform each, this machine's here (javaFxPlatform, in build-logic); the
+            // Windows app gets its own
             javaFxModules.forEach { implementation("org.openjfx:javafx-$it:${libs.versions.javafx.get()}:$javaFxPlatform") { isTransitive = false } }
             // ONNX Runtime for opt-in local EmbeddingGemma 2 semantic & multimodal search on Desktop
             implementation(libs.onnxruntime)
@@ -280,6 +270,7 @@ kotlin {
 
         desktopTest.dependencies {
             implementation(projects.testing.fixtures)
+            implementation(projects.testing.platform)
             // The tests open databases of their own, in memory or in a temporary folder
             implementation(libs.sqlite.bundled)
             implementation(libs.ktor.client.mock)

@@ -210,6 +210,9 @@ class Map:
                 self._homes[path] = home  # a helper two tests share: no endless walk
                 for used in self.graph.uses.get(path, ()):
                     other = self.home(used)
+                    # What the tests share (:testing:...) is above nothing: a test that uses it stays
+                    if other.startswith(":testing:"):
+                        continue
                     if self.rank.get(other, len(self.modules)) > self.rank.get(home, len(self.modules)):
                         home = other
         self._homes[path] = home
