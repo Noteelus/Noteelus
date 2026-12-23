@@ -401,9 +401,10 @@ private fun DialogFooterActions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             dismissTextResourceId?.let { dismissText ->
-                DismissActionButton(
+                SecondaryDialogOutlineButton(
                     label = stringResource(dismissText),
                     onClick = onDismissRequest,
+                    fillWidth = false,
                 )
             }
             if (confirmTextResourceId != null) {
@@ -503,35 +504,6 @@ private fun SecondaryDialogOutlineButton(
         onClick = onClick,
         modifier = Modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
-            .heightIn(min = ButtonDefaults.MinHeight)
-            .pointerHoverIcon(PointerIcon.Hand),
-        shape = RoundedCornerShape(ButtonCornerRadius),
-        border = BorderStroke(1.dp, Notee.colors.border),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Notee.colors.dialogBg,
-            contentColor = Notee.colors.text,
-        ),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-    ) {
-        Text(
-            text = label,
-            style = NoteeStyle().copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = Notee.colors.text,
-            ),
-        )
-    }
-}
-
-@Composable
-private fun DismissActionButton(
-    label: String,
-    onClick: () -> Unit,
-) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier
             .heightIn(min = ButtonDefaults.MinHeight)
             .pointerHoverIcon(PointerIcon.Hand),
         shape = RoundedCornerShape(ButtonCornerRadius),

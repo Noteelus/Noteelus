@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -118,6 +117,7 @@ import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.utils.verticalResizePointerIcon
+import com.melanoxy.noteelus.ui.components.items.UnderlineTab
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_a11y_task_options
 import noteelus.composeapp.generated.resources.agenda_board_a11y_add_in_col
@@ -2845,23 +2845,35 @@ fun AgendaBoardCompactPanel(
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CompactUnderlineTab(
+                    UnderlineTab(
                         label = stringResource(Res.string.agenda_board_col_todo),
                         count = snapshot.boardTodoTasks.size,
                         selected = activeStatus == AgendaBoardStatus.TODO,
                         onClick = { activeStatus = AgendaBoardStatus.TODO },
+                        verticalPadding = 6.dp,
+                        spacing = 5.dp,
+                        labelSize = 13.5.sp,
+                        countSize = 12.5.sp,
                     )
-                    CompactUnderlineTab(
+                    UnderlineTab(
                         label = stringResource(Res.string.agenda_board_col_waiting_short),
                         count = snapshot.boardWaitingTasks.size,
                         selected = activeStatus == AgendaBoardStatus.WAITING,
                         onClick = { activeStatus = AgendaBoardStatus.WAITING },
+                        verticalPadding = 6.dp,
+                        spacing = 5.dp,
+                        labelSize = 13.5.sp,
+                        countSize = 12.5.sp,
                     )
-                    CompactUnderlineTab(
+                    UnderlineTab(
                         label = stringResource(Res.string.agenda_board_col_done),
                         count = snapshot.boardDoneTasks.size,
                         selected = activeStatus == AgendaBoardStatus.DONE,
                         onClick = { activeStatus = AgendaBoardStatus.DONE },
+                        verticalPadding = 6.dp,
+                        spacing = 5.dp,
+                        labelSize = 13.5.sp,
+                        countSize = 12.5.sp,
                     )
                 }
                 HorizontalDivider(thickness = 1.dp, color = Notee.colors.divider)
@@ -3164,57 +3176,4 @@ private fun AgendaBoardBoundTaskChip(
         onSubtaskDragCancel = onSubtaskDragCancel,
         comfortable = comfortable,
     )
-}
-
-@Composable
-private fun CompactUnderlineTab(
-    label: String,
-    count: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .width(IntrinsicSize.Max)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                maxLines = 1,
-                softWrap = false,
-                style = NoteeStyle().copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) Notee.colors.text else Notee.colors.textMuted,
-                ),
-            )
-            Text(
-                text = count.toString(),
-                maxLines = 1,
-                softWrap = false,
-                style = NoteeStyle().copy(
-                    fontSize = 12.5.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = when {
-                        selected -> Notee.colors.accent
-                        count > 0 -> Notee.colors.textMuted
-                        else -> Notee.colors.textHint
-                    },
-                ),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .background(if (selected) Notee.colors.accent else Color.Transparent),
-        )
-    }
 }

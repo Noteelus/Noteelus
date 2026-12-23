@@ -269,7 +269,7 @@ private suspend fun buildImportLostLine(losses: Map<ImportLoss, Int>): String? {
     return getString(Res.string.import_lost_line, items)
 }
 
-private fun lossWordResource(loss: ImportLoss): StringResource = when (loss) {
+internal fun lossWordResource(loss: ImportLoss): StringResource = when (loss) {
     ImportLoss.Footnotes -> Res.string.import_lost_footnotes
     ImportLoss.Comments -> Res.string.import_lost_comments
     ImportLoss.TextBoxes -> Res.string.import_lost_text_boxes

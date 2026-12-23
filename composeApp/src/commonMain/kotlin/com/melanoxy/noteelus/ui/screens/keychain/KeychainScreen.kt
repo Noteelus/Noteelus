@@ -391,6 +391,24 @@ internal fun KeychainContentPane(
                     mutableStateOf(isEditing || activeRecord != null)
                 }
 
+                val detailArea: @Composable () -> Unit = {
+                    DetailOrEditorArea(
+                        isEditing = isEditing,
+                        initialEntry = editingInitialEntry,
+                        initialGeneratorOpen = initialGeneratorOpen,
+                        activeRecord = activeRecord,
+                        onStartEdit = onStartEdit,
+                        onSaveEdit = onSaveEdit,
+                        onCancelEdit = onCancelEdit,
+                        onDeleteRecord = onDeleteRecord,
+                        onCopyPublic = onCopyPublic,
+                        onCopySecret = onCopySecret,
+                        onAutoTypeCredentials = onAutoTypeCredentials,
+                        onAutoTypeText = onAutoTypeText,
+                        fixedEpochSeconds = fixedEpochSeconds,
+                    )
+                }
+
                 if (isWide) {
                     Row(Modifier.fillMaxSize()) {
                         KeychainEntryListColumn(
@@ -406,21 +424,7 @@ internal fun KeychainContentPane(
                         )
                         VerticalDivider(color = Notee.colors.dividerSoft)
                         Box(Modifier.weight(1f).fillMaxHeight()) {
-                            DetailOrEditorArea(
-                                isEditing = isEditing,
-                                initialEntry = editingInitialEntry,
-                                initialGeneratorOpen = initialGeneratorOpen,
-                                activeRecord = activeRecord,
-                                onStartEdit = onStartEdit,
-                                onSaveEdit = onSaveEdit,
-                                onCancelEdit = onCancelEdit,
-                                onDeleteRecord = onDeleteRecord,
-                                onCopyPublic = onCopyPublic,
-                                onCopySecret = onCopySecret,
-                                onAutoTypeCredentials = onAutoTypeCredentials,
-                                onAutoTypeText = onAutoTypeText,
-                                fixedEpochSeconds = fixedEpochSeconds,
-                            )
+                            detailArea()
                         }
                     }
                 } else {
@@ -443,21 +447,7 @@ internal fun KeychainContentPane(
                                 }
                                 HorizontalDivider(color = Notee.colors.dividerSoft)
                             }
-                            DetailOrEditorArea(
-                                isEditing = isEditing,
-                                initialEntry = editingInitialEntry,
-                                initialGeneratorOpen = initialGeneratorOpen,
-                                activeRecord = activeRecord,
-                                onStartEdit = onStartEdit,
-                                onSaveEdit = onSaveEdit,
-                                onCancelEdit = onCancelEdit,
-                                onDeleteRecord = onDeleteRecord,
-                                onCopyPublic = onCopyPublic,
-                                onCopySecret = onCopySecret,
-                                onAutoTypeCredentials = onAutoTypeCredentials,
-                                onAutoTypeText = onAutoTypeText,
-                                fixedEpochSeconds = fixedEpochSeconds,
-                            )
+                            detailArea()
                         }
                     } else {
                         KeychainEntryListColumn(

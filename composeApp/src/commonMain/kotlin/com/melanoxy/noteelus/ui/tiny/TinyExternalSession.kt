@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.ui.components.importLostLine
 import com.melanoxy.noteelus.ui.components.normalizeImportTitle
 import com.melanoxy.noteelus.ui.components.saveAndSummarizeImportedNotes
 import com.melanoxy.noteelus.ui.components.zipBytesAtMost
+import com.melanoxy.noteelus.ui.components.lossWordResource
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.utils.getString
 import kotlinx.coroutines.CancellationException
@@ -37,35 +38,12 @@ import noteelus.composeapp.generated.resources.space_default_name
 import noteelus.composeapp.generated.resources.external_import_unsupported
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.import_file_too_big_here
-import noteelus.composeapp.generated.resources.import_lost_active_content
-import noteelus.composeapp.generated.resources.import_lost_annotations
-import noteelus.composeapp.generated.resources.import_lost_colours
-import noteelus.composeapp.generated.resources.import_lost_comments
-import noteelus.composeapp.generated.resources.import_lost_cut_short
-import noteelus.composeapp.generated.resources.import_lost_drawings
-import noteelus.composeapp.generated.resources.import_lost_fonts
-import noteelus.composeapp.generated.resources.import_lost_footnotes
-import noteelus.composeapp.generated.resources.import_lost_formulas
-import noteelus.composeapp.generated.resources.import_lost_headers_footers
 import noteelus.composeapp.generated.resources.import_lost_line
-import noteelus.composeapp.generated.resources.import_lost_links
-import noteelus.composeapp.generated.resources.import_lost_merged_cells
-import noteelus.composeapp.generated.resources.import_lost_nested_tables
-import noteelus.composeapp.generated.resources.import_lost_page_layout
-import noteelus.composeapp.generated.resources.import_lost_pages_no_text
-import noteelus.composeapp.generated.resources.import_lost_pictures
-import noteelus.composeapp.generated.resources.import_lost_remote_pictures
-import noteelus.composeapp.generated.resources.import_lost_styles
-import noteelus.composeapp.generated.resources.import_lost_tables_flattened
-import noteelus.composeapp.generated.resources.import_lost_text_boxes
-import noteelus.composeapp.generated.resources.import_lost_text_not_read
-import noteelus.composeapp.generated.resources.import_lost_tracked_changes
 import noteelus.composeapp.generated.resources.import_old_word
 import noteelus.composeapp.generated.resources.import_pdf_encrypted
 import noteelus.composeapp.generated.resources.import_pdf_nothing
 import noteelus.composeapp.generated.resources.tiny_external_save_failed
 import noteelus.composeapp.generated.resources.tiny_external_saved
-import org.jetbrains.compose.resources.StringResource
 import com.melanoxy.noteelus.data.importing.ImportLoss
 
 enum class TinyViewMode {
@@ -599,7 +577,7 @@ private suspend fun buildTinyImportLostLine(losses: Map<ImportLoss, Int>): Strin
     val words = mutableMapOf<ImportLoss, String>()
     for (loss in ImportLoss.entries) {
         if ((losses[loss] ?: 0) > 0) {
-            words[loss] = getString(tinyLossWordResource(loss))
+            words[loss] = getString(lossWordResource(loss))
         }
     }
     val items = importLostLine(
@@ -608,29 +586,4 @@ private suspend fun buildTinyImportLostLine(losses: Map<ImportLoss, Int>): Strin
         line = { it },
     ) ?: return null
     return getString(Res.string.import_lost_line, items)
-}
-
-private fun tinyLossWordResource(loss: ImportLoss): StringResource = when (loss) {
-    ImportLoss.Footnotes -> Res.string.import_lost_footnotes
-    ImportLoss.Comments -> Res.string.import_lost_comments
-    ImportLoss.TextBoxes -> Res.string.import_lost_text_boxes
-    ImportLoss.TrackedChanges -> Res.string.import_lost_tracked_changes
-    ImportLoss.HeadersAndFooters -> Res.string.import_lost_headers_footers
-    ImportLoss.Formulas -> Res.string.import_lost_formulas
-    ImportLoss.RemotePictures -> Res.string.import_lost_remote_pictures
-    ImportLoss.PicturesNotKept -> Res.string.import_lost_pictures
-    ImportLoss.FontsAndSizes -> Res.string.import_lost_fonts
-    ImportLoss.PageLayout -> Res.string.import_lost_page_layout
-    ImportLoss.MergedCells -> Res.string.import_lost_merged_cells
-    ImportLoss.StylesNotKept -> Res.string.import_lost_styles
-    ImportLoss.Colours -> Res.string.import_lost_colours
-    ImportLoss.ActiveContent -> Res.string.import_lost_active_content
-    ImportLoss.Drawings -> Res.string.import_lost_drawings
-    ImportLoss.LinksNotKept -> Res.string.import_lost_links
-    ImportLoss.NestedTables -> Res.string.import_lost_nested_tables
-    ImportLoss.PagesWithoutText -> Res.string.import_lost_pages_no_text
-    ImportLoss.TextNotRead -> Res.string.import_lost_text_not_read
-    ImportLoss.Annotations -> Res.string.import_lost_annotations
-    ImportLoss.TablesFlattened -> Res.string.import_lost_tables_flattened
-    ImportLoss.CutShort -> Res.string.import_lost_cut_short
 }

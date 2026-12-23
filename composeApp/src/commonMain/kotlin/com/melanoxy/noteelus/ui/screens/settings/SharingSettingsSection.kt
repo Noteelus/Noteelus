@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,6 +80,7 @@ import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
+import com.melanoxy.noteelus.ui.components.items.UnderlineTab
 import kotlin.time.Instant
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_shared_item_menu
@@ -329,33 +327,49 @@ fun SharingSettingsPanel(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SharingUnderlineTab(
+                UnderlineTab(
                     label = stringResource(Res.string.settings_sharing_tab_all),
                     count = totalAll,
                     selected = activeTab == SharingTab.All,
                     onClick = { activeTab = SharingTab.All },
                     testTag = "sharing_tab_all",
+                    verticalPadding = 5.dp,
+                    spacing = 4.dp,
+                    labelSize = 12.sp,
+                    countSize = 11.sp,
                 )
-                SharingUnderlineTab(
+                UnderlineTab(
                     label = stringResource(Res.string.settings_sharing_tab_outgoing),
                     count = sharedOutItems.size,
                     selected = activeTab == SharingTab.Outgoing,
                     onClick = { activeTab = SharingTab.Outgoing },
                     testTag = "sharing_tab_outgoing",
+                    verticalPadding = 5.dp,
+                    spacing = 4.dp,
+                    labelSize = 12.sp,
+                    countSize = 11.sp,
                 )
-                SharingUnderlineTab(
+                UnderlineTab(
                     label = stringResource(Res.string.settings_sharing_tab_incoming),
                     count = sharedLinks.size,
                     selected = activeTab == SharingTab.Incoming,
                     onClick = { activeTab = SharingTab.Incoming },
                     testTag = "sharing_tab_incoming",
+                    verticalPadding = 5.dp,
+                    spacing = 4.dp,
+                    labelSize = 12.sp,
+                    countSize = 11.sp,
                 )
-                SharingUnderlineTab(
+                UnderlineTab(
                     label = stringResource(Res.string.settings_sharing_tab_lan),
                     count = lanTotal,
                     selected = activeTab == SharingTab.Lan,
                     onClick = { activeTab = SharingTab.Lan },
                     testTag = "sharing_tab_lan",
+                    verticalPadding = 5.dp,
+                    spacing = 4.dp,
+                    labelSize = 12.sp,
+                    countSize = 11.sp,
                 )
             }
             HorizontalDivider(thickness = 0.75.dp, color = Notee.colors.divider)
@@ -496,61 +510,6 @@ fun SharingSettingsPanel(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SharingUnderlineTab(
-    label: String,
-    count: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-) {
-    Column(
-        modifier = Modifier
-            .width(IntrinsicSize.Max)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .testTag(testTag)
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                maxLines = 1,
-                softWrap = false,
-                style = NoteeStyle().copy(
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) Notee.colors.text else Notee.colors.textMuted,
-                ),
-            )
-            Text(
-                text = count.toString(),
-                maxLines = 1,
-                softWrap = false,
-                style = NoteeStyle().copy(
-                    fontSize = 11.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = when {
-                        selected -> Notee.colors.accent
-                        count > 0 -> Notee.colors.textMuted
-                        else -> Notee.colors.textHint
-                    },
-                ),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .background(if (selected) Notee.colors.accent else Color.Transparent),
-        )
     }
 }
 

@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
 import com.melanoxy.noteelus.notee.cleanNoteeBoardBodyLineForSearch
 import com.melanoxy.noteelus.notee.isNoteeSpace
 import com.melanoxy.noteelus.notee.noteeBoardKindOf
+import com.melanoxy.noteelus.notee.NoteeEmbedSpan
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteeMapKindOf
 import com.melanoxy.noteelus.notee.trimNoteeSpaces
@@ -460,6 +461,34 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
         var lineAttachments = emptyList<DeepSearchAttachment>()
         val hiddenRanges = mutableListOf<IntRange>()
 
+        // The embeds of this line, their destination hidden; [offset] is where the parsed text starts in the line
+        fun attachmentsOf(spans: List<NoteeEmbedSpan>, offset: Int): List<DeepSearchAttachment> {
+            val found = mutableListOf<DeepSearchAttachment>()
+            for (span in spans) {
+                val dest = span.embed.dest
+                if (!STORED_NAME.matches(dest)) continue
+                val destStart = line.indexOf(dest, startIndex = offset + span.altEnd)
+                if (destStart >= 0) {
+                    hiddenRanges += destStart until (destStart + dest.length)
+                }
+                if (seenStoredNames.add(dest)) {
+                    val legend = span.embed.alt.takeIf { it.isNotBlank() }
+                    val displayName = fileNamesByStoredName[dest] ?: legend ?: dest
+                    val att = DeepSearchAttachment(
+                        storedName = dest,
+                        displayName = displayName,
+                        legend = legend,
+                        lineNumber = lineNum,
+                        offsetInNote = pos + offset + span.start,
+                        lengthInNote = span.end - span.start,
+                    )
+                    found += att
+                    allAttachments += att
+                }
+            }
+            return found
+        }
+
         if (!inMapFence && !inBoardFence) {
             if (trimmedStart.startsWith("```")) {
                 var ticks = 0
@@ -482,30 +511,7 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
             if ("![" in line) {
                 val spans = noteeEmbedSpansOf(line)
                 if (spans != null) {
-                    val found = mutableListOf<DeepSearchAttachment>()
-                    for (span in spans) {
-                        val dest = span.embed.dest
-                        if (!STORED_NAME.matches(dest)) continue
-                        val destStart = line.indexOf(dest, startIndex = span.altEnd)
-                        if (destStart >= 0) {
-                            hiddenRanges += destStart until (destStart + dest.length)
-                        }
-                        if (seenStoredNames.add(dest)) {
-                            val legend = span.embed.alt.takeIf { it.isNotBlank() }
-                            val displayName = fileNamesByStoredName[dest] ?: legend ?: dest
-                            val att = DeepSearchAttachment(
-                                storedName = dest,
-                                displayName = displayName,
-                                legend = legend,
-                                lineNumber = lineNum,
-                                offsetInNote = pos + span.start,
-                                lengthInNote = span.end - span.start,
-                            )
-                            found += att
-                            allAttachments += att
-                        }
-                    }
-                    lineAttachments = found
+                    lineAttachments = attachmentsOf(spans, 0)
                 }
             }
         } else if (inBoardFence) {
@@ -547,31 +553,7 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
                         body.startsWith("![") -> {
                             val spans = noteeEmbedSpansOf(body)
                             if (spans != null) {
-                                val found = mutableListOf<DeepSearchAttachment>()
-                                for (span in spans) {
-                                    val dest = span.embed.dest
-                                    if (!STORED_NAME.matches(dest)) continue
-                                    val absStart = bodyAbs + span.start
-                                    val destStart = line.indexOf(dest, startIndex = bodyAbs + span.altEnd)
-                                    if (destStart >= 0) {
-                                        hiddenRanges += destStart until (destStart + dest.length)
-                                    }
-                                    if (seenStoredNames.add(dest)) {
-                                        val legend = span.embed.alt.takeIf { it.isNotBlank() }
-                                        val displayName = fileNamesByStoredName[dest] ?: legend ?: dest
-                                        val att = DeepSearchAttachment(
-                                            storedName = dest,
-                                            displayName = displayName,
-                                            legend = legend,
-                                            lineNumber = lineNum,
-                                            offsetInNote = pos + absStart,
-                                            lengthInNote = span.end - span.start,
-                                        )
-                                        found += att
-                                        allAttachments += att
-                                    }
-                                }
-                                lineAttachments = found
+                                lineAttachments = attachmentsOf(spans, bodyAbs)
                             }
                         }
                     }
@@ -587,31 +569,7 @@ private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<St
             } else if ("![" in line) {
                 val spans = noteeEmbedSpansOf(trimmedStart)
                 if (spans != null) {
-                    val found = mutableListOf<DeepSearchAttachment>()
-                    for (span in spans) {
-                        val dest = span.embed.dest
-                        if (!STORED_NAME.matches(dest)) continue
-                        val absStart = leadingSpaces + span.start
-                        val destStart = line.indexOf(dest, startIndex = leadingSpaces + span.altEnd)
-                        if (destStart >= 0) {
-                            hiddenRanges += destStart until (destStart + dest.length)
-                        }
-                        if (seenStoredNames.add(dest)) {
-                            val legend = span.embed.alt.takeIf { it.isNotBlank() }
-                            val displayName = fileNamesByStoredName[dest] ?: legend ?: dest
-                            val att = DeepSearchAttachment(
-                                storedName = dest,
-                                displayName = displayName,
-                                legend = legend,
-                                lineNumber = lineNum,
-                                offsetInNote = pos + absStart,
-                                lengthInNote = span.end - span.start,
-                            )
-                            found += att
-                            allAttachments += att
-                        }
-                    }
-                    lineAttachments = found
+                    lineAttachments = attachmentsOf(spans, leadingSpaces)
                 }
             }
         }

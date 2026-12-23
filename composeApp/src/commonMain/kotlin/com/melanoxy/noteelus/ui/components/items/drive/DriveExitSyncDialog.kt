@@ -280,7 +280,6 @@ private fun CornerHashMark(
         val unit = size.minDimension / 24f
         val strokePx = 2.4f * unit
         val shadowOffset = Offset(1.1f * unit, 1.2f * unit)
-        val count = HASH_BARS.size.toFloat()
 
         // Resting '#' silhouette so the mark stays recognizable throughout the cycle
         for (bar in HASH_BARS) {
@@ -294,35 +293,7 @@ private fun CornerHashMark(
         }
 
         // Sequential trace wave with Noteelus's blue offset shadow underneath the active strokes
-        val window = 0.95f
-        for (index in HASH_BARS.indices) {
-            var delta = (phase - index.toFloat()) % count
-            if (delta > count * 0.5f) delta -= count
-            if (delta < -count * 0.5f) delta += count
-            if (abs(delta) >= window) continue
-
-            val u = delta / window // -1f .. +1f
-            val tStart: Float
-            val tEnd: Float
-            if (u <= 0f) {
-                tStart = 0f
-                tEnd = smoothStep(1f + u)
-            } else {
-                tStart = smoothStep(u)
-                tEnd = 1f
-            }
-            if (tEnd - tStart <= 0.01f) continue
-
-            val envelope = sin(((u + 1f) * 0.5f) * PI).toFloat().coerceIn(0f, 1f)
-            val segAlpha = (envelope * masterAlpha).coerceIn(0f, 1f)
-            val bar = HASH_BARS[index]
-            val x0 = bar[0] * unit
-            val y0 = bar[1] * unit
-            val dx = (bar[2] - bar[0]) * unit
-            val dy = (bar[3] - bar[1]) * unit
-            val start = Offset(x0 + dx * tStart, y0 + dy * tStart)
-            val end = Offset(x0 + dx * tEnd, y0 + dy * tEnd)
-
+        forEachTracedSegment(phase, unit, masterAlpha) { start, end, segAlpha ->
             drawLine(
                 color = ElectricBlueColor.copy(alpha = (segAlpha * shadowScale).coerceIn(0f, 1f)),
                 start = start + shadowOffset,
@@ -332,34 +303,7 @@ private fun CornerHashMark(
             )
         }
 
-        for (index in HASH_BARS.indices) {
-            var delta = (phase - index.toFloat()) % count
-            if (delta > count * 0.5f) delta -= count
-            if (delta < -count * 0.5f) delta += count
-            if (abs(delta) >= window) continue
-
-            val u = delta / window
-            val tStart: Float
-            val tEnd: Float
-            if (u <= 0f) {
-                tStart = 0f
-                tEnd = smoothStep(1f + u)
-            } else {
-                tStart = smoothStep(u)
-                tEnd = 1f
-            }
-            if (tEnd - tStart <= 0.01f) continue
-
-            val envelope = sin(((u + 1f) * 0.5f) * PI).toFloat().coerceIn(0f, 1f)
-            val segAlpha = (envelope * masterAlpha).coerceIn(0f, 1f)
-            val bar = HASH_BARS[index]
-            val x0 = bar[0] * unit
-            val y0 = bar[1] * unit
-            val dx = (bar[2] - bar[0]) * unit
-            val dy = (bar[3] - bar[1]) * unit
-            val start = Offset(x0 + dx * tStart, y0 + dy * tStart)
-            val end = Offset(x0 + dx * tEnd, y0 + dy * tEnd)
-
+        forEachTracedSegment(phase, unit, masterAlpha) { start, end, segAlpha ->
             drawLine(
                 color = accent.copy(alpha = segAlpha),
                 start = start,
@@ -368,6 +312,47 @@ private fun CornerHashMark(
                 cap = StrokeCap.Round,
             )
         }
+    }
+}
+
+/** The piece of each bar the trace wave is over at [phase], with its strength. */
+private inline fun forEachTracedSegment(
+    phase: Float,
+    unit: Float,
+    masterAlpha: Float,
+    draw: (start: Offset, end: Offset, segAlpha: Float) -> Unit,
+) {
+    val count = HASH_BARS.size.toFloat()
+    val window = 0.95f
+    for (index in HASH_BARS.indices) {
+        var delta = (phase - index.toFloat()) % count
+        if (delta > count * 0.5f) delta -= count
+        if (delta < -count * 0.5f) delta += count
+        if (abs(delta) >= window) continue
+
+        val u = delta / window // -1f .. +1f
+        val tStart: Float
+        val tEnd: Float
+        if (u <= 0f) {
+            tStart = 0f
+            tEnd = smoothStep(1f + u)
+        } else {
+            tStart = smoothStep(u)
+            tEnd = 1f
+        }
+        if (tEnd - tStart <= 0.01f) continue
+
+        val envelope = sin(((u + 1f) * 0.5f) * PI).toFloat().coerceIn(0f, 1f)
+        val segAlpha = (envelope * masterAlpha).coerceIn(0f, 1f)
+        val bar = HASH_BARS[index]
+        val x0 = bar[0] * unit
+        val y0 = bar[1] * unit
+        val dx = (bar[2] - bar[0]) * unit
+        val dy = (bar[3] - bar[1]) * unit
+        val start = Offset(x0 + dx * tStart, y0 + dy * tStart)
+        val end = Offset(x0 + dx * tEnd, y0 + dy * tEnd)
+
+        draw(start, end, segAlpha)
     }
 }
 

@@ -85,13 +85,11 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopPureTopBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.buildDeepSearchHighlightedText
-import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.DeepSearchOccurrence
 import com.melanoxy.noteelus.data.search.DeepSearchResultKind
 import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
-import com.melanoxy.noteelus.data.search.GatedDeepSearchCorpusFlow
 import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
@@ -276,6 +274,8 @@ import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerDi
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.noteIconVector
+import com.melanoxy.noteelus.ui.components.items.actionBar.noteUuidByNoteId
+import com.melanoxy.noteelus.ui.components.items.actionBar.rememberGatedDeepSearchCorpus
 import noteelus.composeapp.generated.resources.explorer_sort_by_date
 import noteelus.composeapp.generated.resources.explorer_sort_by_name
 import noteelus.composeapp.generated.resources.file_name_untitled
@@ -1126,37 +1126,10 @@ fun ExplorerContent(
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
     val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
     val isDeepSearchActive = searchQuery.isNotBlank()
-    DisposableEffect(actionBarUiState.deepSearchCorpusStateFlow, isDeepSearchActive) {
-        val gated = actionBarUiState.deepSearchCorpusStateFlow as? GatedDeepSearchCorpusFlow
-        if (isDeepSearchActive && gated != null) {
-            gated.acquire()
-            onDispose { gated.release() }
-        } else {
-            onDispose {}
-        }
-    }
-    val deepSearchCorpus = if (isDeepSearchActive) {
-        actionBarUiState.deepSearchCorpusStateFlow.collectAsState().value
-    } else {
-        DeepSearchCorpus()
-    }
+    val deepSearchCorpus = rememberGatedDeepSearchCorpus(actionBarUiState.deepSearchCorpusStateFlow, isDeepSearchActive)
     val fileInNoteTemplate = stringResource(Res.string.top_bar_search_file_in_note)
     val noteUuidByNoteId = remember(spacesTree, isDeepSearchActive) {
-        if (!isDeepSearchActive) emptyMap()
-        else buildMap<Long, String> {
-            for (branch in spacesTree.spaces) {
-                for (cb in branch.tree.containers) {
-                    if (cb.container.isKeychain || cb.isLocked) continue
-                    for (fb in cb.folders) {
-                        for (n in fb.notes) put(n.id, n.uuid)
-                    }
-                    for (n in cb.notes) put(n.id, n.uuid)
-                }
-                for (fb in branch.tree.folders) {
-                    for (n in fb.notes) put(n.id, n.uuid)
-                }
-            }
-        }
+        if (!isDeepSearchActive) emptyMap() else spacesTree.noteUuidByNoteId()
     }
     var computedLexicalResults by remember { mutableStateOf<DeepSearchResults?>(null) }
     var hybridDeepResults by remember { mutableStateOf<DeepSearchResults?>(null) }

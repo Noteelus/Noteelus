@@ -347,29 +347,11 @@ fun AgendaMobileContent(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.agenda_google_calendar_title),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                            style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
-                        )
-                        Text(
-                            text = stringResource(Res.string.agenda_new_event_short),
-                            maxLines = 1,
-                            softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(7.dp))
-                                .clickable { callbacks.onOpenNewEvent(selectedIso) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
+                    AgendaMobileCardHeader(
+                        title = stringResource(Res.string.agenda_google_calendar_title),
+                        action = stringResource(Res.string.agenda_new_event_short),
+                        onAction = { callbacks.onOpenNewEvent(selectedIso) },
+                    )
                     AgendaDayHourlyTimeline(
                         date = selectedDate,
                         events = dayEvents,
@@ -421,29 +403,11 @@ fun AgendaMobileContent(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.agenda_day_notes_title),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                            style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
-                        )
-                        Text(
-                            text = stringResource(Res.string.agenda_add_note_short),
-                            maxLines = 1,
-                            softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(7.dp))
-                                .clickable { callbacks.onOpenAttachDayNote(selectedIso) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
+                    AgendaMobileCardHeader(
+                        title = stringResource(Res.string.agenda_day_notes_title),
+                        action = stringResource(Res.string.agenda_add_note_short),
+                        onAction = { callbacks.onOpenAttachDayNote(selectedIso) },
+                    )
                     if (dayNotes.isEmpty()) {
                         Text(
                             text = stringResource(Res.string.agenda_day_notes_empty),
@@ -713,6 +677,34 @@ fun AgendaMobileContent(
             onJumpToDate = callbacks.onJumpToDate,
             onResetToday = callbacks.onResetToday,
             onDismiss = { datePickerOpen = false },
+        )
+    }
+}
+
+/** A day card's title, with its accent action at the end of the line. */
+@Composable
+private fun AgendaMobileCardHeader(title: String, action: String, onAction: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+            style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
+        )
+        Text(
+            text = action,
+            maxLines = 1,
+            softWrap = false,
+            style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.accent),
+            modifier = Modifier
+                .clip(RoundedCornerShape(7.dp))
+                .clickable(onClick = onAction)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }

@@ -248,7 +248,7 @@ private fun GraphSettings(
                     TitleField(settings.title, settings.onTitle, onTitleFocusChange)
                 })
             },
-            { HeightRow(settings.height, settings.onHeight) },
+            { HeightRow(settings.height, settings.onHeight, NOTEE_GRAPH_HEIGHTS) },
         )
 
         if (settings.series.isNotEmpty()) {
@@ -295,7 +295,7 @@ private fun GraphSettings(
 // The title, typed in place. While it has the focus it keeps what is typed, as written or not:
 // the note's title comes back into it when it loses the focus, as after an Annuler
 @Composable
-private fun TitleField(title: String, onTitle: (String) -> Unit, onFocusChange: (Boolean) -> Unit = {}) {
+internal fun TitleField(title: String, onTitle: (String) -> Unit, onFocusChange: ((Boolean) -> Unit)? = null) {
     val interaction = remember { MutableInteractionSource() }
     val isFocused by interaction.collectIsFocusedAsState()
     var value by remember { mutableStateOf(TextFieldValue(title, TextRange(title.length))) }
@@ -317,7 +317,9 @@ private fun TitleField(title: String, onTitle: (String) -> Unit, onFocusChange: 
         textStyle = style,
         cursorBrush = SolidColor(Notee.colors.accent),
         interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth().onFocusChanged { onFocusChange(it.isFocused) },
+        modifier = Modifier.fillMaxWidth().then(
+            if (onFocusChange != null) Modifier.onFocusChanged { onFocusChange(it.isFocused) } else Modifier
+        ),
         decorationBox = { field ->
             Box(
                 Modifier.fillMaxWidth()
@@ -335,7 +337,7 @@ private fun TitleField(title: String, onTitle: (String) -> Unit, onFocusChange: 
 
 // The height, in steps of 10 dp. A drag is one burst of writes, so one step of Annuler
 @Composable
-private fun HeightRow(height: Int, onHeight: (Int, Any) -> Unit) {
+internal fun HeightRow(height: Int, onHeight: (Int, Any) -> Unit, range: IntRange) {
     var burst by remember { mutableStateOf<Any?>(null) }
     // What the knob shows while it is dragged, ahead of the note
     var dragged by remember { mutableStateOf<Int?>(null) }
@@ -351,13 +353,13 @@ private fun HeightRow(height: Int, onHeight: (Int, Any) -> Unit) {
         below = {
             SettingsSlider(
                 value = shown.toFloat(),
-                range = NOTEE_GRAPH_HEIGHTS.first.toFloat()..NOTEE_GRAPH_HEIGHTS.last.toFloat(),
+                range = range.first.toFloat()..range.last.toFloat(),
                 onValueChangeFinished = {
                     burst = null
                     dragged = null
                 },
             ) { value ->
-                val stepped = ((value / 10f).roundToInt() * 10).coerceIn(NOTEE_GRAPH_HEIGHTS)
+                val stepped = ((value / 10f).roundToInt() * 10).coerceIn(range)
                 if (stepped == shown) return@SettingsSlider
                 dragged = stepped
                 onHeight(stepped, burst ?: Any().also { burst = it })
@@ -366,7 +368,7 @@ private fun HeightRow(height: Int, onHeight: (Int, Any) -> Unit) {
     )
 }
 
-private fun colorNameOf(name: String) = when (name) {
+internal fun colorNameOf(name: String) = when (name) {
     "orange" -> Res.string.composition_graph_color_orange
     "blue" -> Res.string.composition_graph_color_blue
     "gold" -> Res.string.composition_graph_color_gold
@@ -379,7 +381,7 @@ private fun colorNameOf(name: String) = when (name) {
 
 // Under the anchor, its right edges lined up, or over it when the window has no room below, or as
 // low as the window lets it
-private class BelowOrAbove(private val gap: Int) : PopupPositionProvider {
+internal class BelowOrAbove(private val gap: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val x = (anchorBounds.right - popupContentSize.width).coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
         val below = anchorBounds.bottom + gap
@@ -394,7 +396,7 @@ private class BelowOrAbove(private val gap: Int) : PopupPositionProvider {
 }
 
 // At the bottom of the window, from its left edge
-private object SheetPosition : PopupPositionProvider {
+internal object SheetPosition : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
         IntOffset(0, maxOf(0, windowSize.height - popupContentSize.height))
 }

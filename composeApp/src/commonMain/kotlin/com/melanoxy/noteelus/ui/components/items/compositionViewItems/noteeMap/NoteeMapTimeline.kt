@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,6 +100,31 @@ private val CompactSideRowGap = 10.dp
 private val PhotoCardMinHeight = 146.dp
 private val CardCornerRadius = 10.dp
 
+/** What one step's row shows and does; shared by the three row layouts. */
+@Immutable
+private data class TimelineRowData(
+    val itemKey: String,
+    val index: Int,
+    val isFirst: Boolean,
+    val isLast: Boolean,
+    val stepCount: Int,
+    val stepUi: NoteeMapStepUiState,
+    val isActive: Boolean,
+    val isPassed: Boolean,
+    val unit: NoteeMapUnit,
+    val showQuickActions: Boolean,
+    val canEdit: Boolean,
+    val forPdf: Boolean,
+    val isFrench: Boolean,
+    val palette: NoteeMapPalette,
+    val actions: NoteeMapActions?,
+    val onSelect: () -> Unit,
+    val onEdit: () -> Unit,
+    val onMoveUp: (() -> Unit)?,
+    val onMoveDown: (() -> Unit)?,
+    val onDelete: (() -> Unit)?,
+)
+
 @Composable
 internal fun NoteeMapTimeline(
     itemKey: String,
@@ -148,6 +174,45 @@ internal fun NoteeMapTimeline(
         ) {
             steps.forEachIndexed { idx, stepUi ->
                 CompactSideTimelineRow(
+                    TimelineRowData(
+                        itemKey = itemKey,
+                        index = idx,
+                        isFirst = idx == 0,
+                        isLast = idx == steps.lastIndex,
+                        stepCount = steps.size,
+                        stepUi = stepUi,
+                        isActive = idx == activeIndex,
+                        isPassed = idx < activeIndex,
+                        unit = unit,
+                        showQuickActions = showQuickActions,
+                        canEdit = effectiveCanEdit,
+                        forPdf = forPdf,
+                        isFrench = isFrench,
+                        palette = palette,
+                        actions = actions,
+                        onSelect = { onSelect(idx) },
+                        onEdit = { onEditStep(idx) },
+                        onMoveUp = moveUpCallback(idx, steps, actions),
+                        onMoveDown = moveDownCallback(idx, steps, actions),
+                        onDelete = deleteCallback(stepUi, actions),
+                    ),
+                )
+            }
+        }
+        return
+    }
+
+    // Full-width below-map or fullscreen panel: responsive alternating vs narrow single-column
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val useAlternating = maxWidth >= AlternatingMinWidth
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 20.dp, bottom = 12.dp),
+        ) {
+            steps.forEachIndexed { idx, stepUi ->
+                val row = TimelineRowData(
+                    itemKey = itemKey,
                     index = idx,
                     isFirst = idx == 0,
                     isLast = idx == steps.lastIndex,
@@ -168,66 +233,10 @@ internal fun NoteeMapTimeline(
                     onMoveDown = moveDownCallback(idx, steps, actions),
                     onDelete = deleteCallback(stepUi, actions),
                 )
-            }
-        }
-        return
-    }
-
-    // Full-width below-map or fullscreen panel: responsive alternating vs narrow single-column
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val useAlternating = maxWidth >= AlternatingMinWidth
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 20.dp, bottom = 12.dp),
-        ) {
-            steps.forEachIndexed { idx, stepUi ->
                 if (useAlternating) {
-                    AlternatingTimelineRow(
-                        itemKey = itemKey,
-                        index = idx,
-                        isFirst = idx == 0,
-                        isLast = idx == steps.lastIndex,
-                        stepCount = steps.size,
-                        stepUi = stepUi,
-                        isActive = idx == activeIndex,
-                        isPassed = idx < activeIndex,
-                        unit = unit,
-                        showQuickActions = showQuickActions,
-                        canEdit = effectiveCanEdit,
-                        forPdf = forPdf,
-                        isFrench = isFrench,
-                        palette = palette,
-                        actions = actions,
-                        onSelect = { onSelect(idx) },
-                        onEdit = { onEditStep(idx) },
-                        onMoveUp = moveUpCallback(idx, steps, actions),
-                        onMoveDown = moveDownCallback(idx, steps, actions),
-                        onDelete = deleteCallback(stepUi, actions),
-                    )
+                    AlternatingTimelineRow(row)
                 } else {
-                    NarrowTimelineRow(
-                        itemKey = itemKey,
-                        index = idx,
-                        isFirst = idx == 0,
-                        isLast = idx == steps.lastIndex,
-                        stepCount = steps.size,
-                        stepUi = stepUi,
-                        isActive = idx == activeIndex,
-                        isPassed = idx < activeIndex,
-                        unit = unit,
-                        showQuickActions = showQuickActions,
-                        canEdit = effectiveCanEdit,
-                        forPdf = forPdf,
-                        isFrench = isFrench,
-                        palette = palette,
-                        actions = actions,
-                        onSelect = { onSelect(idx) },
-                        onEdit = { onEditStep(idx) },
-                        onMoveUp = moveUpCallback(idx, steps, actions),
-                        onMoveDown = moveDownCallback(idx, steps, actions),
-                        onDelete = deleteCallback(stepUi, actions),
-                    )
+                    NarrowTimelineRow(row)
                 }
             }
         }
@@ -271,28 +280,27 @@ private fun stepDistanceAndTransport(index: Int, stepUi: NoteeMapStepUiState, un
 // Uses a custom 2-pass Layout (never IntrinsicSize.Min) so NoteePicture (BoxWithConstraints) fills
 // the exact height of its sibling card without triggering SubcomposeLayout intrinsic exceptions.
 @Composable
-private fun AlternatingTimelineRow(
-    itemKey: String,
-    index: Int,
-    isFirst: Boolean,
-    isLast: Boolean,
-    stepCount: Int,
-    stepUi: NoteeMapStepUiState,
-    isActive: Boolean,
-    isPassed: Boolean,
-    unit: NoteeMapUnit,
-    showQuickActions: Boolean,
-    canEdit: Boolean,
-    forPdf: Boolean,
-    isFrench: Boolean,
-    palette: NoteeMapPalette,
-    actions: NoteeMapActions?,
-    onSelect: () -> Unit,
-    onEdit: () -> Unit,
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?,
-    onDelete: (() -> Unit)?,
-) {
+private fun AlternatingTimelineRow(row: TimelineRowData) {
+    val itemKey = row.itemKey
+    val index = row.index
+    val isFirst = row.isFirst
+    val isLast = row.isLast
+    val stepCount = row.stepCount
+    val stepUi = row.stepUi
+    val isActive = row.isActive
+    val isPassed = row.isPassed
+    val unit = row.unit
+    val showQuickActions = row.showQuickActions
+    val canEdit = row.canEdit
+    val forPdf = row.forPdf
+    val isFrench = row.isFrench
+    val palette = row.palette
+    val actions = row.actions
+    val onSelect = row.onSelect
+    val onEdit = row.onEdit
+    val onMoveUp = row.onMoveUp
+    val onMoveDown = row.onMoveDown
+    val onDelete = row.onDelete
     val stop = stepUi.stop
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
@@ -452,28 +460,27 @@ private fun AlternatingTimelineRowLayout(
 
 // Single-column Neat Premium card fallback for narrow panes / mobile (< 500dp)
 @Composable
-private fun NarrowTimelineRow(
-    itemKey: String,
-    index: Int,
-    isFirst: Boolean,
-    isLast: Boolean,
-    stepCount: Int,
-    stepUi: NoteeMapStepUiState,
-    isActive: Boolean,
-    isPassed: Boolean,
-    unit: NoteeMapUnit,
-    showQuickActions: Boolean,
-    canEdit: Boolean,
-    forPdf: Boolean,
-    isFrench: Boolean,
-    palette: NoteeMapPalette,
-    actions: NoteeMapActions?,
-    onSelect: () -> Unit,
-    onEdit: () -> Unit,
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?,
-    onDelete: (() -> Unit)?,
-) {
+private fun NarrowTimelineRow(row: TimelineRowData) {
+    val itemKey = row.itemKey
+    val index = row.index
+    val isFirst = row.isFirst
+    val isLast = row.isLast
+    val stepCount = row.stepCount
+    val stepUi = row.stepUi
+    val isActive = row.isActive
+    val isPassed = row.isPassed
+    val unit = row.unit
+    val showQuickActions = row.showQuickActions
+    val canEdit = row.canEdit
+    val forPdf = row.forPdf
+    val isFrench = row.isFrench
+    val palette = row.palette
+    val actions = row.actions
+    val onSelect = row.onSelect
+    val onEdit = row.onEdit
+    val onMoveUp = row.onMoveUp
+    val onMoveDown = row.onMoveDown
+    val onDelete = row.onDelete
     val stop = stepUi.stop
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
@@ -532,27 +539,26 @@ private fun NarrowTimelineRow(
 // Clean compact side-by-side row (Minimal timeline mode): fixed 2-line height so hovering
 // floats quick actions over the bottom-right corner with zero vertical layout shift.
 @Composable
-private fun CompactSideTimelineRow(
-    index: Int,
-    isFirst: Boolean,
-    isLast: Boolean,
-    stepCount: Int,
-    stepUi: NoteeMapStepUiState,
-    isActive: Boolean,
-    isPassed: Boolean,
-    unit: NoteeMapUnit,
-    showQuickActions: Boolean,
-    canEdit: Boolean,
-    forPdf: Boolean,
-    isFrench: Boolean,
-    palette: NoteeMapPalette,
-    actions: NoteeMapActions?,
-    onSelect: () -> Unit,
-    onEdit: () -> Unit,
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?,
-    onDelete: (() -> Unit)?,
-) {
+private fun CompactSideTimelineRow(row: TimelineRowData) {
+    val index = row.index
+    val isFirst = row.isFirst
+    val isLast = row.isLast
+    val stepCount = row.stepCount
+    val stepUi = row.stepUi
+    val isActive = row.isActive
+    val isPassed = row.isPassed
+    val unit = row.unit
+    val showQuickActions = row.showQuickActions
+    val canEdit = row.canEdit
+    val forPdf = row.forPdf
+    val isFrench = row.isFrench
+    val palette = row.palette
+    val actions = row.actions
+    val onSelect = row.onSelect
+    val onEdit = row.onEdit
+    val onMoveUp = row.onMoveUp
+    val onMoveDown = row.onMoveDown
+    val onDelete = row.onDelete
     val stop = stepUi.stop
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()

@@ -1611,40 +1611,9 @@ private fun TableGridCell(
     val tint = cellTintOf(background)
     val viewerIndex = if (cellImage != null && hasViewer && cellImage.viewerIndex >= 0) cellImage.viewerIndex else -1
 
-    if (isInPane) {
-        TableCellMenuArea(
-            menuKey = cellMenuKey,
-            modifier = outer,
-            isHeader = isHeader,
-            row = row,
-            column = column,
-            isSelected = isSelectedForMenu,
-            controller = controller,
-        ) {
-            NoteeTableCell(
-                modifier = Modifier.fillMaxSize().then(tapModifier),
-                row = row,
-                column = column,
-                text = text,
-                alignment = alignment,
-                isHeader = isHeader,
-                ringShape = ringShape,
-                tint = tint,
-                cellImage = cellImage,
-                viewerIndex = viewerIndex,
-                cellCheckbox = cellCheckbox,
-                isInteractiveCheckbox = isInteractiveCheckbox,
-                centerVertically = centerVertically,
-                isEditing = editable && isEditing,
-                source = source,
-                hasTextMenu = hasTextMenu,
-                hasToolbar = hasToolbar,
-                controller = controller,
-            )
-        }
-    } else {
+    val cell: @Composable (Modifier) -> Unit = { cellModifier ->
         NoteeTableCell(
-            modifier = outer.then(tapModifier),
+            modifier = cellModifier,
             row = row,
             column = column,
             text = text,
@@ -1663,6 +1632,22 @@ private fun TableGridCell(
             hasToolbar = hasToolbar,
             controller = controller,
         )
+    }
+
+    if (isInPane) {
+        TableCellMenuArea(
+            menuKey = cellMenuKey,
+            modifier = outer,
+            isHeader = isHeader,
+            row = row,
+            column = column,
+            isSelected = isSelectedForMenu,
+            controller = controller,
+        ) {
+            cell(Modifier.fillMaxSize().then(tapModifier))
+        }
+    } else {
+        cell(outer.then(tapModifier))
     }
 }
 

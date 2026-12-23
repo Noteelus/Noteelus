@@ -91,57 +91,38 @@ fun NoteeDialogTextField(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    var passwordVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(value.isEmpty()) {
-        if (value.isEmpty()) passwordVisible = false
-    }
-
-    val effectiveStyle = (textStyle ?: NoteeStyle().copy(
-        fontSize = 14.sp,
-        lineHeight = if (singleLine) 18.sp else 20.sp,
-        fontWeight = FontWeight.Normal,
-    )).copy(color = if (enabled) Notee.colors.text else Notee.colors.textMuted)
-    val visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None
-
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .hoverable(interactionSource)
-            .enterKeyModifier(onEnter),
+    DialogTextFieldSetup(
+        isEmpty = value.isEmpty(),
+        modifier = modifier,
+        label = label,
+        placeholder = placeholder,
         enabled = enabled,
-        readOnly = readOnly,
+        isError = isError,
+        isPassword = isPassword,
         singleLine = singleLine,
-        maxLines = maxLines,
-        minLines = minLines,
-        textStyle = effectiveStyle,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        interactionSource = interactionSource,
-        cursorBrush = SolidColor(Notee.colors.accent),
-        visualTransformation = visualTransformation,
-        decorationBox = { innerTextField ->
-            DialogTextFieldFrame(
-                label = label,
-                placeholder = placeholder,
-                isEmpty = value.isEmpty(),
-                enabled = enabled,
-                isFocused = isFocused,
-                isHovered = isHovered,
-                isError = isError,
-                isPassword = isPassword,
-                passwordVisible = passwordVisible,
-                onTogglePassword = { passwordVisible = !passwordVisible },
-                leadingIcon = leadingIcon,
-                trailingIcon = trailingIcon,
-                innerTextField = innerTextField,
-            )
-        },
-    )
+        textStyle = textStyle,
+        onEnter = onEnter,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+    ) { setup ->
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = setup.modifier,
+            enabled = enabled,
+            readOnly = readOnly,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            minLines = minLines,
+            textStyle = setup.textStyle,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            interactionSource = setup.interactionSource,
+            cursorBrush = SolidColor(Notee.colors.accent),
+            visualTransformation = setup.visualTransformation,
+            decorationBox = setup.decorationBox,
+        )
+    }
 }
 
 /**
@@ -168,12 +149,71 @@ fun NoteeDialogTextField(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
+    DialogTextFieldSetup(
+        isEmpty = value.text.isEmpty(),
+        modifier = modifier,
+        label = label,
+        placeholder = placeholder,
+        enabled = enabled,
+        isError = isError,
+        isPassword = isPassword,
+        singleLine = singleLine,
+        textStyle = textStyle,
+        onEnter = onEnter,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+    ) { setup ->
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = setup.modifier,
+            enabled = enabled,
+            readOnly = readOnly,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            minLines = minLines,
+            textStyle = setup.textStyle,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            interactionSource = setup.interactionSource,
+            cursorBrush = SolidColor(Notee.colors.accent),
+            visualTransformation = setup.visualTransformation,
+            decorationBox = setup.decorationBox,
+        )
+    }
+}
+
+/** What the two [NoteeDialogTextField] overloads hand to their `BasicTextField`. */
+private class DialogTextFieldParts(
+    val modifier: Modifier,
+    val textStyle: TextStyle,
+    val interactionSource: MutableInteractionSource,
+    val visualTransformation: VisualTransformation,
+    val decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit,
+)
+
+@Composable
+private fun DialogTextFieldSetup(
+    isEmpty: Boolean,
+    modifier: Modifier,
+    label: String?,
+    placeholder: String?,
+    enabled: Boolean,
+    isError: Boolean,
+    isPassword: Boolean,
+    singleLine: Boolean,
+    textStyle: TextStyle?,
+    onEnter: (() -> Unit)?,
+    leadingIcon: (@Composable () -> Unit)?,
+    trailingIcon: (@Composable () -> Unit)?,
+    field: @Composable (DialogTextFieldParts) -> Unit,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     var passwordVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(value.text.isEmpty()) {
-        if (value.text.isEmpty()) passwordVisible = false
+    LaunchedEffect(isEmpty) {
+        if (isEmpty) passwordVisible = false
     }
 
     val effectiveStyle = (textStyle ?: NoteeStyle().copy(
@@ -183,41 +223,33 @@ fun NoteeDialogTextField(
     )).copy(color = if (enabled) Notee.colors.text else Notee.colors.textMuted)
     val visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None
 
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .hoverable(interactionSource)
-            .enterKeyModifier(onEnter),
-        enabled = enabled,
-        readOnly = readOnly,
-        singleLine = singleLine,
-        maxLines = maxLines,
-        minLines = minLines,
-        textStyle = effectiveStyle,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        interactionSource = interactionSource,
-        cursorBrush = SolidColor(Notee.colors.accent),
-        visualTransformation = visualTransformation,
-        decorationBox = { innerTextField ->
-            DialogTextFieldFrame(
-                label = label,
-                placeholder = placeholder,
-                isEmpty = value.text.isEmpty(),
-                enabled = enabled,
-                isFocused = isFocused,
-                isHovered = isHovered,
-                isError = isError,
-                isPassword = isPassword,
-                passwordVisible = passwordVisible,
-                onTogglePassword = { passwordVisible = !passwordVisible },
-                leadingIcon = leadingIcon,
-                trailingIcon = trailingIcon,
-                innerTextField = innerTextField,
-            )
-        },
+    field(
+        DialogTextFieldParts(
+            modifier = modifier
+                .fillMaxWidth()
+                .hoverable(interactionSource)
+                .enterKeyModifier(onEnter),
+            textStyle = effectiveStyle,
+            interactionSource = interactionSource,
+            visualTransformation = visualTransformation,
+            decorationBox = { innerTextField ->
+                DialogTextFieldFrame(
+                    label = label,
+                    placeholder = placeholder,
+                    isEmpty = isEmpty,
+                    enabled = enabled,
+                    isFocused = isFocused,
+                    isHovered = isHovered,
+                    isError = isError,
+                    isPassword = isPassword,
+                    passwordVisible = passwordVisible,
+                    onTogglePassword = { passwordVisible = !passwordVisible },
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    innerTextField = innerTextField,
+                )
+            },
+        )
     )
 }
 

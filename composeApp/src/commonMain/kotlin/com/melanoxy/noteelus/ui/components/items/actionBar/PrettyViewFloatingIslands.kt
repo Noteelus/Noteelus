@@ -559,6 +559,34 @@ fun PrettyViewFloatingIslands(
                         else base
                             .pointerInput(Unit) {
                                 val velocityTracker = VelocityTracker()
+                                // The pill comes to rest, thrown at [velocityX] or put down
+                                fun settle(velocityX: Float) {
+                                    isDragging = false
+                                    draggingOverEdge = null
+                                    val release = resolvePillRelease(
+                                        x = pillX.value,
+                                        y = pillY.value,
+                                        velocityX = velocityX,
+                                        containerWidth = latestWidthPx,
+                                        containerHeight = latestHeightPx,
+                                        pillWidth = pillWPx,
+                                        pillHeight = pillHPx,
+                                        marginX = marginXPx,
+                                        topLimit = topLimitPx,
+                                        bottomLimit = latestBottomLimitPx,
+                                        peekWidth = peekPx,
+                                        stashThresholdPx = stashThresholdPx,
+                                        flickVelocityPxPerSec = flickVelocityPxPerSec,
+                                        whiteIslandVisible = latestWhiteVisible,
+                                        whiteIslandTopLimit = latestWhiteTopLimitPx,
+                                    )
+                                    pillSide = release.side
+                                    isStashed = release.isStashed
+                                    scope.launch {
+                                        launch { pillX.animateTo(release.targetX, spring(dampingRatio = 0.72f, stiffness = 340f)) }
+                                        launch { pillY.animateTo(release.targetY, spring(dampingRatio = 0.76f, stiffness = 340f)) }
+                                    }
+                                }
                                 detectDragGestures(
                                     onDragStart = {
                                         isDragging = true
@@ -581,61 +609,8 @@ fun PrettyViewFloatingIslands(
                                             pillY.snapTo(nextY)
                                         }
                                     },
-                                    onDragEnd = {
-                                        isDragging = false
-                                        draggingOverEdge = null
-                                        val vx = velocityTracker.calculateVelocity().x
-                                        val release = resolvePillRelease(
-                                            x = pillX.value,
-                                            y = pillY.value,
-                                            velocityX = vx,
-                                            containerWidth = latestWidthPx,
-                                            containerHeight = latestHeightPx,
-                                            pillWidth = pillWPx,
-                                            pillHeight = pillHPx,
-                                            marginX = marginXPx,
-                                            topLimit = topLimitPx,
-                                            bottomLimit = latestBottomLimitPx,
-                                            peekWidth = peekPx,
-                                            stashThresholdPx = stashThresholdPx,
-                                            flickVelocityPxPerSec = flickVelocityPxPerSec,
-                                            whiteIslandVisible = latestWhiteVisible,
-                                            whiteIslandTopLimit = latestWhiteTopLimitPx,
-                                        )
-                                        pillSide = release.side
-                                        isStashed = release.isStashed
-                                        scope.launch {
-                                            launch { pillX.animateTo(release.targetX, spring(dampingRatio = 0.72f, stiffness = 340f)) }
-                                            launch { pillY.animateTo(release.targetY, spring(dampingRatio = 0.76f, stiffness = 340f)) }
-                                        }
-                                    },
-                                    onDragCancel = {
-                                        isDragging = false
-                                        draggingOverEdge = null
-                                        val release = resolvePillRelease(
-                                            x = pillX.value,
-                                            y = pillY.value,
-                                            velocityX = 0f,
-                                            containerWidth = latestWidthPx,
-                                            containerHeight = latestHeightPx,
-                                            pillWidth = pillWPx,
-                                            pillHeight = pillHPx,
-                                            marginX = marginXPx,
-                                            topLimit = topLimitPx,
-                                            bottomLimit = latestBottomLimitPx,
-                                            peekWidth = peekPx,
-                                            stashThresholdPx = stashThresholdPx,
-                                            flickVelocityPxPerSec = flickVelocityPxPerSec,
-                                            whiteIslandVisible = latestWhiteVisible,
-                                            whiteIslandTopLimit = latestWhiteTopLimitPx,
-                                        )
-                                        pillSide = release.side
-                                        isStashed = release.isStashed
-                                        scope.launch {
-                                            launch { pillX.animateTo(release.targetX, spring(dampingRatio = 0.72f, stiffness = 340f)) }
-                                            launch { pillY.animateTo(release.targetY, spring(dampingRatio = 0.76f, stiffness = 340f)) }
-                                        }
-                                    },
+                                    onDragEnd = { settle(velocityTracker.calculateVelocity().x) },
+                                    onDragCancel = { settle(velocityX = 0f) },
                                 )
                             }
                             .focusProperties { canFocus = false }

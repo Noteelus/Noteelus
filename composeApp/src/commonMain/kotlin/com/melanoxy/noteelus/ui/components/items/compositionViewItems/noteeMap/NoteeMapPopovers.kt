@@ -16,7 +16,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,13 +36,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
@@ -72,18 +68,11 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.notee.MapPlace
@@ -116,7 +105,6 @@ import com.melanoxy.noteelus.ui.screens.settings.SettingsCard
 import com.melanoxy.noteelus.ui.screens.settings.SettingsRow
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSectionHeader
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSlider
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSwitchRow
 import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
@@ -124,21 +112,16 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.normalizeHexColor
 import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.BelowOrAbove
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.HeightRow
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.SheetPosition
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.TitleField
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.colorNameOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_graph_color_blue
-import noteelus.composeapp.generated.resources.composition_graph_color_gold
-import noteelus.composeapp.generated.resources.composition_graph_color_green
-import noteelus.composeapp.generated.resources.composition_graph_color_orange
-import noteelus.composeapp.generated.resources.composition_graph_color_pink
-import noteelus.composeapp.generated.resources.composition_graph_color_red
-import noteelus.composeapp.generated.resources.composition_graph_color_teal
-import noteelus.composeapp.generated.resources.composition_graph_color_violet
 import noteelus.composeapp.generated.resources.composition_graph_edit_data
-import noteelus.composeapp.generated.resources.composition_graph_height
-import noteelus.composeapp.generated.resources.composition_graph_no_title
 import noteelus.composeapp.generated.resources.composition_graph_title
 import noteelus.composeapp.generated.resources.composition_map_add_step
 import noteelus.composeapp.generated.resources.composition_map_close
@@ -653,7 +636,7 @@ internal fun MapSettingsContent(
     onDelete: (() -> Unit)? = null,
     isSheet: Boolean = false,
 ) {
-    val swatches = NOTEE_MAP_COLORS.map { name -> noteeGraphColorOf(name)!! to stringResource(mapColorLabelOf(name)) }
+    val swatches = NOTEE_MAP_COLORS.map { name -> noteeGraphColorOf(name)!! to stringResource(colorNameOf(name)) }
     Column(
         Modifier.verticalScroll(rememberScrollState())
             .padding(start = 12.dp, end = 12.dp, bottom = if (isSheet) 18.dp else 12.dp),
@@ -688,10 +671,10 @@ internal fun MapSettingsContent(
             } else null,
             {
                 SettingsRow(label = stringResource(Res.string.composition_graph_title), below = {
-                    MapTitleField(settings.title, settings.onTitle)
+                    TitleField(settings.title, settings.onTitle)
                 })
             },
-            { MapHeightRow(settings.height, settings.onHeight) },
+            { HeightRow(settings.height, settings.onHeight, NOTEE_MAP_HEIGHTS) },
             {
                 SettingsRow(
                     label = stringResource(Res.string.composition_map_unit),
@@ -872,103 +855,4 @@ private fun MapDeleteCard(onDelete: () -> Unit) {
             }
         },
     )
-}
-
-@Composable
-private fun MapTitleField(title: String, onTitle: (String) -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val isFocused by interaction.collectIsFocusedAsState()
-    var value by remember { mutableStateOf(TextFieldValue(title, TextRange(title.length))) }
-    LaunchedEffect(title, isFocused) {
-        if (!isFocused && value.text != title) value = TextFieldValue(title, TextRange(title.length))
-    }
-    val shape = RoundedCornerShape(8.dp)
-    val style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text)
-    BasicTextField(
-        value = value,
-        onValueChange = { typed ->
-            if ('`' in typed.text) return@BasicTextField
-            val isChanged = typed.text != value.text
-            value = typed
-            if (isChanged) onTitle(typed.text)
-        },
-        singleLine = true,
-        textStyle = style,
-        cursorBrush = SolidColor(Notee.colors.accent),
-        interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth(),
-        decorationBox = { field ->
-            Box(
-                Modifier.fillMaxWidth()
-                    .clip(shape)
-                    .background(Notee.colors.insetBg)
-                    .border(1.dp, if (isFocused) Notee.colors.focus else Notee.colors.border, shape)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            ) {
-                if (value.text.isEmpty()) Text(stringResource(Res.string.composition_graph_no_title), style = style.copy(color = Notee.colors.textHint))
-                field()
-            }
-        },
-    )
-}
-
-@Composable
-private fun MapHeightRow(height: Int, onHeight: (Int, Any) -> Unit) {
-    var burst by remember { mutableStateOf<Any?>(null) }
-    var dragged by remember { mutableStateOf<Int?>(null) }
-    val shown = dragged ?: height
-    SettingsRow(
-        label = stringResource(Res.string.composition_graph_height),
-        trailing = {
-            Text(
-                "$shown",
-                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-            )
-        },
-        below = {
-            SettingsSlider(
-                value = shown.toFloat(),
-                range = NOTEE_MAP_HEIGHTS.first.toFloat()..NOTEE_MAP_HEIGHTS.last.toFloat(),
-                onValueChangeFinished = {
-                    burst = null
-                    dragged = null
-                },
-            ) { value ->
-                val stepped = ((value / 10f).roundToInt() * 10).coerceIn(NOTEE_MAP_HEIGHTS)
-                if (stepped == shown) return@SettingsSlider
-                dragged = stepped
-                onHeight(stepped, burst ?: Any().also { burst = it })
-            }
-        },
-    )
-}
-
-private fun mapColorLabelOf(name: String) = when (name) {
-    "orange" -> Res.string.composition_graph_color_orange
-    "blue" -> Res.string.composition_graph_color_blue
-    "gold" -> Res.string.composition_graph_color_gold
-    "green" -> Res.string.composition_graph_color_green
-    "violet" -> Res.string.composition_graph_color_violet
-    "pink" -> Res.string.composition_graph_color_pink
-    "teal" -> Res.string.composition_graph_color_teal
-    else -> Res.string.composition_graph_color_red
-}
-
-private class BelowOrAbove(private val gap: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val x = (anchorBounds.right - popupContentSize.width).coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
-        val below = anchorBounds.bottom + gap
-        val above = anchorBounds.top - gap - popupContentSize.height
-        val y = when {
-            below + popupContentSize.height <= windowSize.height -> below
-            above >= 0 -> above
-            else -> maxOf(0, windowSize.height - popupContentSize.height)
-        }
-        return IntOffset(x, y)
-    }
-}
-
-private object SheetPosition : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-        IntOffset(0, maxOf(0, windowSize.height - popupContentSize.height))
 }

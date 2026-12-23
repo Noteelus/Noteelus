@@ -33,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -97,14 +96,12 @@ import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.keysName
-import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.DeepSearchOccurrence
 import com.melanoxy.noteelus.data.search.DeepSearchResultKind
 import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.DeepSearchSpaceGroup
-import com.melanoxy.noteelus.data.search.GatedDeepSearchCorpusFlow
 import com.melanoxy.noteelus.data.search.findAccentInsensitiveHighlightRanges
 import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.semantic.SemanticModality
@@ -262,20 +259,7 @@ fun DesktopPureTopBar(
     val focusManager = LocalFocusManager.current
 
     val isDeepSearchActive = isPaletteOpen && query.isNotBlank()
-    DisposableEffect(actionBarUiState.deepSearchCorpusStateFlow, isDeepSearchActive) {
-        val gated = actionBarUiState.deepSearchCorpusStateFlow as? GatedDeepSearchCorpusFlow
-        if (isDeepSearchActive && gated != null) {
-            gated.acquire()
-            onDispose { gated.release() }
-        } else {
-            onDispose {}
-        }
-    }
-    val deepSearchCorpus = if (isDeepSearchActive) {
-        actionBarUiState.deepSearchCorpusStateFlow.collectAsState().value
-    } else {
-        DeepSearchCorpus()
-    }
+    val deepSearchCorpus = rememberGatedDeepSearchCorpus(actionBarUiState.deepSearchCorpusStateFlow, isDeepSearchActive)
 
     val untitledLabel = stringResource(Res.string.file_name_untitled)
     val fileInNoteTemplate = stringResource(Res.string.top_bar_search_file_in_note)
@@ -308,21 +292,7 @@ fun DesktopPureTopBar(
     }
 
     val noteUuidByNoteId = remember(isDeepSearchActive, spacesTree) {
-        if (!isDeepSearchActive) emptyMap()
-        else buildMap<Long, String> {
-            for (branch in spacesTree.spaces) {
-                for (cb in branch.tree.containers) {
-                    if (cb.container.isKeychain || cb.isLocked) continue
-                    for (fb in cb.folders) {
-                        for (n in fb.notes) put(n.id, n.uuid)
-                    }
-                    for (n in cb.notes) put(n.id, n.uuid)
-                }
-                for (fb in branch.tree.folders) {
-                    for (n in fb.notes) put(n.id, n.uuid)
-                }
-            }
-        }
+        if (!isDeepSearchActive) emptyMap() else spacesTree.noteUuidByNoteId()
     }
 
     var deepResults by remember { mutableStateOf(DeepSearchResults(query = "")) }
