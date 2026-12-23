@@ -153,6 +153,11 @@ kotlin {
             implementation(projects.data.importing)
             implementation(projects.data.notes)
             implementation(projects.data.drive)
+            implementation(projects.data.lan)
+            implementation(projects.data.agenda)
+            implementation(projects.data.search)
+            implementation(projects.data.keychain)
+            implementation(projects.data.mcp)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)

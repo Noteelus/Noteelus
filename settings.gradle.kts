@@ -48,6 +48,11 @@ include(":data:update")
 include(":data:importing")
 include(":data:notes")
 include(":data:drive")
+include(":data:lan")
+include(":data:agenda")
+include(":data:search")
+include(":data:keychain")
+include(":data:mcp")
 
 // What the tests of several modules share: no module's main code uses these
 include(":testing:fixtures")
