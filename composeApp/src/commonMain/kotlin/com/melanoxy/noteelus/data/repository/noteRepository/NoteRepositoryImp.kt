@@ -307,85 +307,64 @@ class NoteRepositoryImp(
         buildSpacesTreeFlow(containerDao.liveNotesFlow())
 
     override fun getSpacesMetadataTreeFlow(): Flow<SpacesTree> =
-        buildSpacesTreeFlow(containerDao.liveNoteMetadataFlow().map { metas -> metas.map { it.toNoteEntity() } })
-
-    private fun buildSpacesTreeFlow(notesSource: Flow<List<NoteEntity>>): Flow<SpacesTree> {
-        val spacesSource = spaceDao?.getAllSpacesFlow() ?: flowOf(emptyList())
-        return combine(
-            combine(
-                spacesSource,
-                activeSpaceIdFlow,
-                containerDao.getAllContainersFlow(),
-                folderDao.getAllFoldersFlow(),
-                notesSource,
-            ) { spaces, activeId, containers, folders, notes ->
-                arrayOf<Any?>(spaces, activeId, containers, folders, notes)
-            },
-            explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
-            vaultState,
-        ) { raw, sortMode, state ->
-            @Suppress("UNCHECKED_CAST")
-            val spaces = raw[0] as List<SpaceEntity>
-            val activeId = raw[1] as Long?
-            @Suppress("UNCHECKED_CAST")
-            val containers = raw[2] as List<ContainerEntity>
-            @Suppress("UNCHECKED_CAST")
-            val folders = raw[3] as List<FolderEntity>
-            @Suppress("UNCHECKED_CAST")
-            val notes = raw[4] as List<NoteEntity>
-            val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
-            if (spaces.isEmpty()) {
-                SpacesTree(emptyList(), activeSpaceId = null)
-            } else {
-                spacesTreeOf(spaces, containers, openFolders, openNotes, sortMode, state.open, activeId)
-            }
-        }
-    }
+        buildSpacesTreeFlow(notesMetadataFlow())
 
     override fun getNotesTreeFlow(): Flow<NotesTree> =
-        if (spaceDao == null) {
-            combine(
-                containerDao.getAllContainersFlow(),
-                folderDao.getAllFoldersFlow(),
-                containerDao.liveNotesFlow(),
-                explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
-                vaultState,
-            ) { containers, folders, notes, sortMode, state ->
-                val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
-                notesTreeOf(containers, openFolders, openNotes, sortMode, state.open)
-            }
-        } else {
-            combine(
-                combine(
-                    spacesFlow,
-                    activeSpaceIdFlow,
-                    containerDao.getAllContainersFlow(),
-                    folderDao.getAllFoldersFlow(),
-                    containerDao.liveNotesFlow(),
-                ) { spaces, activeId, containers, folders, notes ->
-                    arrayOf<Any?>(spaces, activeId, containers, folders, notes)
-                },
-                explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
-                vaultState,
-            ) { raw, sortMode, state ->
-                @Suppress("UNCHECKED_CAST")
-                val spaces = raw[0] as List<SpaceEntity>
-                val activeId = raw[1] as Long?
-                @Suppress("UNCHECKED_CAST")
-                val containers = raw[2] as List<ContainerEntity>
-                @Suppress("UNCHECKED_CAST")
-                val folders = raw[3] as List<FolderEntity>
-                @Suppress("UNCHECKED_CAST")
-                val notes = raw[4] as List<NoteEntity>
-                val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
-                if (spaces.isNotEmpty()) {
-                    spacesTreeOf(spaces, containers, openFolders, openNotes, sortMode, state.open, activeId)
-                        .activeBranch()?.tree ?: NotesTree()
-                } else {
-                    notesTreeOf(containers, openFolders, openNotes, sortMode, state.open)
-                }
+        buildNotesTreeFlow(containerDao.liveNotesFlow())
+
+    override fun getNotesMetadataTreeFlow(): Flow<NotesTree> =
+        buildNotesTreeFlow(notesMetadataFlow())
+
+    private fun notesMetadataFlow(): Flow<List<NoteEntity>> =
+        containerDao.liveNoteMetadataFlow().map { metas -> metas.map { it.toNoteEntity() } }
+
+    private fun buildSpacesTreeFlow(notesSource: Flow<List<NoteEntity>>): Flow<SpacesTree> =
+        treeFlow(notesSource) { rows, sortMode, openContainers ->
+            if (rows.spaces.isEmpty()) {
+                SpacesTree(emptyList(), activeSpaceId = null)
+            } else {
+                spacesTreeOf(rows.spaces, rows.containers, rows.folders, rows.notes, sortMode, openContainers, rows.activeSpaceId)
             }
         }
+
+    // The active Space's tree; every row's while there is no Space (the tests without their table)
+    private fun buildNotesTreeFlow(notesSource: Flow<List<NoteEntity>>): Flow<NotesTree> =
+        treeFlow(notesSource) { rows, sortMode, openContainers ->
+            if (rows.spaces.isNotEmpty()) {
+                spacesTreeOf(rows.spaces, rows.containers, rows.folders, rows.notes, sortMode, openContainers, rows.activeSpaceId)
+                    .activeBranch()?.tree ?: NotesTree()
+            } else {
+                notesTreeOf(rows.containers, rows.folders, rows.notes, sortMode, openContainers)
+            }
+        }
+
+    private class TreeRows(
+        val spaces: List<SpaceEntity>,
+        val activeSpaceId: Long?,
+        val containers: List<ContainerEntity>,
+        val folders: List<FolderEntity>,
+        val notes: List<NoteEntity>,
+    )
+
+    // build is given the rows of the open encrypted containers opened, those of the locked ones out
+    private fun <T> treeFlow(
+        notesSource: Flow<List<NoteEntity>>,
+        build: (rows: TreeRows, sortMode: SortMode, openContainers: Set<String>) -> T,
+    ): Flow<T> = combine(
+        combine(
+            spacesFlow,
+            activeSpaceIdFlow,
+            containerDao.getAllContainersFlow(),
+            folderDao.getAllFoldersFlow(),
+            notesSource,
+            ::TreeRows,
+        ),
+        explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
+        vaultState,
+    ) { rows, sortMode, state ->
+        val (openFolders, openNotes) = vault?.treeRows(rows.containers, rows.folders, rows.notes) ?: (rows.folders to rows.notes)
+        build(TreeRows(rows.spaces, rows.activeSpaceId, rows.containers, openFolders, openNotes), sortMode, state.open)
+    }
 
 
     // ---- FOLDER ----
@@ -456,24 +435,10 @@ class NoteRepositoryImp(
         if (vault == null) return
         val sortMode = explorerOrderDao.sortMode() ?: SortMode.Manual
         if (sortMode == SortMode.Manual) return
-        val spaces = getSpacesTreeFlow().first().spaces
-        val trees = if (spaces.isNotEmpty()) spaces.map { it.tree } else listOf(getNotesTreeFlow().first())
+        val spaces = getSpacesMetadataTreeFlow().first().spaces
+        val trees = if (spaces.isNotEmpty()) spaces.map { it.tree } else listOf(getNotesMetadataTreeFlow().first())
         if (trees.none { t -> t.containers.any { it.container.isEncrypted } }) return
-        trees.forEach { tree ->
-            tree.containers.forEachIndexed { position, branch ->
-                explorerOrderDao.writeContainerPosition(branch.container.id, position)
-                branch.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
-                branch.folders.forEachIndexed { folderPosition, folder ->
-                    explorerOrderDao.writeFolderPosition(folder.folder.id, folderPosition)
-                    folder.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
-                }
-            }
-            tree.folders.forEachIndexed { folderPosition, folder ->
-                explorerOrderDao.writeFolderPosition(folder.folder.id, folderPosition)
-                folder.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
-            }
-        }
-        explorerOrderDao.writeSortMode(SortMode.Manual)
+        explorerOrderDao.writeOrderShown(trees)
     }
 
     // Whether a note or a folder may go from one place to another in the paste of before K4: both
@@ -807,7 +772,8 @@ class NoteRepositoryImp(
     }
 
     // Straight to the table: it opens nothing, so the open note and its save are not concerned.
-    // Sealed in an encrypted container
+    // Sealed in an encrypted container, in the session's order as a new folder: Drive merging two
+    // encryptions of it changes its key there, and a seal under the old one would never open
     override suspend fun createNote(
         place: NotePlace,
         title: String,
@@ -826,7 +792,13 @@ class NoteRepositoryImp(
             updatedInstant = updatedInstant,
             mediaStorage = defaultMediaStorage().wireValue,
         )
-        return when (val insertion = vault?.insert(note) ?: Insertion.Plain) {
+        val vault = vault
+        val insertion = when {
+            vault == null -> Insertion.Plain
+            vault.containerOf(place) != null -> noteEditorSession.afterSavingTheOpenNote { vault.insert(note) }
+            else -> vault.insert(note)
+        }
+        return when (insertion) {
             Insertion.Plain -> noteDao.insertLast(note)
             is Insertion.Sealed -> insertion.id
             Insertion.Locked -> throw ContainerLockedException()
@@ -1005,14 +977,14 @@ class NoteRepositoryImp(
         val vault = vault ?: return trashDao.getTrashedNotesFlow()
         return combine(trashDao.getTrashedNotesFlow(), vaultState) { trashed, _ ->
             if (trashed.none { it.title.isEmpty() }) return@combine trashed
-            val rows = trashed.mapNotNull { trashDao.trashedNote(it.noteId) }
+            val rows = trashDao.sealedTrashedNotes().map { it.toNoteEntity() }
             val opened = vault.headsOf(rows).associateBy { it.id }
-            val sealedIds = rows.filter { it.sealedHead != null }.map { it.id }.toSet()
+            val sealedIds = rows.map { it.id }.toSet()
+            val folderNames = vault.foldersOf(trashDao.folderRows(opened.values.mapNotNull { it.folderId }.distinct())).associate { it.id to it.name }
             trashed.mapNotNull { line ->
                 if (line.noteId !in sealedIds) return@mapNotNull line
                 val note = opened[line.noteId] ?: return@mapNotNull null
-                val folderName = note.folderId?.let { folderId -> vault.foldersOf(listOfNotNull(trashDao.folderRow(folderId))).firstOrNull()?.name }
-                line.copy(title = note.title, folderName = folderName ?: line.folderName)
+                line.copy(title = note.title, folderName = folderNames[note.folderId] ?: line.folderName)
             }
         }
     }
@@ -1026,51 +998,52 @@ class NoteRepositoryImp(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun hasDeletedEmptyParentsFlow(): Flow<Boolean> {
-        val vault = vault ?: return trashDao.hasDeletedParentsFlow()
+        val vault = vault ?: return trashDao.hasDeletedParentsLeavingFlow(emptyList())
         return combine(vault.encryptedContainersFlow(), vaultState) { containers, state ->
             containers.filter { it.uuid !in state.open }.map { it.id }
-        }.distinctUntilChanged().flatMapLatest { kept ->
-            if (kept.isEmpty()) trashDao.hasDeletedParentsFlow()
-            else trashDao.hasDeletedParentsLeavingFlow(kept)
-        }
+        }.distinctUntilChanged().flatMapLatest { kept -> trashDao.hasDeletedParentsLeavingFlow(kept) }
     }
 
     override suspend fun restoreNote(noteId: Long): Boolean {
         return trashDao.restore(noteId, Clock.System.now().toEpochMilliseconds())
     }
 
-    override suspend fun deleteNoteForever(noteId: Long) {
-        val kept = vault?.let { v -> v.encryptedContainers().filter { !v.isOpen(it.uuid) }.map { it.id } }.orEmpty()
-        val cleanup = trashDao.trashedNoteCleanup(noteId)
-        val gone = listOfNotNull(trashDao.trashedNoteId(noteId))
-        val unlockedTrashedEnc = vault?.encryptedContainers()?.filter { it.deletedAt != null && vault.isOpen(it.uuid) }.orEmpty()
-        trashDao.deleteForever(noteId, kept)
-        deleteOwnFiles(gone)
-        cleanup?.let { cleanDeletedNotesArtifacts(listOf(it)) }
-        cleanupDeletedEncryptedContainers(unlockedTrashedEnc)
-    }
+    override suspend fun deleteNoteForever(noteId: Long) = deleteFromTheTrash(
+        goneIds = { listOfNotNull(trashDao.trashedNoteId(noteId)) },
+        cleanups = { listOfNotNull(trashDao.trashedNoteCleanup(noteId)) },
+        delete = { kept -> trashDao.deleteForever(noteId, kept) },
+    )
 
     // « Vider la corbeille » leaves the notes of locked containers, whose line says only that
-    override suspend fun emptyTrash() {
-        val kept = vault?.let { v -> v.encryptedContainers().filter { !v.isOpen(it.uuid) }.map { it.id } }.orEmpty()
-        val gone = if (kept.isEmpty()) trashDao.allTrashedNoteIds() else trashDao.trashedNoteIdsLeaving(kept)
-        val cleanups = if (kept.isEmpty()) trashDao.allTrashedNotesCleanup() else trashDao.trashedNotesCleanupLeaving(kept)
-        val unlockedTrashedEnc = vault?.encryptedContainers()?.filter { it.deletedAt != null && vault.isOpen(it.uuid) }.orEmpty()
-        trashDao.emptyLeaving(kept)
-        deleteOwnFiles(gone)
-        cleanDeletedNotesArtifacts(cleanups)
-        cleanupDeletedEncryptedContainers(unlockedTrashedEnc)
-    }
+    override suspend fun emptyTrash() = deleteFromTheTrash(
+        goneIds = { kept -> trashDao.trashedNoteIdsLeaving(kept) },
+        cleanups = { kept -> trashDao.trashedNotesCleanupLeaving(kept) },
+        delete = { kept -> trashDao.emptyLeaving(kept) },
+    )
 
     override suspend fun emptyTrashDeletedBefore(cutoff: Instant) {
-        val kept = vault?.let { v -> v.encryptedContainers().filter { !v.isOpen(it.uuid) }.map { it.id } }.orEmpty()
         val cutoffMillis = cutoff.toEpochMilliseconds()
-        val gone = if (kept.isEmpty()) trashDao.trashedNoteIdsBefore(cutoffMillis) else trashDao.trashedNoteIdsBeforeLeaving(cutoffMillis, kept)
-        val cleanups = if (kept.isEmpty()) trashDao.trashedNotesCleanupBefore(cutoffMillis) else trashDao.trashedNotesCleanupBeforeLeaving(cutoffMillis, kept)
+        deleteFromTheTrash(
+            goneIds = { kept -> trashDao.trashedNoteIdsBeforeLeaving(cutoffMillis, kept) },
+            cleanups = { kept -> trashDao.trashedNotesCleanupBeforeLeaving(cutoffMillis, kept) },
+            delete = { kept -> trashDao.emptyDeletedBefore(cutoffMillis, kept) },
+        )
+    }
+
+    // What goes is read before its rows are deleted, then its files, its versions and the keys of the
+    // open containers gone with it. Each is given the locked containers, whose notes stay
+    private suspend fun deleteFromTheTrash(
+        goneIds: suspend (kept: List<Long>) -> List<Long>,
+        cleanups: suspend (kept: List<Long>) -> List<TrashedNoteCleanup>,
+        delete: suspend (kept: List<Long>) -> Unit,
+    ) {
+        val kept = vault?.let { v -> v.encryptedContainers().filter { !v.isOpen(it.uuid) }.map { it.id } }.orEmpty()
+        val gone = goneIds(kept)
+        val cleaned = cleanups(kept)
         val unlockedTrashedEnc = vault?.encryptedContainers()?.filter { it.deletedAt != null && vault.isOpen(it.uuid) }.orEmpty()
-        trashDao.emptyDeletedBefore(cutoffMillis, kept)
+        delete(kept)
         deleteOwnFiles(gone)
-        cleanDeletedNotesArtifacts(cleanups)
+        cleanDeletedNotesArtifacts(cleaned)
         cleanupDeletedEncryptedContainers(unlockedTrashedEnc)
     }
 

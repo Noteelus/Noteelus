@@ -288,6 +288,9 @@ class ContainerVault(
     // Locking now: nothing of them opens any more, but what the lock saves is still sealed
     private val closing = mutableSetOf<String>()
     private val heads = mutableMapOf<String, CachedHead>()
+    // Inside the mutex: the texts opened for the search, by container then note uuid. They go with
+    // the key they were opened under, never after it (forgetOpened)
+    private val searchBodies = mutableMapOf<String, Map<String, CachedBody>>()
 
     private val stateFlow = MutableStateFlow(VaultState(biometricContainers = storedBiometricContainers()))
     val state: StateFlow<VaultState> = stateFlow.asStateFlow()
@@ -575,13 +578,21 @@ class ContainerVault(
             val result = mutableMapOf<Long, String>()
             for ((uuid, rows) in rowsByUuid) {
                 val key = keys[uuid]?.takeIf { uuid !in closing } ?: continue
+                val known = searchBodies[uuid].orEmpty()
+                // Made anew each time: the text of a note gone or moved out is not kept
+                val kept = mutableMapOf<String, CachedBody>()
                 for (row in rows) {
                     if (row.sealedHead == null && row.sealedBody == null) {
                         result[row.id] = row.content
                     } else {
-                        fullCopy(key, row)?.let { result[row.id] = it.content }
+                        val body = known[row.uuid]?.takeIf { it.isOf(key, row) }
+                            ?: fullCopy(key, row)?.let { CachedBody(key, row.sealedHead, row.sealedBody, it.content) }
+                            ?: continue
+                        kept[row.uuid] = body
+                        result[row.id] = body.text
                     }
                 }
+                searchBodies[uuid] = kept
             }
             result
         }
@@ -758,32 +769,21 @@ class ContainerVault(
     // Refused, nothing written, for a note of a locked container (a dialog confirmed as the lock
     // came) and for one whose head does not open: a new head would replace a damaged one, or one of
     // a newer Noteelus, with dates made up
-    suspend fun renameNote(noteId: Long, title: String): Boolean {
-        val container = dao.encryptedContainerOfNote(noteId) ?: return false
-        val row = dao.note(noteId) ?: return true
-        val key = keyOf(container.uuid) ?: return true
-        val head = openNoteHead(key, row) ?: return true
-        dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, head.copy(title = title, edited = now()).bytes()))
-        changed()
-        return true
-    }
+    suspend fun renameNote(noteId: Long, title: String): Boolean =
+        changeNoteHead(noteId) { it.copy(title = title, edited = now()) }
 
-    suspend fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage): Boolean {
-        val container = dao.encryptedContainerOfNote(noteId) ?: return false
-        val row = dao.note(noteId) ?: return true
-        val key = keyOf(container.uuid) ?: return true
-        val head = openNoteHead(key, row) ?: return true
-        dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, head.copy(mediaStorage = mode.wireValue).bytes()))
-        changed()
-        return true
-    }
+    suspend fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage): Boolean =
+        changeNoteHead(noteId) { it.copy(mediaStorage = mode.wireValue) }
 
-    suspend fun setNoteIcon(noteId: Long, icon: String?, iconColor: String?): Boolean {
+    suspend fun setNoteIcon(noteId: Long, icon: String?, iconColor: String?): Boolean =
+        changeNoteHead(noteId) { it.copy(icon = icon, iconColor = iconColor) }
+
+    private suspend fun changeNoteHead(noteId: Long, change: (NoteHead) -> NoteHead): Boolean {
         val container = dao.encryptedContainerOfNote(noteId) ?: return false
         val row = dao.note(noteId) ?: return true
         val key = keyOf(container.uuid) ?: return true
         val head = openNoteHead(key, row) ?: return true
-        dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, head.copy(icon = icon, iconColor = iconColor).bytes()))
+        dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, change(head).bytes()))
         changed()
         return true
     }
@@ -1443,7 +1443,7 @@ class ContainerVault(
             }
             if (swapsTheOpenKey) {
                 mutex.withLock {
-                    heads.keys.removeAll { it.startsWith("$uuid/") }
+                    forgetOpened(uuid)
                     keys.remove(uuid)?.wipe()
                     keys[uuid] = firstKey
                 }
@@ -1754,7 +1754,7 @@ class ContainerVault(
             mutex.withLock {
                 keys.remove(uuid)?.wipe()
                 closing -= uuid
-                heads.keys.removeAll { it.startsWith("$uuid/") }
+                forgetOpened(uuid)
                 // A password typed at its exit goes with the lock
                 passes.removeAll { it.containerUuid == uuid }
             }
@@ -2045,43 +2045,31 @@ class ContainerVault(
     // stops it before anything is written
     // Never cut short by its caller, as the encryption: the session opens the rows in its own scope
     suspend fun removeEncryption(containerId: Long, password: CharArray): VaultAnswer =
-        withContext(NonCancellable) { removeEncryptionInTurn(containerId, password) }
-
-    private suspend fun removeEncryptionInTurn(containerId: Long, password: CharArray): VaultAnswer = turns.withLock {
-        val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
-        val container = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return@withLock VaultAnswer.NotThere
-        waiting(container.uuid)?.let { return@withLock it }
-        val (keyFile, opening) = withContext(Dispatchers.Default) {
-            firstThatOpens(container.uuid) { cipher.openKeyFileSuspend(it, container.uuid, password) }
-        } ?: return@withLock VaultAnswer.KeyFileDamaged
-        val key = when (opening) {
-            is KeyFileOpening.Opened -> opening.key.also { succeeded(container.uuid) }
-            KeyFileOpening.Wrong -> return@withLock failed(container.uuid)
-            KeyFileOpening.Damaged -> return@withLock VaultAnswer.KeyFileDamaged
-            KeyFileOpening.NewerFormat -> return@withLock VaultAnswer.NewerFormat
-        }
-        adoptIfDrives(container.uuid, keyFile)
-        removeWith(container, key, ownsTheKey = true, isPlainOnDrive = false)
-    }
+        removeEncryptionOpenedBy(containerId) { cipher, keyFile, uuid -> cipher.openKeyFileSuspend(keyFile, uuid, password) }
 
     suspend fun removeEncryptionWithRecoveryKey(containerId: Long, recoveryKey: RecoveryKey): VaultAnswer =
-        withContext(NonCancellable) { removeEncryptionWithRecoveryKeyInTurn(containerId, recoveryKey) }
+        removeEncryptionOpenedBy(containerId) { cipher, keyFile, uuid -> cipher.openKeyFile(keyFile, uuid, recoveryKey) }
 
-    private suspend fun removeEncryptionWithRecoveryKeyInTurn(containerId: Long, recoveryKey: RecoveryKey): VaultAnswer = turns.withLock {
-        val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
-        val container = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return@withLock VaultAnswer.NotThere
-        waiting(container.uuid)?.let { return@withLock it }
-        val (keyFile, opening) = withContext(Dispatchers.Default) {
-            firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, recoveryKey) }
-        } ?: return@withLock VaultAnswer.KeyFileDamaged
-        val key = when (opening) {
-            is KeyFileOpening.Opened -> opening.key.also { succeeded(container.uuid) }
-            KeyFileOpening.Wrong -> return@withLock failed(container.uuid)
-            KeyFileOpening.Damaged -> return@withLock VaultAnswer.KeyFileDamaged
-            KeyFileOpening.NewerFormat -> return@withLock VaultAnswer.NewerFormat
+    private suspend fun removeEncryptionOpenedBy(
+        containerId: Long,
+        open: suspend (cipher: ContainerCipher, keyFile: String, containerUuid: String) -> KeyFileOpening,
+    ): VaultAnswer = withContext(NonCancellable) {
+        turns.withLock {
+            val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return@withLock VaultAnswer.NotThere
+            waiting(container.uuid)?.let { return@withLock it }
+            val (keyFile, opening) = withContext(Dispatchers.Default) {
+                firstThatOpens(container.uuid) { open(cipher, it, container.uuid) }
+            } ?: return@withLock VaultAnswer.KeyFileDamaged
+            val key = when (opening) {
+                is KeyFileOpening.Opened -> opening.key.also { succeeded(container.uuid) }
+                KeyFileOpening.Wrong -> return@withLock failed(container.uuid)
+                KeyFileOpening.Damaged -> return@withLock VaultAnswer.KeyFileDamaged
+                KeyFileOpening.NewerFormat -> return@withLock VaultAnswer.NewerFormat
+            }
+            adoptIfDrives(container.uuid, keyFile)
+            removeWith(container, key, ownsTheKey = true, isPlainOnDrive = false)
         }
-        adoptIfDrives(container.uuid, keyFile)
-        removeWith(container, key, ownsTheKey = true, isPlainOnDrive = false)
     }
 
     // Google Drive (lot K5): another device removed the encryption, its folder is plain on Drive
@@ -2233,7 +2221,7 @@ class ContainerVault(
         if (answer == VaultAnswer.Done) {
             mutex.withLock {
                 keys.remove(container.uuid)?.wipe()
-                heads.keys.removeAll { it.startsWith("${container.uuid}/") }
+                forgetOpened(container.uuid)
             }
             stateFlow.update { it.copy(open = it.open - container.uuid, filesLeft = it.filesLeft - container.uuid, filesPaused = it.filesPaused - container.uuid) }
             leftAtLock.remove(container.uuid)
@@ -2444,38 +2432,15 @@ class ContainerVault(
         originalName: String,
         openSource: () -> com.melanoxy.noteelus.data.cipher.ByteSource,
         draftPlace: NotePlace? = null,
-    ): AddedFile? {
-        val container = (if (noteId != null) dao.encryptedContainerOfNote(noteId) else draftPlace?.let { containerOf(it) }) ?: return null
-        val files = files ?: throw IllegalStateException("no folder for the sealed files")
-        val cipher = cipher ?: throw IllegalStateException("no cipher on this system")
-        val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in removing } } ?: throw ContainerLockedException()
-        val storedName = storageFileName(originalName)
-        val uuid = checkNotNull(uuidPartOf(storedName))
-        withContext(Dispatchers.Default) {
+    ): AddedFile? = sealNewFileBy(noteId, originalName, draftPlace) { files, cipher, key, uuid, path ->
+        files.writeWhole(path) { sink ->
+            val source = openSource()
             try {
-                files.writeWhole(checkNotNull(files.sealedFile(container.uuid, storedName))) { sink ->
-                    val source = openSource()
-                    try {
-                        cipher.sealFile(key, uuid, source, sink)
-                    } finally {
-                        runCatching { (source as? AutoCloseable)?.close() }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (t: Throwable) {
-                if (t !is ContainerLockedException) {
-                    AppDiagnostics.recordError(
-                        tag = "vault",
-                        event = "seal_stream_failed",
-                        details = "ext=${AppDiagnostics.safeExtensionOf(originalName)}",
-                        throwable = t,
-                    )
-                }
-                throw t
+                cipher.sealFile(key, uuid, source, sink)
+            } finally {
+                runCatching { (source as? AutoCloseable)?.close() }
             }
         }
-        return AddedFile(storedName, wasThere = false)
     }
 
     suspend fun sealNewFileFromSuspendStream(
@@ -2483,6 +2448,22 @@ class ContainerVault(
         originalName: String,
         openSource: () -> com.melanoxy.noteelus.data.cipher.SuspendByteSource,
         draftPlace: NotePlace? = null,
+    ): AddedFile? = sealNewFileBy(noteId, originalName, draftPlace) { files, cipher, key, uuid, path ->
+        files.writeWholeSuspend(path) { sink ->
+            val source = openSource()
+            try {
+                cipher.sealFileSuspend(key, uuid, source, sink)
+            } finally {
+                runCatching { (source as? AutoCloseable)?.close() }
+            }
+        }
+    }
+
+    private suspend fun sealNewFileBy(
+        noteId: Long?,
+        originalName: String,
+        draftPlace: NotePlace?,
+        write: suspend (files: SealedFiles, cipher: ContainerCipher, key: ContainerKey, fileUuid: String, path: okio.Path) -> Unit,
     ): AddedFile? {
         val container = (if (noteId != null) dao.encryptedContainerOfNote(noteId) else draftPlace?.let { containerOf(it) }) ?: return null
         val files = files ?: throw IllegalStateException("no folder for the sealed files")
@@ -2492,14 +2473,7 @@ class ContainerVault(
         val uuid = checkNotNull(uuidPartOf(storedName))
         withContext(Dispatchers.Default) {
             try {
-                files.writeWholeSuspend(checkNotNull(files.sealedFile(container.uuid, storedName))) { sink ->
-                    val source = openSource()
-                    try {
-                        cipher.sealFileSuspend(key, uuid, source, sink)
-                    } finally {
-                        runCatching { (source as? AutoCloseable)?.close() }
-                    }
-                }
+                write(files, cipher, key, uuid, checkNotNull(files.sealedFile(container.uuid, storedName)))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (t: Throwable) {
@@ -2593,11 +2567,6 @@ class ContainerVault(
         } else {
             null
         }
-    }
-
-    fun hasSealedPosterForShownPath(shownPath: String): Boolean {
-        val (containerUuid, storedName) = files?.sealedFileShownAt(shownPath) ?: return false
-        return shownPosterPathOf(containerUuid, storedName) != null
     }
 
     fun hasSealedPoster(containerUuid: String, storedName: String): Boolean =
@@ -2779,34 +2748,24 @@ class ContainerVault(
     // memory only, for the library of the files (« Fichiers »): id, title, text. null while it is
     // locked or locking, or when the key goes meanwhile: nothing of a locked container is ever
     // listed. A note that does not open is left out
-    suspend fun liveNotesOf(container: ContainerEntity): List<Triple<Long, String, String>>? {
+    suspend fun liveNotesOf(container: ContainerEntity): List<Triple<Long, String, String>>? = openedNotesOf(container, trashed = false)
+
+    // Trashed notes of an open encrypted container, opened in memory only, so « Fichiers » can
+    // distinguish trash-only references from true 0-reference remnants without ever leaking locked
+    // containers.
+    suspend fun trashedNotesOf(container: ContainerEntity): List<Triple<Long, String, String>>? = openedNotesOf(container, trashed = true)
+
+    private suspend fun openedNotesOf(container: ContainerEntity, trashed: Boolean): List<Triple<Long, String, String>>? {
         val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing && container.uuid !in removing } } ?: return null
         return try {
             withContext(Dispatchers.Default) {
-                dao.notesOfContainer(container.id).filter { it.deletedAt == null && !it.waitsForSeal }
+                dao.notesOfContainer(container.id).filter { (it.deletedAt != null) == trashed && !it.waitsForSeal }
                     .mapNotNull { note -> fullCopy(key, note)?.let { Triple(note.id, it.title, it.content) } }
             }.takeIf { isOpen(container.uuid) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null // the key wiped by a lock meanwhile
-        }
-    }
-
-    // Trashed notes of an open encrypted container, opened in memory only, so « Fichiers » can
-    // distinguish trash-only references from true 0-reference remnants without ever leaking locked
-    // containers.
-    suspend fun trashedNotesOf(container: ContainerEntity): List<Triple<Long, String, String>>? {
-        val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing && container.uuid !in removing } } ?: return null
-        return try {
-            withContext(Dispatchers.Default) {
-                dao.notesOfContainer(container.id).filter { it.deletedAt != null && !it.waitsForSeal }
-                    .mapNotNull { note -> fullCopy(key, note)?.let { Triple(note.id, it.title, it.content) } }
-            }.takeIf { isOpen(container.uuid) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
         }
     }
 
@@ -2967,44 +2926,8 @@ class ContainerVault(
             return null
         }
         if (uuid == null) return null
-        val ext = AppDiagnostics.safeExtensionOf(storedName)
-        return withContext(Dispatchers.Default) {
-            var source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null
-            runCatching {
-                source = files.openRandomAccess(sealedFile)
-                when (val opening = cipher.openFileReader(key, uuid, checkNotNull(source))) {
-                    is FileReaderOpening.Opened -> opening.reader
-                    FileReaderOpening.Damaged -> {
-                        reportDamagedFile(containerUuid, storedName)
-                        AppDiagnostics.recordError(
-                            tag = "vault",
-                            event = "open_reader_damaged",
-                            details = "ext=$ext sealedSize=${files.size(sealedFile)}",
-                        )
-                        runCatching { source?.close() }
-                        null
-                    }
-                    FileReaderOpening.NewerFormat -> {
-                        AppDiagnostics.recordError(
-                            tag = "vault",
-                            event = "open_reader_newer_format",
-                            details = "ext=$ext sealedSize=${files.size(sealedFile)}",
-                        )
-                        runCatching { source?.close() }
-                        null
-                    }
-                }
-            }.getOrElse { error ->
-                if (error is CancellationException) throw error
-                AppDiagnostics.recordError(
-                    tag = "vault",
-                    event = "open_reader_exception",
-                    details = "ext=$ext sealedSize=${files.size(sealedFile)}",
-                    throwable = error,
-                )
-                runCatching { source?.close() }
-                null
-            }
+        return openReader(cipher, key, uuid, containerUuid, storedName, event = "open_reader", sealedSize = { files.size(sealedFile) }) {
+            files.openRandomAccess(sealedFile)
         }
     }
 
@@ -3026,29 +2949,46 @@ class ContainerVault(
             runCatching { source.close() }
             return null
         }
-        val ext = AppDiagnostics.safeExtensionOf(storedName)
         val sourceSize = runCatching { source.size }.getOrNull()
+        return openReader(cipher, key, uuid, containerUuid, storedName, event = "open_stream_reader", sealedSize = { sourceSize }) { source }
+    }
+
+    // event: the start of the names the diagnostics record, one for a file here and one for a stream
+    // (open_reader_damaged, open_stream_reader_damaged...). The source is closed when nothing opens
+    private suspend fun openReader(
+        cipher: ContainerCipher,
+        key: ContainerKey,
+        fileUuid: String,
+        containerUuid: String,
+        storedName: String,
+        event: String,
+        sealedSize: () -> Long?,
+        openSource: () -> com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+    ): SealedFileReader? {
+        val ext = AppDiagnostics.safeExtensionOf(storedName)
         return withContext(Dispatchers.Default) {
+            var source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null
             runCatching {
-                when (val opening = cipher.openFileReader(key, uuid, source)) {
+                source = openSource()
+                when (val opening = cipher.openFileReader(key, fileUuid, checkNotNull(source))) {
                     is FileReaderOpening.Opened -> opening.reader
                     FileReaderOpening.Damaged -> {
                         reportDamagedFile(containerUuid, storedName)
                         AppDiagnostics.recordError(
                             tag = "vault",
-                            event = "open_stream_reader_damaged",
-                            details = "ext=$ext sealedSize=$sourceSize",
+                            event = "${event}_damaged",
+                            details = "ext=$ext sealedSize=${sealedSize()}",
                         )
-                        runCatching { source.close() }
+                        runCatching { source?.close() }
                         null
                     }
                     FileReaderOpening.NewerFormat -> {
                         AppDiagnostics.recordError(
                             tag = "vault",
-                            event = "open_stream_reader_newer_format",
-                            details = "ext=$ext sealedSize=$sourceSize",
+                            event = "${event}_newer_format",
+                            details = "ext=$ext sealedSize=${sealedSize()}",
                         )
-                        runCatching { source.close() }
+                        runCatching { source?.close() }
                         null
                     }
                 }
@@ -3056,11 +2996,11 @@ class ContainerVault(
                 if (error is CancellationException) throw error
                 AppDiagnostics.recordError(
                     tag = "vault",
-                    event = "open_stream_reader_exception",
-                    details = "ext=$ext sealedSize=$sourceSize",
+                    event = "${event}_exception",
+                    details = "ext=$ext sealedSize=${sealedSize()}",
                     throwable = error,
                 )
-                runCatching { source.close() }
+                runCatching { source?.close() }
                 null
             }
         }
@@ -3285,6 +3225,19 @@ class ContainerVault(
         val iconColor: String? = null,
     )
 
+    // A text opened under this very key from these very bytes. A new seal has a new nonce, so a note
+    // whose bytes are the same has the same text; one that did not open is not kept, and is tried again
+    private class CachedBody(private val key: ContainerKey, private val head: ByteArray?, private val body: ByteArray?, val text: String) {
+        fun isOf(key: ContainerKey, note: NoteEntity): Boolean =
+            this.key === key && !key.isWiped && head.contentEquals(note.sealedHead) && body.contentEquals(note.sealedBody)
+    }
+
+    // Inside the mutex, as the key of the container goes or is replaced
+    private fun forgetOpened(containerUuid: String) {
+        heads.keys.removeAll { it.startsWith("$containerUuid/") }
+        searchBodies.remove(containerUuid)
+    }
+
     internal fun seal(key: ContainerKey, kind: PieceKind, uuid: String, plain: ByteArray): ByteArray =
         checkNotNull(cipher) { "no cipher on this system" }.seal(key, kind, uuid, plain)
 
@@ -3479,8 +3432,6 @@ class ContainerVault(
     suspend fun keychainContainers(): List<ContainerEntity> = dao.keychainContainers()
 
     fun keychainContainersFlow() = dao.keychainContainersFlow()
-
-    suspend fun isKeychainNote(noteId: Long): Boolean = dao.encryptedContainerOfNote(noteId)?.isKeychain == true
 
     suspend fun prepareKeychainCreation(
         name: String,

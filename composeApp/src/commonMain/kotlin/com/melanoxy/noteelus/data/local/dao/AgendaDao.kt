@@ -75,58 +75,10 @@ interface AgendaDao {
     // ---- Agenda Tasks ----
     @Query(
         "SELECT * FROM $AGENDA_TASK_TABLE " +
-            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND dateIso IS NOT NULL AND dateIso >= :startIso AND dateIso <= :endIso " +
-            "ORDER BY dateIso, done, priority DESC, position, updatedAt"
-    )
-    fun observeDayTasksInRange(spaceIds: List<Long>, startIso: String, endIso: String): Flow<List<AgendaTaskEntity>>
-
-    @Query(
-        "SELECT * FROM $AGENDA_TASK_TABLE " +
-            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND dateIso IS NULL AND weekIso = :weekIso " +
-            "ORDER BY done, priority DESC, position, updatedAt"
-    )
-    fun observeWeeklyTasks(spaceIds: List<Long>, weekIso: String): Flow<List<AgendaTaskEntity>>
-
-    @Query(
-        "SELECT * FROM $AGENDA_TASK_TABLE " +
-            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND (boardStatus IS NOT NULL OR dateIso IS NULL) " +
-            "ORDER BY priority DESC, position, updatedAt"
-    )
-    fun observeBoardTasks(spaceIds: List<Long>): Flow<List<AgendaTaskEntity>>
-
-    @Query(
-        "SELECT * FROM $AGENDA_TASK_TABLE " +
             "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL " +
             "AND (boardStatus = 'DONE' OR (dateIso IS NULL AND done = 1))"
     )
     suspend fun activeDoneBoardTasks(spaceIds: List<Long>): List<AgendaTaskEntity>
-
-    @Query(
-        "SELECT * FROM $AGENDA_TASK_TABLE " +
-            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND done = 0 " +
-            "AND ((dateIso IS NOT NULL AND dateIso >= :prevStartIso AND dateIso <= :prevEndIso) " +
-            "OR (dateIso IS NULL AND weekIso = :prevWeekIso)) " +
-            "ORDER BY priority DESC, position, updatedAt"
-    )
-    fun observeOpenTasksInWeek(
-        spaceIds: List<Long>,
-        prevStartIso: String,
-        prevEndIso: String,
-        prevWeekIso: String,
-    ): Flow<List<AgendaTaskEntity>>
-
-    @Query(
-        "SELECT * FROM $AGENDA_TASK_TABLE " +
-            "WHERE spaceId IN (:spaceIds) AND deletedAt IS NULL AND done = 0 " +
-            "AND ((dateIso IS NOT NULL AND dateIso >= :prevStartIso AND dateIso <= :prevEndIso) " +
-            "OR (dateIso IS NULL AND weekIso = :prevWeekIso))"
-    )
-    suspend fun openTasksInWeek(
-        spaceIds: List<Long>,
-        prevStartIso: String,
-        prevEndIso: String,
-        prevWeekIso: String,
-    ): List<AgendaTaskEntity>
 
     @Query("SELECT * FROM $AGENDA_TASK_TABLE WHERE spaceId = :spaceId")
     suspend fun allTasksForSpace(spaceId: Long): List<AgendaTaskEntity>
@@ -252,9 +204,6 @@ interface AgendaDao {
     @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND calendarId = :calendarId AND eventId = :eventId")
     suspend fun deleteCalendarEventByKey(accountEmail: String, calendarId: String, eventId: String)
 
-    @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND calendarId = :calendarId")
-    suspend fun deleteCalendarEventsForCalendar(accountEmail: String, calendarId: String)
-
     @Query("DELETE FROM $AGENDA_CALENDAR_EVENT_CACHE_TABLE WHERE LOWER(accountEmail) = LOWER(:accountEmail) AND calendarId = :calendarId AND dirtyOp IS NULL")
     suspend fun deleteCleanCalendarEventsForCalendar(accountEmail: String, calendarId: String)
 
@@ -268,14 +217,8 @@ interface AgendaDao {
     @Query("SELECT * FROM $AGENDA_EVENT_NOTE_LINK_TABLE WHERE spaceId = :spaceId")
     suspend fun allEventNoteLinksForSpace(spaceId: Long): List<AgendaEventNoteLinkEntity>
 
-    @Query("SELECT * FROM $AGENDA_EVENT_NOTE_LINK_TABLE WHERE spaceId = :spaceId AND calendarId = :calendarId AND eventId = :eventId AND deletedAt IS NULL")
-    suspend fun activeEventNoteLink(spaceId: Long, calendarId: String, eventId: String): AgendaEventNoteLinkEntity?
-
     @Query("SELECT * FROM $AGENDA_EVENT_NOTE_LINK_TABLE WHERE spaceId = :spaceId AND eventId = :eventId AND deletedAt IS NULL")
     suspend fun activeEventNoteLinksByEventId(spaceId: Long, eventId: String): List<AgendaEventNoteLinkEntity>
-
-    @Upsert
-    suspend fun upsertEventNoteLink(link: AgendaEventNoteLinkEntity)
 
     @Upsert
     suspend fun upsertEventNoteLinks(links: List<AgendaEventNoteLinkEntity>)

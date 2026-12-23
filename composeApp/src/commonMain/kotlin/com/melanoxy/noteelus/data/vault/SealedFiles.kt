@@ -594,9 +594,6 @@ class SealedFiles(
     fun <T> read(path: Path, read: (ByteSource) -> T): T =
         fileSystem.source(path).buffer().use { source -> read(ByteSource { buffer, offset, length -> source.read(buffer, offset, length) }) }
 
-    suspend fun <T> readSuspend(path: Path, read: suspend (ByteSource) -> T): T =
-        fileSystem.source(path).buffer().use { source -> read(ByteSource { buffer, offset, length -> source.read(buffer, offset, length) }) }
-
     fun openRandomAccess(path: Path): RandomAccessByteSource {
         val handle = fileSystem.openReadOnly(path)
         return object : RandomAccessByteSource {

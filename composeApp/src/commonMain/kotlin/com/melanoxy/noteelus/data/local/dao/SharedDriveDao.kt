@@ -92,19 +92,6 @@ interface SharedDriveDao {
             "OR note.folderId IN (SELECT f.id FROM $FOLDER_TABLE_NAME AS f INNER JOIN sharedLink AS sl ON sl.localContainerId = f.containerId)" +
             ")"
     )
-    fun allSharedNoteIdsFlow(): Flow<List<Long>>
-
-    @Query(
-        "SELECT note.id FROM $NOTE_TABLE_NAME AS note " +
-            "WHERE note.deletedAt IS NULL AND (" +
-            "note.id IN (SELECT localNoteId FROM sharedLink WHERE localNoteId IS NOT NULL) " +
-            "OR note.id IN (SELECT localId FROM sharedRemoteItem WHERE kind = '$SHARED_KIND_NOTE') " +
-            "OR note.folderId IN (SELECT localFolderId FROM sharedLink WHERE localFolderId IS NOT NULL) " +
-            "OR note.folderId IN (SELECT localId FROM sharedRemoteItem WHERE kind = '$SHARED_KIND_FOLDER') " +
-            "OR note.containerId IN (SELECT localContainerId FROM sharedLink WHERE localContainerId IS NOT NULL) " +
-            "OR note.folderId IN (SELECT f.id FROM $FOLDER_TABLE_NAME AS f INNER JOIN sharedLink AS sl ON sl.localContainerId = f.containerId)" +
-            ")"
-    )
     suspend fun allSharedNoteIds(): List<Long>
 
     @Query(

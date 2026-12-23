@@ -43,9 +43,6 @@ interface SpaceDao {
     suspend fun allSpaces(): List<SpaceEntity>
 
     @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL AND uuid != '$SHARED_WITH_ME_SPACE_UUID'")
-    fun getSpaceById(id: Long): Flow<SpaceEntity?>
-
-    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL AND uuid != '$SHARED_WITH_ME_SPACE_UUID'")
     suspend fun spaceById(id: Long): SpaceEntity?
 
     @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE uuid = :uuid")

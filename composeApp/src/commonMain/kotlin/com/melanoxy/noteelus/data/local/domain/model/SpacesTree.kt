@@ -91,18 +91,6 @@ data class SpacesTree(
         }
         return null
     }
-
-    fun ancestryForContainerId(containerId: Long): NodeAncestryUuids? {
-        for (spaceBranch in spaces) {
-            spaceBranch.tree.containers.firstOrNull { it.container.id == containerId }?.let { containerBranch ->
-                return NodeAncestryUuids(
-                    containerUuid = containerBranch.container.uuid,
-                    spaceUuid = spaceBranch.space.uuid,
-                )
-            }
-        }
-        return null
-    }
 }
 
 data class NodeAncestryUuids(

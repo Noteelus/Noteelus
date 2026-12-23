@@ -109,6 +109,8 @@ interface NoteRepository {
     // ---- TREE ----
     // Every live container, folder and note, each level in the order of the sort, again at each change
     fun getNotesTreeFlow(): Flow<NotesTree>
+    // The same without the notes' texts, for a caller that reads only names, dates, places and order
+    fun getNotesMetadataTreeFlow(): Flow<NotesTree> = getNotesTreeFlow()
 
     // ---- FOLDER ----
     suspend fun createFolder(folder: FolderEntity): Long // in folder.containerId, or at the root
@@ -245,24 +247,6 @@ data class MultiSpaceImportResult(
     val notesCount: Int,
     val sealedOutcomes: List<SealedImportOutcome>,
 )
-
-/**
- * Live notes in the open note's folder or directly in its container, sorted by [sortModeFlow].
- */
-@OptIn(ExperimentalCoroutinesApi::class)
-fun NoteRepository.openNoteSiblingsFlow(sortModeFlow: Flow<SortMode>): Flow<List<NoteEntity>> =
-    combine(
-        noteEditorSession.editorStateFlow.map { it.place }.distinctUntilChanged(),
-        sortModeFlow.distinctUntilChanged(),
-    ) { place, sortMode -> place to sortMode }
-        .flatMapLatest { (place, sortMode) ->
-            val notes = when (place) {
-                is NotePlace.Folder -> getNotesAssociatedWithAFolderFlow(place.folderId)
-                is NotePlace.Container -> getNotesDirectlyInContainerFlow(place.containerId)
-                null -> null
-            }
-            notes?.map { it.inExplorerOrder(sortMode) } ?: flowOf(emptyList())
-        }
 
 /**
  * Metadata-only live notes in the open note's folder or directly in its container, sorted by [sortModeFlow].

@@ -310,11 +310,6 @@ class DriveClient(
         return DriveChangesPage(changes = changes, newStartPageToken = nextStartToken)
     }
 
-    // The files of the encrypted containers, out of the trash, oldest first
-    suspend fun listSealedFiles(): List<DriveFile> {
-        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } and trashed = false")
-    }
-
     suspend fun listTrashedSealedFiles(folderId: String): List<DriveFile> {
         return list(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } " +
@@ -338,11 +333,6 @@ class DriveClient(
 
     suspend fun listSealedSemanticIndexFiles(containerFolderId: String): List<DriveFile> =
         list("'$containerFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_SEMANTIC_INDEX' } and trashed = false")
-
-    suspend fun findSealedPoster(folderId: String, fileUuid: String): DriveFile? {
-        return listSealedPosterCopies(folderId, fileUuid)
-            .maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
-    }
 
     private fun escapeDriveQueryLiteral(value: String): String =
         value.replace("\\", "\\\\").replace("'", "\\'")

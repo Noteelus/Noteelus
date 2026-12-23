@@ -23,20 +23,11 @@ interface SemanticVectorDao {
     @Query("SELECT * FROM $SEMANTIC_VECTOR_TABLE WHERE deletedAt IS NULL AND modelId = :modelId AND modelVersion = :modelVersion")
     suspend fun getLiveForModel(modelId: String, modelVersion: String): List<SemanticVectorEntity>
 
-    @Query("SELECT * FROM $SEMANTIC_VECTOR_TABLE WHERE deletedAt IS NULL AND spaceUuid = :spaceUuid")
-    suspend fun getLiveForSpace(spaceUuid: String): List<SemanticVectorEntity>
-
     @Query("SELECT * FROM $SEMANTIC_VECTOR_TABLE WHERE spaceUuid = :spaceUuid AND containerUuid IS NULL")
     suspend fun getAllPlainForSpaceIncludingDeleted(spaceUuid: String): List<SemanticVectorEntity>
 
     @Query("SELECT * FROM $SEMANTIC_VECTOR_TABLE WHERE containerUuid = :containerUuid")
     suspend fun getAllForContainerIncludingDeleted(containerUuid: String): List<SemanticVectorEntity>
-
-    @Query("SELECT * FROM $SEMANTIC_VECTOR_TABLE WHERE ownerKind = :ownerKind AND ownerUuid = :ownerUuid AND deletedAt IS NULL")
-    suspend fun getByOwner(ownerKind: String, ownerUuid: String): List<SemanticVectorEntity>
-
-    @Query("SELECT * FROM $SEMANTIC_VECTOR_TABLE WHERE ownerUuid IN (:ownerUuids) AND deletedAt IS NULL")
-    suspend fun getLiveByOwners(ownerUuids: List<String>): List<SemanticVectorEntity>
 
     @Upsert
     suspend fun upsertAll(rows: List<SemanticVectorEntity>)
@@ -55,9 +46,6 @@ interface SemanticVectorDao {
 
     @Query("DELETE FROM $SEMANTIC_VECTOR_TABLE WHERE containerUuid = :containerUuid")
     suspend fun deleteForContainer(containerUuid: String)
-
-    @Query("DELETE FROM $SEMANTIC_VECTOR_TABLE WHERE containerUuid IS NULL AND spaceUuid = :spaceUuid")
-    suspend fun deletePlainForSpace(spaceUuid: String)
 
     @Query("DELETE FROM $SEMANTIC_VECTOR_TABLE")
     suspend fun deleteAll()

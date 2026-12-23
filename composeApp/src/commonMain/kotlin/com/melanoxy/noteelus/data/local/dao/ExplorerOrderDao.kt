@@ -14,7 +14,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.USER_PRE
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.withPlacedBeside
+import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.containerId
@@ -315,6 +317,28 @@ interface ExplorerOrderDao {
         val target = NotePlace.Folder(copyId)
         notesOf(source.id).inExplorerOrder(SortMode.Manual).forEachIndexed { notePosition, note ->
             insertNote(copyOf(note, target, note.title, notePosition, now))
+        }
+    }
+
+    // The order of these trees written into the positions, whole or not at all, and the sort turned
+    // to manual: for the repository, which alone can sort the sealed rows by their opened heads
+    @Transaction
+    suspend fun writeOrderShown(trees: List<NotesTree>) {
+        trees.forEach { tree ->
+            tree.containers.forEachIndexed { position, branch ->
+                writeContainerPosition(branch.container.id, position)
+                branch.notes.forEachIndexed { notePosition, note -> writeNotePosition(note.id, notePosition) }
+                writeFolderPositions(branch.folders)
+            }
+            writeFolderPositions(tree.folders)
+        }
+        writeSortMode(SortMode.Manual)
+    }
+
+    suspend fun writeFolderPositions(folders: List<FolderBranch>) {
+        folders.forEachIndexed { folderPosition, folder ->
+            writeFolderPosition(folder.folder.id, folderPosition)
+            folder.notes.forEachIndexed { notePosition, note -> writeNotePosition(note.id, notePosition) }
         }
     }
 

@@ -139,7 +139,7 @@ class DesktopSemanticIndexer(
             val driveMediaFlow = driveLocalMediaVersion ?: MutableStateFlow(0L)
             val lanMediaFlow = lanLocalMediaVersion ?: MutableStateFlow(0L)
             combine(
-                noteRepository.getSpacesTreeFlow(),
+                noteRepository.getSpacesMetadataTreeFlow(),
                 settingsStore.configFlow,
                 modelManager.packStatesFlow,
                 vaultFlow,

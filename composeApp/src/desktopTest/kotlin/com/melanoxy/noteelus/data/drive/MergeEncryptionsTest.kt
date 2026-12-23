@@ -131,8 +131,11 @@ class MergeEncryptionsTest {
     @Test
     fun aNoteBothDevicesHoldDifferentlyIsAConflict() = runBlocking<Unit> {
         encryptedTwice(bChangesTheShared = true)
+        val searchedBefore = b.vaultHere().openNonKeychainBodiesForSearch()
+        assertTrue(searchedBefore.isNotEmpty())
         // Open here: one entry, the other device's password
         assertEquals(MergeAnswer.Done, merge(null, passwordOfA))
+        assertEquals(searchedBefore, b.vaultHere().openNonKeychainBodiesForSearch().filterKeys { it in searchedBefore }, "the search reads the rows under the new key")
         b.synced()
         val conflict = b.conflicts().single { it.noteUuid == shared }
         assertEquals("changée sur B $marker", conflict.thisDevice.text)

@@ -391,13 +391,6 @@ class SealedFileReader internal constructor(
         loadChunk(chunkCount - 1)
     }
 
-    internal fun prefetchChunk(chunkIndex: Long): Boolean {
-        if (closed || containerKey.isWiped || chunkIndex !in 0L until chunkCount) return false
-        if (chunkIndex in chunkCache) return false
-        loadChunk(chunkIndex)
-        return true
-    }
-
     // Fast cache-only lookup for lock-free concurrent readers (must be called under reader mutex).
     // Returns copied byte count (>0) if the requested slice at position is already cached, 0 on miss,
     // or -1 at EOF.

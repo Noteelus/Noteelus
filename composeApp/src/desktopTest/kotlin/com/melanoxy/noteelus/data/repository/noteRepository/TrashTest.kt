@@ -127,6 +127,36 @@ class TrashTest {
         assertEquals(listOf("Note"), trashWithTheNote.await().map { it.title })
     }
 
+    // The queries that leave the locked containers out take every row when there is none to leave:
+    // NOT IN () is true, for a note or a folder of the root too, whose container is NULL
+    @Test
+    fun noContainerToLeaveLeavesNothing() = runTest {
+        val dao = database.trashDao()
+        val containerId = repository.createContainer("Container")
+        val rootFolder = folder("Root")
+        val folderInside = folderDao.insertLast(FolderEntity(name = "Inside", containerId = containerId, updatedInstant = oldInstant))
+        val ids = listOf(
+            note(rootFolder, "In the root folder"),
+            note(folderInside, "In a folder of the container"),
+            noteDao.insertLast(NoteEntity(folderId = null, containerId = containerId, title = "In the container", content = "", updatedInstant = oldInstant)),
+        )
+        folderDao.softDelete(rootFolder, deletedInstant = 2000)
+        folderDao.softDeleteContainer(containerId, deletedInstant = 2000)
+
+        assertEquals(ids, dao.trashedNoteIdsLeaving(emptyList()).sorted())
+        assertEquals(ids, dao.trashedNoteIdsBeforeLeaving(3000, emptyList()).sorted())
+        assertEquals(3, dao.trashedNotesCleanupLeaving(emptyList()).size)
+        assertEquals(3, dao.trashedNotesCleanupBeforeLeaving(3000, emptyList()).size)
+        assertTrue(dao.hasDeletedParentsLeavingFlow(emptyList()).first())
+        assertEquals(ids.take(1), dao.trashedNoteIdsLeaving(listOf(containerId)))
+
+        dao.emptyDeletedBefore(2000)
+        assertEquals(3L, rowCount("note"))
+        dao.emptyDeletedBefore(3000)
+        assertEquals(listOf(0L, 0L, 0L), listOf(rowCount("note"), rowCount("folder"), rowCount("container")))
+        assertFalse(dao.hasDeletedParentsLeavingFlow(emptyList()).first())
+    }
+
     // ---- RESTORE ----
 
     @Test
