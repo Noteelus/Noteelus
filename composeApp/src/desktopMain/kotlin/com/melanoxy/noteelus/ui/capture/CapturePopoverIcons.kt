@@ -551,6 +551,58 @@ internal object CapturePopoverIcons {
             }
         }
     }
+
+    val AnnotateBackground: ImageVector by lazy {
+        strokeIcon("AnnotateBackground") {
+            // Outer rounded canvas frame
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5.5f, 3.5f)
+                horizontalLineTo(18.5f)
+                quadTo(20.5f, 3.5f, 20.5f, 5.5f)
+                verticalLineTo(18.5f)
+                quadTo(20.5f, 20.5f, 18.5f, 20.5f)
+                horizontalLineTo(5.5f)
+                quadTo(3.5f, 20.5f, 3.5f, 18.5f)
+                verticalLineTo(5.5f)
+                quadTo(3.5f, 3.5f, 5.5f, 3.5f)
+                close()
+            }
+            // Centered inner screenshot card
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(8.5f, 7.5f)
+                horizontalLineTo(15.5f)
+                quadTo(16.5f, 7.5f, 16.5f, 8.5f)
+                verticalLineTo(15.5f)
+                quadTo(16.5f, 16.5f, 15.5f, 16.5f)
+                horizontalLineTo(8.5f)
+                quadTo(7.5f, 16.5f, 7.5f, 15.5f)
+                verticalLineTo(8.5f)
+                quadTo(7.5f, 7.5f, 8.5f, 7.5f)
+                close()
+            }
+            // Subtle corner backdrop tick lines
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.5f,
+                strokeLineCap = StrokeCap.Round,
+            ) {
+                moveTo(4f, 4f); lineTo(7.6f, 7.6f)
+                moveTo(20f, 4f); lineTo(16.4f, 7.6f)
+                moveTo(4f, 20f); lineTo(7.6f, 16.4f)
+                moveTo(20f, 20f); lineTo(16.4f, 16.4f)
+            }
+        }
+    }
 }
 
 private inline fun strokeIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =

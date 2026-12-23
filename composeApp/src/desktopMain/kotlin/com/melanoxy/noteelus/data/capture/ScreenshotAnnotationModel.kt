@@ -200,3 +200,167 @@ sealed class ScreenshotAnnotation {
         }
     }
 }
+
+enum class AnnotationBackgroundPreset(
+    val labelFr: String,
+    val resourceFileName: String? = null,
+    val gradientStartArgb: Int = 0,
+    val gradientMidArgb: Int = 0,
+    val gradientEndArgb: Int = 0,
+) {
+    NONE("Aucun"),
+    AURORA_SILK("Aurore", resourceFileName = "bg_aurora_silk.jpg"),
+    SUNSET_DUNES("Dunes", resourceFileName = "bg_sunset_dunes.jpg"),
+    OCEAN_GLASS("Océan", resourceFileName = "bg_ocean_glass.jpg"),
+    PASTEL_BLOOM("Pastel", resourceFileName = "bg_pastel_bloom.jpg"),
+    OBSIDIAN_PRISM("Obsidienne", resourceFileName = "bg_obsidian_prism.jpg"),
+    EMERALD_MIST("Émeraude", resourceFileName = "bg_emerald_mist.jpg"),
+    GRADIENT_CORAL(
+        "Corail",
+        gradientStartArgb = 0xFFFF6B6B.toInt(),
+        gradientMidArgb = 0xFFFF8E53.toInt(),
+        gradientEndArgb = 0xFFFFC371.toInt(),
+    ),
+    GRADIENT_OCEAN(
+        "Azur",
+        gradientStartArgb = 0xFF0EA5E9.toInt(),
+        gradientMidArgb = 0xFF3B82F6.toInt(),
+        gradientEndArgb = 0xFF6366F1.toInt(),
+    ),
+    GRADIENT_MIDNIGHT(
+        "Nuit",
+        gradientStartArgb = 0xFF0F172A.toInt(),
+        gradientMidArgb = 0xFF1E1B4B.toInt(),
+        gradientEndArgb = 0xFF312E81.toInt(),
+    ),
+    GRADIENT_PAPER(
+        "Sable",
+        gradientStartArgb = 0xFFF8FAFC.toInt(),
+        gradientMidArgb = 0xFFF1E8DF.toInt(),
+        gradientEndArgb = 0xFFE2E8F0.toInt(),
+    ),
+    CUSTOM("Image");
+
+    val isGradient: Boolean get() = gradientStartArgb != 0 || gradientEndArgb != 0
+}
+
+enum class BackgroundAspectRatio(val label: String, val ratio: Float?) {
+    AUTO("Auto", null),
+    WIDESCREEN_16_9("16:9", 16f / 9f),
+    CLASSIC_4_3("4:3", 4f / 3f),
+    SQUARE_1_1("1:1", 1f),
+}
+
+data class AnnotationBackgroundSpec(
+    val preset: AnnotationBackgroundPreset = AnnotationBackgroundPreset.NONE,
+    val padding: Float = 0.45f,
+    val cornerRadius: Float = 0.35f,
+    val shadow: Float = 0.60f,
+    val blur: Float = 0.0f,
+    val inset: Float = 0.0f,
+    val aspectRatio: BackgroundAspectRatio = BackgroundAspectRatio.AUTO,
+    val customImageBytes: ByteArray? = null,
+) {
+    val isEnabled: Boolean
+        get() = preset != AnnotationBackgroundPreset.NONE &&
+            (preset != AnnotationBackgroundPreset.CUSTOM || customImageBytes != null)
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AnnotationBackgroundSpec) return false
+        return preset == other.preset &&
+            padding == other.padding &&
+            cornerRadius == other.cornerRadius &&
+            shadow == other.shadow &&
+            blur == other.blur &&
+            inset == other.inset &&
+            aspectRatio == other.aspectRatio &&
+            customImageBytes.contentEquals(other.customImageBytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = preset.hashCode()
+        result = 31 * result + padding.hashCode()
+        result = 31 * result + cornerRadius.hashCode()
+        result = 31 * result + shadow.hashCode()
+        result = 31 * result + blur.hashCode()
+        result = 31 * result + inset.hashCode()
+        result = 31 * result + aspectRatio.hashCode()
+        result = 31 * result + (customImageBytes?.contentHashCode() ?: 0)
+        return result
+    }
+}
+
+data class AnnotationBackgroundLayout(
+    val canvasW: Float,
+    val canvasH: Float,
+    val contentLeft: Float,
+    val contentTop: Float,
+    val contentW: Float,
+    val contentH: Float,
+    val cornerRadiusPx: Float,
+    val insetPx: Float,
+    val shadowStrength: Float,
+    val blurSigmaPx: Float,
+)
+
+fun computeAnnotationBackgroundLayout(
+    contentW: Float,
+    contentH: Float,
+    spec: AnnotationBackgroundSpec,
+): AnnotationBackgroundLayout {
+    val safeW = contentW.coerceAtLeast(1f)
+    val safeH = contentH.coerceAtLeast(1f)
+    if (!spec.isEnabled) {
+        return AnnotationBackgroundLayout(
+            canvasW = safeW,
+            canvasH = safeH,
+            contentLeft = 0f,
+            contentTop = 0f,
+            contentW = safeW,
+            contentH = safeH,
+            cornerRadiusPx = 0f,
+            insetPx = 0f,
+            shadowStrength = 0f,
+            blurSigmaPx = 0f,
+        )
+    }
+    val minDim = kotlin.math.min(safeW, safeH)
+    val padPx = minDim * 0.28f * spec.padding.coerceIn(0f, 1f)
+    val insetPx = minDim * 0.045f * spec.inset.coerceIn(0f, 1f)
+    val rawW = safeW + (padPx + insetPx) * 2f
+    val rawH = safeH + (padPx + insetPx) * 2f
+    val targetRatio = spec.aspectRatio.ratio
+    val canvasW: Float
+    val canvasH: Float
+    if (targetRatio != null && targetRatio > 0.05f) {
+        val currentRatio = rawW / rawH
+        if (currentRatio < targetRatio) {
+            canvasW = rawH * targetRatio
+            canvasH = rawH
+        } else {
+            canvasW = rawW
+            canvasH = rawW / targetRatio
+        }
+    } else {
+        canvasW = rawW
+        canvasH = rawH
+    }
+    val contentLeft = (canvasW - safeW) * 0.5f
+    val contentTop = (canvasH - safeH) * 0.5f
+    val cornerRadiusPx = (minDim * 0.08f * spec.cornerRadius.coerceIn(0f, 1f)).coerceAtMost(minDim * 0.25f)
+    val shadowStrength = spec.shadow.coerceIn(0f, 1f)
+    val blurSigmaPx = minDim * 0.045f * spec.blur.coerceIn(0f, 1f)
+    return AnnotationBackgroundLayout(
+        canvasW = canvasW,
+        canvasH = canvasH,
+        contentLeft = contentLeft,
+        contentTop = contentTop,
+        contentW = safeW,
+        contentH = safeH,
+        cornerRadiusPx = cornerRadiusPx,
+        insetPx = insetPx,
+        shadowStrength = shadowStrength,
+        blurSigmaPx = blurSigmaPx,
+    )
+}

@@ -3,11 +3,17 @@ package com.melanoxy.noteelus.data.capture
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Color
+import org.jetbrains.skia.Color4f
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.FilterBlurMode
+import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Font
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.FontStyle
+import org.jetbrains.skia.Gradient
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageFilter
+import org.jetbrains.skia.MaskFilter
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.PaintMode
 import org.jetbrains.skia.PaintStrokeCap
@@ -16,9 +22,11 @@ import org.jetbrains.skia.PathBuilder
 import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
 import org.jetbrains.skia.TextLine
 import org.jetbrains.skia.Typeface
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -31,11 +39,196 @@ import kotlin.math.sin
 object ScreenshotAnnotationRenderer {
 
     private const val MAX_OUTPUT_DIM = 16_000
+    private val presetBytesCache = ConcurrentHashMap<AnnotationBackgroundPreset, ByteArray>()
 
-    fun renderToPng(basePngBytes: ByteArray, annotations: List<ScreenshotAnnotation>): ByteArray {
-        if (annotations.isEmpty()) return basePngBytes
+    internal fun loadPresetBackgroundBytes(preset: AnnotationBackgroundPreset): ByteArray? {
+        val fileName = preset.resourceFileName ?: return null
+        presetBytesCache[preset]?.let { return it }
+        val loaded = runCatching {
+            ScreenshotAnnotationRenderer::class.java
+                .getResourceAsStream("/capture/backgrounds/$fileName")
+                ?.use { it.readBytes() }
+        }.getOrNull() ?: return null
+        presetBytesCache[preset] = loaded
+        return loaded
+    }
+
+    internal fun decodeSkiaImage(bytes: ByteArray, maxWidthPx: Int? = null): Image? {
+        val full = runCatching { Image.makeFromEncoded(bytes) }.getOrNull() ?: return null
+        if (maxWidthPx == null || full.width <= maxWidthPx) return full
+        return full.use { src ->
+            val targetW = maxWidthPx.coerceAtLeast(1)
+            val targetH = ((src.height.toFloat() / src.width.coerceAtLeast(1).toFloat()) * targetW)
+                .roundToInt()
+                .coerceAtLeast(1)
+            Surface.makeRasterN32Premul(targetW, targetH).use { surf ->
+                surf.canvas.drawImageRect(
+                    src,
+                    Rect.makeWH(src.width.toFloat(), src.height.toFloat()),
+                    Rect.makeWH(targetW.toFloat(), targetH.toFloat()),
+                    SamplingMode.MITCHELL,
+                    null,
+                    strict = true,
+                )
+                surf.makeImageSnapshot()
+            }
+        }
+    }
+
+    internal fun drawBackgroundLayer(
+        canvas: Canvas,
+        rect: Rect,
+        spec: AnnotationBackgroundSpec,
+        sourceImage: Image?,
+        blurSigmaPx: Float,
+    ) {
+        if (rect.width <= 0f || rect.height <= 0f) return
+        canvas.save()
+        canvas.clipRect(rect)
+        val filter = if (blurSigmaPx > 0.25f) {
+            ImageFilter.makeBlur(blurSigmaPx, blurSigmaPx, FilterTileMode.CLAMP)
+        } else {
+            null
+        }
+        try {
+            if (sourceImage != null) {
+                val srcW = sourceImage.width.toFloat().coerceAtLeast(1f)
+                val srcH = sourceImage.height.toFloat().coerceAtLeast(1f)
+                val srcRatio = srcW / srcH
+                val dstRatio = rect.width / rect.height
+                val srcRect = if (srcRatio > dstRatio) {
+                    val cropW = srcH * dstRatio
+                    val left = (srcW - cropW) * 0.5f
+                    Rect.makeXYWH(left, 0f, cropW, srcH)
+                } else {
+                    val cropH = srcW / dstRatio
+                    val top = (srcH - cropH) * 0.5f
+                    Rect.makeXYWH(0f, top, srcW, cropH)
+                }
+                Paint().apply {
+                    isAntiAlias = true
+                    imageFilter = filter
+                }.use { paint ->
+                    canvas.drawImageRect(sourceImage, srcRect, rect, SamplingMode.MITCHELL, paint, strict = true)
+                }
+            } else {
+                val colors = if (spec.preset.isGradient) {
+                    intArrayOf(
+                        spec.preset.gradientStartArgb,
+                        spec.preset.gradientMidArgb.takeIf { it != 0 } ?: spec.preset.gradientStartArgb,
+                        spec.preset.gradientEndArgb,
+                    )
+                } else {
+                    intArrayOf(0xFF4F46E5.toInt(), 0xFF7C3AED.toInt(), 0xFFEC4899.toInt())
+                }
+                val color4fs = colors.map { Color4f(it) }.toTypedArray()
+                val gradient = Gradient(
+                    Gradient.Colors(
+                        colors = color4fs,
+                        positions = floatArrayOf(0f, 0.52f, 1f),
+                        tileMode = FilterTileMode.CLAMP,
+                    ),
+                )
+                Shader.makeLinearGradient(
+                    rect.left,
+                    rect.top,
+                    rect.right,
+                    rect.bottom,
+                    gradient,
+                ).use { shader ->
+                    Paint().apply {
+                        isAntiAlias = true
+                        this.shader = shader
+                        imageFilter = filter
+                    }.use { paint ->
+                        canvas.drawRect(rect, paint)
+                    }
+                }
+            }
+        } finally {
+            filter?.close()
+            canvas.restore()
+        }
+    }
+
+    internal fun drawCardFrameAndShadow(
+        canvas: Canvas,
+        contentRect: Rect,
+        cornerRadiusPx: Float,
+        insetPx: Float,
+        shadowStrength: Float,
+    ) {
+        val outerRect = Rect.makeLTRB(
+            contentRect.left - insetPx,
+            contentRect.top - insetPx,
+            contentRect.right + insetPx,
+            contentRect.bottom + insetPx,
+        )
+        val outerRadius = (cornerRadiusPx + insetPx * 0.55f).coerceAtLeast(0f)
+        val outerRRect = RRect.makeXYWH(outerRect.left, outerRect.top, outerRect.width, outerRect.height, outerRadius)
+        val minDim = min(contentRect.width, contentRect.height).coerceAtLeast(1f)
+
+        if (shadowStrength > 0.01f) {
+            val s = shadowStrength.coerceIn(0f, 1f)
+            val ambSigma = (minDim * 0.040f * s).coerceAtLeast(1f)
+            val ambDy = minDim * 0.026f * s
+            val ambAlpha = (128f * s).roundToInt().coerceIn(0, 150)
+            MaskFilter.makeBlur(FilterBlurMode.NORMAL, ambSigma).use { blur ->
+                Paint().apply {
+                    isAntiAlias = true
+                    color = Color.makeARGB(ambAlpha, 0, 0, 0)
+                    maskFilter = blur
+                }.use { paint ->
+                    canvas.drawRRect(
+                        RRect.makeXYWH(outerRect.left, outerRect.top + ambDy, outerRect.width, outerRect.height, outerRadius),
+                        paint,
+                    )
+                }
+            }
+            val cntSigma = (minDim * 0.014f * s).coerceAtLeast(0.8f)
+            val cntDy = minDim * 0.008f * s
+            val cntAlpha = (84f * s).roundToInt().coerceIn(0, 110)
+            MaskFilter.makeBlur(FilterBlurMode.NORMAL, cntSigma).use { blur ->
+                Paint().apply {
+                    isAntiAlias = true
+                    color = Color.makeARGB(cntAlpha, 0, 0, 0)
+                    maskFilter = blur
+                }.use { paint ->
+                    canvas.drawRRect(
+                        RRect.makeXYWH(outerRect.left, outerRect.top + cntDy, outerRect.width, outerRect.height, outerRadius),
+                        paint,
+                    )
+                }
+            }
+        }
+
+        if (insetPx > 0.5f) {
+            Paint().apply {
+                isAntiAlias = true
+                mode = PaintMode.FILL
+                color = Color.makeARGB(64, 255, 255, 255)
+            }.use { fillPaint ->
+                canvas.drawRRect(outerRRect, fillPaint)
+            }
+            Paint().apply {
+                isAntiAlias = true
+                mode = PaintMode.STROKE
+                strokeWidth = max(1f, minDim * 0.0022f)
+                color = Color.makeARGB(105, 255, 255, 255)
+            }.use { borderPaint ->
+                canvas.drawRRect(outerRRect, borderPaint)
+            }
+        }
+    }
+
+    fun renderToPng(
+        basePngBytes: ByteArray,
+        annotations: List<ScreenshotAnnotation>,
+        background: AnnotationBackgroundSpec = AnnotationBackgroundSpec(),
+    ): ByteArray {
+        if (annotations.isEmpty() && !background.isEnabled) return basePngBytes
         return Image.makeFromEncoded(basePngBytes).use { baseImage ->
-            renderToPngWithBase(baseImage, basePngBytes, annotations)
+            renderToPngWithBase(baseImage, basePngBytes, annotations, background)
         }
     }
 
@@ -43,6 +236,7 @@ object ScreenshotAnnotationRenderer {
         baseImage: Image,
         basePngBytes: ByteArray,
         annotations: List<ScreenshotAnnotation>,
+        background: AnnotationBackgroundSpec,
     ): ByteArray {
         val w = baseImage.width.coerceAtLeast(1)
         val h = baseImage.height.coerceAtLeast(1)
@@ -78,51 +272,111 @@ object ScreenshotAnnotationRenderer {
                 else -> Unit
             }
         }
-        val outW = (maxX - minX).coerceIn(1, MAX_OUTPUT_DIM)
-        val outH = (maxY - minY).coerceIn(1, MAX_OUTPUT_DIM)
-        val offsetX = (-minX).toFloat()
-        val offsetY = (-minY).toFloat()
+        val fgW = (maxX - minX).coerceIn(1, MAX_OUTPUT_DIM)
+        val fgH = (maxY - minY).coerceIn(1, MAX_OUTPUT_DIM)
+        val bgLayout = computeAnnotationBackgroundLayout(fgW.toFloat(), fgH.toFloat(), background)
+        val outW = bgLayout.canvasW.roundToInt().coerceIn(1, MAX_OUTPUT_DIM)
+        val outH = bgLayout.canvasH.roundToInt().coerceIn(1, MAX_OUTPUT_DIM)
+        val offsetX = bgLayout.contentLeft - minX.toFloat()
+        val offsetY = bgLayout.contentTop - minY.toFloat()
 
         val surface = Surface.makeRasterN32Premul(outW, outH)
         return surface.use { s ->
             val canvas = s.canvas
-            canvas.drawImage(baseImage, offsetX, offsetY)
-
-            // Match live editor z-order: ImageOverlays first, then vector annotations, then StepBadges on top.
-            val overlays = annotations.filterIsInstance<ScreenshotAnnotation.ImageOverlay>()
-            val vectors = annotations.filter {
-                it !is ScreenshotAnnotation.ImageOverlay && it !is ScreenshotAnnotation.StepBadge
-            }
-            val badges = annotations.filterIsInstance<ScreenshotAnnotation.StepBadge>()
-
-            for (ann in overlays) {
-                drawImageOverlay(canvas, w, h, offsetX, offsetY, ann)
-            }
-            for (ann in vectors) {
-                when (ann) {
-                    is ScreenshotAnnotation.Blur -> {
-                        s.makeImageSnapshot().use { snapshot ->
-                            Bitmap.makeFromImage(snapshot).use { bmp ->
-                                drawPixelatedBlur(canvas, bmp, w, h, outW, outH, offsetX, offsetY, ann)
-                            }
-                        }
-                    }
-                    is ScreenshotAnnotation.Highlight -> drawHighlight(canvas, w, h, offsetX, offsetY, ann)
-                    is ScreenshotAnnotation.Rectangle -> drawRectangle(canvas, w, h, minDim, offsetX, offsetY, ann)
-                    is ScreenshotAnnotation.Freehand -> drawFreehand(canvas, w, h, minDim, offsetX, offsetY, ann)
-                    is ScreenshotAnnotation.Arrow -> drawArrow(canvas, w, h, minDim, offsetX, offsetY, ann)
-                    is ScreenshotAnnotation.TextLabel -> drawTextLabel(canvas, w, h, outW, outH, minDim, offsetX, offsetY, ann)
-                    is ScreenshotAnnotation.ImageOverlay,
-                    is ScreenshotAnnotation.StepBadge -> Unit
+            if (background.isEnabled) {
+                val bgBytes = when (background.preset) {
+                    AnnotationBackgroundPreset.CUSTOM -> background.customImageBytes
+                    else -> loadPresetBackgroundBytes(background.preset)
                 }
-            }
-            for (ann in badges) {
-                drawStepBadge(canvas, w, h, minDim, offsetX, offsetY, ann)
+                val bgImg = bgBytes?.let { decodeSkiaImage(it) }
+                try {
+                    drawBackgroundLayer(
+                        canvas = canvas,
+                        rect = Rect.makeWH(outW.toFloat(), outH.toFloat()),
+                        spec = background,
+                        sourceImage = bgImg,
+                        blurSigmaPx = bgLayout.blurSigmaPx,
+                    )
+                } finally {
+                    bgImg?.close()
+                }
+                val contentRect = Rect.makeXYWH(bgLayout.contentLeft, bgLayout.contentTop, fgW.toFloat(), fgH.toFloat())
+                drawCardFrameAndShadow(
+                    canvas = canvas,
+                    contentRect = contentRect,
+                    cornerRadiusPx = bgLayout.cornerRadiusPx,
+                    insetPx = bgLayout.insetPx,
+                    shadowStrength = bgLayout.shadowStrength,
+                )
+                canvas.save()
+                if (bgLayout.cornerRadiusPx > 0.5f) {
+                    canvas.clipRRect(
+                        RRect.makeXYWH(
+                            contentRect.left,
+                            contentRect.top,
+                            contentRect.width,
+                            contentRect.height,
+                            bgLayout.cornerRadiusPx,
+                        ),
+                        antiAlias = true,
+                    )
+                }
+                canvas.drawImage(baseImage, offsetX, offsetY)
+                canvas.restore()
+                drawAnnotationsOnto(canvas, s, annotations, w, h, outW, outH, minDim, offsetX, offsetY)
+            } else {
+                canvas.drawImage(baseImage, offsetX, offsetY)
+                drawAnnotationsOnto(canvas, s, annotations, w, h, outW, outH, minDim, offsetX, offsetY)
             }
 
             s.makeImageSnapshot().use { resultImage ->
                 resultImage.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes } ?: basePngBytes
             }
+        }
+    }
+
+    private fun drawAnnotationsOnto(
+        canvas: Canvas,
+        surface: Surface,
+        annotations: List<ScreenshotAnnotation>,
+        w: Int,
+        h: Int,
+        outW: Int,
+        outH: Int,
+        minDim: Float,
+        offsetX: Float,
+        offsetY: Float,
+    ) {
+        // Match live editor z-order: ImageOverlays first, then vector annotations, then StepBadges on top.
+        val overlays = annotations.filterIsInstance<ScreenshotAnnotation.ImageOverlay>()
+        val vectors = annotations.filter {
+            it !is ScreenshotAnnotation.ImageOverlay && it !is ScreenshotAnnotation.StepBadge
+        }
+        val badges = annotations.filterIsInstance<ScreenshotAnnotation.StepBadge>()
+
+        for (ann in overlays) {
+            drawImageOverlay(canvas, w, h, offsetX, offsetY, ann)
+        }
+        for (ann in vectors) {
+            when (ann) {
+                is ScreenshotAnnotation.Blur -> {
+                    surface.makeImageSnapshot().use { snapshot ->
+                        Bitmap.makeFromImage(snapshot).use { bmp ->
+                            drawPixelatedBlur(canvas, bmp, w, h, outW, outH, offsetX, offsetY, ann)
+                        }
+                    }
+                }
+                is ScreenshotAnnotation.Highlight -> drawHighlight(canvas, w, h, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.Rectangle -> drawRectangle(canvas, w, h, minDim, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.Freehand -> drawFreehand(canvas, w, h, minDim, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.Arrow -> drawArrow(canvas, w, h, minDim, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.TextLabel -> drawTextLabel(canvas, w, h, outW, outH, minDim, offsetX, offsetY, ann)
+                is ScreenshotAnnotation.ImageOverlay,
+                is ScreenshotAnnotation.StepBadge -> Unit
+            }
+        }
+        for (ann in badges) {
+            drawStepBadge(canvas, w, h, minDim, offsetX, offsetY, ann)
         }
     }
 
