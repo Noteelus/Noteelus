@@ -202,6 +202,7 @@ kotlin {
             implementation(projects.core.crypto)
             implementation(projects.core.designsystem)
             implementation(projects.core.filekit)
+            implementation(projects.core.notee)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
