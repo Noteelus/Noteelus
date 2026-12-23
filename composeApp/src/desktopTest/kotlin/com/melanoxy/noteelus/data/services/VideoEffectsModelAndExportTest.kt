@@ -1,7 +1,11 @@
 package com.melanoxy.noteelus.data.services
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.ui.components.items.mediaEditor.computeDroppedEffectStartMs
+import com.melanoxy.noteelus.ui.components.items.mediaEditor.mapRootPointerToTimelineMs
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -205,5 +209,35 @@ class VideoEffectsModelAndExportTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun timelineDropMappingHandlesUnzoomedZoomedAndOutOfBoundsPointers() {
+        val viewport = Rect(left = 100f, top = 400f, right = 616f, bottom = 520f)
+        val padPx = 8f
+        val trackW = 500f
+        val durationMs = 10_000L
+
+        // Unzoomed center & edges
+        assertEquals(0L, mapRootPointerToTimelineMs(Offset(108f, 440f), viewport, padPx, trackW, 0f, durationMs))
+        assertEquals(5_000L, mapRootPointerToTimelineMs(Offset(358f, 460f), viewport, padPx, trackW, 0f, durationMs))
+        assertEquals(10_000L, mapRootPointerToTimelineMs(Offset(608f, 440f), viewport, padPx, trackW, 0f, durationMs))
+
+        // Zoomed 2x (trackW = 1000f) scrolled by 250f -> viewport left+pad maps to 250/1000 = 2500ms
+        assertEquals(2_500L, mapRootPointerToTimelineMs(Offset(108f, 460f), viewport, padPx, 1_000f, 250f, durationMs))
+        assertEquals(5_000L, mapRootPointerToTimelineMs(Offset(358f, 460f), viewport, padPx, 1_000f, 250f, durationMs))
+
+        // Outside vertical/horizontal bounds or invalid duration -> null
+        assertNull(mapRootPointerToTimelineMs(Offset(358f, 380f), viewport, padPx, trackW, 0f, durationMs, verticalSlopPx = 16f))
+        assertNull(mapRootPointerToTimelineMs(Offset(358f, 540f), viewport, padPx, trackW, 0f, durationMs, verticalSlopPx = 16f))
+        assertNull(mapRootPointerToTimelineMs(Offset(80f, 460f), viewport, padPx, trackW, 0f, durationMs))
+        assertNull(mapRootPointerToTimelineMs(Offset(640f, 460f), viewport, padPx, trackW, 0f, durationMs))
+        assertNull(mapRootPointerToTimelineMs(Offset(358f, 460f), viewport, padPx, trackW, 0f, 0L))
+
+        // Dropped effect centering & clamping
+        assertEquals(3_750L, computeDroppedEffectStartMs(5_000L, durationMs = 10_000L, defaultSpanMs = 2_500L))
+        assertEquals(0L, computeDroppedEffectStartMs(500L, durationMs = 10_000L, defaultSpanMs = 2_500L))
+        assertEquals(7_500L, computeDroppedEffectStartMs(9_600L, durationMs = 10_000L, defaultSpanMs = 2_500L))
+        assertEquals(0L, computeDroppedEffectStartMs(800L, durationMs = 1_500L, defaultSpanMs = 2_500L))
     }
 }
