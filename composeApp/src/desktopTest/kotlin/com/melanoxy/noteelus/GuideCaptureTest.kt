@@ -219,7 +219,7 @@ class GuideCaptureTest {
     }
 
     private val demoFilesDir: File by lazy {
-        File(repoRoot, "composeApp/src/commonMain/composeResources/files/demo")
+        RepoPaths.composeResource("files/demo")
     }
 
     @BeforeTest

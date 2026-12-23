@@ -276,6 +276,7 @@ kotlin {
         }
 
         desktopTest.dependencies {
+            implementation(projects.testing.fixtures)
             // The tests open databases of their own, in memory or in a temporary folder
             implementation(libs.sqlite.bundled)
             implementation(libs.ktor.client.mock)

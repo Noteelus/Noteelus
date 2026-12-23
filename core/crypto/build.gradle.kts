@@ -9,6 +9,9 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)
         }
+        desktopTest.dependencies {
+            implementation(projects.testing.fixtures)
+        }
         wasmJsMain.dependencies {
             // The browser's SubtleCrypto answers with promises
             implementation(libs.kotlinx.coroutines.core)
