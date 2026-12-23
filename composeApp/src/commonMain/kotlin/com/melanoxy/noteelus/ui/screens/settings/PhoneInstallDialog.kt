@@ -35,11 +35,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.install.PhoneInstallOffer
-import com.melanoxy.noteelus.data.install.PhoneInstallSession
-import com.melanoxy.noteelus.data.install.PhoneInstaller
-import com.melanoxy.noteelus.data.install.QrCode
-import com.melanoxy.noteelus.data.install.QrMatrix
+import com.melanoxy.noteelus.data.update.install.PhoneInstallOffer
+import com.melanoxy.noteelus.data.update.install.PhoneInstallSession
+import com.melanoxy.noteelus.data.update.install.PhoneInstaller
+import com.melanoxy.noteelus.data.update.install.QrCode
+import com.melanoxy.noteelus.data.update.install.QrMatrix
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize

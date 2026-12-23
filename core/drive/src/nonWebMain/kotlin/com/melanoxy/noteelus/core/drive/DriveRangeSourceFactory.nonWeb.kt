@@ -1,14 +1,14 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.crypto.SealedFileReader
 
-internal actual fun openDriveRangeSource(
+actual fun openDriveRangeSource(
     drive: DriveClient,
     fileId: String,
     size: Long,
 ): RandomAccessByteSource? = DriveRangeSource(drive, fileId, size)
 
-internal actual fun SealedFileReader.asThreadSafeSource(
+actual fun SealedFileReader.asThreadSafeSource(
     prefetchChunks: Int,
 ): RandomAccessByteSource = asThreadSafeSourceWithPrefetch(prefetchChunks)

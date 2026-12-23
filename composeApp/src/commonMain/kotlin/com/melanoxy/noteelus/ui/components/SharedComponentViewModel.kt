@@ -765,7 +765,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     // The dialogs of the encrypted containers, none where the app has no vault (a test's graph)
     private val containerDialogs: ContainerDialogs? = getKoin().getOrNull()
-    private val driveAuth: com.melanoxy.noteelus.data.drive.DriveAuth? = getKoin().getOrNull()
+    private val driveAuth: com.melanoxy.noteelus.core.drive.DriveAuth? = getKoin().getOrNull()
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val sharedDriveService: SharedDriveService? = getKoin().getOrNull()
     private val lanSpaceService: LanSpaceService? = getKoin().getOrNull()
@@ -1031,13 +1031,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = false)
 
     private val primaryDriveEmailStateFlow: StateFlow<String?> = (driveAuth?.account
-        ?: MutableStateFlow<com.melanoxy.noteelus.data.drive.DriveAccount>(com.melanoxy.noteelus.data.drive.DriveAccount.NotSetUp))
-        .map { (it as? com.melanoxy.noteelus.data.drive.DriveAccount.SignedIn)?.email }
+        ?: MutableStateFlow<com.melanoxy.noteelus.core.drive.DriveAccount>(com.melanoxy.noteelus.core.drive.DriveAccount.NotSetUp))
+        .map { (it as? com.melanoxy.noteelus.core.drive.DriveAccount.SignedIn)?.email }
         .distinctUntilChanged()
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = null)
 
     private val secondaryDriveEmailsStateFlow: StateFlow<List<String>> = (driveAuth?.secondaryAccounts
-        ?: MutableStateFlow<List<com.melanoxy.noteelus.data.drive.SecondaryDriveAccount>>(emptyList()))
+        ?: MutableStateFlow<List<com.melanoxy.noteelus.core.drive.SecondaryDriveAccount>>(emptyList()))
         .map { accounts -> accounts.map { it.email } }
         .distinctUntilChanged()
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
@@ -1176,11 +1176,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             if (driveAuth == null) {
                 driveConnected
             } else if (owningEmail.isNullOrBlank()) {
-                driveAuth.account.value is com.melanoxy.noteelus.data.drive.DriveAccount.SignedIn
+                driveAuth.account.value is com.melanoxy.noteelus.core.drive.DriveAccount.SignedIn
             } else {
                 driveAuth.secondaryAccounts.value.any {
                     it.email.equals(owningEmail, ignoreCase = true) &&
-                        it.account is com.melanoxy.noteelus.data.drive.DriveAccount.SignedIn
+                        it.account is com.melanoxy.noteelus.core.drive.DriveAccount.SignedIn
                 }
             }
             )
@@ -2118,7 +2118,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             is ActionBarAction.AddSecondaryDriveAccountForSpace -> viewModelScope.launch {
                 val auth = driveAuth
-                if (auth == null || auth.account.value is com.melanoxy.noteelus.data.drive.DriveAccount.NotSetUp) {
+                if (auth == null || auth.account.value is com.melanoxy.noteelus.core.drive.DriveAccount.NotSetUp) {
                     openSettings()
                     return@launch
                 }
@@ -3057,11 +3057,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val newKey = targetEmail?.trim()?.lowercase().orEmpty()
         if (oldKey == newKey) return
         val oldAccountSignedIn = if (oldKey.isEmpty()) {
-            driveAuth?.account?.value is com.melanoxy.noteelus.data.drive.DriveAccount.SignedIn
+            driveAuth?.account?.value is com.melanoxy.noteelus.core.drive.DriveAccount.SignedIn
         } else {
             driveAuth?.secondaryAccounts?.value?.any {
                 it.email.equals(oldKey, ignoreCase = true) &&
-                    it.account is com.melanoxy.noteelus.data.drive.DriveAccount.SignedIn
+                    it.account is com.melanoxy.noteelus.core.drive.DriveAccount.SignedIn
             } == true
         }
 

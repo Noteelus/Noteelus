@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_NOTE
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_ONLY
+import com.melanoxy.noteelus.core.drive.kind
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json

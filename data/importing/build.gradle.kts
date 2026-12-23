@@ -2,7 +2,6 @@
 // text, a zip of them) and writes the note it becomes
 plugins {
     id("noteelus.kmp.library")
-    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {

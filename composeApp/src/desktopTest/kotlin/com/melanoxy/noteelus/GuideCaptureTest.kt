@@ -51,11 +51,11 @@ import com.melanoxy.noteelus.data.capture.DesktopCaptureSettingsSnapshot
 import com.melanoxy.noteelus.data.capture.ShortcutSettingUi
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
-import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
-import com.melanoxy.noteelus.data.install.PhoneInstallOffer
-import com.melanoxy.noteelus.data.install.PhoneInstallSession
-import com.melanoxy.noteelus.data.install.PhoneInstaller
+import com.melanoxy.noteelus.data.update.install.PhoneInstallOffer
+import com.melanoxy.noteelus.data.update.install.PhoneInstallSession
+import com.melanoxy.noteelus.data.update.install.PhoneInstaller
 import com.melanoxy.noteelus.data.keychain.KeychainCustomField
 import com.melanoxy.noteelus.data.keychain.KeychainEntry
 import com.melanoxy.noteelus.data.keychain.KeychainEntryKind

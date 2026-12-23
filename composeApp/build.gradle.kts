@@ -7,7 +7,6 @@ import java.util.Properties
 // app's own: its dependencies, what the build generates, and the packaging
 plugins {
     id("noteelus.kmp.compose")
-    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // The Desktop client's secret of the Google sign-in reaches the app by the build only: from
@@ -43,48 +42,6 @@ val driveSecretSource = tasks.register<DriveSecretSource>("driveSecretSource") {
     val fromEnvironment = providers.environmentVariable("NOTEELUS_GOOGLE_DESKTOP_SECRET").map { it.trim() }
     secret.set(fromLocalProperties.orElse(fromEnvironment).orElse(""))
     outputDir.set(layout.buildDirectory.dir("generated/driveSecret/kotlin"))
-}
-
-// Public Google Web OAuth Client ID (SPA, no client secret) and referrer-restricted Drive API key
-// for public "Shared with me" CORS downloads. Injected from local.properties or environment variables.
-abstract class WebConfigSource : DefaultTask() {
-    @get:Input abstract val webClientId: Property<String>
-    @get:Input abstract val webApiKey: Property<String>
-    @get:OutputDirectory abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun write() {
-        fun esc(s: String) = s.map { if (it == '\\' || it == '"' || it == '$') "\\$it" else "$it" }.joinToString("")
-        val folder = outputDir.get().asFile.resolve("com/melanoxy/noteelus/data/drive")
-        folder.mkdirs()
-        folder.resolve("WebBuildConfig.kt").writeText(
-            "package com.melanoxy.noteelus.data.drive\n\n" +
-                "// Written by the build from local.properties or the environment\n" +
-                "internal const val GOOGLE_WEB_CLIENT_ID = \"${esc(webClientId.get())}\"\n" +
-                "internal const val GOOGLE_WEB_API_KEY = \"${esc(webApiKey.get())}\"\n"
-        )
-    }
-}
-
-val webConfigSource = tasks.register<WebConfigSource>("webConfigSource") {
-    val localPropertiesFile = rootProject.file("local.properties").takeIf { it.isFile }
-        ?: rootProject.projectDir.parentFile?.parentFile?.parentFile?.resolve("local.properties")?.takeIf { it.isFile }
-        ?: rootProject.file("local.properties")
-    fun prop(key: String) = providers.fileContents(rootProject.layout.projectDirectory.file(localPropertiesFile.absolutePath))
-        .asText.map { text ->
-            Properties().apply { load(text.reader()) }.getProperty(key).orEmpty().trim()
-        }.filter { it.isNotEmpty() }
-    webClientId.set(
-        prop("google.web.clientId")
-            .orElse(providers.environmentVariable("NOTEELUS_GOOGLE_WEB_CLIENT_ID").map { it.trim() })
-            .orElse("")
-    )
-    webApiKey.set(
-        prop("google.web.apiKey")
-            .orElse(providers.environmentVariable("NOTEELUS_GOOGLE_WEB_API_KEY").map { it.trim() })
-            .orElse("")
-    )
-    outputDir.set(layout.buildDirectory.dir("generated/webConfig/kotlin"))
 }
 
 // Fetches pinned @sqlite.org/sqlite-wasm and pdfjs-dist static browser assets into build/ so
@@ -179,7 +136,6 @@ kotlin {
         desktopMain.kotlin.srcDir(driveSecretSource.map { it.outputDir })
 
         val wasmJsMain = getByName("wasmJsMain")
-        wasmJsMain.kotlin.srcDir(webConfigSource.map { it.outputDir })
         wasmJsMain.resources.srcDir(downloadWebVendorAssets.map { it.outputDir })
 
         commonMain.dependencies {

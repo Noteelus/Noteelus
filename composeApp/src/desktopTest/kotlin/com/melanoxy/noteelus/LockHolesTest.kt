@@ -20,9 +20,9 @@ import com.melanoxy.noteelus.data.drive.FakeDriveAuth
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import androidx.compose.ui.input.key.Key
-import com.melanoxy.noteelus.data.install.PhoneInstallOffer
-import com.melanoxy.noteelus.data.install.PhoneInstallSession
-import com.melanoxy.noteelus.data.install.PhoneInstaller
+import com.melanoxy.noteelus.data.update.install.PhoneInstallOffer
+import com.melanoxy.noteelus.data.update.install.PhoneInstallSession
+import com.melanoxy.noteelus.data.update.install.PhoneInstaller
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore

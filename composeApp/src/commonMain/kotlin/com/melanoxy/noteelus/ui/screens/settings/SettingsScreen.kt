@@ -31,7 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import com.melanoxy.noteelus.core.common.getAppVersion
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.common.platformIsWeb
-import com.melanoxy.noteelus.data.install.PhoneInstaller
+import com.melanoxy.noteelus.data.update.install.PhoneInstaller
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.data.update.AppUpdateState
 import com.melanoxy.noteelus.data.update.AppUpdater
@@ -132,8 +132,8 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
-import com.melanoxy.noteelus.data.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.mcp.DesktopMcpBridge

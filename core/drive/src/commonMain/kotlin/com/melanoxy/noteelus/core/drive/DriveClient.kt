@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -200,7 +200,7 @@ class DriveClient(
     fun withAuth(otherAuth: DriveAuth): DriveClient = DriveClient(http, otherAuth, pieceBytes, pause)
 
     // Exposes a fresh OAuth token for same-origin RAM-only Web media streaming (stream-worker.js).
-    internal suspend fun accessToken(forceRefresh: Boolean = false): String? = auth.accessToken(forceRefresh)
+    suspend fun accessToken(forceRefresh: Boolean = false): String? = auth.accessToken(forceRefresh)
 
     // Unauthenticated public downloader sharing this HTTP client/engine.
     fun publicDownloader(): PublicDriveDownloader = PublicDriveDownloader(http)
@@ -990,7 +990,7 @@ private data class ChangeListJson(
 
 // A text sent over one another device sent since the listing would be lost: the next sync
 // sees both changes instead
-internal suspend fun DriveClient.changedSinceTheListing(remote: DriveFile): Boolean {
+suspend fun DriveClient.changedSinceTheListing(remote: DriveFile): Boolean {
     val now = revision(remote.id)
     return now != null && now != remote.revision
 }

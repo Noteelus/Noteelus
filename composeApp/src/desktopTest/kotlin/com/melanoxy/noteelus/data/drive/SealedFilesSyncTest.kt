@@ -5,6 +5,11 @@ import com.melanoxy.noteelus.core.crypto.SEALED_POSTER_EXTENSION
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_CONTAINER
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_POSTER
+import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
 import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.runBlocking

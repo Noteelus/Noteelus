@@ -4,6 +4,15 @@ import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.core.crypto.sealedNoteFile
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_CONTAINER_KEY
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_FOLDER
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_NOTE
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_CONTAINER
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FOLDER
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_NOTE
+import com.melanoxy.noteelus.core.drive.DRIVE_UUID
+import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn

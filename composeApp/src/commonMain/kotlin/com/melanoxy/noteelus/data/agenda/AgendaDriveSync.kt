@@ -1,13 +1,13 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.drive.DRIVE_AGENDA_FILE_NAME
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND_AGENDA
-import com.melanoxy.noteelus.data.drive.DRIVE_UUID
-import com.melanoxy.noteelus.data.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.DriveAuth
-import com.melanoxy.noteelus.data.drive.DriveClient
-import com.melanoxy.noteelus.data.drive.DriveFile
+import com.melanoxy.noteelus.core.drive.DRIVE_AGENDA_FILE_NAME
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_AGENDA
+import com.melanoxy.noteelus.core.drive.DRIVE_UUID
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DriveFile
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaEventNoteLinkEntity

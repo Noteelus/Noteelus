@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
-import com.melanoxy.noteelus.data.drive.asThreadSafeSource
+import com.melanoxy.noteelus.core.drive.asThreadSafeSource
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.AudioWaveform
 import com.melanoxy.noteelus.core.platform.FileOpener

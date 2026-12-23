@@ -46,8 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.WebDriveAuth
 import com.melanoxy.noteelus.data.drive.jsIsGisReady
 import com.melanoxy.noteelus.core.database.model.ThemeMode

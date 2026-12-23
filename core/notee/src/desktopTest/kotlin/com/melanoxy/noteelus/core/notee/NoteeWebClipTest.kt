@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.NoteeWebClipCrop

@@ -1,5 +1,10 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.drive.DRIVE_FILE_SCOPE
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DriveException
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

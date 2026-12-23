@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.core.platform.clipboard
 
 import com.melanoxy.noteelus.core.platform.CaptureTempCleanup
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry

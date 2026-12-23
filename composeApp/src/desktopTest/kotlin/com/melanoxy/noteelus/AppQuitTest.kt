@@ -2,7 +2,7 @@ package com.melanoxy.noteelus
 
 import androidx.room3.Room
 import com.melanoxy.noteelus.core.database.NoteeDatabase
-import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
+import com.melanoxy.noteelus.core.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.core.platform.MemoryNoteeKeyStore

@@ -12,7 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
-import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity

@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.drive.DRIVE_FILE_SCOPE
+import com.melanoxy.noteelus.core.drive.driveAccountEmail
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first

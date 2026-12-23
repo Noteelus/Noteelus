@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.agenda.CalendarAccountState
-import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveQuota
 import com.melanoxy.noteelus.data.drive.DriveSyncError

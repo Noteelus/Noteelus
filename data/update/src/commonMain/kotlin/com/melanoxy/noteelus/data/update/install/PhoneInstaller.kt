@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.install
+package com.melanoxy.noteelus.data.update.install
 
 import kotlinx.coroutines.flow.StateFlow
 

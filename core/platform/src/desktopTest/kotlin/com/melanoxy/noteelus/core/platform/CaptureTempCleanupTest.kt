@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.platform.CaptureTempCleanup
 import java.io.File

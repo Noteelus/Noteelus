@@ -1,3 +1,3 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 internal actual fun platformPublicDriveApiKey(): String = ""

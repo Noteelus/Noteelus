@@ -6,6 +6,12 @@ import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.core.crypto.RecoveryKeyReading
 import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_CONTAINER
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_CONTAINER_KEY
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_CONTAINER
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FOLDER
+import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.zipOf
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome

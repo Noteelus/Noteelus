@@ -1,15 +1,15 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND_SEALED_SEMANTIC_INDEX
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND_SEMANTIC_INDEX
-import com.melanoxy.noteelus.data.drive.DRIVE_SEALED_SEMANTIC_INDEX_FILE_NAME
-import com.melanoxy.noteelus.data.drive.DRIVE_SEMANTIC_INDEX_FILE_NAME
-import com.melanoxy.noteelus.data.drive.DRIVE_UUID
-import com.melanoxy.noteelus.data.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.DriveAuth
-import com.melanoxy.noteelus.data.drive.DriveClient
-import com.melanoxy.noteelus.data.drive.DriveFile
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_SEMANTIC_INDEX
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEMANTIC_INDEX
+import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_SEMANTIC_INDEX_FILE_NAME
+import com.melanoxy.noteelus.core.drive.DRIVE_SEMANTIC_INDEX_FILE_NAME
+import com.melanoxy.noteelus.core.drive.DRIVE_UUID
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DriveFile
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_SEALED

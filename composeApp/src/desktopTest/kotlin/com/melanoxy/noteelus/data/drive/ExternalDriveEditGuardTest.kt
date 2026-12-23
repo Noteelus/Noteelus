@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.crypto.md5Hex
+import com.melanoxy.noteelus.core.drive.DRIVE_UUID
+import com.melanoxy.noteelus.core.drive.NOTE_CONTENT_MD5
+import com.melanoxy.noteelus.core.drive.NOTE_SYNC_ID
 import com.melanoxy.noteelus.core.platform.MAX_SNAPSHOTS_PER_NOTE
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore

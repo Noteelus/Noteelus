@@ -1,6 +1,15 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_PUBLIC_EXPORT_DOC
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.GOOGLE_DOC_MIME_TYPE
+import com.melanoxy.noteelus.core.drive.UnavailableDriveAuth
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_CONTAINER

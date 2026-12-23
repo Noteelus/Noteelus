@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.install
+package com.melanoxy.noteelus.data.update.install
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -109,7 +109,7 @@ internal fun bundledApk(): ByteArray? =
 // For the self-test: the size of the .apk this build carries, null when it carries none, and that it
 // is still the signed one: a zip, with the block of its signature, which a phone checks before it
 // installs anything
-internal fun bundledApkSize(): Long? =
+fun bundledApkSize(): Long? =
     openBundledApkStream()?.use { stream ->
         val bytes = stream.readBytes()
         check(isSignedApk(bytes)) { "the .apk carried lost its signature: a phone would refuse it" }

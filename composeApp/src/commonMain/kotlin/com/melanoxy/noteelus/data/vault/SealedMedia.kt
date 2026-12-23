@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.vault
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
-import com.melanoxy.noteelus.data.drive.asThreadSafeSource
+import com.melanoxy.noteelus.core.drive.asThreadSafeSource
 import com.melanoxy.noteelus.core.platform.AudioWaveform
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.Sound

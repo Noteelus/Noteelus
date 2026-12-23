@@ -42,7 +42,7 @@ import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.Video
 import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.platform.VideoPoster
-import com.melanoxy.noteelus.data.drive.asThreadSafeSource
+import com.melanoxy.noteelus.core.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

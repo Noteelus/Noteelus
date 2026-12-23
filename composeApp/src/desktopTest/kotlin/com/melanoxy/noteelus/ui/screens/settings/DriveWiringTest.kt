@@ -10,8 +10,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.ConflictSide
-import com.melanoxy.noteelus.data.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState

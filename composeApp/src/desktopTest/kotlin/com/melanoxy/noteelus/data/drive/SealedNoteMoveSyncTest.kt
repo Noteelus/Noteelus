@@ -5,6 +5,10 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FOLDER
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_NOTE
+import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_NOTE_FOLDER
+import com.melanoxy.noteelus.core.drive.DRIVE_UUID
 import com.melanoxy.noteelus.data.vault.passesOut
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

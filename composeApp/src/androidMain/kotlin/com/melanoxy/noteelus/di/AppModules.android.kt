@@ -35,12 +35,12 @@ import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.AndroidMediaEditorEngine
 import com.melanoxy.noteelus.data.services.MediaVideoPlayer
-import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveBackgroundSync
-import com.melanoxy.noteelus.data.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.AndroidDriveAuth
 import com.melanoxy.noteelus.data.drive.AndroidDriveBackgroundSync
-import com.melanoxy.noteelus.data.drive.driveHttpClient
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.core.filekit.drop.AndroidClipboardAttachments
 import com.melanoxy.noteelus.core.filekit.drop.ClipboardAttachments
 import org.koin.dsl.module

@@ -6,6 +6,11 @@ import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_ACCOUNT
 import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_SPACE_UUID
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.SecondaryDriveAccount
+import com.melanoxy.noteelus.core.drive.driveAccountEmail
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.AppDiagnostics

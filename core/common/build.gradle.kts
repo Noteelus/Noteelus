@@ -2,7 +2,6 @@
 // nothing of the app's data or screens
 plugins {
     id("noteelus.kmp.compose")
-    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {

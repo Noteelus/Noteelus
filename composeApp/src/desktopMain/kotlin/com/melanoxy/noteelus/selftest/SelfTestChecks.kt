@@ -213,7 +213,7 @@ private suspend fun SelfTestApp.demoContent(): String {
 // to a phone, and its size. Said, not failed: a build made without the .apk has a guide that says
 // so. No server is started, so that no firewall question is asked
 private fun phoneAppCarried(): String {
-    val size = com.melanoxy.noteelus.data.install.bundledApkSize() ?: return "NO .apk in this build: the guide says the Android app is missing"
+    val size = com.melanoxy.noteelus.data.update.install.bundledApkSize() ?: return "NO .apk in this build: the guide says the Android app is missing"
     return "Noteelus.apk carried, signed, %.1f MB".format(java.util.Locale.ROOT, size / 1_000_000.0)
 }
 
@@ -297,8 +297,8 @@ private suspend fun lockKeptOut(): String {
 // The self-test's notes must never reach the owner's Drive: with the sign-in his keychain may hold,
 // the app's own graph would sync them. Drive must not exist in this process
 private fun driveKeptOut(): String {
-    val auth = org.koin.mp.KoinPlatform.getKoin().get<com.melanoxy.noteelus.data.drive.DriveAuth>()
-    check(auth is com.melanoxy.noteelus.data.drive.UnavailableDriveAuth) { "the graph holds ${auth::class.simpleName}: it could reach Drive" }
+    val auth = org.koin.mp.KoinPlatform.getKoin().get<com.melanoxy.noteelus.core.drive.DriveAuth>()
+    check(auth is com.melanoxy.noteelus.core.drive.UnavailableDriveAuth) { "the graph holds ${auth::class.simpleName}: it could reach Drive" }
     return "no sign-in is read and nothing is sent"
 }
 

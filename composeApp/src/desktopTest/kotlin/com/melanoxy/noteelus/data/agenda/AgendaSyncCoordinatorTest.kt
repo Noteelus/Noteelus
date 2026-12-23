@@ -2,11 +2,11 @@ package com.melanoxy.noteelus.data.agenda
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND_AGENDA
-import com.melanoxy.noteelus.data.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.DriveAuth
-import com.melanoxy.noteelus.data.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_AGENDA
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.drive.SpaceSyncEntity
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity

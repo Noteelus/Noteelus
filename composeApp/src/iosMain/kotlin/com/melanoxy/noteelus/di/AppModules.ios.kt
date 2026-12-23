@@ -29,10 +29,10 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.IosMediaEditorEngine
 import com.melanoxy.noteelus.core.platform.OutsideVideoPlayer
-import com.melanoxy.noteelus.data.drive.DriveAuth
-import com.melanoxy.noteelus.data.drive.DriveClient
-import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
-import com.melanoxy.noteelus.data.drive.driveHttpClient
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.UnavailableDriveAuth
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE

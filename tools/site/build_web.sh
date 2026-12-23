@@ -29,7 +29,7 @@ if command -v gzip >/dev/null 2>&1; then
     echo "Total gzipped code payload (.wasm/.js/.mjs/.html): $total_gz"
 fi
 
-if ! rg -q 'GOOGLE_WEB_CLIENT_ID = "[^"]+"' composeApp/build/generated/webConfig/kotlin/com/melanoxy/noteelus/data/drive/WebBuildConfig.kt 2>/dev/null; then
+if ! rg -q 'GOOGLE_WEB_CLIENT_ID = "[^"]+"' core/drive/build/generated/webConfig/kotlin/com/melanoxy/noteelus/core/drive/WebBuildConfig.kt 2>/dev/null; then
     echo ""
     echo "WARNING: GOOGLE_WEB_CLIENT_ID is empty in this build."
     echo "Add google.web.clientId=<client-id> and google.web.apiKey=<api-key> to local.properties before publishing."

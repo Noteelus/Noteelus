@@ -2,7 +2,7 @@ package com.melanoxy.noteelus
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.database.dao.FolderDao
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.core.database.databaseFile

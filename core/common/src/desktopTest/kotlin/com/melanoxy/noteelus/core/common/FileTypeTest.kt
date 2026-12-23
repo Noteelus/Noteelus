@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.core.common
 
 import com.melanoxy.noteelus.core.common.FileType
 import kotlin.test.Test

@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.core.drive.kind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

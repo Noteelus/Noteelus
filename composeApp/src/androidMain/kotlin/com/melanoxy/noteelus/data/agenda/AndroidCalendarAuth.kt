@@ -12,7 +12,10 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
-import com.melanoxy.noteelus.data.drive.DriveException
+import com.melanoxy.noteelus.core.drive.CALENDAR_EVENTS_SCOPE
+import com.melanoxy.noteelus.core.drive.CALENDAR_LIST_READONLY_SCOPE
+import com.melanoxy.noteelus.core.drive.DriveException
+import com.melanoxy.noteelus.core.drive.GOOGLE_TASKS_SCOPE
 import com.melanoxy.noteelus.data.drive.DriveSignInActivity
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException

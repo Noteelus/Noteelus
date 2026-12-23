@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.crypto
 
 import com.melanoxy.noteelus.core.crypto.sealedFolderFile
 import com.melanoxy.noteelus.core.crypto.sealedFolderOf

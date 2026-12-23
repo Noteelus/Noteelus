@@ -2,7 +2,6 @@
 // installer of the phone app that the desktop offers by QR code
 plugins {
     id("noteelus.kmp.library")
-    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {

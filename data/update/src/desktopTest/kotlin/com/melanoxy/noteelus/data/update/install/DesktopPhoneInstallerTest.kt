@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.install
+package com.melanoxy.noteelus.data.update.install
 
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.net.ConnectException

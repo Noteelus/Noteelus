@@ -51,7 +51,7 @@ internal data class Ntd1Entry(
  * patch [patchFile]. Verifies old file size/SHA-256 before patching and output size/SHA-256 before
  * returning true. Deletes [outFile] on any failure.
  */
-internal fun applyNbd1Patch(
+fun applyNbd1Patch(
     oldFile: File,
     patchFile: File,
     outFile: File,

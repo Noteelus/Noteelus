@@ -1,10 +1,13 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.drive.DriveException
+import com.melanoxy.noteelus.core.drive.CALENDAR_EVENTS_SCOPE
+import com.melanoxy.noteelus.core.drive.CALENDAR_LIST_READONLY_SCOPE
+import com.melanoxy.noteelus.core.drive.DriveException
+import com.melanoxy.noteelus.core.drive.GOOGLE_TASKS_SCOPE
 import com.melanoxy.noteelus.data.drive.LoopbackReceiver
 import com.melanoxy.noteelus.data.drive.LoopbackRedirect
 import com.melanoxy.noteelus.data.drive.authorizationUrl
-import com.melanoxy.noteelus.data.drive.driveAccountEmail
+import com.melanoxy.noteelus.core.drive.driveAccountEmail
 import com.melanoxy.noteelus.data.drive.openInBrowser
 import com.melanoxy.noteelus.data.drive.pkceChallenge
 import com.melanoxy.noteelus.data.drive.randomUrlSafe

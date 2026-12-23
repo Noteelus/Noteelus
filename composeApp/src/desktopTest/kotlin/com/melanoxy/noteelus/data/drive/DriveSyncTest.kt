@@ -3,6 +3,11 @@ package com.melanoxy.noteelus.data.drive
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.room3.Room
+import com.melanoxy.noteelus.core.drive.DRIVE_UUID
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.UnavailableDriveAuth
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.data.demo.DEMO_NOTES
 import com.melanoxy.noteelus.data.demo.DEMO_WELCOME
 import com.melanoxy.noteelus.data.demo.DemoContent

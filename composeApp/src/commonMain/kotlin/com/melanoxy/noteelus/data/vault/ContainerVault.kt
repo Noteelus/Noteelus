@@ -14,7 +14,7 @@ import com.melanoxy.noteelus.core.crypto.KeyFileFacts
 import com.melanoxy.noteelus.core.crypto.KeyFileOpening
 import com.melanoxy.noteelus.core.crypto.SealedFileReader
 import com.melanoxy.noteelus.core.platform.SystemClipboard
-import com.melanoxy.noteelus.data.drive.DriveException
+import com.melanoxy.noteelus.core.drive.DriveException
 import com.melanoxy.noteelus.core.crypto.sealedNoteFile
 import com.melanoxy.noteelus.core.crypto.sha256Hex
 import io.ktor.utils.io.ByteReadChannel

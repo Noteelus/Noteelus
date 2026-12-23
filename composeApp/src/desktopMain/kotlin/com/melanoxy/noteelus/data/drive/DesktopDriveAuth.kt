@@ -1,8 +1,14 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.agenda.CALENDAR_EVENTS_SCOPE
-import com.melanoxy.noteelus.data.agenda.CALENDAR_LIST_READONLY_SCOPE
-import com.melanoxy.noteelus.data.agenda.GOOGLE_TASKS_SCOPE
+import com.melanoxy.noteelus.core.drive.CALENDAR_EVENTS_SCOPE
+import com.melanoxy.noteelus.core.drive.CALENDAR_LIST_READONLY_SCOPE
+import com.melanoxy.noteelus.core.drive.DRIVE_FILE_SCOPE
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveException
+import com.melanoxy.noteelus.core.drive.GOOGLE_TASKS_SCOPE
+import com.melanoxy.noteelus.core.drive.SecondaryDriveAccount
+import com.melanoxy.noteelus.core.drive.driveAccountEmail
 import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.platform.desktopNoteeKeyStore
 import com.melanoxy.noteelus.core.platform.isOnThePath

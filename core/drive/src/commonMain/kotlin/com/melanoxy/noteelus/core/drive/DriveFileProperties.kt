@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
-internal val DriveFile.kind: String? get() = appProperties[DRIVE_KIND]
-internal val DriveFile.itemUuid: String? get() = appProperties[DRIVE_UUID]
+val DriveFile.kind: String? get() = appProperties[DRIVE_KIND]
+val DriveFile.itemUuid: String? get() = appProperties[DRIVE_UUID]

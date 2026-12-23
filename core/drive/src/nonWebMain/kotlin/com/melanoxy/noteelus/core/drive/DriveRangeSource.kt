@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 import com.melanoxy.noteelus.core.crypto.CHUNK_BYTES
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource

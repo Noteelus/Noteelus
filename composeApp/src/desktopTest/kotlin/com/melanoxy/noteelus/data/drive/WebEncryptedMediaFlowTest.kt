@@ -10,6 +10,13 @@ import com.melanoxy.noteelus.core.crypto.PortableAesGcm
 import com.melanoxy.noteelus.core.crypto.pbkdf2HmacSha256
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.crypto.sha256
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_ATTACHMENT
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_POSTER
+import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_KEY_FP
+import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.platform.FileStorageManager

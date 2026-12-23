@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.common.STORED_NAME
-import com.melanoxy.noteelus.data.drive.asThreadSafeSource
+import com.melanoxy.noteelus.core.drive.asThreadSafeSource
 import com.melanoxy.noteelus.core.crypto.md5Hex
 import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.dao.DocumentFileDao

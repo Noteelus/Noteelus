@@ -39,7 +39,7 @@ class ImportedDocument internal constructor(
     val title: String?,
     val pictures: List<ImportedPicture>,
     readerLosses: Map<ImportLoss, Int>,
-    internal val blocks: List<ImportBlock>,
+    val blocks: List<ImportBlock>,
 ) {
     constructor(
         title: String?,
@@ -73,11 +73,11 @@ enum class ImportRefusal { Unreadable, TooBig, OldWord, Empty, Encrypted, Nothin
 
 internal class ImportTooBigException(message: String) : Exception(message)
 
-internal enum class ItemKind { Bullet, Numbered, Check }
+enum class ItemKind { Bullet, Numbered, Check }
 
-internal enum class TableAlignment { None, Left, Center, Right }
+enum class TableAlignment { None, Left, Center, Right }
 
-internal data class TextStyle(
+data class TextStyle(
     val bold: Boolean = false,
     val italic: Boolean = false,
     val underline: Boolean = false,
@@ -91,13 +91,13 @@ internal data class TextStyle(
         get() = !bold && !italic && !underline && !strike && !highlight && colour == null && !code && link == null
 }
 
-internal sealed interface InlinePiece {
+sealed interface InlinePiece {
     data class Text(val text: String, val style: TextStyle = TextStyle()) : InlinePiece
     data object Break : InlinePiece
     data class Picture(val index: Int, val alt: String = "") : InlinePiece
 }
 
-internal data class ListItem(
+data class ListItem(
     val level: Int,
     val kind: ItemKind,
     val number: Int? = null,
@@ -105,7 +105,7 @@ internal data class ListItem(
     val content: List<InlinePiece>,
 )
 
-internal sealed interface ImportBlock {
+sealed interface ImportBlock {
     data class Heading(val level: Int, val content: List<InlinePiece>) : ImportBlock
     data class Paragraph(val content: List<InlinePiece>) : ImportBlock
     data class ItemList(val items: List<ListItem>) : ImportBlock

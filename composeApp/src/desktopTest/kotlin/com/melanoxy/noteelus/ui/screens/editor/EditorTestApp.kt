@@ -292,7 +292,7 @@ class EditorTestApp(
     userPreferences: (UserPreferencesRepository) -> UserPreferencesRepository = { it },
     // Drive as the screens see it: off, unless a test gives its own
     private val driveSync: DriveSync = OffDriveSync,
-    private val driveAuth: com.melanoxy.noteelus.data.drive.DriveAuth? = null,
+    private val driveAuth: com.melanoxy.noteelus.core.drive.DriveAuth? = null,
     sharedDriveServiceFactory: ((com.melanoxy.noteelus.core.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.drive.SharedDriveService)? = null,
     lanSpaceServiceFactory: ((com.melanoxy.noteelus.core.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.lan.LanSpaceService)? = null,
     // The vault of encrypted containers as the app has it, with a cipher of a small count
@@ -409,7 +409,7 @@ class EditorTestApp(
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }
                 single<DriveSync> { driveSync }
-                driveAuth?.let { auth -> single<com.melanoxy.noteelus.data.drive.DriveAuth> { auth } }
+                driveAuth?.let { auth -> single<com.melanoxy.noteelus.core.drive.DriveAuth> { auth } }
                 sharedDriveService?.let { service -> single { service } }
                 lanSpaceService?.let { service -> single { service } }
                 vault?.let { theVault -> single<com.melanoxy.noteelus.data.vault.ContainerVault> { theVault } }

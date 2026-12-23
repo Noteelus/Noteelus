@@ -4,7 +4,7 @@ import android.media.MediaDataSource
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.crypto.SealedFileReader
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
-import com.melanoxy.noteelus.data.drive.asThreadSafeSource
+import com.melanoxy.noteelus.core.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import java.io.IOException
 

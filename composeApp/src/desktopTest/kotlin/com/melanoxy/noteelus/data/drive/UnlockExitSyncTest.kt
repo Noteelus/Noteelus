@@ -3,6 +3,10 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
+import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.NotePlace

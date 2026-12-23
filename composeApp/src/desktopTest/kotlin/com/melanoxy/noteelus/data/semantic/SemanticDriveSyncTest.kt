@@ -1,12 +1,12 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND_SEALED_SEMANTIC_INDEX
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND_SEMANTIC_INDEX
-import com.melanoxy.noteelus.data.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_SEMANTIC_INDEX
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEMANTIC_INDEX
+import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.FakeDrive
 import com.melanoxy.noteelus.data.drive.SyncDevice
-import com.melanoxy.noteelus.data.drive.driveHttpClient
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_SEALED
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE

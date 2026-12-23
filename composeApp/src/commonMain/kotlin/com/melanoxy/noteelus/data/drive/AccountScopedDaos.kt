@@ -17,6 +17,8 @@ import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEnt
 import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.core.database.entities.sealed.SealedSyncEntity
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.drive.DriveFile
+import com.melanoxy.noteelus.core.drive.kind
 import kotlinx.coroutines.flow.Flow
 
 internal fun normalizeAccountKey(email: String?): String = email?.trim()?.lowercase().orEmpty()

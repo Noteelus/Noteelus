@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.data.lock
 
 import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
 import com.melanoxy.noteelus.core.crypto.lock.PasswordHash
-import com.melanoxy.noteelus.data.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.platform.canKeepKeys
 import com.melanoxy.noteelus.core.notee.NoteeKey

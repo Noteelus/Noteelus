@@ -7,11 +7,11 @@ import com.melanoxy.noteelus.data.agenda.GoogleCalendarClient
 import com.melanoxy.noteelus.data.agenda.GoogleTasksApiClient
 import com.melanoxy.noteelus.data.agenda.GoogleTasksClient
 import com.melanoxy.noteelus.data.agenda.WebCalendarAuth
-import com.melanoxy.noteelus.data.drive.DriveAuth
-import com.melanoxy.noteelus.data.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.WebDriveAuth
 import com.melanoxy.noteelus.core.platform.clearAllWebStreams
-import com.melanoxy.noteelus.data.drive.driveHttpClient
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.data.lan.LanDirectDiskWriter
 import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport

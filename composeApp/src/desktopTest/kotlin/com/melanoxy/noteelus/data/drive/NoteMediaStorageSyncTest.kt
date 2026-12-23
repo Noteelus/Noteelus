@@ -7,6 +7,13 @@ import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_ONLINE_ONLY
 import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_ONLINE_ONLY_LARGE
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_POSTER
+import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_KEY_FP
+import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
+import com.melanoxy.noteelus.core.drive.driveAccountEmail
+import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp

@@ -16,7 +16,7 @@ dependencies {
     implementation(marker(libs.plugins.composeCompiler))
     implementation(marker(libs.plugins.ksp))
     implementation(marker(libs.plugins.room))
-    // Applied by the modules themselves, and here so that their versions too come from the catalog
-    implementation(marker(libs.plugins.androidApplication))
     implementation(marker(libs.plugins.kotlin.serialization))
+    // Applied by the app module itself, and here so that its version too comes from the catalog
+    implementation(marker(libs.plugins.androidApplication))
 }

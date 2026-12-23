@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.drive.DriveException
+import com.melanoxy.noteelus.core.drive.DriveException
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter

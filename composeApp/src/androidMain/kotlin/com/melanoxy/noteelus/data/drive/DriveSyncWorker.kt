@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.data.drive
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
 import kotlinx.coroutines.CancellationException
 import org.koin.mp.KoinPlatform
 

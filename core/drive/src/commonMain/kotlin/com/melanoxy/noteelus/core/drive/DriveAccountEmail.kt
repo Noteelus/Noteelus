@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get

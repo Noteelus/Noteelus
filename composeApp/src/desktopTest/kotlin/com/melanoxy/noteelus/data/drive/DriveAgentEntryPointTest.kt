@@ -2,6 +2,14 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.crypto.deterministicUuid
 import com.melanoxy.noteelus.core.crypto.md5Hex
+import com.melanoxy.noteelus.core.drive.DRIVE_AGENT_DOC_VERSION
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_AGENT_GUIDE
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_AGENT_INBOX
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_AGENT_INDEX
+import com.melanoxy.noteelus.core.drive.DRIVE_UUID
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor

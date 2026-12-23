@@ -3,7 +3,6 @@
 plugins {
     id("noteelus.kmp.compose")
     id("noteelus.room")
-    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {

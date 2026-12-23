@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.drive.driveAccountEmail
+import com.melanoxy.noteelus.core.drive.CALENDAR_EVENTS_SCOPE
+import com.melanoxy.noteelus.core.drive.CALENDAR_LIST_READONLY_SCOPE
+import com.melanoxy.noteelus.core.drive.GOOGLE_TASKS_SCOPE
+import com.melanoxy.noteelus.core.drive.driveAccountEmail
 import com.melanoxy.noteelus.data.drive.jsRevokeGoogleAccessToken
 import com.melanoxy.noteelus.data.drive.requestWebOAuthToken
 import com.melanoxy.noteelus.data.drive.resolvedWebClientId

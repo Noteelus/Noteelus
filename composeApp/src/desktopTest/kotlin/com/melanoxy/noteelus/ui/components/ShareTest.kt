@@ -194,14 +194,14 @@ class ShareTest {
     fun connectSharedLinkDialogOpensEvenWithoutGoogleDriveSignIn() = runBlocking {
         app.close()
         val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
-        val unauthenticatedAuth = com.melanoxy.noteelus.data.drive.UnavailableDriveAuth()
+        val unauthenticatedAuth = com.melanoxy.noteelus.core.drive.UnavailableDriveAuth()
         val driveApp = EditorTestApp(
             driveAuth = unauthenticatedAuth,
             sharedDriveServiceFactory = { db, repo, scope ->
                 com.melanoxy.noteelus.data.drive.SharedDriveService(
                     auth = unauthenticatedAuth,
-                    drive = com.melanoxy.noteelus.data.drive.DriveClient(
-                        com.melanoxy.noteelus.data.drive.driveHttpClient(fakeDrive.engine()),
+                    drive = com.melanoxy.noteelus.core.drive.DriveClient(
+                        com.melanoxy.noteelus.core.drive.driveHttpClient(fakeDrive.engine()),
                         unauthenticatedAuth,
                     ),
                     database = db,
@@ -227,8 +227,8 @@ class ShareTest {
         app.close()
         val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
         val authorAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth()
-        val client = com.melanoxy.noteelus.data.drive.DriveClient(
-            com.melanoxy.noteelus.data.drive.driveHttpClient(fakeDrive.engine()),
+        val client = com.melanoxy.noteelus.core.drive.DriveClient(
+            com.melanoxy.noteelus.core.drive.driveHttpClient(fakeDrive.engine()),
             authorAuth,
         )
         lateinit var serviceRef: com.melanoxy.noteelus.data.drive.SharedDriveService
@@ -332,8 +332,8 @@ class ShareTest {
         app.close()
         val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
         val authorAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth()
-        val client = com.melanoxy.noteelus.data.drive.DriveClient(
-            com.melanoxy.noteelus.data.drive.driveHttpClient(fakeDrive.engine()),
+        val client = com.melanoxy.noteelus.core.drive.DriveClient(
+            com.melanoxy.noteelus.core.drive.driveHttpClient(fakeDrive.engine()),
             authorAuth,
         )
         val storage = com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager()

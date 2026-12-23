@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 /**
  * Optional referrer-restricted Google Drive API key used only on Web (`wasmJs`) so public

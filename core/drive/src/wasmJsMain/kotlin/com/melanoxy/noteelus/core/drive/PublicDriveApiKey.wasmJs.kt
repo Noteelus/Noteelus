@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.js

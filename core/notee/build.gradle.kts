@@ -2,7 +2,6 @@
 // maps, whiteboards), the code colouring, and the conformance tests of the format
 plugins {
     id("noteelus.kmp.compose")
-    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {

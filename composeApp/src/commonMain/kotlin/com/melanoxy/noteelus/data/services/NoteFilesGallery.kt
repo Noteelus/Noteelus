@@ -4,11 +4,11 @@ import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.Sound
 import com.melanoxy.noteelus.core.platform.Video
 import com.melanoxy.noteelus.core.platform.standaloneLibraryFiles
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND_ATTACHMENT
-import com.melanoxy.noteelus.data.drive.DRIVE_KIND_SEALED_FILE
-import com.melanoxy.noteelus.data.drive.DRIVE_STORED_NAME
-import com.melanoxy.noteelus.data.drive.DriveFile
-import com.melanoxy.noteelus.data.drive.toDriveFile
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_ATTACHMENT
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
+import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
+import com.melanoxy.noteelus.core.drive.DriveFile
+import com.melanoxy.noteelus.core.drive.toDriveFile
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.dao.SealedDao
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity

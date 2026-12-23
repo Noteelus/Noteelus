@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.entities.drive.DriveAccountRootEntity
@@ -8,7 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
-internal val DRIVE_ITEM_KINDS = listOf(
+val DRIVE_ITEM_KINDS = listOf(
     DRIVE_KIND_SPACE,
     DRIVE_KIND_ATTACHMENTS,
     DRIVE_KIND_CONTAINER,
@@ -25,7 +25,7 @@ internal val DRIVE_ITEM_KINDS = listOf(
 
 internal val DRIVE_ITEM_KIND_SET = DRIVE_ITEM_KINDS.toSet()
 
-internal val DRIVE_MEDIA_KINDS = listOf(
+val DRIVE_MEDIA_KINDS = listOf(
     DRIVE_KIND_ATTACHMENT,
     DRIVE_KIND_SEALED_FILE,
     DRIVE_KIND_SEALED_POSTER,
@@ -33,7 +33,7 @@ internal val DRIVE_MEDIA_KINDS = listOf(
 
 internal val DRIVE_MEDIA_KIND_SET = DRIVE_MEDIA_KINDS.toSet()
 
-internal val DRIVE_FOLDER_KINDS = setOf(
+val DRIVE_FOLDER_KINDS = setOf(
     DRIVE_KIND_ROOT,
     DRIVE_KIND_SPACE,
     DRIVE_KIND_CONTAINER,
@@ -42,13 +42,13 @@ internal val DRIVE_FOLDER_KINDS = setOf(
     DRIVE_KIND_ATTACHMENTS,
 )
 
-internal val DRIVE_TRACKED_KINDS = DRIVE_ITEM_KIND_SET + DRIVE_MEDIA_KIND_SET + DRIVE_KIND_ROOT
+val DRIVE_TRACKED_KINDS = DRIVE_ITEM_KIND_SET + DRIVE_MEDIA_KIND_SET + DRIVE_KIND_ROOT
 
-internal const val FULL_SYNC_RECONCILE_INTERVAL_MS = 24L * 60 * 60 * 1000
+const val FULL_SYNC_RECONCILE_INTERVAL_MS = 24L * 60 * 60 * 1000
 
 private val cacheJson = Json { ignoreUnknownKeys = true }
 
-internal fun DriveFile.toRemoteEntity(accountKey: String): DriveRemoteFileEntity =
+fun DriveFile.toRemoteEntity(accountKey: String): DriveRemoteFileEntity =
     DriveRemoteFileEntity(
         accountKey = accountKey,
         fileId = id,
@@ -66,7 +66,7 @@ internal fun DriveFile.toRemoteEntity(accountKey: String): DriveRemoteFileEntity
         thumbnailLink = thumbnailLink,
     )
 
-internal fun DriveRemoteFileEntity.toDriveFile(): DriveFile =
+fun DriveRemoteFileEntity.toDriveFile(): DriveFile =
     DriveFile(
         id = fileId,
         name = name,
@@ -82,13 +82,13 @@ internal fun DriveRemoteFileEntity.toDriveFile(): DriveFile =
         thumbnailLink = thumbnailLink,
     )
 
-internal data class DeltaApplyResult(
+data class DeltaApplyResult(
     val requiresFullSync: Boolean,
     val remoteItemsChanged: Boolean,
     val remoteMediaChanged: Boolean,
 )
 
-internal suspend fun applyDriveChanges(
+suspend fun applyDriveChanges(
     drive: DriveClient,
     dao: DriveDao,
     accountRoot: DriveAccountRootEntity,

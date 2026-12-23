@@ -8,6 +8,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("com.android.kotlin.multiplatform.library")
+    // In every module, used or not: without it a @Serializable class still compiles, and only
+    // fails when the app reads or writes it. A file that moves down can then never lose it
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {
