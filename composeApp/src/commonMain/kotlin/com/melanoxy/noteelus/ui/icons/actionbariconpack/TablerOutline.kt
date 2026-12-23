@@ -399,3 +399,15 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Stack2: ImageVector
     ).also { stack2Icon = it }
 
 private var stack2Icon: ImageVector? = null
+
+// Coffee cup outline matching the Noteelus Ko-fi support icon, for Settings > About
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Coffee: ImageVector
+    get() = coffeeIcon ?: tablerOutline(
+        "Coffee",
+        "M4 8.5h12v6a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5v-6z",
+        "M16 10h2a2.5 2.5 0 0 1 0 5h-2",
+        "M8 3.5c0 1.4 1 1.6 1 3",
+        "M12 3.5c0 1.4 1 1.6 1 3",
+    ).also { coffeeIcon = it }
+
+private var coffeeIcon: ImageVector? = null

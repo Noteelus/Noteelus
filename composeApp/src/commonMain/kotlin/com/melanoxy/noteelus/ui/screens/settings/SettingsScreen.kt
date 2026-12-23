@@ -385,6 +385,7 @@ import com.melanoxy.noteelus.data.lock.AppLock
 
 private const val SUPPORT_EMAIL = "noteelus-support@googlegroups.com"
 private const val USER_GUIDE_URL = "https://noteelus.github.io/guide/"
+private const val KOFI_URL = "https://ko-fi.com/noteelus"
 
 enum class SettingsSection {
     GENERAL,
@@ -1669,6 +1670,7 @@ fun SettingsScreen(
                                         }
                                     },
                                     graphicsSummary = graphicsState.runtimeSummary(),
+                                    onOpenSupport = { runCatching { uriHandler.openUri(KOFI_URL) } },
                                 )
                             },
                             if (appUpdater == null) null else {

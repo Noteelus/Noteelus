@@ -684,6 +684,7 @@
     <string name="explorer_no_favourite">暂无收藏笔记</string>
     <string name="explorer_search_no_result">无结果</string>
     <string name="about_app_name">Noteelus</string>
+    <string name="about_support_kofi">请开发者喝杯咖啡</string>
     <string name="about_licences">开源许可</string>
     <string name="about_crash_log">崩溃日志</string>
     <string name="about_no_crash">暂无崩溃记录</string>

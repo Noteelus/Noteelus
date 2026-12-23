@@ -694,6 +694,7 @@
 
 <!-- ABOUT SECTION -->
     <string name="about_app_name">Noteelus</string>
+    <string name="about_support_kofi">Offrir un café</string>
     <string name="about_licences">Licences</string>
     <string name="about_crash_log">Journal de plantage</string>
     <string name="about_no_crash">Aucun plantage enregistré</string>

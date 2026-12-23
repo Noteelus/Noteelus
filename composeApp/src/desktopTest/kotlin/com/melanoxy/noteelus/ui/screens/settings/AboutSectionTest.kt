@@ -14,6 +14,7 @@ import noteelus.composeapp.generated.resources.about_crash_log_copy
 import noteelus.composeapp.generated.resources.about_crash_log_report
 import noteelus.composeapp.generated.resources.about_licences
 import noteelus.composeapp.generated.resources.about_no_crash
+import noteelus.composeapp.generated.resources.about_support_kofi
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -359,6 +360,51 @@ class AboutSectionTest {
             }
         } finally {
             Locale.setDefault(previousLocale)
+        }
+    }
+
+    @Test
+    fun supportKofiIconButtonIsShownOnlyWhenCallbackProvidedAndInvokesIt() = runBlocking {
+        val label = getString(Res.string.about_support_kofi)
+        val clicked = AtomicBoolean(false)
+
+        TestScene {
+            NoteeTheme {
+                AboutSection(
+                    version = "1.0.0",
+                    crashLog = null,
+                    onCopy = {},
+                    onClear = {},
+                    onOpenSupport = null,
+                )
+            }
+        }.use { scene ->
+            assertTrue(
+                scene.boundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.contains(label) } == true
+                } == null,
+                "Ko-fi button should be hidden when onOpenSupport is null",
+            )
+        }
+
+        TestScene {
+            NoteeTheme {
+                AboutSection(
+                    version = "1.0.0",
+                    crashLog = null,
+                    onCopy = {},
+                    onClear = {},
+                    onOpenSupport = { clicked.set(true) },
+                )
+            }
+        }.use { scene ->
+            val matcher: (androidx.compose.ui.semantics.SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.contains(label) } == true
+            }
+            assertNotNull(scene.boundsOf(matcher), "Expected Ko-fi support icon button")
+            scene.clickOn(matcher)
+            waitUntil("onOpenSupport called") { clicked.get() }
+            assertTrue(clicked.get())
         }
     }
 }

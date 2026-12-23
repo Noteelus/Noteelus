@@ -702,6 +702,7 @@
 
 <!-- ABOUT SECTION -->
     <string name="about_app_name">Noteelus</string>
+    <string name="about_support_kofi">Buy me a coffee</string>
     <string name="about_licences">Licences</string>
     <string name="about_crash_log">Crash log</string>
     <string name="about_no_crash">No crash recorded</string>

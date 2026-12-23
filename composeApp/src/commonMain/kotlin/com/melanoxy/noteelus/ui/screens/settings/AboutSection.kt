@@ -39,7 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Coffee
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -61,6 +64,7 @@ import noteelus.composeapp.generated.resources.about_crash_log_report
 import noteelus.composeapp.generated.resources.about_graphics_engine
 import noteelus.composeapp.generated.resources.about_licences
 import noteelus.composeapp.generated.resources.about_no_crash
+import noteelus.composeapp.generated.resources.about_support_kofi
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -72,6 +76,7 @@ fun AboutSection(
     modifier: Modifier = Modifier,
     onReportGitHub: ((String) -> Unit)? = null,
     graphicsSummary: String? = null,
+    onOpenSupport: (() -> Unit)? = null,
 ) {
     var isLicencesOpen by remember { mutableStateOf(false) }
     var noticesText by remember { mutableStateOf<String?>(null) }
@@ -88,25 +93,52 @@ fun AboutSection(
     ) {
         // 1. « Noteelus » and the version
         Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(MediumPadding)
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(Res.string.about_app_name),
-                style = NoteeStyle().copy(
-                    fontSize = DefaultTitleTextSize,
-                    fontWeight = FontWeight.Bold,
-                    color = Notee.colors.text
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(MediumPadding),
+            ) {
+                Text(
+                    text = stringResource(Res.string.about_app_name),
+                    style = NoteeStyle().copy(
+                        fontSize = DefaultTitleTextSize,
+                        fontWeight = FontWeight.Bold,
+                        color = Notee.colors.text
+                    )
                 )
-            )
-            Text(
-                text = version,
-                style = NoteeStyle().copy(
-                    fontSize = MediumTextSize,
-                    fontWeight = FontWeight.Medium,
-                    color = Notee.colors.textMuted
+                Text(
+                    text = version,
+                    style = NoteeStyle().copy(
+                        fontSize = MediumTextSize,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.textMuted
+                    )
                 )
-            )
+            }
+            if (onOpenSupport != null) {
+                NoteeTooltip(labelResourceId = Res.string.about_support_kofi) {
+                    Surface(
+                        onClick = onOpenSupport,
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                        color = Notee.colors.insetBg,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .pointerHoverIcon(PointerIcon.Hand),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Coffee,
+                                contentDescription = stringResource(Res.string.about_support_kofi),
+                                tint = Notee.colors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (!graphicsSummary.isNullOrBlank()) {
