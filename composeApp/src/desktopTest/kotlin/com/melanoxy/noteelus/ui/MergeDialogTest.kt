@@ -63,7 +63,7 @@ private const val WAIT = 10_000L
 // width, in French
 class MergeDialogTest {
 
-    private val folder = File("../docs/design/encrypted-containers/k7").apply { mkdirs() }
+    private val folder = File("build/test-pictures/encrypted-containers/k7").apply { mkdirs() }
     private val scale = 2f
     private val locale = Locale.getDefault()
     private val password = "pain-et-lait"

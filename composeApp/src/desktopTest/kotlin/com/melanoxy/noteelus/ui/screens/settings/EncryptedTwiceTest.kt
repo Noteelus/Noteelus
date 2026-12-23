@@ -44,7 +44,7 @@ import kotlin.time.Instant
 // width, in French, into docs/design/encrypted-containers/k5
 class EncryptedTwiceTest {
 
-    private val folder = File("../docs/design/encrypted-containers/k5").apply { mkdirs() }
+    private val folder = File("build/test-pictures/encrypted-containers/k5").apply { mkdirs() }
     private val scale = 2f
     private val locale = Locale.getDefault()
     private val at = Instant.parse("2026-11-13T21:40:00Z")

@@ -70,7 +70,7 @@ import kotlin.uuid.Uuid
 // both themes, at a desktop's and a phone's width, in French, into docs/design/encrypted-containers/k4
 class BorderFlowTest {
 
-    private val folder = File("../docs/design/encrypted-containers/k4").apply { mkdirs() }
+    private val folder = File("build/test-pictures/encrypted-containers/k4").apply { mkdirs() }
     private val scale = 2f
     private val locale = Locale.getDefault()
     private val password = "pain-et-lait"
