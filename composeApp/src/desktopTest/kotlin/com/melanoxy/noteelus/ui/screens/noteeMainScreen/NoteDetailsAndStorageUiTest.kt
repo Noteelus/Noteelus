@@ -28,9 +28,9 @@ import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_ONLINE_ONLY_LARGE
 import com.melanoxy.noteelus.core.database.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
+import com.melanoxy.noteelus.feature.shell.explorer.explorerMenuEntries
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry

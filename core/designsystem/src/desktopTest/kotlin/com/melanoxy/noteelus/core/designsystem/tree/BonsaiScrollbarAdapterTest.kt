@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.core.designsystem.tree
 
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.designsystem.tree.BonsaiStyle

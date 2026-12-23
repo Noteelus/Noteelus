@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteeTab
+package com.melanoxy.noteelus.feature.shell.noteeTab
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

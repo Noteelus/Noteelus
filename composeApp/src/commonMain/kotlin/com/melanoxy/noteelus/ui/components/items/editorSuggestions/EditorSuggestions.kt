@@ -66,8 +66,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.core.notee.NoteeLinkedNote
 import com.melanoxy.noteelus.core.notee.noteeNoteLinkSuggestionsOf
-import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
-import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkMatches
+import com.melanoxy.noteelus.feature.shell.noteLinkPicker.NoteLinkChoice
+import com.melanoxy.noteelus.feature.shell.noteLinkPicker.noteLinkMatches
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.file_name_untitled

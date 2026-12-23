@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.shell.actionBar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,8 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.update.advertisedUpdate
 import com.melanoxy.noteelus.core.designsystem.utils.RoundedCutoutShape
-import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
-import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
+import com.melanoxy.noteelus.feature.shell.update.AppUpdateBadgeDot
+import com.melanoxy.noteelus.feature.shell.update.LocalAppUpdater
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Menu2

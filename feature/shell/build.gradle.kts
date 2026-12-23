@@ -17,6 +17,15 @@ kotlin {
             implementation(projects.data.drive)
             implementation(projects.data.lan)
             implementation(projects.data.search)
+            // Back closes a phone's drawer
+            implementation(libs.navigationevent.compose)
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.navigationevent.compose)
+        }
+        desktopTest.dependencies {
+            // A disk that fails on purpose, under the container dialogs
+            implementation(libs.okio)
         }
     }
 }

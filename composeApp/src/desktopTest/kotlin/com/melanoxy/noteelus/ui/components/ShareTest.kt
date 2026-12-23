@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.components
 
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.core.platform.ClipboardSharer
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
 import kotlinx.coroutines.CompletableDeferred
@@ -287,7 +287,7 @@ class ShareTest {
             )
             val encryptedContainerId = syncApp.database.containerDao().insertLast(sealedContainer)
             val persisted = sealedContainer.copy(id = encryptedContainerId)
-            val encElement = com.melanoxy.noteelus.ui.components.fileTree.ContainerElement(
+            val encElement = com.melanoxy.noteelus.feature.shell.explorer.ContainerElement(
                 id = encryptedContainerId,
                 name = persisted.name,
                 children = emptyList(),

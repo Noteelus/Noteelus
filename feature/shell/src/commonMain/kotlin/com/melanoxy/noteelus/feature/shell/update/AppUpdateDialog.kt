@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.feature.shell.update
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

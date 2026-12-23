@@ -76,7 +76,7 @@ import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntry
+import com.melanoxy.noteelus.feature.shell.drive.attachmentShareMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlignCenter

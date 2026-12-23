@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.Use
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
 import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableStateFlow

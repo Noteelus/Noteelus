@@ -1,20 +1,20 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.shell.actionBar
 
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 
-internal sealed interface PanelCell {
+sealed interface PanelCell {
     data class Direct(val item: ActionStateItem) : PanelCell
     data class ExportMenu(val anchorItem: ActionStateItem, val entries: List<ExportMenuRow>) : PanelCell
     data class Share(val item: ActionStateItem) : PanelCell
 }
 
-internal sealed interface ExportMenuRow {
+sealed interface ExportMenuRow {
     data class Action(val item: ActionStateItem) : ExportMenuRow
     data object Divider : ExportMenuRow
 }
 
-internal fun buildPanelCells(actionStateItems: List<ActionStateItem>): List<PanelCell> {
+fun buildPanelCells(actionStateItems: List<ActionStateItem>): List<PanelCell> {
     val exportEntries = buildList {
         var seenExport = false
         var pendingDivider = false

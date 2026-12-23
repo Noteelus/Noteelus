@@ -20,8 +20,8 @@ import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialog
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogHost
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialog
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogHost
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard

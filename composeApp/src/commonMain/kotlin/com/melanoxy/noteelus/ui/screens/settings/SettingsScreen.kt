@@ -116,9 +116,11 @@ import com.melanoxy.noteelus.core.database.model.LanReceiveDestination
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.SpacesTree
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Share
+import com.melanoxy.noteelus.feature.shell.update.AppUpdateDialog
+import com.melanoxy.noteelus.feature.shell.update.SuppressAppUpdateBanner
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainSettingsSection
 import com.melanoxy.noteelus.core.resources.settings_section_sharing
 import com.melanoxy.noteelus.core.resources.settings_lan_ask_confirm
@@ -138,7 +140,7 @@ import com.melanoxy.noteelus.core.resources.settings_section_lan
 import com.melanoxy.noteelus.core.resources.settings_subtitle_lan
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogs
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
@@ -161,7 +163,7 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.mcp.DesktopMcpBridge
 import com.melanoxy.noteelus.data.mcp.McpServerRunState
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
-import com.melanoxy.noteelus.ui.components.items.drive.LocalDriveConflictQueue
+import com.melanoxy.noteelus.feature.shell.drive.LocalDriveConflictQueue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first

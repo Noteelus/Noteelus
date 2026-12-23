@@ -9,8 +9,8 @@ import com.melanoxy.noteelus.data.notes.services.AutoBackup
 import com.melanoxy.noteelus.core.database.model.TRASH_AUTO_EMPTY_DAYS
 import kotlinx.coroutines.flow.filter
 import kotlin.time.Duration.Companion.days
-import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
-import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.noteCountsOf
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.NoteCounts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import androidx.lifecycle.ViewModel
@@ -101,7 +101,7 @@ import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteAttachmentLocal
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsAttachmentItem
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsUiState
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsVersionItem
-import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerUiState
+import com.melanoxy.noteelus.feature.shell.noteIconPicker.NoteIconPickerUiState
 import com.melanoxy.noteelus.core.resources.note_version_restored
 import com.melanoxy.noteelus.core.resources.snackbar_media_download_failed
 import com.melanoxy.noteelus.core.resources.snackbar_media_downloaded_local
@@ -145,14 +145,14 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorStat
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.core.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
-import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
-import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
-import com.melanoxy.noteelus.ui.components.fileTree.ContainerNameAndColorFields
-import com.melanoxy.noteelus.ui.components.fileTree.containerKey
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerClipboard
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerDrop
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerEvent
+import com.melanoxy.noteelus.feature.shell.explorer.FolderElement
+import com.melanoxy.noteelus.feature.shell.explorer.ContainerElement
+import com.melanoxy.noteelus.feature.shell.explorer.ContainerNameAndColorFields
+import com.melanoxy.noteelus.feature.shell.explorer.containerKey
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.notes.vault.SealedFolderSource
 import com.melanoxy.noteelus.data.notes.vault.SealedImportOutcome
@@ -162,34 +162,34 @@ import com.melanoxy.noteelus.data.notes.services.SpacesZipManifest
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.ZipProblem
 import com.melanoxy.noteelus.core.platform.ZipProblemKind
-import com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.feature.shell.actionBar.EncryptionAction
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogs
 import com.melanoxy.noteelus.core.resources.delete_locked_text
 import com.melanoxy.noteelus.core.resources.delete_locked_title
 import kotlinx.coroutines.flow.update
-import com.melanoxy.noteelus.ui.components.fileTree.folderKey
-import com.melanoxy.noteelus.ui.components.fileTree.noteKey
-import com.melanoxy.noteelus.ui.components.fileTree.folderLevel
-import com.melanoxy.noteelus.ui.components.fileTree.notePlace
-import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
-import com.melanoxy.noteelus.ui.components.fileTree.canTakeAll
-import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsCountOf
-import com.melanoxy.noteelus.ui.components.fileTree.moveExplorerRows
-import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsPaste
-import com.melanoxy.noteelus.ui.components.items.vault.ExitQuestion
+import com.melanoxy.noteelus.feature.shell.explorer.folderKey
+import com.melanoxy.noteelus.feature.shell.explorer.noteKey
+import com.melanoxy.noteelus.feature.shell.explorer.folderLevel
+import com.melanoxy.noteelus.feature.shell.explorer.notePlace
+import com.melanoxy.noteelus.feature.shell.explorer.explorerElementsOf
+import com.melanoxy.noteelus.feature.shell.explorer.canTakeAll
+import com.melanoxy.noteelus.feature.shell.explorer.explorerRowsCountOf
+import com.melanoxy.noteelus.feature.shell.explorer.moveExplorerRows
+import com.melanoxy.noteelus.feature.shell.explorer.explorerRowsPaste
+import com.melanoxy.noteelus.feature.shell.vault.ExitQuestion
 import com.melanoxy.noteelus.data.notes.vault.ExitPass
 import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainUiTrigger
 import com.melanoxy.noteelus.core.resources.keychain_export_blocked
 import com.melanoxy.noteelus.core.database.model.BorderCrossing
 import com.melanoxy.noteelus.core.database.model.RowsPaste
-import com.melanoxy.noteelus.ui.components.fileTree.selectedRowsOf
+import com.melanoxy.noteelus.feature.shell.explorer.selectedRowsOf
 import com.melanoxy.noteelus.core.resources.dialog_box_title_delete_rows
 import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_rows_notes
 import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_rows_holding
 import com.melanoxy.noteelus.core.resources.snackbar_explorer_move_refused
-import com.melanoxy.noteelus.ui.components.fileTree.keysFromTheRoot
-import com.melanoxy.noteelus.ui.components.fileTree.noteElement
+import com.melanoxy.noteelus.feature.shell.explorer.keysFromTheRoot
+import com.melanoxy.noteelus.feature.shell.explorer.noteElement
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotesTree
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.BoxPlus
@@ -200,17 +200,17 @@ import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_empty_contain
 import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_container
 import com.melanoxy.noteelus.core.resources.dialog_box_text_as_it_is
 import com.melanoxy.noteelus.core.common.getPluralString
-import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
 import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanelSlot
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionStateItem
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionPanelSlot
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionStateItem
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
-import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
-import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayoutUiState
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneEvent
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneLayoutUiState
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveDown
@@ -226,9 +226,9 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypeJ
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
-import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntrySign
-import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntrySign
-import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
+import com.melanoxy.noteelus.feature.shell.actionBar.AgendaEntrySign
+import com.melanoxy.noteelus.feature.shell.actionBar.FilesEntrySign
+import com.melanoxy.noteelus.feature.shell.actionBar.NotesMapEntrySign
 import com.melanoxy.noteelus.core.resources.action_item_agenda
 import com.melanoxy.noteelus.core.resources.action_item_agenda_short
 import com.melanoxy.noteelus.core.resources.action_item_notes_map
@@ -439,12 +439,12 @@ import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.data.notes.services.zipEntriesOfTreeWithMedia
 import com.melanoxy.noteelus.core.notee.noteeLinkedUuidsOf
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.ui.components.space.CreateLanSpaceDialog
-import com.melanoxy.noteelus.ui.components.space.LanDirectReceiveDialog
-import com.melanoxy.noteelus.ui.components.space.LanSpacePasswordPromptDialog
-import com.melanoxy.noteelus.ui.components.space.pickDiskFilesForLanSend
-import com.melanoxy.noteelus.ui.components.space.ManageLanSpacePasswordDialog
-import com.melanoxy.noteelus.ui.components.space.SpaceNameAndColorFields
+import com.melanoxy.noteelus.feature.shell.space.CreateLanSpaceDialog
+import com.melanoxy.noteelus.feature.shell.space.LanDirectReceiveDialog
+import com.melanoxy.noteelus.feature.shell.space.LanSpacePasswordPromptDialog
+import com.melanoxy.noteelus.feature.shell.space.pickDiskFilesForLanSend
+import com.melanoxy.noteelus.feature.shell.space.ManageLanSpacePasswordDialog
+import com.melanoxy.noteelus.feature.shell.space.SpaceNameAndColorFields
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderDown
 import org.jetbrains.compose.resources.StringResource
 import com.melanoxy.noteelus.core.common.getString
@@ -1843,9 +1843,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
                 when (actionBarAction.explorerElement) {
                     // Locked: a click asks for its password, and nothing of it becomes the open place
-                    is ContainerElement -> if (actionBarAction.explorerElement.isLocked) {
+                    is ContainerElement -> if ((actionBarAction.explorerElement as ContainerElement).isLocked) {
                         val key = actionBarAction.explorerElement.key
-                        containerDialogs?.unlock(actionBarAction.explorerElement.containerEntity) { emitExplorerEvent(ExplorerEvent.ExpandOnceOpen(key)) }
+                        containerDialogs?.unlock((actionBarAction.explorerElement as ContainerElement).containerEntity) { emitExplorerEvent(ExplorerEvent.ExpandOnceOpen(key)) }
                     } else {
                         viewModelScope.launch {
                             noteEditorSession.selectContainer(actionBarAction.explorerElement.id)
@@ -1853,12 +1853,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     }
                     is FolderElement -> {
                         viewModelScope.launch {
-                            noteEditorSession.selectFolder(actionBarAction.explorerElement.folderEntity.id)
+                            noteEditorSession.selectFolder((actionBarAction.explorerElement as FolderElement).folderEntity.id)
                         }
                     }
                     is NoteElement -> {
                         viewModelScope.launch {
-                            noteEditorSession.openNote(actionBarAction.explorerElement.noteEntity.id, actionBarAction.withItsCaret)
+                            noteEditorSession.openNote((actionBarAction.explorerElement as NoteElement).noteEntity.id, actionBarAction.withItsCaret)
                         }
                     }
                 }

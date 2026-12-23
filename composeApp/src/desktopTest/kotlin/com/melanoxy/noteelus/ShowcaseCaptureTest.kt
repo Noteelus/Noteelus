@@ -56,9 +56,9 @@ import com.melanoxy.noteelus.core.notee.NoteeMapView
 import com.melanoxy.noteelus.core.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.core.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopTopBarSlot
-import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.DesktopTopBarSlot
+import com.melanoxy.noteelus.feature.shell.actionBar.LocalDesktopTopBarSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingIslands
@@ -79,10 +79,10 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
-import com.melanoxy.noteelus.ui.window.MacTitleBar
-import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
-import com.melanoxy.noteelus.ui.window.MacUnifiedTitleBarHeight
-import com.melanoxy.noteelus.ui.window.TitleBarExitFullScreenPretty
+import com.melanoxy.noteelus.feature.shell.window.MacTitleBar
+import com.melanoxy.noteelus.feature.shell.window.MacTitleBarHeight
+import com.melanoxy.noteelus.feature.shell.window.MacUnifiedTitleBarHeight
+import com.melanoxy.noteelus.feature.shell.window.TitleBarExitFullScreenPretty
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.getString

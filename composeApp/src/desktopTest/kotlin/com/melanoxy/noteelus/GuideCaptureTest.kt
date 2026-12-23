@@ -88,9 +88,9 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticPackState
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchService
 import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
-import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntrySign
-import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntrySign
-import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
+import com.melanoxy.noteelus.feature.shell.actionBar.AgendaEntrySign
+import com.melanoxy.noteelus.feature.shell.actionBar.FilesEntrySign
+import com.melanoxy.noteelus.feature.shell.actionBar.NotesMapEntrySign
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapContent
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapFilterState
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapLabels

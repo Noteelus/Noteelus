@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteLinkPicker
+package com.melanoxy.noteelus.feature.shell.noteLinkPicker
 
 import androidx.compose.animation.animateColorAsState
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -8,7 +8,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.containerSwatchOf
 import com.melanoxy.noteelus.core.resources.trash_locked_line
 import com.melanoxy.noteelus.core.database.model.NotesTree
 import com.melanoxy.noteelus.core.database.model.SpacesTree
-import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
+import com.melanoxy.noteelus.feature.shell.explorer.matchesExplorerQuery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource

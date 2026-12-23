@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteIconPicker
+package com.melanoxy.noteelus.feature.shell.noteIconPicker
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,7 +51,7 @@ import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.core.database.model.NoteIconCategory
 import com.melanoxy.noteelus.core.database.model.noteIconOf
 import com.melanoxy.noteelus.core.common.getPlatform
-import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
+import com.melanoxy.noteelus.feature.shell.explorer.matchesExplorerQuery
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.scroller.DefaultMaterialScrollbarStyle
@@ -137,7 +137,7 @@ fun NoteIconPickerDialog(
 }
 
 @Composable
-internal fun NoteIconPickerContent(
+fun NoteIconPickerContent(
     previewTitle: String?,
     noteCount: Int,
     selectedIcon: NoteIcon?,

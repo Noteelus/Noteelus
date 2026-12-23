@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.drive
+package com.melanoxy.noteelus.feature.shell.drive
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -14,14 +14,14 @@ import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_ONLY
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_WRITE
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_UNIVERSAL
 import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
-import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
-import com.melanoxy.noteelus.ui.components.fileTree.sharedOutKey
+import com.melanoxy.noteelus.feature.shell.explorer.ContainerElement
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
+import com.melanoxy.noteelus.feature.shell.explorer.sharedOutKey
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
+import com.melanoxy.noteelus.feature.shell.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Link
@@ -253,7 +253,7 @@ fun explorerShareSubMenu(
  * Combines native Email sharing and direct LAN peer sending behind a single entry point.
  */
 @Composable
-internal fun attachmentShareMenuEntry(
+fun attachmentShareMenuEntry(
     lanPeers: List<LanPeer>,
     onEmail: (() -> Unit)?,
     onSendLanPeer: ((LanPeer) -> Unit)?,
@@ -289,7 +289,7 @@ internal fun attachmentShareMenuEntry(
  * Shows Email and LAN sharing (with a disabled hint row when no nearby LAN device is detected).
  */
 @Composable
-internal fun attachmentShareMenuEntries(
+fun attachmentShareMenuEntries(
     lanPeers: List<LanPeer>,
     onEmail: (() -> Unit)?,
     onSendLanPeer: ((LanPeer) -> Unit)?,
@@ -325,7 +325,7 @@ internal fun attachmentShareMenuEntries(
  * (Email + LAN peer sending).
  */
 @Composable
-internal fun AttachmentShareIconButton(
+fun AttachmentShareIconButton(
     lanPeers: List<LanPeer>,
     onEmail: (() -> Unit)?,
     onSendLanPeer: ((LanPeer) -> Unit)?,

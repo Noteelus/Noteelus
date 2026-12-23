@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.data.notes.vault.Encryption
 import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

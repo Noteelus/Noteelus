@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteeTab
+package com.melanoxy.noteelus.feature.shell.noteeTab
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState

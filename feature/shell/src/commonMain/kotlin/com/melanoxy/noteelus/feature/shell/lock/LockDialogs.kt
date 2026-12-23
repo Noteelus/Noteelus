@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.lock
+package com.melanoxy.noteelus.feature.shell.lock
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +39,8 @@ import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
 import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.components.items.vault.NoteLine
-import com.melanoxy.noteelus.ui.components.items.vault.PasswordFieldRowList
+import com.melanoxy.noteelus.feature.shell.vault.NoteLine
+import com.melanoxy.noteelus.feature.shell.vault.PasswordFieldRowList
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
@@ -337,7 +337,7 @@ fun LockPasswordDialog(
 // A button asking the OS to verify the user (Touch ID / Windows Hello / fingerprint), primary when
 // system-only or outlined when a password field is also shown
 @Composable
-internal fun SystemUnlockActionButton(
+fun SystemUnlockActionButton(
     kind: SystemUnlockKind,
     isPrimary: Boolean,
     isBusy: Boolean,
@@ -385,7 +385,7 @@ internal fun SystemUnlockActionButton(
 }
 
 @Composable
-internal fun SystemOrDivider() {
+fun SystemOrDivider() {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
         Text(

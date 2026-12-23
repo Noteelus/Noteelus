@@ -30,10 +30,10 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.core.database.model.spaceShortcutTarget
-import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopActionBar
-import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceStrip
+import com.melanoxy.noteelus.feature.shell.explorer.ContainerElement
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.DesktopActionBar
+import com.melanoxy.noteelus.feature.shell.space.ExplorerSpaceStrip
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
@@ -560,7 +560,7 @@ class SpacesExplorerTest {
         app.waitUntil("Space 4 active") { repository.activeSpaceIdFlow.value == s4Empty }
         app.ui {
             app.editorViewModel.editorUiState.noteeTabUiState.onAdditionalTabAction(
-                com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction.OnNewNoteClicked,
+                com.melanoxy.noteelus.feature.shell.noteeTab.AdditionalTabAction.OnNewNoteClicked,
             )
         }
         app.waitUntil("tab '+' creates note inside Space 4") {

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.feature.shell.explorer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.key.KeyEvent

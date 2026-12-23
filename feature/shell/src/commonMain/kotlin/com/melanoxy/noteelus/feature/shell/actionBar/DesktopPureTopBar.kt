@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.shell.actionBar
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -108,7 +108,6 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticModality
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.core.designsystem.menu.commandKeysName
-import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
@@ -197,7 +196,7 @@ private class RightAlignedBelowAnchorPositionProvider(
     }
 }
 
-internal fun buildDeepSearchHighlightedText(
+fun buildDeepSearchHighlightedText(
     text: String,
     query: String,
     highlightColor: Color,

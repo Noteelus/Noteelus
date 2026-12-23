@@ -9,13 +9,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.core.notee.NoteeDefinedName
 import com.melanoxy.noteelus.core.filekit.core.PlatformFiles
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
 import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
+import com.melanoxy.noteelus.feature.shell.noteLinkPicker.NoteLinkChoice
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPickableNote
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource

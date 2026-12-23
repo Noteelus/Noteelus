@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.feature.shell.explorer
 
 // How much of a cut row shows until Coller moves it
 const val CUT_ROW_ALPHA = 0.4f

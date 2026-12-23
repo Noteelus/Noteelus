@@ -75,7 +75,7 @@ import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
+import com.melanoxy.noteelus.feature.shell.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle

@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteExport.NoteExportDialogCard
 import com.melanoxy.noteelus.ui.screens.composition.ExportTheme
 import com.melanoxy.noteelus.ui.screens.composition.JpgPaddingPreset

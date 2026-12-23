@@ -16,13 +16,13 @@ import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.FolderBranch
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.NotesTree
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
-import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
-import com.melanoxy.noteelus.ui.components.fileTree.allRows
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerDrop
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
+import com.melanoxy.noteelus.feature.shell.explorer.explorerElementsOf
+import com.melanoxy.noteelus.feature.shell.explorer.allRows
 import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
 import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
@@ -368,7 +368,7 @@ class ExplorerMultiSelectionTest {
                 repository.getFavoriteNotesFlow().first().map { it.title }.sorted() == listOf("A", "C")
             }
             app.waitUntil("the rows know it") {
-                tree.nodes.filter { it.name == "A" || it.name == "C" }.all { (it.content as? com.melanoxy.noteelus.ui.components.fileTree.NoteElement)?.isFavorite == true }
+                tree.nodes.filter { it.name == "A" || it.name == "C" }.all { (it.content as? com.melanoxy.noteelus.feature.shell.explorer.NoteElement)?.isFavorite == true }
             }
             assertContains(scene.menuOn("A"), "Remove from favourites")
             scene.choose("Remove from favourites")

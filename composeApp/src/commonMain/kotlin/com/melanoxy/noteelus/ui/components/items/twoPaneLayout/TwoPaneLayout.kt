@@ -2,7 +2,8 @@ package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneLayoutUiState
 
 @Composable
 expect fun TwoPaneLayout(

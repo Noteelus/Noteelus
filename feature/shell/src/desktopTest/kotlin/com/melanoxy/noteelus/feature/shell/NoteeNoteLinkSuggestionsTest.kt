@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.feature.shell
 
 import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.core.notee.NoteeLinkedNote
@@ -8,9 +8,9 @@ import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.format.insertNoteLink
 import com.melanoxy.noteelus.core.notee.noteeNoteLinkSuggestionsOf
 import com.melanoxy.noteelus.core.notee.noteeSuggestionTriggerAt
-import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
-import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkPickerState
-import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkMatches
+import com.melanoxy.noteelus.feature.shell.noteLinkPicker.NoteLinkChoice
+import com.melanoxy.noteelus.feature.shell.noteLinkPicker.NoteLinkPickerState
+import com.melanoxy.noteelus.feature.shell.noteLinkPicker.noteLinkMatches
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

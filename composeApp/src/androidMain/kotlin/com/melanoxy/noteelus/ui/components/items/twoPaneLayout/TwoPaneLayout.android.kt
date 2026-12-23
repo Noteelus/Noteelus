@@ -8,10 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
-import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
-import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.feature.shell.actionBar.MobileDrawerHeaderButtonSize
+import com.melanoxy.noteelus.feature.shell.actionBar.MobileDrawerHeaderIconSize
+import com.melanoxy.noteelus.feature.shell.drive.DriveWarning
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.core.designsystem.theme.BehindTheNavigationBar
@@ -19,6 +19,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.BehindTheStatusBar
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.lock_padlock
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneLayoutUiState
 import org.koin.compose.currentKoinScope
 
 @Composable

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
+package com.melanoxy.noteelus.feature.shell.twoPaneLayout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,17 +33,17 @@ import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.update.advertisedUpdate
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntryIcon
-import com.melanoxy.noteelus.ui.components.items.actionBar.ExportMenuRow
-import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
-import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
-import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
-import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntryIcon
-import com.melanoxy.noteelus.ui.components.items.actionBar.PanelCell
-import com.melanoxy.noteelus.ui.components.items.actionBar.buildPanelCells
-import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.feature.shell.actionBar.AgendaEntryIcon
+import com.melanoxy.noteelus.feature.shell.actionBar.ExportMenuRow
+import com.melanoxy.noteelus.feature.shell.actionBar.FilesEntryIcon
+import com.melanoxy.noteelus.feature.shell.actionBar.MobileDrawerHeaderButtonSize
+import com.melanoxy.noteelus.feature.shell.actionBar.MobileDrawerHeaderIconSize
+import com.melanoxy.noteelus.feature.shell.actionBar.NotesMapEntryIcon
+import com.melanoxy.noteelus.feature.shell.actionBar.PanelCell
+import com.melanoxy.noteelus.feature.shell.actionBar.buildPanelCells
+import com.melanoxy.noteelus.feature.shell.drive.shareButtonMenuEntries
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
@@ -65,8 +65,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Stack2
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
-import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
+import com.melanoxy.noteelus.feature.shell.update.AppUpdateBadgeDot
+import com.melanoxy.noteelus.feature.shell.update.LocalAppUpdater
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
 import kotlinx.coroutines.CoroutineScope
@@ -102,7 +102,7 @@ private val MobileRailCreateShape = RoundedCornerShape(10.dp)
  * Notes Map), and pinned system footer (optional Lock + Settings).
  */
 @Composable
-internal fun MobileDrawerRail(
+fun MobileDrawerRail(
     actionBarUiState: ActionBarUiState,
     drawerState: DrawerState,
     scope: CoroutineScope,

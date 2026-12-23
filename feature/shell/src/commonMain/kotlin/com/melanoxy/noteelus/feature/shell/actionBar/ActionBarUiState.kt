@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.shell.actionBar
 
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
@@ -8,8 +8,8 @@ import com.melanoxy.noteelus.data.lan.LanRoomStatus
 import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerClipboard
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerEvent
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.platform.InstalledBrowser
 import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem

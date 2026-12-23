@@ -6,10 +6,11 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.core.designsystem.theme.BehindTheNavigationBar
 import com.melanoxy.noteelus.core.designsystem.theme.BehindTheStatusBar
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneLayoutUiState
 
 @Composable
 actual fun TwoPaneLayout(

@@ -43,7 +43,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkState
-import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
+import com.melanoxy.noteelus.feature.shell.noteLinkPicker.NoteLinkChoice
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor

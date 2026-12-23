@@ -55,7 +55,7 @@ import com.melanoxy.noteelus.data.keychain.KeychainUrlMatcher
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogs
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.KeychainIcons
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft

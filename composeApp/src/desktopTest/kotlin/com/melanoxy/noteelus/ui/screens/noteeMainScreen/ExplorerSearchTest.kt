@@ -6,8 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
-import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
+import com.melanoxy.noteelus.feature.shell.explorer.matchesExplorerQuery
 import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene

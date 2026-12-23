@@ -5,7 +5,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.database.model.allNotes
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteTabStateItem
 
 data class AgendaTabNoteSeed(
     val noteId: Long,

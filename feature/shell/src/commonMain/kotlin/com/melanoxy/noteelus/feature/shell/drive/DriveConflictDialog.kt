@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.drive
+package com.melanoxy.noteelus.feature.shell.drive
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,7 +64,7 @@ import com.melanoxy.noteelus.core.resources.drive_untitled
 import org.jetbrains.compose.resources.stringResource
 
 // Drops matching lines at the start and end of both texts, returning up to max differing lines of each.
-internal fun firstDifferingLines(
+fun firstDifferingLines(
     thisText: String,
     driveText: String,
     max: Int = 4,

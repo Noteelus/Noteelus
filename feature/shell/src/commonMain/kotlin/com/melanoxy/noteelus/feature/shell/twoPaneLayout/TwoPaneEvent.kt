@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
+package com.melanoxy.noteelus.feature.shell.twoPaneLayout
 
 sealed class TwoPaneEvent {
     object ToggleDrawerOpening : TwoPaneEvent()

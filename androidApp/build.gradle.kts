@@ -74,6 +74,7 @@ dependencies {
     implementation(projects.data.notes)
     implementation(projects.data.drive)
     implementation(projects.data.agenda)
+    implementation(projects.feature.shell)
     implementation(libs.androidx.activity.compose)
     // MainActivity is a FragmentActivity: BiometricPrompt shows from one
     implementation(libs.androidx.fragment)

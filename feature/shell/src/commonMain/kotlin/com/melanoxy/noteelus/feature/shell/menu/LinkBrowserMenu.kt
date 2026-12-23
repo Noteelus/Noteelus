@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.menu
+package com.melanoxy.noteelus.feature.shell.menu
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check

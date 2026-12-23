@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.vault
+package com.melanoxy.noteelus.feature.shell.vault
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,10 +62,10 @@ import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.core.designsystem.components.NoteeDialogTextField
 import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
-import com.melanoxy.noteelus.ui.components.items.lock.SystemOrDivider
-import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton
-import com.melanoxy.noteelus.ui.components.items.lock.containerReason
-import com.melanoxy.noteelus.ui.components.items.lock.methodName
+import com.melanoxy.noteelus.feature.shell.lock.SystemOrDivider
+import com.melanoxy.noteelus.feature.shell.lock.SystemUnlockActionButton
+import com.melanoxy.noteelus.feature.shell.lock.containerReason
+import com.melanoxy.noteelus.feature.shell.lock.methodName
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Key as KeyIcon

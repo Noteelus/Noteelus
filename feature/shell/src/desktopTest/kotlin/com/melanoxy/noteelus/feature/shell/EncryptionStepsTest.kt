@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.feature.shell
 
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.platform.storageFileName
@@ -10,9 +10,9 @@ import com.melanoxy.noteelus.data.notes.vault.bytes
 import com.melanoxy.noteelus.data.notes.vault.contents
 import com.melanoxy.noteelus.testing.data.PASSWORD
 import com.melanoxy.noteelus.testing.data.VaultFixture
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialog
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
-import com.melanoxy.noteelus.ui.components.items.vault.EncryptStep
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialog
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogs
+import com.melanoxy.noteelus.feature.shell.vault.EncryptStep
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.feature.shell.explorer
 
 sealed class ExplorerEvent {
     object ExpandAllExplorerItems : ExplorerEvent()

@@ -21,7 +21,7 @@ import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import com.melanoxy.noteelus.ui.screens.settings.PrecomputedSettingsIndex
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSearchEntry
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
-import com.melanoxy.noteelus.ui.window.requestSettingsAtCaptureUnlessLocked
+import com.melanoxy.noteelus.feature.shell.window.requestSettingsAtCaptureUnlessLocked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -50,9 +50,9 @@ import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.WhiteboardPeekHost
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.rememberWhiteboardRenderAssets
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabMenuAction
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteTabMenuAction
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.common.platformIsDesktop

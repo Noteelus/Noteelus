@@ -91,8 +91,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
-import com.melanoxy.noteelus.ui.components.space.onLanSecondaryPress
+import com.melanoxy.noteelus.feature.shell.space.lanSendToPeerSubMenu
+import com.melanoxy.noteelus.feature.shell.space.onLanSecondaryPress
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi
@@ -138,7 +138,7 @@ import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
-import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntries
+import com.melanoxy.noteelus.feature.shell.drive.attachmentShareMenuEntries
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer

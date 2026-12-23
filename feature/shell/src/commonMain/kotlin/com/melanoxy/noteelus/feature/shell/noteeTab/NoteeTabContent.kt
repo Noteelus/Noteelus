@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.ui.components.items.noteeTab
+package com.melanoxy.noteelus.feature.shell.noteeTab
 
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
-import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
+import com.melanoxy.noteelus.feature.shell.drive.DriveWarning
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box

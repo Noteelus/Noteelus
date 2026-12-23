@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.lock
+package com.melanoxy.noteelus.feature.shell.lock
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

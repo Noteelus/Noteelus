@@ -8,6 +8,8 @@ import com.melanoxy.noteelus.core.resources.footer_words
 import com.melanoxy.noteelus.core.resources.two_pane_unfold_composition
 import com.melanoxy.noteelus.core.resources.two_pane_unfold_editor
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.NoteCounts
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneLayoutUiState
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
@@ -60,7 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.core.designsystem.components.HoverAccentIcon
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight

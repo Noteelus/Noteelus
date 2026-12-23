@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.space
+package com.melanoxy.noteelus.feature.shell.space
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -82,8 +82,8 @@ import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.platform.InstalledBrowser
 import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
 import com.melanoxy.noteelus.core.platform.LinkBrowserScope
-import com.melanoxy.noteelus.ui.components.items.menu.linkBrowserSubMenu
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
+import com.melanoxy.noteelus.feature.shell.menu.linkBrowserSubMenu
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerDrag
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
 import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField

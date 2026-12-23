@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.feature.shell.explorer
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background

@@ -52,8 +52,8 @@ import kotlinx.coroutines.flow.StateFlow
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionChips
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEditorSuggestions
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNotePickerDialog
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabMenuAction
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteTabMenuAction
 import com.melanoxy.noteelus.core.designsystem.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
@@ -199,7 +199,7 @@ fun EditorScreen(
         }
 
         if (isReadOnly) {
-            com.melanoxy.noteelus.ui.components.items.drive.SharedNoteReadOnlyBanner(
+            com.melanoxy.noteelus.feature.shell.drive.SharedNoteReadOnlyBanner(
                 onCopyToSpace = editorUiState.onCopyReadOnlyToSpace,
                 onSync = editorUiState.onSyncReadOnly,
             )

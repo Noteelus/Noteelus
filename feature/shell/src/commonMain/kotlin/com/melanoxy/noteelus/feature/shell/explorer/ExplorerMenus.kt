@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.feature.shell.explorer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,17 +49,17 @@ import com.melanoxy.noteelus.core.resources.keychain_new_entry
 import com.melanoxy.noteelus.core.resources.keychain_security_audit
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
-import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
+import com.melanoxy.noteelus.feature.shell.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.platform.InstalledBrowser
 import com.melanoxy.noteelus.core.platform.LinkBrowserScope
 import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.components.items.drive.explorerShareSubMenu
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.drive.explorerShareSubMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.items.menu.linkBrowserSubMenu
+import com.melanoxy.noteelus.feature.shell.menu.linkBrowserSubMenu
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
@@ -70,7 +70,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
-import com.melanoxy.noteelus.ui.components.items.lock.methodName
+import com.melanoxy.noteelus.feature.shell.lock.methodName
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.core.resources.container_system_disable
 import com.melanoxy.noteelus.core.resources.container_system_enable
@@ -85,7 +85,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Key
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LockOff
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LockOpen
-import com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction
+import com.melanoxy.noteelus.feature.shell.actionBar.EncryptionAction
 import com.melanoxy.noteelus.core.resources.container_change_password
 import com.melanoxy.noteelus.core.resources.container_encrypt
 import com.melanoxy.noteelus.core.resources.container_lock

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteeTab
+package com.melanoxy.noteelus.feature.shell.noteeTab
 
 sealed class AdditionalTabAction {
     object OnPreviousNoteClicked : AdditionalTabAction()

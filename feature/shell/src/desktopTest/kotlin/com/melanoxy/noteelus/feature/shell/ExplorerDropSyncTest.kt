@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.feature.shell
 
 import com.melanoxy.noteelus.core.database.model.ExplorerNeighbour
 import com.melanoxy.noteelus.core.database.model.NotePlace
@@ -6,12 +6,12 @@ import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_AGENT_INDEX
 import com.melanoxy.noteelus.testing.core.FakeDrive
 import com.melanoxy.noteelus.testing.data.SyncDevice
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
-import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
-import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.fileTree.allRows
-import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
-import com.melanoxy.noteelus.ui.components.fileTree.moveExplorerRows
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerDrop
+import com.melanoxy.noteelus.feature.shell.explorer.FolderElement
+import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
+import com.melanoxy.noteelus.feature.shell.explorer.allRows
+import com.melanoxy.noteelus.feature.shell.explorer.explorerElementsOf
+import com.melanoxy.noteelus.feature.shell.explorer.moveExplorerRows
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

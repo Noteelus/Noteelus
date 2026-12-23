@@ -46,9 +46,9 @@ import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStat
 import com.melanoxy.noteelus.core.notee.code.utils.SearchOptionType
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
-import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.explorer.FolderElement
+import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.core.notee.NoteeApiFetch
@@ -359,7 +359,7 @@ class EditorTestApp(
     internal val clipboard = com.melanoxy.noteelus.testing.data.FakeClipboard()
     val printer = RecordingPrinter()
     val containerDialogs = vault?.let {
-        com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs(
+        com.melanoxy.noteelus.feature.shell.vault.ContainerDialogs(
             it, applicationScope, noteeManager,
             driveSync = { driveSync }, autoBackup = { autoBackup },
             clipboard = clipboard, printer = printer, fileSaver = { fileSaver },

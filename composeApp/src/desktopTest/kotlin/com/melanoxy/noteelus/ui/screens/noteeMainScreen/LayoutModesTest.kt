@@ -20,9 +20,9 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaxi
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.window.MacTitleBar
-import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
-import com.melanoxy.noteelus.ui.window.TitleBarExitFullScreenPretty
+import com.melanoxy.noteelus.feature.shell.window.MacTitleBar
+import com.melanoxy.noteelus.feature.shell.window.MacTitleBarHeight
+import com.melanoxy.noteelus.feature.shell.window.TitleBarExitFullScreenPretty
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode

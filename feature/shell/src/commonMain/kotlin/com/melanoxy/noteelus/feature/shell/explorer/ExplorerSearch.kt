@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.feature.shell.explorer
 
 import com.melanoxy.noteelus.data.search.foldForDeepSearch
 

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.shell.actionBar
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** The deep-search corpus, held and collected only while a search is active; empty otherwise. */
 @Composable
-internal fun rememberGatedDeepSearchCorpus(
+fun rememberGatedDeepSearchCorpus(
     corpusStateFlow: StateFlow<DeepSearchCorpus>,
     isActive: Boolean,
 ): DeepSearchCorpus {
@@ -31,7 +31,7 @@ internal fun rememberGatedDeepSearchCorpus(
 }
 
 /** Note uuid by note id, for every note the deep search may show: keychains and locked containers are left out. */
-internal fun SpacesTree.noteUuidByNoteId(): Map<Long, String> = buildMap {
+fun SpacesTree.noteUuidByNoteId(): Map<Long, String> = buildMap {
     for (branch in spaces) {
         for (cb in branch.tree.containers) {
             if (cb.container.isKeychain || cb.isLocked) continue

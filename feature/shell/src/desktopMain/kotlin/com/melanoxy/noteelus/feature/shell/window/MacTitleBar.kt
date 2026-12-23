@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.window
+package com.melanoxy.noteelus.feature.shell.window
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

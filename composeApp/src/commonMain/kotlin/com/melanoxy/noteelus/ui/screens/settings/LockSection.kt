@@ -27,9 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
-import com.melanoxy.noteelus.ui.components.items.lock.methodName
-import com.melanoxy.noteelus.ui.components.items.lock.reason
-import com.melanoxy.noteelus.ui.components.items.lock.switchLabel
+import com.melanoxy.noteelus.feature.shell.lock.methodName
+import com.melanoxy.noteelus.feature.shell.lock.reason
+import com.melanoxy.noteelus.feature.shell.lock.switchLabel
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
@@ -52,10 +52,10 @@ import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.LOCK_AWAY_MINUTES
 import com.melanoxy.noteelus.data.notes.lock.LockSettingsDialog
 import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
-import com.melanoxy.noteelus.ui.components.items.lock.LockPasswordDialog
-import com.melanoxy.noteelus.ui.components.items.lock.SystemOrDivider
-import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton
-import com.melanoxy.noteelus.ui.components.items.lock.lockCheckMessage
+import com.melanoxy.noteelus.feature.shell.lock.LockPasswordDialog
+import com.melanoxy.noteelus.feature.shell.lock.SystemOrDivider
+import com.melanoxy.noteelus.feature.shell.lock.SystemUnlockActionButton
+import com.melanoxy.noteelus.feature.shell.lock.lockCheckMessage
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res

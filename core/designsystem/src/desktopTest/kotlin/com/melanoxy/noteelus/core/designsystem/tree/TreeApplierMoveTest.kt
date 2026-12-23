@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.core.designsystem.tree
 
 import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
 import com.melanoxy.noteelus.core.designsystem.tree.node.LeafNode

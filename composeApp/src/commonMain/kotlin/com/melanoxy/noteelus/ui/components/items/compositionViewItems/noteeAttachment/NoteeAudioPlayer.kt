@@ -72,7 +72,7 @@ import com.melanoxy.noteelus.core.platform.AudioWaveform
 import com.melanoxy.noteelus.core.platform.DEFAULT_AUDIO_WAVEFORM_BUCKETS
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonLook
-import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
+import com.melanoxy.noteelus.feature.shell.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.components.iconButtonBackground
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack

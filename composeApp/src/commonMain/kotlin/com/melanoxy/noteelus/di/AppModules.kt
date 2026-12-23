@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.data.notes.services.AutoBackup
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
-import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
+import com.melanoxy.noteelus.feature.shell.drive.DriveConflictQueue
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import com.melanoxy.noteelus.core.database.NoteeDatabase
@@ -66,7 +66,7 @@ import com.melanoxy.noteelus.data.notes.vault.SealedFiles
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.data.notes.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.data.notes.vault.addSealedPictures
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogs
 import com.melanoxy.noteelus.core.platform.RecoveryKeyPrinter
 import coil3.ImageLoader
 import coil3.SingletonImageLoader

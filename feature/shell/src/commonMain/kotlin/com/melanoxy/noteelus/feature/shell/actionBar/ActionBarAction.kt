@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.shell.actionBar
 
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
@@ -8,8 +8,8 @@ import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
 import com.melanoxy.noteelus.core.platform.LinkBrowserScope
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerDrop
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
 
 sealed class ActionBarAction {
     // Spaces (docs/design/spaces.md)

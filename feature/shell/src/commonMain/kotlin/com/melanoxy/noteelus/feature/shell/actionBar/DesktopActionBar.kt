@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.shell.actionBar
 
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.Icon
@@ -40,9 +40,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
-import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
-import com.melanoxy.noteelus.ui.components.space.onLanSecondaryPress
+import com.melanoxy.noteelus.feature.shell.drive.shareButtonMenuEntries
+import com.melanoxy.noteelus.feature.shell.space.lanSendToPeerSubMenu
+import com.melanoxy.noteelus.feature.shell.space.onLanSecondaryPress
 import com.melanoxy.noteelus.core.resources.lan_send_disk_file_menu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
@@ -103,9 +103,9 @@ import com.melanoxy.noteelus.core.resources.lock_padlock
 import com.melanoxy.noteelus.core.resources.window_always_on_top
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.data.update.advertisedUpdate
-import com.melanoxy.noteelus.ui.components.space.CollapsedRailSpaceCard
-import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
-import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
+import com.melanoxy.noteelus.feature.shell.space.CollapsedRailSpaceCard
+import com.melanoxy.noteelus.feature.shell.update.AppUpdateBadgeDot
+import com.melanoxy.noteelus.feature.shell.update.LocalAppUpdater
 
 @Composable
 fun DesktopActionBar(

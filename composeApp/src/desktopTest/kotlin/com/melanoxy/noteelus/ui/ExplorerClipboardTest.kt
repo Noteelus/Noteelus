@@ -2,12 +2,12 @@ package com.melanoxy.noteelus.ui
 
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
-import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
-import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.fileTree.fades
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerClipboard
+import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
+import com.melanoxy.noteelus.feature.shell.explorer.FolderElement
+import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
+import com.melanoxy.noteelus.feature.shell.explorer.fades
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent

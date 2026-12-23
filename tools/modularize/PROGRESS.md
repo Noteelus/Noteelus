@@ -21,11 +21,12 @@ Le plan approuvé est dans `tools/modularize/PLAN.md`. Ce fichier dit où on en 
 | Fichier | Rôle |
 |---|---|
 | `modules.json` | La carte : les modules dans l'ordre où ils sortent, et les packages que chacun prend |
-| `modtool.py` | `check` (la carte contre le graphe), `plan <module>` (ce qui bloque), `move <module>` (`git mv`, `--force` quand le blocage est un faux positif), `rename` (packages alignés sur les dossiers, imports suivis), `public --apply` (les `internal` de premier niveau qui traversent une frontière), `unseal <journal de build>` (pareil depuis les erreurs du compilateur : membres de classes, constructeurs, types exposés), `uses <nom>` |
+| `modtool.py` | `check` (la carte contre le graphe), `plan <module>` (ce qui bloque), `move <module>` (`git mv`, `--force` quand le blocage est un faux positif), `rename` (packages alignés sur les dossiers, imports suivis), `smartcast <journal>` (écrit les smart casts que Kotlin refuse sur une propriété d'un autre module), `public --apply` (les `internal` de premier niveau qui traversent une frontière), `unseal <journal de build>` (pareil depuis les erreurs du compilateur : membres de classes, constructeurs, types exposés), `uses <nom>` |
 | `reference-captures.sha256` | Les 704 captures (showcase + guide) qui sortent identiques deux fois de suite sur le monolithe : la référence de l'étape 6. Les images sont dans `build/modularize-reference/` du worktree (hors git, 687 Mo) |
 | `compare_captures.py` | compare une ou plusieurs prises de captures à la référence : images fixes strictes, images d'animation tolérantes à l'horloge |
 | `measure.sh` | Les quatre mesures de compilation incrémentale, une ligne ajoutée à `docs/perf/build-times.md` |
 | `build-shape.sh` | La « forme » du build (source sets, options du compilateur, tests, jars, dépendances résolues) dans un dossier, pour comparer deux états |
+| `proguard_check.py` | Vérifie que chaque classe qu'une règle ProGuard/R8 gardait par son package sur le monolithe est encore gardée (un fichier qui change de package sort du motif sans aucune erreur). À lancer à la fin de chaque étape |
 | `repo_paths.py` | Passage des tests à `RepoPaths` (fait, gardé pour mémoire) |
 
 Garde-fous dans `composeApp/src/desktopTest/.../modularize/` : `SerialNamesTest` (mots écrits dans les notes et entre appareils), `StoredNamesTest` (classes connues d'Android, d'un écran d'accueil ou d'un client IA ; libellés du trousseau ; toute classe nommée dans un manifeste, une règle ProGuard ou un script existe).
@@ -50,9 +51,9 @@ Ce que le compilateur demande en plus, à chaque module :
 |---|---|
 | 0 Préparation | faite, sur `main` |
 | 1 Fondations | faite, sur `main` (vérification de fin d'étape ci-dessous) |
-| 2 Données | en cours : cycles cassés (commit « declarations the lower layers name… »), modules à sortir |
-| 3 Widgets et whiteboard | à faire |
-| 4 Noyau éditeur | à faire |
+| 2 Données | faite (vérification de fin d'étape ci-dessous) |
+| 3 Widgets, shell et whiteboard | en cours : widgets dans `:core:designsystem` et `:feature:shell` faits, `:feature:whiteboard` à sortir |
+| 4 Noyau éditeur | à faire : `:feature:pane`, `:feature:editor`, `:feature:explorer` |
 | 5 Features feuilles | à faire |
 | 6 Finitions | à faire |
 
@@ -107,6 +108,39 @@ Faux positif connu de `plan` : `NoteeAgentSpec.kt` « utilise » `bool`, `int`, 
 
 Ensuite : widgets vers `core:designsystem`, `feature:whiteboard`, `feature:pane`, `feature:shell`, `feature:editor`, `feature:explorer`, `feature:agenda`, `feature:settings`, `feature:keychain`, `feature:notesmap`, `feature:capture`, `feature:tiny`, puis l'étape 6.
 
+### Étape 2, fin
+
+Modules sortis : `:core:platform`, `:core:drive` (ajouté : la partie de Drive que les notes lisent), `:data:update`, `:data:importing`, `:data:notes`, `:data:drive`, `:data:lan`, `:data:agenda`, `:data:search`, `:data:keychain`, `:data:mcp`, et deux modules de tests ajoutés au plan : `:testing:core` (doublures des services de plateforme, bases en mémoire, `FakeDrive`, `TestScene`) et `:testing:data` (`VaultFixture`, `SyncDevice`, faux réseau local).
+
+Vérification (copie de vérification, `32b782b86`) : suite complète 421 classes, 4178 tests, 2 rouges. `ContainerKeyFileTest.onlyTheCipherBuildsACipher` comptait les doublures des modules `:testing:` comme du code d'app depuis qu'elles ont quitté `desktopTest` : `RepoPaths.mainKotlinFiles` les laisse de côté. `PaneInsertRouteTest.aloneThePaneGivesTheCaretToTheTextOfTheNewBlock` : instable, voir plus bas. `tools/self-test.sh` : 40 contrôles OK, `Drive sign-in parts: set up in this build`. Captures, trois prises : les 54 images fixes identiques, 648 des 650 images d'animation retrouvées dans au moins une prise ; les 2 autres (`spaces/frame_014` et `015`) diffèrent par une tache de 10 px qui se déplace d'une image à l'autre (un élément dessiné pendant que l'horloge tourne).
+
+Trois pièges silencieux trouvés, tous corrigés dans `noteelus.kmp.library` ou outillés :
+
+- **Sérialisation** : une classe `@Serializable` dans un module sans le plugin de sérialisation compile, et n'échoue qu'à la lecture ou à l'écriture. Le plugin est appliqué à tous les modules.
+- **Compilateur Compose** : une classe compilée sans lui est tenue pour instable par les écrans des autres modules, qui se redessinent alors plus qu'avant. Il est appliqué à tous les modules, avec le runtime Compose (comme le monolithe, où tout était compilé avec).
+- **ProGuard/R8** : une règle `-keep class ...data.capture.** { *; }` ne suit pas un fichier qui change de package. 37 fichiers étaient dans ce cas ; `proguard_check.py` le vérifie désormais.
+
+Le secret du client Drive de bureau (`DriveBuildSecret.kt`) est encore généré par `composeApp` (lu par `di/AppModules.desktop.kt` et `selftest`) : les scripts Windows et Linux sont inchangés. À revoir à l'étape 6. Les bibliothèques natives du Mac sont construites par `composeApp` pour des liaisons qui sont dans `:core:platform` : `MacAvVideoPlayerTest`, `MacAvSoundPlayerTest`, `JavaFxVideoPlayerTest`, `DesktopMediaEditorEngineTest`, `VideoEffectsModelAndExportTest` restent dans l'app pour cette raison.
+
+### Étapes 3 et 4 : carte des features
+
+Le reste de l'app n'a plus qu'une boucle : le cœur de l'éditeur (77 fichiers, 34 000 lignes : rendu des blocs ↔ écran de composition). La carte coupe autour, et le graphe ne compte plus aucune dépendance vers le haut :
+
+| Module | Contenu | Dépend de (features) |
+|---|---|---|
+| `:core:designsystem` (complété) | widgets sans feature : menu, boîte de dialogue, barres de défilement, arbre (Bonsai), champs de texte, tooltip, lignes de réglages, briques de la barre d'outils | |
+| `:feature:shell` | barre d'action, onglets, arbre de l'explorateur, espaces, tiroir du téléphone, verrou, dialogues des conteneurs et de Drive, menus de partage, barre de titre Mac | aucune |
+| `:feature:whiteboard` | le tableau blanc (canevas, éditeur, inspecteur) | shell |
+| `:feature:pane` | une note dessinée bloc par bloc (`compositionViewItems`, écran de composition), îlots flottants, barre de recherche, synchronisation du défilement | shell, whiteboard |
+| `:feature:editor` | `CompositionViewModel`, `EditorViewModel`, éditeur de texte, barre d'outils, éditeur média, galerie, export, deux panneaux | shell, whiteboard, pane |
+| `:feature:explorer` | `SharedComponentViewModel`, documents importés | shell, pane, editor, keychain |
+
+`:feature:shell` passe avant le whiteboard (qui lit le glisser-déposer de l'explorateur) : il sort à l'étape 3 et non à l'étape 4 comme le plan l'écrivait.
+
+Tests : `EditorTestApp` (qui monte les view models de l'app) et le banc `PaneKeyBench*` restent dans `composeApp` (clé `stay`), donc tous les tests d'écran qui s'en servent aussi, comme convenu. `TestScene` va dans `:testing:core`.
+
+Test instable connu : `PaneInsertRouteTest.aloneThePaneGivesTheCaretToTheTextOfTheNewBlock` perd parfois la demande de focus (1 rouge sur 8 passages seul sur le monolithe `00042c2ab`, 3 sur 8 après découpage). Une course entre le rendu du nouveau bloc et la demande de focus, déjà là avant.
+
 ## Repères
 
 - Noms qui ne doivent jamais changer (tenus par `StoredNamesTest`) : `com.melanoxy.noteelus.MainKt`, `MainActivity`, `MainApplication`, `data.drive.DriveSignInActivity`, `data.drive.DriveSyncWorker`, `data.agenda.AgendaReminderWorker`, `data.keychain.autofill.AutofillAuthActivity`, `data.keychain.autofill.NoteelusAutofillService`. Donc `main.kt` reste dans le package racine, et `:data:drive`, `:data:agenda`, `:data:keychain` gardent leurs packages.
@@ -118,4 +152,4 @@ Ensuite : widgets vers `core:designsystem`, `feature:whiteboard`, `feature:pane`
 
 ## Dernière commande verte
 
-`./gradlew :composeApp:compileKotlinDesktop :composeApp:compileTestKotlinDesktop :androidApp:compileDebugKotlin :composeApp:compileKotlinIosSimulatorArm64 :composeApp:compileKotlinWasmJs` sur `ab0ea4ccc` (23 décembre, 147 s avec le cache de build).
+`./gradlew :androidApp:compileDebugKotlin :composeApp:compileKotlinIosSimulatorArm64 :composeApp:compileKotlinWasmJs :feature:shell:verifyModulePackages :core:designsystem:verifyModulePackages` avec `:feature:shell` sorti (24 décembre), puis `:feature:shell:desktopTest`, `:core:designsystem:desktopTest` et les tests d'écran de l'app (369 tests, le seul rouge est le test instable ci-dessus).

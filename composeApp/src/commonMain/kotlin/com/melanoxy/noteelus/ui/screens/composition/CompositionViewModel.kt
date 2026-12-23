@@ -21,7 +21,7 @@ import com.melanoxy.noteelus.core.resources.snackbar_media_download_failed
 import com.melanoxy.noteelus.core.resources.snackbar_media_downloaded_local
 import com.melanoxy.noteelus.core.notee.noteeShownCaretIfInBlock
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
-import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogs
 import com.melanoxy.noteelus.core.resources.note_value_locked
 import com.melanoxy.noteelus.data.notes.vault.PaneFile
 import com.melanoxy.noteelus.data.notes.vault.SealedNoteFiles

@@ -19,10 +19,10 @@ import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.core.database.model.LanReceiveDestination
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
+import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
+import com.melanoxy.noteelus.feature.shell.explorer.explorerMenuEntries
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.space.LanDirectReceiveDialog
+import com.melanoxy.noteelus.feature.shell.space.LanDirectReceiveDialog
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen

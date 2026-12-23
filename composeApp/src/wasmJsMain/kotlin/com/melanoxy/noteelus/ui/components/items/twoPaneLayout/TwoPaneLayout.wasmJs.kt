@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.core.designsystem.components.HoverAccentIcon
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
@@ -59,6 +59,8 @@ import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.MaxPadding
 import com.melanoxy.noteelus.core.common.horizontalResizePointerIcon
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.NoteCounts
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneLayoutUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.footer_characters

@@ -94,7 +94,7 @@ import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
-import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.LocalIsDrawerOpen
+import com.melanoxy.noteelus.feature.shell.twoPaneLayout.LocalIsDrawerOpen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -444,7 +444,7 @@ fun CompositionScreen(
 
         val isReadOnlyNote by compositionUiState.isReadOnlyStateFlow.collectAsStateWithLifecycle()
         if (isReadOnlyNote) {
-            com.melanoxy.noteelus.ui.components.items.drive.SharedNoteReadOnlyBanner(
+            com.melanoxy.noteelus.feature.shell.drive.SharedNoteReadOnlyBanner(
                 onCopyToSpace = compositionUiState.onCopyReadOnlyToSpace,
                 onSync = compositionUiState.onSyncReadOnly,
             )

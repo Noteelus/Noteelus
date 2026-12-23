@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.feature.shell
 
 import androidx.room3.useReaderConnection
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
@@ -14,8 +14,8 @@ import com.melanoxy.noteelus.core.database.model.SortMode
 import com.melanoxy.noteelus.core.database.model.favouritesOnly
 import com.melanoxy.noteelus.core.database.model.matching
 import com.melanoxy.noteelus.data.notes.services.zipEntriesOfContainer
-import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
-import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
+import com.melanoxy.noteelus.feature.shell.explorer.matchesExplorerQuery
+import com.melanoxy.noteelus.feature.shell.noteLinkPicker.noteLinkChoicesOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

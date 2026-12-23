@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.vault
+package com.melanoxy.noteelus.feature.shell.vault
 
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.copy_out_text

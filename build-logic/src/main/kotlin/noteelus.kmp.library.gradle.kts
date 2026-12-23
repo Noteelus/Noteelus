@@ -11,6 +11,10 @@ plugins {
     // In every module, used or not: without it a @Serializable class still compiles, and only
     // fails when the app reads or writes it. A file that moves down can then never lose it
     id("org.jetbrains.kotlin.plugin.serialization")
+    // In every module too, one that draws or not: the Compose compiler writes on each class whether
+    // a screen may skip redrawing when it gets an equal one. A class compiled without it is taken
+    // as unstable by the screens of the other modules, which then redraw more than they did
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 kotlin {
@@ -54,6 +58,10 @@ kotlin {
         androidMain.get().dependsOn(nonWebMain)
         iosMain.get().dependsOn(nonWebMain)
 
+        commonMain.dependencies {
+            // What the Compose compiler's marks on the classes refer to
+            implementation(catalog.lib("compose-runtime"))
+        }
         getByName("desktopTest").dependencies {
             implementation(catalog.lib("kotlin-test"))
             implementation(catalog.lib("kotlinx-coroutines-test"))

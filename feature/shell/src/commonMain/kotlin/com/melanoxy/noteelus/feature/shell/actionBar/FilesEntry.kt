@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.shell.actionBar
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 
-internal val MobileDrawerHeaderButtonSize = 36.dp
-internal val MobileDrawerHeaderIconSize = 20.dp
+val MobileDrawerHeaderButtonSize = 36.dp
+val MobileDrawerHeaderIconSize = 20.dp
 
 // « Fichiers », the way into the files of the notes as a library (docs/design/files-gallery.md,
 // « The library »). It is a place of the app, as the explorer and Réglages are, not an action on

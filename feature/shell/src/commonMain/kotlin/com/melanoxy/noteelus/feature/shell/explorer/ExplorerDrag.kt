@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.feature.shell.explorer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -454,7 +454,7 @@ private suspend fun AwaitPointerEventScope.staysStillForALongPress(down: Pointer
 // Over the list: the line between rows, the light of the root's empty space, and the light copy of
 // the row under the pointer
 @Composable
-internal fun BoxScope.ExplorerDragOverlay(drag: ExplorerDrag, scope: BonsaiScope<ExplorerElement>) {
+fun BoxScope.ExplorerDragOverlay(drag: ExplorerDrag, scope: BonsaiScope<ExplorerElement>) {
     val node = drag.dragged ?: return
     val accent = Notee.colors.accent
     val lit = Notee.colors.menuLit

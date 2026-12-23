@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.space
+package com.melanoxy.noteelus.feature.shell.space
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

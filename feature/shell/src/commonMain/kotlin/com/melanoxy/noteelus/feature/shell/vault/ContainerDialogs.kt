@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.vault
+package com.melanoxy.noteelus.feature.shell.vault
 
 import com.melanoxy.noteelus.core.platform.RecoveryKeyPrinter
 import com.melanoxy.noteelus.data.drive.DriveSync
@@ -29,8 +29,8 @@ import com.melanoxy.noteelus.data.notes.vault.SystemExitAnswer
 import com.melanoxy.noteelus.data.notes.vault.SystemPreparation
 import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
-import com.melanoxy.noteelus.ui.components.items.lock.containerReason
-import com.melanoxy.noteelus.ui.components.items.lock.methodName
+import com.melanoxy.noteelus.feature.shell.lock.containerReason
+import com.melanoxy.noteelus.feature.shell.lock.methodName
 import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -303,7 +303,7 @@ class ContainerDialogs(
         scope.launch { vault.lock(container.id) }
     }
 
-    internal fun show(dialog: ContainerDialog) {
+    fun show(dialog: ContainerDialog) {
         prepared.getAndUpdate { null }?.discard()
         preparedKeychain.getAndUpdate { null }?.discard()
         dialogFlow.value = dialog
@@ -721,7 +721,7 @@ class ContainerDialogs(
 // Half a minute apart: an hour
 private const val CLIPBOARD_TRIES = 120
 
-internal fun formatRecoveryKeyLines(shown: String, groupsPerLine: Int = 4): String {
+fun formatRecoveryKeyLines(shown: String, groupsPerLine: Int = 4): String {
     val groups = shown.split('-', '\n', '\r', ' ').filter { it.isNotEmpty() }
     if (groups.isEmpty()) return shown
     return groups.chunked(groupsPerLine.coerceAtLeast(1)).joinToString("\n") { it.joinToString("-") }

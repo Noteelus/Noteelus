@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.space
+package com.melanoxy.noteelus.feature.shell.space
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

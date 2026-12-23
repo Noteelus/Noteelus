@@ -17,9 +17,9 @@ import com.melanoxy.noteelus.core.database.model.NotesTree
 import com.melanoxy.noteelus.core.database.model.SpaceBranch
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
-import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteTabStateItem
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.screens.agenda.buildAgendaNoteTabItems
 import com.melanoxy.noteelus.ui.screens.agenda.collectAgendaTabNotes
 import com.melanoxy.noteelus.ui.screens.editor.TestScene

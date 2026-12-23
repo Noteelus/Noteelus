@@ -30,8 +30,8 @@ import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.core.designsystem.theme.AppLanguageEnvironment
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
-import com.melanoxy.noteelus.ui.window.isMac
+import com.melanoxy.noteelus.feature.shell.window.drawUnderTheMacTitleBar
+import com.melanoxy.noteelus.feature.shell.window.isMac
 import kotlinx.coroutines.launch
 import org.koin.core.Koin
 import java.awt.Dimension

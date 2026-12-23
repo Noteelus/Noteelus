@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.lock
+package com.melanoxy.noteelus.feature.shell.lock
 
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
 import com.melanoxy.noteelus.core.resources.Res
@@ -24,7 +24,7 @@ import com.melanoxy.noteelus.core.resources.lock_system_use_windows_hello
 import org.jetbrains.compose.resources.StringResource
 
 // The words of each system: the Mac says « Touch ID » only where it has it
-internal val SystemUnlockKind.switchLabel: StringResource
+val SystemUnlockKind.switchLabel: StringResource
     get() = when (this) {
         SystemUnlockKind.TouchId -> Res.string.lock_system_switch_touch_id
         SystemUnlockKind.MacPassword -> Res.string.lock_system_switch_mac_password
@@ -40,7 +40,7 @@ internal val SystemUnlockKind.buttonLabel: StringResource
         SystemUnlockKind.Phone -> Res.string.lock_system_use_phone
     }
 
-internal val SystemUnlockKind.methodName: StringResource
+val SystemUnlockKind.methodName: StringResource
     get() = when (this) {
         SystemUnlockKind.TouchId -> Res.string.lock_system_name_touch_id
         SystemUnlockKind.MacPassword -> Res.string.lock_system_name_mac_password
@@ -49,7 +49,7 @@ internal val SystemUnlockKind.methodName: StringResource
     }
 
 // The Mac shows it inside its own sentence (« Noteelus is trying to … »), Windows/Android as the prompt's title
-internal val SystemUnlockKind.reason: StringResource
+val SystemUnlockKind.reason: StringResource
     get() = when (this) {
         SystemUnlockKind.TouchId, SystemUnlockKind.MacPassword -> Res.string.lock_system_reason_mac
         SystemUnlockKind.WindowsHello -> Res.string.lock_system_reason_windows

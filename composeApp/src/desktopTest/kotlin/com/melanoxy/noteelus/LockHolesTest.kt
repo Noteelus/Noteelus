@@ -33,14 +33,14 @@ import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStat
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.window.MacTitleBar
-import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
+import com.melanoxy.noteelus.feature.shell.window.MacTitleBar
+import com.melanoxy.noteelus.feature.shell.window.requestSettingsUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.NativeText
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
