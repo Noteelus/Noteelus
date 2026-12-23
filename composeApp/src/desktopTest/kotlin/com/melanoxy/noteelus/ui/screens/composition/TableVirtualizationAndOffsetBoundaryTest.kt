@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
@@ -299,6 +300,88 @@ class TableVirtualizationAndOffsetBoundaryTest {
                 val updatedTable = harness.renderedItems.filterIsInstance<CompositionItem.Table>().single()
                 assertEquals("1", updatedTable.uiState.rows[133][7].text)
             }
+        }
+    }
+
+    @Test
+    fun virtualizedTableTextCellsStretchToFullHeightOfTallImageRow() {
+        val rowCount = 14 // > VIRTUALIZE_ROW_THRESHOLD (12) so SubcomposeLayout virtualization is active
+        val imgFile = Files.createTempFile("noteelus-tall-row-", ".png").toFile().also { f ->
+            val img = BufferedImage(68, 96, BufferedImage.TYPE_INT_ARGB)
+            val g = img.createGraphics()
+            g.color = java.awt.Color(40, 80, 120)
+            g.fillRect(0, 0, 68, 96)
+            g.dispose()
+            ImageIO.write(img, "png", f)
+            f.deleteOnExit()
+        }
+        val attached = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile(
+            alt = "Cover",
+            name = imgFile.name,
+            path = imgFile.absolutePath,
+            hasIgnoredAttributes = false,
+        )
+        val uiState = NoteeTableUiState(
+            caption = null,
+            name = "tall",
+            columns = listOf(
+                NoteeTableColumnUiState(AnnotatedString("Num"), NoteeTableAlignment.Left),
+                NoteeTableColumnUiState(AnnotatedString("Cover"), NoteeTableAlignment.Left),
+                NoteeTableColumnUiState(AnnotatedString("Title"), NoteeTableAlignment.Left),
+                NoteeTableColumnUiState(AnnotatedString("Vol"), NoteeTableAlignment.Left),
+            ),
+            rows = List(rowCount) { r ->
+                if (r == 0) listOf(AnnotatedString("79"), AnnotatedString(""), AnnotatedString("Mages"), AnnotatedString("T08"))
+                else listOf(AnnotatedString("$r"), AnnotatedString("row-$r"), AnnotatedString("Title $r"), AnnotatedString("T0$r"))
+            },
+            backgrounds = List(rowCount) { r ->
+                if (r == 0) listOf(null, com.melanoxy.noteelus.notee.NoteeColor.Blue, com.melanoxy.noteelus.notee.NoteeColor.Blue, com.melanoxy.noteelus.notee.NoteeColor.Blue)
+                else List(4) { null }
+            },
+            cellImages = List(rowCount) { r ->
+                if (r == 0) listOf(null, com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableCellImage(attached, viewerIndex = 0), null, null)
+                else List(4) { null }
+            },
+        )
+
+        TestScene(width = 900, height = 500, isDrawnByTheTestOnlyAtFirst = true) {
+            val lazyState = rememberLazyListState()
+            val viewport = PaneViewport(lazyState)
+            NoteeTheme {
+                CompositionLocalProvider(LocalPaneViewport provides viewport) {
+                    LazyColumn(state = lazyState) {
+                        item(key = "tbl") {
+                            CompositionLocalProvider(
+                                LocalPaneMenuScope provides PaneMenuScope(remember { ItemMenuState() }, depth = 0),
+                            ) {
+                                NoteeTable(uiState = uiState)
+                            }
+                        }
+                    }
+                }
+            }
+        }.use { scene ->
+            repeat(4) { scene.clockMillis += 16; scene.renderFrame() }
+
+            val titleBounds = assertNotNull(
+                scene.boundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { "Mages" in it.text } == true
+                },
+                "Row 0 title cell must be visible",
+            )
+            // Row 0 is vertically centered around titleBounds (~69..86) because of the 96dp cover image
+            // (+ 8dp vertical padding = 104dp tall row, spanning ~25..130). Sample both well above and
+            // well below the short "Mages" text to prove the blue cell tint fills the full row height.
+            val sampleX = titleBounds.center.x.toInt()
+            val topColor = scene.colorAt(sampleX, (titleBounds.top - 24f).toInt())
+            val bottomColor = scene.colorAt(sampleX, (titleBounds.bottom + 24f).toInt())
+            val diff = kotlin.math.abs(topColor.red - bottomColor.red) +
+                kotlin.math.abs(topColor.green - bottomColor.green) +
+                kotlin.math.abs(topColor.blue - bottomColor.blue)
+            assertTrue(
+                topColor.blue > topColor.red + 0.3f && diff < 0.04f,
+                "Tinted text cell must fill full tall row height: top=$topColor bottom=$bottomColor (title=$titleBounds)",
+            )
         }
     }
 }

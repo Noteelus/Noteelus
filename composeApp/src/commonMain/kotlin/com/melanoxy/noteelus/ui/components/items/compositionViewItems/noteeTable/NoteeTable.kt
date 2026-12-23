@@ -1290,45 +1290,30 @@ private fun NoteeTableCells(
                 measurables
             }
 
-            // Measure header and mounted body rows, allowing monotonic height expansion if any
-            // composed cell (e.g., active editor field or unknown directive hint) measures taller.
+            // Measure every mounted cell with fixed row height so fillMaxSize() inside PaneMenuBox
+            // stretches short text cells to the full height of taller sibling cells (e.g. images).
             var headerH = heights[0]
-            val headerPlaceables = Array(columnCount) { c ->
-                val p = headerMeasurables[c].measure(
-                    Constraints(minWidth = widths[c], maxWidth = widths[c], minHeight = headerH, maxHeight = Constraints.Infinity)
-                )
-                if (p.height > headerH) headerH = p.height
-                p
+            for (c in 0 until columnCount) {
+                val h = headerMeasurables[c].minIntrinsicHeight(widths[c])
+                if (h > headerH) headerH = h
             }
-            if (headerH > heights[0]) {
-                heights[0] = headerH
-                for (c in 0 until columnCount) {
-                    if (headerPlaceables[c].height != headerH) {
-                        headerPlaceables[c] = headerMeasurables[c].measure(Constraints.fixed(widths[c], headerH))
-                    }
-                }
+            heights[0] = headerH
+            val headerPlaceables = Array(columnCount) { c ->
+                headerMeasurables[c].measure(Constraints.fixed(widths[c], headerH))
             }
 
             val rowPlaceables = Array(mountedRowCount) { i ->
                 val r = mountedRows[i]
                 val measurables = rowMeasurableList[i]
                 var rowH = heights[1 + r]
-                val placeables = Array(columnCount) { c ->
-                    val p = measurables[c].measure(
-                        Constraints(minWidth = widths[c], maxWidth = widths[c], minHeight = rowH, maxHeight = Constraints.Infinity)
-                    )
-                    if (p.height > rowH) rowH = p.height
-                    p
+                for (c in 0 until columnCount) {
+                    val h = measurables[c].minIntrinsicHeight(widths[c])
+                    if (h > rowH) rowH = h
                 }
-                if (rowH > heights[1 + r]) {
-                    heights[1 + r] = rowH
-                    for (c in 0 until columnCount) {
-                        if (placeables[c].height != rowH) {
-                            placeables[c] = measurables[c].measure(Constraints.fixed(widths[c], rowH))
-                        }
-                    }
+                heights[1 + r] = rowH
+                Array(columnCount) { c ->
+                    measurables[c].measure(Constraints.fixed(widths[c], rowH))
                 }
-                placeables
             }
 
             val colEdges = IntArray(columnCount + 1)
