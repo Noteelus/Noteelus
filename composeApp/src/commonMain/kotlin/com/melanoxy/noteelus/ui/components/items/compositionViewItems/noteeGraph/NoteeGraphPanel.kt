@@ -85,7 +85,7 @@ import com.melanoxy.noteelus.ui.screens.settings.SettingsSlider
 import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.core.common.normalizeHexColor
 import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
 import kotlin.math.roundToInt
 import com.melanoxy.noteelus.core.resources.Res

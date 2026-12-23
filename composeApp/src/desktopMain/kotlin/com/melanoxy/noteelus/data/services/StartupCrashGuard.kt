@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import com.sun.jna.Native

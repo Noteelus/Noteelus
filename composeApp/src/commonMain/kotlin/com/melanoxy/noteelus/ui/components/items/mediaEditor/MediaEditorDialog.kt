@@ -111,7 +111,7 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee

@@ -327,6 +327,7 @@ def move(graph, layout, module):
         package = layout.new_package(source, module)
         target = pathlib.Path(folder) / "src" / source.set / "kotlin" / package.replace(".", "/") / pathlib.Path(path).name
         (ROOT / target).parent.mkdir(parents=True, exist_ok=True)
+        git("add", path)  # a file just split off another is not yet known to git
         git("mv", path, str(target))
         moved += 1
     print(f"moved {moved} files to {folder}/ (contents untouched: run 'rename' next)")

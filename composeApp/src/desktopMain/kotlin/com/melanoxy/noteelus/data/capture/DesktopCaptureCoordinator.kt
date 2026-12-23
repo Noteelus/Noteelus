@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.VideoPlayer
-import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose

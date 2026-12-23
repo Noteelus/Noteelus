@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.mcp
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
-import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

@@ -85,7 +85,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText

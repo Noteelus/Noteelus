@@ -113,7 +113,7 @@ import com.melanoxy.noteelus.data.services.UnsupportedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.screens.composition.AttachmentActions
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.notee.format.embed
 import com.melanoxy.noteelus.notee.format.isAPicture
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryFilter

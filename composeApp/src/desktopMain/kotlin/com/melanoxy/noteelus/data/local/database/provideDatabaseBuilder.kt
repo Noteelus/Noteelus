@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.local.database
 
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
-import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import java.io.File
 

@@ -8,7 +8,7 @@ import com.melanoxy.noteelus.notee.NoteeSpan
 import com.melanoxy.noteelus.notee.noteeShownStylesOf
 import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap
-import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.core.common.normalizeHexColor
 
 // The colours the toolbar offers for text coloring, written :red[text], :green[text], :blue[text], or :c-rrggbb[text].
 sealed class TextColor(val code: String) {

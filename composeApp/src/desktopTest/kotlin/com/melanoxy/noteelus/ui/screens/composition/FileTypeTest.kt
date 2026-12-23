@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.core.common.FileType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.local.domain.model
 
-import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.core.common.normalizeHexColor
 
 // The settings of Réglages version 2, kept on this device. Each default is how the app looked and
 // behaved before them, so nothing changes until the user picks something

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.local.domain.model
 
-import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.core.common.normalizeHexColor
 
 // A container's colour: the app's accent colours, by the same names, a neutral grey, or a custom
 // #RRGGBB hex string. Stored and sent to Drive by its name.

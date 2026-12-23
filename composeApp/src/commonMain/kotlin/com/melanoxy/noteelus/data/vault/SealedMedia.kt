@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 
 // The files of a note of an encrypted container, as the pane finds them (§3). A picture is given
 // by its sealed path, which only Coil's sealed fetcher opens, in memory. On desktop, a video and a

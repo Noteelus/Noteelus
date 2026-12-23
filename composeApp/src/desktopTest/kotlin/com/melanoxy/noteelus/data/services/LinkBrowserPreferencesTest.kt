@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import androidx.compose.ui.platform.UriHandler
+import com.melanoxy.noteelus.core.common.resolveAppDataDirectory
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity

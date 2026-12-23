@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.core.common
 
 // What a joined file is, from its extension
 enum class FileType {

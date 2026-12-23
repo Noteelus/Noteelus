@@ -6,7 +6,7 @@ import com.melanoxy.noteelus.data.demo.DemoContent
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
-import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.di.NOTIFICATIONS_SWITCH

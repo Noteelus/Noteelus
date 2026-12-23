@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.notee.format
 
 import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 
 const val PENDING_IMPORT_PREFIX = "~pending-import-"
 

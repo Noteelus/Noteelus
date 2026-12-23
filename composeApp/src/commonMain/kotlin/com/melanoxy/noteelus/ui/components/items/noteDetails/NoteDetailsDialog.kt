@@ -48,7 +48,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.History
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.InfoCircle
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.HardDrive
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
 import com.melanoxy.noteelus.ui.screens.settings.formatDriveDateTime
 import com.melanoxy.noteelus.ui.theme.Notee

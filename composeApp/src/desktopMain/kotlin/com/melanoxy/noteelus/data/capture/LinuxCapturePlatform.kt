@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.capture
 
-import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.services.isOnThePath
 import java.awt.GraphicsEnvironment
 import java.awt.MenuItem

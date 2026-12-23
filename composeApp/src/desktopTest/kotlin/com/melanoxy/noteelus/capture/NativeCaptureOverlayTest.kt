@@ -32,7 +32,7 @@ import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
-import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
+import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
 import com.melanoxy.noteelus.ui.capture.CapturedArtifact
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult

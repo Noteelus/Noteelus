@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
-import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.di.getOrNullIfOpen
 import kotlinx.coroutines.CoroutineScope

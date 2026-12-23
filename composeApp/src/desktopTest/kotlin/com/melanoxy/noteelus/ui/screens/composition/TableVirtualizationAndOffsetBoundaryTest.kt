@@ -42,7 +42,7 @@ import com.melanoxy.noteelus.data.services.RecordingFileOpener
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
-import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
+import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.perf.SyntheticArranNote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable

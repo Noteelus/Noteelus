@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.local.domain.model
 
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 
 const val MEDIA_STORAGE_LOCAL = "LOCAL"
 const val MEDIA_STORAGE_ONLINE_ONLY = "ONLINE_ONLY"

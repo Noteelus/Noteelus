@@ -24,7 +24,7 @@ import com.melanoxy.noteelus.notee.readNoteeField
 import com.melanoxy.noteelus.notee.readNoteeGraphSettings
 import com.melanoxy.noteelus.notee.readNoteeNoteLink
 import com.melanoxy.noteelus.notee.NoteeNoteLink
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res
 import kotlin.test.Test

@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.core.common.appDataDirectory
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom

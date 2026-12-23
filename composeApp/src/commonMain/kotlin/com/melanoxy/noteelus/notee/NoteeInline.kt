@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.notee
 
-import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.core.common.normalizeHexColor
 
 // A paragraph, a title, a quote or an item of a list once its marks are read: the text it shows,
 // without its marks, and the styles of its parts

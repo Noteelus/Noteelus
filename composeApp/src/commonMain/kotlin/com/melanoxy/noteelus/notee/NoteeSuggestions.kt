@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.notee
 import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.insertNoteLink
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.core.common.FileType
 
 // What the raw editor offers to type at its caret, while a formula or a construct of Notee 1 is
 // typed. Only the caret's line is read on each key: the lines above are read only when that line

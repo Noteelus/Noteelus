@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.ui.screens.openNoteRemoteCursors
 import com.melanoxy.noteelus.ui.screens.openNoteReadOnly
 import com.melanoxy.noteelus.ui.screens.copyOpenReadOnlyNote

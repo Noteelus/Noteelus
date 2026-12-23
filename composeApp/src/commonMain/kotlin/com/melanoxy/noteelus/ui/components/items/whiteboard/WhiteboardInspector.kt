@@ -49,7 +49,7 @@ import com.melanoxy.noteelus.ui.theme.LocalCustomColorPalette
 import com.melanoxy.noteelus.ui.theme.NoteeColors
 import com.melanoxy.noteelus.ui.theme.colorToHex
 import com.melanoxy.noteelus.ui.theme.hexToArgb
-import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.core.common.normalizeHexColor
 import com.melanoxy.noteelus.ui.theme.parseHexColor
 import com.melanoxy.noteelus.ui.theme.swatchBorderColor
 import androidx.compose.ui.semantics.Role
