@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
@@ -172,6 +173,11 @@ import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.media_editor_save
 import com.melanoxy.noteelus.notee.NOTEE_CAPTION_ROW
 import com.melanoxy.noteelus.notee.NOTEE_HEADER_ROW
+import com.melanoxy.noteelus.notee.NoteeCellSettings
+import com.melanoxy.noteelus.notee.NoteeColor
+import com.melanoxy.noteelus.notee.NoteeTableCell
+import com.melanoxy.noteelus.notee.NoteeEditorResult
+import com.melanoxy.noteelus.notee.findNoteeValues
 import com.melanoxy.noteelus.notee.noteeCaptionRange
 import com.melanoxy.noteelus.notee.noteeCaptionText
 import com.melanoxy.noteelus.notee.noteeCaptionWrite
@@ -360,6 +366,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
@@ -1082,6 +1090,56 @@ class CompositionViewModel(
     private val sourceStartsFlow = MutableStateFlow(ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap()))
     private val sourceStarts get() = sourceStartsFlow.value
 
+    private val _compositionItems = MutableStateFlow<List<CompositionItem>>(emptyList())
+    private val _builtText = MutableStateFlow<PaneBuiltText?>(null)
+
+    @Volatile
+    private var cachedValueWords: Pair<String, NoteeValueWords>? = null
+
+    private suspend fun currentValueWords(): NoteeValueWords {
+        val localeTag = Locale.current.toLanguageTag()
+        cachedValueWords?.takeIf { it.first == localeTag }?.let { return it.second }
+        return noteeValueWords().also { cachedValueWords = localeTag to it }
+    }
+
+    private class BuiltPaneItems(val items: List<CompositionItem>, val starts: ItemSourceStarts)
+
+    private class AttachmentResolutionSnapshot(
+        val storagePath: String,
+        val tempStoragePath: String,
+        val existingNames: Pair<Set<String>, Set<String>>?,
+    )
+
+    private class TableMemoEntry(
+        val table: NoteeBlock.Table,
+        val raw: String,
+        val colors: NoteeColors,
+        val words: NoteeValueWords,
+        val storagePath: String,
+        val tempStoragePath: String,
+        val storageNames: Set<String>?,
+        val tempNames: Set<String>?,
+        val hasAnyImage: Boolean,
+        val sealedUuid: String?,
+        val vaultOpen: Set<String>?,
+        val vaultCrossings: Int,
+        val driveVersion: Long,
+        val lanVersion: Long,
+        val isDefinedTwice: Boolean,
+        val formulaResults: List<Pair<Int, AnnotatedString>>,
+        val queriedInlineValues: List<Pair<String, NoteeShownValue>>,
+        val hasStaticHeaderAndCaption: Boolean,
+        val headerSources: List<String>,
+        val columnNames: List<String?>,
+        val captionSource: String?,
+        val uiState: NoteeTableUiState,
+    )
+
+    private val tableMemoMutex = Mutex()
+
+    @Volatile
+    private var tableMemoEntries: List<TableMemoEntry> = emptyList()
+
     // The empty paragraph opened next to a picture, shown until it loses the focus
     private val placedParagraph = MutableStateFlow<PlacedParagraph?>(null)
 
@@ -1119,17 +1177,89 @@ class CompositionViewModel(
         val note = state.noteId?.toString() ?: "draft ${state.bufferId}"
         val linked = linkedNotesOf(blocks, state.noteId, isWatched = false)
         val values = noteeValuesOf(blocks, answerOf = { name -> answers[apiKeyOf(note, name)]?.data }, linkedOf = linked::of)
-        val shown = NoteeShownValues(values, noteeValueWords())
-        return NoteeEditorResults(state.bufferId, text, noteeEditorResultsOf(text, blocks, values, { shown.shownOf(it).text }, shown::of))
+        val shown = NoteeShownValues(values, currentValueWords())
+        return NoteeEditorResults(state.bufferId, text, compositionEditorResultsOf(text, blocks, values, { shown.shownOf(it).text }, shown::of))
     }
 
     // The results of a build of the open note, from the values it computed and the $name and
     // ${formula} its texts showed. None for a note without a formula, kept as they were
     private fun publishEditorResults(bufferId: Long, text: String, blocks: List<NoteeBlock>, values: NoteeNoteValues, shown: NoteeShownValues, valueOf: (String) -> NoteeShownValue) {
-        val results = noteeEditorResultsOf(text, blocks, values, { shown.shownOf(it).text }, valueOf)
+        val results = compositionEditorResultsOf(text, blocks, values, { shown.shownOf(it).text }, valueOf)
         val last = paneEditorResults.value
         if (results.isEmpty() && last != null && last.bufferId == bufferId && last.results.isEmpty()) return
         paneEditorResults.value = NoteeEditorResults(bufferId, text, results)
+    }
+
+    // Bounded equivalent of noteeEditorResultsOf: checks '$' strictly within [start, end) instead of
+    // scanning to text.length on every table cell when '$' only appears elsewhere in the note.
+    private fun compositionEditorResultsOf(
+        text: String,
+        blocks: List<NoteeBlock>,
+        values: NoteeNoteValues,
+        textOf: (NoteeData) -> String,
+        inlineOf: (String) -> NoteeShownValue,
+    ): List<NoteeEditorResult> {
+        if ('$' !in text && '=' !in text) return emptyList()
+        val results = ArrayList<NoteeEditorResult>()
+
+        fun resultText(raw: String): String? {
+            if (raw.isEmpty()) return null
+            val hasControl = raw.any { it == '\n' || it == '\r' || it == '\t' }
+            val oneLine = if (!hasControl) raw else buildString(raw.length) {
+                for (ch in raw) append(if (ch == '\n' || ch == '\r' || ch == '\t') ' ' else ch)
+            }
+            return if (oneLine.length <= 40) oneLine else oneLine.take(39) + "…"
+        }
+
+        fun add(start: Int, end: Int, value: NoteeData, isOpenAtEnd: Boolean) {
+            if (value is NoteeData.Error) results += NoteeEditorResult(start, end, value.problem.code, isError = true, isOpenAtEnd)
+            else resultText(textOf(value))?.let { results += NoteeEditorResult(start, end, it, isError = false, isOpenAtEnd) }
+        }
+
+        fun hasDollarIn(start: Int, end: Int): Boolean {
+            for (i in start until end) if (text[i] == '$') return true
+            return false
+        }
+
+        fun valuesIn(start: Int, end: Int) {
+            if (start >= end || !hasDollarIn(start, end)) return
+            for (site in findNoteeValues(text.substring(start, end))) {
+                val shown = inlineOf(site.source)
+                val siteStart = start + site.start
+                val siteEnd = start + site.end
+                if (shown.isChip) results += NoteeEditorResult(siteStart, siteEnd, shown.text.substringBefore(' '), isError = true, isOpenAtEnd = !site.isBraced)
+                else resultText(shown.text)?.let { results += NoteeEditorResult(siteStart, siteEnd, it, isError = false, isOpenAtEnd = !site.isBraced) }
+            }
+        }
+
+        val toSee = ArrayDeque<Iterator<NoteeBlock>>()
+        toSee.addLast(blocks.iterator())
+        while (toSee.isNotEmpty()) {
+            val blocksLeft = toSee.last()
+            if (!blocksLeft.hasNext()) {
+                toSee.removeLast()
+                continue
+            }
+            when (val block = blocksLeft.next()) {
+                is NoteeBlock.Container -> toSee.addLast(block.blocks.iterator())
+                is NoteeBlock.Table -> block.rows.forEachIndexed { row, cells ->
+                    cells.cells.forEachIndexed { column, cell ->
+                        if (cell.isFormula) values.valueOfCell(block, row, column)?.let { add(cell.start, cell.end, it, isOpenAtEnd = true) }
+                        else valuesIn(cell.start, cell.end)
+                    }
+                }
+                is NoteeBlock.Directive -> {
+                    val field = values.valueOfField(block)
+                    if (field != null && hasDollarIn(block.start, block.end) && "\${" in text.substring(block.start, block.end)) {
+                        add(block.start, block.end, field, isOpenAtEnd = false)
+                    }
+                }
+                is NoteeBlock.Paragraph, is NoteeBlock.Title, is NoteeBlock.Quote, is NoteeBlock.ItemList -> valuesIn(block.start, block.end)
+                else -> {}
+            }
+        }
+        results.sortBy { it.start }
+        return results
     }
 
     // The note the open one was reached from by a ::note chip, with the title it has now. None once
@@ -1143,6 +1273,92 @@ class CompositionViewModel(
             if (noteId == null) flowOf(null) else noteRepository.getNoteById(noteId).map { note -> note?.let { PaneLinkOrigin(it.title, keys) } }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    private val compositionTriggersFlow = sectionsOpenedOrClosed
+        .combine(webClipsRefreshing) { sections, _ -> sections }
+        .combine(webClipErrors) { sections, _ -> sections }
+        .combine(webClipAutoResyncNotes) { sections, _ -> sections }
+        .combine(apiAnswers) { sections, answers -> sections to answers }
+        .combine(listedKeys) { pair, _ -> pair }
+        // A new theme lays the note out again in its colours
+        .combine(appearanceState.colorsStateFlow) { pair, colors -> paneColors = colors; pair }
+        // A paragraph that leaves the focus gives back the key it kept
+        .combine(paragraphPinChanges) { pair, _ -> pair }
+        .combine(linkedRowsFlow) { pair, rows -> paneLinkedRows = rows; pair }
+        // A file that came from Drive or LAN leaves the transfers: its note is read again to show it
+        .combine(driveTransfers.map { it.keys }.distinctUntilChanged()) { pair, _ -> pair }
+        .combine(driveTempTransfers.map { it.keys }.distinctUntilChanged()) { pair, _ -> pair }
+        .combine(driveLocalMediaVersion) { pair, _ -> pair }
+        .combine(lanTransfers.map { it.keys }.distinctUntilChanged()) { pair, _ -> pair }
+        .combine(lanLocalMediaVersion) { pair, _ -> pair }
+        .combine(lanPeersForMenus) { pair, peers -> latestLanPeers = peers; pair }
+        .combine(openNoteMediaStorageFlow) { pair, _ -> pair }
+        .combine(isDriveConnectedFlow) { pair, _ -> pair }
+        .combine(driveRemoteAttachments) { pair, _ -> pair }
+        // Rows crossed the border of an encrypted container (lot K4), the open note or its folder
+        // maybe: its files are where its new side keeps them, the old copies deleted
+        .combine(vault?.state?.map { it.crossings }?.distinctUntilChanged() ?: flowOf(0)) { pair, _ -> pair }
+        .combine(whiteboardRefreshVersion) { pair, _ -> pair }
+        .combine(pendingWhiteboardFocus) { pair, _ -> pair }
+
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    private val compositionItemsPipeline = noteEditorSession.editorStateFlow
+        .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
+        .combine(compositionTriggersFlow) { editorState, (sections, answers) -> Triple(editorState, sections, answers) }
+        // Off the main thread, so that the editor never waits for it. A newer text cancels the
+        // parse of an older one: a parse that ends late can never replace a newer one
+        .mapLatest { (editorState, sections, answers) ->
+            val words = currentValueWords()
+            val starts = mutableMapOf<String, PaneItemSource>()
+            val calls = PaneCalls(itemsKept::generationOf)
+            val builtItems = compositionItemsOf(
+                bufferId = editorState.bufferId,
+                // A draft has no id yet: its sections are known by its buffer
+                note = editorState.noteId?.toString() ?: "draft ${editorState.bufferId}",
+                openNoteId = editorState.noteId,
+                text = editorState.textFieldValue.text,
+                sections = sections,
+                answers = answers,
+                words = words,
+                colors = paneColors,
+                starts = starts,
+                calls = calls,
+                buildTextVersion = editorState.textVersion,
+            )
+            val nextStarts = ItemSourceStarts(
+                editorState.bufferId, editorState.textFieldValue.text, starts, editorState.noteId, editorState.byHistory,
+                editorState.remoteRevision,
+            )
+            // Nothing suspends from here on: a newer text cannot cancel it half way
+            val targetTemp = pendingTempOpenName
+            if (targetTemp != null) {
+                val ready = findReadyTempAttachment(builtItems, targetTemp)
+                if (ready != null) {
+                    pendingTempOpenName = null
+                    val (kind, readyFile) = ready
+                    viewModelScope.launch(Dispatchers.Main) {
+                        when (kind) {
+                            NoteeAttachmentKind.Video, NoteeAttachmentKind.Audio -> attachments.playOrPause(readyFile)
+                            NoteeAttachmentKind.Pdf -> if (!attachments.viewsPdfItself()) attachments.open(readyFile)
+                            NoteeAttachmentKind.File -> attachments.open(readyFile)
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+            val driveVersion = driveLocalMediaVersion.value
+            val lanVersion = lanLocalMediaVersion.value
+            if (driveVersion != lastNotifiedDriveMediaVersion || lanVersion != lastNotifiedLanMediaVersion) {
+                lastNotifiedDriveMediaVersion = driveVersion
+                lastNotifiedLanMediaVersion = lanVersion
+                // Notify after compositionItems emits updated attachment paths so evicted
+                // sealed files do not trigger poster decoding against stale local paths.
+                viewModelScope.launch(Dispatchers.Main) {
+                    attachments.notifyExternalPosterChanged()
+                }
+            }
+            BuiltPaneItems(itemsKept.keep(builtItems, calls), nextStarts)
+        }
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
@@ -1159,99 +1375,7 @@ class CompositionViewModel(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
         onOpenNoteById = { noteId -> viewModelScope.launch { noteRepository.openNoteAcrossSpaces(noteId) } },
-        compositionItemListStateFlow = noteEditorSession.editorStateFlow
-            //.debounce(150) // Add debounce to be less aggressive
-            .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
-            .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
-            .combine(webClipsRefreshing) { state, _ -> state }
-            .combine(webClipErrors) { state, _ -> state }
-            .combine(webClipAutoResyncNotes) { state, _ -> state }
-            .combine(apiAnswers) { (editorState, sections), answers -> Triple(editorState, sections, answers) }
-            .combine(listedKeys) { state, _ -> state }
-            // A new theme lays the note out again in its colours
-            .combine(appearanceState.colorsStateFlow) { state, colors -> paneColors = colors; state }
-            // A paragraph that leaves the focus gives back the key it kept
-            .combine(paragraphPinChanges) { state, _ -> state }
-            .combine(linkedRowsFlow) { state, rows -> paneLinkedRows = rows; state }
-            // A file that came from Drive or LAN leaves the transfers: its note is read again to show it
-            .combine(driveTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
-            .combine(driveTempTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
-            .combine(driveLocalMediaVersion) { state, _ -> state }
-            .combine(lanTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
-            .combine(lanLocalMediaVersion) { state, _ -> state }
-            .combine(lanPeersForMenus) { state, peers -> latestLanPeers = peers; state }
-            .combine(openNoteMediaStorageFlow) { state, _ -> state }
-            .combine(isDriveConnectedFlow) { state, _ -> state }
-            .combine(driveRemoteAttachments) { state, _ -> state }
-            // Rows crossed the border of an encrypted container (lot K4), the open note or its folder
-            // maybe: its files are where its new side keeps them, the old copies deleted
-            .combine(vault?.state?.map { it.crossings }?.distinctUntilChanged() ?: flowOf(0)) { state, _ -> state }
-            .combine(whiteboardRefreshVersion) { state, _ -> state }
-            .combine(pendingWhiteboardFocus) { state, _ -> state }
-            // Off the main thread, so that the editor never waits for it. A newer text cancels the
-            // parse of an older one: a parse that ends late can never replace a newer one
-            .mapLatest { (editorState, sections, answers) ->
-                val words = noteeValueWords()
-                withContext(Dispatchers.Default) {
-                    val starts = mutableMapOf<String, PaneItemSource>()
-                    val calls = PaneCalls(itemsKept::generationOf)
-                    compositionItemsOf(
-                        bufferId = editorState.bufferId,
-                        // A draft has no id yet: its sections are known by its buffer
-                        note = editorState.noteId?.toString() ?: "draft ${editorState.bufferId}",
-                        openNoteId = editorState.noteId,
-                        text = editorState.textFieldValue.text,
-                        sections = sections,
-                        answers = answers,
-                        words = words,
-                        colors = paneColors,
-                        starts = starts,
-                        calls = calls,
-                        buildTextVersion = editorState.textVersion,
-                    ).also {
-                        sourceStartsFlow.value = ItemSourceStarts(
-                            editorState.bufferId, editorState.textFieldValue.text, starts, editorState.noteId, editorState.byHistory,
-                            editorState.remoteRevision,
-                        )
-                    }
-                        // Nothing suspends from here on: a newer text cannot cancel it half way
-                        .let { items ->
-                            val targetTemp = pendingTempOpenName
-                            if (targetTemp != null) {
-                                val ready = findReadyTempAttachment(items, targetTemp)
-                                if (ready != null) {
-                                    pendingTempOpenName = null
-                                    val (kind, readyFile) = ready
-                                    viewModelScope.launch(Dispatchers.Main) {
-                                        when (kind) {
-                                            NoteeAttachmentKind.Video, NoteeAttachmentKind.Audio -> attachments.playOrPause(readyFile)
-                                            NoteeAttachmentKind.Pdf -> if (!attachments.viewsPdfItself()) attachments.open(readyFile)
-                                            NoteeAttachmentKind.File -> attachments.open(readyFile)
-                                            else -> Unit
-                                        }
-                                    }
-                                }
-                            }
-                            val driveVersion = driveLocalMediaVersion.value
-                            val lanVersion = lanLocalMediaVersion.value
-                            if (driveVersion != lastNotifiedDriveMediaVersion || lanVersion != lastNotifiedLanMediaVersion) {
-                                lastNotifiedDriveMediaVersion = driveVersion
-                                lastNotifiedLanMediaVersion = lanVersion
-                                // Notify after compositionItems emits updated attachment paths so evicted
-                                // sealed files do not trigger poster decoding against stale local paths.
-                                viewModelScope.launch(Dispatchers.Main) {
-                                    attachments.notifyExternalPosterChanged()
-                                }
-                            }
-                            itemsKept.keep(items, calls)
-                        }
-                }
-            }
-            // While the pane is built, the editor's results are its build's
-            .onStart { isPaneBuilt.value = true }
-            .onCompletion { isPaneBuilt.value = false }
-            //.distinctUntilChanged() // Only emit if the result actually changed
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList()),
+        compositionItemListStateFlow = _compositionItems.asStateFlow(),
         windowControlButtonsStateFlow = combine(
             noteeManager.isCompositionScreenMaximizedStateFlow,
             noteeManager.isFirstScreenToFoldStateFlow,
@@ -1309,18 +1433,7 @@ class CompositionViewModel(
         placedParagraphStateFlow = placedParagraph.asStateFlow(),
         onGapClicked = ::openParagraphInGap,
         onOpenEmptyDetails = ::openParagraphInSection,
-        builtTextStateFlow = sourceStartsFlow.map { built ->
-            // The items of the pane's own list only: those inside a container scroll with it
-            PaneBuiltText(
-                bufferId = built.bufferId,
-                text = built.text,
-                noteId = built.noteId,
-                byHistory = built.byHistory,
-                rangeOf = { key -> built.starts[key]?.takeIf { it.group == "" }?.range },
-                itemRangeOf = { key -> built.starts[key]?.range },
-                remoteRevision = built.remoteRevision,
-            )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
+        builtTextStateFlow = _builtText.asStateFlow(),
         searchBarEditorUiState = { noteEditorSession.searchBarEditorUiState },
         onCopyPaneSelection = ::copyPaneSelection,
         onReplacePaneSelection = ::replacePaneSelection,
@@ -1334,6 +1447,35 @@ class CompositionViewModel(
         remoteCursorsStateFlow = openNoteRemoteCursorsStateFlow,
         onPaneCursorChange = noteEditorSession::updatePaneCursor,
     )
+
+    init {
+        viewModelScope.launch(Dispatchers.Default) {
+            _compositionItems.subscriptionCount
+                .map { it > 0 }
+                .distinctUntilChanged()
+                .collectLatest { subscribed ->
+                    if (!subscribed) return@collectLatest
+                    isPaneBuilt.value = true
+                    try {
+                        compositionItemsPipeline.collect { built ->
+                            _compositionItems.value = built.items
+                            sourceStartsFlow.value = built.starts
+                            _builtText.value = PaneBuiltText(
+                                bufferId = built.starts.bufferId,
+                                text = built.starts.text,
+                                noteId = built.starts.noteId,
+                                byHistory = built.starts.byHistory,
+                                rangeOf = { key -> built.starts.starts[key]?.takeIf { it.group == "" }?.range },
+                                itemRangeOf = { key -> built.starts.starts[key]?.range },
+                                remoteRevision = built.starts.remoteRevision,
+                            )
+                        }
+                    } finally {
+                        isPaneBuilt.value = false
+                    }
+                }
+        }
+    }
 
     private fun copyOpenReadOnlyNoteToSpace() {
         val noteId = noteEditorSession.editorStateFlow.value.noteId ?: return
@@ -1814,6 +1956,20 @@ class CompositionViewModel(
         fun paneBlock(start: Int, end: Int) = noteePaneBlockOf(text, start, end, buildRevision, buildTextVersion)
         val blocks = parseNote(text)
         val sealedIn = sealedFilesOf(openNoteId)
+        val storagePath = fileStorageManager.getStoragePath()
+        val tempStoragePath = fileStorageManager.getTempStoragePath()
+        val existingNames = if ("![" in text || "```map" in text) {
+            try {
+                fileStorageManager.existingStorageAndTempFileNames()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+        val attachmentSnapshot = AttachmentResolutionSnapshot(storagePath, tempStoragePath, existingNames)
         val isLanNote = starts != null && openNoteId != null && lanSpaceService?.isNoteInLanSpace(openNoteId) == true
         val noteMediaStorage = if (starts != null) openNoteMediaStorageFlow.value else NoteMediaStorage.LOCAL
         val isDriveConnected = starts != null && isDriveConnectedFlow.value && !isLanNote
@@ -2112,6 +2268,7 @@ class CompositionViewModel(
                                     block = block,
                                     colors = colors,
                                     sealedIn = sealedIn,
+                                    attachmentSnapshot = attachmentSnapshot,
                                     fenceWriter = editableLines?.let { lines ->
                                         { kindOfWrite: EditKind, burst: Any?, edits: (String) -> List<NoteeEdit>? -> writeMapFence(bufferId, lines, kindOfWrite, burst, edits) }
                                     },
@@ -2254,15 +2411,24 @@ class CompositionViewModel(
 
                         is NoteeBlock.Table -> {
                             val lines = paneBlock(block.start, block.end)
-                            // The table as its own lines read: a key in a cell of these lines reads none
-                            val read = tableOf(lines.text)
+                            val tableResult = tableUiStateOf(
+                                table = block,
+                                raw = raw,
+                                shown = shown,
+                                words = words,
+                                colors = colors,
+                                valueOf = ::valueOf,
+                                styled = ::styled,
+                                sealedIn = sealedIn,
+                                attachmentSnapshot = attachmentSnapshot,
+                            )
                             CompositionItem.Table(
-                                key = key, uiState = tableUiStateOf(block, shown, ::styled, sealedIn).copy(
+                                key = key, uiState = tableResult.uiState.copy(
                                     onCellChange = if (isTooNew) null else calls.of4(key, "cell") { row, column, expected, typed ->
-                                        writeCell(bufferId, key, lines, block, row, column, expected, typed, read = read)
+                                        writeCell(bufferId, key, lines, block, row, column, expected, typed)
                                     },
                                     onCheckboxToggle = if (isTooNew) null else calls.of3(key, "checkbox") { row, column, checked ->
-                                        writeTableCheckbox(bufferId, key, lines, block, row, column, checked, read)
+                                        writeTableCheckbox(bufferId, key, lines, block, row, column, checked)
                                     },
                                     onAction = if (isTooNew) null else calls.of1(key, "action") { action -> writeTableAction(bufferId, key, lines, action) },
                                     toolbar = if (isTooNew) null else NoteeCellToolbar(
@@ -2270,7 +2436,7 @@ class CompositionViewModel(
                                         // A header or the Table: line keeps the name formulas read it by
                                         onFormat = calls.of4(key, "format") { row, column, expected, typed ->
                                             if (!noteeFormatKeepsTheName(row, expected, typed)) NoteeCellWritten.Refused
-                                            else writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step, read)
+                                            else writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step)
                                         },
                                         insertAfter = calls.of1(key, "insert after") { function -> insertAfterPart(bufferId, block.start, function) },
                                         onFocus = ::onToolbarFocus,
@@ -2284,9 +2450,9 @@ class CompositionViewModel(
                                         },
                                     ),
                                     menuKey = key,
-                                    headerSources = block.columns.map { it.header.text },
-                                    captionSource = noteeCaptionText(lines.text, read),
-                                    columnNames = noteeColumnNamesOf(block.columns.map { it.header.text }),
+                                    headerSources = tableResult.headerSources,
+                                    captionSource = tableResult.captionSource,
+                                    columnNames = tableResult.columnNames,
                                     readers = calls.of2(key, "readers") { row, column -> formulasReadingNameOf(text, block, row, column) },
                                     onUndo = calls.of0(key, "undo") { noteEditorSession.undo(bufferId) },
                                     onRedo = calls.of0(key, "redo") { noteEditorSession.redo(bufferId) },
@@ -2546,6 +2712,7 @@ class CompositionViewModel(
         block: NoteeBlock.Code,
         colors: NoteeColors,
         sealedIn: SealedNoteFiles?,
+        attachmentSnapshot: AttachmentResolutionSnapshot,
         fenceWriter: ((EditKind, Any?, (String) -> List<NoteeEdit>?) -> Unit)? = null,
         bodyWriter: (((String) -> List<NoteeEdit>?) -> Unit)? = null,
         calls: PaneCalls = PaneCalls(),
@@ -2565,7 +2732,7 @@ class CompositionViewModel(
         var viewerRank = 0
         val steps = parsed.stops.mapIndexed { idx, stop ->
             val photos = stop.photos.map { ref ->
-                val resolvedPath = resolveMapPhotoPath(ref.dest, sealedIn)
+                val resolvedPath = resolveMapPhotoPath(ref.dest, sealedIn, attachmentSnapshot)
                 val rank = if (resolvedPath.isNotEmpty()) viewerRank++ else -1
                 NoteeMapPhotoUiState(alt = ref.alt, dest = ref.dest, path = resolvedPath, viewerIndex = rank)
             }
@@ -2637,20 +2804,30 @@ class CompositionViewModel(
         )
     }
 
-    private suspend fun resolveMapPhotoPath(dest: String, sealedIn: SealedNoteFiles?): String {
+    private suspend fun resolveMapPhotoPath(
+        dest: String,
+        sealedIn: SealedNoteFiles?,
+        attachmentSnapshot: AttachmentResolutionSnapshot? = null,
+    ): String {
         if (dest.isBlank() || '/' in dest || '\\' in dest || dest == "." || dest == "..") return ""
         when (val sealed = sealedIn?.fileOf(dest)) {
             is PaneFile.At -> return sealed.path
             PaneFile.Missing -> return ""
             PaneFile.NotSealedYet, null -> Unit
         }
-        val path = "${fileStorageManager.getStoragePath()}/$dest"
-        val exists = try {
-            fileStorageManager.fileExists(path)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
+        val storagePath = attachmentSnapshot?.storagePath ?: fileStorageManager.getStoragePath()
+        val path = "$storagePath/$dest"
+        val existingNames = attachmentSnapshot?.existingNames
+        val exists = if (existingNames != null) {
+            dest in existingNames.first
+        } else {
+            try {
+                fileStorageManager.fileExists(path)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
         }
         return if (exists) path else ""
     }
@@ -3225,25 +3402,186 @@ class CompositionViewModel(
     // as any other row, computed after the column it totals
     private suspend fun tableUiStateOf(
         table: NoteeBlock.Table,
+        raw: String,
         shown: NoteeShownValues,
+        words: NoteeValueWords,
+        colors: NoteeColors,
+        valueOf: (String) -> NoteeShownValue,
         styled: (String) -> AnnotatedString,
         sealedIn: SealedNoteFiles? = null,
-    ): NoteeTableUiState {
+        attachmentSnapshot: AttachmentResolutionSnapshot,
+    ): TableMemoEntry {
+        val vaultState = vault?.state?.value
+        val vaultOpen = vaultState?.open
+        val vaultCrossings = vaultState?.crossings ?: 0
+        val driveVersion = driveLocalMediaVersion.value
+        val lanVersion = lanLocalMediaVersion.value
+        val isDefinedTwice = table.start in shown.values.definedTwice
+        val snapshotNames = attachmentSnapshot.existingNames
+
+        val memoSnapshot = tableMemoEntries
+        val exactHit = memoSnapshot.firstOrNull { entry ->
+            entry.raw == raw &&
+                entry.colors == colors &&
+                entry.words == words &&
+                entry.isDefinedTwice == isDefinedTwice &&
+                entry.sealedUuid == sealedIn?.containerUuid &&
+                entry.vaultOpen == vaultOpen &&
+                entry.vaultCrossings == vaultCrossings &&
+                entry.driveVersion == driveVersion &&
+                entry.lanVersion == lanVersion &&
+                (!entry.hasAnyImage || (
+                    snapshotNames != null &&
+                        entry.storagePath == attachmentSnapshot.storagePath &&
+                        entry.tempStoragePath == attachmentSnapshot.tempStoragePath &&
+                        entry.storageNames == snapshotNames.first &&
+                        entry.tempNames == snapshotNames.second
+                    )) &&
+                entry.formulaResults.all { (pos, cachedStyled) ->
+                    val r = pos ushr 16
+                    val c = pos and 0xFFFF
+                    shown.styledOf(shown.values.valueOfCell(table, r, c) ?: NoteeData.Empty) == cachedStyled
+                } &&
+                entry.queriedInlineValues.all { (src, cachedVal) -> valueOf(src) == cachedVal }
+        }
+        if (exactHit != null) {
+            return exactHit
+        }
+
+        val rowBase = memoSnapshot.firstOrNull { entry ->
+            entry.colors == colors &&
+                entry.words == words &&
+                entry.sealedUuid == sealedIn?.containerUuid &&
+                entry.vaultOpen == vaultOpen &&
+                entry.vaultCrossings == vaultCrossings &&
+                entry.driveVersion == driveVersion &&
+                entry.lanVersion == lanVersion &&
+                (!entry.hasAnyImage || (
+                    snapshotNames != null &&
+                        entry.storagePath == attachmentSnapshot.storagePath &&
+                        entry.tempStoragePath == attachmentSnapshot.tempStoragePath &&
+                        entry.storageNames == snapshotNames.first &&
+                        entry.tempNames == snapshotNames.second
+                    )) &&
+                entry.table.columns.size == table.columns.size
+        }
+
+        val queriedInlineValues = ArrayList<Pair<String, NoteeShownValue>>()
+        val trackedValueOf: (String) -> NoteeShownValue = { src ->
+            valueOf(src).also { queriedInlineValues += src to it }
+        }
+        fun trackedStyled(part: String): AnnotatedString =
+            if ('$' !in part) styled(part) else noteeStyledText(part, trackedValueOf, colors)
+
         val caption = table.caption
-        val headers = table.columns.map { it.header.text.withoutNoteeSettings() }
-        val names = noteeColumnNamesOf(table.columns.map { it.header.text })
+        val rawHeaderSources = if (rowBase != null &&
+            rowBase.table.columns.size == table.columns.size &&
+            rowBase.table.columns.indices.all { c -> table.columns[c].header.text == rowBase.headerSources[c] }
+        ) {
+            rowBase.headerSources
+        } else {
+            table.columns.map { it.header.text }
+        }
+        val headers = rawHeaderSources.map { it.withoutNoteeSettings() }
+        val names = if (rowBase != null && rawHeaderSources === rowBase.headerSources) {
+            rowBase.columnNames
+        } else {
+            noteeColumnNamesOf(rawHeaderSources)
+        }
+        val captionSource = if (rowBase != null && caption == rowBase.table.caption && raw.substringBefore('\n') == rowBase.raw.substringBefore('\n')) {
+            rowBase.captionSource
+        } else {
+            noteeCaptionText(raw, table)
+        }
         val viewerFiles = mutableListOf<NoteeAttachedFile>()
         val cellImages = ArrayList<List<NoteeTableCellImage?>>(table.rows.size)
         val cellCheckboxes = ArrayList<List<Boolean?>>(table.rows.size)
         val renderedRows = ArrayList<List<AnnotatedString>>(table.rows.size)
+        val sources = ArrayList<List<String>>(table.rows.size)
+        val backgrounds = ArrayList<List<NoteeColor?>>(table.rows.size)
+        val formulaResults = ArrayList<Pair<Int, AnnotatedString>>()
         var hasAnyImage = false
         var hasAnyCheckbox = false
+        val emptyRowBySize = HashMap<Int, List<Nothing?>>()
+        fun emptyNullRow(size: Int): List<Nothing?> = emptyRowBySize.getOrPut(size) { List(size) { null } }
 
         table.rows.forEachIndexed { row, rowBlock ->
+            val reusableOldRow = rowBase?.table?.rows?.getOrNull(row)
+            val canReuseRow = rowBase != null &&
+                reusableOldRow != null &&
+                reusableOldRow.cells.size == rowBlock.cells.size &&
+                rowBlock.cells.indices.all { col ->
+                    val oldCell = reusableOldRow.cells[col]
+                    val newCell = rowBlock.cells[col]
+                    !newCell.isFormula &&
+                        '$' !in newCell.text &&
+                        oldCell.text == newCell.text &&
+                        oldCell.settings?.background == newCell.settings?.background &&
+                        oldCell.settings?.hasIgnoredKeys == newCell.settings?.hasIgnoredKeys
+                }
+
+            if (canReuseRow) {
+                val baseUi = rowBase.uiState
+                renderedRows += baseUi.rows[row]
+                sources += baseUi.sources[row]
+                backgrounds += baseUi.backgrounds[row]
+                if (baseUi.cellCheckboxes.isNotEmpty()) {
+                    val rowChecks = baseUi.cellCheckboxes[row]
+                    if (rowChecks.any { it != null }) hasAnyCheckbox = true
+                    cellCheckboxes += rowChecks
+                } else {
+                    cellCheckboxes += emptyNullRow(rowBlock.cells.size)
+                }
+                if (baseUi.cellImages.isNotEmpty()) {
+                    val baseImgs = baseUi.cellImages[row]
+                    if (baseImgs.any { it != null }) {
+                        hasAnyImage = true
+                        var needsReindex = false
+                        var probeRank = viewerFiles.size
+                        for (img in baseImgs) {
+                            if (img != null && img.viewerIndex >= 0) {
+                                if (img.viewerIndex != probeRank) {
+                                    needsReindex = true
+                                    break
+                                }
+                                probeRank++
+                            }
+                        }
+                        if (!needsReindex) {
+                            for (img in baseImgs) {
+                                if (img != null && img.viewerIndex >= 0) viewerFiles += img.file
+                            }
+                            cellImages += baseImgs
+                        } else {
+                            cellImages += baseImgs.map { img ->
+                                if (img == null) null
+                                else if (img.viewerIndex >= 0) {
+                                    val nextRank = viewerFiles.size
+                                    viewerFiles += img.file
+                                    if (img.viewerIndex == nextRank) img else img.copy(viewerIndex = nextRank)
+                                } else {
+                                    img
+                                }
+                            }
+                        }
+                    } else {
+                        cellImages += emptyNullRow(rowBlock.cells.size)
+                    }
+                } else {
+                    cellImages += emptyNullRow(rowBlock.cells.size)
+                }
+                return@forEachIndexed
+            }
+
             val rowImgs = ArrayList<NoteeTableCellImage?>(rowBlock.cells.size)
             val rowChecks = ArrayList<Boolean?>(rowBlock.cells.size)
             val rowTexts = ArrayList<AnnotatedString>(rowBlock.cells.size)
+            val rowSources = ArrayList<String>(rowBlock.cells.size)
+            val rowBgs = ArrayList<NoteeColor?>(rowBlock.cells.size)
             rowBlock.cells.forEachIndexed { column, cell ->
+                rowSources += cell.text
+                rowBgs += cell.background
+
                 val checkbox = if (cell.isFormula) null else noteeTableCellCheckboxOf(cell.text)
                 if (checkbox != null) hasAnyCheckbox = true
                 rowChecks += checkbox
@@ -3259,7 +3597,7 @@ class CompositionViewModel(
                     )
                 val img = if (embed != null && !isWeb && FileType.fromExtension(embed.dest.substringAfterLast('.', "")) == FileType.PICTURE) {
                     hasAnyImage = true
-                    val resolvedPath = resolveTableImagePath(embed.dest, sealedIn)
+                    val resolvedPath = resolveTableImagePath(embed.dest, sealedIn, attachmentSnapshot)
                     val attached = NoteeAttachedFile(
                         alt = embed.alt,
                         name = embed.dest,
@@ -3281,55 +3619,134 @@ class CompositionViewModel(
 
                 rowTexts += when {
                     cell.isFormula -> shown.styledOf(shown.values.valueOfCell(table, row, column) ?: NoteeData.Empty)
-                    embed != null && isWeb -> styled("[${embed.alt.ifEmpty { embed.dest }.replace("]", "\\]")}](${embed.dest})")
+                        .also { resultStyled -> formulaResults += ((row shl 16) or column) to resultStyled }
+                    embed != null && isWeb -> trackedStyled("[${embed.alt.ifEmpty { embed.dest }.replace("]", "\\]")}](${embed.dest})")
                     isNoteeNumber(cell.text) -> AnnotatedString(cell.text.replace('.', ','))
-                    else -> styled(cell.text)
+                    else -> trackedStyled(cell.text)
                 }
             }
             cellImages += rowImgs
             cellCheckboxes += rowChecks
             renderedRows += rowTexts
+            sources += rowSources
+            backgrounds += rowBgs
         }
 
-        return NoteeTableUiState(
-            caption = caption?.let { styled(it.text) },
+        val canReuseHeaderAndCaption = rowBase != null &&
+            rowBase.hasStaticHeaderAndCaption &&
+            caption == rowBase.table.caption &&
+            table.columns.size == rowBase.table.columns.size &&
+            table.columns.indices.all { c ->
+                val a = table.columns[c]
+                val b = rowBase.table.columns[c]
+                a.alignment == b.alignment &&
+                    a.header.text == b.header.text &&
+                    '$' !in a.header.text &&
+                    a.header.settings?.background == b.header.settings?.background &&
+                    a.header.settings?.hasIgnoredKeys == b.header.settings?.hasIgnoredKeys
+            }
+
+        val hasStaticHeaderAndCaption = (caption == null || '$' !in caption.text) &&
+            table.columns.all { '$' !in it.header.text }
+
+        val uiColumns = if (canReuseHeaderAndCaption) {
+            rowBase.uiState.columns
+        } else {
+            table.columns.mapIndexed { column, it -> NoteeTableColumnUiState(header = trackedStyled(headers[column]), alignment = it.alignment) }
+        }
+        val uiCaption = if (canReuseHeaderAndCaption) {
+            rowBase.uiState.caption
+        } else {
+            caption?.let { trackedStyled(it.text) }
+        }
+        val uiHeaderBgs = if (canReuseHeaderAndCaption) {
+            rowBase.uiState.headerBackgrounds
+        } else {
+            table.columns.map { it.header.background }
+        }
+
+        val hasAnyIgnoredCellKeys = table.columns.any { it.header.settings?.hasIgnoredKeys == true } ||
+            table.rows.any { r -> r.cells.any { it.settings?.hasIgnoredKeys == true } }
+
+        val uiState = NoteeTableUiState(
+            caption = uiCaption,
             name = caption?.name,
             warnings = listOfNotNull(
                 // Table: € names nothing
                 caption?.takeIf { it.name == null }?.let { NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf(it.text)) },
-                caption?.takeIf { table.start in shown.values.definedTwice }?.let { NoteeTableWarning(Res.string.composition_warning_defined_twice, listOf(it.text)) },
+                caption?.takeIf { isDefinedTwice }?.let { NoteeTableWarning(Res.string.composition_warning_defined_twice, listOf(it.text)) },
             ) + headers.indices.mapNotNull { column ->
                 // A second Prix, Or or €: that column has no name
                 NoteeTableWarning(Res.string.composition_warning_column_without_name, listOf(headers[column]))
                     .takeIf { names[column] == null && headers[column].isNotBlank() }
             } + listOfNotNull(
                 // A {…} of a cell that holds more than a bg it reads: kept and ignored
-                NoteeTableWarning(Res.string.composition_warning_attributes_ignored, isDot = true).takeIf {
-                    (table.columns.map { it.header } + table.rows.flatMap { it.cells }).any { it.settings?.hasIgnoredKeys == true }
-                }
+                NoteeTableWarning(Res.string.composition_warning_attributes_ignored, isDot = true).takeIf { hasAnyIgnoredCellKeys }
             ),
-            columns = table.columns.mapIndexed { column, it -> NoteeTableColumnUiState(header = styled(headers[column]), alignment = it.alignment) },
-            sources = table.rows.map { row -> row.cells.map { it.text } },
-            backgrounds = table.rows.map { row -> row.cells.map { it.background } },
-            headerBackgrounds = table.columns.map { it.header.background },
+            columns = uiColumns,
+            sources = sources,
+            backgrounds = backgrounds,
+            headerBackgrounds = uiHeaderBgs,
             cellImages = if (hasAnyImage) cellImages else emptyList(),
             cellCheckboxes = if (hasAnyCheckbox) cellCheckboxes else emptyList(),
             allViewerFiles = viewerFiles,
             rows = renderedRows,
         )
+
+        val newEntry = TableMemoEntry(
+            table = table,
+            raw = raw,
+            colors = colors,
+            words = words,
+            storagePath = attachmentSnapshot.storagePath,
+            tempStoragePath = attachmentSnapshot.tempStoragePath,
+            storageNames = snapshotNames?.first,
+            tempNames = snapshotNames?.second,
+            hasAnyImage = hasAnyImage,
+            sealedUuid = sealedIn?.containerUuid,
+            vaultOpen = vaultOpen,
+            vaultCrossings = vaultCrossings,
+            driveVersion = driveVersion,
+            lanVersion = lanVersion,
+            isDefinedTwice = isDefinedTwice,
+            formulaResults = formulaResults,
+            queriedInlineValues = queriedInlineValues,
+            hasStaticHeaderAndCaption = hasStaticHeaderAndCaption,
+            headerSources = rawHeaderSources,
+            columnNames = names,
+            captionSource = captionSource,
+            uiState = uiState,
+        )
+
+        if (snapshotNames != null || !hasAnyImage) {
+            tableMemoMutex.withLock {
+                tableMemoEntries = (listOf(newEntry) + tableMemoEntries.filter { it.raw != raw }).take(8)
+            }
+        }
+
+        return newEntry
     }
 
-    private suspend fun resolveTableImagePath(dest: String, sealedIn: SealedNoteFiles?): String {
-        val local = resolveMapPhotoPath(dest, sealedIn)
+    private suspend fun resolveTableImagePath(
+        dest: String,
+        sealedIn: SealedNoteFiles?,
+        attachmentSnapshot: AttachmentResolutionSnapshot,
+    ): String {
+        val local = resolveMapPhotoPath(dest, sealedIn, attachmentSnapshot)
         if (local.isNotEmpty()) return local
         if (dest.isBlank() || '/' in dest || '\\' in dest || dest == "." || dest == "..") return ""
-        val tempPath = "${fileStorageManager.getTempStoragePath()}/$dest"
-        val tempExists = try {
-            fileStorageManager.tempFileExists(dest)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
+        val tempPath = "${attachmentSnapshot.tempStoragePath}/$dest"
+        val existingNames = attachmentSnapshot.existingNames
+        val tempExists = if (existingNames != null) {
+            dest in existingNames.second
+        } else {
+            try {
+                fileStorageManager.tempFileExists(dest)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
         }
         return if (tempExists) tempPath else ""
     }
@@ -3485,14 +3902,11 @@ class CompositionViewModel(
         row: Int,
         column: Int,
         checked: Boolean,
-        read: NoteeBlock.Table?,
     ) {
-        val current = read?.let { noteeCellText(it, row, column) }
-            ?: table.rows.getOrNull(row)?.cells?.getOrNull(column)?.text
-            ?: return
+        val current = table.rows.getOrNull(row)?.cells?.getOrNull(column)?.text ?: return
         if (noteeTableCellCheckboxOf(current) == null) return
         val target = if (checked) "[x]" else "[ ]"
-        writeCell(bufferId, key, block, table, row, column, expected = current, typed = target, kind = EditKind.Step, read = read)
+        writeCell(bufferId, key, block, table, row, column, expected = current, typed = target, kind = EditKind.Step, read = null)
     }
 
     // A cell writes only its own range, and only while the note's cell still holds expected, the text
@@ -3502,17 +3916,21 @@ class CompositionViewModel(
     // block's lines read when the pane was built: while the note holds them so, nothing reads it again
     private fun writeCell(
         bufferId: Long, key: String, block: NoteePaneBlock, table: NoteeBlock.Table, row: Int, column: Int, expected: String, typed: String,
-        kind: EditKind = EditKind.FieldKeys, read: NoteeBlock.Table? = tableOf(block.text),
+        kind: EditKind = EditKind.FieldKeys, read: NoteeBlock.Table? = null,
     ): NoteeCellWritten {
         val isCaption = row == NOTEE_CAPTION_ROW
         val cell = if (row == NOTEE_HEADER_ROW) table.columns.getOrNull(column)?.header else table.rows.getOrNull(row)?.cells?.getOrNull(column)
-        val owned = if (isCaption) noteeCaptionRange(block.text, read) else cell?.let { (it.start - block.start) until (it.end - block.start) }
+        val owned = if (isCaption) noteeCaptionRange(block.text, read ?: table) else cell?.let { (it.start - block.start) until (it.end - block.start) }
         if (owned == null) return NoteeCellWritten.Stale
         // Stale unless the change runs on the block as seen: it may not run at all
         var result: NoteeCellWritten = NoteeCellWritten.Stale
         val written = noteEditorSession.writeIntoBlock(bufferId, block, owned, kind) { lines ->
             // The cell's earlier keys the pane has not read yet: the table is read as the note holds it
-            val now = read?.takeIf { lines == block.text } ?: tableOf(lines)
+            val now = when {
+                lines != block.text -> tableOf(lines)
+                read != null -> read
+                else -> table.shiftedToLocal()
+            }
             val held = if (isCaption) noteeCaptionText(lines, now) else now?.let { noteeCellText(it, row, column) }
             if (held != expected.trimNoteeSpaces()) {
                 result = NoteeCellWritten.Stale
@@ -5067,12 +5485,31 @@ private fun apiCardTextOf(problem: NoteeApiProblem): StringResource = when (prob
 
 // The words the values of a note are shown with, in the language of the device: yes and no, and
 // the text of each chip, as « %1$s ? » for #NOM?
-internal class NoteeValueWords(
+internal data class NoteeValueWords(
     val yes: String,
     val no: String,
     val chips: Map<NoteeFormulaProblem, String>,
     val emptyFormula: String,
 )
+
+private fun NoteeBlock.Table.shiftedToLocal(): NoteeBlock.Table {
+    val base = start
+    if (base == 0) return this
+    fun shiftSettings(s: NoteeCellSettings?) = s?.copy(start = s.start - base, end = s.end - base)
+    fun shiftCell(c: NoteeTableCell) = c.copy(start = c.start - base, end = c.end - base, settings = shiftSettings(c.settings))
+    return copy(
+        start = 0,
+        end = end - base,
+        columns = columns.map { it.copy(header = shiftCell(it.header)) },
+        rows = rows.map { row ->
+            row.copy(
+                start = row.start - base,
+                end = row.end - base,
+                cells = row.cells.map(::shiftCell),
+            )
+        },
+    )
+}
 
 internal suspend fun noteeValueWords() = NoteeValueWords(
     yes = getString(Res.string.composition_value_yes),

@@ -7,6 +7,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.attribute.BasicFileAttributes
+import kotlin.concurrent.Volatile
 
 class FileStorageManagerImpl(
     private val context: Context
@@ -97,6 +101,20 @@ class FileStorageManagerImpl(
         file.exists() && isFileInAppDirectory(file)
     }
 
+    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> = withContext(Dispatchers.IO) {
+        val baseDir = fileDir
+        if (!baseDir.exists()) return@withContext emptySet<String>() to emptySet<String>()
+        val canonicalBase = canonicalBasePath(baseDir)
+        val storageNames = scanPlainFileNames(baseDir, canonicalBase)
+        val tempDir = File(getTempStoragePath())
+        val tempNames = if (tempDir.isDirectory && isWithinCanonicalBase(tempDir, canonicalBase)) {
+            scanPlainFileNames(tempDir, canonicalBase)
+        } else {
+            emptySet()
+        }
+        storageNames to tempNames
+    }
+
     private val crashLogLock = Any()
 
     override fun appendToCrashLog(entry: String) {
@@ -116,14 +134,60 @@ class FileStorageManagerImpl(
         }
     }
 
-    private fun isFileInAppDirectory(file: File): Boolean {
+    @Volatile
+    private var cachedCanonicalBase: Pair<String, String>? = null
+
+    private fun canonicalBasePath(baseDir: File = fileDir): String {
+        val rawPath = baseDir.path
+        val cached = cachedCanonicalBase
+        if (cached != null && cached.first == rawPath) return cached.second
+        val resolved = baseDir.canonicalPath.trimEnd(File.separatorChar)
+        if (baseDir.exists()) {
+            cachedCanonicalBase = rawPath to resolved
+        }
+        return resolved
+    }
+
+    private fun isWithinCanonicalBase(file: File, canonicalBase: String): Boolean {
         return try {
-            val base = fileDir.canonicalPath.trimEnd(File.separatorChar)
             val target = file.canonicalPath
-            target == base || target.startsWith("$base${File.separatorChar}")
+            target == canonicalBase || target.startsWith("$canonicalBase${File.separatorChar}")
         } catch (e: Exception) {
             false
         }
+    }
+
+    private fun isFileInAppDirectory(file: File): Boolean {
+        return try {
+            isWithinCanonicalBase(file, canonicalBasePath())
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun scanPlainFileNames(dir: File, canonicalBase: String): Set<String> {
+        if (!dir.isDirectory) return emptySet()
+        val result = HashSet<String>()
+        try {
+            Files.newDirectoryStream(dir.toPath()).use { stream ->
+                for (entry in stream) {
+                    val attrs = try {
+                        Files.readAttributes(entry, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+                    } catch (_: Exception) {
+                        null
+                    } ?: continue
+                    if (attrs.isRegularFile) {
+                        result += entry.fileName.toString()
+                    } else if (attrs.isSymbolicLink) {
+                        if (Files.exists(entry) && isWithinCanonicalBase(entry.toFile(), canonicalBase)) {
+                            result += entry.fileName.toString()
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result
     }
 }
 

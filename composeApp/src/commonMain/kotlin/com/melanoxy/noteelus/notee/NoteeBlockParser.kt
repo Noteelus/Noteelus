@@ -23,7 +23,7 @@ internal var noteeParseProbe: ((length: Int) -> Unit)? = null
 internal fun noteeBlocksAndHintsOf(text: String): Pair<List<NoteeBlock>, List<NoteeEditorHint>> {
     while (true) {
         val known = sharedReadings.load()
-        known.firstOrNull { it.text == text }?.let { return it.reading }
+        known.firstOrNull { it.text === text || (it.text.length == text.length && it.text == text) }?.let { return it.reading }
         val reading = SharedReading(text)
         if (sharedReadings.compareAndSet(known, listOf(reading) + known.take(SHARED_READINGS - 1))) return reading.reading
     }
@@ -50,7 +50,108 @@ private const val SHARED_READINGS = 4
 // The cells of one line of a table, each from its start until its end with its spaces in, as the
 // parser cuts them: a | at the start or at the end of the line only opens or closes it, a \| and a
 // | inside `code` cut nothing. None when no | cuts the line
-internal fun noteeTableLineCells(line: String): List<Pair<Int, Int>> = NoteeBlockParser(line).cellsOfFirstLine()
+internal fun noteeTableLineCells(line: String): List<Pair<Int, Int>> =
+    cellsOfLine(line, 0, line.length, relativeToStart = true)
+
+internal fun noteeTableLineCells(text: String, lineStart: Int, lineEnd: Int): List<Pair<Int, Int>> =
+    cellsOfLine(text, lineStart, lineEnd, relativeToStart = true)
+
+private fun indexAfterNoteeSpaces(text: String, from: Int, to: Int): Int {
+    var index = from
+    while (index < to && text[index].isNoteeSpace()) index++
+    return index
+}
+
+private fun indexBeforeNoteeSpaces(text: String, from: Int, to: Int): Int {
+    var index = to
+    while (index > from && text[index - 1].isNoteeSpace()) index--
+    return index
+}
+
+private fun cellsOfLine(text: String, lineStart: Int, lineEnd: Int, relativeToStart: Boolean): List<Pair<Int, Int>> {
+    val cuts = cellPipesOfLine(text, lineStart, lineEnd)
+    if (cuts.isEmpty()) return emptyList()
+    var firstCut = 0
+    var lastCutExclusive = cuts.size
+    var start = indexAfterNoteeSpaces(text, lineStart, lineEnd)
+    var end = indexBeforeNoteeSpaces(text, start, lineEnd)
+    if (cuts[0] == start) {
+        firstCut = 1
+        start++
+    }
+    if (lastCutExclusive > firstCut && cuts[lastCutExclusive - 1] == end - 1) {
+        lastCutExclusive--
+        end--
+    }
+    val cellCount = (lastCutExclusive - firstCut) + 1
+    val cells = ArrayList<Pair<Int, Int>>(cellCount)
+    val base = if (relativeToStart) lineStart else 0
+    var cellStart = start
+    for (i in firstCut until lastCutExclusive) {
+        val cut = cuts[i]
+        cells += (cellStart - base) to (cut - base)
+        cellStart = cut + 1
+    }
+    cells += (cellStart - base) to (end - base)
+    return cells
+}
+
+private fun cellPipesOfLine(text: String, start: Int, end: Int): IntArray {
+    // Most lines hold no |: looked for on this line only, not on the rest of the note
+    var index = start
+    while (index < end && text[index] != '|') index++
+    if (index == end) return EMPTY_INT_ARRAY
+
+    var pipes = IntArray(8)
+    var pipeCount = 0
+    var runs: IntArray? = null
+    var runCount = 0
+    index = start
+    while (index < end) {
+        when (text[index]) {
+            '\\' -> if (index + 1 < end && text[index + 1] in ASCII_PUNCTUATION) index++
+            '|' -> {
+                if (pipeCount == pipes.size) pipes = pipes.copyOf(pipes.size * 2)
+                pipes[pipeCount++] = index
+            }
+            '`' -> {
+                val r = runs ?: IntArray(8).also { runs = it }
+                if (runCount == r.size) runs = r.copyOf(r.size * 2)
+                runs!![runCount++] = index
+                while (index + 1 < end && text[index + 1] == '`') index++
+            }
+        }
+        index++
+    }
+    if (runCount == 0) return if (pipeCount == pipes.size) pipes else pipes.copyOf(pipeCount)
+
+    val runArr = runs!!
+    val closing = IntArray(runCount)
+    val nextOfLength = HashMap<Int, Int>()
+    for (run in runCount - 1 downTo 0) {
+        var after = runArr[run]
+        while (after < end && text[after] == '`') after++
+        val length = after - runArr[run]
+        closing[run] = nextOfLength[length] ?: -1
+        nextOfLength[length] = run
+    }
+
+    val out = IntArray(pipeCount)
+    var outCount = 0
+    var pipe = 0
+    var run = 0
+    while (pipe < pipeCount) {
+        while (run < runCount && closing[run] < 0) run++
+        when {
+            run == runCount || pipes[pipe] < runArr[run] -> out[outCount++] = pipes[pipe++]
+            pipes[pipe] < runArr[closing[run]] -> pipe++
+            else -> run = closing[run] + 1
+        }
+    }
+    return if (outCount == out.size) out else out.copyOf(outCount)
+}
+
+private val EMPTY_INT_ARRAY = IntArray(0)
 
 // Reads a slice holding a table from its Table: or header line down to the caret's row, without
 // triggering noteeParseProbe
@@ -113,12 +214,26 @@ private class NoteeBlockParser(private val text: String) {
 
     // Where each line starts, just after the line break before it, or after the BOM for the first
     // one. The text is never rewritten: the offsets count every line break and the BOM
-    private val lineStarts: List<Int> = buildList {
-        add(noteeFirstLineStart(text))
-        text.indices.forEach { index -> if (endsALine(text, index)) add(index + 1) }
-    }
+    private val lineStarts: IntArray = computeLineStarts(text)
 
     private val lineCount = lineStarts.size
+
+    private fun computeLineStarts(text: String): IntArray {
+        var cap = maxOf(16, text.length / 32 + 2)
+        var starts = IntArray(cap)
+        var size = 0
+        starts[size++] = noteeFirstLineStart(text)
+        for (index in 0 until text.length) {
+            if (endsALine(text, index)) {
+                if (size == cap) {
+                    cap *= 2
+                    starts = starts.copyOf(cap)
+                }
+                starts[size++] = index + 1
+            }
+        }
+        return if (size == starts.size) starts else starts.copyOf(size)
+    }
 
     // A ::: container whose closer has not come yet, with the blocks read inside it so far
     private class OpenContainer(
@@ -301,17 +416,32 @@ private class NoteeBlockParser(private val text: String) {
         var last = line + 1
         while (last + 1 < lineCount && cellPipesOf(last + 1).isNotEmpty() && !startsABlockButATable(last + 1)) last++
 
-        val headers = cellsOf(line).map { (start, end) -> cellOf(start, end) }
+        val headerCells = cellsOf(line)
+        val headers = ArrayList<NoteeTableCell>(headerCells.size)
+        for ((start, end) in headerCells) headers += cellOf(start, end)
         val delimiters = cellsOf(line + 1)
         val names = noteeColumnNamesOf(headers.map { it.text })
-        val columns = headers.indices.map { index ->
-            NoteeTableColumn(headers[index], alignmentOf(delimiters[index].first, delimiters[index].second), names[index])
+        val columns = ArrayList<NoteeTableColumn>(headers.size)
+        for (index in headers.indices) {
+            columns += NoteeTableColumn(headers[index], alignmentOf(delimiters[index].first, delimiters[index].second), names[index])
         }
+        val colCount = columns.size
         // A short row gets empty cells at the end of its line, and the cells past the header are left out
-        val rows = (line + 2..last).map { row ->
-            val cells = cellsOf(row).take(columns.size).map { (start, end) -> cellOf(start, end) }
-            val allCells = cells + List(columns.size - cells.size) { NoteeTableCell(lineEnd(row), lineEnd(row), "") }
-            NoteeTableRow(lineStart(row), lineEnd(row), allCells, isNoteeTableFooter(allCells, names, caption?.name), writtenCells = cells.size)
+        val rows = ArrayList<NoteeTableRow>(last - line - 1)
+        for (row in line + 2..last) {
+            val lineStart = lineStart(row)
+            val lineEnd = lineEnd(row)
+            val rawCells = cellsOf(row)
+            val writtenCount = minOf(rawCells.size, colCount)
+            val allCells = ArrayList<NoteeTableCell>(colCount)
+            for (c in 0 until writtenCount) {
+                val (cs, ce) = rawCells[c]
+                allCells += cellOf(cs, ce)
+            }
+            for (c in writtenCount until colCount) {
+                allCells += NoteeTableCell(lineEnd, lineEnd, "")
+            }
+            rows += NoteeTableRow(lineStart, lineEnd, allCells, isNoteeTableFooter(allCells, names, caption?.name), writtenCells = writtenCount)
         }
 
         if (caption == null) hintACaptionAbove(line)
@@ -364,10 +494,11 @@ private class NoteeBlockParser(private val text: String) {
     // A formula of the row that writes a number a header is: under 2025, =2026 - 2025 subtracts two
     // numbers, and the column is _2025. The first such number of the row is hinted
     private fun hintANumberForAColumn(line: Int, row: NoteeTableRow, headers: List<NoteeTableCell>, names: List<String?>) {
-        row.cells.filter { it.isFormula }.forEach { cell ->
+        for (cell in row.cells) {
+            if (!cell.isFormula) continue
             val number = noteeNumbersOf(cell.text).firstOrNull { number ->
                 headers.indices.any { headers[it].text.withoutNoteeSettings() == number && names[it] == "_$number" }
-            } ?: return@forEach
+            } ?: continue
             hint(line, line, NoteeEditorHintKind.NumberForAColumn, number, "_$number")
             return
         }
@@ -408,95 +539,28 @@ private class NoteeBlockParser(private val text: String) {
 
     // The line that holds this offset
     private fun lineOf(offset: Int): Int {
-        val found = lineStarts.binarySearch(offset)
-        return if (found >= 0) found else -found - 2
+        var low = 0
+        var high = lineCount - 1
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            val midVal = lineStarts[mid]
+            if (midVal < offset) low = mid + 1
+            else if (midVal > offset) high = mid - 1
+            else return mid
+        }
+        return low - 1
     }
-
-    fun cellsOfFirstLine() = cellsOf(0)
 
     // The cells of this line in a table, each from its start until its end, its spaces in. None when
     // no | cuts the line. A | at its start or at its end only opens or closes the row: | a | b |
-    private fun cellsOf(line: Int): List<Pair<Int, Int>> {
-        val cuts = cellPipesOf(line).toMutableList()
-        if (cuts.isEmpty()) return emptyList()
-        var start = indexAfterSpaces(lineStart(line), lineEnd(line))
-        var end = indexBeforeSpaces(start, lineEnd(line))
-        if (cuts.first() == start) {
-            cuts.removeAt(0)
-            start++
-        }
-        if (cuts.lastOrNull() == end - 1) {
-            cuts.removeAt(cuts.lastIndex)
-            end--
-        }
-        val cells = mutableListOf<Pair<Int, Int>>()
-        var cellStart = start
-        cuts.forEach { cut ->
-            cells += cellStart to cut
-            cellStart = cut + 1
-        }
-        cells += cellStart to end
-        return cells
-    }
+    private fun cellsOf(line: Int): List<Pair<Int, Int>> =
+        cellsOfLine(text, lineStart(line), lineEnd(line), relativeToStart = false)
 
     // Where the | that cut this line into cells are: the ones that no \ escapes and that are out of
     // `code`. A run of ` holds code up to the next run of as many ` on the line, as in markdown. A
     // plain loop, so that a row of any width takes no room on the stack
-    private fun cellPipesOf(line: Int): List<Int> {
-        val start = lineStart(line)
-        val end = lineEnd(line)
-        // Most lines hold no |: looked for on this line only, not on the rest of the note
-        var index = start
-        while (index < end && text[index] != '|') index++
-        if (index == end) return emptyList()
-
-        val pipes = mutableListOf<Int>()
-        val runs = mutableListOf<Int>() // where each run of ` starts
-        index = start
-        while (index < end) {
-            when (text[index]) {
-                '\\' -> if (index + 1 < end && text[index + 1] in ASCII_PUNCTUATION) index++
-                '|' -> pipes += index
-                '`' -> {
-                    runs += index
-                    while (index + 1 < end && text[index + 1] == '`') index++
-                }
-            }
-            index++
-        }
-        if (runs.isEmpty()) return pipes
-
-        // The run that closes the code each run opens: the next one of its length, found from the
-        // end of the line so that each run is looked at once. -1 when there is none
-        val closing = IntArray(runs.size)
-        val nextOfLength = mutableMapOf<Int, Int>()
-        for (run in runs.indices.reversed()) {
-            val length = runLength(runs[run], end)
-            closing[run] = nextOfLength[length] ?: -1
-            nextOfLength[length] = run
-        }
-
-        // The pipes before the next code, then past it
-        val pipesOutOfCode = mutableListOf<Int>()
-        var pipe = 0
-        var run = 0
-        while (pipe < pipes.size) {
-            while (run < runs.size && closing[run] < 0) run++
-            when {
-                run == runs.size || pipes[pipe] < runs[run] -> pipesOutOfCode += pipes[pipe++]
-                pipes[pipe] < runs[closing[run]] -> pipe++
-                else -> run = closing[run] + 1
-            }
-        }
-        return pipesOutOfCode
-    }
-
-    // How many ` follow each other from index
-    private fun runLength(index: Int, end: Int): Int {
-        var after = index
-        while (after < end && text[after] == '`') after++
-        return after - index
-    }
+    private fun cellPipesOf(line: Int): IntArray =
+        cellPipesOfLine(text, lineStart(line), lineEnd(line))
 
     // Whether this cell of the line under the first one of a table is a delimiter: dashes, with a :
     // before or after them or not, and spaces around. An em dash or an en dash is a dash, as a

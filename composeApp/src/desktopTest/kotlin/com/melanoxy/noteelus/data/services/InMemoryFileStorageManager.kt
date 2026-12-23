@@ -57,6 +57,24 @@ class InMemoryFileStorageManager : FileStorageManager {
         return files.containsKey(filePath)
     }
 
+    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> {
+        beforeExists()
+        val storagePrefix = "${getStoragePath()}/"
+        val tempPrefix = "${getTempStoragePath()}/"
+        val storageNames = HashSet<String>()
+        val tempNames = HashSet<String>()
+        for (key in files.keys) {
+            if (key.startsWith(storagePrefix)) {
+                val rel = key.removePrefix(storagePrefix)
+                if ('/' !in rel) storageNames += rel
+            } else if (key.startsWith(tempPrefix)) {
+                val rel = key.removePrefix(tempPrefix)
+                if ('/' !in rel) tempNames += rel
+            }
+        }
+        return storageNames to tempNames
+    }
+
     override suspend fun storedFileSizes(): Map<String, Long> {
         val prefix = "${getStoragePath()}/"
         return files.entries

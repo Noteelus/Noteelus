@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,8 +53,10 @@ internal fun TableGrips(
     scroll: ScrollState,
     rowCount: Int,
     columnCount: Int,
-    rowShown: (Int) -> Boolean,
-    columnShown: (Int) -> Boolean,
+    focusedRow: Int?,
+    pointedRow: Int?,
+    focusedColumn: Int?,
+    pointedColumn: Int?,
     active: Pair<Boolean, Int>?,
     onActiveChange: (grip: Pair<Boolean, Int>, isActive: Boolean) -> Unit,
     rowEntries: @Composable (Int) -> List<NoteeMenuEntry>,
@@ -63,38 +66,63 @@ internal fun TableGrips(
     // A finger's grip is as long as a touch target along its border; across, it stays in the cells'
     // padding, where it covers no text
     val long = if (isTouch) TouchGripLong else GripLong
+
+    // Only mount grips that are currently shown, active, or still fading out — never 142+ idle
+    // animated composables across a large table.
+    val shownGrips = buildSet(6) {
+        for (row in listOfNotNull(focusedRow, pointedRow, active?.takeIf { it.first }?.second)) {
+            if (row in 0 until rowCount && (tableGripIsShown(row, focusedRow, pointedRow, isTouch) || active == (true to row))) {
+                add(true to row)
+            }
+        }
+        for (column in listOfNotNull(focusedColumn, pointedColumn, active?.takeIf { !it.first }?.second)) {
+            if (column in 0 until columnCount && (tableGripIsShown(column, focusedColumn, pointedColumn, isTouch) || active == (false to column))) {
+                add(false to column)
+            }
+        }
+    }
+    var fadingGrips by remember { mutableStateOf<Set<Pair<Boolean, Int>>>(emptySet()) }
+    val validFading = fadingGrips.filterTo(HashSet()) { (isRow, idx) ->
+        idx in 0 until (if (isRow) rowCount else columnCount)
+    }
+    val allGrips = validFading + shownGrips
+    if (allGrips != fadingGrips && (shownGrips.isNotEmpty() || fadingGrips.isNotEmpty())) {
+        LaunchedEffect(shownGrips, rowCount, columnCount) {
+            fadingGrips = validFading + shownGrips
+        }
+    }
+    if (allGrips.isEmpty()) return
+
     // Cut at the grid's edges, so that a column scrolled away shows no grip
     Box(modifier.clipToBounds()) {
-        for (row in 0 until rowCount) {
-            val id = true to row
-            TableGrip(
-                isRow = true,
-                long = long,
-                isShown = rowShown(row) || active == id,
-                onActiveChange = { onActiveChange(id, it) },
-                entries = { rowEntries(row) },
-                modifier = Modifier.offset {
-                    // Body row r is the line r + 1 of the grid: the header is the first
-                    val top = lines.rows.getOrNull(row + 1) ?: 0
-                    val bottom = lines.rows.getOrNull(row + 2) ?: top
-                    IntOffset(0, (top + bottom - long.roundToPx()) / 2)
-                },
-            )
-        }
-        for (column in 0 until columnCount) {
-            val id = false to column
-            TableGrip(
-                isRow = false,
-                long = long,
-                isShown = columnShown(column) || active == id,
-                onActiveChange = { onActiveChange(id, it) },
-                entries = { columnEntries(column) },
-                modifier = Modifier.offset {
-                    val left = lines.columns.getOrNull(column) ?: 0
-                    val right = lines.columns.getOrNull(column + 1) ?: left
-                    IntOffset((left + right - long.roundToPx()) / 2 - scroll.value, 0)
-                },
-            )
+        for (id in allGrips) {
+            val isRow = id.first
+            val index = id.second
+            val isShown = id in shownGrips
+            key(id) {
+                TableGrip(
+                    isRow = isRow,
+                    long = long,
+                    isShown = isShown,
+                    onActiveChange = { onActiveChange(id, it) },
+                    onFadedOut = {
+                        if (id in fadingGrips) fadingGrips = fadingGrips - id
+                    },
+                    entries = { if (isRow) rowEntries(index) else columnEntries(index) },
+                    modifier = Modifier.offset {
+                        if (isRow) {
+                            // Body row r is the line r + 1 of the grid: the header is the first
+                            val top = lines.rows.getOrNull(index + 1) ?: 0
+                            val bottom = lines.rows.getOrNull(index + 2) ?: top
+                            IntOffset(0, (top + bottom - long.roundToPx()) / 2)
+                        } else {
+                            val left = lines.columns.getOrNull(index) ?: 0
+                            val right = lines.columns.getOrNull(index + 1) ?: left
+                            IntOffset((left + right - long.roundToPx()) / 2 - scroll.value, 0)
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -109,12 +137,15 @@ private val GripLong = 20.dp
 // The least a finger's target is, along the border the grip lies on
 internal val TouchGripLong = 44.dp
 
+private class GripMenuEntriesHolder(var value: List<NoteeMenuEntry> = emptyList())
+
 @Composable
 private fun TableGrip(
     isRow: Boolean,
     long: Dp,
     isShown: Boolean,
     onActiveChange: (Boolean) -> Unit,
+    onFadedOut: () -> Unit,
     entries: @Composable () -> List<NoteeMenuEntry>,
     modifier: Modifier,
 ) {
@@ -126,10 +157,16 @@ private fun TableGrip(
     // The block handle's dots, in the accent where the pointer is
     val color by animateColorAsState(if (isLit) Notee.colors.accent else Notee.colors.textHint)
     val label = stringResource(if (isRow) Res.string.composition_table_row_grip else Res.string.composition_table_column_grip)
+    LaunchedEffect(isShown, isMenuOpen, alpha) {
+        if (!isShown && !isMenuOpen && alpha == 0f) onFadedOut()
+    }
     if (!isShown && !isMenuOpen && alpha == 0f) return
     // The pointer leaves the grid on its way to the grip: the table keeps the grip while it is held
     LaunchedEffect(isLit) { onActiveChange(isLit) }
     DisposableEffect(Unit) { onDispose { onActiveChange(false) } }
+
+    val entriesHolder = remember { GripMenuEntriesHolder() }
+    val menuEntries = if (isMenuOpen) entries().also { entriesHolder.value = it } else entriesHolder.value
 
     Box(
         modifier = modifier
@@ -150,6 +187,6 @@ private fun TableGrip(
                 .clip(CircleShape)
                 .background(color)
         )
-        NoteeMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }, entries = entries(), at = null)
+        NoteeMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }, entries = menuEntries, at = null)
     }
 }

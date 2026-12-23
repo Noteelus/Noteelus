@@ -41,6 +41,9 @@ sealed interface NoteeLinked {
     class NotFollowed(val readerName: String) : NoteeLinked
 }
 
+private val COLUMN_PENDING: NoteeData = NoteeData.Items(emptyList())
+private val TABLE_PENDING: NoteeData = NoteeData.Items(emptyList())
+
 class NoteeNoteValues internal constructor(
     blocks: List<NoteeBlock>,
     private val answerOf: (String) -> NoteeData?,
@@ -61,19 +64,55 @@ class NoteeNoteValues internal constructor(
     // its formula
     private inner class TableValues(val block: NoteeBlock.Table) {
         val names = noteeColumnNamesOf(block.columns.map { it.header.text })
-        val cells: List<List<NoteeData?>> = block.rows.map { row -> row.cells.map { cell -> if (cell.isFormula) null else noteeCellValueOf(cell.text) } }
+        private val width = names.size
+        private val cellCache = arrayOfNulls<NoteeData>(block.rows.size * width)
         val cellNodes = HashMap<Int, Int>() // row * width + column -> its node
-        val columnNodes = IntArray(names.size) { -1 }
+        val columnNodes = IntArray(width) { -1 }
         var tableNode = -1
         private val columnsByName = HashMap<String, Int>().also { columns ->
             names.forEachIndexed { index, name -> if (name != null) columns[name.lowercase()] = index }
+        }
+        private val lazyColumns = arrayOfNulls<NoteeData.Items>(width)
+        val wholeTable: NoteeData.Items by lazy {
+            val rows = block.rows
+            val items = ArrayList<NoteeData.Record>(rows.size)
+            for (row in rows.indices) {
+                if (rows[row].isFooter) continue
+                val fields = LinkedHashMap<String, NoteeData>(width)
+                for (column in 0 until width) {
+                    val name = names[column]
+                    if (name != null) fields[name] = cellValueOf(row, column)
+                }
+                items += NoteeData.Record(fields, ignoresCase = true)
+            }
+            NoteeData.Items(items)
         }
 
         // The column of a name, in any case, or -1
         fun columnOf(name: String): Int = columnsByName[name.lowercase()] ?: -1
 
-        fun cellValueOf(row: Int, column: Int): NoteeData =
-            cells[row][column] ?: valueOfNode(cellNodes.getValue(row * names.size + column))
+        fun cellValueOf(row: Int, column: Int): NoteeData {
+            val idx = row * width + column
+            cellCache[idx]?.let { return it }
+            val cell = block.rows[row].cells[column]
+            val value = if (cell.isFormula) {
+                valueOfNode(cellNodes.getValue(idx))
+            } else {
+                noteeCellValueOf(cell.text)
+            }
+            cellCache[idx] = value
+            return value
+        }
+
+        fun columnItems(column: Int): NoteeData.Items {
+            lazyColumns[column]?.let { return it }
+            val rows = block.rows
+            val items = ArrayList<NoteeData>(rows.size)
+            for (row in rows.indices) {
+                if (!rows[row].isFooter) items += cellValueOf(row, column)
+            }
+            return NoteeData.Items(items).also { lazyColumns[column] = it }
+        }
     }
 
     private val nodes = mutableListOf<Node>()
@@ -210,7 +249,7 @@ class NoteeNoteValues internal constructor(
         is Node.Api -> emptyList()
         is Node.Cell -> readsOf(node.formula, node.table, node.row)
         // A column holds its rows that are no footer: a footer reads the column, and comes after it
-        is Node.Column -> node.table.block.rows.indices.mapNotNull { row ->
+        is Node.Column -> if (node.table.cellNodes.isEmpty()) emptyList() else node.table.block.rows.indices.mapNotNull { row ->
             node.table.cellNodes[row * node.table.names.size + node.column].takeUnless { node.table.block.rows[row].isFooter }
         }
         is Node.Table -> node.table.columnNodes.toList()
@@ -231,42 +270,49 @@ class NoteeNoteValues internal constructor(
 
     // Kahn's algorithm: a node is computed once every node it reads is
     private fun computeInOrder() {
-        val readers = List(nodes.size) { mutableListOf<Int>() }
+        val readers = arrayOfNulls<MutableList<Int>>(nodes.size)
         val waitingFor = IntArray(nodes.size)
-        nodes.forEachIndexed { index, node ->
-            readsOf(node).forEach { read ->
-                readers[read] += index
+        for (index in nodes.indices) {
+            for (read in readsOf(nodes[index])) {
+                val list = readers[read] ?: ArrayList<Int>(4).also { readers[read] = it }
+                list += index
                 waitingFor[index]++
             }
         }
-        values.addAll(arrayOfNulls<NoteeData>(nodes.size))
-        val ready = ArrayDeque(nodes.indices.filter { waitingFor[it] == 0 })
+        values.ensureCapacity(nodes.size)
+        repeat(nodes.size) { values.add(null) }
+        val ready = ArrayDeque<Int>(nodes.size)
+        for (i in waitingFor.indices) if (waitingFor[i] == 0) ready.addLast(i)
         while (ready.isNotEmpty()) {
             val index = ready.removeFirst()
             values[index] = compute(nodes[index])
-            readers[index].forEach { reader -> if (--waitingFor[reader] == 0) ready.addLast(reader) }
+            readers[index]?.forEach { reader -> if (--waitingFor[reader] == 0) ready.addLast(reader) }
         }
-        values.indices.forEach { if (values[it] == null) values[it] = NoteeData.Error(NoteeFormulaProblem.Cycle) }
+        for (i in values.indices) if (values[i] == null) values[i] = NoteeData.Error(NoteeFormulaProblem.Cycle)
     }
 
     private fun compute(node: Node): NoteeData = when (node) {
         is Node.Field -> formulaOf(node.field)?.valueIn(this) ?: literalValueOf(node.field)
         is Node.Api -> answerOf(node.name) ?: NoteeData.Waiting
         is Node.Cell -> node.formula.valueIn(RowNames(node.table, node.row))
-        is Node.Column -> NoteeData.Items(
-            node.table.block.rows.indices.filterNot { node.table.block.rows[it].isFooter }.map { node.table.cellValueOf(it, node.column) }
-        )
-        is Node.Table -> NoteeData.Items(
-            node.table.block.rows.indices.filterNot { node.table.block.rows[it].isFooter }.map { row ->
-                NoteeData.Record(
-                    node.table.names.withIndex().filter { it.value != null }.associate { (column, name) -> name!! to node.table.cellValueOf(row, column) },
-                    ignoresCase = true
-                )
-            }
-        )
+        is Node.Column -> COLUMN_PENDING
+        is Node.Table -> TABLE_PENDING
     }
 
-    private fun valueOfNode(index: Int): NoteeData = values[index] ?: NoteeData.Error(NoteeFormulaProblem.Cycle)
+    private fun valueOfNode(index: Int): NoteeData {
+        val v = values[index] ?: return NoteeData.Error(NoteeFormulaProblem.Cycle)
+        return when {
+            v === COLUMN_PENDING -> {
+                val node = nodes[index] as Node.Column
+                node.table.columnItems(node.column)
+            }
+            v === TABLE_PENDING -> {
+                val node = nodes[index] as Node.Table
+                node.table.wholeTable
+            }
+            else -> v
+        }
+    }
 
     override fun valueOf(name: String): NoteeData? {
         fields[name.lowercase()]?.let { return valueOfNode(it) }

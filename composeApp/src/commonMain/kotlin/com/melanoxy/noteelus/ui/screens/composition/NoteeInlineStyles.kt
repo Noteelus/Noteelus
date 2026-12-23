@@ -52,6 +52,7 @@ import com.melanoxy.noteelus.notee.NoteeColor
 import com.melanoxy.noteelus.notee.NoteeInline
 import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.NoteeSpan
+import com.melanoxy.noteelus.notee.mayHaveNoteeInlineMarkup
 import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.ui.theme.CanaryYellowColor
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
@@ -89,10 +90,13 @@ internal fun noteeStyledText(
     text: String,
     valueOf: ((String) -> NoteeShownValue)? = null,
     colors: NoteeColors = lightNoteeColors(),
-): AnnotatedString = noteeStyledTextOf(parseNoteeInline(text, valueOf), colors)
+): AnnotatedString =
+    if (!mayHaveNoteeInlineMarkup(text)) AnnotatedString(text)
+    else noteeStyledTextOf(parseNoteeInline(text, valueOf), colors)
 
 // The same, from the text once read
 internal fun noteeStyledTextOf(inline: NoteeInline, colors: NoteeColors): AnnotatedString {
+    if (inline.spans.isEmpty()) return AnnotatedString(inline.text)
     val linkStyles = linkStylesOf(colors)
     return buildAnnotatedString {
         append(inline.text)

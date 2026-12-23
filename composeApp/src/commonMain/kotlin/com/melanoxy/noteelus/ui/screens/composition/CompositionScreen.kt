@@ -96,7 +96,10 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloati
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.LocalIsDrawerOpen
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.scroller.bringMatchIntoPane
@@ -172,6 +175,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 
+
+internal class PaneViewport(val scrollState: LazyListState) {
+    var listCoordinates: LayoutCoordinates? = null
+}
+
+internal val LocalPaneViewport = staticCompositionLocalOf<PaneViewport?> { null }
+internal val LocalPaneTopItemKey = staticCompositionLocalOf<String?> { null }
+internal val LocalPaneTopItemIndex = staticCompositionLocalOf<Int> { -1 }
 
 @Composable
 fun CompositionScreen(
@@ -540,6 +551,8 @@ fun CompositionScreen(
         // same key, nothing around it changes and it keeps its focus. Until then its handle moves
         // nothing, since the note has no such block
         val itemKeys = remember(shownItems) { shownItems.filterNot(CompositionItem::isAnEmptyLine).map { it.key } }
+        val itemKeyIndices = remember(itemKeys) { itemKeys.withIndex().associate { it.value to it.index } }
+        val paneViewport = remember(scrollState) { PaneViewport(scrollState) }
         if (scrollSync != null) {
             val built by compositionUiState.builtTextStateFlow.collectAsStateWithLifecycle()
             val sources = remember(shownItems, built) {
@@ -718,6 +731,7 @@ fun CompositionScreen(
             LocalPaneFont provides paneFont,
             LocalEditorFont provides editorFont,
             LocalPaneTouchCaretTracker provides touchCaretTracker,
+            LocalPaneViewport provides paneViewport,
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f)
@@ -728,7 +742,11 @@ fun CompositionScreen(
                 LazyColumn(
                     state = scrollState,
                     modifier = Modifier.fillMaxSize()
-                        .onGloballyPositioned { touchCaretTracker.listCoordinates = it }
+                        .onPlaced { paneViewport.listCoordinates = it }
+                        .onGloballyPositioned {
+                            touchCaretTracker.listCoordinates = it
+                            paneViewport.listCoordinates = it
+                        }
                         .let { if (floatingScrollConnection != null) it.nestedScroll(floatingScrollConnection) else it }
                         .paneBlocksList(paneBlocks)
                     .pointerInput(paneSelection) {
@@ -845,20 +863,25 @@ fun CompositionScreen(
                 )
             ) {
 
-                itemsIndexed(items = shownItems, key = { _, item -> item.key }) { _, item ->
-                    PaneBlockFrame(
-                        key = item.key, groupId = "", group = itemKeys, index = itemKeys.indexOf(item.key),
-                        isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
-                        isNonTextBlock = item.isNonTextBlock, isTableBlock = item is CompositionItem.Table,
-                        isClickSelectableNonTextBlock = item.isClickSelectableNonTextBlock,
+                itemsIndexed(items = shownItems, key = { _, item -> item.key }) { itemIndex, item ->
+                    CompositionLocalProvider(
+                        LocalPaneTopItemKey provides item.key,
+                        LocalPaneTopItemIndex provides itemIndex,
                     ) {
-                        NoteeCompositionItem(
-                            item = item,
-                            onEditInEditor = compositionUiState.onEditInEditor,
-                            onOpenEmptyDetails = compositionUiState.onOpenEmptyDetails,
-                            menus = itemMenuState,
-                            depth = 0
-                        )
+                        PaneBlockFrame(
+                            key = item.key, groupId = "", group = itemKeys, index = itemKeyIndices[item.key] ?: -1,
+                            isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
+                            isNonTextBlock = item.isNonTextBlock, isTableBlock = item is CompositionItem.Table,
+                            isClickSelectableNonTextBlock = item.isClickSelectableNonTextBlock,
+                        ) {
+                            NoteeCompositionItem(
+                                item = item,
+                                onEditInEditor = compositionUiState.onEditInEditor,
+                                onOpenEmptyDetails = compositionUiState.onOpenEmptyDetails,
+                                menus = itemMenuState,
+                                depth = 0
+                            )
+                        }
                     }
                 }
                 }
@@ -942,19 +965,36 @@ internal fun NoteeCompositionItem(
 ) {
     if (onEditInEditor != null) {
         val activeMenus = menus ?: remember { ItemMenuState() }
-        NoteeItemMenu(
-            item = item,
-            onEditInEditor = onEditInEditor,
-            menus = activeMenus,
-            depth = depth,
-        ) {
-            NoteeCompositionItemContent(
-                item = item,
+        if (item is CompositionItem.Table) {
+            val latestTableState = remember(item.key) { mutableStateOf(item.uiState) }
+            latestTableState.value = item.uiState
+            val menuItem = remember(item.key) { item }
+            NoteeItemMenu(
+                item = menuItem,
                 onEditInEditor = onEditInEditor,
-                onOpenEmptyDetails = onOpenEmptyDetails,
                 menus = activeMenus,
                 depth = depth,
-            )
+            ) {
+                NoteeTable(
+                    modifier = Modifier,
+                    uiState = latestTableState.value,
+                )
+            }
+        } else {
+            NoteeItemMenu(
+                item = item,
+                onEditInEditor = onEditInEditor,
+                menus = activeMenus,
+                depth = depth,
+            ) {
+                NoteeCompositionItemContent(
+                    item = item,
+                    onEditInEditor = onEditInEditor,
+                    onOpenEmptyDetails = onOpenEmptyDetails,
+                    menus = activeMenus,
+                    depth = depth,
+                )
+            }
         }
     } else {
         NoteeCompositionItemContent(
@@ -1193,11 +1233,12 @@ private fun NoteeCompositionItems(
 ) {
     // A block moves inside its own section only: these are its list
     val keys = remember(items) { items.filterNot(CompositionItem::isAnEmptyLine).map { it.key } }
+    val keyIndices = remember(keys) { keys.withIndex().associate { it.value to it.index } }
     Column(verticalArrangement = Arrangement.spacedBy(MediumPadding)) {
         items.forEach { item ->
             key(item.key) {
                 PaneBlockFrame(
-                    key = item.key, groupId = groupId, group = keys, index = keys.indexOf(item.key),
+                    key = item.key, groupId = groupId, group = keys, index = keyIndices[item.key] ?: -1,
                     isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
                     isNonTextBlock = item.isNonTextBlock, isTableBlock = item is CompositionItem.Table,
                     isClickSelectableNonTextBlock = item.isClickSelectableNonTextBlock,

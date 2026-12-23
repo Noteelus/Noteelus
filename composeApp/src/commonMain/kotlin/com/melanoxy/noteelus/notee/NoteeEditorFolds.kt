@@ -188,10 +188,18 @@ private fun noteLinkFold(text: String, start: Int, end: Int): NoteeFold? {
     return NoteeFold(equals, idEnd + 1, after.toString(), idStart, idEnd, areaStart = brace)
 }
 
+private fun indexOfBracketParenBounded(text: String, from: Int, end: Int): Int {
+    val limit = end - 1
+    for (i in from until limit) {
+        if (text[i] == ']' && text[i + 1] == '(') return i
+    }
+    return -1
+}
+
 // Each ](<uuid>), ](<uuid>.<ext>), or ](~pending-import-<id>[.<ext>]) of the line: the target of a file the app wrote
 private fun fileFolds(text: String, start: Int, end: Int, nameOf: (String) -> String?, words: NoteeFoldWords, folds: MutableList<NoteeFold>) {
-    var at = text.indexOf("](", start)
-    while (at in start until end) {
+    var at = indexOfBracketParenBounded(text, start, end)
+    while (at >= 0) {
         val open = at + 1
         val idStart = open + 1
         if (text.startsWith(PENDING_IMPORT_PREFIX, idStart)) {
@@ -208,7 +216,7 @@ private fun fileFolds(text: String, start: Int, end: Int, nameOf: (String) -> St
                 }
                 if (close < end && text[close] == ')' && (extension.isNotEmpty() || close == digitEnd)) {
                     folds += NoteeFold(open, close + 1, "(${words.importing})", idStart, close)
-                    at = text.indexOf("](", close + 1)
+                    at = indexOfBracketParenBounded(text, close + 1, end)
                     continue
                 }
             }
@@ -227,11 +235,11 @@ private fun fileFolds(text: String, start: Int, end: Int, nameOf: (String) -> St
                 val stored = text.substring(idStart, close)
                 val name = nameOf(stored)?.let(::oneLine)?.takeIf { it.isNotBlank() } ?: standIn(extension, words)
                 folds += NoteeFold(open, close + 1, "($name)", idStart, close)
-                at = text.indexOf("](", close + 1)
+                at = indexOfBracketParenBounded(text, close + 1, end)
                 continue
             }
         }
-        at = text.indexOf("](", at + 2)
+        at = indexOfBracketParenBounded(text, at + 2, end)
     }
 }
 

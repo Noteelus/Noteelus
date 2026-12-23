@@ -367,7 +367,8 @@ private fun estimateItemHeightDp(
         }
         is CompositionItem.Table -> {
             val captionDp = if (item.uiState.caption != null) 24f else 0f
-            captionDp + (item.uiState.rows.size + 1) * 34f + 16f
+            val rowDp = if (item.uiState.cellImages.isNotEmpty()) 104f else 34f
+            captionDp + (item.uiState.rows.size + 1) * rowDp + 16f
         }
         is CompositionItem.Code -> {
             val lines = item.code.text.count { it == '\n' } + 1

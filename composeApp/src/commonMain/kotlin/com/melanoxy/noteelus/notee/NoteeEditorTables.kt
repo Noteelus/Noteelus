@@ -224,7 +224,7 @@ fun noteeEditorTablesOf(text: String): List<NoteeEditorTable> {
             var last = line + 1
             while (last + 1 < lines.count && lines.startsWithAPipe(last + 1)) last++
             val after = last + 1
-            val isInDoubt = after < lines.count && noteeTableLineCells(lines.lineText(after)).isNotEmpty()
+            val isInDoubt = after < lines.count && noteeTableLineCells(text, lines.start(after), lines.end(after)).isNotEmpty()
             if (!isInDoubt) tables += NoteeEditorTable(lines.start(line), lines.end(last))
             line = after
             continue
@@ -241,25 +241,39 @@ internal class EditorLines(val text: String) {
     private val ends: IntArray
 
     init {
-        val startList = ArrayList<Int>()
-        val endList = ArrayList<Int>()
+        var cap = maxOf(16, text.length / 32 + 2)
+        var sArr = IntArray(cap)
+        var eArr = IntArray(cap)
+        var size = 0
         var start = if (text.startsWith('\uFEFF')) 1 else 0
         var index = start
         while (index < text.length) {
             val char = text[index]
             if (char == '\n' || char == '\r') {
-                startList += start
-                endList += index
-                index += if (char == '\r' && text.getOrNull(index + 1) == '\n') 2 else 1
+                if (size == cap) {
+                    cap *= 2
+                    sArr = sArr.copyOf(cap)
+                    eArr = eArr.copyOf(cap)
+                }
+                sArr[size] = start
+                eArr[size] = index
+                size++
+                index += if (char == '\r' && index + 1 < text.length && text[index + 1] == '\n') 2 else 1
                 start = index
             } else {
                 index++
             }
         }
-        startList += start
-        endList += text.length
-        starts = startList.toIntArray()
-        ends = endList.toIntArray()
+        if (size == cap) {
+            cap += 1
+            sArr = sArr.copyOf(cap)
+            eArr = eArr.copyOf(cap)
+        }
+        sArr[size] = start
+        eArr[size] = text.length
+        size++
+        starts = if (size == sArr.size) sArr else sArr.copyOf(size)
+        ends = if (size == eArr.size) eArr else eArr.copyOf(size)
     }
 
     val count: Int get() = starts.size
@@ -274,11 +288,12 @@ internal class EditorLines(val text: String) {
     // parser starts a table
     fun startsAPipedTable(line: Int): Boolean {
         if (line + 1 >= count || !startsWithAPipe(line) || !startsWithAPipe(line + 1)) return false
-        val cells = noteeTableLineCells(lineText(line))
+        val cells = noteeTableLineCells(text, starts[line], ends[line])
         if (cells.isEmpty()) return false
-        val delimiter = lineText(line + 1)
-        val delimiters = noteeTableLineCells(delimiter)
-        return delimiters.size == cells.size && delimiters.all { (start, end) -> isNoteeDelimiterCell(delimiter, start, end) }
+        val dStart = starts[line + 1]
+        val dEnd = ends[line + 1]
+        val delimiters = noteeTableLineCells(text, dStart, dEnd)
+        return delimiters.size == cells.size && delimiters.all { (start, end) -> isNoteeDelimiterCell(text, dStart + start, dStart + end) }
     }
 
     // How many ` open a fenced block on this line, 0 when it opens none: three at least, at the
@@ -347,34 +362,170 @@ private fun Char.isNoteeDash() = this == '-' || this == '—' || this == '–'
 // see noteeDisplayWidth. results are what the editor shows of the table's formulas, in the table's
 // offsets: a cell is as wide as what it shows, and its column keeps the room of a result shown in
 // place of its formula whether it shows or not, so that the columns stay put as the caret moves
-fun noteeAlignedTableOf(table: String, widthOf: NoteeCharacterWidth? = null, results: List<NoteeTableResult> = emptyList()): NoteeAlignedTable? {
+private val SPACE_STRINGS = Array(129) { if (it == 0) "" else " ".repeat(it) }
+private val DASH_STRINGS = Array(129) { if (it == 0) "" else "-".repeat(it) }
+
+internal fun spacesOf(count: Int): String = if (count in 0..128) SPACE_STRINGS[count] else " ".repeat(count)
+internal fun dashesOf(count: Int): String = if (count in 0..128) DASH_STRINGS[count] else "-".repeat(count)
+
+internal class CachedRowCell(
+    val startOffset: Int,
+    val endOffset: Int,
+    val coreStartOffset: Int,
+    val coreEndOffset: Int,
+    val coreWidth: Int,
+)
+
+internal class CachedParsedRow(
+    val cells: List<CachedRowCell>?, // null if the row cannot be aligned
+    val hasTrailingSpaces: Boolean = false,
+)
+
+internal class AlignedTableResult(
+    val aligned: NoteeAlignedTable,
+    val widths: IntArray,
+    val alignments: List<NoteeTableAlignment>,
+    val hasUnalignedRow: Boolean,
+    val hasTrailingSpaces: Boolean,
+)
+
+fun noteeAlignedTableOf(table: String, widthOf: NoteeCharacterWidth? = null, results: List<NoteeTableResult> = emptyList()): NoteeAlignedTable? =
+    noteeAlignedTableWithMetaOf(table, widthOf, results, null, null, null, null)?.aligned
+
+internal fun noteeAlignedTableWithMetaOf(
+    table: String,
+    widthOf: NoteeCharacterWidth?,
+    results: List<NoteeTableResult>,
+    prevRowCache: Map<String, CachedParsedRow>?,
+    prevDelimCache: Map<String, CachedParsedRow>?,
+    nextRowCache: MutableMap<String, CachedParsedRow>?,
+    nextDelimCache: MutableMap<String, CachedParsedRow>?,
+): AlignedTableResult? {
     // A \r alone ends a line for the parser, maybe not on the screen
-    for (index in table.indices) if (table[index] == '\r' && table.getOrNull(index + 1) != '\n') return null
+    for (index in 0 until table.length) {
+        if (table[index] == '\r' && (index + 1 >= table.length || table[index + 1] != '\n')) return null
+    }
     val lines = EditorLines(table)
     if (lines.count < 2) return null
-    val header = alignedLineOf(table, lines.start(0), lines.end(0), isDelimiter = false, widthOf) ?: return null
-    val delimiter = alignedLineOf(table, lines.start(1), lines.end(1), isDelimiter = true, widthOf) ?: return null
+
+    fun parseRowCached(lineIdx: Int, isDelimiter: Boolean): AlignedLine? {
+        val start = lines.start(lineIdx)
+        val end = lines.end(lineIdx)
+        if (start >= end || table[start] != '|') return null
+        if (prevRowCache != null && nextRowCache != null) {
+            val rowText = table.substring(start, end)
+            val cache = if (isDelimiter) prevDelimCache else prevRowCache
+            val nextCache = if (isDelimiter) nextDelimCache else nextRowCache
+            val cached = nextCache?.get(rowText) ?: cache?.get(rowText)
+            if (cached != null) {
+                nextCache?.put(rowText, cached)
+                val cachedCells = cached.cells ?: return null
+                val cells = ArrayList<AlignedCell>(cachedCells.size)
+                for (c in cachedCells) {
+                    cells += AlignedCell(
+                        table = table,
+                        start = start + c.startOffset,
+                        end = start + c.endOffset,
+                        coreStart = start + c.coreStartOffset,
+                        coreEnd = start + c.coreEndOffset,
+                        coreWidth = c.coreWidth,
+                        isDelimiter = isDelimiter,
+                    )
+                }
+                return AlignedLine(cells, cached.hasTrailingSpaces)
+            }
+            val parsed = alignedLineOf(table, start, end, isDelimiter, widthOf)
+            val entry = if (parsed == null) {
+                CachedParsedRow(null)
+            } else {
+                CachedParsedRow(
+                    parsed.cells.map { c ->
+                        CachedRowCell(
+                            startOffset = c.start - start,
+                            endOffset = c.end - start,
+                            coreStartOffset = c.coreStart - start,
+                            coreEndOffset = c.coreEnd - start,
+                            coreWidth = c.coreWidth,
+                        )
+                    },
+                    hasTrailingSpaces = parsed.hasTrailingSpaces,
+                )
+            }
+            nextCache?.put(rowText, entry)
+            return parsed
+        }
+        return alignedLineOf(table, start, end, isDelimiter, widthOf)
+    }
+
+    val header = parseRowCached(0, isDelimiter = false) ?: return null
+    val delimiter = parseRowCached(1, isDelimiter = true) ?: return null
     val columns = header.cells.size
     if (delimiter.cells.size != columns) return null
-    val rows = (2 until lines.count).map { line ->
-        alignedLineOf(table, lines.start(line), lines.end(line), isDelimiter = false, widthOf)?.takeIf { it.cells.size <= columns }
+
+    val aligned = ArrayList<AlignedLine>(lines.count)
+    aligned += header
+    aligned += delimiter
+    var hasUnalignedRow = false
+    var hasTrailingSpaces = header.hasTrailingSpaces || delimiter.hasTrailingSpaces
+    for (line in 2 until lines.count) {
+        val parsed = parseRowCached(line, isDelimiter = false)
+        if (parsed != null && parsed.cells.size <= columns) {
+            aligned += parsed
+            if (parsed.hasTrailingSpaces) hasTrailingSpaces = true
+        } else {
+            hasUnalignedRow = true
+        }
     }
-    val aligned = listOf(header, delimiter) + rows.filterNotNull()
 
     // The results in the cells they are in: a result in a row shown as typed is not shown
-    if (results.isNotEmpty()) for (line in aligned) {
-        if (line === delimiter) continue
-        for (cell in line.cells) cell.takeResults(results, widthOf)
+    var shownResultsSet: HashSet<NoteeTableResult>? = null
+    if (results.isNotEmpty()) {
+        val sortedResults = if (isSortedByStart(results)) results else results.sortedBy { it.start }
+        var rIdx = 0
+        val rCount = sortedResults.size
+        for (line in aligned) {
+            if (line === delimiter || rIdx >= rCount) continue
+            val cells = line.cells
+            if (cells.isEmpty()) continue
+            val lineEnd = cells.last().end
+            while (rIdx < rCount && sortedResults[rIdx].start < cells.first().start) rIdx++
+            var cellIdx = 0
+            while (rIdx < rCount && sortedResults[rIdx].start < lineEnd) {
+                val res = sortedResults[rIdx]
+                if (res.start < res.end) {
+                    while (cellIdx < cells.size && cells[cellIdx].coreEnd <= res.start) cellIdx++
+                    if (cellIdx < cells.size) {
+                        val cell = cells[cellIdx]
+                        if (res.start >= cell.coreStart && res.end <= cell.coreEnd) {
+                            if (cell.takeSingleResult(res, widthOf)) {
+                                (shownResultsSet ?: HashSet<NoteeTableResult>().also { shownResultsSet = it }) += res
+                            }
+                        }
+                    }
+                }
+                rIdx++
+            }
+        }
     }
 
     // Each column as wide as its widest cell, a space on each side of a cell's text
     val widths = IntArray(columns)
-    for (line in aligned) line.cells.forEachIndexed { column, cell -> widths[column] = maxOf(widths[column], cell.roomWidth) }
-    val alignments = delimiter.cells.map { cell ->
-        val mark = table.substring(cell.start, cell.end).trim { it.isNoteeSpace() }
-        when {
-            mark.length > 1 && mark.startsWith(':') && mark.endsWith(':') -> NoteeTableAlignment.Center
-            mark.endsWith(':') -> NoteeTableAlignment.Right
+    for (line in aligned) {
+        val cells = line.cells
+        for (column in 0 until cells.size) {
+            val w = cells[column].roomWidth
+            if (w > widths[column]) widths[column] = w
+        }
+    }
+    val alignments = ArrayList<NoteeTableAlignment>(columns)
+    for (cell in delimiter.cells) {
+        var s = cell.start
+        var e = cell.end
+        while (s < e && table[s].isNoteeSpace()) s++
+        while (e > s && table[e - 1].isNoteeSpace()) e--
+        alignments += when {
+            e - s > 1 && table[s] == ':' && table[e - 1] == ':' -> NoteeTableAlignment.Center
+            e > s && table[e - 1] == ':' -> NoteeTableAlignment.Right
             else -> NoteeTableAlignment.Left
         }
     }
@@ -382,20 +533,44 @@ fun noteeAlignedTableOf(table: String, widthOf: NoteeCharacterWidth? = null, res
     val pads = NoteePadsBuilder()
     val hidden = mutableListOf<NoteeHiddenText>()
     for (line in aligned) {
-        line.cells.forEachIndexed { column, cell ->
-            if (line === delimiter) cell.dashPad(widths[column])?.let { pads.add(it) }
-            else {
-                cell.pads(widths[column], alignments[column]).forEach { pads.add(it) }
-                for (result in cell.shownResults) {
-                    if (result.way.hidesItsSource) hidden += NoteeHiddenText(result.start, result.end, landsAt = result.end)
-                    pads.addResult(result.end, result.text, result.isError, result.isBefore)
+        val cells = line.cells
+        for (column in 0 until cells.size) {
+            val cell = cells[column]
+            if (line === delimiter) {
+                cell.addDashPadTo(pads, widths[column])
+            } else {
+                cell.addPadsTo(pads, widths[column], alignments[column])
+                val sr = cell.shownResults
+                if (sr != null) {
+                    for (result in sr) {
+                        if (result.way.hidesItsSource) hidden += NoteeHiddenText(result.start, result.end, landsAt = result.end)
+                        pads.addResult(result.end, result.text, result.isError, result.isBefore)
+                    }
                 }
             }
         }
     }
-    hidden.sortBy { it.from }
-    val shown = aligned.flatMapTo(HashSet()) { line -> line.cells.flatMap { it.shownResults } }
-    return NoteeAlignedTable(pads.build(), 1 + widths.sumOf { it + 1 }, hidden, results.filter { it !in shown })
+    if (hidden.size > 1) hidden.sortBy { it.from }
+    val leftOut = if (results.isEmpty()) emptyList() else {
+        val shownSet = shownResultsSet
+        if (shownSet == null) results else results.filter { it !in shownSet }
+    }
+    var totalWidth = 1
+    for (w in widths) totalWidth += w + 1
+    return AlignedTableResult(
+        NoteeAlignedTable(pads.build(), totalWidth, hidden, leftOut),
+        widths,
+        alignments,
+        hasUnalignedRow,
+        hasTrailingSpaces,
+    )
+}
+
+private fun isSortedByStart(results: List<NoteeTableResult>): Boolean {
+    for (i in 1 until results.size) {
+        if (results[i].start < results[i - 1].start) return false
+    }
+    return true
 }
 
 // How the editor shows a formula's result: after it. Fold: an identifier folded, its name shown in
@@ -410,47 +585,106 @@ data class NoteeTableResult(val start: Int, val end: Int, val text: String, val 
 // Pads gathered in any order, those at one place joined: the results next to the caret, the spaces
 // that line them up outside them
 internal class NoteePadsBuilder {
-    private class Pad(val before: StringBuilder = StringBuilder(), val after: StringBuilder = StringBuilder()) {
-        // Results in the pad, from the start of before or of after: from, to, isError, isAfter
-        val results = ArrayList<IntArray>()
+    private class Pad(
+        var simpleBefore: String = "",
+        var simpleAfter: String = "",
+        var beforeBuilder: StringBuilder? = null,
+        var afterBuilder: StringBuilder? = null,
+        var results: ArrayList<IntArray>? = null,
+    ) {
+        fun addPad(before: String, after: String) {
+            if (before.isNotEmpty()) {
+                val bb = beforeBuilder
+                if (bb != null) {
+                    bb.insert(0, before)
+                } else if (simpleBefore.isEmpty()) {
+                    simpleBefore = before
+                } else {
+                    beforeBuilder = StringBuilder(before.length + simpleBefore.length).append(before).append(simpleBefore)
+                    simpleBefore = ""
+                }
+                results?.let { list ->
+                    for (result in list) if (result[3] == 0) { result[0] += before.length; result[1] += before.length }
+                }
+            }
+            if (after.isNotEmpty()) {
+                val ab = afterBuilder
+                if (ab != null) {
+                    ab.append(after)
+                } else if (simpleAfter.isEmpty()) {
+                    simpleAfter = after
+                } else {
+                    afterBuilder = StringBuilder(simpleAfter.length + after.length).append(simpleAfter).append(after)
+                    simpleAfter = ""
+                }
+            }
+        }
+
+        fun beforeLength(): Int = beforeBuilder?.length ?: simpleBefore.length
+
+        fun appendBefore(text: String) {
+            val bb = beforeBuilder ?: StringBuilder(simpleBefore).also { beforeBuilder = it; simpleBefore = "" }
+            bb.append(text)
+        }
+
+        fun insertAfterZero(text: String) {
+            val ab = afterBuilder ?: StringBuilder(simpleAfter).also { afterBuilder = it; simpleAfter = "" }
+            ab.insert(0, text)
+        }
+
+        fun toShownPad(at: Int): NoteeShownPad? {
+            val before = beforeBuilder?.toString() ?: simpleBefore
+            val after = afterBuilder?.toString() ?: simpleAfter
+            if (before.isEmpty() && after.isEmpty()) return null
+            val res = results
+            val marks = if (res == null || res.isEmpty()) emptyList() else {
+                res.map { (from, to, isError, isAfter) ->
+                    val shift = if (isAfter == 1) before.length else 0
+                    NoteePadMark(from + shift, to + shift, isError == 1)
+                }.sortedBy { it.from }
+            }
+            return NoteeShownPad(at, before, after, marks)
+        }
     }
 
     private val pads = HashMap<Int, Pad>()
 
     fun add(pad: NoteeShownPad) {
-        val joined = pads.getOrPut(pad.at) { Pad() }
-        // A pad added before what is there goes before it, after it after
-        joined.before.insert(0, pad.before)
-        for (result in joined.results) if (result[3] == 0) { result[0] += pad.before.length; result[1] += pad.before.length }
-        joined.after.append(pad.after)
+        addParts(pad.at, pad.before, pad.after)
+    }
+
+    fun addParts(at: Int, before: String, after: String) {
+        if (before.isEmpty() && after.isEmpty()) return
+        pads.getOrPut(at) { Pad() }.addPad(before, after)
     }
 
     fun addResult(at: Int, text: String, isError: Boolean, isBefore: Boolean) {
         val joined = pads.getOrPut(at) { Pad() }
+        val res = joined.results ?: ArrayList<IntArray>(2).also { joined.results = it }
         if (isBefore) {
-            joined.results += intArrayOf(joined.before.length, joined.before.length + text.length, if (isError) 1 else 0, 0)
-            joined.before.append(text)
+            val bLen = joined.beforeLength()
+            res += intArrayOf(bLen, bLen + text.length, if (isError) 1 else 0, 0)
+            joined.appendBefore(text)
         } else {
-            for (result in joined.results) if (result[3] == 1) { result[0] += text.length; result[1] += text.length }
-            joined.results += intArrayOf(0, text.length, if (isError) 1 else 0, 1)
-            joined.after.insert(0, text)
+            for (result in res) if (result[3] == 1) { result[0] += text.length; result[1] += text.length }
+            res += intArrayOf(0, text.length, if (isError) 1 else 0, 1)
+            joined.insertAfterZero(text)
         }
     }
 
-    fun build(): List<NoteeShownPad> = pads.keys.sorted().mapNotNull { at ->
-        val pad = pads.getValue(at)
-        if (pad.before.isEmpty() && pad.after.isEmpty()) return@mapNotNull null
-        val before = pad.before.toString()
-        val marks = pad.results.map { (from, to, isError, isAfter) ->
-            val shift = if (isAfter == 1) before.length else 0
-            NoteePadMark(from + shift, to + shift, isError == 1)
-        }.sortedBy { it.from }
-        NoteeShownPad(at, before, pad.after.toString(), marks)
+    fun build(): List<NoteeShownPad> {
+        if (pads.isEmpty()) return emptyList()
+        val keys = pads.keys.sorted()
+        val out = ArrayList<NoteeShownPad>(keys.size)
+        for (at in keys) {
+            pads.getValue(at).toShownPad(at)?.let { out += it }
+        }
+        return out
     }
 }
 
 // A line of a table cut into its cells, each between two |
-private class AlignedLine(val cells: List<AlignedCell>)
+private class AlignedLine(val cells: List<AlignedCell>, val hasTrailingSpaces: Boolean = false)
 
 // A cell from just after its | to just before the next one, in the table's offsets. Its text is
 // what is between the space of air on each side, when the note has one there
@@ -468,7 +702,7 @@ private class AlignedCell(
 
     // The results of the formulas in the cell, and the columns they add to what it shows and to the
     // room it keeps
-    val shownResults = ArrayList<NoteeTableResult>()
+    var shownResults: ArrayList<NoteeTableResult>? = null
     private var shownExtra = 0
     private var roomExtra = 0
 
@@ -479,23 +713,21 @@ private class AlignedCell(
     val roomWidth: Int get() = if (isDelimiter) coreWidth else coreWidth + roomExtra + 2
 
     // The results whose formula is in the cell's text. One of a width that cannot be told is not shown
-    fun takeResults(results: List<NoteeTableResult>, widthOf: NoteeCharacterWidth?) {
-        for (result in results) {
-            if (result.start < coreStart || result.end > coreEnd || result.start >= result.end) continue
-            val resultWidth = noteeDisplayWidth(result.text, widthOf = widthOf) ?: continue
-            val sourceWidth = noteeDisplayWidth(table, result.start, result.end, widthOf) ?: continue
-            when (result.way) {
-                NoteeResultWay.After -> { shownExtra += resultWidth; roomExtra += resultWidth }
-                NoteeResultWay.Fold -> { shownExtra += resultWidth - sourceWidth; roomExtra += resultWidth - sourceWidth }
-            }
-            shownResults += result
+    fun takeSingleResult(result: NoteeTableResult, widthOf: NoteeCharacterWidth?): Boolean {
+        val resultWidth = noteeDisplayWidth(result.text, widthOf = widthOf) ?: return false
+        val sourceWidth = noteeDisplayWidth(table, result.start, result.end, widthOf) ?: return false
+        when (result.way) {
+            NoteeResultWay.After -> { shownExtra += resultWidth; roomExtra += resultWidth }
+            NoteeResultWay.Fold -> { shownExtra += resultWidth - sourceWidth; roomExtra += resultWidth - sourceWidth }
         }
+        (shownResults ?: ArrayList<NoteeTableResult>(2).also { shownResults = it }) += result
+        return true
     }
 
     // The spaces that line the cell up: the air the note does not have, and the padding on the side
     // of the column's alignment. Beside a cell's text the caret stays next to it; in an empty cell
     // it stands where the text typed will be
-    fun pads(width: Int, alignment: NoteeTableAlignment): List<NoteeShownPad> {
+    fun addPadsTo(pads: NoteePadsBuilder, width: Int, alignment: NoteeTableAlignment) {
         val extra = width - shownWidth
         val left = when (alignment) {
             NoteeTableAlignment.Right -> extra
@@ -503,26 +735,27 @@ private class AlignedCell(
             else -> 0
         }
         val right = extra - left
-        val leftSpaces = " ".repeat(left + if (hasLeftAir) 0 else 1)
-        val rightSpaces = " ".repeat(right + if (hasRightAir) 0 else 1)
+        val leftSpaces = spacesOf(left + if (hasLeftAir) 0 else 1)
+        val rightSpaces = spacesOf(right + if (hasRightAir) 0 else 1)
         if (coreStart == coreEnd) {
-            return if (leftSpaces.isEmpty() && rightSpaces.isEmpty()) emptyList() else listOf(NoteeShownPad(coreStart, leftSpaces, rightSpaces))
+            if (leftSpaces.isNotEmpty() || rightSpaces.isNotEmpty()) {
+                pads.addParts(coreStart, leftSpaces, rightSpaces)
+            }
+            return
         }
-        return listOfNotNull(
-            NoteeShownPad(coreStart, leftSpaces, "").takeIf { leftSpaces.isNotEmpty() },
-            NoteeShownPad(coreEnd, "", rightSpaces).takeIf { rightSpaces.isNotEmpty() },
-        )
+        if (leftSpaces.isNotEmpty()) pads.addParts(coreStart, leftSpaces, "")
+        if (rightSpaces.isNotEmpty()) pads.addParts(coreEnd, "", rightSpaces)
     }
 
     // A |---| cell's dashes stretched to the column's width, inside its colons, after its last dash.
     // The caret there stands after them
-    fun dashPad(width: Int): NoteeShownPad? {
-        if (width <= coreWidth) return null
+    fun addDashPadTo(pads: NoteePadsBuilder, width: Int) {
+        if (width <= coreWidth) return
         var index = start
         while (index < end && table[index].isNoteeSpace()) index++
         if (index < end && table[index] == ':') index++
         while (index < end && table[index].isNoteeDash()) index++
-        return NoteeShownPad(index, "-".repeat(width - coreWidth), "")
+        pads.addParts(index, dashesOf(width - coreWidth), "")
     }
 }
 
@@ -530,20 +763,26 @@ private class AlignedCell(
 // and one at its end, spaces after it allowed, and characters whose width is known
 private fun alignedLineOf(table: String, start: Int, end: Int, isDelimiter: Boolean, widthOf: NoteeCharacterWidth?): AlignedLine? {
     if (start >= end || table[start] != '|') return null
-    val line = table.substring(start, end)
-    val cuts = noteeTableLineCells(line)
+    val cuts = noteeTableLineCells(table, start, end)
     if (cuts.isEmpty()) return null
     // The parser takes the | at the start and the one at the end as the row's ends, not as cuts
     if (cuts.first().first != 1) return null
+    val lineLen = end - start
     val lastEnd = cuts.last().second
-    if (lastEnd >= line.length || line[lastEnd] != '|') return null
-    for (index in lastEnd + 1 until line.length) if (!line[index].isNoteeSpace() || line[index] == '\t') return null
-    val cells = cuts.map { (cellStart, cellEnd) ->
+    if (lastEnd >= lineLen || table[start + lastEnd] != '|') return null
+    var hasTrailingSpaces = false
+    for (index in lastEnd + 1 until lineLen) {
+        val ch = table[start + index]
+        if (!ch.isNoteeSpace() || ch == '\t') return null
+        hasTrailingSpaces = true
+    }
+    val cells = ArrayList<AlignedCell>(cuts.size)
+    for ((cellStart, cellEnd) in cuts) {
         val from = start + cellStart
         val to = start + cellEnd
         if (isDelimiter) {
             val width = noteeDisplayWidth(table, from, to, widthOf) ?: return null
-            AlignedCell(table, from, to, from, to, width, isDelimiter = true)
+            cells += AlignedCell(table, from, to, from, to, width, isDelimiter = true)
         } else {
             val hasLeftAir = from < to && table[from].isAirSpace()
             val hasRightAir = to - 1 >= from + (if (hasLeftAir) 1 else 0) && table[to - 1].isAirSpace()
@@ -552,10 +791,10 @@ private fun alignedLineOf(table: String, start: Int, end: Int, isDelimiter: Bool
             // An air that is a tab has no width to count on
             if (from < to && (table[from] == '\t' || table[to - 1] == '\t')) return null
             val width = noteeDisplayWidth(table, coreStart, coreEnd, widthOf) ?: return null
-            AlignedCell(table, from, to, coreStart, coreEnd, width, isDelimiter = false)
+            cells += AlignedCell(table, from, to, coreStart, coreEnd, width, isDelimiter = false)
         }
     }
-    return AlignedLine(cells)
+    return AlignedLine(cells, hasTrailingSpaces)
 }
 
 // A space of air around a cell's text: a space or a no-break one, one column each
@@ -578,11 +817,19 @@ private fun Char.isAirSpace() = this == ' ' || this == '\u00A0'
 fun noteeDisplayWidth(text: String, start: Int = 0, end: Int = text.length, widthOf: NoteeCharacterWidth? = null): Int? {
     var width = 0
     var index = start
+    while (index < end) {
+        val c = text[index].code
+        if (c in 0x20..0x7E) {
+            width++
+            index++
+        } else break
+    }
+    if (index == end) return width
     var isAfterEmoji = false // the last character drawn was an emoji, which a joiner or a tone joins
     var isJoining = false // a zero width joiner came after an emoji
     var isFlagOpen = false // a regional indicator waits for the second one of its flag
-    var lastWidth = 0 // the width of the last character that took some
-    var lastCode = 0
+    var lastWidth = if (index > start) 1 else 0 // the width of the last character that took some
+    var lastCode = if (index > start) text[index - 1].code else 0
     while (index < end) {
         val char = text[index]
         val code: Int
@@ -737,10 +984,27 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
 
     private data class TableKey(val lines: String, val results: List<NoteeTableResult>)
 
+    private data class WindowCacheConfig(
+        val widths: List<Int>,
+        val alignments: List<NoteeTableAlignment>,
+        val scroll: Int,
+        val maxColumns: Int,
+    )
+
+    private class TableWindowCache(
+        var rows: HashMap<String, NoteeRowWindowCacheEntry> = HashMap(),
+        var delimRow: Pair<String, NoteeRowWindowCacheEntry>? = null,
+    )
+
     // A table lined up, with what is known of it once: the width of its widest line as shown, and
     // its lines cut at each column it was scrolled to
-    private class Lined(val aligned: NoteeAlignedTable?) {
-        var fullWidth = -1
+    private class Lined(
+        val aligned: NoteeAlignedTable?,
+        val widths: List<Int> = emptyList(),
+        val alignments: List<NoteeTableAlignment> = emptyList(),
+        initialFullWidth: Int = -1,
+    ) {
+        var fullWidth = initialFullWidth
         val windows = HashMap<Long, NoteeAlignedTable>()
     }
 
@@ -751,6 +1015,9 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
     private class Layout(val text: String, val maxColumns: Int, val results: List<NoteeShownResult>, val tables: List<Placed>, val loose: List<NoteeShownResult>)
 
     private var tables = HashMap<TableKey, Lined>()
+    private var rowParseCache = HashMap<String, CachedParsedRow>()
+    private var delimParseCache = HashMap<String, CachedParsedRow>()
+    private var windowRowCaches = HashMap<WindowCacheConfig, TableWindowCache>()
     private var lastLayout: Layout? = null
     private var lastScrolls: List<Int>? = null
     private var lastShown: NoteeEditorShown? = null
@@ -783,16 +1050,42 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
         val pads = ArrayList<NoteeShownPad>()
         val hidden = ArrayList<NoteeHiddenText>()
         var nextWide = 0
+        val nextWindowCaches = HashMap<WindowCacheConfig, TableWindowCache>()
         for (table in layout.tables) {
             val aligned = table.lined.aligned ?: continue
             val shownTable = if (aligned.width <= maxColumns) aligned else {
                 val scroll = scrolls[nextWide++]
-                table.lined.windows.getOrPut(scroll.toLong() shl 32 or maxColumns.toLong()) {
-                    noteeWindowOf(table.lines, aligned, widthOf, scroll, maxColumns)
+                val winKey = scroll.toLong() shl 32 or maxColumns.toLong()
+                table.lined.windows.getOrPut(winKey) {
+                    val cfg = WindowCacheConfig(table.lined.widths, table.lined.alignments, scroll, maxColumns)
+                    val prevCache = windowRowCaches[cfg]
+                    val nextRows = HashMap<String, NoteeRowWindowCacheEntry>()
+                    var nextDelim: Pair<String, NoteeRowWindowCacheEntry>? = null
+                    val windowed = noteeWindowOfCached(
+                        table = table.lines,
+                        aligned = aligned,
+                        widthOf = widthOf,
+                        scroll = scroll,
+                        columns = maxColumns,
+                        tableResults = table.results,
+                        prevRowCache = prevCache?.rows ?: emptyMap(),
+                        prevDelimRow = prevCache?.delimRow,
+                        nextRowCache = nextRows,
+                        onDelimRow = { rowText, entry -> nextDelim = rowText to entry },
+                    )
+                    nextWindowCaches[cfg] = TableWindowCache(nextRows, nextDelim)
+                    windowed
                 }
             }
             for (pad in shownTable.pads) pads += NoteeShownPad(table.start + pad.at, pad.before, pad.after, pad.marks)
             for (cut in shownTable.hidden) hidden += NoteeHiddenText(table.start + cut.from, table.start + cut.to, table.start + cut.landsAt)
+        }
+        if (nextWindowCaches.isNotEmpty()) {
+            // Retain active configs and replace stale entries to keep cache bounded
+            for ((cfg, cache) in nextWindowCaches) windowRowCaches[cfg] = cache
+            if (windowRowCaches.size > 16) {
+                windowRowCaches.keys.retainAll(nextWindowCaches.keys)
+            }
         }
         // Virtual alignment for indented key: value lines inside ```map blocks (in monospace mode)
         if (maxColumns > 0 && "```" in text) {
@@ -849,6 +1142,8 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
     private fun layoutOf(text: String, maxColumns: Int, results: List<NoteeShownResult>): Layout {
         lastLayout?.let { if (it.text === text && it.maxColumns == maxColumns && it.results === results) return it }
         val known = HashMap<TableKey, Lined>()
+        val nextRowCache = HashMap<String, CachedParsedRow>()
+        val nextDelimCache = HashMap<String, CachedParsedRow>()
         val placed = ArrayList<Placed>()
         val inTables = HashSet<NoteeShownResult>()
         if (maxColumns > 0) {
@@ -863,7 +1158,19 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
                 }
                 val lines = text.substring(table.start, table.end)
                 val key = TableKey(lines, tableResults)
-                val lined = known[key] ?: tables[key] ?: Lined(noteeAlignedTableOf(lines, widthOf, tableResults).also { linedUp++ })
+                val lined = known[key] ?: tables[key] ?: run {
+                    val meta = noteeAlignedTableWithMetaOf(
+                        lines, widthOf, tableResults,
+                        rowParseCache, delimParseCache,
+                        nextRowCache, nextDelimCache,
+                    )
+                    linedUp++
+                    if (meta == null) Lined(null)
+                    else {
+                        val knownFullWidth = if (!meta.hasUnalignedRow && !meta.hasTrailingSpaces && meta.aligned.leftOut.isEmpty()) meta.aligned.width else -1
+                        Lined(meta.aligned, meta.widths.toList(), meta.alignments, knownFullWidth)
+                    }
+                }
                 known[key] = lined
                 placed += Placed(rank, table.start, table.end, lines, tableResults, lined)
                 // A result shown by its table; one it could not show is shown as outside it. Not in a
@@ -882,6 +1189,8 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
             }
         }
         tables = known
+        if (nextRowCache.isNotEmpty()) rowParseCache = nextRowCache
+        if (nextDelimCache.isNotEmpty()) delimParseCache = nextDelimCache
         val loose = if (inTables.isEmpty()) results else results.filter { it !in inTables }
         return Layout(text, maxColumns, results, placed, loose).also {
             lastLayout = it

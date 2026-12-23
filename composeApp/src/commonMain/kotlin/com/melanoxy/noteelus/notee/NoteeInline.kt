@@ -85,7 +85,8 @@ data class NoteeMark(val start: Int, val end: Int)
 // valueOf gives what a $name or a ${formula} shows, from its source: budget for $budget, reste / 3
 // for ${reste / 3}. Without it, they show as typed
 fun parseNoteeInline(text: String, valueOf: ((String) -> NoteeShownValue)? = null): NoteeInline =
-    readNoteeInline(text, valueOf, map = null) { _, _ -> }
+    if (!mayHaveNoteeInlineMarkup(text)) NoteeInline(text, emptyList())
+    else readNoteeInline(text, valueOf, map = null) { _, _ -> }
 
 // Reads the text as parseNoteeInline does, and tells where each character it shows comes from in it
 fun parseNoteeInlineWithMap(text: String, valueOf: ((String) -> NoteeShownValue)? = null): Pair<NoteeInline, NoteeShownMap> {
@@ -99,9 +100,36 @@ fun parseNoteeInlineWithMap(text: String, valueOf: ((String) -> NoteeShownValue)
 // :name[ Notee 1 does not know, though the marks inside them are. The ] of a directive comes with
 // the {attributes} after it, which are hidden with it
 fun findNoteeStyleMarks(text: String): List<NoteeMark> {
+    if (!mayHaveNoteeInlineMarkup(text)) return emptyList()
     val marks = mutableListOf<NoteeMark>()
     readNoteeInline(text, valueOf = null, map = null) { start, end -> marks += NoteeMark(start, end) }
     return marks
+}
+
+internal fun mayHaveNoteeInlineMarkup(text: String): Boolean {
+    val len = text.length
+    if (len == 0) return false
+    if (len == 3 && text[0] == '[' && text[2] == ']' && (text[1] == ' ' || text[1] == 'x' || text[1] == 'X')) return false
+    var sawOpenBracket = false
+    var i = 0
+    while (i < len) {
+        when (text[i]) {
+            '\\', '`', '*', '~', ':', '$' -> return true
+            '-' -> if (i + 1 < len && text[i + 1] == '>') return true
+            'h', 'H' -> if ((i + 7 < len && text.regionMatches(i, "http://", 0, 7, ignoreCase = true)) ||
+                (i + 8 < len && text.regionMatches(i, "https://", 0, 8, ignoreCase = true))
+            ) return true
+            '[' -> sawOpenBracket = true
+            ']' -> if (sawOpenBracket && i + 1 < len && text[i + 1] == '(') return true
+        }
+        i++
+    }
+    return false
+}
+
+private fun hasDollarInRange(text: String, start: Int, end: Int): Boolean {
+    for (i in start until end) if (text[i] == '$') return true
+    return false
 }
 
 // Where each $name and ${formula} the pane shows as its value is in a text, with its source: name
@@ -113,7 +141,7 @@ fun findNoteeValues(text: String): List<NoteeValueSite> {
     while (true) {
         var end = start
         while (!isNoteeLineEnd(text, end)) end++
-        if (text.indexOf('$', start) in start until end) {
+        if (hasDollarInRange(text, start, end)) {
             val lineStart = start
             NoteeLineReader(text.substring(start, end), StringBuilder(), mutableListOf(), valueOf = null, map = null, onMark = { _, _ -> }) { from, to, source ->
                 sites += NoteeValueSite(lineStart + from, lineStart + to, source, isBraced = text[lineStart + from + 1] == '{')
@@ -143,7 +171,8 @@ private fun readNoteeInline(
         while (!isNoteeLineEnd(text, end)) end++
         val lineStart = start
         map?.lineStart = lineStart
-        NoteeLineReader(text.substring(start, end), shown, spans, valueOf, map, onMark = { from, to -> onMark(lineStart + from, lineStart + to) }).read()
+        val lineStr = if (start == 0 && end == text.length) text else text.substring(start, end)
+        NoteeLineReader(lineStr, shown, spans, valueOf, map, onMark = { from, to -> onMark(lineStart + from, lineStart + to) }).read()
         if (end == text.length) break
         // \n, \r\n and \r all end a line, and are shown as typed
         val next = if (text.startsWith("\r\n", end)) end + 2 else end + 1

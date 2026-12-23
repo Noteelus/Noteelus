@@ -50,7 +50,7 @@ import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
+import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingMetasFlow
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.AppDiagnostics
@@ -387,17 +387,20 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val editorTheme get() = noteRepository.provideEditorThemeForNote() // the theme in use, read each time
 
     val notesAssociatedWithSelectedFolder: StateFlow<List<NoteEntity>> =
-        noteRepository.openNoteSiblingsFlow(userPreferencesRepository.userPreferencesFlow.map { it.sortMode })
+        noteRepository.openNoteSiblingMetasFlow(userPreferencesRepository.userPreferencesFlow.map { it.sortMode })
             .distinctUntilChanged { old, new ->
                 if (old.size != new.size) return@distinctUntilChanged false
 
                 old.zip(new).all { (oldNote, newNote) ->
-                    // noteEntity.content for example will not trigger the StateFlow
+                    // noteEntity.content and updatedInstant will not trigger the StateFlow
                     oldNote.id == newNote.id &&
                         oldNote.title == newNote.title &&
                         oldNote.folderId == newNote.folderId &&
                         oldNote.containerId == newNote.containerId &&
-                        oldNote.isFavorite == newNote.isFavorite
+                        oldNote.isFavorite == newNote.isFavorite &&
+                        oldNote.position == newNote.position &&
+                        oldNote.icon == newNote.icon &&
+                        oldNote.iconColor == newNote.iconColor
                 }
             }
             .stateIn(

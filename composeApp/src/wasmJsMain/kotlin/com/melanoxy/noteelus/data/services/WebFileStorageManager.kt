@@ -47,6 +47,18 @@ class WebFileStorageManager(
     override suspend fun fileExists(filePath: String): Boolean =
         fs.exists(filePath.toPath())
 
+    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> {
+        val storageNames = fs.listOrNull(WEB_STORAGE_ROOT.toPath())
+            ?.filter { fs.metadataOrNull(it)?.isRegularFile == true }
+            ?.mapTo(HashSet()) { it.name }
+            ?: emptySet()
+        val tempNames = fs.listOrNull(getTempStoragePath().toPath())
+            ?.filter { fs.metadataOrNull(it)?.isRegularFile == true }
+            ?.mapTo(HashSet()) { it.name }
+            ?: emptySet()
+        return storageNames to tempNames
+    }
+
     override fun appendToCrashLog(entry: String) {
         // Ephemeral web session: never persist crash logs to disk.
     }

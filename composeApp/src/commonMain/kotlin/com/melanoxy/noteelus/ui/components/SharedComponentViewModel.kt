@@ -91,7 +91,10 @@ import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
+import com.melanoxy.noteelus.data.search.DeepSearchCorpusCache
+import com.melanoxy.noteelus.data.search.GatedDeepSearchCorpusFlow
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformLatest
@@ -750,12 +753,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val explorerSelectionMutableStateFlow = MutableStateFlow<Set<String>>(emptySet())
     val explorerSelectionStateFlow = explorerSelectionMutableStateFlow.asStateFlow()
 
-    private val unlockedEncryptedBodiesMutableStateFlow = MutableStateFlow<Map<Long, String>>(emptyMap())
-
     // The lock of an encrypted container takes its rows out of the selection, of Copier and Couper,
     // and off the highlighted row: nothing of it answers a key or a click while it is locked (§4)
     private val stopListeningToLocks = getKoin().getOrNull<ContainerVault>()?.onLock { locked ->
-        unlockedEncryptedBodiesMutableStateFlow.update { it - locked.noteIds }
         val keys = locked.noteIds.map { "n$it" }.toSet() + locked.folderIds.map(::folderKey) + listOfNotNull(locked.containerId?.let(::containerKey))
         explorerSelectionMutableStateFlow.update { it - keys }
         explorerClipboardMutableStateFlow.update { clipboard -> clipboard?.takeUnless { it.elements.any { element -> element.key in keys } } }
@@ -763,7 +763,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     }
 
     override fun onCleared() {
-        unlockedEncryptedBodiesMutableStateFlow.value = emptyMap()
         stopListeningToLocks?.invoke()
     }
 
@@ -824,11 +823,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     @kotlin.concurrent.Volatile
     private var activeExplorerKeyToken = 0L
 
-    private val spacesTreeStateFlow = noteRepository.getSpacesTreeFlow().stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SpacesTree(),
-    )
+    private val spacesTreeStateFlow = noteRepository.getSpacesMetadataTreeFlow()
+        .distinctUntilChanged(::areSpacesTreesExplorerEquivalent)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = SpacesTree(),
+        )
 
     init {
         viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
@@ -899,73 +900,104 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 handleLanDirectTransferEvent(event)
             }
         }
-        val activeVault = vault
-        if (activeVault != null) {
-            viewModelScope.launch {
-                combine(
-                    activeVault.state.map { it.open }.distinctUntilChanged(),
-                    spacesTreeStateFlow,
-                ) { openUuids, _ -> openUuids }.collectLatest { openUuids ->
-                    if (openUuids.isEmpty()) {
-                        unlockedEncryptedBodiesMutableStateFlow.value = emptyMap()
-                    } else {
-                        unlockedEncryptedBodiesMutableStateFlow.value = withContext(Dispatchers.Default) {
-                            activeVault.openNonKeychainBodiesForSearch()
-                        }
-                    }
-                }
-            }
-        }
     }
 
-    private val searchFileNamesStateFlow: StateFlow<Map<String, String>> = (documentFileRepository?.getAllDocumentFilesFlow()
+    private val searchFileNamesStateFlow: Flow<Map<String, String>> = (documentFileRepository?.getAllDocumentFilesFlow()
         ?.map { rows -> rows.associate { it.filePath.substringAfterLast('/').substringAfterLast('\\') to it.fileName } }
+        ?.distinctUntilChanged()
         ?: flowOf(emptyMap()))
-        .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5_000), initialValue = emptyMap())
+
+    private val deepSearchDemandCountFlow = MutableStateFlow(0)
+
+    private val isDeepSearchNeededFlow = combine(
+        deepSearchDemandCountFlow.map { it > 0 }.distinctUntilChanged(),
+        isNotesMapOpenStateFlow,
+    ) { hasUiSearch, mapOpen -> hasUiSearch || mapOpen }.distinctUntilChanged()
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val searchActiveEditorFlow = run {
-        var lastNoteId: Long? = Long.MIN_VALUE
-        noteEditorSession.editorStateFlow
-            .map { it.noteId to it.textFieldValue.text }
-            .distinctUntilChanged()
-            .transformLatest { value ->
-                if (value.first != lastNoteId) {
-                    lastNoteId = value.first
-                    emit(value)
-                } else {
-                    delay(150)
-                    emit(value)
+    private val innerDeepSearchCorpusStateFlow: StateFlow<DeepSearchCorpus> = isDeepSearchNeededFlow
+        .flatMapLatest { needed ->
+            if (!needed) {
+                flowOf(DeepSearchCorpus())
+            } else {
+                val cache = DeepSearchCorpusCache()
+                var lastEncSignature: Any? = null
+                var lastUnlockedBodies: Map<Long, String> = emptyMap()
+                val activeVault = vault
+                val vaultTriggerFlow: Flow<Pair<Set<String>, Int>> = activeVault?.state
+                    ?.map { it.open to it.keySwaps }
+                    ?.distinctUntilChanged()
+                    ?: flowOf(emptySet<String>() to 0)
+                val activeEditorFlow = run {
+                    var lastNoteId: Long? = Long.MIN_VALUE
+                    noteEditorSession.editorStateFlow
+                        .map { it.noteId to it.textFieldValue.text }
+                        .distinctUntilChanged()
+                        .transformLatest { value ->
+                            if (value.first != lastNoteId) {
+                                lastNoteId = value.first
+                                emit(value)
+                            } else {
+                                delay(150)
+                                emit(value)
+                            }
+                        }
                 }
+                combine(
+                    noteRepository.getSpacesTreeFlow(),
+                    sharedWithMeTreeStateFlow,
+                    searchFileNamesStateFlow,
+                    vaultTriggerFlow,
+                    activeEditorFlow,
+                ) { spacesTree, sharedWithMeTree, fileNames, (openUuids, keySwaps), (activeNoteId, activeText) ->
+                    val unlockedBodies = if (activeVault == null || openUuids.isEmpty()) {
+                        lastEncSignature = null
+                        lastUnlockedBodies = emptyMap()
+                        emptyMap()
+                    } else {
+                        val encSignature = buildList {
+                            add(openUuids)
+                            add(keySwaps)
+                            for (branch in spacesTree.spaces) {
+                                for (cb in branch.tree.containers) {
+                                    if (cb.container.isEncrypted && !cb.container.isKeychain && !cb.isLocked) {
+                                        for (n in cb.notes) add(Triple(n.id, n.updatedInstant, n.title))
+                                        for (fb in cb.folders) {
+                                            for (n in fb.notes) add(Triple(n.id, n.updatedInstant, n.title))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (encSignature != lastEncSignature) {
+                            lastUnlockedBodies = activeVault.openNonKeychainBodiesForSearch()
+                            lastEncSignature = encSignature
+                        }
+                        lastUnlockedBodies
+                    }
+                    val sharedWithMeLabel = getString(Res.string.shared_with_me_title)
+                    val untitledLabel = getString(Res.string.file_name_untitled)
+                    cache.build(
+                        spacesTree = spacesTree,
+                        sharedWithMeTree = sharedWithMeTree,
+                        sharedWithMeLabel = sharedWithMeLabel,
+                        untitledLabel = untitledLabel,
+                        fileNamesByStoredName = fileNames,
+                        unlockedEncryptedBodies = unlockedBodies,
+                        activeEditorNoteId = activeNoteId,
+                        activeEditorText = activeText,
+                    )
+                }.flowOn(Dispatchers.Default)
             }
-    }
-
-    private val deepSearchCorpusStateFlow: StateFlow<DeepSearchCorpus> = combine(
-        spacesTreeStateFlow,
-        sharedWithMeTreeStateFlow,
-        searchFileNamesStateFlow,
-        unlockedEncryptedBodiesMutableStateFlow,
-        searchActiveEditorFlow,
-    ) { spacesTree, sharedWithMeTree, fileNames, unlockedBodies, (activeNoteId, activeText) ->
-        val sharedWithMeLabel = getString(Res.string.shared_with_me_title)
-        val untitledLabel = getString(Res.string.file_name_untitled)
-        buildDeepSearchCorpus(
-            spacesTree = spacesTree,
-            sharedWithMeTree = sharedWithMeTree,
-            sharedWithMeLabel = sharedWithMeLabel,
-            untitledLabel = untitledLabel,
-            fileNamesByStoredName = fileNames,
-            unlockedEncryptedBodies = unlockedBodies,
-            activeEditorNoteId = activeNoteId,
-            activeEditorText = activeText,
-        )
-    }
-        .flowOn(Dispatchers.Default)
+        }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
+            started = SharingStarted.Eagerly,
             initialValue = DeepSearchCorpus(),
         )
+
+    private val deepSearchCorpusStateFlow: StateFlow<DeepSearchCorpus> =
+        GatedDeepSearchCorpusFlow(deepSearchDemandCountFlow, innerDeepSearchCorpusStateFlow)
 
     // Keychain ("Trousseau") active container state for NoteeMainScreen routing
     data class ActiveKeychainState(
@@ -4889,4 +4921,101 @@ internal suspend fun zipBytesAtMost(file: PlatformFile, most: Long): ByteArray? 
         }
         if (at == bytes.size) bytes else bytes.copyOf(at)
     }
+}
+
+private fun areSpacesTreesExplorerEquivalent(old: SpacesTree, new: SpacesTree): Boolean {
+    if (old === new) return true
+    if (old.activeSpaceId != new.activeSpaceId || old.spaces.size != new.spaces.size) return false
+    for (i in old.spaces.indices) {
+        val ob = old.spaces[i]
+        val nb = new.spaces[i]
+        val os = ob.space
+        val ns = nb.space
+        if (os.id != ns.id ||
+            os.name != ns.name ||
+            os.accentColor != ns.accentColor ||
+            os.driveAccountEmail != ns.driveAccountEmail ||
+            os.position != ns.position ||
+            os.uuid != ns.uuid ||
+            os.deletedAt != ns.deletedAt
+        ) return false
+        if (!areNotesTreesExplorerEquivalent(ob.tree, nb.tree)) return false
+    }
+    return true
+}
+
+private fun areNotesTreesExplorerEquivalent(old: NotesTree, new: NotesTree): Boolean {
+    if (old === new) return true
+    if (old.containers.size != new.containers.size || old.folders.size != new.folders.size) return false
+    for (i in old.containers.indices) {
+        val oc = old.containers[i]
+        val nc = new.containers[i]
+        if (oc.isLocked != nc.isLocked) return false
+        val oEntity = oc.container
+        val nEntity = nc.container
+        if (oEntity.id != nEntity.id ||
+            oEntity.name != nEntity.name ||
+            oEntity.color != nEntity.color ||
+            oEntity.position != nEntity.position ||
+            oEntity.spaceId != nEntity.spaceId ||
+            oEntity.isEncrypted != nEntity.isEncrypted ||
+            oEntity.isKeychain != nEntity.isKeychain ||
+            oEntity.uuid != nEntity.uuid ||
+            oEntity.deletedAt != nEntity.deletedAt
+        ) return false
+        if (oc.folders.size != nc.folders.size) return false
+        for (j in oc.folders.indices) {
+            if (!areFolderBranchesExplorerEquivalent(oc.folders[j], nc.folders[j])) return false
+        }
+        if (!areNoteListsExplorerEquivalent(oc.notes, nc.notes)) return false
+    }
+    for (i in old.folders.indices) {
+        if (!areFolderBranchesExplorerEquivalent(old.folders[i], new.folders[i])) return false
+    }
+    return true
+}
+
+private fun areFolderBranchesExplorerEquivalent(
+    old: com.melanoxy.noteelus.data.local.domain.model.FolderBranch,
+    new: com.melanoxy.noteelus.data.local.domain.model.FolderBranch,
+): Boolean {
+    val of = old.folder
+    val nf = new.folder
+    if (of.id != nf.id ||
+        of.name != nf.name ||
+        of.position != nf.position ||
+        of.containerId != nf.containerId ||
+        of.spaceId != nf.spaceId ||
+        of.creationInstant != nf.creationInstant ||
+        of.uuid != nf.uuid ||
+        of.deletedAt != nf.deletedAt ||
+        of.waitsForSeal != nf.waitsForSeal ||
+        (of.sealedHead != null) != (nf.sealedHead != null)
+    ) return false
+    return areNoteListsExplorerEquivalent(old.notes, new.notes)
+}
+
+private fun areNoteListsExplorerEquivalent(old: List<NoteEntity>, new: List<NoteEntity>): Boolean {
+    if (old.size != new.size) return false
+    for (i in old.indices) {
+        val o = old[i]
+        val n = new[i]
+        if (o.id != n.id ||
+            o.folderId != n.folderId ||
+            o.containerId != n.containerId ||
+            o.title != n.title ||
+            o.creationInstant != n.creationInstant ||
+            o.uuid != n.uuid ||
+            o.deletedAt != n.deletedAt ||
+            o.position != n.position ||
+            o.isFavorite != n.isFavorite ||
+            o.waitsForSeal != n.waitsForSeal ||
+            o.mediaStorage != n.mediaStorage ||
+            o.icon != n.icon ||
+            o.iconColor != n.iconColor ||
+            (o.sealedHead != null) != (n.sealedHead != null) ||
+            (o.sealedBody != null) != (n.sealedBody != null)
+        ) return false
+    }
+    return true
 }

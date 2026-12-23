@@ -44,6 +44,44 @@ private class Run(val text: String, val s: Styles) {
     }
 }
 
+private inline fun indexOfUpTo(t: String, ch: Char, from: Int, to: Int): Int {
+    var i = from
+    while (i < to) {
+        if (t[i] == ch) return i
+        i++
+    }
+    return -1
+}
+
+private fun indexOfBracketParenUpTo(t: String, from: Int, to: Int): Int {
+    var i = from
+    val limit = to - 1
+    while (i < limit) {
+        if (t[i] == ']' && t[i + 1] == '(') return i
+        i++
+    }
+    return -1
+}
+
+private fun indexOfDoubleBraceCloseUpTo(t: String, from: Int, to: Int): Int {
+    var i = from
+    val limit = to - 1
+    while (i < limit) {
+        if (t[i] == '}' && t[i + 1] == '}') return i
+        i++
+    }
+    return -1
+}
+
+private fun lastIndexOfUpTo(t: String, ch: Char, minIndex: Int, fromEnd: Int): Int {
+    var i = minOf(fromEnd, t.length - 1)
+    while (i >= minIndex) {
+        if (t[i] == ch) return i
+        i--
+    }
+    return -1
+}
+
 /**
  * The editor's colouring of a note, one pass over its lines. The body of a code fence stays plain:
  * prettify knows no language but the editor's own. Text with no colour of its own gets the theme's plain one.
@@ -51,10 +89,19 @@ private class Run(val text: String, val s: Styles) {
 fun highlightNotee(text: String, colors: NoteeColors, theme: CodeTheme): AnnotatedString {
     val run = Run(text, Styles(colors, theme))
     run.span(run.s.plain, 0, text.length) // the base colour, so that no text is left to a default
-    val starts = ArrayList<Int>()
-    starts.add(0)
-    for (i in text.indices) if (text[i] == '\n') starts.add(i + 1)
-    val n = starts.size
+    var cap = maxOf(16, text.length / 32 + 2)
+    var starts = IntArray(cap)
+    var n = 0
+    starts[n++] = 0
+    for (i in 0 until text.length) {
+        if (text[i] == '\n') {
+            if (n == cap) {
+                cap *= 2
+                starts = starts.copyOf(cap)
+            }
+            starts[n++] = i + 1
+        }
+    }
     val ends = IntArray(n) { if (it + 1 < n) starts[it + 1] - 1 else text.length }
 
     // The longest closing fence at or below each line: an opener with none below it opens nothing
@@ -69,13 +116,14 @@ fun highlightNotee(text: String, colors: NoteeColors, theme: CodeTheme): Annotat
         if (ticks >= 3 && longestCloser[i + 1] >= ticks) {
             var close = i + 1
             while (close < n && closerLength(text, starts[close], ends[close]) < ticks) close++
-            fence(run, starts, ends, i, close, ticks)
+            fence(run, starts, n, ends, i, close, ticks)
             i = close + 1
         } else {
             prose(run, starts[i], ends[i])
             i++
         }
     }
+    if (run.bands.isEmpty()) return AnnotatedString(text = text, spanStyles = run.spans)
     return buildAnnotatedString {
         append(text)
         for (r in run.spans) addStyle(r.item, r.start, r.end)
@@ -99,7 +147,7 @@ private fun closerLength(t: String, from: Int, to: Int): Int {
     return p - from
 }
 
-private fun fence(run: Run, starts: List<Int>, ends: IntArray, open: Int, close: Int, ticks: Int) {
+private fun fence(run: Run, starts: IntArray, lineCount: Int, ends: IntArray, open: Int, close: Int, ticks: Int) {
     val t = run.text
     val s = run.s
     val from = starts[open]
@@ -118,7 +166,7 @@ private fun fence(run: Run, starts: List<Int>, ends: IntArray, open: Int, close:
     if (hasAttrsHeader && q < to) {
         var headerEnd = to
         while (headerEnd > q && (t[headerEnd - 1] == ' ' || t[headerEnd - 1] == '\r')) headerEnd--
-        val brace = if (headerEnd > q && t[headerEnd - 1] == '}') t.lastIndexOf('{', headerEnd - 1) else -1
+        val brace = if (headerEnd > q && t[headerEnd - 1] == '}') lastIndexOfUpTo(t, '{', q, headerEnd - 1) else -1
         if (brace in q until headerEnd) {
             var titleEnd = brace
             while (titleEnd > q && t[titleEnd - 1] == ' ') titleEnd--
@@ -130,7 +178,7 @@ private fun fence(run: Run, starts: List<Int>, ends: IntArray, open: Int, close:
     } else {
         run.span(s.title, q, to)
     }
-    if (close < starts.size) run.span(s.fence, starts[close], starts[close] + ticks)
+    if (close < lineCount) run.span(s.fence, starts[close], starts[close] + ticks)
     when {
         kind == "graph" || kind.startsWith("graph-") ->
             for (l in open + 1 until close) graphLine(run, starts[l], ends[l])
@@ -141,7 +189,9 @@ private fun fence(run: Run, starts: List<Int>, ends: IntArray, open: Int, close:
             for (l in open + 1 until close) {
                 val a = starts[l]
                 val b = ends[l]
-                if (t.substring(a, b).isBlank()) continue
+                var blank = true
+                for (k in a until b) if (!t[k].isWhitespace()) { blank = false; break }
+                if (blank) continue
                 if (!requestSeen) { requestSeen = true; apiRequest(run, a, b) } else apiHeader(run, a, b)
             }
         }
@@ -229,8 +279,17 @@ private fun formula(run: Run, from: Int, to: Int) {
             c.isLetterOrDigit() || c == '_' || c == '$' -> {
                 var e = p + 1
                 while (e < to && (t[e].isLetterOrDigit() || t[e] == '_' || t[e] == '.')) e++
-                val word = t.substring(p, e)
-                val numeric = word.all { it.isDigit() || it == '.' } && word.count { it == '.' } <= 1
+                var numeric = true
+                var dots = 0
+                for (k in p until e) {
+                    val ch = t[k]
+                    if (ch == '.') {
+                        if (++dots > 1) { numeric = false; break }
+                    } else if (!ch.isDigit()) {
+                        numeric = false
+                        break
+                    }
+                }
                 if (numeric) {
                     run.span(run.s.number, if (p > from && t[p - 1] == '-') p - 1 else p, e)
                 } else if (!c.isDigit()) run.span(run.s.name, p, e)
@@ -271,12 +330,12 @@ private fun filled(run: Run, from: Int, to: Int) {
     val t = run.text
     var p = from
     while (p < to) {
-        if (t.startsWith("{{", p)) {
-            val e = t.indexOf("}}", p + 2).let { if (it < 0 || it >= to) -1 else it + 2 }
-            if (e > 0) { run.span(run.s.directive, p, e); p = e; continue }
-        } else if (t.startsWith("\${", p)) {
-            val e = t.indexOf('}', p + 2).let { if (it < 0 || it >= to) -1 else it + 1 }
-            if (e > 0) { run.span(run.s.name, p, e); p = e; continue }
+        if (p + 1 < to && t[p] == '{' && t[p + 1] == '{') {
+            val idx = indexOfDoubleBraceCloseUpTo(t, p + 2, to)
+            if (idx >= 0) { run.span(run.s.directive, p, idx + 2); p = idx + 2; continue }
+        } else if (p + 1 < to && t[p] == '$' && t[p + 1] == '{') {
+            val idx = indexOfUpTo(t, '}', p + 2, to)
+            if (idx >= 0) { run.span(run.s.name, p, idx + 1); p = idx + 1; continue }
         }
         p++
     }
@@ -303,9 +362,9 @@ private fun prose(run: Run, from: Int, to: Int) {
             run.span(s.mark, p, p + 1)
             var q = p + 1
             while (q < to && t[q] == ' ') q++
-            if (t.startsWith("[!", q)) {
-                val e = t.indexOf(']', q)
-                if (e in q until to) {
+            if (q + 1 < to && t[q] == '[' && t[q + 1] == '!') {
+                val e = indexOfUpTo(t, ']', q, to)
+                if (e >= q) {
                     var m = e + 1
                     if (m < to && (t[m] == '+' || t[m] == '-')) m++
                     run.span(s.keyword, q, m)
@@ -330,7 +389,7 @@ private fun prose(run: Run, from: Int, to: Int) {
             q += 3
         }
     }
-    if (t.indexOf('|', p).let { it in p until to }) tableLine(run, p, to) else inline(run, q, to)
+    if (indexOfUpTo(t, '|', p, to) >= 0) tableLine(run, p, to) else inline(run, q, to)
 }
 
 private fun isDivider(t: String, p: Int, to: Int): Boolean {
@@ -357,14 +416,16 @@ private fun listMarkEnd(t: String, p: Int, to: Int): Int {
 // Table: caption {attrs}
 private fun tableCaption(run: Run, p: Int, to: Int): Boolean {
     val t = run.text
-    if (!t.regionMatches(p, "table", 0, 5, ignoreCase = true)) return false
+    if (p + 5 > to || !t.regionMatches(p, "table", 0, 5, ignoreCase = true)) return false
     var q = p + 5
     while (q < to && t[q] == ' ') q++
     if (q >= to || t[q] != ':') return false
     run.span(run.s.directive, p, q + 1)
     var e = to
-    val brace = t.lastIndexOf('{', to)
-    if (brace in q until to && t.lastIndexOf('}', to) == to - 1) { e = brace; attrs(run, brace, to, false) }
+    if (to > q && t[to - 1] == '}') {
+        val brace = lastIndexOfUpTo(t, '{', q, to - 1)
+        if (brace in q until to) { e = brace; attrs(run, brace, to, false) }
+    }
     run.span(run.s.title, q + 1, e)
     return true
 }
@@ -405,7 +466,10 @@ private fun directiveLine(run: Run, p: Int, to: Int): Boolean {
     if (e < to && t[e].isLetter()) {
         while (e < to && (t[e].isLetterOrDigit() || t[e] == '_' || t[e] == '-')) e++
     } else if (e < to && t[e] != '\r' && t[e] != ' ') return false
-    val named = t.substring(nameFrom, e)
+    val nameLen = e - nameFrom
+    val firstIsName = (nameLen == 3 && t.regionMatches(nameFrom, "var", 0, 3)) ||
+        (nameLen >= 4 && t.regionMatches(nameFrom, "var-", 0, 4)) ||
+        (nameLen == 4 && t.regionMatches(nameFrom, "note", 0, 4))
     run.span(s.directive, p, e)
     var q = e
     if (q < to && t[q] == '[') {
@@ -423,8 +487,8 @@ private fun directiveLine(run: Run, p: Int, to: Int): Boolean {
     }
     while (q < to && t[q] == ' ') q++
     if (q < to && t[q] == '{') {
-        val close = t.lastIndexOf('}', to - 1).let { if (it < q) to else it + 1 }
-        attrs(run, q, close, named == "var" || named.startsWith("var-") || named == "note")
+        val close = lastIndexOfUpTo(t, '}', q, to - 1).let { if (it < q) to else it + 1 }
+        attrs(run, q, close, firstIsName)
     }
     return true
 }
@@ -472,27 +536,36 @@ private fun attrValue(run: Run, from: Int, to: Int): Int {
         run.span(s.string, p, end)
         return end
     }
-    if (t.startsWith("\${", p)) {
-        val e = t.indexOf('}', p).let { if (it < 0 || it >= to) to else it + 1 }
+    if (p + 1 < to && t[p] == '$' && t[p + 1] == '{') {
+        val e = indexOfUpTo(t, '}', p + 2, to).let { if (it < 0) to else it + 1 }
         formula(run, p, e)
         return e
     }
     var e = p
     while (e < to && t[e] != ' ' && t[e] != '}') e++
-    val word = t.substring(p, e)
+    val len = e - p
     when {
-        isUuid(word) -> run.span(s.muted, p, e)
-        word.any { it.isDigit() } && word.all { it.isDigit() || it == '.' || it == ',' || it == '%' || it == '-' } ->
-            run.span(s.number, p, e)
-        word == "true" || word == "false" -> run.span(s.keyword, p, e)
+        isUuid(t, p, e) -> run.span(s.muted, p, e)
+        isAttrNumber(t, p, e) -> run.span(s.number, p, e)
+        (len == 4 && t.regionMatches(p, "true", 0, 4)) || (len == 5 && t.regionMatches(p, "false", 0, 5)) -> run.span(s.keyword, p, e)
     }
     return e
 }
 
-private fun isUuid(w: String): Boolean {
-    if (w.length != 36) return false
+private fun isAttrNumber(t: String, from: Int, to: Int): Boolean {
+    var hasDigit = false
+    for (i in from until to) {
+        val ch = t[i]
+        if (ch in '0'..'9') hasDigit = true
+        else if (ch != '.' && ch != ',' && ch != '%' && ch != '-') return false
+    }
+    return hasDigit
+}
+
+private fun isUuid(w: String, from: Int = 0, to: Int = w.length): Boolean {
+    if (to - from != 36) return false
     for (i in 0 until 36) {
-        val ch = w[i]
+        val ch = w[from + i]
         if (i == 8 || i == 13 || i == 18 || i == 23) { if (ch != '-') return false }
         else if (!(ch in '0'..'9' || ch in 'a'..'f' || ch in 'A'..'F')) return false
     }
@@ -509,14 +582,14 @@ private fun inline(run: Run, from: Int, to: Int) {
         when {
             c == '\\' -> p += 2
             c == '`' -> {
-                val e = t.indexOf('`', p + 1)
-                if (e in p + 2 until to) {
+                val e = indexOfUpTo(t, '`', p + 1, to)
+                if (e >= p + 2) {
                     run.span(s.muted, p, p + 1)
                     run.span(s.inlineCode, p + 1, e)
                     run.span(s.muted, e, e + 1)
                     p = e + 1
                 } else {
-                    p = if (e in p + 1 until to) e + 1 else p + 1
+                    p = if (e >= p + 1) e + 1 else p + 1
                 }
             }
             c == '*' && p + 1 < to && t[p + 1] == '*' -> {
@@ -554,15 +627,15 @@ private fun inline(run: Run, from: Int, to: Int) {
             }
             c == '$' -> {
                 if (p + 1 < to && t[p + 1] == '{') {
-                    val e = t.indexOf('}', p + 2).let { if (it < 0 || it >= to) -1 else it + 1 }
-                    if (e > 0) { formula(run, p, e); p = e } else p++
+                    val e = indexOfUpTo(t, '}', p + 2, to)
+                    if (e >= 0) { formula(run, p, e + 1); p = e + 1 } else p++
                 } else {
                     var e = p + 1
                     while (e < to && (t[e].isLetterOrDigit() || t[e] == '_' || t[e] == '.' && e + 1 < to && t[e + 1].isLetterOrDigit())) e++
                     if (e > p + 1 && !t[p + 1].isDigit()) { run.span(s.name, p, e); p = e } else p++
                 }
             }
-            (c == 'h' || c == 'H') && isUrlStart(t, p) -> {
+            (c == 'h' || c == 'H') && p + 7 < to && (t[p + 1] == 't' || t[p + 1] == 'T') && isUrlStart(t, p, to) -> {
                 var e = p
                 while (e < to && !t[e].isWhitespace() && t[e] != ')' && t[e] != '>' && t[e] != ']' && t[e] != '"' && t[e] != '|') e++
                 while (e > p && t[e - 1] in ".,;:!?") e--
@@ -575,8 +648,8 @@ private fun inline(run: Run, from: Int, to: Int) {
                 while (e < to && (t[e].isLetterOrDigit() || t[e] == '-')) e++
                 if (e < to && t[e] == '[') {
                     run.span(s.directive, p, e + 1)
-                    val close = t.indexOf(']', e)
-                    if (close in e until to) run.span(s.directive, close, close + 1)
+                    val close = indexOfUpTo(t, ']', e, to)
+                    if (close >= e) run.span(s.directive, close, close + 1)
                     p = e + 1
                 } else p = e
             }
@@ -587,15 +660,18 @@ private fun inline(run: Run, from: Int, to: Int) {
 
 private fun findClosingMarker(t: String, start: Int, to: Int, marker: String): Int {
     if (start >= to || t[start].isWhitespace()) return -1
+    val m0 = marker[0]
+    val m1 = marker[1]
     var i = start
-    while (i + marker.length <= to) {
-        if (t[i] == '\\') { i += 2; continue }
-        if (t[i] == '`') {
-            val end = t.indexOf('`', i + 1)
-            i = if (end in i + 1 until to) end + 1 else i + 1
+    while (i + 2 <= to) {
+        val ch = t[i]
+        if (ch == '\\') { i += 2; continue }
+        if (ch == '`') {
+            val end = indexOfUpTo(t, '`', i + 1, to)
+            i = if (end >= 0) end + 1 else i + 1
             continue
         }
-        if (t.startsWith(marker, i) && !t[i - 1].isWhitespace()) return i
+        if (ch == m0 && t[i + 1] == m1 && !t[i - 1].isWhitespace()) return i
         i++
     }
     return -1
@@ -605,13 +681,14 @@ private fun findClosingSingleStar(t: String, start: Int, to: Int): Int {
     if (start >= to || t[start].isWhitespace() || t[start] == '*') return -1
     var i = start
     while (i < to) {
-        if (t[i] == '\\') { i += 2; continue }
-        if (t[i] == '`') {
-            val end = t.indexOf('`', i + 1)
-            i = if (end in i + 1 until to) end + 1 else i + 1
+        val ch = t[i]
+        if (ch == '\\') { i += 2; continue }
+        if (ch == '`') {
+            val end = indexOfUpTo(t, '`', i + 1, to)
+            i = if (end >= 0) end + 1 else i + 1
             continue
         }
-        if (t[i] == '*') {
+        if (ch == '*') {
             if (i + 1 < to && t[i + 1] == '*') { i += 2; continue }
             if (!t[i - 1].isWhitespace()) return i
         }
@@ -624,39 +701,199 @@ private fun findClosingSingleStar(t: String, start: Int, to: Int): Int {
 private fun markdownLink(run: Run, p: Int, to: Int): Int {
     val t = run.text
     val s = run.s
-    val close = t.indexOf("](", p + 1).let { if (it < 0 || it >= to) -1 else it }
-    if (close < 0 || close == p + 1) return p
-    val end = t.indexOf(')', close + 2).let { if (it < 0 || it >= to) -1 else it }
+    val close = indexOfBracketParenUpTo(t, p + 1, to)
+    if (close <= p + 1) return p
+    val end = indexOfUpTo(t, ')', close + 2, to)
     if (end < 0) return p
     run.span(s.muted, p, p + 1)
     run.span(s.linkLabel, p + 1, close)
     run.span(s.muted, close, close + 2)
-    val dest = t.substring(close + 2, end)
-    run.span(if (isUuid(dest)) s.muted else s.url, close + 2, end)
+    run.span(if (isUuid(t, close + 2, end)) s.muted else s.url, close + 2, end)
     run.span(s.muted, end, end + 1)
     return end + 1
 }
 
-private fun isUrlStart(t: String, p: Int): Boolean {
+private fun isUrlStart(t: String, p: Int, to: Int): Boolean {
     if (p > 0 && t[p - 1].isLetterOrDigit()) return false
-    return t.regionMatches(p, "https://", 0, 8, ignoreCase = true) || t.regionMatches(p, "http://", 0, 7, ignoreCase = true)
+    return (p + 8 <= to && t.regionMatches(p, "https://", 0, 8, ignoreCase = true)) ||
+        (p + 7 <= to && t.regionMatches(p, "http://", 0, 7, ignoreCase = true))
 }
 
 // ![caption](name.ext){w=60%}: the file name is one muted piece
 private fun attachment(run: Run, p: Int, to: Int): Int {
     val t = run.text
     val s = run.s
-    val close = t.indexOf("](", p + 2).let { if (it < 0 || it >= to) -1 else it }
+    val close = indexOfBracketParenUpTo(t, p + 2, to)
     if (close < 0) return p + 2
-    val end = t.indexOf(')', close + 2).let { if (it < 0 || it >= to) -1 else it }
+    val end = indexOfUpTo(t, ')', close + 2, to)
     if (end < 0) return p + 2
     run.span(s.muted, p, p + 2)
     inline(run, p + 2, close)
     run.span(s.muted, close, end + 1)
     var e = end + 1
     if (e < to && t[e] == '{') {
-        val b = t.indexOf('}', e)
-        if (b in e until to) { attrs(run, e, b + 1, false); e = b + 1 }
+        val b = indexOfUpTo(t, '}', e, to)
+        if (b >= e) { attrs(run, e, b + 1, false); e = b + 1 }
     }
     return e
+}
+
+/**
+ * Fast offset-shifting patch for [AnnotatedString] spans & annotations during typing on large notes,
+ * strictly guaranteeing `result.text == newText` until asynchronous full highlighting finishes.
+ */
+fun patchHighlightedSpans(prev: AnnotatedString, newText: String): AnnotatedString {
+    val oldText = prev.text
+    if (prev.spanStyles.isEmpty() && prev.paragraphStyles.isEmpty() &&
+        prev.getStringAnnotations(0, oldText.length).isEmpty()
+    ) {
+        return AnnotatedString(newText)
+    }
+    var prefix = 0
+    val minLen = minOf(oldText.length, newText.length)
+    while (prefix < minLen && oldText[prefix] == newText[prefix]) prefix++
+    if (prefix == oldText.length && oldText.length == newText.length) return prev
+    var suffix = 0
+    val maxSuffix = minLen - prefix
+    while (suffix < maxSuffix && oldText[oldText.length - 1 - suffix] == newText[newText.length - 1 - suffix]) suffix++
+    return patchHighlightedSpans(prev, newText, prefix, oldText.length - prefix - suffix, newText.length - prefix - suffix)
+}
+
+fun patchHighlightedSpans(
+    prev: AnnotatedString,
+    newText: String,
+    editStart: Int,
+    oldLen: Int,
+    newLen: Int,
+): AnnotatedString {
+    val oldText = prev.text
+    if (oldLen == 0 && newLen == 0 && oldText.length == newText.length) return prev
+    val oldEditEnd = editStart + oldLen
+    val delta = newLen - oldLen
+    val newTotal = newText.length
+    val isPureInsert = oldLen == 0
+
+    fun mapStart(s: Int): Int = when {
+        s <= editStart -> s
+        s >= oldEditEnd -> s + delta
+        else -> editStart + newLen
+    }.coerceIn(0, newTotal)
+
+    fun mapEnd(e: Int): Int = when {
+        e <= editStart -> e
+        e >= oldEditEnd -> e + delta
+        else -> editStart
+    }.coerceIn(0, newTotal)
+
+    val annotations = prev.getStringAnnotations(0, oldText.length)
+    if (prev.paragraphStyles.isEmpty() && annotations.isEmpty()) {
+        val patchedSpans = ArrayList<AnnotatedString.Range<SpanStyle>>(prev.spanStyles.size)
+        for (span in prev.spanStyles) {
+            if (isPureInsert) {
+                if (span.end <= editStart && !(span.start == 0 && span.end == oldText.length)) {
+                    patchedSpans.add(span)
+                    continue
+                }
+                val ns: Int
+                val ne: Int
+                if (span.start == 0 && span.end == oldText.length) {
+                    ns = 0
+                    ne = newTotal
+                } else if (span.start >= editStart) {
+                    ns = span.start + delta
+                    ne = span.end + delta
+                } else {
+                    ns = span.start
+                    ne = span.end + delta
+                }
+                val cs = ns.coerceIn(0, newTotal)
+                val ce = ne.coerceIn(0, newTotal)
+                if (ce > cs) patchedSpans.add(AnnotatedString.Range(span.item, cs, ce))
+            } else {
+                if (span.end <= editStart) {
+                    patchedSpans.add(span)
+                    continue
+                }
+                val cs = mapStart(span.start)
+                val ce = mapEnd(span.end)
+                if (ce > cs) patchedSpans.add(AnnotatedString.Range(span.item, cs, ce))
+            }
+        }
+        return AnnotatedString(text = newText, spanStyles = patchedSpans)
+    }
+
+    val builder = AnnotatedString.Builder(newTotal)
+    builder.append(newText)
+    for (span in prev.spanStyles) {
+        val ns: Int
+        val ne: Int
+        if (isPureInsert) {
+            if (span.start == 0 && span.end == oldText.length) {
+                ns = 0
+                ne = newTotal
+            } else if (span.end <= editStart) {
+                ns = span.start
+                ne = span.end
+            } else if (span.start >= editStart) {
+                ns = span.start + delta
+                ne = span.end + delta
+            } else {
+                ns = span.start
+                ne = span.end + delta
+            }
+        } else {
+            ns = mapStart(span.start)
+            ne = mapEnd(span.end)
+        }
+        val cs = ns.coerceIn(0, newTotal)
+        val ce = ne.coerceIn(0, newTotal)
+        if (ce > cs) builder.addStyle(span.item, cs, ce)
+    }
+    for (para in prev.paragraphStyles) {
+        val ns: Int
+        val ne: Int
+        if (isPureInsert) {
+            if (para.end <= editStart) {
+                ns = para.start
+                ne = para.end
+            } else if (para.start >= editStart) {
+                ns = para.start + delta
+                ne = para.end + delta
+            } else {
+                ns = para.start
+                ne = para.end + delta
+            }
+        } else {
+            ns = mapStart(para.start)
+            ne = mapEnd(para.end)
+        }
+        val cs = ns.coerceIn(0, newTotal)
+        val ce = ne.coerceIn(0, newTotal)
+        if (ce > cs) builder.addStyle(para.item, cs, ce)
+    }
+    for (ann in annotations) {
+        val ns: Int
+        val ne: Int
+        if (isPureInsert) {
+            if (ann.end <= editStart) {
+                ns = ann.start
+                ne = ann.end
+            } else if (ann.start >= editStart) {
+                ns = ann.start + delta
+                ne = ann.end + delta
+            } else {
+                ns = ann.start
+                ne = ann.end + delta
+            }
+        } else {
+            ns = mapStart(ann.start)
+            ne = mapEnd(ann.end)
+        }
+        val cs = ns.coerceIn(0, newTotal)
+        val ce = ne.coerceIn(0, newTotal)
+        if (ce > cs || (ce == cs && ann.start == ann.end)) {
+            builder.addStringAnnotation(ann.tag, ann.item, cs, ce)
+        }
+    }
+    return builder.toAnnotatedString()
 }

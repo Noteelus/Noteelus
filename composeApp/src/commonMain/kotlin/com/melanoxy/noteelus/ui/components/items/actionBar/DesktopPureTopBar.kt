@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -96,12 +97,14 @@ import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.DeepSearchOccurrence
 import com.melanoxy.noteelus.data.search.DeepSearchResultKind
 import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.DeepSearchSpaceGroup
+import com.melanoxy.noteelus.data.search.GatedDeepSearchCorpusFlow
 import com.melanoxy.noteelus.data.search.findAccentInsensitiveHighlightRanges
 import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.semantic.SemanticModality
@@ -249,7 +252,6 @@ fun DesktopPureTopBar(
 
     val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
     val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
-    val deepSearchCorpus by actionBarUiState.deepSearchCorpusStateFlow.collectAsState()
     val isMacDesktop = getPlatform().platformOs == PlatformOs.MAC
 
     var query by remember { mutableStateOf("") }
@@ -259,14 +261,32 @@ fun DesktopPureTopBar(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
+    val isDeepSearchActive = isPaletteOpen && query.isNotBlank()
+    DisposableEffect(actionBarUiState.deepSearchCorpusStateFlow, isDeepSearchActive) {
+        val gated = actionBarUiState.deepSearchCorpusStateFlow as? GatedDeepSearchCorpusFlow
+        if (isDeepSearchActive && gated != null) {
+            gated.acquire()
+            onDispose { gated.release() }
+        } else {
+            onDispose {}
+        }
+    }
+    val deepSearchCorpus = if (isDeepSearchActive) {
+        actionBarUiState.deepSearchCorpusStateFlow.collectAsState().value
+    } else {
+        DeepSearchCorpus()
+    }
+
     val untitledLabel = stringResource(Res.string.file_name_untitled)
     val fileInNoteTemplate = stringResource(Res.string.top_bar_search_file_in_note)
 
-    val recentNotes = remember(spacesTree, defaultAccent, untitledLabel) {
+    val recentNotes = remember(isPaletteOpen, spacesTree, defaultAccent, untitledLabel) {
+        if (!isPaletteOpen) return@remember emptyList()
         val active = spacesTree.activeBranch()
+        val activeSpaceId = active?.space?.id
         val orderedBranches = buildList {
             if (active != null) add(active)
-            spacesTree.spaces.filterTo(this) { it.space.id != active?.space?.id }
+            spacesTree.spaces.filterTo(this) { it.space.id != activeSpaceId }
         }
         orderedBranches.flatMap { branch ->
             val dot = accentColorOf(branch.space.accentColor ?: defaultAccent)
@@ -287,8 +307,9 @@ fun DesktopPureTopBar(
         }.take(6)
     }
 
-    val noteUuidByNoteId = remember(spacesTree) {
-        buildMap<Long, String> {
+    val noteUuidByNoteId = remember(isDeepSearchActive, spacesTree) {
+        if (!isDeepSearchActive) emptyMap()
+        else buildMap<Long, String> {
             for (branch in spacesTree.spaces) {
                 for (cb in branch.tree.containers) {
                     if (cb.container.isKeychain || cb.isLocked) continue
@@ -305,12 +326,18 @@ fun DesktopPureTopBar(
     }
 
     var deepResults by remember { mutableStateOf(DeepSearchResults(query = "")) }
-    LaunchedEffect(deepSearchCorpus, noteUuidByNoteId, query, scope, fileInNoteTemplate) {
+    LaunchedEffect(isPaletteOpen, isDeepSearchActive, deepSearchCorpus, spacesTree, noteUuidByNoteId, query, scope, fileInNoteTemplate) {
+        if (!isPaletteOpen) return@LaunchedEffect
         val trimmed = query.trim()
-        val lockedCount = if (scope == DeepSearchScope.ACTIVE_SPACE) {
-            deepSearchCorpus.lockedContainerCountActive
+        val lockedCount = if (isDeepSearchActive) {
+            if (scope == DeepSearchScope.ACTIVE_SPACE) deepSearchCorpus.lockedContainerCountActive
+            else deepSearchCorpus.lockedContainerCountAll
         } else {
-            deepSearchCorpus.lockedContainerCountAll
+            if (scope == DeepSearchScope.ACTIVE_SPACE) {
+                spacesTree.activeBranch()?.tree?.containers?.count { !it.container.isKeychain && it.isLocked } ?: 0
+            } else {
+                spacesTree.spaces.sumOf { b -> b.tree.containers.count { !it.container.isKeychain && it.isLocked } }
+            }
         }
         if (trimmed.isEmpty()) {
             deepResults = DeepSearchResults(query = query, lockedContainerCount = lockedCount)

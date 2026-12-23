@@ -167,10 +167,27 @@ private fun dollarsInApisOf(text: String, blocks: List<NoteeBlock>): List<NoteeE
 }
 
 // Whether a table cell writes a checkbox: [ ] is false, [x] or [X] is true, null otherwise
-fun noteeTableCellCheckboxOf(text: String): Boolean? = when (text.trimNoteeSpaces()) {
-    "[ ]" -> false
-    "[x]", "[X]" -> true
-    else -> null
+fun noteeTableCellCheckboxOf(text: String): Boolean? {
+    if (text.length == 3) {
+        return if (text[0] == '[' && text[2] == ']') {
+            when (text[1]) {
+                ' ' -> false
+                'x', 'X' -> true
+                else -> null
+            }
+        } else null
+    }
+    if (text.length < 3) return null
+    var s = 0
+    var e = text.length
+    while (s < e && text[s].isNoteeSpace()) s++
+    while (e > s && text[e - 1].isNoteeSpace()) e--
+    if (e - s != 3 || text[s] != '[' || text[s + 2] != ']') return null
+    return when (text[s + 1]) {
+        ' ' -> false
+        'x', 'X' -> true
+        else -> null
+    }
 }
 
 // Extracts all embeds referenced inside table header or body cells (including tables inside

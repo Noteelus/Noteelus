@@ -485,7 +485,7 @@ compose.desktop {
             targetFormats(TargetFormat.Pkg, TargetFormat.Deb)
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
-            packageVersion = "1.0.277"
+            packageVersion = "1.0.278"
             // Only the Java modules the app needs go in the installer. The list is a file, shared
             // with the Windows build; a module missing from it only fails when the feature that
             // needs it is first used, so it says why each one is there

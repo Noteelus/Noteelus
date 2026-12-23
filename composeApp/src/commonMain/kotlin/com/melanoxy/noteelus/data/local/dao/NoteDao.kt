@@ -1,16 +1,64 @@
 package com.melanoxy.noteelus.data.local.dao
 
+import androidx.room3.ColumnTypeConverters
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
 import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
+import com.melanoxy.noteelus.data.local.domain.entities.note.HEAD_ONLY
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
+
+internal const val NOTE_METADATA_COLUMNS =
+    "id, folderId, title, creationInstant, updatedInstant, uuid, deletedAt, position, isFavorite, containerId, " +
+        "sealedHead, (sealedBody IS NOT NULL) AS hasSealedBody, waitsForSeal, mediaStorage, icon, iconColor"
+
+data class NoteMetadata(
+    val id: Long,
+    val folderId: Long?,
+    val title: String,
+    val creationInstant: Instant,
+    val updatedInstant: Instant,
+    val uuid: String,
+    val deletedAt: Instant?,
+    val position: Int,
+    val isFavorite: Boolean,
+    val containerId: Long?,
+    val sealedHead: ByteArray?,
+    val hasSealedBody: Boolean,
+    val waitsForSeal: Boolean,
+    val mediaStorage: String,
+    val icon: String?,
+    val iconColor: String?,
+) {
+    fun toNoteEntity(): NoteEntity = NoteEntity(
+        id = id,
+        folderId = folderId,
+        title = title,
+        content = "",
+        creationInstant = creationInstant,
+        updatedInstant = updatedInstant,
+        uuid = uuid,
+        deletedAt = deletedAt,
+        position = position,
+        isFavorite = isFavorite,
+        containerId = containerId,
+        sealedHead = sealedHead,
+        sealedBody = if (hasSealedBody) HEAD_ONLY else null,
+        waitsForSeal = waitsForSeal,
+        mediaStorage = mediaStorage,
+        icon = icon,
+        iconColor = iconColor,
+    )
+}
 
 @Dao
+@ColumnTypeConverters(InstantConverter::class)
 interface NoteDao {
 
     @Upsert // update or insert
@@ -44,9 +92,15 @@ interface NoteDao {
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId AND deletedAt IS NULL ORDER BY position, id")
     fun getNotesAssociatedWithAFolderFlow(folderId : Long) : Flow<List<NoteEntity>>
 
+    @Query("SELECT $NOTE_METADATA_COLUMNS FROM $NOTE_TABLE_NAME WHERE folderId = :folderId AND deletedAt IS NULL ORDER BY position, id")
+    fun getNotesMetadataAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteMetadata>>
+
     // The notes directly in a container, those of its folders apart, in their manual order
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId IS NULL AND containerId = :containerId AND deletedAt IS NULL ORDER BY position, id")
     fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>>
+
+    @Query("SELECT $NOTE_METADATA_COLUMNS FROM $NOTE_TABLE_NAME WHERE folderId IS NULL AND containerId = :containerId AND deletedAt IS NULL ORDER BY position, id")
+    fun getNotesMetadataDirectlyInContainerFlow(containerId: Long): Flow<List<NoteMetadata>>
 
     // A late autosave must not touch a deleted note, sync would read it as an edit. Never a sealed
     // note: its text goes through the vault

@@ -284,6 +284,11 @@ class NoteRepositoryImp(
     override fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>> =
         combine(noteDao.getNotesDirectlyInContainerFlow(containerId), vaultState) { notes, _ -> headsOf(notes) }
 
+    override fun getNotesMetadataDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>> =
+        combine(noteDao.getNotesMetadataDirectlyInContainerFlow(containerId), vaultState) { metas, _ ->
+            headsOf(metas.map { it.toNoteEntity() })
+        }
+
     // A sealed note with its head opened, its text not; those of a locked container left out
     private suspend fun headsOf(notes: List<NoteEntity>): List<NoteEntity> = vault?.headsOf(notes) ?: notes
 
@@ -298,7 +303,13 @@ class NoteRepositoryImp(
     // Four queries for the whole tree, each sent again by Room when its table changes. An open
     // encrypted container shows its rows with their heads opened, a locked one nothing under it:
     // the search and the favourites filter, which read this tree, find nothing in it but its name
-    override fun getSpacesTreeFlow(): Flow<SpacesTree> {
+    override fun getSpacesTreeFlow(): Flow<SpacesTree> =
+        buildSpacesTreeFlow(containerDao.liveNotesFlow())
+
+    override fun getSpacesMetadataTreeFlow(): Flow<SpacesTree> =
+        buildSpacesTreeFlow(containerDao.liveNoteMetadataFlow().map { metas -> metas.map { it.toNoteEntity() } })
+
+    private fun buildSpacesTreeFlow(notesSource: Flow<List<NoteEntity>>): Flow<SpacesTree> {
         val spacesSource = spaceDao?.getAllSpacesFlow() ?: flowOf(emptyList())
         return combine(
             combine(
@@ -306,7 +317,7 @@ class NoteRepositoryImp(
                 activeSpaceIdFlow,
                 containerDao.getAllContainersFlow(),
                 folderDao.getAllFoldersFlow(),
-                containerDao.liveNotesFlow(),
+                notesSource,
             ) { spaces, activeId, containers, folders, notes ->
                 arrayOf<Any?>(spaces, activeId, containers, folders, notes)
             },
@@ -937,6 +948,12 @@ class NoteRepositoryImp(
 
     override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> {
         return combine(noteDao.getNotesAssociatedWithAFolderFlow(folderId), vaultState) { notes, _ -> headsOf(notes) }
+    }
+
+    override fun getNotesMetadataAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> {
+        return combine(noteDao.getNotesMetadataAssociatedWithAFolderFlow(folderId), vaultState) { metas, _ ->
+            headsOf(metas.map { it.toNoteEntity() })
+        }
     }
 
     // Opened whole: null for a note of a locked container, or one that does not open

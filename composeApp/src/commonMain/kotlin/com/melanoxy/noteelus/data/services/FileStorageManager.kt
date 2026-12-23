@@ -37,6 +37,9 @@ interface FileStorageManager {
     }
     suspend fun deleteFile(filePath: String): Boolean
     suspend fun fileExists(filePath: String): Boolean
+    // Single-pass snapshot of plain file names currently in storage and temp-media, or null when
+    // a platform or test stub does not support batch scanning (callers fall back to fileExists).
+    suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>>? = null
     // The files of the storage folder by name, with their sizes, folders left out: where a file
     // being added looks for one of its size, and what the launch's clean-up looks over
     // (docs/design/note-files.md). One listing and one size per file, nothing read

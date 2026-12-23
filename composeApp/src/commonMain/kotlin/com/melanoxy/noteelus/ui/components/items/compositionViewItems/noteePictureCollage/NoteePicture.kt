@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.size.Dimension
 import coil3.size.Precision
@@ -87,16 +88,17 @@ fun NoteePicture(
         val decoded = noteePictureDecodeSize(shownWidth, shownHeight, look.crop, look.rotation)
         val context = LocalPlatformContext.current
         val forPdf = LocalDrawsPdf.current
-        val request = remember(path, decoded, fill, original, cacheKeySuffix) {
+        val request = remember(context, path, decoded, fill, original, cacheKeySuffix, forPdf) {
             ImageRequest.Builder(context)
                 .data(path)
                 .size(if (original) coil3.size.Size.ORIGINAL else coil3.size.Size(decoded.first?.let(::Dimension) ?: Dimension.Undefined, decoded.second?.let(::Dimension) ?: Dimension.Undefined))
                 .scale(if (fill && !original) Scale.FILL else Scale.FIT)
                 .precision(Precision.INEXACT)
+                // Local/sealed note media must never be written to an unencrypted Coil DiskCache.
+                .diskCachePolicy(CachePolicy.DISABLED)
                 .apply {
                     if (cacheKeySuffix != null) {
                         memoryCacheKey("$path#$cacheKeySuffix")
-                        diskCacheKey("$path#$cacheKeySuffix")
                     }
                     if (forPdf) drawableInPdf()
                 }

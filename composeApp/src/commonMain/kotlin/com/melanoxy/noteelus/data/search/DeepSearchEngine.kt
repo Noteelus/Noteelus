@@ -12,6 +12,10 @@ import com.melanoxy.noteelus.notee.noteeBoardKindOf
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteeMapKindOf
 import com.melanoxy.noteelus.notee.trimNoteeSpaces
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlin.time.Instant
 
 private val LATIN_ACCENT_MAP = mapOf(
     'à' to 'a', 'á' to 'a', 'â' to 'a', 'ã' to 'a', 'ä' to 'a', 'å' to 'a',
@@ -156,6 +160,79 @@ data class DeepSearchCorpus(
     val lockedContainerCountActive: Int = 0,
 )
 
+/**
+ * Demand-gated [StateFlow] wrapper allowing UI search surfaces to declare active search usage
+ * without modifying [ActionBarUiState].
+ */
+class GatedDeepSearchCorpusFlow(
+    private val demandCountFlow: MutableStateFlow<Int>,
+    private val delegate: StateFlow<DeepSearchCorpus>,
+) : StateFlow<DeepSearchCorpus> by delegate {
+    fun acquire() {
+        demandCountFlow.update { it + 1 }
+    }
+
+    fun release() {
+        demandCountFlow.update { (it - 1).coerceAtLeast(0) }
+    }
+}
+
+data class DeepSearchNoteCacheKey(
+    val noteId: Long,
+    val updatedInstant: Instant,
+    val title: String,
+)
+
+internal data class DeepSearchNoteEntry(
+    val key: DeepSearchNoteCacheKey,
+    val content: String,
+    val attachments: List<DeepSearchAttachment>,
+    val fileNames: Map<String, String>,
+)
+
+/**
+ * Incremental per-note corpus builder keyed by `(noteId, updatedInstant, title)`, updating only
+ * notes whose metadata/content changed instead of re-splitting the entire library on every edit.
+ */
+class DeepSearchCorpusCache {
+    private val entries = HashMap<Long, DeepSearchNoteEntry>()
+
+    internal fun getEntry(noteId: Long): DeepSearchNoteEntry? = entries[noteId]
+
+    internal fun putEntry(noteId: Long, entry: DeepSearchNoteEntry) {
+        entries[noteId] = entry
+    }
+
+    internal fun retainOnly(liveIds: Set<Long>) {
+        entries.keys.retainAll(liveIds)
+    }
+
+    fun clear() {
+        entries.clear()
+    }
+
+    fun build(
+        spacesTree: SpacesTree,
+        sharedWithMeTree: SharedWithMeTree = SharedWithMeTree(),
+        sharedWithMeLabel: String = "Shared with me",
+        untitledLabel: String = "Untitled",
+        fileNamesByStoredName: Map<String, String> = emptyMap(),
+        unlockedEncryptedBodies: Map<Long, String> = emptyMap(),
+        activeEditorNoteId: Long? = null,
+        activeEditorText: String? = null,
+    ): DeepSearchCorpus = buildDeepSearchCorpusInternal(
+        spacesTree = spacesTree,
+        sharedWithMeTree = sharedWithMeTree,
+        sharedWithMeLabel = sharedWithMeLabel,
+        untitledLabel = untitledLabel,
+        fileNamesByStoredName = fileNamesByStoredName,
+        unlockedEncryptedBodies = unlockedEncryptedBodies,
+        activeEditorNoteId = activeEditorNoteId,
+        activeEditorText = activeEditorText,
+        cache = this,
+    )
+}
+
 data class DeepSearchOccurrence(
     val id: String,
     val spaceId: Long?,
@@ -208,6 +285,158 @@ private data class LineSlice(
     val hiddenRangesInLine: List<IntRange>,
     val attachmentsOnLine: List<DeepSearchAttachment>,
 )
+
+private fun extractAttachmentsOnly(
+    content: String,
+    fileNamesByStoredName: Map<String, String>,
+): List<DeepSearchAttachment> {
+    var nextEmbed = content.indexOf("![", 0)
+    if (nextEmbed < 0) return emptyList()
+    var nextBacktick = content.indexOf("```", 0)
+    var allAttachments: MutableList<DeepSearchAttachment>? = null
+    var seenStoredNames: HashSet<String>? = null
+
+    var inMapFence = false
+    var inBoardFence = false
+    var fenceTicks = 0
+    var pos = 0
+    var lineNum = 1
+
+    while (pos <= content.length) {
+        if (nextEmbed in 0 until pos) nextEmbed = content.indexOf("![", pos)
+        if (nextEmbed < 0) break
+        if (nextBacktick in 0 until pos) nextBacktick = content.indexOf("```", pos)
+
+        val nextLf = content.indexOf('\n', pos)
+        val rawEnd = if (nextLf < 0) content.length else nextLf
+        val cleanEnd = if (rawEnd > pos && content[rawEnd - 1] == '\r') rawEnd - 1 else rawEnd
+
+        val hasBackticks = nextBacktick in pos until cleanEnd
+        val hasEmbed = nextEmbed in pos until cleanEnd
+
+        if (hasBackticks || hasEmbed) {
+            val line = content.substring(pos, cleanEnd)
+            val trimmedStart = line.trimStart { it.isNoteeSpace() }
+            val leadingSpaces = line.length - trimmedStart.length
+
+            if (!inMapFence && !inBoardFence) {
+                if (trimmedStart.startsWith("```")) {
+                    var ticks = 0
+                    while (ticks < trimmedStart.length && trimmedStart[ticks] == '`') ticks++
+                    val rest = trimmedStart.substring(ticks).trimStart { it.isNoteeSpace() }
+                    val lang = rest.takeWhile { !it.isNoteeSpace() }
+                    if (noteeMapKindOf(lang) != null) {
+                        inMapFence = true
+                        fenceTicks = ticks
+                    } else if (noteeBoardKindOf(lang) != null) {
+                        inBoardFence = true
+                        fenceTicks = ticks
+                    }
+                }
+                if (hasEmbed) {
+                    val spans = noteeEmbedSpansOf(line)
+                    if (spans != null) {
+                        for (span in spans) {
+                            val dest = span.embed.dest
+                            if (!STORED_NAME.matches(dest)) continue
+                            val seen = seenStoredNames ?: HashSet<String>().also { seenStoredNames = it }
+                            if (seen.add(dest)) {
+                                val legend = span.embed.alt.takeIf { it.isNotBlank() }
+                                val displayName = fileNamesByStoredName[dest] ?: legend ?: dest
+                                val list = allAttachments ?: mutableListOf<DeepSearchAttachment>().also { allAttachments = it }
+                                list += DeepSearchAttachment(
+                                    storedName = dest,
+                                    displayName = displayName,
+                                    legend = legend,
+                                    lineNumber = lineNum,
+                                    offsetInNote = pos + span.start,
+                                    lengthInNote = span.end - span.start,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (inBoardFence) {
+                if (trimmedStart.startsWith("```")) {
+                    var ticks = 0
+                    while (ticks < trimmedStart.length && trimmedStart[ticks] == '`') ticks++
+                    if (ticks >= fenceTicks && trimmedStart.substring(ticks).trimNoteeSpaces().isEmpty()) {
+                        inBoardFence = false
+                    }
+                } else if (hasEmbed) {
+                    val bulletIdx = line.indexOf("- ", startIndex = leadingSpaces).takeIf { it == leadingSpaces }
+                        ?: line.indexOf("* ", startIndex = leadingSpaces).takeIf { it == leadingSpaces }
+                    if (bulletIdx != null) {
+                        val bodyStart = bulletIdx + 2
+                        val body = line.substring(bodyStart).trimStart()
+                        val bodyAbs = line.indexOf(body, startIndex = bodyStart).coerceAtLeast(bodyStart)
+                        if (body.startsWith("![")) {
+                            val spans = noteeEmbedSpansOf(body)
+                            if (spans != null) {
+                                for (span in spans) {
+                                    val dest = span.embed.dest
+                                    if (!STORED_NAME.matches(dest)) continue
+                                    val absStart = bodyAbs + span.start
+                                    val seen = seenStoredNames ?: HashSet<String>().also { seenStoredNames = it }
+                                    if (seen.add(dest)) {
+                                        val legend = span.embed.alt.takeIf { it.isNotBlank() }
+                                        val displayName = fileNamesByStoredName[dest] ?: legend ?: dest
+                                        val list = allAttachments ?: mutableListOf<DeepSearchAttachment>().also { allAttachments = it }
+                                        list += DeepSearchAttachment(
+                                            storedName = dest,
+                                            displayName = displayName,
+                                            legend = legend,
+                                            lineNumber = lineNum,
+                                            offsetInNote = pos + absStart,
+                                            lengthInNote = span.end - span.start,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (trimmedStart.startsWith("```")) {
+                    var ticks = 0
+                    while (ticks < trimmedStart.length && trimmedStart[ticks] == '`') ticks++
+                    if (ticks >= fenceTicks && trimmedStart.substring(ticks).trimNoteeSpaces().isEmpty()) {
+                        inMapFence = false
+                    }
+                } else if (hasEmbed) {
+                    val spans = noteeEmbedSpansOf(trimmedStart)
+                    if (spans != null) {
+                        for (span in spans) {
+                            val dest = span.embed.dest
+                            if (!STORED_NAME.matches(dest)) continue
+                            val absStart = leadingSpaces + span.start
+                            val seen = seenStoredNames ?: HashSet<String>().also { seenStoredNames = it }
+                            if (seen.add(dest)) {
+                                val legend = span.embed.alt.takeIf { it.isNotBlank() }
+                                val displayName = fileNamesByStoredName[dest] ?: legend ?: dest
+                                val list = allAttachments ?: mutableListOf<DeepSearchAttachment>().also { allAttachments = it }
+                                list += DeepSearchAttachment(
+                                    storedName = dest,
+                                    displayName = displayName,
+                                    legend = legend,
+                                    lineNumber = lineNum,
+                                    offsetInNote = pos + absStart,
+                                    lengthInNote = span.end - span.start,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (nextLf < 0) break
+        pos = nextLf + 1
+        lineNum++
+    }
+
+    return allAttachments ?: emptyList()
+}
 
 private fun splitLinesWithOffsets(content: String, fileNamesByStoredName: Map<String, String>): Pair<List<LineSlice>, List<DeepSearchAttachment>> {
     val lines = mutableListOf<LineSlice>()
@@ -417,6 +646,28 @@ fun buildDeepSearchCorpus(
     unlockedEncryptedBodies: Map<Long, String> = emptyMap(),
     activeEditorNoteId: Long? = null,
     activeEditorText: String? = null,
+): DeepSearchCorpus = buildDeepSearchCorpusInternal(
+    spacesTree = spacesTree,
+    sharedWithMeTree = sharedWithMeTree,
+    sharedWithMeLabel = sharedWithMeLabel,
+    untitledLabel = untitledLabel,
+    fileNamesByStoredName = fileNamesByStoredName,
+    unlockedEncryptedBodies = unlockedEncryptedBodies,
+    activeEditorNoteId = activeEditorNoteId,
+    activeEditorText = activeEditorText,
+    cache = null,
+)
+
+private fun buildDeepSearchCorpusInternal(
+    spacesTree: SpacesTree,
+    sharedWithMeTree: SharedWithMeTree,
+    sharedWithMeLabel: String,
+    untitledLabel: String,
+    fileNamesByStoredName: Map<String, String>,
+    unlockedEncryptedBodies: Map<Long, String>,
+    activeEditorNoteId: Long?,
+    activeEditorText: String?,
+    cache: DeepSearchCorpusCache?,
 ): DeepSearchCorpus {
     val documents = mutableListOf<DeepSearchDocument>()
     val seenNoteIds = HashSet<Long>()
@@ -440,12 +691,37 @@ fun buildDeepSearchCorpus(
         isUnlockedEncrypted: Boolean,
     ) {
         if (note.deletedAt != null || !seenNoteIds.add(note.id)) return
+        val isFromEditor = note.id == activeEditorNoteId && activeEditorText != null
         val content = when {
-            note.id == activeEditorNoteId && activeEditorText != null -> activeEditorText
+            isFromEditor -> activeEditorText!!
             note.holdsItsText -> note.content
             else -> unlockedEncryptedBodies[note.id] ?: ""
         }
-        val (_, attachments) = splitLinesWithOffsets(content, fileNamesByStoredName)
+        val attachments = if (cache == null) {
+            extractAttachmentsOnly(content, fileNamesByStoredName)
+        } else {
+            val cacheKey = DeepSearchNoteCacheKey(note.id, note.updatedInstant, note.title)
+            val cached = cache.getEntry(note.id)
+            val canReuse = cached != null &&
+                cached.key == cacheKey &&
+                cached.fileNames == fileNamesByStoredName &&
+                (cached.content === content || (cached.content.length == content.length && cached.content == content))
+            if (canReuse) {
+                cached!!.attachments
+            } else {
+                val parsedAttachments = extractAttachmentsOnly(content, fileNamesByStoredName)
+                cache.putEntry(
+                    note.id,
+                    DeepSearchNoteEntry(
+                        key = cacheKey,
+                        content = content,
+                        attachments = parsedAttachments,
+                        fileNames = fileNamesByStoredName,
+                    ),
+                )
+                parsedAttachments
+            }
+        }
         documents += DeepSearchDocument(
             spaceId = spaceId,
             spaceName = spaceName,
@@ -547,6 +823,8 @@ fun buildDeepSearchCorpus(
             )
         }
     }
+
+    cache?.retainOnly(seenNoteIds)
 
     return DeepSearchCorpus(
         documents = documents,

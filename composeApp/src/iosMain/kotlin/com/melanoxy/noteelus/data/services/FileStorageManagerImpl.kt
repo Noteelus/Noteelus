@@ -11,12 +11,16 @@ import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDataReadingMappedIfSafe
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileType
+import platform.Foundation.NSFileTypeRegular
+import platform.Foundation.NSFileTypeSymbolicLink
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.dataWithBytes
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.getBytes
+import platform.Foundation.writeToFile
 
 class FileStorageManagerImpl : FileStorageManager {
     private val fileManager = NSFileManager.defaultManager()
@@ -124,6 +128,22 @@ class FileStorageManagerImpl : FileStorageManager {
         fileManager.fileExistsAtPath(filePath) && isFileInAppDirectory(fileURL)
     }
 
+    @OptIn(ExperimentalForeignApi::class)
+    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> = withContext(Dispatchers.Default) {
+        val baseDirUrl = getAppSupportDirectory()
+        val basePath = baseDirUrl.path ?: return@withContext emptySet<String>() to emptySet<String>()
+        val canonicalBase = canonicalBasePath(baseDirUrl) ?: return@withContext emptySet<String>() to emptySet<String>()
+        val storageNames = scanPlainFileNamesIos(basePath, canonicalBase)
+        val tempPath = getTempStoragePath()
+        val tempResolved = NSURL.fileURLWithPath(tempPath).URLByResolvingSymlinksInPath?.path?.trimEnd('/')
+        val tempNames = if (tempResolved != null && (tempResolved == canonicalBase || tempResolved.startsWith("$canonicalBase/"))) {
+            scanPlainFileNamesIos(tempPath, canonicalBase)
+        } else {
+            emptySet()
+        }
+        storageNames to tempNames
+    }
+
     override fun appendToCrashLog(entry: String) {
         try {
             val path = getAppSupportDirectory().URLByAppendingPathComponent(CRASH_LOG_FILE_NAME)?.path ?: return
@@ -143,10 +163,47 @@ class FileStorageManagerImpl : FileStorageManager {
         }
     }
 
+    @kotlin.concurrent.Volatile
+    private var cachedCanonicalBase: Pair<String, String>? = null
+
+    private fun canonicalBasePath(baseDirUrl: NSURL = getAppSupportDirectory()): String? {
+        val rawPath = baseDirUrl.path ?: return null
+        val cached = cachedCanonicalBase
+        if (cached != null && cached.first == rawPath) return cached.second
+        val resolved = baseDirUrl.URLByResolvingSymlinksInPath?.path?.trimEnd('/') ?: return null
+        if (fileManager.fileExistsAtPath(rawPath)) {
+            cachedCanonicalBase = rawPath to resolved
+        }
+        return resolved
+    }
+
     private fun isFileInAppDirectory(fileURL: NSURL): Boolean {
-        val base = getAppSupportDirectory().URLByResolvingSymlinksInPath?.path?.trimEnd('/') ?: return false
+        val base = canonicalBasePath() ?: return false
         val target = fileURL.URLByResolvingSymlinksInPath?.path?.trimEnd('/') ?: return false
         return target == base || target.startsWith("$base/")
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    private fun scanPlainFileNamesIos(dirPath: String, canonicalBase: String): Set<String> {
+        val entries = fileManager.contentsOfDirectoryAtPath(dirPath, error = null) ?: return emptySet()
+        val result = HashSet<String>(entries.size)
+        for (rawEntry in entries) {
+            val name = rawEntry as? String ?: continue
+            val itemPath = "$dirPath/$name"
+            val attrs = fileManager.attributesOfItemAtPath(itemPath, error = null) ?: continue
+            when (attrs[NSFileType] as? String) {
+                NSFileTypeRegular -> result += name
+                NSFileTypeSymbolicLink -> {
+                    if (fileManager.fileExistsAtPath(itemPath)) {
+                        val resolved = NSURL.fileURLWithPath(itemPath).URLByResolvingSymlinksInPath?.path?.trimEnd('/')
+                        if (resolved != null && (resolved == canonicalBase || resolved.startsWith("$canonicalBase/"))) {
+                            result += name
+                        }
+                    }
+                }
+            }
+        }
+        return result
     }
 }
 

@@ -77,7 +77,7 @@ fun noteeEditorResultsOf(
 
     // The values of a text of the note, from start to end
     fun valuesIn(start: Int, end: Int) {
-        if (start >= end || text.indexOf('$', start).let { it < 0 || it >= end }) return
+        if (start >= end || !hasCharInRange(text, '$', start, end)) return
         for (site in findNoteeValues(text.substring(start, end))) {
             val shown = inlineOf(site.source)
             val siteStart = start + site.start
@@ -105,7 +105,7 @@ fun noteeEditorResultsOf(
             }
             is NoteeBlock.Directive -> {
                 val field = values.valueOfField(block)
-                if (field != null && "\${" in text.substring(block.start, block.end)) add(block.start, block.end, field, isOpenAtEnd = false)
+                if (field != null && hasDollarBraceInRange(text, block.start, block.end)) add(block.start, block.end, field, isOpenAtEnd = false)
             }
             is NoteeBlock.Paragraph, is NoteeBlock.Title, is NoteeBlock.Quote, is NoteeBlock.ItemList -> valuesIn(block.start, block.end)
             else -> {}
@@ -113,4 +113,17 @@ fun noteeEditorResultsOf(
     }
     results.sortBy { it.start }
     return results
+}
+
+private fun hasCharInRange(text: String, ch: Char, start: Int, end: Int): Boolean {
+    for (i in start until end) if (text[i] == ch) return true
+    return false
+}
+
+private fun hasDollarBraceInRange(text: String, start: Int, end: Int): Boolean {
+    val limit = end - 1
+    for (i in start until limit) {
+        if (text[i] == '$' && text[i + 1] == '{') return true
+    }
+    return false
 }

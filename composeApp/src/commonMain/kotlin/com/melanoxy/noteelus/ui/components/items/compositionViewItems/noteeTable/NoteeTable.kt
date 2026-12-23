@@ -46,10 +46,24 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTopItemIndex
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTopItemKey
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneViewport
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -127,6 +141,11 @@ import androidx.compose.runtime.getValue
 // How wide a column grows at most: past it, the text of its cells goes on over several lines
 private val MaxCellWidth = 240.dp
 
+// Tables with more than this many body rows use viewport-bounded virtualization when inside the
+// scrollable pane (bypassed during PDF export / snapshot / standalone rendering).
+private const val VIRTUALIZE_ROW_THRESHOLD = 12
+private const val VIRTUALIZE_OVERSCAN_ROWS = 3
+
 // The cells last copied from a table of the app: the text put on the clipboard, and the colours of
 // its cells. A paste of that very text gives the cells their colours back; any other text, as one
 // copied from a spreadsheet, keeps the colours of the cells it lands on
@@ -177,12 +196,14 @@ fun NoteeTable(
 
     // When the note's cells change after an action, the targeted cell takes the focus. Their colours
     // count: a colour changes no text, and the cell must still get the focus back
-    val currentSources = sourcesOf(uiState)
-    LaunchedEffect(pendingFocus, currentSources) {
-        val pending = pendingFocus
-        if (pending != null && pending.second != currentSources) {
-            editing = pending.first
-            pendingFocus = null
+    if (pendingFocus != null) {
+        val currentSources = sourcesOf(uiState)
+        LaunchedEffect(pendingFocus, currentSources) {
+            val pending = pendingFocus
+            if (pending != null && pending.second != currentSources) {
+                editing = pending.first
+                pendingFocus = null
+            }
         }
     }
 
@@ -383,8 +404,7 @@ fun NoteeTable(
     val scroll = rememberScrollState()
     // Read as a flag, so that a table that fits never pays for the cue
     val isWiderThanThePane by remember { derivedStateOf { scroll.maxValue > 0 } }
-    var pointerCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var activeGrip by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    val pointerState = remember { TablePointerState() }
     val isTouch = LocalPaneBlocks.current?.isTouch == true
     val focusedRow = editing?.first?.takeIf { it >= 0 }
     val focusedColumn = editing?.takeIf { it.first >= NOTEE_HEADER_ROW }?.second
@@ -477,9 +497,9 @@ fun NoteeTable(
                             when (event.type) {
                                 PointerEventType.Enter, PointerEventType.Move -> {
                                     val at = event.changes.first().position
-                                    pointerCell = lines.cellAt(Offset(at.x + scroll.value, at.y))
+                                    pointerState.pointerCell = lines.cellAt(Offset(at.x + scroll.value, at.y))
                                 }
-                                PointerEventType.Exit -> pointerCell = null
+                                PointerEventType.Exit -> pointerState.pointerCell = null
                             }
                         }
                     }
@@ -580,17 +600,16 @@ fun NoteeTable(
             )
         }
         if (isInPane) {
-            TableGrips(
+            TableGripsOverlay(
                 modifier = Modifier.matchParentSize(),
                 lines = lines,
                 scroll = scroll,
                 rowCount = rowCount,
                 columnCount = columnCount,
-                rowShown = { row -> tableGripIsShown(row, focusedRow, pointerCell?.first, isTouch) },
-                columnShown = { column -> tableGripIsShown(column, focusedColumn, pointerCell?.second, isTouch) },
+                focusedRow = focusedRow,
+                focusedColumn = focusedColumn,
+                pointerState = pointerState,
                 isTouch = isTouch,
-                active = activeGrip,
-                onActiveChange = { grip, isActive -> activeGrip = if (isActive) grip else activeGrip?.takeIf { it != grip } },
                 rowEntries = { row ->
                     tableRowEntries(row, rowCount, List(columnCount) { latest.backgrounds.getOrNull(row)?.getOrNull(it) }, ::onAction)
                 },
@@ -628,6 +647,381 @@ fun NoteeTable(
 
 }
 
+@Immutable
+private class TableColumnAlignments(val alignments: List<NoteeTableAlignment>) {
+    override fun equals(other: Any?): Boolean = other is TableColumnAlignments && alignments == other.alignments
+    override fun hashCode(): Int = alignments.hashCode()
+}
+
+@Immutable
+private class TableHeaderRowUiState(
+    val columns: List<NoteeTableColumnUiState>,
+    val headerSources: List<String>,
+    val headerBackgrounds: List<NoteeColor?>,
+    val isOnlyRow: Boolean,
+) {
+    fun sameAs(
+        columns: List<NoteeTableColumnUiState>,
+        headerSources: List<String>,
+        headerBackgrounds: List<NoteeColor?>,
+        isOnlyRow: Boolean,
+    ): Boolean =
+        this.isOnlyRow == isOnlyRow &&
+            this.columns == columns &&
+            this.headerSources == headerSources &&
+            this.headerBackgrounds == headerBackgrounds
+}
+
+@Immutable
+private class TableRowUiState(
+    val row: Int,
+    val cells: List<AnnotatedString>,
+    val sources: List<String>?,
+    val backgrounds: List<NoteeColor?>?,
+    val cellImages: List<NoteeTableCellImage?>?,
+    val cellCheckboxes: List<Boolean?>?,
+    val rowHasMedia: Boolean,
+    val isBottomRow: Boolean,
+) {
+    fun sameAs(
+        row: Int,
+        cells: List<AnnotatedString>,
+        sources: List<String>?,
+        backgrounds: List<NoteeColor?>?,
+        cellImages: List<NoteeTableCellImage?>?,
+        cellCheckboxes: List<Boolean?>?,
+        rowHasMedia: Boolean,
+        isBottomRow: Boolean,
+    ): Boolean =
+        this.row == row &&
+            this.isBottomRow == isBottomRow &&
+            this.rowHasMedia == rowHasMedia &&
+            this.cells == cells &&
+            this.sources == sources &&
+            this.backgrounds == backgrounds &&
+            this.cellImages == cellImages &&
+            this.cellCheckboxes == cellCheckboxes
+}
+
+@Stable
+private class TablePointerState {
+    var pointerCell by mutableStateOf<Pair<Int, Int>?>(null)
+    var activeGrip by mutableStateOf<Pair<Boolean, Int>?>(null)
+}
+
+@Composable
+private fun TableGripsOverlay(
+    modifier: Modifier,
+    lines: GridLines,
+    scroll: ScrollState,
+    rowCount: Int,
+    columnCount: Int,
+    focusedRow: Int?,
+    focusedColumn: Int?,
+    pointerState: TablePointerState,
+    isTouch: Boolean,
+    rowEntries: @Composable (Int) -> List<NoteeMenuEntry>,
+    columnEntries: @Composable (Int) -> List<NoteeMenuEntry>,
+) {
+    val pointerCell = pointerState.pointerCell
+    TableGrips(
+        modifier = modifier,
+        lines = lines,
+        scroll = scroll,
+        rowCount = rowCount,
+        columnCount = columnCount,
+        focusedRow = focusedRow,
+        pointedRow = pointerCell?.first,
+        focusedColumn = focusedColumn,
+        pointedColumn = pointerCell?.second,
+        isTouch = isTouch,
+        active = pointerState.activeGrip,
+        onActiveChange = { grip, isActive ->
+            pointerState.activeGrip = if (isActive) grip else pointerState.activeGrip?.takeIf { it != grip }
+        },
+        rowEntries = rowEntries,
+        columnEntries = columnEntries,
+    )
+}
+
+@Stable
+private class TableGridController(
+    val latestUiState: State<NoteeTableUiState>,
+    val latestSelection: State<CellSelection?>,
+) {
+    var onSelectCell: (Pair<Int, Int>) -> Unit = {}
+    var onMoveCell: (Pair<Int, Int>, NoteeCellMove) -> Unit = { _, _ -> }
+    var onLeaveCell: (Pair<Int, Int>) -> Unit = {}
+    var onAction: (NoteeTableAction) -> Unit = {}
+    var onExtend: (from: Pair<Int, Int>, rows: Int, columns: Int) -> Boolean = { _, _, _ -> false }
+    var selectionEntries: @Composable (CellSelection) -> List<NoteeMenuEntry> = { emptyList() }
+    var viewer: NoteeLargeViewer? = null
+    var insertEntry: NoteeMenuEntry.SubMenu? = null
+
+    fun toggleCheckbox(row: Int, column: Int, next: Boolean) {
+        latestUiState.value.onCheckboxToggle?.invoke(row, column, next)
+    }
+
+    fun openImage(viewerIndex: Int) {
+        viewer?.open(latestUiState.value.menuKey, viewerIndex)
+    }
+
+    @Composable
+    fun headerMenuEntries(column: Int): List<NoteeMenuEntry> {
+        val uiState = latestUiState.value
+        val columnCount = uiState.columns.size
+        val columnColours = List(1 + uiState.rows.size) { r ->
+            if (r == 0) uiState.headerBackgrounds.getOrNull(column)
+            else uiState.backgrounds.getOrNull(r - 1)?.getOrNull(column)
+        }
+        return withTheTablesInsert(tableHeaderMenuEntries(column, columnCount, columnColours, onAction), insertEntry)
+    }
+
+    @Composable
+    fun bodyMenuEntries(row: Int, column: Int, isSelected: Boolean): List<NoteeMenuEntry> {
+        val uiState = latestUiState.value
+        val columnCount = uiState.columns.size
+        val rowCount = uiState.rows.size
+        val rowColours = List(columnCount) { uiState.backgrounds.getOrNull(row)?.getOrNull(it) }
+        val columnColours = List(1 + rowCount) { r ->
+            if (r == 0) uiState.headerBackgrounds.getOrNull(column)
+            else uiState.backgrounds.getOrNull(r - 1)?.getOrNull(column)
+        }
+        val rowEntries = tableRowMenuEntries(row, rowCount, column, columnCount, rowColours, columnColours, onAction)
+        val selected = latestSelection.value?.within(rowCount, columnCount)
+        val ownEntries = if (isSelected && selected != null) {
+            selectionEntries(selected)
+        } else {
+            listOf(
+                tableColourEntry(listOf(rowColours[column])) { colour ->
+                    onAction(NoteeTableAction.ColourCells(NoteeCellRect(row, column, row, column), colour))
+                }
+            )
+        }
+        return withTheTablesInsert(ownEntries + NoteeMenuEntry.Divider + rowEntries, insertEntry)
+    }
+}
+
+private const val UNMEASURED_CELL_WIDTH = -1
+
+private class CachedRowMetrics(
+    val cells: List<AnnotatedString>,
+    val images: List<NoteeTableCellImage?>?,
+    val checkboxes: List<Boolean?>?,
+    val unwrappedWidths: IntArray,
+    var premeasuredCappedHeights: IntArray? = null,
+    var usedContentWidths: IntArray? = null,
+    var rowHeight: Int = 0,
+)
+
+private class TableLayoutMetrics(
+    val widths: IntArray,
+    val heights: IntArray,
+    val columnEdges: IntArray,
+    val rowEdges: IntArray,
+) {
+    val totalWidth: Int get() = columnEdges.lastOrNull() ?: 0
+    val totalHeight: Int get() = rowEdges.lastOrNull() ?: 0
+}
+
+private class TableMetricsCache(
+    private val textMeasurer: TextMeasurer,
+    private val headerStyle: TextStyle,
+    private val bodyStyle: TextStyle,
+    private val padH: Int,
+    private val padV: Int,
+    private val maxCellWidth: Int,
+    private val thumbW: Int,
+    private val thumbH: Int,
+    private val checkboxSize: Int,
+) {
+    private val singleLineHeaderHeight: Int = textMeasurer.measure(AnnotatedString(""), headerStyle).size.height
+    private val singleLineBodyHeight: Int = textMeasurer.measure(AnnotatedString(""), bodyStyle).size.height
+
+    private var cachedHeaderCells: List<AnnotatedString>? = null
+    private var cachedHeaderWidths: IntArray? = null
+    private var cachedHeaderUsedContentWidths: IntArray? = null
+    private var cachedHeaderHeight: Int = 0
+
+    private val unwrappedWidthCache = HashMap<AnnotatedString, Int>()
+    private val cachedRows = ArrayList<CachedRowMetrics>()
+
+    private fun measureUnwrappedBodyWidth(text: AnnotatedString): Int {
+        if (text.isEmpty()) return padH
+        unwrappedWidthCache[text]?.let { return it }
+        val w = textMeasurer.measure(text, bodyStyle).size.width + padH
+        if (unwrappedWidthCache.size < 2048) unwrappedWidthCache[text] = w
+        return w
+    }
+
+    fun compute(uiState: NoteeTableUiState): TableLayoutMetrics {
+        val columnCount = uiState.columns.size
+        val rowCount = uiState.rows.size
+        if (columnCount == 0) {
+            return TableLayoutMetrics(IntArray(0), IntArray(0), IntArray(1), IntArray(1))
+        }
+
+        val widths = IntArray(columnCount)
+        val headerCells = List(columnCount) { uiState.columns[it].header }
+        val headerWidths = if (cachedHeaderCells == headerCells && cachedHeaderWidths?.size == columnCount) {
+            cachedHeaderWidths!!
+        } else {
+            IntArray(columnCount) { c ->
+                val text = headerCells[c]
+                if (text.isEmpty()) padH else textMeasurer.measure(text, headerStyle).size.width + padH
+            }.also {
+                cachedHeaderCells = headerCells
+                cachedHeaderWidths = it
+                cachedHeaderUsedContentWidths = null
+            }
+        }
+        for (c in 0 until columnCount) {
+            widths[c] = maxOf(widths[c], headerWidths[c].coerceAtMost(maxCellWidth))
+        }
+
+        val maxContentWidth = (maxCellWidth - padH).coerceAtLeast(1)
+        val rowEntries = ArrayList<CachedRowMetrics>(rowCount)
+        for (r in 0 until rowCount) {
+            val rowCells = uiState.rows[r]
+            val rowImages = uiState.cellImages.getOrNull(r)
+            val rowCheckboxes = uiState.cellCheckboxes.getOrNull(r)
+            val prev = cachedRows.getOrNull(r)
+            val entry = if (
+                prev != null &&
+                prev.unwrappedWidths.size == columnCount &&
+                prev.cells == rowCells &&
+                prev.images == rowImages &&
+                prev.checkboxes == rowCheckboxes
+            ) {
+                prev
+            } else {
+                var preCappedHeights: IntArray? = null
+                val cellWidths = IntArray(columnCount) { c ->
+                    when {
+                        rowImages?.getOrNull(c) != null -> thumbW + padH
+                        rowCheckboxes?.getOrNull(c) != null -> checkboxSize + padH
+                        else -> {
+                            val text = rowCells.getOrNull(c)
+                            if (text == null || text.isEmpty()) {
+                                padH
+                            } else if (widths[c] >= maxCellWidth) {
+                                // Column already reached MaxCellWidth: measure once at maxContentWidth
+                                val measured = textMeasurer.measure(
+                                    text,
+                                    bodyStyle,
+                                    constraints = Constraints(maxWidth = maxContentWidth),
+                                )
+                                if (preCappedHeights == null) preCappedHeights = IntArray(columnCount) { -1 }
+                                preCappedHeights!![c] = measured.size.height + padV
+                                UNMEASURED_CELL_WIDTH
+                            } else {
+                                measureUnwrappedBodyWidth(text)
+                            }
+                        }
+                    }
+                }
+                CachedRowMetrics(rowCells, rowImages, rowCheckboxes, cellWidths, premeasuredCappedHeights = preCappedHeights).also {
+                    if (r < cachedRows.size) cachedRows[r] = it else cachedRows.add(it)
+                }
+            }
+            rowEntries.add(entry)
+            for (c in 0 until columnCount) {
+                var w = entry.unwrappedWidths[c]
+                if (w == UNMEASURED_CELL_WIDTH && widths[c] < maxCellWidth) {
+                    val text = entry.cells.getOrNull(c)
+                    w = if (text == null || text.isEmpty()) padH else measureUnwrappedBodyWidth(text)
+                    entry.unwrappedWidths[c] = w
+                }
+                if (w >= 0) {
+                    widths[c] = maxOf(widths[c], w.coerceAtMost(maxCellWidth))
+                }
+            }
+        }
+        while (cachedRows.size > rowCount) {
+            cachedRows.removeAt(cachedRows.lastIndex)
+        }
+
+        val contentMaxWidths = IntArray(columnCount) { (widths[it] - padH).coerceAtLeast(1) }
+        val heights = IntArray(1 + rowCount)
+
+        heights[0] = if (cachedHeaderUsedContentWidths?.contentEquals(contentMaxWidths) == true) {
+            cachedHeaderHeight
+        } else {
+            var maxH = 0
+            for (c in 0 until columnCount) {
+                val text = headerCells[c]
+                val h = when {
+                    text.isEmpty() -> singleLineHeaderHeight + padV
+                    headerWidths[c] <= widths[c] && text.spanStyles.isEmpty() && '\n' !in text.text ->
+                        singleLineHeaderHeight + padV
+                    else -> textMeasurer.measure(text, headerStyle, constraints = Constraints(maxWidth = contentMaxWidths[c])).size.height + padV
+                }
+                if (h > maxH) maxH = h
+            }
+            cachedHeaderUsedContentWidths = contentMaxWidths.copyOf()
+            cachedHeaderHeight = maxH
+            maxH
+        }
+
+        for (r in 0 until rowCount) {
+            val entry = rowEntries[r]
+            val used = entry.usedContentWidths
+            val canReuse = used != null && used.contentEquals(contentMaxWidths)
+            heights[1 + r] = if (canReuse) {
+                entry.rowHeight
+            } else {
+                var maxH = 0
+                val rowCells = entry.cells
+                val rowImages = entry.images
+                val rowCheckboxes = entry.checkboxes
+                for (c in 0 until columnCount) {
+                    val preCappedH = entry.premeasuredCappedHeights?.getOrNull(c) ?: -1
+                    val h = when {
+                        rowImages?.getOrNull(c) != null -> thumbH + padV
+                        rowCheckboxes?.getOrNull(c) != null -> checkboxSize + padV
+                        preCappedH >= 0 && contentMaxWidths[c] == maxContentWidth -> preCappedH
+                        else -> {
+                            val text = rowCells.getOrNull(c)
+                            when {
+                                text == null || text.isEmpty() -> singleLineBodyHeight + padV
+                                entry.unwrappedWidths[c] in 0..widths[c] && text.spanStyles.isEmpty() && '\n' !in text.text ->
+                                    singleLineBodyHeight + padV
+                                else -> textMeasurer.measure(
+                                    text,
+                                    bodyStyle,
+                                    constraints = Constraints(maxWidth = contentMaxWidths[c]),
+                                ).size.height + padV
+                            }
+                        }
+                    }
+                    if (h > maxH) maxH = h
+                }
+                entry.usedContentWidths = contentMaxWidths
+                entry.rowHeight = maxH
+                maxH
+            }
+        }
+
+        val columnEdges = IntArray(columnCount + 1)
+        for (c in 0 until columnCount) columnEdges[c + 1] = columnEdges[c] + widths[c]
+        val rowEdges = IntArray(1 + rowCount + 1)
+        for (r in 0 until 1 + rowCount) rowEdges[r + 1] = rowEdges[r] + heights[r]
+        return TableLayoutMetrics(widths, heights, columnEdges, rowEdges)
+    }
+}
+
+private fun findBodyRowAtY(rowEdges: IntArray, rowCount: Int, y: Int): Int {
+    if (rowCount <= 1) return 0
+    var lo = 0
+    var hi = rowCount - 1
+    while (lo < hi) {
+        val mid = (lo + hi + 1) ushr 1
+        // Body row `mid` starts at `rowEdges[1 + mid]`.
+        if (rowEdges[1 + mid] <= y) lo = mid else hi = mid - 1
+    }
+    return lo
+}
+
 // The header cells, then the cells of each row, laid out on a grid. A tap on a cell gives it
 // the focus, unless the table is read-only
 @Composable
@@ -650,76 +1044,354 @@ private fun NoteeTableCells(
     val columnCount = uiState.columns.size
     val rowCount = uiState.rows.size
     val shape = RoundedCornerShape(CornerShapeInSize)
-    val latestSelection by rememberUpdatedState(selection)
+    val latestUiState = rememberUpdatedState(uiState)
+    val latestSelection = rememberUpdatedState(selection)
     val latestEditing by rememberUpdatedState(editing)
-    // The selection's menu comes above the menu of each row it covers
     val selected = selection?.within(rowCount, columnCount)
-    val selectedEntries = selected?.let { selectionEntries(it) }
-    fun columnColours(column: Int) = listOf(uiState.headerBackgrounds.getOrNull(column)) + uiState.backgrounds.map { it.getOrNull(column) }
-    // The table's « Insérer », written under the table, in the menu of each of its cells
-    val insert = LocalPaneItemInsert.current?.entry
+    val selRect = selected?.rect
+    val isSingleCellSelection = selected?.isOneCell != false
 
-    Layout(
-        modifier = Modifier
-            .cellSelection(
-                lines = lines,
-                isEnabled = isInPane && uiState.onCellChange != null,
-                selection = { latestSelection },
-                focused = { latestEditing },
-                onSelect = onSelect,
-                onEnd = onEndSelection,
-                onDragAway = onDragAway,
+    val controller = remember {
+        TableGridController(
+            latestUiState = latestUiState,
+            latestSelection = latestSelection,
+        )
+    }
+    controller.onSelectCell = onSelectCell
+    controller.onMoveCell = onMoveCell
+    controller.onLeaveCell = onLeaveCell
+    controller.onAction = onAction
+    controller.onExtend = onExtend
+    controller.selectionEntries = selectionEntries
+    val viewer = LocalNoteeLargeViewer.current?.takeIf { LocalPictureLoads.current == null }
+    controller.viewer = viewer
+    controller.insertEntry = LocalPaneItemInsert.current?.entry
+
+    val canEdit = uiState.onCellChange != null
+    val canToggleCheckbox = uiState.onCheckboxToggle != null
+    val hasToolbar = uiState.toolbar != null
+    val hasViewer = viewer != null
+    val menuKey = uiState.menuKey
+
+    val rawAlignments = remember(uiState.columns) {
+        TableColumnAlignments(uiState.columns.map { it.alignment })
+    }
+    val headerHolder = remember { arrayOfNulls<TableHeaderRowUiState>(1) }
+    val headerRowState = remember(uiState.columns, uiState.headerSources, uiState.headerBackgrounds, rowCount) {
+        val isOnlyRow = rowCount == 0
+        val prev = headerHolder[0]
+        if (prev != null && prev.sameAs(uiState.columns, uiState.headerSources, uiState.headerBackgrounds, isOnlyRow)) {
+            prev
+        } else {
+            TableHeaderRowUiState(uiState.columns, uiState.headerSources, uiState.headerBackgrounds, isOnlyRow).also {
+                headerHolder[0] = it
+            }
+        }
+    }
+    val cachedRowStates = remember { ArrayList<TableRowUiState>() }
+    val rowStates = remember(uiState, cachedRowStates) {
+        List(rowCount) { r ->
+            val cells = uiState.rows[r]
+            val sources = uiState.sources.getOrNull(r)
+            val backgrounds = uiState.backgrounds.getOrNull(r)
+            val cellImages = uiState.cellImages.getOrNull(r)
+            val cellCheckboxes = uiState.cellCheckboxes.getOrNull(r)
+            val rowHasMedia = cellImages?.any { it != null } == true
+            val isBottomRow = r == rowCount - 1
+            val prev = cachedRowStates.getOrNull(r)
+            if (prev != null && prev.sameAs(r, cells, sources, backgrounds, cellImages, cellCheckboxes, rowHasMedia, isBottomRow)) {
+                prev
+            } else {
+                TableRowUiState(r, cells, sources, backgrounds, cellImages, cellCheckboxes, rowHasMedia, isBottomRow).also {
+                    if (r < cachedRowStates.size) cachedRowStates[r] = it else cachedRowStates.add(it)
+                }
+            }
+        }.also {
+            while (cachedRowStates.size > rowCount) cachedRowStates.removeAt(cachedRowStates.lastIndex)
+        }
+    }
+
+    val reportRowEnd = LocalPageBreaks.current
+    val rowEnd = if (reportRowEnd == null) Modifier else Modifier.onGloballyPositioned(reportRowEnd)
+
+    val gridModifier = Modifier
+        .cellSelection(
+            lines = lines,
+            isEnabled = isInPane && canEdit,
+            selection = { latestSelection.value },
+            focused = { latestEditing },
+            onSelect = onSelect,
+            onEnd = onEndSelection,
+            onDragAway = onDragAway,
+        )
+        .clip(shape)
+        .border(1.dp, Notee.colors.borderSoft, shape)
+        .cellSelectionDrawn(lines, { latestSelection.value }, Notee.colors.accent, DefaultBorderSize, CornerShapeInSize)
+
+    val viewport = LocalPaneViewport.current
+    val shouldVirtualize = !LocalDrawsPdf.current &&
+        reportRowEnd == null &&
+        viewport != null &&
+        columnCount > 0 &&
+        rowCount > VIRTUALIZE_ROW_THRESHOLD
+
+    if (shouldVirtualize) {
+        val density = LocalDensity.current
+        val textMeasurer = rememberTextMeasurer(cacheSize = 64)
+        val baseBodyStyle = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+        val baseHeaderStyle = baseBodyStyle.copy(fontWeight = FontWeight.Bold)
+        val padH = with(density) { MediumPadding.roundToPx() * 2 }
+        val padV = with(density) { (MediumPadding / 2).roundToPx() * 2 }
+        val maxCellWidth = with(density) { MaxCellWidth.roundToPx() }
+        val thumbW = with(density) { TableThumbWidth.roundToPx() }
+        val thumbH = with(density) { TableThumbHeight.roundToPx() }
+        val checkboxSize = with(density) { 18.dp.roundToPx() }
+
+        val metricsCache = remember(
+            textMeasurer, baseHeaderStyle, baseBodyStyle, padH, padV, maxCellWidth, thumbW, thumbH, checkboxSize,
+        ) {
+            TableMetricsCache(
+                textMeasurer = textMeasurer,
+                headerStyle = baseHeaderStyle,
+                bodyStyle = baseBodyStyle,
+                padH = padH,
+                padV = padV,
+                maxCellWidth = maxCellWidth,
+                thumbW = thumbW,
+                thumbH = thumbH,
+                checkboxSize = checkboxSize,
             )
-            .clip(shape)
-            .border(1.dp, Notee.colors.borderSoft, shape)
-            .cellSelectionDrawn(lines, { latestSelection }, Notee.colors.accent, DefaultBorderSize, CornerShapeInSize),
-        content = {
-            // The first cell of a row ends where the row ends: a page of an export may end there
-            val reportRowEnd = LocalPageBreaks.current
-            val rowEnd = if (reportRowEnd == null) Modifier else Modifier.onGloballyPositioned(reportRowEnd)
+        }
+        val metrics = remember(uiState, metricsCache) {
+            metricsCache.compute(uiState).also { computed ->
+                lines.columns = computed.columnEdges
+                lines.rows = computed.rowEdges
+            }
+        }
 
-            uiState.columns.forEachIndexed { index, column ->
-                TableGridCell(
-                    uiState = uiState, row = NOTEE_HEADER_ROW, column = index, text = column.header, isHeader = true,
-                    source = uiState.headerSources.getOrNull(index), editing = editing, isInPane = isInPane,
-                    menuKey = "${uiState.menuKey} column $index",
-                    entries = { withTheTablesInsert(tableHeaderMenuEntries(index, columnCount, columnColours(index), onAction), insert) },
-                    background = uiState.headerBackgrounds.getOrNull(index),
-                    outer = if (index == 0) rowEnd else Modifier,
-                    onSelectCell = onSelectCell, onMoveCell = onMoveCell, onLeaveCell = onLeaveCell,
-                )
+        val topItemKey = LocalPaneTopItemKey.current
+        val topItemIndex = LocalPaneTopItemIndex.current
+        val windowHeightPx = LocalWindowInfo.current.containerSize.height.coerceAtLeast(1)
+        var gridOffsetInTopItem by remember(topItemKey) { mutableIntStateOf(0) }
+
+        val visibleRangeState = remember(viewport, topItemKey, topItemIndex, metrics, windowHeightPx) {
+            derivedStateOf {
+                val layoutInfo = viewport.scrollState.layoutInfo
+                val viewportHeight = layoutInfo.viewportSize.height.takeIf { it > 0 } ?: windowHeightPx
+                val totalGridHeight = metrics.totalHeight
+                val topInfo = if (topItemKey != null) {
+                    layoutInfo.visibleItemsInfo.firstOrNull { it.key == topItemKey }
+                } else {
+                    null
+                }
+                val (visibleTop, visibleBottom) = if (topInfo != null) {
+                    val gridTopInContent = topInfo.offset + gridOffsetInTopItem
+                    val vTop = (layoutInfo.viewportStartOffset - gridTopInContent).coerceIn(0, totalGridHeight)
+                    val vBottom = (layoutInfo.viewportEndOffset - gridTopInContent).coerceIn(vTop, totalGridHeight)
+                    vTop to vBottom
+                } else {
+                    val firstIdx = viewport.scrollState.firstVisibleItemIndex
+                    val firstOffset = viewport.scrollState.firstVisibleItemScrollOffset
+                    val vTop = if (topItemIndex >= 0 && firstIdx == topItemIndex) {
+                        (firstOffset - gridOffsetInTopItem).coerceIn(0, totalGridHeight)
+                    } else {
+                        0
+                    }
+                    val vBottom = (vTop + viewportHeight).coerceIn(vTop, totalGridHeight)
+                    vTop to vBottom
+                }
+                val firstRow = findBodyRowAtY(metrics.rowEdges, rowCount, visibleTop)
+                val lastRow = findBodyRowAtY(metrics.rowEdges, rowCount, (visibleBottom - 1).coerceAtLeast(visibleTop))
+                val start = (firstRow - VIRTUALIZE_OVERSCAN_ROWS).coerceAtLeast(0)
+                val end = (lastRow + VIRTUALIZE_OVERSCAN_ROWS).coerceAtMost(rowCount - 1)
+                start..end
+            }
+        }
+
+        SubcomposeLayout(
+            modifier = gridModifier.onGloballyPositioned { coords ->
+                val list = viewport.listCoordinates
+                val topInfo = topItemKey?.let { key ->
+                    viewport.scrollState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+                }
+                if (list != null && list.isAttached && coords.isAttached && topInfo != null) {
+                    val gridYInList = list.localPositionOf(coords, Offset.Zero).y
+                    val itemYInList = (topInfo.offset - viewport.scrollState.layoutInfo.viewportStartOffset).toFloat()
+                    val offset = (gridYInList - itemYInList).roundToInt().coerceAtLeast(0)
+                    if (gridOffsetInTopItem != offset) {
+                        gridOffsetInTopItem = offset
+                    }
+                }
+            }
+        ) { constraints ->
+            val range = visibleRangeState.value
+            val editingRow = editing?.first?.takeIf { it in 0 until rowCount }
+            val mountedRowCount = (range.last - range.first + 1) + if (editingRow != null && editingRow !in range) 1 else 0
+            val mountedRows = IntArray(mountedRowCount)
+            var idx = 0
+            if (editingRow != null && editingRow < range.first) {
+                mountedRows[idx++] = editingRow
+            }
+            for (r in range) mountedRows[idx++] = r
+            if (editingRow != null && editingRow > range.last) {
+                mountedRows[idx++] = editingRow
             }
 
-            uiState.rows.forEachIndexed { row, cells ->
-                val rowHasMedia = uiState.cellImages.getOrNull(row)?.any { it != null } == true
-                cells.forEachIndexed { index, cell ->
-                    val isSelected = selected?.rect?.contains(row to index) == true
-                    val cellImage = uiState.cellImages.getOrNull(row)?.getOrNull(index)
-                    val cellCheckbox = uiState.cellCheckboxes.getOrNull(row)?.getOrNull(index)
-                    TableGridCell(
-                        uiState = uiState, row = row, column = index, text = cell, isHeader = false,
-                        source = uiState.sources.getOrNull(row)?.getOrNull(index), editing = editing, isInPane = isInPane,
-                        menuKey = "${uiState.menuKey} row $row cell $index",
-                        entries = {
-                            val rowColours = List(columnCount) { uiState.backgrounds.getOrNull(row)?.getOrNull(it) }
-                            val rowEntries = tableRowMenuEntries(row, rowCount, index, columnCount, rowColours, columnColours(index), onAction)
-                            // A cell outside the selection has its own « Couleur », as the selection has
-                            val ownEntries = if (isSelected && selectedEntries != null) selectedEntries else listOf(
-                                tableColourEntry(listOf(rowColours[index])) { colour ->
-                                    onAction(NoteeTableAction.ColourCells(NoteeCellRect(row, index, row, index), colour))
-                                }
-                            )
-                            withTheTablesInsert(ownEntries + NoteeMenuEntry.Divider + rowEntries, insert)
-                        },
-                        outer = if (index == 0) rowEnd else Modifier,
-                        onSelectCell = onSelectCell, onMoveCell = onMoveCell, onLeaveCell = onLeaveCell,
-                        onExtend = { rows, columns -> onExtend(row to index, rows, columns) },
-                        // The selection's menu has its own Copier and Coller: the anchor's text gives none
-                        hasTextMenu = !isSelected || selected?.isOneCell != false,
-                        background = uiState.backgrounds.getOrNull(row)?.getOrNull(index),
-                        cellImage = cellImage,
-                        cellCheckbox = cellCheckbox,
-                        centerVertically = rowHasMedia || cellCheckbox != null,
+            val widths = metrics.widths.copyOf()
+            val heights = metrics.heights.copyOf()
+
+            val headerEditingCol = if (editing?.first == NOTEE_HEADER_ROW) editing.second else -1
+            val headerMeasurables = subcompose(-1) {
+                TableHeaderRowCells(
+                    headerState = headerRowState,
+                    editingColumn = headerEditingCol,
+                    canEdit = canEdit,
+                    isInPane = isInPane,
+                    menuKey = menuKey,
+                    hasToolbar = hasToolbar,
+                    controller = controller,
+                    rowEndModifier = rowEnd,
+                )
+            }
+            if (headerEditingCol in 0 until columnCount) {
+                val editW = headerMeasurables[headerEditingCol].maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(maxCellWidth)
+                if (editW > widths[headerEditingCol]) widths[headerEditingCol] = editW
+            }
+
+            val rowMeasurableList = Array(mountedRowCount) { i ->
+                val r = mountedRows[i]
+                val rowState = rowStates[r]
+                val isRowInSelection = selRect != null && r in selRect.top..selRect.bottom
+                val selLeft = if (isRowInSelection) selRect!!.left else -1
+                val selRight = if (isRowInSelection) selRect!!.right else -1
+                val editingCol = if (editing?.first == r) editing.second else -1
+                val measurables = subcompose(r) {
+                    TableBodyRowCells(
+                        rowState = rowState,
+                        alignments = rawAlignments,
+                        editingColumn = editingCol,
+                        selectedLeft = selLeft,
+                        selectedRight = selRight,
+                        isSingleCellSelected = isSingleCellSelection,
+                        canEdit = canEdit,
+                        canToggleCheckbox = canToggleCheckbox,
+                        isInPane = isInPane,
+                        menuKey = menuKey,
+                        hasToolbar = hasToolbar,
+                        hasViewer = hasViewer,
+                        controller = controller,
+                        rowEndModifier = rowEnd,
+                    )
+                }
+                if (editingCol in 0 until columnCount) {
+                    val editW = measurables[editingCol].maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(maxCellWidth)
+                    if (editW > widths[editingCol]) widths[editingCol] = editW
+                }
+                measurables
+            }
+
+            // Measure header and mounted body rows, allowing monotonic height expansion if any
+            // composed cell (e.g., active editor field or unknown directive hint) measures taller.
+            var headerH = heights[0]
+            val headerPlaceables = Array(columnCount) { c ->
+                val p = headerMeasurables[c].measure(
+                    Constraints(minWidth = widths[c], maxWidth = widths[c], minHeight = headerH, maxHeight = Constraints.Infinity)
+                )
+                if (p.height > headerH) headerH = p.height
+                p
+            }
+            if (headerH > heights[0]) {
+                heights[0] = headerH
+                for (c in 0 until columnCount) {
+                    if (headerPlaceables[c].height != headerH) {
+                        headerPlaceables[c] = headerMeasurables[c].measure(Constraints.fixed(widths[c], headerH))
+                    }
+                }
+            }
+
+            val rowPlaceables = Array(mountedRowCount) { i ->
+                val r = mountedRows[i]
+                val measurables = rowMeasurableList[i]
+                var rowH = heights[1 + r]
+                val placeables = Array(columnCount) { c ->
+                    val p = measurables[c].measure(
+                        Constraints(minWidth = widths[c], maxWidth = widths[c], minHeight = rowH, maxHeight = Constraints.Infinity)
+                    )
+                    if (p.height > rowH) rowH = p.height
+                    p
+                }
+                if (rowH > heights[1 + r]) {
+                    heights[1 + r] = rowH
+                    for (c in 0 until columnCount) {
+                        if (placeables[c].height != rowH) {
+                            placeables[c] = measurables[c].measure(Constraints.fixed(widths[c], rowH))
+                        }
+                    }
+                }
+                placeables
+            }
+
+            val colEdges = IntArray(columnCount + 1)
+            for (c in 0 until columnCount) colEdges[c + 1] = colEdges[c] + widths[c]
+            val rowEdges = IntArray(1 + rowCount + 1)
+            for (r in 0 until 1 + rowCount) rowEdges[r + 1] = rowEdges[r] + heights[r]
+            lines.columns = colEdges
+            lines.rows = rowEdges
+
+            val totalWidth = colEdges.last().coerceAtMost(constraints.maxWidth)
+            val totalHeight = rowEdges.last().coerceAtMost(constraints.maxHeight)
+            layout(totalWidth, totalHeight) {
+                for (c in 0 until columnCount) {
+                    headerPlaceables[c].placeRelative(colEdges[c], 0)
+                }
+                for (i in 0 until mountedRowCount) {
+                    val y = rowEdges[1 + mountedRows[i]]
+                    val rowPlaced = rowPlaceables[i]
+                    for (c in 0 until columnCount) {
+                        rowPlaced[c].placeRelative(colEdges[c], y)
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    Layout(
+        modifier = gridModifier,
+        content = {
+            key(-1) {
+                TableHeaderRowCells(
+                    headerState = headerRowState,
+                    editingColumn = if (editing?.first == NOTEE_HEADER_ROW) editing.second else -1,
+                    canEdit = canEdit,
+                    isInPane = isInPane,
+                    menuKey = menuKey,
+                    hasToolbar = hasToolbar,
+                    controller = controller,
+                    rowEndModifier = rowEnd,
+                )
+            }
+            for (r in 0 until rowCount) {
+                val isRowInSelection = selRect != null && r in selRect.top..selRect.bottom
+                val selLeft = if (isRowInSelection) selRect!!.left else -1
+                val selRight = if (isRowInSelection) selRect!!.right else -1
+                val editingCol = if (editing?.first == r) editing.second else -1
+                key(r) {
+                    TableBodyRowCells(
+                        rowState = rowStates[r],
+                        alignments = rawAlignments,
+                        editingColumn = editingCol,
+                        selectedLeft = selLeft,
+                        selectedRight = selRight,
+                        isSingleCellSelected = isSingleCellSelection,
+                        canEdit = canEdit,
+                        canToggleCheckbox = canToggleCheckbox,
+                        isInPane = isInPane,
+                        menuKey = menuKey,
+                        hasToolbar = hasToolbar,
+                        hasViewer = hasViewer,
+                        controller = controller,
+                        rowEndModifier = rowEnd,
                     )
                 }
             }
@@ -757,6 +1429,138 @@ private fun NoteeTableCells(
     }
 }
 
+@Composable
+private fun TableHeaderRowCells(
+    headerState: TableHeaderRowUiState,
+    editingColumn: Int,
+    canEdit: Boolean,
+    isInPane: Boolean,
+    menuKey: String,
+    hasToolbar: Boolean,
+    controller: TableGridController,
+    rowEndModifier: Modifier,
+) {
+    val columnCount = headerState.columns.size
+    for (index in 0 until columnCount) {
+        val column = headerState.columns[index]
+        TableGridCell(
+            row = NOTEE_HEADER_ROW,
+            column = index,
+            text = column.header,
+            alignment = column.alignment,
+            isHeader = true,
+            isTop = true,
+            isBottom = headerState.isOnlyRow,
+            isStart = index == 0,
+            isEnd = index == columnCount - 1,
+            source = headerState.headerSources.getOrNull(index),
+            isEditing = editingColumn == index,
+            canEdit = canEdit,
+            canToggleCheckbox = false,
+            isInPane = isInPane,
+            cellMenuKey = "$menuKey column $index",
+            isSelectedForMenu = false,
+            hasTextMenu = true,
+            hasToolbar = hasToolbar,
+            hasViewer = false,
+            background = headerState.headerBackgrounds.getOrNull(index),
+            cellImage = null,
+            cellCheckbox = null,
+            centerVertically = false,
+            outer = if (index == 0) rowEndModifier else Modifier,
+            controller = controller,
+        )
+    }
+}
+
+@Composable
+private fun TableBodyRowCells(
+    rowState: TableRowUiState,
+    alignments: TableColumnAlignments,
+    editingColumn: Int,
+    selectedLeft: Int,
+    selectedRight: Int,
+    isSingleCellSelected: Boolean,
+    canEdit: Boolean,
+    canToggleCheckbox: Boolean,
+    isInPane: Boolean,
+    menuKey: String,
+    hasToolbar: Boolean,
+    hasViewer: Boolean,
+    controller: TableGridController,
+    rowEndModifier: Modifier,
+) {
+    val row = rowState.row
+    val cells = rowState.cells
+    val columnCount = cells.size
+    val rowHasMedia = rowState.rowHasMedia
+    val isBottom = rowState.isBottomRow
+    for (index in 0 until columnCount) {
+        val isSelected = selectedLeft >= 0 && index in selectedLeft..selectedRight
+        val cellCheckbox = rowState.cellCheckboxes?.getOrNull(index)
+        TableGridCell(
+            row = row,
+            column = index,
+            text = cells[index],
+            alignment = alignments.alignments[index],
+            isHeader = false,
+            isTop = false,
+            isBottom = isBottom,
+            isStart = index == 0,
+            isEnd = index == columnCount - 1,
+            source = rowState.sources?.getOrNull(index),
+            isEditing = editingColumn == index,
+            canEdit = canEdit,
+            canToggleCheckbox = canToggleCheckbox,
+            isInPane = isInPane,
+            cellMenuKey = "$menuKey row $row cell $index",
+            isSelectedForMenu = isSelected,
+            hasTextMenu = !isSelected || isSingleCellSelected,
+            hasToolbar = hasToolbar,
+            hasViewer = hasViewer,
+            background = rowState.backgrounds?.getOrNull(index),
+            cellImage = rowState.cellImages?.getOrNull(index),
+            cellCheckbox = cellCheckbox,
+            centerVertically = rowHasMedia || cellCheckbox != null,
+            outer = if (index == 0) rowEndModifier else Modifier,
+            controller = controller,
+        )
+    }
+}
+
+private class CellMenuEntriesHolder(var value: List<NoteeMenuEntry> = emptyList())
+
+// Builds cell context menu entries lazily only when this cell's menu is open (retaining the
+// built list during the closing fade-out animation).
+@Composable
+private fun TableCellMenuArea(
+    menuKey: String,
+    modifier: Modifier,
+    isHeader: Boolean,
+    row: Int,
+    column: Int,
+    isSelected: Boolean,
+    controller: TableGridController,
+    content: @Composable () -> Unit,
+) {
+    val menus = LocalPaneMenuScope.current?.menus
+    if (menus == null) {
+        Box(modifier) { content() }
+        return
+    }
+    val isOpen by remember(menus, menuKey) {
+        androidx.compose.runtime.derivedStateOf { menus.openMenu?.key == menuKey }
+    }
+    val holder = remember(menuKey) { CellMenuEntriesHolder() }
+    val entries = if (isOpen) {
+        (if (isHeader) controller.headerMenuEntries(column) else controller.bodyMenuEntries(row, column, isSelected))
+            .also { holder.value = it }
+    } else {
+        holder.value
+    }
+    PaneMenuArea(key = menuKey, entries = entries, modifier = modifier, content = content)
+}
+
 // A cell's menu with the table's « Insérer » in a group of its own, before what destroys, which stays
 // last: the cell keeps the table's own menu, and a block is written under the table
 private fun withTheTablesInsert(entries: List<NoteeMenuEntry>, insert: NoteeMenuEntry.SubMenu?): List<NoteeMenuEntry> {
@@ -771,77 +1575,110 @@ private fun withTheTablesInsert(entries: List<NoteeMenuEntry>, insert: NoteeMenu
 // cell filling its slot; outside the pane's menus it is drawn with no wrapper
 @Composable
 private fun TableGridCell(
-    uiState: NoteeTableUiState, row: Int, column: Int, text: AnnotatedString, isHeader: Boolean, source: String?,
-    editing: Pair<Int, Int>?, isInPane: Boolean, menuKey: String, entries: @Composable () -> List<NoteeMenuEntry>, outer: Modifier,
-    onSelectCell: (Pair<Int, Int>) -> Unit, onMoveCell: (Pair<Int, Int>, NoteeCellMove) -> Unit, onLeaveCell: (Pair<Int, Int>) -> Unit,
-    onExtend: (rows: Int, columns: Int) -> Boolean = { _, _ -> false }, hasTextMenu: Boolean = true,
-    background: NoteeColor? = null,
-    cellImage: NoteeTableCellImage? = null,
-    cellCheckbox: Boolean? = null,
-    centerVertically: Boolean = false,
+    row: Int,
+    column: Int,
+    text: AnnotatedString,
+    alignment: NoteeTableAlignment,
+    isHeader: Boolean,
+    isTop: Boolean,
+    isBottom: Boolean,
+    isStart: Boolean,
+    isEnd: Boolean,
+    source: String?,
+    isEditing: Boolean,
+    canEdit: Boolean,
+    canToggleCheckbox: Boolean,
+    isInPane: Boolean,
+    cellMenuKey: String,
+    isSelectedForMenu: Boolean,
+    hasTextMenu: Boolean,
+    hasToolbar: Boolean,
+    hasViewer: Boolean,
+    background: NoteeColor?,
+    cellImage: NoteeTableCellImage?,
+    cellCheckbox: Boolean?,
+    centerVertically: Boolean,
+    outer: Modifier,
+    controller: TableGridController,
 ) {
-    val here = row to column
-    val onCellChange = uiState.onCellChange
-    val onCheckboxToggle = uiState.onCheckboxToggle
-    val viewer = LocalNoteeLargeViewer.current?.takeIf { LocalPictureLoads.current == null }
-    // The grid is cut to rounded corners: the ring of a cell in a corner follows that corner, or the
-    // cut would take a piece of it
-    val isTop = row == NOTEE_HEADER_ROW
-    val isBottom = row == uiState.rows.lastIndex
-    val isStart = column == 0
-    val isEnd = column == uiState.columns.lastIndex
-    val ringShape = RoundedCornerShape(
+    val editable = canEdit && source != null
+    val isInteractiveCheckbox = cellCheckbox != null && canToggleCheckbox
+    val latestCheckbox by rememberUpdatedState(cellCheckbox)
+    val tapModifier = when {
+        isInteractiveCheckbox -> Modifier.pointerInput(row, column, controller) {
+            detectTapGestures {
+                val current = latestCheckbox ?: return@detectTapGestures
+                controller.toggleCheckbox(row, column, !current)
+            }
+        }
+        cellImage != null && hasViewer && cellImage.viewerIndex >= 0 -> Modifier
+        editable -> Modifier.pointerInput(row, column, controller) {
+            detectTapGestures { controller.onSelectCell(row to column) }
+        }
+        else -> Modifier
+    }
+    val ringShape = if (!editable || !isEditing) RectangleShape else RoundedCornerShape(
         topStart = if (isTop && isStart) CornerShapeInSize else 0.dp,
         topEnd = if (isTop && isEnd) CornerShapeInSize else 0.dp,
         bottomStart = if (isBottom && isStart) CornerShapeInSize else 0.dp,
         bottomEnd = if (isBottom && isEnd) CornerShapeInSize else 0.dp,
     )
-    val canEdit = source != null && onCellChange != null
-    val isInteractiveCheckbox = cellCheckbox != null && onCheckboxToggle != null
-    val tapModifier = when {
-        isInteractiveCheckbox -> Modifier.pointerInput(here, cellCheckbox) {
-            detectTapGestures { onCheckboxToggle!!(row, column, !cellCheckbox) }
+    val tint = cellTintOf(background)
+    val viewerIndex = if (cellImage != null && hasViewer && cellImage.viewerIndex >= 0) cellImage.viewerIndex else -1
+
+    if (isInPane) {
+        TableCellMenuArea(
+            menuKey = cellMenuKey,
+            modifier = outer,
+            isHeader = isHeader,
+            row = row,
+            column = column,
+            isSelected = isSelectedForMenu,
+            controller = controller,
+        ) {
+            NoteeTableCell(
+                modifier = Modifier.fillMaxSize().then(tapModifier),
+                row = row,
+                column = column,
+                text = text,
+                alignment = alignment,
+                isHeader = isHeader,
+                ringShape = ringShape,
+                tint = tint,
+                cellImage = cellImage,
+                viewerIndex = viewerIndex,
+                cellCheckbox = cellCheckbox,
+                isInteractiveCheckbox = isInteractiveCheckbox,
+                centerVertically = centerVertically,
+                isEditing = editable && isEditing,
+                source = source,
+                hasTextMenu = hasTextMenu,
+                hasToolbar = hasToolbar,
+                controller = controller,
+            )
         }
-        cellImage != null && viewer != null && cellImage.viewerIndex >= 0 -> Modifier
-        canEdit -> Modifier.pointerInput(here) { detectTapGestures { onSelectCell(here) } }
-        else -> Modifier
+    } else {
+        NoteeTableCell(
+            modifier = outer.then(tapModifier),
+            row = row,
+            column = column,
+            text = text,
+            alignment = alignment,
+            isHeader = isHeader,
+            ringShape = ringShape,
+            tint = tint,
+            cellImage = cellImage,
+            viewerIndex = viewerIndex,
+            cellCheckbox = cellCheckbox,
+            isInteractiveCheckbox = isInteractiveCheckbox,
+            centerVertically = centerVertically,
+            isEditing = editable && isEditing,
+            source = source,
+            hasTextMenu = hasTextMenu,
+            hasToolbar = hasToolbar,
+            controller = controller,
+        )
     }
-
-    @Composable
-    fun cell(modifier: Modifier) = NoteeTableCell(
-        modifier = modifier.then(tapModifier),
-        text = text, alignment = uiState.columns[column].alignment, isHeader = isHeader, ringShape = ringShape,
-        tint = cellTintOf(background),
-        cellImage = cellImage,
-        onOpenImage = if (cellImage != null && viewer != null && cellImage.viewerIndex >= 0) {
-            { viewer.open(uiState.menuKey, cellImage.viewerIndex) }
-        } else null,
-        cellCheckbox = cellCheckbox,
-        onCheckboxToggle = if (isInteractiveCheckbox) { next -> onCheckboxToggle!!(row, column, next) } else null,
-        centerVertically = centerVertically,
-        field = if (!canEdit || editing != here) null else { style, onRefusedChange ->
-            val ownTextMenus = remember { PaneTextMenus() }
-            CompositionLocalProvider(LocalPaneTextMenus provides if (hasTextMenu) LocalPaneTextMenus.current else ownTextMenus) {
-                NoteeTableCellField(
-                    source = source!!,
-                    style = style,
-                    onWrite = { expected, typed -> onCellChange!!(row, column, expected, typed) },
-                    toolbar = uiState.toolbar,
-                    onFormat = uiState.toolbar?.let { toolbar -> { expected, text -> toolbar.onFormat(row, column, expected, text) } },
-                    onUndo = uiState.onUndo,
-                    onRedo = uiState.onRedo,
-                    onMove = { move -> onMoveCell(here, move) },
-                    onLeave = { onLeaveCell(here) },
-                    onRefusedChange = onRefusedChange,
-                    onExtend = onExtend,
-                    cellRow = row,
-                    cellColumn = column,
-                )
-            }
-        }
-    )
-
-    if (isInPane) PaneMenuArea(key = menuKey, entries = entries(), modifier = outer) { cell(Modifier.fillMaxSize()) } else cell(outer)
 }
 
 // One cell: its text as the note writes it, where its column lines it up, or the field that edits it
@@ -850,17 +1687,23 @@ private fun TableGridCell(
 @Composable
 private fun NoteeTableCell(
     modifier: Modifier,
+    row: Int,
+    column: Int,
     text: AnnotatedString,
     alignment: NoteeTableAlignment,
     isHeader: Boolean,
     ringShape: Shape = RectangleShape,
     tint: Color? = null,
     cellImage: NoteeTableCellImage? = null,
-    onOpenImage: (() -> Unit)? = null,
+    viewerIndex: Int = -1,
     cellCheckbox: Boolean? = null,
-    onCheckboxToggle: ((Boolean) -> Unit)? = null,
+    isInteractiveCheckbox: Boolean = false,
     centerVertically: Boolean = false,
-    field: (@Composable (style: TextStyle, onRefusedChange: (Boolean) -> Unit) -> Unit)? = null,
+    isEditing: Boolean = false,
+    source: String? = null,
+    hasTextMenu: Boolean = true,
+    hasToolbar: Boolean = false,
+    controller: TableGridController? = null,
 ) {
     val (boxAlignment, textAlign) = when (alignment) {
         NoteeTableAlignment.Center -> (if (centerVertically) Alignment.Center else Alignment.TopCenter) to TextAlign.Center
@@ -870,9 +1713,10 @@ private fun NoteeTableCell(
 
     // The cell with the focus has a ring in the accent, as a spreadsheet's cell. A text it refuses
     // turns the ring red and tints the cell, so that it never reads as the focus alone
-    var isRefused by remember(field != null) { mutableStateOf(false) }
+    val refusedState = if (isEditing) remember { mutableStateOf(false) } else null
+    val isRefused = refusedState?.value == true
     val ring = when {
-        field == null -> null
+        !isEditing -> null
         isRefused -> Notee.colors.error
         else -> Notee.colors.accent
     }
@@ -881,7 +1725,7 @@ private fun NoteeTableCell(
         modifier = modifier
             .then(if (isHeader) Modifier.background(Notee.colors.insetBg) else Modifier)
             .then(if (tint != null) Modifier.background(tint) else Modifier)
-            .then(if (field != null && isRefused) Modifier.background(Notee.colors.error.copy(alpha = 0.12f)) else Modifier)
+            .then(if (isEditing && isRefused) Modifier.background(Notee.colors.error.copy(alpha = 0.12f)) else Modifier)
             .border(0.5.dp, Notee.colors.borderSoft)
             .then(if (ring != null) Modifier.border(DefaultBorderSize, ring, ringShape) else Modifier)
             .padding(horizontal = MediumPadding, vertical = MediumPadding / 2),
@@ -893,12 +1737,46 @@ private fun NoteeTableCell(
             textAlign = textAlign
         )
         when {
-            field != null -> field(style) { isRefused = it }
-            cellImage != null -> TableCellThumbnail(cellImage = cellImage, onOpen = onOpenImage)
+            isEditing && source != null && controller != null -> {
+                val uiState = controller.latestUiState.value
+                val onCellChange = uiState.onCellChange
+                if (onCellChange != null) {
+                    val here = row to column
+                    val ownTextMenus = remember { PaneTextMenus() }
+                    val toolbar = if (hasToolbar) uiState.toolbar else null
+                    CompositionLocalProvider(LocalPaneTextMenus provides if (hasTextMenu) LocalPaneTextMenus.current else ownTextMenus) {
+                        NoteeTableCellField(
+                            source = source,
+                            style = style,
+                            onWrite = { expected, typed -> onCellChange(row, column, expected, typed) },
+                            toolbar = toolbar,
+                            onFormat = toolbar?.let { tb -> { expected, formatted -> tb.onFormat(row, column, expected, formatted) } },
+                            onUndo = uiState.onUndo,
+                            onRedo = uiState.onRedo,
+                            onMove = { move -> controller.onMoveCell(here, move) },
+                            onLeave = { controller.onLeaveCell(here) },
+                            onRefusedChange = { refusedState?.value = it },
+                            onExtend = { rows, columns -> controller.onExtend(here, rows, columns) },
+                            cellRow = row,
+                            cellColumn = column,
+                        )
+                    }
+                }
+            }
+            cellImage != null -> TableCellThumbnail(
+                cellImage = cellImage,
+                onOpen = if (viewerIndex >= 0 && controller != null) {
+                    remember(controller, viewerIndex) { { controller.openImage(viewerIndex) } }
+                } else null,
+            )
             cellCheckbox != null -> RoundedCornerCheckbox(
                 isChecked = cellCheckbox,
                 size = 18f,
-                onValueChange = { next -> onCheckboxToggle?.invoke(next) },
+                onValueChange = if (isInteractiveCheckbox && controller != null) {
+                    remember(controller, row, column) { { next -> controller.toggleCheckbox(row, column, next) } }
+                } else {
+                    {}
+                },
             )
             else -> NoteeInlineText(text = text, style = style)
         }
@@ -936,7 +1814,7 @@ private fun TableCellThumbnail(
         if (path.isNotEmpty()) {
             val context = LocalPlatformContext.current
             val forPdf = LocalDrawsPdf.current
-            val request = remember(path, forPdf) {
+            val request = remember(context, path, forPdf) {
                 ImageRequest.Builder(context)
                     .data(path)
                     .size(coil3.size.Size(Dimension(160), Dimension(224)))

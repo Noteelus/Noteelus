@@ -1,9 +1,11 @@
 package com.melanoxy.noteelus.data.local.dao
 
+import androidx.room3.ColumnTypeConverters
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
+import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
 import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 // The containers themselves. Moving things in and out, copying and the order are in
 // ExplorerOrderDao with the folders'; deleting is in FolderDao, for the editor's session
 @Dao
+@ColumnTypeConverters(InstantConverter::class)
 interface ContainerDao {
 
     @Insert
@@ -55,4 +58,8 @@ interface ContainerDao {
     // Every note not in the Corbeille, for the explorer's tree: one query rather than one per folder
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE deletedAt IS NULL")
     fun liveNotesFlow(): Flow<List<NoteEntity>>
+
+    // Metadata-only projection of every live note (omits content and sealedBody BLOBs) for Explorer tree & tabs
+    @Query("SELECT $NOTE_METADATA_COLUMNS FROM $NOTE_TABLE_NAME WHERE deletedAt IS NULL")
+    fun liveNoteMetadataFlow(): Flow<List<NoteMetadata>>
 }

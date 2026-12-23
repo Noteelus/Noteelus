@@ -92,6 +92,8 @@ import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
+import coil3.request.CachePolicy
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -182,8 +184,20 @@ val repositoryModule = module {
             // what Coil keeps of it decoded goes at the lock
             var imageLoader: ImageLoader? = null
             SingletonImageLoader.setSafe { context ->
+                val maxMemoryBytes = if (platformIsWeb()) 64L * 1024L * 1024L else 256L * 1024L * 1024L
                 ImageLoader.Builder(context)
                     .apply { if (platformIsWeb()) configureWebImageLoader() }
+                    .memoryCache {
+                        val base = MemoryCache.Builder()
+                            .maxSizePercent(context, if (platformIsWeb()) 0.15 else 0.20)
+                            .build()
+                        if (base.maxSize <= maxMemoryBytes) base
+                        else MemoryCache.Builder().maxSizeBytes(maxMemoryBytes).build()
+                    }
+                    // Never persist decrypted sealed or app-local note media bytes to an unencrypted DiskCache.
+                    .diskCache(null)
+                    .diskCachePolicy(CachePolicy.DISABLED)
+                    .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(4))
                     .components {
                         addSealedPictures(vault)
                         if (platformIsWeb()) {

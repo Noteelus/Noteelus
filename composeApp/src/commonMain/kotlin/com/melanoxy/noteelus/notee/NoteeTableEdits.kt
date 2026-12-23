@@ -25,24 +25,69 @@ internal fun noteeCellWrite(table: String, read: NoteeBlock.Table, row: Int, col
     return firstValidCellWrite(cell.text, typed) { shown ->
         val text = shown.trimNoteeSpaces()
         val edits = cellEditsOf(table, read.rows[row], column, text)
-        if (edits.isEmpty() || !checksAll && readsAlike(table, read.rows[row], column, text) ||
-            readsBack(tableOf(table.withNoteeEdits(edits)), read, row, column, text)
-        ) {
-            NoteeCellWrite(edits, shown)
+        val ok = if (edits.isEmpty()) {
+            true
+        } else if (!checksAll) {
+            readsAlike(table, read.rows[row], column, text) ||
+                rowReadsBack(table, read, row, column, text, edits)
+                ?: readsBack(tableOf(table.withNoteeEdits(edits)), read, row, column, text)
         } else {
-            null
+            readsBack(tableOf(table.withNoteeEdits(edits)), read, row, column, text)
         }
+        if (ok) NoteeCellWrite(edits, shown) else null
     }
 }
 
 // Whether the table reads the same once text replaces the cell's text, but for that cell: a cell
-// its line writes, without {settings}, on a line that starts with a |, so that no text of it can
-// start another part, and a text without what cuts or reads a row: | \ ` { } and line ends. The |
-// around the cell then cut the line where they did. Any other write is read back
+// its line writes, with or without {settings}, on a line that starts with a |, so that no text of
+// it can start another part, and a text without what cuts or reads a row: | \ ` { } and line ends.
+// The | around the cell then cut the line where they did. Any other write is read back
 internal fun readsAlike(table: String, row: NoteeTableRow, column: Int, text: String): Boolean {
     val cell = row.cells.getOrNull(column) ?: return false
-    return text.isNotEmpty() && column < row.writtenCells && cell.settings == null && table.getOrNull(row.start) == '|' &&
-        text.none { it == '|' || it == '\\' || it == '`' || it == '{' || it == '}' || it < ' ' }
+    if (text.isEmpty() || column >= row.writtenCells || table.getOrNull(row.start) != '|') return false
+    if (cell.settings != null && cell.text.isEmpty()) return false
+    return text.none { it == '|' || it == '\\' || it == '`' || it == '{' || it == '}' || it < ' ' }
+}
+
+// Verifies a single-row cell edit against a minimal synthetic 1-row table instead of re-parsing the
+// entire table. Returns null if the edit spans outside the row or introduces line breaks, so the
+// caller falls back to full readsBack.
+private fun rowReadsBack(
+    table: String,
+    before: NoteeBlock.Table,
+    row: Int,
+    column: Int,
+    text: String,
+    edits: List<NoteeEdit>,
+): Boolean? {
+    val rowObj = before.rows[row]
+    if (edits.any { it.start < rowObj.start || it.end > rowObj.end || '\n' in it.text || '\r' in it.text }) {
+        return null
+    }
+    val rowLine = table.substring(rowObj.start, rowObj.end)
+    if ('\n' in rowLine || '\r' in rowLine) return null
+    val shiftedEdits = edits.map { NoteeEdit(it.start - rowObj.start, it.end - rowObj.start, it.text) }
+    val editedRowLine = rowLine.withNoteeEdits(shiftedEdits)
+    val colCount = before.columns.size
+    val synthetic = buildString(colCount * 10 + editedRowLine.length + 8) {
+        append('|')
+        repeat(colCount) { append(" h |") }
+        append('\n')
+        append('|')
+        repeat(colCount) { append(" --- |") }
+        append('\n')
+        append(editedRowLine)
+    }
+    val written = parseNoteeBlocksUnprobed(synthetic).singleOrNull() as? NoteeBlock.Table ?: return false
+    if (written.columns.size != colCount || written.rows.size != 1) return false
+    val writtenCells = written.rows[0].cells
+    if (writtenCells.size != rowObj.cells.size) return false
+    val expectedEdited = text.trimNoteeSpaces()
+    for (at in writtenCells.indices) {
+        val expected = if (at == column) expectedEdited else rowObj.cells[at].text
+        if (writtenCells[at].text != expected) return false
+    }
+    return true
 }
 
 // What the cell at row and column of the table that is this text holds, as the parser reads it: \|
@@ -117,7 +162,10 @@ internal fun noteeCaptionRange(table: String, read: NoteeBlock.Table?): IntRange
     if (read?.caption == null) return null
     var end = 0
     while (end < table.length && table[end] != '\n' && table[end] != '\r') end++
-    var start = table.indexOf(':').takeIf { it in 0 until end }?.plus(1) ?: return null
+    var colon = -1
+    for (i in 0 until end) if (table[i] == ':') { colon = i; break }
+    if (colon < 0) return null
+    var start = colon + 1
     while (start < end && table[start].isNoteeSpace()) start++
     while (end > start && table[end - 1].isNoteeSpace()) end--
     return start until end

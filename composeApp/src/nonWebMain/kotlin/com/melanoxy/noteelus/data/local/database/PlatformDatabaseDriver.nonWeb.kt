@@ -14,7 +14,12 @@ internal class SecureDeleteDriver(private val driver: SQLiteDriver) : SQLiteDriv
     override val hasConnectionPool: Boolean get() = driver.hasConnectionPool
 
     override fun open(fileName: String): SQLiteConnection =
-        driver.open(fileName).also { it.execSQL("PRAGMA secure_delete = ON") }
+        driver.open(fileName).also {
+            it.execSQL("PRAGMA secure_delete = ON")
+            it.execSQL("PRAGMA synchronous = NORMAL")
+            it.execSQL("PRAGMA temp_store = MEMORY")
+            it.execSQL("PRAGMA cache_size = -16384")
+        }
 }
 
 internal actual fun RoomDatabase.Builder<NoteeDatabase>.configurePlatformDriver(): RoomDatabase.Builder<NoteeDatabase> =

@@ -85,11 +85,13 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopPureTopBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.buildDeepSearchHighlightedText
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.DeepSearchOccurrence
 import com.melanoxy.noteelus.data.search.DeepSearchResultKind
 import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
+import com.melanoxy.noteelus.data.search.GatedDeepSearchCorpusFlow
 import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
@@ -1123,10 +1125,25 @@ fun ExplorerContent(
     val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
     val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
-    val deepSearchCorpus by actionBarUiState.deepSearchCorpusStateFlow.collectAsState()
+    val isDeepSearchActive = searchQuery.isNotBlank()
+    DisposableEffect(actionBarUiState.deepSearchCorpusStateFlow, isDeepSearchActive) {
+        val gated = actionBarUiState.deepSearchCorpusStateFlow as? GatedDeepSearchCorpusFlow
+        if (isDeepSearchActive && gated != null) {
+            gated.acquire()
+            onDispose { gated.release() }
+        } else {
+            onDispose {}
+        }
+    }
+    val deepSearchCorpus = if (isDeepSearchActive) {
+        actionBarUiState.deepSearchCorpusStateFlow.collectAsState().value
+    } else {
+        DeepSearchCorpus()
+    }
     val fileInNoteTemplate = stringResource(Res.string.top_bar_search_file_in_note)
-    val noteUuidByNoteId = remember(spacesTree) {
-        buildMap<Long, String> {
+    val noteUuidByNoteId = remember(spacesTree, isDeepSearchActive) {
+        if (!isDeepSearchActive) emptyMap()
+        else buildMap<Long, String> {
             for (branch in spacesTree.spaces) {
                 for (cb in branch.tree.containers) {
                     if (cb.container.isKeychain || cb.isLocked) continue

@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
+import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingMetasFlow
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
@@ -135,7 +135,7 @@ class PaneNoteHeaderController(
         .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 
     val notesInCurrentPlaceStateFlow: StateFlow<List<PaneNoteHeaderItem>> =
-        noteRepository.openNoteSiblingsFlow(
+        noteRepository.openNoteSiblingMetasFlow(
             userPreferencesRepository?.userPreferencesFlow?.map { it.sortMode } ?: flowOf(SortMode.Manual),
         )
             .map { notes -> notes.map { PaneNoteHeaderItem(it.id, it.title, it.icon) } }

@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.repository.noteRepository
 
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.dao.NoteMetadata
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import kotlinx.coroutines.delay
@@ -53,6 +54,10 @@ class FakeNoteDao : NoteDao {
         emit(notes.filter { it.folderId == folderId && it.deletedAt == null })
     }
 
+    override fun getNotesMetadataAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteMetadata>> = flow {
+        emit(notes.filter { it.folderId == folderId && it.deletedAt == null }.map { it.toMetadata() })
+    }
+
     override suspend fun nextPositionInContainer(containerId: Long): Int {
         return notes.filter { it.folderId == null && it.containerId == containerId }.maxOfOrNull { it.position + 1 } ?: 0
     }
@@ -60,6 +65,29 @@ class FakeNoteDao : NoteDao {
     override fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>> = flow {
         emit(notes.filter { it.folderId == null && it.containerId == containerId && it.deletedAt == null })
     }
+
+    override fun getNotesMetadataDirectlyInContainerFlow(containerId: Long): Flow<List<NoteMetadata>> = flow {
+        emit(notes.filter { it.folderId == null && it.containerId == containerId && it.deletedAt == null }.map { it.toMetadata() })
+    }
+
+    private fun NoteEntity.toMetadata(): NoteMetadata = NoteMetadata(
+        id = id,
+        folderId = folderId,
+        title = title,
+        creationInstant = creationInstant,
+        updatedInstant = updatedInstant,
+        uuid = uuid,
+        deletedAt = deletedAt,
+        position = position,
+        isFavorite = isFavorite,
+        containerId = containerId,
+        sealedHead = sealedHead,
+        hasSealedBody = sealedBody != null,
+        waitsForSeal = waitsForSeal,
+        mediaStorage = mediaStorage,
+        icon = icon,
+        iconColor = iconColor,
+    )
 
     override suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long) {
         delay(writeMillis.removeFirstOrNull() ?: 0)

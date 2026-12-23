@@ -305,7 +305,17 @@ fun TextFieldWithLineCount(
         if (showIdentifiers) null else EditorFolds({ stored -> fileNames[stored] }, foldWords, unfolded)
     }
     // Every change the field, its keys or a screen reader make, no identifier cut by it but the one
-    // shown again, which stays shown while the selection is in it
+    // shown again, which stays shown while the selection is in it.
+    // Track the latest field value across rapid synchronous onValueChange calls within a frame
+    // so back-to-back keystrokes don't pass a stale composed baseText to editFromEditorField.
+    val lastComposedFieldValue = remember(bufferId) { arrayOf(textFieldValue) }
+    val fieldBaseValue = remember(bufferId) { arrayOf(textFieldValue) }
+    SideEffect {
+        if (lastComposedFieldValue[0] !== textFieldValue) {
+            lastComposedFieldValue[0] = textFieldValue
+            fieldBaseValue[0] = textFieldValue
+        }
+    }
     fun guard(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
         val (value, kept) = folds?.guardedWithUnfold(old, new) ?: return new
         if (kept !== unfolded) unfolded = kept
@@ -314,10 +324,17 @@ fun TextFieldWithLineCount(
     val emitChange: (String, TextFieldValue) -> Unit = { base, new ->
         onBaseValueChange?.invoke(base, new) ?: onValueChange(new)
     }
-    val guardedChange: (TextFieldValue) -> Unit = { new -> emitChange(textFieldValue.text, guard(textFieldValue, new)) }
+    val guardedChange: (TextFieldValue) -> Unit = { new ->
+        val base = fieldBaseValue[0]
+        val guarded = guard(base, new)
+        fieldBaseValue[0] = guarded
+        emitChange(base.text, guarded)
+    }
     val guardedKeyChange: (TextFieldValue) -> Unit = { new ->
         val before = newestValue()
-        emitChange(before.text, guard(before, new))
+        val guarded = guard(before, new)
+        fieldBaseValue[0] = guarded
+        emitChange(before.text, guarded)
     }
     // A selection put elsewhere by what is not the field (Rechercher, the pane, Annuler, Drive) folds
     // it again too. Read on the session's value, which the screen can be a frame behind
@@ -331,7 +348,10 @@ fun TextFieldWithLineCount(
     val caretOut = folds?.guarded(textFieldValue, textFieldValue)?.takeIf { it.selection != textFieldValue.selection }
     if (caretOut != null) SideEffect {
         val newest = newestValue()
-        if (newest.text == textFieldValue.text && newest.selection == textFieldValue.selection) emitChange(newest.text, caretOut)
+        if (newest.text == textFieldValue.text && newest.selection == textFieldValue.selection) {
+            fieldBaseValue[0] = caretOut
+            emitChange(newest.text, caretOut)
+        }
     }
     val shownResults = remember(noteResults, resultsWay, folds) {
         EditorShownResults(noteResults, resultsWay, folds)
@@ -765,9 +785,10 @@ fun TextFieldWithLineCount(
                         onValueChange = { new ->
                             // A soft keyboard's Enter is a line end typed at the caret: in a table or map it is the key's
                             val suggestionOpen = menu != null && !menu.asChips && menu.shown.isNotEmpty()
-                            val isTypedEnter = tableHelp.onTypedLineEnd(textFieldValue, new, suggestionOpen, runStep) ||
-                                mapHelp.onTypedLineEnd(textFieldValue, new, suggestionOpen, runStep)
-                            if (!isTypedEnter && !tableHelp.suppressesSelection(textFieldValue, new)) guardedChange(new)
+                            val base = fieldBaseValue[0]
+                            val isTypedEnter = tableHelp.onTypedLineEnd(base, new, suggestionOpen, runStep) ||
+                                mapHelp.onTypedLineEnd(base, new, suggestionOpen, runStep)
+                            if (!isTypedEnter && !tableHelp.suppressesSelection(base, new)) guardedChange(new)
                         },
                         textStyle = editorStyle,
                         onTextLayout = { result ->

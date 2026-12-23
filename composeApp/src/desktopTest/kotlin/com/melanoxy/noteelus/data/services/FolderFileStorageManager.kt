@@ -41,5 +41,17 @@ class FolderFileStorageManager(private val folder: File) : FileStorageManager {
 
     override suspend fun fileExists(filePath: String): Boolean = File(filePath).exists()
 
+    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> {
+        val storageNames = folder.listFiles()?.asSequence()
+            ?.filter { it.isFile }
+            ?.mapTo(HashSet()) { it.name }
+            ?: emptySet()
+        val tempNames = File(getTempStoragePath()).listFiles()?.asSequence()
+            ?.filter { it.isFile }
+            ?.mapTo(HashSet()) { it.name }
+            ?: emptySet()
+        return storageNames to tempNames
+    }
+
     override fun appendToCrashLog(entry: String) {}
 }

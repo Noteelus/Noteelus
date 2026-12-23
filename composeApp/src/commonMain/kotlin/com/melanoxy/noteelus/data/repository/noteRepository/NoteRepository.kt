@@ -45,6 +45,7 @@ interface NoteRepository {
     val activeSpaceFlow: Flow<SpaceEntity?> get() = flowOf(null)
     fun getSpacesTreeFlow(): Flow<SpacesTree> =
         getNotesTreeFlow().map { SpacesTree(listOf(SpaceBranch(SpaceEntity(id = 1, name = "Personal", uuid = DEFAULT_SPACE_UUID), it)), 1L) }
+    fun getSpacesMetadataTreeFlow(): Flow<SpacesTree> = getSpacesTreeFlow()
     fun getSpaceNoteCountFlow(spaceId: Long): Flow<Int> = flowOf(0)
     suspend fun ensureDefaultSpace(defaultName: String, preferredSpaceId: Long? = null, reopenLastNote: Boolean = false): SpaceEntity =
         SpaceEntity(id = 1, name = defaultName, uuid = DEFAULT_SPACE_UUID)
@@ -101,6 +102,8 @@ interface NoteRepository {
     fun getAllContainersFlow(): Flow<List<ContainerEntity>>
     fun getContainerById(containerId: Long): Flow<ContainerEntity?>
     fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>>
+    fun getNotesMetadataDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>> =
+        getNotesDirectlyInContainerFlow(containerId)
     // What its deletion sends to the Corbeille, for the question asked first
     fun getContainerNoteCountFlow(containerId: Long): Flow<Int>
     // ---- TREE ----
@@ -205,6 +208,8 @@ interface NoteRepository {
     ): Boolean = false
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
+    fun getNotesMetadataAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> =
+        getNotesAssociatedWithAFolderFlow(folderId)
     fun getNoteById(noteId: Long): Flow<NoteEntity?>
     // The notes of these uuids, those of the Corbeille too, again each time one changes
     fun getNotesByUuidsFlow(uuids: List<String>): Flow<List<NoteEntity>>
@@ -254,6 +259,24 @@ fun NoteRepository.openNoteSiblingsFlow(sortModeFlow: Flow<SortMode>): Flow<List
             val notes = when (place) {
                 is NotePlace.Folder -> getNotesAssociatedWithAFolderFlow(place.folderId)
                 is NotePlace.Container -> getNotesDirectlyInContainerFlow(place.containerId)
+                null -> null
+            }
+            notes?.map { it.inExplorerOrder(sortMode) } ?: flowOf(emptyList())
+        }
+
+/**
+ * Metadata-only live notes in the open note's folder or directly in its container, sorted by [sortModeFlow].
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun NoteRepository.openNoteSiblingMetasFlow(sortModeFlow: Flow<SortMode>): Flow<List<NoteEntity>> =
+    combine(
+        noteEditorSession.editorStateFlow.map { it.place }.distinctUntilChanged(),
+        sortModeFlow.distinctUntilChanged(),
+    ) { place, sortMode -> place to sortMode }
+        .flatMapLatest { (place, sortMode) ->
+            val notes = when (place) {
+                is NotePlace.Folder -> getNotesMetadataAssociatedWithAFolderFlow(place.folderId)
+                is NotePlace.Container -> getNotesMetadataDirectlyInContainerFlow(place.containerId)
                 null -> null
             }
             notes?.map { it.inExplorerOrder(sortMode) } ?: flowOf(emptyList())
