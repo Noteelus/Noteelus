@@ -33,11 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.semantic.SemanticController
-import com.melanoxy.noteelus.data.semantic.SemanticPackKind
-import com.melanoxy.noteelus.data.semantic.SemanticPackState
-import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
-import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
+import com.melanoxy.noteelus.data.search.semantic.SemanticController
+import com.melanoxy.noteelus.data.search.semantic.SemanticPackKind
+import com.melanoxy.noteelus.data.search.semantic.SemanticPackState
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
@@ -152,7 +152,7 @@ private fun DesktopSemanticSettingsContent(
                 }
                 if (!state.lastError.isNullOrBlank()) {
                     Text(
-                        text = state.lastError,
+                        text = state.lastError!!,
                         style = NoteeStyle().copy(fontSize = 11.5.sp, color = SemanticRed),
                         modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
                     )
@@ -278,8 +278,8 @@ private fun SemanticStatusBadge(state: SemanticSettingsSnapshot) {
         state.isTextReady -> SemanticGreen to stringResource(Res.string.semantic_settings_status_active)
         state.textPack is SemanticPackState.Downloading -> SemanticAmber to stringResource(
             Res.string.semantic_pack_downloading,
-            mbText(state.textPack.downloadedBytes),
-            mbText(state.textPack.totalBytes),
+            mbText((state.textPack as SemanticPackState.Downloading).downloadedBytes),
+            mbText((state.textPack as SemanticPackState.Downloading).totalBytes),
         )
         else -> Notee.colors.textFaded to stringResource(Res.string.semantic_settings_status_not_installed)
     }

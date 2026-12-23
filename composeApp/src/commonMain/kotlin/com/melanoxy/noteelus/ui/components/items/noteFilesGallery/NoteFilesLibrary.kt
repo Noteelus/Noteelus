@@ -72,7 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lan.LanPeer
-import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.core.platform.AudioWaveform
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.GalleryKind

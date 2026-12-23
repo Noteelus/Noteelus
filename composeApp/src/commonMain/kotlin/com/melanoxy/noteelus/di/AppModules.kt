@@ -259,7 +259,7 @@ val repositoryModule = module {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator>()?.syncDriveOnly()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.semantic.SemanticDriveSyncService>()?.syncAllAccounts()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.search.semantic.SemanticDriveSyncService>()?.syncAllAccounts()
             },
             backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
             isFileActivelyPlaying = { name -> koinScope.getOrNullIfOpen<NoteeManager>()?.isPlaybackActiveFor(name) == true },
@@ -455,11 +455,11 @@ val repositoryModule = module {
         }
     }
     single {
-        com.melanoxy.noteelus.data.semantic.SemanticSettingsStore(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings())
+        com.melanoxy.noteelus.data.search.semantic.SemanticSettingsStore(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings())
     }
     single {
         val koinScope = this
-        com.melanoxy.noteelus.data.semantic.SemanticDriveSyncService(
+        com.melanoxy.noteelus.data.search.semantic.SemanticDriveSyncService(
             auth = get(),
             drive = get(),
             database = get(),
@@ -471,7 +471,7 @@ val repositoryModule = module {
     }
     single {
         val koinScope = this
-        com.melanoxy.noteelus.data.semantic.SyncedSemanticSearchService(
+        com.melanoxy.noteelus.data.search.semantic.SyncedSemanticSearchService(
             vectorDao = get(),
             noteRepository = get(),
             settingsStore = get(),
@@ -518,7 +518,7 @@ fun initKoin(
         }
     }
     if (!com.melanoxy.noteelus.core.common.platformIsDesktop()) {
-        koin.getOrNullIfOpen<com.melanoxy.noteelus.data.semantic.SyncedSemanticSearchService>()?.start()
+        koin.getOrNullIfOpen<com.melanoxy.noteelus.data.search.semantic.SyncedSemanticSearchService>()?.start()
         koin.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.start()
     }
 }

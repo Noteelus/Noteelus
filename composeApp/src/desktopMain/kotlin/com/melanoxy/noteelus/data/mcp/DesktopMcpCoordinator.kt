@@ -16,9 +16,9 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchScope
-import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
-import com.melanoxy.noteelus.data.semantic.SemanticSearchService
-import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchService
+import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore

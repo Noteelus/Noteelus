@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 import java.io.ByteArrayOutputStream
 import java.util.zip.Deflater

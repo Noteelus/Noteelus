@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.data.agenda
 
 import com.melanoxy.noteelus.core.drive.CALENDAR_EVENTS_SCOPE
 import com.melanoxy.noteelus.core.drive.CALENDAR_LIST_READONLY_SCOPE
@@ -16,6 +16,14 @@ import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.platform.SecretToolNoteeKeyStore
 import com.melanoxy.noteelus.core.platform.WindowsNoteeKeyStore
 import com.melanoxy.noteelus.core.notee.NoteeKey
+import com.melanoxy.noteelus.data.drive.DRIVE_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.drive.DesktopDriveAuth
+import com.melanoxy.noteelus.data.drive.LoopbackReceiver
+import com.melanoxy.noteelus.data.drive.authorizationUrl
+import com.melanoxy.noteelus.data.drive.driveKeyStore
+import com.melanoxy.noteelus.data.drive.pkceChallenge
+import com.melanoxy.noteelus.data.drive.queryOf
+import com.melanoxy.noteelus.data.drive.randomUrlSafe
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond

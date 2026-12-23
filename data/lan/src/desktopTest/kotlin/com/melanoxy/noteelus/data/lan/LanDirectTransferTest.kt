@@ -16,6 +16,8 @@ import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.Use
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
+import com.melanoxy.noteelus.testing.data.FakeLanTransport
+import com.melanoxy.noteelus.testing.data.InMemoryLanNetwork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

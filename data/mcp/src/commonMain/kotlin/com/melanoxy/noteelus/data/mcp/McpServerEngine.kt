@@ -30,9 +30,9 @@ import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
-import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
-import com.melanoxy.noteelus.data.semantic.SemanticModality
-import com.melanoxy.noteelus.data.semantic.SemanticSearchService
+import com.melanoxy.noteelus.data.search.semantic.DeepSearchHybridMerger
+import com.melanoxy.noteelus.data.search.semantic.SemanticModality
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchService
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
@@ -840,8 +840,9 @@ class McpServerEngine(
                         put("modality", hit.modality.wire.lowercase())
                         put("semantic_score", kotlin.math.round(hit.score * 1000.0) / 1000.0)
                         hit.snippet?.let { put("snippet", it) }
-                        if (isPdf && hit.lineNumber != null && hit.lineNumber >= 1) {
-                            put("page", hit.lineNumber)
+                        val hitLine = hit.lineNumber
+                        if (isPdf && hitLine != null && hitLine >= 1) {
+                            put("page", hitLine)
                         }
                         firstHost?.first?.let { doc ->
                             put("note_id", doc.noteId)

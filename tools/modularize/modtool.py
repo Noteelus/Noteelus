@@ -9,6 +9,7 @@ of their own.
     modtool.py rename                package lines made to match the folders, every reference followed
     modtool.py public [--apply]      internal declarations another module now uses, made public
     modtool.py unseal <build log>    the same from the compiler's errors: members of classes too
+    modtool.py smartcast <build log> writes out the smart casts the compiler refuses across modules
     modtool.py uses   <name>...      who uses these top-level names (to decide where one belongs)
 
 The graph is read from the text, not compiled: a file uses another when it imports one of its
@@ -592,6 +593,47 @@ def unseal(graph, log):
     print(f"{len(names)} names read from the log, {changed} files changed")
 
 
+SMART_CAST = re.compile(r"^e: file://(.+?):(\d+):(\d+) Smart cast to '(.+?)' is impossible, because '(.+?)' is a public API property")
+
+
+def smartcast(graph, log):
+    """Reads a compiler log: a property of another module is no longer smart cast after its
+    check ("if (note.id != null) open(note.id)"). The value is the same as before the split, so
+    the use says what the check proved: "note.id!!" for a null check, "(x.state as T)" for a type
+    check. Nothing else is touched"""
+    sites = collections.defaultdict(set)   # file -> (line, column, type, property)
+    for line in pathlib.Path(log).read_text(errors="replace").split("\n"):
+        found = SMART_CAST.match(line)
+        if found:
+            sites[found.group(1)].add((int(found.group(2)), int(found.group(3)), found.group(4), found.group(5)))
+    # A property declared nullable somewhere with that type: the check was a null check
+    nullable = collections.defaultdict(set)
+    declared = re.compile(r"\bva[lr]\s+(?:[\w.<>?, ]+\.)?(\w+)\s*:\s*([\w.<>, ]+?)\?\s*(?:[=,)\n{]|$)", re.M)
+    for source in graph.sources.values():
+        for name, kind in declared.findall(source.text):
+            nullable[name].add(kind.split("<")[0].split(".")[-1].strip())
+    fixed = missed = 0
+    for path, found in sorted(sites.items()):
+        lines = pathlib.Path(path).read_text(encoding="utf-8").split("\n")
+        # From the right, so that a column on the same line still points where the compiler said
+        for number, column, kind, name in sorted(found, reverse=True):
+            text = lines[number - 1]
+            use = re.compile(r"(?:[\w)\]]+\??\.)*?\b" + re.escape(name) + r"\b(?!\s*[!(])").match(text, column - 1)
+            if not use:
+                print(f"   NOT FIXED {short(path)}:{number} {name}: {text.strip()[:90]}")
+                missed += 1
+                continue
+            simple = kind.split("<")[0].split(".")[-1]
+            if simple in nullable.get(name, ()) or kind == "Any":
+                replaced = use.group(0) + "!!"
+            else:
+                replaced = "(" + use.group(0) + " as " + kind + ")"
+            lines[number - 1] = text[:use.start()] + replaced + text[use.end():]
+            fixed += 1
+        pathlib.Path(path).write_text("\n".join(lines), encoding="utf-8")
+    print(f"{fixed} smart casts written out, {missed} left to do by hand")
+
+
 def uses(graph, layout, names):
     for name in names:
         for (package, declared), paths in sorted(graph.by_name.items()):
@@ -614,6 +656,8 @@ def main():
         return public(graph, "--apply" in sys.argv)
     if command == "unseal":
         return unseal(graph, arguments[0])
+    if command == "smartcast":
+        return smartcast(graph, arguments[0])
     layout = Map(graph)
     if command == "check":
         check(graph, layout, arguments[0] if arguments else None)

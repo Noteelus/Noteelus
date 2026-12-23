@@ -220,7 +220,7 @@ internal fun AgendaEventHoverCardContent(
             if (eventView.linkedNoteTitle != null) {
                 AgendaHoverMetaLine(
                     icon = eventView.linkedNoteIcon?.let(::noteIconVector) ?: ActionbarIconPack.FileDescription,
-                    text = eventView.linkedNoteTitle,
+                    text = eventView.linkedNoteTitle!!,
                     tint = Notee.colors.accent,
                 )
             }

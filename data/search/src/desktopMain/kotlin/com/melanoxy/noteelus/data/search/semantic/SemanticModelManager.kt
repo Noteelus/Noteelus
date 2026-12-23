@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.java.Java

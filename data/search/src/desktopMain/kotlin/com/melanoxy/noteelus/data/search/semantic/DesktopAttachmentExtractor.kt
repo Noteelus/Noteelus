@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.rendering.ImageType

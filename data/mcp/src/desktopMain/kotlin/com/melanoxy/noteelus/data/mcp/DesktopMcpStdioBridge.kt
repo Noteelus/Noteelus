@@ -274,14 +274,14 @@ class DesktopMcpStdioBridge(
 
 fun runMcpStdioBridge(): Int = DesktopMcpStdioBridge().runLoop()
 
-internal fun resolveNoteelusExecutablePath(): String? = resolveNoteelusExecutablePath(
+fun resolveNoteelusExecutablePath(): String? = resolveNoteelusExecutablePath(
     appImageEnv = System.getenv("APPIMAGE"),
     currentCommand = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull(),
     localAppDataEnv = System.getenv("LOCALAPPDATA"),
     programFilesEnv = System.getenv("ProgramFiles"),
 )
 
-internal fun resolveNoteelusExecutablePath(
+fun resolveNoteelusExecutablePath(
     appImageEnv: String?,
     currentCommand: String?,
     localAppDataEnv: String? = null,

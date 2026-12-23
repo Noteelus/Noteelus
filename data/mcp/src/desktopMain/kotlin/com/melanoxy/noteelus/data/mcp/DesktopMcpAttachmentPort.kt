@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.core.platform.memoryForAnImport
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.notee.noteeEscapedAlt
+import com.melanoxy.noteelus.data.search.extractAttachmentTextFromBytes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

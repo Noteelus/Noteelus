@@ -18,11 +18,11 @@ import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
-import com.melanoxy.noteelus.data.semantic.SimilarNoteItem
-import com.melanoxy.noteelus.data.semantic.SemanticModality
-import com.melanoxy.noteelus.data.semantic.SemanticSearchHit
-import com.melanoxy.noteelus.data.semantic.SemanticSearchService
-import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
+import com.melanoxy.noteelus.data.search.semantic.SimilarNoteItem
+import com.melanoxy.noteelus.data.search.semantic.SemanticModality
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchHit
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchService
+import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.CRASH_LOG_FILE_NAME
 import com.melanoxy.noteelus.core.platform.FileStorageManager

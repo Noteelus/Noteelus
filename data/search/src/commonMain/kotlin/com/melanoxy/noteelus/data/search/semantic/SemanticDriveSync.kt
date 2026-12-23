@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_SEMANTIC_INDEX

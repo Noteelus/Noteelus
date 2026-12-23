@@ -72,7 +72,7 @@ object DesktopAutoType {
         "Windows.UI.Core.CoreWindow",
     )
 
-    internal fun isOverlayWindowTitle(title: String?): Boolean {
+    fun isOverlayWindowTitle(title: String?): Boolean {
         if (title.isNullOrEmpty()) return false
         return title in overlayWindowTitles || title.startsWith("Noteelus Sélection")
     }
@@ -382,7 +382,7 @@ object DesktopAutoType {
         }
     }
 
-    internal fun resolveAwtPasteTarget(
+    fun resolveAwtPasteTarget(
         window: Window?,
         focusOwner: Component? = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner,
     ): Component? {

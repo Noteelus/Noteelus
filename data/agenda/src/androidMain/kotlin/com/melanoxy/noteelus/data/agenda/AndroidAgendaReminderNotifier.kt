@@ -16,7 +16,6 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import com.melanoxy.noteelus.composeapp.R
 import com.melanoxy.noteelus.core.common.getString
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.agenda_reminder_channel_desc

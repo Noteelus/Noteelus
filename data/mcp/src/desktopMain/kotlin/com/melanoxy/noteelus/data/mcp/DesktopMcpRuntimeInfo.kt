@@ -28,7 +28,7 @@ internal fun generateMcpBearerToken(): String {
     return bytes.joinToString("") { "%02x".format(it) }
 }
 
-internal fun maskMcpToken(token: String): String {
+fun maskMcpToken(token: String): String {
     if (token.length <= 10) return "••••••••"
     return "${token.take(6)}••••••${token.takeLast(4)}"
 }

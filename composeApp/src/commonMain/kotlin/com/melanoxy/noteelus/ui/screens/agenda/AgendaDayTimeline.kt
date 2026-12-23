@@ -334,7 +334,7 @@ fun AgendaDayHourlyTimeline(
                                 if (evView.linkedNoteTitle != null) {
                                     if (compact) {
                                         AgendaEventLinkedNoteIconBadge(
-                                            title = evView.linkedNoteTitle,
+                                            title = evView.linkedNoteTitle!!,
                                             iconKey = evView.linkedNoteIcon,
                                             enabled = evView.linkedNoteId != null,
                                             accentBorderColor = stripe,
@@ -344,7 +344,7 @@ fun AgendaDayHourlyTimeline(
                                         )
                                     } else {
                                         AgendaEventLinkedNoteChip(
-                                            title = evView.linkedNoteTitle,
+                                            title = evView.linkedNoteTitle!!,
                                             iconKey = evView.linkedNoteIcon,
                                             enabled = evView.linkedNoteId != null,
                                             compact = false,

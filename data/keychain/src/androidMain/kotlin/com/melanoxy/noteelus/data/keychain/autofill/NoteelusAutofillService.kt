@@ -20,7 +20,7 @@ import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
-import com.melanoxy.noteelus.composeapp.R
+import com.melanoxy.noteelus.data.keychain.R
 import com.melanoxy.noteelus.data.keychain.AutofillNodeSnapshot
 import com.melanoxy.noteelus.data.keychain.AutofillStructureParser
 import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry

@@ -40,8 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
-import com.melanoxy.noteelus.data.semantic.SimilarNoteItem
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.search.semantic.SimilarNoteItem
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight

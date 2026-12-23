@@ -107,15 +107,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.search.foldForDeepSearch
-import com.melanoxy.noteelus.data.semantic.NotesMapCluster
-import com.melanoxy.noteelus.data.semantic.NotesMapCoverage
-import com.melanoxy.noteelus.data.semantic.NotesMapEdgeKind
-import com.melanoxy.noteelus.data.semantic.NotesMapGraph
-import com.melanoxy.noteelus.data.semantic.NotesMapNode
-import com.melanoxy.noteelus.data.semantic.NotesMapNodeKind
-import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
-import com.melanoxy.noteelus.data.semantic.filterLocalNeighborhood
-import com.melanoxy.noteelus.data.semantic.layoutLocalRadar
+import com.melanoxy.noteelus.data.search.semantic.NotesMapCluster
+import com.melanoxy.noteelus.data.search.semantic.NotesMapCoverage
+import com.melanoxy.noteelus.data.search.semantic.NotesMapEdgeKind
+import com.melanoxy.noteelus.data.search.semantic.NotesMapGraph
+import com.melanoxy.noteelus.data.search.semantic.NotesMapNode
+import com.melanoxy.noteelus.data.search.semantic.NotesMapNodeKind
+import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
+import com.melanoxy.noteelus.data.search.semantic.filterLocalNeighborhood
+import com.melanoxy.noteelus.data.search.semantic.layoutLocalRadar
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
@@ -1774,7 +1774,7 @@ private fun EditorialInspectorBody(
             }
         } else if (!node.snippet.isNullOrBlank()) {
             Text(
-                text = node.snippet,
+                text = node.snippet!!,
                 style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.keychain.entryKindIcon
 import com.melanoxy.noteelus.data.notes.keychain.CardBrand
 import com.melanoxy.noteelus.data.notes.keychain.KeychainCodec
 import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind

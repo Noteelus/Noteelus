@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.keychain.PasswordGenerator
+import com.melanoxy.noteelus.data.keychain.entryKindIcon
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.KeychainIcons
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize

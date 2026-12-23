@@ -11,12 +11,12 @@ actual object KeychainPlatformActions {
     actual val supportsAutoType: Boolean =
         System.getProperty("os.name").orEmpty().lowercase().let { "mac" in it || "win" in it }
 
-    internal var onOpenQuickFill: (() -> Unit)? = null
-    internal var onAutoTypeCredentials: ((username: String, password: String, pressEnter: Boolean) -> Boolean)? = null
-    internal var onAutoTypeText: ((text: String) -> Boolean)? = null
-    internal var onCheckMacAccessibility: (() -> Boolean)? = null
-    internal var onRequestMacAccessibility: (() -> Unit)? = null
-    internal var onHotkeyPreferenceChanged: ((Boolean) -> Unit)? = null
+    var onOpenQuickFill: (() -> Unit)? = null
+    var onAutoTypeCredentials: ((username: String, password: String, pressEnter: Boolean) -> Boolean)? = null
+    var onAutoTypeText: ((text: String) -> Boolean)? = null
+    var onCheckMacAccessibility: (() -> Boolean)? = null
+    var onRequestMacAccessibility: (() -> Unit)? = null
+    var onHotkeyPreferenceChanged: ((Boolean) -> Unit)? = null
 
     actual fun isAndroidAutofillSupported(): Boolean = false
     actual fun isAndroidAutofillEnabled(): Boolean = false

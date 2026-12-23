@@ -21,7 +21,7 @@
     {"path": ":data:agenda", "package": "data.agenda", "take": {"data.agenda": ""}},
     {"path": ":data:search", "package": "data.search", "take": {"data.semantic": "semantic", "data.search": ""}, "files": {"data/mcp/AttachmentText.kt": ""}},
     {"path": ":data:keychain", "package": "data.keychain", "take": {"data.keychain": ""}, "files": {"ui/screens/keychain/EntryKindIcon.kt": ""}},
-    {"path": ":data:mcp", "package": "data.mcp", "take": {"data.mcp": ""}},
+    {"path": ":data:mcp", "package": "data.mcp", "take": {"data.mcp": ""}, "files": {"whiteboard/McpWhiteboardToolsTest.kt": ""}},
     {"path": ":feature:editor", "package": "feature.editor", "take": {"ui.components.items": "items", "ui.screens.composition": "composition", "ui.screens.editor": "", "ui.components.scroller": "scroller"}},
     {"path": ":feature:capture", "package": "feature.capture", "take": {"data.capture": "data", "ui.capture": "ui"}, "files": {"data/services/DesktopAutoStart.kt": "data"}},
     {"path": ":feature:keychain", "package": "feature.keychain", "take": {"ui.screens.keychain": "", "ui.keychain": "ui"}, "files": {"data/keychain/DesktopQuickFillWindow.kt": "ui"}},

@@ -90,9 +90,9 @@ import com.melanoxy.noteelus.data.search.DeepSearchOccurrence
 import com.melanoxy.noteelus.data.search.DeepSearchResultKind
 import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
-import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
-import com.melanoxy.noteelus.data.semantic.SemanticModality
-import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.search.semantic.DeepSearchHybridMerger
+import com.melanoxy.noteelus.data.search.semantic.SemanticModality
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.PendingPdfJumpBridge
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
@@ -827,7 +827,7 @@ fun NoteeMainScreen(
         sharedComponentViewModel.closeAgenda()
         sharedComponentViewModel.closeNotesMap()
         if (occ.kind == DeepSearchResultKind.FILE && occ.fileStoredName != null && occ.filePageNumber != null) {
-            PendingPdfJumpBridge.request(occ.noteId, occ.fileStoredName, occ.filePageNumber)
+            PendingPdfJumpBridge.request(occ.noteId, occ.fileStoredName!!, occ.filePageNumber!!)
         } else {
             PendingPdfJumpBridge.clear()
         }
@@ -1531,7 +1531,7 @@ fun ExplorerContent(
                                         }
                                         onOpenDeepSearchResult(occ, effectiveQuery)
                                     } else if (occ.spaceId != null) {
-                                        actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(occ.spaceId, occ.noteId))
+                                        actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(occ.spaceId!!, occ.noteId))
                                     } else {
                                         actionBarUiState.onActionClick(ActionBarAction.OpenSharedNote(occ.noteId))
                                     }
@@ -1979,7 +1979,7 @@ private fun UnifiedCrossSpaceMatchesList(
                         if (occ.kind == DeepSearchResultKind.FILE && occ.filePageNumber != null) {
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = stringResource(Res.string.top_bar_search_page_badge, occ.filePageNumber),
+                                text = stringResource(Res.string.top_bar_search_page_badge, occ.filePageNumber!!),
                                 style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))

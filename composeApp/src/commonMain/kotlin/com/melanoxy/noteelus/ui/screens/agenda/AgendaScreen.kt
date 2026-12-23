@@ -36,7 +36,7 @@ import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.semantic.buildAgendaPickerContextQuery
+import com.melanoxy.noteelus.data.search.semantic.buildAgendaPickerContextQuery
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles

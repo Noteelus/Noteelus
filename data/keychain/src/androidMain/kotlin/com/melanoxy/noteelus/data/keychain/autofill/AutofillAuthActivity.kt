@@ -66,7 +66,7 @@ import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.core.designsystem.icons.KeychainIcons
-import com.melanoxy.noteelus.ui.screens.keychain.entryKindIcon
+import com.melanoxy.noteelus.data.keychain.entryKindIcon
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

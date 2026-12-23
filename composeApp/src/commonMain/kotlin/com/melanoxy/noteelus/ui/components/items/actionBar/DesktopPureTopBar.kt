@@ -103,9 +103,9 @@ import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.DeepSearchSpaceGroup
 import com.melanoxy.noteelus.data.search.findAccentInsensitiveHighlightRanges
-import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
-import com.melanoxy.noteelus.data.semantic.SemanticModality
-import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.search.semantic.DeepSearchHybridMerger
+import com.melanoxy.noteelus.data.search.semantic.SemanticModality
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
 import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
@@ -386,7 +386,7 @@ fun DesktopPureTopBar(
             }
             onOpenDeepSearchResult.invoke(occ, effectiveQuery)
         } else if (occ.spaceId != null) {
-            actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(occ.spaceId, occ.noteId))
+            actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(occ.spaceId!!, occ.noteId))
         } else {
             actionBarUiState.onActionClick(ActionBarAction.OpenSharedNote(occ.noteId))
         }

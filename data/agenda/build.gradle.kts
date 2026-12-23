@@ -36,6 +36,11 @@ kotlin {
             // The reminders that survive the app being swiped away
             implementation(libs.androidx.work.runtime.ktx)
         }
+        desktopMain.dependencies {
+            // The Mac's notification centre, through the app's native library
+            implementation(libs.jna)
+            implementation(libs.jna.platform)
+        }
         desktopTest.dependencies {
             implementation(projects.testing.fixtures)
             implementation(projects.testing.core)

@@ -1,5 +1,9 @@
-package com.melanoxy.noteelus.data.lan
+package com.melanoxy.noteelus.testing.data
 
+import com.melanoxy.noteelus.data.lan.LanConnection
+import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
+import com.melanoxy.noteelus.data.lan.LanTransport
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

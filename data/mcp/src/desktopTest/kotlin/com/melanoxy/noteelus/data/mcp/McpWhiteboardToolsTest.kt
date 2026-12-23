@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.whiteboard
+package com.melanoxy.noteelus.data.mcp
 
 import com.melanoxy.noteelus.core.crypto.CipherAvailability
 import com.melanoxy.noteelus.core.crypto.ContainerCipher

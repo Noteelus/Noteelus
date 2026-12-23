@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.common.STORED_NAME
@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEAL
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.notes.lock.AppLock
-import com.melanoxy.noteelus.data.mcp.extractAttachmentTextFromBytes
+import com.melanoxy.noteelus.data.search.extractAttachmentTextFromBytes
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.GalleryKind

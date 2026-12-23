@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.spacesTreeOf
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
-import com.melanoxy.noteelus.data.semantic.NotesMapEngine
+import com.melanoxy.noteelus.data.search.semantic.NotesMapEngine
 import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason

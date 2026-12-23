@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex

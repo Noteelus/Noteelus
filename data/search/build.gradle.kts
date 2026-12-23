@@ -23,7 +23,9 @@ kotlin {
             implementation(libs.koin.core)
         }
         desktopMain.dependencies {
+            // The model's files are fetched once
             implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.java)
             // The local embedding model
             implementation(libs.onnxruntime)
             // The text of a PDF attachment

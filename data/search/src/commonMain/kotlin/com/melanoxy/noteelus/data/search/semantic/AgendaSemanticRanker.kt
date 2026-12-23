@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 private const val MAX_CONTEXT_QUERY_CHARS = 240
 

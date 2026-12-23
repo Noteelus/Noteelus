@@ -16,9 +16,9 @@ import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
-import com.melanoxy.noteelus.data.semantic.NotesMapEngine
-import com.melanoxy.noteelus.data.semantic.NotesMapGraph
-import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
+import com.melanoxy.noteelus.data.search.semantic.NotesMapEngine
+import com.melanoxy.noteelus.data.search.semantic.NotesMapGraph
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

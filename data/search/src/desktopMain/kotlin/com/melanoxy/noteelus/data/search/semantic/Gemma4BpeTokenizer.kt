@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

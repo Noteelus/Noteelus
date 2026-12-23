@@ -40,6 +40,7 @@ kotlin {
             implementation(projects.testing.core)
             implementation(projects.testing.data)
             implementation(libs.sqlite.bundled)
+            implementation(libs.okio)
         }
     }
 }

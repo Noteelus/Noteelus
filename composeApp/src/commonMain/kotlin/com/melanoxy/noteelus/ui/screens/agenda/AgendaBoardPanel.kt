@@ -1705,7 +1705,7 @@ fun AgendaBoardTaskChip(
                         onClick = {
                             if (allNotes.size == 1) {
                                 val single = allNotes.first()
-                                if (single.noteId != null) onOpenNoteId(single.noteId) else onOpenNote()
+                                if (single.noteId != null) onOpenNoteId(single.noteId!!) else onOpenNote()
                             } else {
                                 toggleExpanded()
                             }
@@ -2072,7 +2072,7 @@ fun AgendaBoardTaskChip(
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .testTag("agenda_board_aggregated_note_${directRef.noteUuid}")
                                 .clickable {
-                                    if (directRef.noteId != null) onOpenNoteId(directRef.noteId) else onOpenNote()
+                                    if (directRef.noteId != null) onOpenNoteId(directRef.noteId!!) else onOpenNote()
                                 }
                                 .padding(vertical = 1.dp, horizontal = 2.dp),
                         ) {
@@ -2141,7 +2141,7 @@ fun AgendaBoardTaskChip(
                                     horizontalSpacing = 4.dp,
                                     contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp),
                                     labelWeightModifier = false,
-                                    onClick = if (ref.noteId != null) ({ onOpenNoteId(ref.noteId) }) else null,
+                                    onClick = if (ref.noteId != null) ({ onOpenNoteId(ref.noteId!!) }) else null,
                                     modifier = Modifier.testTag("agenda_board_aggregated_note_${ref.noteUuid}"),
                                 )
                             }

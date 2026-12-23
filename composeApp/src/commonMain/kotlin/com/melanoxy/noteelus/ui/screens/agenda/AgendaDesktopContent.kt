@@ -1471,7 +1471,7 @@ private fun AgendaListDayRow(
                         )
                         if (ev.linkedNoteTitle != null) {
                             AgendaEventLinkedNoteIconBadge(
-                                title = ev.linkedNoteTitle,
+                                title = ev.linkedNoteTitle!!,
                                 iconKey = ev.linkedNoteIcon,
                                 enabled = ev.linkedNoteId != null,
                                 accentBorderColor = stripe,
@@ -2214,7 +2214,7 @@ fun AgendaTaskRow(
                                 modifier = Modifier
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .clickable {
-                                        if (ref.noteId != null) onOpenNoteId(ref.noteId) else onOpenNote()
+                                        if (ref.noteId != null) onOpenNoteId(ref.noteId!!) else onOpenNote()
                                     },
                             )
                         }

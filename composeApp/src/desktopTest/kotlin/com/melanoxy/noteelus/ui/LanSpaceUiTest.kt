@@ -8,8 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.data.lan.FakeLanTransport
-import com.melanoxy.noteelus.data.lan.InMemoryLanNetwork
+import com.melanoxy.noteelus.testing.data.FakeLanTransport
+import com.melanoxy.noteelus.testing.data.InMemoryLanNetwork
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity

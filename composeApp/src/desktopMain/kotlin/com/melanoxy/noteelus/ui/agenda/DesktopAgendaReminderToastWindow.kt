@@ -161,7 +161,7 @@ internal fun AgendaReminderToastCard(
                     }
                     if (!item.timeLabel.isNullOrBlank()) {
                         Text(
-                            text = item.timeLabel,
+                            text = item.timeLabel!!,
                             maxLines = 1,
                             style = NoteeStyle().copy(
                                 fontSize = 11.sp,

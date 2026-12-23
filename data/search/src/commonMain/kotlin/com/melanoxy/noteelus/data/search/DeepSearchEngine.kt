@@ -256,7 +256,7 @@ data class DeepSearchOccurrence(
     val fileStoredName: String? = null,
     val filePageNumber: Int? = null,
     val semanticScore: Float? = null,
-    val semanticModality: com.melanoxy.noteelus.data.semantic.SemanticModality? = null,
+    val semanticModality: com.melanoxy.noteelus.data.search.semantic.SemanticModality? = null,
     val isSemanticOnly: Boolean = false,
 )
 

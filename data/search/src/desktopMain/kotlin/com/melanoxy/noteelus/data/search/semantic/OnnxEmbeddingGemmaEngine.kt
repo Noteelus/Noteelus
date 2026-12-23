@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.data.search.semantic
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
