@@ -3,7 +3,6 @@ package com.melanoxy.noteelus.ui.components
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-import com.melanoxy.noteelus.core.database.model.ExplorerNeighbour
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import com.melanoxy.noteelus.data.notes.services.AutoBackup
@@ -93,7 +92,6 @@ import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchCorpusCache
 import com.melanoxy.noteelus.data.search.GatedDeepSearchCorpusFlow
-import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -114,7 +112,6 @@ import com.melanoxy.noteelus.core.resources.snackbar_media_freed_local
 import com.melanoxy.noteelus.core.resources.snackbar_email_attachment_missing
 import com.melanoxy.noteelus.core.resources.snackbar_email_failed
 import com.melanoxy.noteelus.core.resources.snackbar_email_no_client
-import com.melanoxy.noteelus.core.resources.snackbar_email_opened
 import com.melanoxy.noteelus.core.database.model.DEFAULT_SPLIT_POSITION
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.core.platform.fileNameFor
@@ -137,8 +134,6 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteExportPreferences
 import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.ui.screens.composition.PageRangeResult
-import com.melanoxy.noteelus.ui.screens.composition.PdfPageSpec
-import com.melanoxy.noteelus.ui.screens.composition.ResolvedPdfPage
 import com.melanoxy.noteelus.ui.screens.composition.bandsFor
 import com.melanoxy.noteelus.ui.screens.composition.captureSignature
 import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
@@ -463,44 +458,6 @@ private const val ZIP_EXTENSION = "zip"
 // A zip from this size on says that it is being read, as the import can take a few seconds
 private const val ZIP_SAID_WORKING_FROM = 8L shl 20
 
-data class EmailNoteAttachmentItem(
-    val storedName: String,
-    val displayName: String,
-    val sizeBytes: Long? = null,
-    val isOnlineOnly: Boolean = false,
-    val isSelectable: Boolean = true,
-    val isSelected: Boolean = true,
-)
-
-data class EmailNoteDialogState(
-    val open: NoteEditorState,
-    val noteId: Long?,
-    val noteTitle: String,
-    val subject: String,
-    val includeBody: Boolean = true,
-    val includePdf: Boolean = true,
-    val attachments: List<EmailNoteAttachmentItem> = emptyList(),
-    val isEncryptedNote: Boolean = false,
-    val isPreparing: Boolean = false,
-)
-
-data class NoteExportDialogState(
-    val open: NoteEditorState,
-    val noteTitle: String,
-    val fileBaseName: String,
-    val options: NoteExportOptions,
-    val isRendering: Boolean = true,
-    val isExporting: Boolean = false,
-    val previewFailed: Boolean = false,
-    val raster: NoteRaster? = null,
-    val pdfSpec: PdfPageSpec? = null,
-    val totalPdfPages: Int = 0,
-    val resolvedPdfPages: List<ResolvedPdfPage> = emptyList(),
-    val pageRangeInvalid: Boolean = false,
-    val estimatedJpgBytes: Long? = null,
-    val cachedJpgBytes: ByteArray? = null,
-)
-
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
 // isDesktop chooses the first view: both side by side on desktop, one at a time on a phone
 class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewModel(), KoinComponent {
@@ -732,7 +689,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow,
         noteCountsStateFlow = noteCountsStateFlow,
     )
-
 
     // ---- ACTION BAR ----
 
@@ -2011,9 +1967,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
                                             is NoteElement -> noteRepository.renameNote(selectedTarget.id, folderNameMutableStateFlow.value)
 
-
                                         }
-
 
                                     }
 
@@ -3524,7 +3478,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // A zip too big for this device's memory: its line says how much it holds (the check of K6)
     private fun tooBigHere(most: Long) = ImportedZip(emptyList(), emptyList(), emptyList(), Res.string.import_zip_too_big_here, (most shr 20).toString())
 
-
     private suspend fun importedZip(file: PlatformFile, untitled: String): ImportedZip = withContext(Dispatchers.Default) {
         var archive: ZipArchive? = null
         try {
@@ -4783,7 +4736,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             explorerEventMutableSharedFlow.emit(event)
         }
     }
-
 
 }
 

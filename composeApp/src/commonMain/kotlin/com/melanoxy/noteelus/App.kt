@@ -88,7 +88,6 @@ import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.flow.filterNotNull
@@ -165,7 +164,6 @@ fun App(
         val focusManager = LocalFocusManager.current
         val uriHandler = LocalUriHandler.current
         val clipboardManager = LocalClipboardManager.current
-
 
         // The desktop opens in the layout it was left in (main() reads it before the window opens),
         // and keeps each change of it at once. A phone shows one view at a time: nothing is read
@@ -629,7 +627,6 @@ fun App(
         }
         } // AppLanguageEnvironment
 
-
     }
 
 }
@@ -678,7 +675,6 @@ private suspend fun reopenTheLastNoteThenKeepTrackOfIt(
         .collect { userPreferencesRepository.setLastOpenNoteId(it) }
 }
 
-
 private fun observeEvent(
     noteeEvent: NoteeEvent, scope: CoroutineScope
 ) {
@@ -698,13 +694,7 @@ private fun observeEvent(
             noteeDialogBoxState.value = noteeEvent.noteeDialogBoxStateItem
         }
 
-
     }
-}
-
-
-val LocalAppConfiguration = compositionLocalOf<AppConfiguration> {
-    error("No Configuration provided")
 }
 
 // What the screens do at the lock of a container, for as long as App is composed
