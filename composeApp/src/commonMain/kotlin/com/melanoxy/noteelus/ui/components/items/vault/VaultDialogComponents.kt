@@ -373,9 +373,8 @@ private fun KeyAction(text: StringResource, onClick: () -> Unit) {
 // The 8 groups in a fixed-width font, two lines of four (four lines of two on a phone), selectable
 @Composable
 private fun RecoveryKeyBlock(shown: String) {
-    val groups = shown.split('-')
     val perLine = if (LocalAppConfiguration.current.screenWidthInDp < 600.dp) 2 else 4
-    val lines = groups.chunked(perLine).joinToString("\n") { it.joinToString("-") }
+    val lines = formatRecoveryKeyLines(shown, perLine)
     SelectionContainer {
         Text(
             text = lines,

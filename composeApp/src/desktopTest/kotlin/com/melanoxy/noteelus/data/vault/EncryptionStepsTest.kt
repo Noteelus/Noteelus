@@ -310,8 +310,9 @@ class EncryptionStepsTest {
     fun theClipboardIsEmptiedOfTheKeyAfterItsTimeAndOfNothingElse() = runBlocking<Unit> {
         val dialogs = ContainerDialogs(app.vault, app.scope, clipboard = app.clipboard, clipboardMillis = 200)
         val key = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF-GGGGG-HHHHH"
+        val expected = "AAAAA-BBBBB-CCCCC-DDDDD\nEEEEE-FFFFF-GGGGG-HHHHH"
         dialogs.copyRecoveryKey(key)
-        assertEquals(key, app.clipboard.copied)
+        assertEquals(expected, app.clipboard.copied)
         waitUntil("the clipboard is emptied of the key") { app.clipboard.copied == null }
 
         dialogs.copyRecoveryKey(key)

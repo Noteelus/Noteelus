@@ -21,6 +21,9 @@ import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
+import com.melanoxy.noteelus.data.cipher.RecoveryKey
+import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
+import com.melanoxy.noteelus.ui.components.items.vault.formatRecoveryKeyLines
 import com.melanoxy.noteelus.ui.components.items.vault.groupedKey
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -260,7 +263,7 @@ class EncryptedContainerDialogsTest {
             val key = screen.shownKey()
 
             screen.clickText(getString(Res.string.recovery_copy))
-            app.waitUntil("copied", WAIT) { app.clipboard.copied == key }
+            app.waitUntil("copied", WAIT) { app.clipboard.copied == formatRecoveryKeyLines(key) }
             app.waitUntil("said", WAIT) { snackbars().contains(getString(Res.string.recovery_copied)) }
             screen.clickText(getString(Res.string.recovery_save))
             app.waitUntil("saved", WAIT) { app.fileSaver.files.isNotEmpty() }
@@ -570,5 +573,20 @@ class EncryptedContainerDialogsTest {
         assertEquals(TextFieldValue("7KQ2M", TextRange(5)), groupedKey(TextFieldValue("7kq2m", TextRange(5))))
         assertEquals(TextFieldValue("7KQ2M-9XD4R", TextRange(2)), groupedKey(TextFieldValue("7k q2m-9xd4r", TextRange(2))))
         assertEquals(TextFieldValue("7KQ2M-9", TextRange(7)), groupedKey(TextFieldValue("7KQ2M--9", TextRange(8))))
+        val twoLinePaste = "7KQ2M-9XD4R-AAAAA-BBBBB\nCCCCC-DDDDD-EEEEE-FFFFF"
+        assertEquals(
+            TextFieldValue("7KQ2M-9XD4R-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF", TextRange(47)),
+            groupedKey(TextFieldValue(twoLinePaste, TextRange(twoLinePaste.length))),
+        )
+        val suite = checkNotNull(com.melanoxy.noteelus.data.cipher.platformCipherSuite())
+        val generated = RecoveryKey.random(suite.random)
+        try {
+            val formatted = generated.formatted().concatToString()
+            val reading = RecoveryKey.read(formatRecoveryKeyLines(formatted).toCharArray())
+            assertIs<RecoveryKeyReading.Read>(reading)
+            reading.key.wipe()
+        } finally {
+            generated.wipe()
+        }
     }
 }

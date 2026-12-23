@@ -667,14 +667,15 @@ class ContainerDialogs(
     // again every half minute until it can, an hour at most
     fun copyRecoveryKey(shown: String) {
         val clipboard = clipboard ?: return
-        runCatching { clipboard.copySensitive(shown) }
+        val formatted = formatRecoveryKeyLines(shown, groupsPerLine = 4)
+        runCatching { clipboard.copySensitive(formatted) }
         scope.launch {
             say(Res.string.recovery_copied)
             delay(clipboardMillis)
             repeat(CLIPBOARD_TRIES) {
                 val now = runCatching { clipboard.text() }.getOrNull()
                 when {
-                    now == shown -> {
+                    now == formatted -> {
                         runCatching { clipboard.clear() }
                         return@launch
                     }
@@ -718,6 +719,12 @@ class ContainerDialogs(
 
 // Half a minute apart: an hour
 private const val CLIPBOARD_TRIES = 120
+
+internal fun formatRecoveryKeyLines(shown: String, groupsPerLine: Int = 4): String {
+    val groups = shown.split('-', '\n', '\r', ' ').filter { it.isNotEmpty() }
+    if (groups.isEmpty()) return shown
+    return groups.chunked(groupsPerLine.coerceAtLeast(1)).joinToString("\n") { it.joinToString("-") }
+}
 
 // The system's print dialog with one page of these lines, the last one in a fixed-width font: the
 // Mac and Windows through Java's PrinterJob, Android through its PrintManager. false when it could
