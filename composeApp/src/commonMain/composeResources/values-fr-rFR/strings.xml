@@ -1330,6 +1330,7 @@
     <string name="a11y_space_new">Créer un nouvel espace</string>
     <string name="a11y_space_switcher">Changer d’espace</string>
     <string name="explorer_menu_create">Nouveau…</string>
+    <string name="explorer_menu_tree_view">Vue de l'arbre</string>
     <string name="a11y_node_actions">Options de l’élément</string>
     <string name="a11y_drive_account_menu">Options du compte</string>
     <string name="drive_account_primary_badge">Principal</string>

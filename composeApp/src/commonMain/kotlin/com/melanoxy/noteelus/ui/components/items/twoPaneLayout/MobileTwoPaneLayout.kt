@@ -1,23 +1,19 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.DrawerState
@@ -25,7 +21,6 @@ import androidx.compose.material.DrawerValue
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,43 +29,21 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.update.advertisedUpdate
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
-import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.ui.screens.settings.SuppressAppUpdateBanner
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
-import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntryIcon
-import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
-import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
-import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
-import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewDockedBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingIslands
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.LocalNavigationBarBackdrop
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.clearOfTheBottomEdge
 import com.melanoxy.noteelus.ui.theme.reachingTheBottomEdge
 import com.melanoxy.noteelus.ui.theme.slidingIntoTheNavigationStrip
@@ -78,10 +51,6 @@ import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.drawer_button_close
-import noteelus.composeapp.generated.resources.drawer_button_settings
-import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -229,133 +198,35 @@ internal fun ActionBarDrawerContent(
     actionBarUiState: ActionBarUiState,
     drawerState: DrawerState,
     scope: CoroutineScope,
-    adaptToSoftKeyboard: Boolean,
+    @Suppress("UNUSED_PARAMETER") adaptToSoftKeyboard: Boolean,
     beforeFilesIcon: @Composable RowScope.() -> Unit = {},
     beforeSettingsIcon: @Composable RowScope.() -> Unit = {},
 ) {
-    Column(
+    Row(
         modifier = Modifier
             // The panel reaches down over the strip: what it shows ends where it did
             .clearOfTheBottomEdge(LocalNavigationBarBackdrop.current)
             .fillMaxSize()
-            .noFocusWhileDrawerClosed(drawerState)
-            .padding(vertical = DefaultPadding, horizontal = MediumPadding),
-        verticalArrangement = Arrangement.Bottom,
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .noFocusWhileDrawerClosed(drawerState),
     ) {
-        // ---- HEADER (close - title - settings) ----
-        val appUpdater = LocalAppUpdater.current
-        val hasUpdate = appUpdater?.state?.collectAsState()?.value?.advertisedUpdate != null
-
-        Row(
+        MobileDrawerRail(
+            actionBarUiState = actionBarUiState,
+            drawerState = drawerState,
+            scope = scope,
+            beforeFilesIcon = beforeFilesIcon,
+            beforeSettingsIcon = beforeSettingsIcon,
+        )
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DefaultPadding, vertical = SmallPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                NoteeIconButton(
-                    icon = NoteeIconPack.X,
-                    onClick = { scope.launch { drawerState.close() } },
-                    tooltip = Res.string.drawer_button_close,
-                    size = MobileDrawerHeaderButtonSize,
-                    iconSize = MobileDrawerHeaderIconSize,
-                    tint = Notee.colors.icon,
-                )
-                Box(
-                    modifier = Modifier
-                        .width(MobileDrawerHeaderIconSize)
-                        .height(2.dp)
-                        .background(Notee.colors.accent, RoundedCornerShape(1.dp)),
-                )
-            }
-
-            Text(
-                modifier = Modifier.padding(horizontal = DefaultPadding),
-                text = "Noteelus",
-                style = NoteeStyle().copy(
-                    fontSize = MediumTextSize,
-                ),
-                fontWeight = FontWeight.SemiBold,
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                beforeFilesIcon()
-                // « Agenda » & « Fichiers », places of the app beside the gear
-                AgendaEntryIcon(actionBarUiState.actionStateItems)
-                FilesEntryIcon(actionBarUiState.actionStateItems)
-                NotesMapEntryIcon(actionBarUiState.actionStateItems)
-                beforeSettingsIcon()
-                Box {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Settings,
-                        onClick = {
-                            actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                        },
-                        tooltip = Res.string.drawer_button_settings,
-                        size = MobileDrawerHeaderButtonSize,
-                        iconSize = MobileDrawerHeaderIconSize,
-                        tint = Notee.colors.icon.copy(alpha = 0.78f),
-                    )
-                    if (hasUpdate) {
-                        AppUpdateBadgeDot(
-                            ringColor = Notee.colors.drawerBg,
-                            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(MediumPadding))
-
-        // ---- ACTION ITEMS IN A GRID ----
-
-        val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
-        val canSharePublicly by actionBarUiState.canShareCurrentNotePubliclyStateFlow.collectAsState()
-        val currentOutShare by actionBarUiState.currentNoteSharedOutStateFlow.collectAsState()
-        val isSharingPublicly by actionBarUiState.isSharingPubliclyStateFlow.collectAsState()
-        val shareMenuEntries: @Composable () -> List<com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry> = {
-            com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries(
-                isDriveConnected = isDriveConnected,
-                canShareCurrentNote = canSharePublicly,
-                currentNoteOutShare = currentOutShare,
-                onAction = actionBarUiState.onActionClick,
-            )
-        }
-        if (adaptToSoftKeyboard) {
-            // The only field of the drawer is the explorer's search: while its keyboard is up, the
-            // actions fold so that the results have the room
-            AnimatedVisibility(visible = LocalIsSoftKeyboardOpen.current != true) {
-                Column {
-                    ActionPanel(
-                        actionStateItems = actionBarUiState.actionStateItems,
-                        shareMenuEntries = shareMenuEntries,
-                        isSharingPublicly = isSharingPublicly,
-                        isCurrentNoteShared = currentOutShare != null,
-                    )
-                    Spacer(modifier = Modifier.height(MediumPadding))
-                }
-            }
-        } else {
-            ActionPanel(
-                actionStateItems = actionBarUiState.actionStateItems,
-                shareMenuEntries = shareMenuEntries,
-                isSharingPublicly = isSharingPublicly,
-                isCurrentNoteShared = currentOutShare != null,
-            )
-            Spacer(modifier = Modifier.height(MediumPadding))
-        }
-
-        // ---- EXPLORER ----
+                .fillMaxHeight()
+                .width(1.dp)
+                .background(Notee.colors.cardBorder),
+        )
         Column(
             modifier = Modifier
-                .padding(horizontal = DefaultPadding)
-                .fillMaxSize(),
+                .weight(1f)
+                .fillMaxHeight()
+                .background(Notee.colors.drawerBg),
         ) {
             actionBarUiState.explorerContent.invoke(actionBarUiState)
         }

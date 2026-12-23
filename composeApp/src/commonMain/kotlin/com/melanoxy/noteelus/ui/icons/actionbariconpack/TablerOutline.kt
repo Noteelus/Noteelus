@@ -367,3 +367,35 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Mail: ImageVector
     ).also { mailIcon = it }
 
 private var mailIcon: ImageVector? = null
+
+// Tabler's « bookmark-plus », for bookmarking the open note from the mobile rail (distinct from the Favorites filter)
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.BookmarkPlus: ImageVector
+    get() = bookmarkPlusIcon ?: tablerOutline(
+        "BookmarkPlus",
+        "M12.5 17l-6.5 4v-17a1 1 0 0 1 1 -1h10a1 1 0 0 1 1 1v7.5",
+        "M16 19h6",
+        "M19 16v6",
+    ).also { bookmarkPlusIcon = it }
+
+private var bookmarkPlusIcon: ImageVector? = null
+
+// Tabler's « arrows-sort », for the mobile explorer sort toggle pill
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.ArrowsSort: ImageVector
+    get() = arrowsSortIcon ?: tablerOutline(
+        "ArrowsSort",
+        "M3 9l4 -4l4 4m-4 -4v14",
+        "M21 15l-4 4l-4 -4m4 4v-14",
+    ).also { arrowsSortIcon = it }
+
+private var arrowsSortIcon: ImageVector? = null
+
+// Tabler's « stack-2 », for the mobile rail tree-view menu
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Stack2: ImageVector
+    get() = stack2Icon ?: tablerOutline(
+        "Stack2",
+        "M12 4l-8 4l8 4l8 -4l-8 -4",
+        "M4 12l8 4l8 -4",
+        "M4 16l8 4l8 -4",
+    ).also { stack2Icon = it }
+
+private var stack2Icon: ImageVector? = null

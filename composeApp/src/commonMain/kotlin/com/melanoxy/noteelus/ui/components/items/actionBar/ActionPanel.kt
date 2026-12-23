@@ -64,18 +64,18 @@ private val ActionLabelPadding = 2.dp
 private val ActionLabelMinTextSize = 9.dp
 private val ActionLabelTextSizeStep = 0.25.sp
 
-private sealed interface PanelCell {
+internal sealed interface PanelCell {
     data class Direct(val item: ActionStateItem) : PanelCell
     data class ExportMenu(val anchorItem: ActionStateItem, val entries: List<ExportMenuRow>) : PanelCell
     data class Share(val item: ActionStateItem) : PanelCell
 }
 
-private sealed interface ExportMenuRow {
+internal sealed interface ExportMenuRow {
     data class Action(val item: ActionStateItem) : ExportMenuRow
     data object Divider : ExportMenuRow
 }
 
-private fun buildPanelCells(actionStateItems: List<ActionStateItem>): List<PanelCell> {
+internal fun buildPanelCells(actionStateItems: List<ActionStateItem>): List<PanelCell> {
     val exportEntries = buildList {
         var seenExport = false
         var pendingDivider = false

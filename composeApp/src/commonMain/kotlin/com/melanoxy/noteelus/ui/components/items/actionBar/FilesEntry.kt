@@ -25,7 +25,11 @@ internal val MobileDrawerHeaderIconSize = 20.dp
 // The icon of the phone drawer's header, beside the gear, in its colour and size. It says its name
 // to a screen reader, and under a finger that holds it (the bars' own tooltip)
 @Composable
-fun FilesEntryIcon(actionStateItems: List<ActionStateItem>, modifier: Modifier = Modifier) {
+fun FilesEntryIcon(
+    actionStateItems: List<ActionStateItem>,
+    modifier: Modifier = Modifier,
+    unselectedTint: Color? = null,
+) {
     val item = actionStateItems.firstOrNull { it.imageVector == FilesEntrySign } ?: return
     NoteeIconButton(
         icon = item.imageVector,
@@ -35,7 +39,7 @@ fun FilesEntryIcon(actionStateItems: List<ActionStateItem>, modifier: Modifier =
         size = MobileDrawerHeaderButtonSize,
         // Its sign fills its square more than the padlock and the gear fill theirs: a little smaller, it weighs the same
         iconSize = MobileDrawerHeaderIconSize - 1.dp,
-        tint = Notee.colors.icon.copy(alpha = 0.78f),
+        tint = unselectedTint ?: Notee.colors.icon.copy(alpha = 0.78f),
     )
 }
 

@@ -19,6 +19,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 fun AgendaEntryIcon(
     actionStateItems: List<ActionStateItem>,
     modifier: Modifier = Modifier,
+    unselectedTint: Color? = null,
 ) {
     val item = actionStateItems.firstOrNull { it.imageVector == AgendaEntrySign } ?: return
     val bgModifier = if (item.isSelected) {
@@ -33,7 +34,7 @@ fun AgendaEntryIcon(
             tooltip = item.labelResourceId,
             size = MobileDrawerHeaderButtonSize,
             iconSize = MobileDrawerHeaderIconSize - 1.dp,
-            tint = if (item.isSelected) Notee.colors.accent else Notee.colors.icon.copy(alpha = 0.78f),
+            tint = if (item.isSelected) Notee.colors.accent else (unselectedTint ?: Notee.colors.icon.copy(alpha = 0.78f)),
         )
     }
 }

@@ -113,6 +113,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerSearchAndSortRow
+import com.melanoxy.noteelus.ui.components.fileTree.MobileExplorerHeaderAndSearch
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.notePlace
@@ -1359,47 +1360,66 @@ fun ExplorerContent(
                 }
             ),
     ) {
-        ExplorerSearchAndSortRow(
-            searchQuery = searchQuery,
-            onSearchQueryChange = { newQuery ->
-                if (newQuery.isNotEmpty()) rememberOpenFolders()
-                searchFieldValueMutableStateFlow.value = newQuery
-            },
-            sortMode = sortMode,
-            onSortModeChange = { nextSort ->
-                coroutineScope.launch { userPreferencesRepository.setSortMode(nextSort) }
-            },
-            favouritesOnly = favouritesOnly,
-            onToggleFavouritesOnly = {
-                if (!favouritesOnly) rememberOpenFolders()
-                actionBarUiState.onToggleFavouritesOnly()
-            },
-            isTouch = isTouch,
-        )
+        if (isTouch) {
+            MobileExplorerHeaderAndSearch(
+                searchQuery = searchQuery,
+                onSearchQueryChange = { newQuery ->
+                    if (newQuery.isNotEmpty()) rememberOpenFolders()
+                    searchFieldValueMutableStateFlow.value = newQuery
+                },
+                sortMode = sortMode,
+                onSortModeChange = { nextSort ->
+                    coroutineScope.launch { userPreferencesRepository.setSortMode(nextSort) }
+                },
+                favouritesOnly = favouritesOnly,
+                onToggleFavouritesOnly = {
+                    if (!favouritesOnly) rememberOpenFolders()
+                    actionBarUiState.onToggleFavouritesOnly()
+                },
+            )
+        } else {
+            ExplorerSearchAndSortRow(
+                searchQuery = searchQuery,
+                onSearchQueryChange = { newQuery ->
+                    if (newQuery.isNotEmpty()) rememberOpenFolders()
+                    searchFieldValueMutableStateFlow.value = newQuery
+                },
+                sortMode = sortMode,
+                onSortModeChange = { nextSort ->
+                    coroutineScope.launch { userPreferencesRepository.setSortMode(nextSort) }
+                },
+                favouritesOnly = favouritesOnly,
+                onToggleFavouritesOnly = {
+                    if (!favouritesOnly) rememberOpenFolders()
+                    actionBarUiState.onToggleFavouritesOnly()
+                },
+                isTouch = false,
+            )
 
-        ResponsiveToolbar(
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
-            responsiveToolbarStyle = ResponsiveToolbarStyle(
-                iconSize = if (!isTouch) SmallIconSize else IconSize,
-                iconTint = Notee.colors.icon,
-                spacerTint = MaterialTheme.colorScheme.outline,
-                backgroundIconColor = if (!isTouch) Notee.colors.controlRestBg else Notee.colors.insetBgSoft,
-                iconTintAccent = Notee.colors.accent,
-                backgroundIconAccentColor = Notee.colors.selectedBg,
-                toolbarPadding = SmallPadding,
-                backgroundToolbarColor = Color.Transparent,
-                scrollbarStyle = DefaultToolbarScrollbarStyle().copy(
-                    thumbStyle = ThumbStyle(
-                        shape = RoundedCornerShape(4.dp),
-                        unhoverColor = Notee.colors.accent,
-                        hoverColor = Notee.colors.accent,
+            ResponsiveToolbar(
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
+                responsiveToolbarStyle = ResponsiveToolbarStyle(
+                    iconSize = SmallIconSize,
+                    iconTint = Notee.colors.icon,
+                    spacerTint = MaterialTheme.colorScheme.outline,
+                    backgroundIconColor = Notee.colors.controlRestBg,
+                    iconTintAccent = Notee.colors.accent,
+                    backgroundIconAccentColor = Notee.colors.selectedBg,
+                    toolbarPadding = SmallPadding,
+                    backgroundToolbarColor = Color.Transparent,
+                    scrollbarStyle = DefaultToolbarScrollbarStyle().copy(
+                        thumbStyle = ThumbStyle(
+                            shape = RoundedCornerShape(4.dp),
+                            unhoverColor = Notee.colors.accent,
+                            hoverColor = Notee.colors.accent,
+                        )
                     )
-                )
-            ),
-            contentAlignment = Alignment.CenterEnd,
-            isTouch = isTouch,
-            items = actionBarUiState.explorerToolItem,
-        )
+                ),
+                contentAlignment = Alignment.CenterEnd,
+                isTouch = false,
+                items = actionBarUiState.explorerToolItem,
+            )
+        }
 
         val spaceCardShape = RoundedCornerShape(10.dp)
         val cardModifier = Modifier

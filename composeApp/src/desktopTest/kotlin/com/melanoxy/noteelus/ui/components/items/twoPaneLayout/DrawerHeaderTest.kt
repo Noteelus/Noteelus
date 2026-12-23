@@ -31,9 +31,21 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_bookmark_note
 import noteelus.composeapp.generated.resources.action_item_files
+import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.drawer_button_close
 import noteelus.composeapp.generated.resources.drawer_button_settings
+import noteelus.composeapp.generated.resources.explorer_favourites_only
+import noteelus.composeapp.generated.resources.explorer_menu_create
+import noteelus.composeapp.generated.resources.explorer_menu_tree_view
+import noteelus.composeapp.generated.resources.explorer_sort_by_date
+import noteelus.composeapp.generated.resources.explorer_sort_by_name
+import noteelus.composeapp.generated.resources.explorer_tool_collapse_all
+import noteelus.composeapp.generated.resources.explorer_tool_expand_all
+import noteelus.composeapp.generated.resources.explorer_tool_new_container
+import noteelus.composeapp.generated.resources.explorer_tool_new_folder
+import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
@@ -188,6 +200,122 @@ class DrawerHeaderTest {
                 scene.close()
                 app.close()
             }
+        }
+    }
+
+    @Test
+    fun mobileDrawerRailDemarcationCreateBookmarkPlusTreeMenuAndSortPill(): Unit = runBlocking {
+        Locale.setDefault(Locale.FRANCE)
+        val app = EditorTestApp()
+        val createLabel = getString(Res.string.explorer_menu_create)
+        val newNoteLabel = getString(Res.string.action_item_new_note)
+        val newFolderLabel = getString(Res.string.explorer_tool_new_folder)
+        val newContainerLabel = getString(Res.string.explorer_tool_new_container)
+        val bookmarkLabel = getString(Res.string.action_item_bookmark_note)
+        val favFilterLabel = getString(Res.string.explorer_favourites_only)
+        val treeViewLabel = getString(Res.string.explorer_menu_tree_view)
+        val showOpenLabel = getString(Res.string.explorer_tool_show_open_note)
+        val expandAllLabel = getString(Res.string.explorer_tool_expand_all)
+        val collapseAllLabel = getString(Res.string.explorer_tool_collapse_all)
+        val sortNameLabel = getString(Res.string.explorer_sort_by_name)
+        val sortDateLabel = getString(Res.string.explorer_sort_by_date)
+
+        var expectedWindowBg = Color.Unspecified
+        var expectedDrawerBg = Color.Unspecified
+
+        val scene = TestScene(width = 340, height = 720, density = 1f) {
+            CompositionLocalProvider(LocalPaneIsTouch provides true) {
+                NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Ink) {
+                    expectedWindowBg = Notee.colors.windowBg
+                    expectedDrawerBg = Notee.colors.drawerBg
+                    val drawerState = rememberDrawerState(DrawerValue.Open)
+                    val scope = rememberCoroutineScope()
+                    Box(Modifier.width(340.dp).background(Notee.colors.drawerBg)) {
+                        ActionBarDrawerContent(
+                            actionBarUiState = app.sharedComponentViewModel.actionBarUiState.copy(
+                                explorerContent = { state -> ExplorerContent(state) },
+                            ),
+                            drawerState = drawerState,
+                            scope = scope,
+                            adaptToSoftKeyboard = false,
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            scene.renderFrame()
+
+            // 1. Two-tone rail demarcation: windowBg left of 56.dp, drawerBg right of 57.dp
+            val railColor = scene.colorAt(10, 620)
+            val paneColor = scene.colorAt(120, 620)
+            assertTrue(
+                abs(railColor.red - expectedWindowBg.red) < 0.02f &&
+                    abs(railColor.green - expectedWindowBg.green) < 0.02f &&
+                    abs(railColor.blue - expectedWindowBg.blue) < 0.02f,
+                "Expected rail windowBg ($expectedWindowBg), got $railColor",
+            )
+            assertTrue(
+                abs(paneColor.red - expectedDrawerBg.red) < 0.02f &&
+                    abs(paneColor.green - expectedDrawerBg.green) < 0.02f &&
+                    abs(paneColor.blue - expectedDrawerBg.blue) < 0.02f,
+                "Expected pane drawerBg ($expectedDrawerBg), got $paneColor",
+            )
+
+            // 2. Both rail Bookmark action and top-right Favorites filter exist and are distinct
+            val railBookmarkBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(bookmarkLabel) == true },
+                "Rail bookmark button should exist",
+            )
+            val filterFavBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(favFilterLabel) == true },
+                "Top-right favorites filter button should exist",
+            )
+            assertTrue(railBookmarkBounds.right < 56f, "Bookmark button should sit on the left rail: $railBookmarkBounds")
+            assertTrue(filterFavBounds.left > 200f, "Favorites filter should sit at top-right: $filterFavBounds")
+
+            // 3. '+' create button opens create menu with Note, Folder, Container
+            val createBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(createLabel) == true },
+                "Create '+' button should exist",
+            )
+            scene.clickAt(createBounds.center.x, createBounds.center.y)
+            scene.renderFrame()
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == newNoteLabel } == true })
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == newFolderLabel } == true })
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == newContainerLabel } == true })
+            // Dismiss create menu by clicking outside
+            scene.clickAt(260f, 500f)
+            scene.renderFrame()
+
+            // 4. Tree view button opens Focus / Expand all / Collapse all
+            val treeViewBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(treeViewLabel) == true },
+                "Tree view button should exist",
+            )
+            scene.clickAt(treeViewBounds.center.x, treeViewBounds.center.y)
+            scene.renderFrame()
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == showOpenLabel } == true })
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == expandAllLabel } == true })
+            assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == collapseAllLabel } == true })
+            scene.clickAt(260f, 500f)
+            scene.renderFrame()
+
+            // 5. Sort pill toggles between Nom and Date
+            val sortBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == sortNameLabel } == true },
+                "Sort pill should start at '$sortNameLabel'",
+            )
+            scene.clickAt(sortBounds.center.x, sortBounds.center.y)
+            app.settle()
+            scene.renderFrame()
+            assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == sortDateLabel } == true },
+                "Sort pill should toggle to '$sortDateLabel'",
+            )
+        } finally {
+            scene.close()
+            app.close()
         }
     }
 }
