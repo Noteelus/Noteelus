@@ -57,11 +57,15 @@ import noteelus.composeapp.generated.resources.mcp_settings_activity_error_badge
 import noteelus.composeapp.generated.resources.mcp_settings_activity_read_badge
 import noteelus.composeapp.generated.resources.mcp_settings_activity_title
 import noteelus.composeapp.generated.resources.mcp_settings_activity_write_badge
+import noteelus.composeapp.generated.resources.mcp_settings_client_copy_setup
 import noteelus.composeapp.generated.resources.mcp_settings_client_detected
+import noteelus.composeapp.generated.resources.mcp_settings_client_detected_manual
 import noteelus.composeapp.generated.resources.mcp_settings_client_error_feedback
 import noteelus.composeapp.generated.resources.mcp_settings_client_install
 import noteelus.composeapp.generated.resources.mcp_settings_client_installed
 import noteelus.composeapp.generated.resources.mcp_settings_client_installed_feedback
+import noteelus.composeapp.generated.resources.mcp_settings_client_manual
+import noteelus.composeapp.generated.resources.mcp_settings_client_manual_copied_feedback
 import noteelus.composeapp.generated.resources.mcp_settings_client_remove
 import noteelus.composeapp.generated.resources.mcp_settings_client_removed_feedback
 import noteelus.composeapp.generated.resources.mcp_settings_client_update
@@ -141,6 +145,11 @@ internal fun McpSettingsSection(showHeader: Boolean = true) {
         onUninstallClient = { client ->
             handleClientAction(client, Res.string.mcp_settings_client_removed_feedback) { controller.uninstallClient(client) }
         },
+        onCopyManualClient = { client ->
+            if (controller.copyStdioConfig()) {
+                notifyRes(Res.string.mcp_settings_client_manual_copied_feedback, client.displayName)
+            }
+        },
         onCopyHttp = { if (controller.copyHttpConfig()) notifyRes(Res.string.mcp_settings_copied) },
         onCopyStdio = { if (controller.copyStdioConfig()) notifyRes(Res.string.mcp_settings_copied) },
         onRegenerateToken = {
@@ -166,6 +175,7 @@ internal fun McpSettingsContent(
     onToggleSpaceAllowed: (String) -> Unit = {},
     onInstallClient: (McpClientApp) -> Unit = {},
     onUninstallClient: (McpClientApp) -> Unit = {},
+    onCopyManualClient: (McpClientApp) -> Unit = {},
     onCopyHttp: () -> Unit = {},
     onCopyStdio: () -> Unit = {},
     onRegenerateToken: () -> Unit = {},
@@ -192,6 +202,7 @@ internal fun McpSettingsContent(
                 feedbackMessage = feedbackMessage,
                 onInstallClient = onInstallClient,
                 onUninstallClient = onUninstallClient,
+                onCopyManualClient = onCopyManualClient,
                 onCopyHttp = onCopyHttp,
                 onCopyStdio = onCopyStdio,
                 onRegenerateToken = onRegenerateToken,
@@ -307,6 +318,7 @@ internal fun McpClientsCard(
     feedbackMessage: String? = null,
     onInstallClient: (McpClientApp) -> Unit = {},
     onUninstallClient: (McpClientApp) -> Unit = {},
+    onCopyManualClient: (McpClientApp) -> Unit = {},
     onCopyHttp: () -> Unit = {},
     onCopyStdio: () -> Unit = {},
     onRegenerateToken: () -> Unit = {},
@@ -323,6 +335,7 @@ internal fun McpClientsCard(
                                 status = item,
                                 onInstall = { onInstallClient(item.client) },
                                 onUninstall = { onUninstallClient(item.client) },
+                                onCopyManual = { onCopyManualClient(item.client) },
                             )
                         }
                         if (feedbackMessage != null) {
@@ -452,6 +465,7 @@ private fun McpClientRow(
     status: McpClientInstallStatus,
     onInstall: () -> Unit,
     onUninstall: () -> Unit,
+    onCopyManual: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -485,6 +499,8 @@ private fun McpClientRow(
             )
             val subtitle = when {
                 status.installed -> stringResource(Res.string.mcp_settings_client_installed)
+                !status.client.supportsAutoInstall && status.detected -> stringResource(Res.string.mcp_settings_client_detected_manual)
+                !status.client.supportsAutoInstall -> stringResource(Res.string.mcp_settings_client_manual)
                 status.detected -> stringResource(Res.string.mcp_settings_client_detected)
                 else -> null
             }
@@ -496,7 +512,13 @@ private fun McpClientRow(
                 )
             }
         }
-        if (status.installed) {
+        if (!status.client.supportsAutoInstall) {
+            McpChipButton(
+                text = stringResource(Res.string.mcp_settings_client_copy_setup),
+                emphasized = status.detected,
+                onClick = onCopyManual,
+            )
+        } else if (status.installed) {
             if (status.needsUpdate) {
                 SettingsAction(stringResource(Res.string.mcp_settings_client_update), onClick = onInstall)
             }

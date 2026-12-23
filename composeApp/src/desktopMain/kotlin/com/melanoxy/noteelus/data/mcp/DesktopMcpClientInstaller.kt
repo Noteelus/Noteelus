@@ -30,14 +30,27 @@ class DesktopMcpClientInstaller(
         ?.takeIf { it.isNotEmpty() && File(it).isAbsolute }
         ?.let(::File),
     private val os: DesktopOsKind = currentDesktopOs(),
+    private val applicationsDir: File = File("/Applications"),
+    private val commandExists: (String) -> Boolean = { isExecutableOnPath(it, os) },
     private val executableResolver: () -> String = {
         resolveNoteelusExecutablePath() ?: defaultExecutablePlaceholder(currentDesktopOs())
     },
 ) {
 
-    fun inspectAll(): List<McpClientInstallStatus> = McpClientApp.entries.map(::inspect)
+    fun inspectAll(): List<McpClientInstallStatus> = McpClientApp.entries
+        .filter { it != McpClientApp.GEMINI_APP || os == DesktopOsKind.MAC }
+        .map(::inspect)
 
     fun inspect(client: McpClientApp): McpClientInstallStatus {
+        if (!client.supportsAutoInstall) {
+            return McpClientInstallStatus(
+                client = client,
+                detected = isClientDetected(client, null),
+                installed = false,
+                needsUpdate = false,
+                configPath = "",
+            )
+        }
         val target = configFileFor(client)
         val detected = isClientDetected(client, target)
         val root = readJsonObjectOrNull(target)
@@ -62,6 +75,7 @@ class DesktopMcpClientInstaller(
     }
 
     fun install(client: McpClientApp): Result<String> = runCatching {
+        require(client.supportsAutoInstall) { "${client.displayName} does not use a JSON MCP config file." }
         val target = configFileFor(client)
         val existingRoot = if (target.isFile) {
             readJsonObjectStrict(target)
@@ -81,6 +95,7 @@ class DesktopMcpClientInstaller(
     }
 
     fun uninstall(client: McpClientApp): Result<String> = runCatching {
+        require(client.supportsAutoInstall) { "${client.displayName} does not use a JSON MCP config file." }
         val target = configFileFor(client)
         if (!target.isFile) return@runCatching target.absolutePath
         val existingRoot = readJsonObjectStrict(target)
@@ -132,21 +147,31 @@ class DesktopMcpClientInstaller(
             val legacy = File(homeDir, ".gemini/antigravity/mcp_config.json")
             if (!primary.isFile && legacy.isFile) legacy else primary
         }
+        McpClientApp.GEMINI_CLI -> File(homeDir, ".gemini/settings.json")
+        McpClientApp.GEMINI_APP -> File(homeDir, "Library/Application Support/com.google.GeminiMacOS")
     }
 
-    private fun isClientDetected(client: McpClientApp, configFile: File): Boolean {
-        if (configFile.isFile || configFile.parentFile?.isDirectory == true) {
-            return when (client) {
-                McpClientApp.CLAUDE_CODE -> configFile.isFile || File(homeDir, ".claude").isDirectory
-                else -> true
-            }
-        }
-        return when (client) {
-            McpClientApp.CLAUDE_DESKTOP -> os == DesktopOsKind.MAC && File("/Applications/Claude.app").isDirectory
-            McpClientApp.CURSOR -> os == DesktopOsKind.MAC && File("/Applications/Cursor.app").isDirectory
-            McpClientApp.CLAUDE_CODE -> File(homeDir, ".claude").isDirectory
-            McpClientApp.ANTIGRAVITY -> File(homeDir, ".gemini/antigravity").isDirectory || File(homeDir, ".gemini/config").isDirectory
-        }
+    private fun isClientDetected(client: McpClientApp, configFile: File?): Boolean = when (client) {
+        McpClientApp.CLAUDE_DESKTOP ->
+            (configFile != null && (configFile.isFile || configFile.parentFile?.isDirectory == true)) ||
+                (os == DesktopOsKind.MAC && File(applicationsDir, "Claude.app").isDirectory)
+        McpClientApp.CURSOR ->
+            (configFile != null && (configFile.isFile || configFile.parentFile?.isDirectory == true)) ||
+                (os == DesktopOsKind.MAC && File(applicationsDir, "Cursor.app").isDirectory)
+        McpClientApp.CLAUDE_CODE ->
+            (configFile != null && configFile.isFile) || File(homeDir, ".claude").isDirectory
+        McpClientApp.ANTIGRAVITY ->
+            (configFile != null && (configFile.isFile || configFile.parentFile?.isDirectory == true)) ||
+                File(homeDir, ".gemini/antigravity").isDirectory ||
+                File(homeDir, ".gemini/config").isDirectory
+        McpClientApp.GEMINI_CLI ->
+            (configFile != null && configFile.isFile) || commandExists("gemini")
+        McpClientApp.GEMINI_APP ->
+            os == DesktopOsKind.MAC && (
+                File(applicationsDir, "Gemini.app").isDirectory ||
+                    File(homeDir, "Applications/Gemini.app").isDirectory ||
+                    File(homeDir, "Library/Application Support/com.google.GeminiMacOS").isDirectory
+                )
     }
 
     private fun buildStdioServerEntry(commandPath: String): JsonObject = buildJsonObject {
@@ -184,6 +209,27 @@ class DesktopMcpClientInstaller(
                 "win" in name -> DesktopOsKind.WINDOWS
                 else -> DesktopOsKind.LINUX
             }
+        }
+
+        private fun isExecutableOnPath(command: String, os: DesktopOsKind): Boolean {
+            val pathEnv = System.getenv("PATH").orEmpty()
+            if (pathEnv.isBlank()) return false
+            val candidates = if (os == DesktopOsKind.WINDOWS) {
+                listOf(command, "$command.exe", "$command.cmd", "$command.bat")
+            } else {
+                listOf(command)
+            }
+            return pathEnv.split(File.pathSeparatorChar)
+                .asSequence()
+                .map { it.trim().trim('"') }
+                .filter { it.isNotEmpty() }
+                .any { dirPath ->
+                    val dir = File(dirPath)
+                    candidates.any { name ->
+                        val f = File(dir, name)
+                        f.isFile && (os == DesktopOsKind.WINDOWS || f.canExecute())
+                    }
+                }
         }
 
         private fun defaultExecutablePlaceholder(os: DesktopOsKind): String = when (os) {

@@ -2286,7 +2286,7 @@
     <string name="settings_group_workspace">Интерфейс и редактор</string>
     <string name="settings_group_data_app">Данные и приложение</string>
     <string name="mcp_settings_enable">Включить локальный MCP-сервер</string>
-    <string name="mcp_settings_enable_desc">Подключите локальных ИИ-ассистентов (Claude, Cursor, Antigravity) к заметкам, формулам и расписанию в реальном времени.</string>
+    <string name="mcp_settings_enable_desc">Подключите локальных ИИ-ассистентов (Claude, Cursor, Gemini, Antigravity) к заметкам, формулам и расписанию в реальном времени.</string>
     <string name="mcp_settings_status_listening">Активен · %1$s</string>
     <string name="mcp_settings_status_locked">Пауза · Приложение заблокировано</string>
     <string name="mcp_settings_status_stopped">Остановлен</string>
@@ -2312,6 +2312,10 @@
     <string name="mcp_settings_client_installed_feedback">%1$s настроен</string>
     <string name="mcp_settings_client_removed_feedback">Удалено из %1$s</string>
     <string name="mcp_settings_client_error_feedback">Не удалось обновить %1$s: %2$s</string>
+    <string name="mcp_settings_client_manual">Ручная настройка</string>
+    <string name="mcp_settings_client_detected_manual">Найден · Ручная настройка</string>
+    <string name="mcp_settings_client_copy_setup">Копировать</string>
+    <string name="mcp_settings_client_manual_copied_feedback">Конфигурация stdio скопирована для %1$s — добавьте её в настройках %1$s</string>
     <string name="mcp_settings_manual_title">Ручное подключение (HTTP / stdio)</string>
     <string name="mcp_settings_copy_http">Копировать HTTP</string>
     <string name="mcp_settings_copy_stdio">Копировать stdio</string>

@@ -2224,7 +2224,7 @@
     <string name="settings_group_workspace">Arayüz ve düzenleyici</string>
     <string name="settings_group_data_app">Veri ve uygulama</string>
     <string name="mcp_settings_enable">Yerel MCP sunucusunu etkinleştir</string>
-    <string name="mcp_settings_enable_desc">Yerel yapay zeka asistanlarını (Claude, Cursor, Antigravity) notlarınıza, formüllerinize ve ajandanıza gerçek zamanlı bağlayın.</string>
+    <string name="mcp_settings_enable_desc">Yerel yapay zeka asistanlarını (Claude, Cursor, Gemini, Antigravity) notlarınıza, formüllerinize ve ajandanıza gerçek zamanlı bağlayın.</string>
     <string name="mcp_settings_status_listening">Dinliyor · %1$s</string>
     <string name="mcp_settings_status_locked">Duraklatıldı · Uygulama kilitli</string>
     <string name="mcp_settings_status_stopped">Durduruldu</string>
@@ -2250,6 +2250,10 @@
     <string name="mcp_settings_client_installed_feedback">%1$s yapılandırıldı</string>
     <string name="mcp_settings_client_removed_feedback">%1$s yapılandırmasından kaldırıldı</string>
     <string name="mcp_settings_client_error_feedback">%1$s güncellenemedi: %2$s</string>
+    <string name="mcp_settings_client_manual">Elle kurulum</string>
+    <string name="mcp_settings_client_detected_manual">Algılandı · Elle kurulum</string>
+    <string name="mcp_settings_client_copy_setup">Ayarları kopyala</string>
+    <string name="mcp_settings_client_manual_copied_feedback">%1$s için stdio ayarı kopyalandı — %1$s ayarlarına ekleyin</string>
     <string name="mcp_settings_manual_title">Manuel bağlantı (HTTP / stdio)</string>
     <string name="mcp_settings_copy_http">HTTP kopyala</string>
     <string name="mcp_settings_copy_stdio">stdio kopyala</string>

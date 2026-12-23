@@ -12,11 +12,17 @@ enum class McpServerRunState {
     ERROR,
 }
 
-enum class McpClientApp(val id: String, val displayName: String) {
+enum class McpClientApp(
+    val id: String,
+    val displayName: String,
+    val supportsAutoInstall: Boolean = true,
+) {
     CLAUDE_DESKTOP("claude_desktop", "Claude Desktop"),
     CURSOR("cursor", "Cursor"),
     CLAUDE_CODE("claude_code", "Claude Code"),
     ANTIGRAVITY("antigravity", "Antigravity"),
+    GEMINI_CLI("gemini_cli", "Gemini CLI"),
+    GEMINI_APP("gemini_app", "Gemini", supportsAutoInstall = false),
 }
 
 data class McpClientInstallStatus(

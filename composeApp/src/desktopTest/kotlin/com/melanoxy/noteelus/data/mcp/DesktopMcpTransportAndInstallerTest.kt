@@ -324,4 +324,110 @@ class DesktopMcpTransportAndInstallerTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun geminiCliAndGeminiAppDetectionAndInstallBehavior() {
+        val tempDir = Files.createTempDirectory("noteelus-mcp-gemini").toFile()
+        try {
+            val homeDir = File(tempDir, "home").apply { mkdirs() }
+            val appsDir = File(tempDir, "Applications").apply { mkdirs() }
+
+            // 1. Only Antigravity directories under ~/.gemini exist -> Antigravity detected, Gemini CLI NOT detected.
+            File(homeDir, ".gemini/config").mkdirs()
+            File(homeDir, ".gemini/antigravity").mkdirs()
+            val installerNoGemini = DesktopMcpClientInstaller(
+                homeDir = homeDir,
+                os = DesktopOsKind.MAC,
+                applicationsDir = appsDir,
+                commandExists = { false },
+                executableResolver = { "/Applications/Noteelus.app/Contents/MacOS/Noteelus" },
+            )
+            assertTrue(installerNoGemini.inspect(McpClientApp.ANTIGRAVITY).detected)
+            assertFalse(installerNoGemini.inspect(McpClientApp.GEMINI_CLI).detected)
+            assertFalse(installerNoGemini.inspect(McpClientApp.GEMINI_APP).detected)
+
+            // 2. Gemini CLI executable on PATH -> Gemini CLI detected.
+            val installerWithGeminiCli = DesktopMcpClientInstaller(
+                homeDir = homeDir,
+                os = DesktopOsKind.MAC,
+                applicationsDir = appsDir,
+                commandExists = { it == "gemini" },
+                executableResolver = { "/Applications/Noteelus.app/Contents/MacOS/Noteelus" },
+            )
+            assertTrue(installerWithGeminiCli.inspect(McpClientApp.GEMINI_CLI).detected)
+
+            // 3. Install/inspect/uninstall Gemini CLI preserves unrelated keys and other mcpServers.
+            val settingsFile = installerNoGemini.configFileFor(McpClientApp.GEMINI_CLI)
+            assertEquals(File(homeDir, ".gemini/settings.json"), settingsFile)
+            settingsFile.writeText(
+                """
+                {
+                  "selectedAuthType": "oauth-personal",
+                  "mcpServers": {
+                    "other": { "command": "other-mcp" }
+                  }
+                }
+                """.trimIndent(),
+                StandardCharsets.UTF_8,
+            )
+            assertTrue(installerNoGemini.install(McpClientApp.GEMINI_CLI).isSuccess)
+            val afterInstall = mcpJson.parseToJsonElement(settingsFile.readText()).jsonObject
+            assertEquals("oauth-personal", afterInstall["selectedAuthType"]!!.jsonPrimitive.content)
+            val serversAfterInstall = afterInstall["mcpServers"]!!.jsonObject
+            assertTrue("other" in serversAfterInstall)
+            val noteelus = serversAfterInstall["noteelus"]!!.jsonObject
+            assertEquals("/Applications/Noteelus.app/Contents/MacOS/Noteelus", noteelus["command"]!!.jsonPrimitive.content)
+            assertEquals(listOf("--mcp"), noteelus["args"]!!.jsonArray.map { it.jsonPrimitive.content })
+
+            val inspectedCli = installerNoGemini.inspect(McpClientApp.GEMINI_CLI)
+            assertTrue(inspectedCli.detected)
+            assertTrue(inspectedCli.installed)
+            assertFalse(inspectedCli.needsUpdate)
+
+            assertTrue(installerNoGemini.uninstall(McpClientApp.GEMINI_CLI).isSuccess)
+            val afterUninstall = mcpJson.parseToJsonElement(settingsFile.readText()).jsonObject
+            assertEquals("oauth-personal", afterUninstall["selectedAuthType"]!!.jsonPrimitive.content)
+            assertTrue("other" in afterUninstall["mcpServers"]!!.jsonObject)
+            assertFalse("noteelus" in afterUninstall["mcpServers"]!!.jsonObject)
+
+            // 4. Gemini.app detection on macOS (Applications/Gemini.app and Application Support dir), no auto-install.
+            val geminiAppBundle = File(appsDir, "Gemini.app").apply { mkdirs() }
+            val inspectedAppFromBundle = installerNoGemini.inspect(McpClientApp.GEMINI_APP)
+            assertTrue(inspectedAppFromBundle.detected)
+            assertFalse(inspectedAppFromBundle.installed)
+            assertFalse(inspectedAppFromBundle.client.supportsAutoInstall)
+            assertTrue(installerNoGemini.install(McpClientApp.GEMINI_APP).isFailure)
+            assertTrue(installerNoGemini.uninstall(McpClientApp.GEMINI_APP).isFailure)
+
+            geminiAppBundle.deleteRecursively()
+            assertFalse(installerNoGemini.inspect(McpClientApp.GEMINI_APP).detected)
+            File(homeDir, "Library/Application Support/com.google.GeminiMacOS").mkdirs()
+            assertTrue(installerNoGemini.inspect(McpClientApp.GEMINI_APP).detected)
+
+            // 5. inspectAll() includes GEMINI_APP only on macOS, always includes GEMINI_CLI.
+            val macClients = installerNoGemini.inspectAll().map { it.client }
+            assertTrue(McpClientApp.GEMINI_CLI in macClients)
+            assertTrue(McpClientApp.GEMINI_APP in macClients)
+
+            val linuxClients = DesktopMcpClientInstaller(
+                homeDir = homeDir,
+                os = DesktopOsKind.LINUX,
+                applicationsDir = appsDir,
+                commandExists = { false },
+            ).inspectAll().map { it.client }
+            assertTrue(McpClientApp.GEMINI_CLI in linuxClients)
+            assertFalse(McpClientApp.GEMINI_APP in linuxClients)
+
+            val winClients = DesktopMcpClientInstaller(
+                homeDir = homeDir,
+                os = DesktopOsKind.WINDOWS,
+                applicationsDir = appsDir,
+                commandExists = { false },
+            ).inspectAll().map { it.client }
+            assertTrue(McpClientApp.GEMINI_CLI in winClients)
+            assertFalse(McpClientApp.GEMINI_APP in winClients)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

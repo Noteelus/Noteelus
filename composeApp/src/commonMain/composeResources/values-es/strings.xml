@@ -2224,7 +2224,7 @@
     <string name="settings_group_workspace">Interfaz y editor</string>
     <string name="settings_group_data_app">Datos y aplicación</string>
     <string name="mcp_settings_enable">Activar servidor MCP local</string>
-    <string name="mcp_settings_enable_desc">Conecta asistentes de IA locales (Claude, Cursor, Antigravity) con tus notas, fórmulas y agenda en tiempo real.</string>
+    <string name="mcp_settings_enable_desc">Conecta asistentes de IA locales (Claude, Cursor, Gemini, Antigravity) con tus notas, fórmulas y agenda en tiempo real.</string>
     <string name="mcp_settings_status_listening">Escuchando · %1$s</string>
     <string name="mcp_settings_status_locked">En pausa · App bloqueada</string>
     <string name="mcp_settings_status_stopped">Detenido</string>
@@ -2250,6 +2250,10 @@
     <string name="mcp_settings_client_installed_feedback">%1$s configurado</string>
     <string name="mcp_settings_client_removed_feedback">Quitado de %1$s</string>
     <string name="mcp_settings_client_error_feedback">No se pudo actualizar %1$s: %2$s</string>
+    <string name="mcp_settings_client_manual">Configuración manual</string>
+    <string name="mcp_settings_client_detected_manual">Detectado · Configuración manual</string>
+    <string name="mcp_settings_client_copy_setup">Copiar config</string>
+    <string name="mcp_settings_client_manual_copied_feedback">Config stdio copiada para %1$s — añádela en los ajustes de %1$s</string>
     <string name="mcp_settings_manual_title">Conexión manual (HTTP / stdio)</string>
     <string name="mcp_settings_copy_http">Copiar HTTP</string>
     <string name="mcp_settings_copy_stdio">Copiar stdio</string>
