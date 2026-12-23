@@ -85,6 +85,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingUtilities
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 
 // Keeps what the screen is asked to show, for the tests to look at
 class RecordingNoteeManager(
@@ -457,6 +460,8 @@ class EditorTestApp(
     override fun close() {
         screens.cancel()
         viewModelStore.clear()
+        // A query still running when the database closes crashes the test JVM in SQLite
+        runBlocking { withTimeoutOrNull(5_000) { applicationScope.coroutineContext[Job]?.cancelAndJoin() } }
         applicationScope.cancel()
         stopKoin()
         database.close()

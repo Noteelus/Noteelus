@@ -26,6 +26,10 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 // One device: its own database and repository, the real sync, and Drive through its own engine.
 // Autosave waits long, so that only flush and sync write the open note
@@ -154,6 +158,8 @@ class SyncDevice(
     }
 
     override fun close() {
+        // A query still running when the database closes crashes the test JVM in SQLite
+        runBlocking { withTimeoutOrNull(5_000) { scope.coroutineContext[Job]?.cancelAndJoin() } }
         scope.cancel()
         database.close()
         dataFolder?.deleteRecursively()

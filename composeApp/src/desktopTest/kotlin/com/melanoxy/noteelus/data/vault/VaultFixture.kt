@@ -20,6 +20,10 @@ import kotlinx.coroutines.flow.first
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.assertEquals
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 // Small, so that the tests do not each wait half a second, as the cipher's own tests do
 internal const val VAULT_TEST_ITERATIONS = 1_000
@@ -66,6 +70,8 @@ internal class VaultFixture(
     val noteDao = database.noteDao()
 
     override fun close() {
+        // A query still running when the database closes crashes the test JVM in SQLite
+        runBlocking { withTimeoutOrNull(5_000) { scope.coroutineContext[Job]?.cancelAndJoin() } }
         scope.cancel()
         database.close()
         folder.deleteRecursively()
