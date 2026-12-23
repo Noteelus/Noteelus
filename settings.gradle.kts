@@ -43,6 +43,9 @@ include(":core:filekit")
 include(":core:designsystem")
 include(":core:notee")
 include(":core:platform")
+include(":core:drive")
+include(":data:update")
+include(":data:importing")
 
 // What the tests of several modules share: no module's main code uses these
 include(":testing:fixtures")

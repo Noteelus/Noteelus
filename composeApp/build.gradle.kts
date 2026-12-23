@@ -192,6 +192,9 @@ kotlin {
             implementation(projects.core.filekit)
             implementation(projects.core.notee)
             implementation(projects.core.platform)
+            implementation(projects.core.drive)
+            implementation(projects.data.update)
+            implementation(projects.data.importing)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
