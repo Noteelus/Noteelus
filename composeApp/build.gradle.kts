@@ -158,6 +158,7 @@ kotlin {
             implementation(projects.data.search)
             implementation(projects.data.keychain)
             implementation(projects.data.mcp)
+            implementation(projects.feature.shell)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)

@@ -53,6 +53,7 @@ include(":data:agenda")
 include(":data:search")
 include(":data:keychain")
 include(":data:mcp")
+include(":feature:shell")
 
 // What the tests of several modules share: no module's main code uses these
 include(":testing:fixtures")
