@@ -12,7 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.database.dao.FolderDao
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
@@ -24,7 +24,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene

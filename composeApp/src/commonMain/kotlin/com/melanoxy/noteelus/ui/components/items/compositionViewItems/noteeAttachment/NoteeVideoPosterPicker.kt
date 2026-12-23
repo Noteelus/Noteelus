@@ -76,10 +76,10 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NOTEE_VIDEO_POSTER
 import com.melanoxy.noteelus.core.notee.noteeVideoPosterValue
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonLook
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.iconButtonBackground
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download

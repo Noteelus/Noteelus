@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.ui.components.items.toolbar
+package com.melanoxy.noteelus.core.designsystem.toolbar
 
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.core.database.model.keysName
 import com.melanoxy.noteelus.core.common.getPlatform
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
 

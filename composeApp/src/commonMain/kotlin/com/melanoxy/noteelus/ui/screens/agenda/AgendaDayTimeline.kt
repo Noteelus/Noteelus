@@ -60,7 +60,7 @@ import com.melanoxy.noteelus.data.agenda.spanDayCount
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector

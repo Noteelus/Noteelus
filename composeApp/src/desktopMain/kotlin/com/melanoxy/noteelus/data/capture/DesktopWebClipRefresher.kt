@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.capture
 
+import com.melanoxy.noteelus.core.platform.WebClipRefreshResult
+import com.melanoxy.noteelus.core.platform.WebClipRefresher
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.ContainerLockedException
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.notes.services.NoteFiles

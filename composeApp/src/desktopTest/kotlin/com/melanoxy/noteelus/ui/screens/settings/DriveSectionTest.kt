@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
+import com.melanoxy.noteelus.core.designsystem.utils.formatDriveDateTime
 import com.melanoxy.noteelus.data.drive.ConflictSide
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveConflict

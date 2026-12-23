@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.trafficLightControls
+package com.melanoxy.noteelus.core.designsystem.trafficLightControls
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector

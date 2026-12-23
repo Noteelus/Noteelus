@@ -42,9 +42,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.agenda.MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO
 import com.melanoxy.noteelus.data.agenda.MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO
-import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.HoverAccentIcon
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowsDiagonal

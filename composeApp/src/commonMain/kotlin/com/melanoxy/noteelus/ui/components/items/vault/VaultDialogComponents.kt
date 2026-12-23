@@ -51,7 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.core.crypto.RecoveryKeyReading
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
@@ -60,13 +60,13 @@ import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
 import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
-import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
-import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeDialogTextField
+import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.lock.SystemOrDivider
 import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Key as KeyIcon
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

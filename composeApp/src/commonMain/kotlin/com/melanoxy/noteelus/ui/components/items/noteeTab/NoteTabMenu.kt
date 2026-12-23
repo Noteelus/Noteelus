@@ -14,8 +14,8 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.BookmarkFilled

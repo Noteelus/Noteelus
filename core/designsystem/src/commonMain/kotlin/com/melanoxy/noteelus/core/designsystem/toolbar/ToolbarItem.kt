@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.toolbar
+package com.melanoxy.noteelus.core.designsystem.toolbar
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.melanoxy.noteelus.core.database.model.KeyShortcut

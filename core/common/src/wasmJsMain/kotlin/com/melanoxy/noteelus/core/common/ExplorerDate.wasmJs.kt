@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.core.common
 
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.js

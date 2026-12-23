@@ -17,7 +17,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.notee.noteeEditorTablesOf

@@ -30,7 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace

@@ -116,8 +116,8 @@ import com.melanoxy.noteelus.data.search.semantic.NotesMapNodeKind
 import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.data.search.semantic.filterLocalNeighborhood
 import com.melanoxy.noteelus.data.search.semantic.layoutLocalRadar
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Focus2
@@ -127,7 +127,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSlider
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSlider
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf

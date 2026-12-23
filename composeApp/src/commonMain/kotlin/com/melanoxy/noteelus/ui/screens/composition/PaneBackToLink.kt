@@ -32,10 +32,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonLook
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.iconButtonBackground
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
 import androidx.lifecycle.compose.collectAsStateWithLifecycle

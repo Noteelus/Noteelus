@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.core.designsystem.tree
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,13 +36,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
-import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
-import com.melanoxy.noteelus.ui.components.scroller.rememberAutoHideScrollbarAlpha
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
-import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
-import com.melanoxy.noteelus.ui.components.fileTree.tree.extension.ExpandableTree
-import com.melanoxy.noteelus.ui.components.fileTree.tree.extension.SelectableTree
+import com.melanoxy.noteelus.core.designsystem.scroller.DefaultSpaceExploreScrollbarStyle
+import com.melanoxy.noteelus.core.designsystem.scroller.VerticalScrollbar
+import com.melanoxy.noteelus.core.designsystem.scroller.rememberAutoHideScrollbarAlpha
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
+import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
+import com.melanoxy.noteelus.core.designsystem.tree.tree.extension.ExpandableTree
+import com.melanoxy.noteelus.core.designsystem.tree.tree.extension.SelectableTree
 import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 
 typealias OnNodeClick<T> = ((Node<T>) -> Unit)?
@@ -53,7 +53,7 @@ typealias NodeIcon<T> = @Composable (Node<T>) -> Painter?
 data class BonsaiScope<T> internal constructor(
     internal val expandableManager: ExpandableTree<T>,
     internal val selectableManager: SelectableTree<T>,
-    internal val style: BonsaiStyle<T>,
+    val style: BonsaiStyle<T>,
     internal val onClick: OnNodeClick<T>,
     internal val onLongClick: OnNodeClick<T>,
     internal val onDoubleClick: OnNodeClick<T>,

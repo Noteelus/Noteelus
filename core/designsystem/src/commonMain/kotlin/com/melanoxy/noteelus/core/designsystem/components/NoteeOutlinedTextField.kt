@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.core.designsystem.components
 
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,7 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.LocalDialogConfirm
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.LocalDialogConfirm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource

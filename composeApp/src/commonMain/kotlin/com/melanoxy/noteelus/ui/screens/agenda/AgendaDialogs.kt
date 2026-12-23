@@ -109,11 +109,11 @@ import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.containerSwatches
-import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeDialogTextField
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerContent
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsAccentDots
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack

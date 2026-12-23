@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialog
 import com.melanoxy.noteelus.ui.components.items.vault.exitLinesOf
@@ -353,7 +353,7 @@ class BorderFlowTest {
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                     ) {
                         lines.forEach { (line, isSuccess) ->
-                            com.melanoxy.noteelus.ui.components.items.CustomSnackbar(message = line, isSuccess = isSuccess)
+                            com.melanoxy.noteelus.core.designsystem.components.CustomSnackbar(message = line, isSuccess = isSuccess)
                         }
                     }
                 }

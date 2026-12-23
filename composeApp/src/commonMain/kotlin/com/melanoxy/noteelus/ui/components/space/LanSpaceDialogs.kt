@@ -38,12 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lan.LanJoinResult
 import com.melanoxy.noteelus.core.database.model.AccentColor
-import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeDialogTextField
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
-import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsAccentDots
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.common.getString

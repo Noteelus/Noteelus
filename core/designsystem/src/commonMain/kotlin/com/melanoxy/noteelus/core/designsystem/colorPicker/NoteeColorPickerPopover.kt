@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.colorPicker
+package com.melanoxy.noteelus.core.designsystem.colorPicker
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.argbToHex

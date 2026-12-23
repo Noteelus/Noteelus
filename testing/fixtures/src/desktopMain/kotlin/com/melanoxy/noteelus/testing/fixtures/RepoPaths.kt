@@ -41,9 +41,12 @@ object RepoPaths {
         modules.flatMap { module -> sourceSets.map { File(module, "src/$it/kotlin") } }
             .flatMap { folder -> folder.walkTopDown().filter { it.isFile && it.extension == "kt" } }
 
-    /** Every Kotlin file the app is made of: the main source sets of every module, the tests left out */
+    /**
+     * Every Kotlin file the app is made of: the main source sets of every module. The tests are
+     * left out, and so is what only the tests use: the fakes and fixtures of the testing modules
+     */
     fun mainKotlinFiles(): List<File> =
-        modules.flatMap { module -> File(module, "src").listFiles { set -> set.isDirectory && set.name.endsWith("Main", ignoreCase = true) }.orEmpty().toList() }
+        modules.filterNot { it.parentFile.name == "testing" }.flatMap { module -> File(module, "src").listFiles { set -> set.isDirectory && set.name.endsWith("Main", ignoreCase = true) }.orEmpty().toList() }
             .flatMap { set -> set.walkTopDown().filter { it.isFile && it.extension == "kt" } }
 
     /** The one source file of that name, in whichever module and source set holds it: source("ContainerCipher.kt") */

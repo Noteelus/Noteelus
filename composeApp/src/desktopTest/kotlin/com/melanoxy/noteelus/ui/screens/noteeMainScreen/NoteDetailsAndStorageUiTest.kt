@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.DriveAttachmentInfo
@@ -33,7 +33,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteAttachmentLocalStatus
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem

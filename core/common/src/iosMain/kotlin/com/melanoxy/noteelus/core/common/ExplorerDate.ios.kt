@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.core.common
 
 import platform.Foundation.NSCalendar
 import platform.Foundation.NSCalendarUnitYear

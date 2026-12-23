@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.linkField
+package com.melanoxy.noteelus.core.designsystem.linkField
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

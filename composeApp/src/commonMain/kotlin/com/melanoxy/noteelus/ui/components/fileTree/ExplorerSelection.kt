@@ -15,8 +15,8 @@ import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.getPlatform
-import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
+import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.explorer_rows_containers
 import com.melanoxy.noteelus.core.resources.explorer_rows_folders

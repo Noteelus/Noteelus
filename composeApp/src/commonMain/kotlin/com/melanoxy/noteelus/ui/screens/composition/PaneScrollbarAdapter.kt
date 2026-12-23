@@ -14,8 +14,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
-import com.melanoxy.noteelus.ui.components.scroller.DraggableScrollbarAdapter
-import com.melanoxy.noteelus.ui.components.scroller.ScrollbarAdapter
+import com.melanoxy.noteelus.core.designsystem.scroller.DraggableScrollbarAdapter
+import com.melanoxy.noteelus.core.designsystem.scroller.ScrollbarAdapter
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt

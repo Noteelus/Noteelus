@@ -79,7 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardPoint
@@ -92,7 +92,7 @@ import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureFrame
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditor

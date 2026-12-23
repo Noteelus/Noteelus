@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.scroller
+package com.melanoxy.noteelus.core.designsystem.scroller
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -68,7 +68,7 @@ data class TrackStyle(
  * - Completes its fade-in before starting the idle hold timer, then smoothly fades back to `0f`.
  */
 @Composable
-internal fun rememberAutoHideScrollbarAlpha(
+fun rememberAutoHideScrollbarAlpha(
     scrollPosition: () -> Any,
     isScrollInProgress: () -> Boolean,
     interactionSource: MutableInteractionSource,

@@ -40,6 +40,7 @@ import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.ThemeMode
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.GalleryNote

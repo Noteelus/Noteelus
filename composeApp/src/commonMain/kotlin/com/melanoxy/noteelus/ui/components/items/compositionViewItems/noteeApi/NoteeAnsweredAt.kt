@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
+import com.melanoxy.noteelus.core.common.explorerDateLabel
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.time_hours_ago

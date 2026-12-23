@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.platform.NoteSharer
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.data.update.DOWNLOAD_PAGE_URL
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle

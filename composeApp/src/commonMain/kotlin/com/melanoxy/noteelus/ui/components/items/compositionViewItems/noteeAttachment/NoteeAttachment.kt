@@ -74,7 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
@@ -88,7 +88,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
-import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
+import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
 import com.melanoxy.noteelus.core.designsystem.theme.BigIconSize
 import com.melanoxy.noteelus.core.designsystem.theme.IconSize
 import com.melanoxy.noteelus.core.resources.composition_attachment_open

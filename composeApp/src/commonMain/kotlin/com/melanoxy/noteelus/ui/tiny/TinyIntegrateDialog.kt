@@ -57,7 +57,7 @@ import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.ui.components.buildExternalImportChoices
 import com.melanoxy.noteelus.ui.components.defaultExternalImportDestination
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Box

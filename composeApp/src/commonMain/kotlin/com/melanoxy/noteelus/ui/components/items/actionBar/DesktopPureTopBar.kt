@@ -107,7 +107,7 @@ import com.melanoxy.noteelus.data.search.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.search.semantic.SemanticModality
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.core.common.getPlatform
-import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
+import com.melanoxy.noteelus.core.designsystem.menu.commandKeysName
 import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack

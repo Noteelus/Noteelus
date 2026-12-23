@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.core.designsystem.components
 
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -45,7 +45,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 // What a tooltip keeps to (docs/design/menus.md, « Tooltips and icon buttons »)
-internal object NoteeTooltipLook {
+object NoteeTooltipLook {
     const val DelayMillis = 500L // the pointer passing over a button on its way shows nothing
     const val FadeMillis = 100
     val Gap = 6.dp // between the button and the tooltip: it never touches nor covers it
@@ -129,7 +129,7 @@ fun NoteeTooltip(
 
 // The tooltip's card: the menu's colours, its hairline and a soft shadow, small words
 @Composable
-internal fun TooltipCard(label: String, shortcut: String?) {
+fun TooltipCard(label: String, shortcut: String?) {
     val shape = RoundedCornerShape(NoteeTooltipLook.CornerRadius)
     val colors = Notee.colors
     Box(
@@ -155,7 +155,7 @@ internal fun TooltipCard(label: String, shortcut: String?) {
 
 // Under its button, or above it when the window has no room under it; centred on it, shifted to
 // stay inside the window rather than be cut at its edge
-internal class TooltipPlacement(private val gap: Int, private val margin: Int) : PopupPositionProvider {
+class TooltipPlacement(private val gap: Int, private val margin: Int) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,

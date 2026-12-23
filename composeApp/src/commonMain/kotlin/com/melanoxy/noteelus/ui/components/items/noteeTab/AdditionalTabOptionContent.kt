@@ -19,9 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.resources.action_item_new_note
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.tab_bar_to_advanced
 import com.melanoxy.noteelus.core.resources.tab_bar_to_minimal
@@ -30,9 +30,9 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLe
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.core.resources.tab_bar_next_note
 import com.melanoxy.noteelus.core.resources.tab_bar_previous_note
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimatedIcon
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimatedIconAnimation
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimationType
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search

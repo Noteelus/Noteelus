@@ -20,8 +20,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.fileTree.allRows
-import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
-import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
+import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
+import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene

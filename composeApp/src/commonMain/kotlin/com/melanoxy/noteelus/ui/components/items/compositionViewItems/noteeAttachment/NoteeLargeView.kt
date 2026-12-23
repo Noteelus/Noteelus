@@ -121,7 +121,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictu
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
 import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntries
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft

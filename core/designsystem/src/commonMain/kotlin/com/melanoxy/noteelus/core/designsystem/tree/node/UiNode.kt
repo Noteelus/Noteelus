@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree.node
+package com.melanoxy.noteelus.core.designsystem.tree.node
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -66,10 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.melanoxy.noteelus.ui.components.fileTree.BonsaiScope
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltipLook
-import com.melanoxy.noteelus.ui.components.items.TooltipCard
-import com.melanoxy.noteelus.ui.components.items.TooltipPlacement
+import com.melanoxy.noteelus.core.designsystem.tree.BonsaiScope
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltipLook
+import com.melanoxy.noteelus.core.designsystem.components.TooltipCard
+import com.melanoxy.noteelus.core.designsystem.components.TooltipPlacement
 import com.melanoxy.noteelus.core.designsystem.utils.clickable
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import kotlin.math.roundToInt
@@ -83,7 +83,7 @@ private val ZeroHoverProgress: State<Float> = mutableStateOf(0f)
 private val LocalNodeHoverProgress = compositionLocalOf { ZeroHoverProgress }
 
 @Composable
-internal fun <T> BonsaiScope<T>.Node(
+fun <T> BonsaiScope<T>.Node(
     node: Node<T>,
     index: Int = 0,
 ) {

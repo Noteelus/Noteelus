@@ -32,7 +32,7 @@ import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_CROP
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.core.notee.noteeTileCropValue
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSlider
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSlider
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_crop_apply

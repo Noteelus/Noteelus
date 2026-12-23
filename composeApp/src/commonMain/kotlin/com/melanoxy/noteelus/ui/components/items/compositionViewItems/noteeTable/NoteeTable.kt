@@ -34,7 +34,7 @@ import coil3.request.ImageRequest
 import coil3.size.Dimension
 import coil3.size.Precision
 import coil3.size.Scale
-import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
@@ -114,7 +114,7 @@ import com.melanoxy.noteelus.ui.screens.composition.tint
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.core.notee.noteeCopiedCells
 import com.melanoxy.noteelus.core.notee.noteePastedCells
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.ui.screens.composition.LocalPageBreaks
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope

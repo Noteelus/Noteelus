@@ -4,6 +4,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsAction
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsRow
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSectionHeader
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSegmented
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitchRow
 import com.melanoxy.noteelus.data.notes.vault.CONTAINER_LOCK_MINUTES
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.resources.settings_containers
@@ -24,7 +30,7 @@ import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.lock.reason
 import com.melanoxy.noteelus.ui.components.items.lock.switchLabel
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
 import kotlinx.coroutines.launch

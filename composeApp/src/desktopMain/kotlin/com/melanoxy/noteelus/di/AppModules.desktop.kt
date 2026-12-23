@@ -250,9 +250,9 @@ actual fun platformModule() = module {
             noteWriter = get(),
         )
     }
-    single<com.melanoxy.noteelus.data.capture.WebClipRefresher> {
+    single<com.melanoxy.noteelus.core.platform.WebClipRefresher> {
         if (System.getProperty(DRIVE_SWITCH) == "off") {
-            com.melanoxy.noteelus.data.capture.UnavailableWebClipRefresher
+            com.melanoxy.noteelus.core.platform.UnavailableWebClipRefresher
         } else {
             com.melanoxy.noteelus.data.capture.DesktopWebClipRefresher(
                 platform = get(),

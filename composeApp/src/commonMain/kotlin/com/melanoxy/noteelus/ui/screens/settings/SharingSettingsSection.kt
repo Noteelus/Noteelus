@@ -39,6 +39,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsEmptyNoticeCard
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsFilterInput
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsInsetGroupColors
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsStatusPill
+import com.melanoxy.noteelus.core.designsystem.settings.rememberSettingsInsetGroupColors
+import com.melanoxy.noteelus.core.designsystem.utils.formatDriveDateTime
 import com.melanoxy.noteelus.data.drive.drivePublicShareUrl
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
@@ -55,9 +61,9 @@ import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.FolderBranch
 import com.melanoxy.noteelus.core.database.model.SpacesTree
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
@@ -80,7 +86,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
-import com.melanoxy.noteelus.ui.components.items.UnderlineTab
+import com.melanoxy.noteelus.core.designsystem.components.UnderlineTab
 import kotlin.time.Instant
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.a11y_shared_item_menu

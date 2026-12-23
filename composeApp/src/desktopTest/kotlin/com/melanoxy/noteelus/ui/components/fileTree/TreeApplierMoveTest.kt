@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
-import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.LeafNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
-import com.melanoxy.noteelus.ui.components.fileTree.node.TreeApplier
+import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.LeafNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
+import com.melanoxy.noteelus.core.designsystem.tree.node.TreeApplier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

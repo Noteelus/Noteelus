@@ -79,11 +79,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
+import com.melanoxy.noteelus.core.designsystem.icons.FlipHorizontalIcon
+import com.melanoxy.noteelus.core.designsystem.icons.FlipVerticalIcon
+import com.melanoxy.noteelus.core.designsystem.icons.RotateLeftIcon
+import com.melanoxy.noteelus.core.designsystem.icons.RotateRightIcon
 import com.melanoxy.noteelus.core.platform.CropAspectPreset
 import com.melanoxy.noteelus.core.platform.ImageEditSpec
 import com.melanoxy.noteelus.core.platform.ImagePreviewData
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.words
 import com.melanoxy.noteelus.core.designsystem.utils.notSystemGestures

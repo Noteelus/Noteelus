@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.core.designsystem.window
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,7 +22,7 @@ import java.awt.MouseInfo
 // A toast in the bottom right corner of the screen under the pointer, which never takes focus.
 // content receives the modifier that sizes its card and draws the shadow
 @Composable
-internal fun DesktopCornerToastWindow(
+fun DesktopCornerToastWindow(
     title: String,
     width: Dp,
     height: Dp,

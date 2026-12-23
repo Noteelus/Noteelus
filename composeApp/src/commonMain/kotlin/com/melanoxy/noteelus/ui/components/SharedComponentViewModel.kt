@@ -201,14 +201,14 @@ import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_container
 import com.melanoxy.noteelus.core.resources.dialog_box_text_as_it_is
 import com.melanoxy.noteelus.core.common.getPluralString
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
+import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanelSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionStateItem
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
-import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
+import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayoutUiState
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
@@ -3998,7 +3998,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 confirmTextResourceId = Res.string.share_drive_add_collaborator_confirm,
                 additionalContent = {
-                    com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField(
+                    com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField(
                         textFieldValueMutableStateFlow = inputState,
                         labelResourceId = Res.string.share_drive_add_collaborator_placeholder,
                     )
@@ -4086,7 +4086,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 confirmTextResourceId = Res.string.share_connect_confirm,
                 additionalContent = {
-                    com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField(
+                    com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField(
                         textFieldValueMutableStateFlow = inputState,
                         labelResourceId = Res.string.share_connect_dialog_placeholder,
                     )
@@ -4148,7 +4148,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 confirmTextResourceId = Res.string.share_contrib_copy_action,
                 additionalContent = {
-                    com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField(
+                    com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField(
                         textFieldValueMutableStateFlow = urlState,
                         labelResourceId = Res.string.share_drive_copy_link,
                     )

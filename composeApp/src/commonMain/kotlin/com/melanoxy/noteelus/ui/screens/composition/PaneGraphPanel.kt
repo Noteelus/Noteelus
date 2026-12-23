@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.Role
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.GraphCardRadius
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphPanel
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.ChartDots
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultBorderSize

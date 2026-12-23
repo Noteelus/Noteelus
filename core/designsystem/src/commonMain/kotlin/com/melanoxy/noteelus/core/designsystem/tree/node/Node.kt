@@ -1,14 +1,14 @@
-package com.melanoxy.noteelus.ui.components.fileTree.node
+package com.melanoxy.noteelus.core.designsystem.tree.node
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.melanoxy.noteelus.ui.components.fileTree.BonsaiScope
-import com.melanoxy.noteelus.ui.components.fileTree.node.extension.ExpandableNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.extension.ExpandableNodeHandler
-import com.melanoxy.noteelus.ui.components.fileTree.node.extension.SelectableNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.extension.SelectableNodeHandler
+import com.melanoxy.noteelus.core.designsystem.tree.BonsaiScope
+import com.melanoxy.noteelus.core.designsystem.tree.node.extension.ExpandableNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.extension.ExpandableNodeHandler
+import com.melanoxy.noteelus.core.designsystem.tree.node.extension.SelectableNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.extension.SelectableNodeHandler
 import com.melanoxy.noteelus.core.common.randomUUID
 
 typealias NodeComponent<T> = @Composable BonsaiScope<T>.(Node<T>) -> Unit
@@ -30,7 +30,7 @@ sealed interface Node<T> {
     val nameComponent: NodeComponent<T>
 }
 
-class LeafNode<T> internal constructor(
+class LeafNode<T>(
     content: T,
     override val depth: Int,
     override val key: String = randomUUID,
@@ -51,7 +51,7 @@ class LeafNode<T> internal constructor(
         internal set
 }
 
-class BranchNode<T> internal constructor(
+class BranchNode<T>(
     content: T,
     override val depth: Int,
     override val key: String = randomUUID,

@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsAction
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitchRow
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncService
 import com.melanoxy.noteelus.data.agenda.AgendaGoogleTasksSyncStatus

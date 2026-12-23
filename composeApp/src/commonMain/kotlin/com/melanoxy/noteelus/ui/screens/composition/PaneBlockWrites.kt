@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.core.notee.format.toggleCheckbox
 import com.melanoxy.noteelus.core.notee.format.toggleCode
 import com.melanoxy.noteelus.core.notee.format.toggleDetailsSection
 import com.melanoxy.noteelus.core.notee.format.toggleQuote
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.WhiteboardIcons
 import com.melanoxy.noteelus.core.resources.whiteboard_insert_inline

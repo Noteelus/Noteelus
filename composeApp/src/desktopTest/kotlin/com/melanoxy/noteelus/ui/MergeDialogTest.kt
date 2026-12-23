@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
@@ -24,8 +24,8 @@ import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialog
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogHost
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.screens.settings.SettingsCard
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSectionHeader
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSectionHeader
 import com.melanoxy.noteelus.ui.screens.settings.driveSettingsRows
 import com.melanoxy.noteelus.core.designsystem.theme.MaxPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

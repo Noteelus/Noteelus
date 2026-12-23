@@ -100,9 +100,9 @@ import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription

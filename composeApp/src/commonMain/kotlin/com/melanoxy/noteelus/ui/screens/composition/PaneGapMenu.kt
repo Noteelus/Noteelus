@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 
 // A right click, or a long press, where the pane shows no block opens the list of « Insérer », the
 // one the + of that gap opens, and what is chosen is written there: in the gap under a block, under

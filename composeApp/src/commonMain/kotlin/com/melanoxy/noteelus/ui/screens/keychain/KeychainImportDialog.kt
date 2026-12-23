@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.keychain.CsvSourceFormat
 import com.melanoxy.noteelus.data.keychain.KeychainCsvCodec
 import com.melanoxy.noteelus.core.filekit.FilePicker
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

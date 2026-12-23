@@ -37,6 +37,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsAction
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsRow
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSectionHeader
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSegmented
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsStatusAmber
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsStatusGreen
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsStatusPill
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsStatusRed
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitchRow
 import com.melanoxy.noteelus.data.mcp.DesktopMcpBridge
 import com.melanoxy.noteelus.data.mcp.DesktopMcpSettingsSnapshot
 import com.melanoxy.noteelus.data.mcp.McpActivityEntry

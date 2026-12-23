@@ -52,11 +52,11 @@ import com.melanoxy.noteelus.core.database.model.NoteIconCategory
 import com.melanoxy.noteelus.core.database.model.noteIconOf
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
-import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
-import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.scroller.DefaultMaterialScrollbarStyle
+import com.melanoxy.noteelus.core.designsystem.scroller.VerticalScrollbar
+import com.melanoxy.noteelus.core.designsystem.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconCategoryLabelResource
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconLabelResource

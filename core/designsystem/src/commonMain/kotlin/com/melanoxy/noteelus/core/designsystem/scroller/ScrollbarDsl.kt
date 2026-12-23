@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.scroller
+package com.melanoxy.noteelus.core.designsystem.scroller
 
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource

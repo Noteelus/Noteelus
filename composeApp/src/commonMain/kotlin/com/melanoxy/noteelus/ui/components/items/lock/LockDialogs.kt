@@ -37,8 +37,8 @@ import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
-import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.components.items.vault.NoteLine
 import com.melanoxy.noteelus.ui.components.items.vault.PasswordFieldRowList
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack

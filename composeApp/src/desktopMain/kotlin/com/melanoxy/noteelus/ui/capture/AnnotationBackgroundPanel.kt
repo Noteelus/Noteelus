@@ -56,7 +56,7 @@ import com.melanoxy.noteelus.data.capture.AnnotationBackgroundPreset
 import com.melanoxy.noteelus.data.capture.AnnotationBackgroundSpec
 import com.melanoxy.noteelus.data.capture.BackgroundAspectRatio
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.Dispatchers

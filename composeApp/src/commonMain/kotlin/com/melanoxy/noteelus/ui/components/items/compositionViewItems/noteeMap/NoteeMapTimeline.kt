@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.notee.NoteeMapPhotoRef
 import com.melanoxy.noteelus.core.notee.NoteeMapStop
 import com.melanoxy.noteelus.core.notee.NoteeMapTransport

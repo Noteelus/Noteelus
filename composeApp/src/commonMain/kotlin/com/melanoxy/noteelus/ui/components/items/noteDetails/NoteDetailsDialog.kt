@@ -33,9 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.attachmentLabelWithExtension
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.CloudDownload
@@ -49,8 +49,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.History
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.InfoCircle
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.HardDrive
 import com.melanoxy.noteelus.core.common.FileType
-import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
-import com.melanoxy.noteelus.ui.screens.settings.formatDriveDateTime
+import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
+import com.melanoxy.noteelus.core.designsystem.utils.formatDriveDateTime
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlin.time.Instant

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.core.designsystem.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,12 +12,12 @@ import com.melanoxy.noteelus.core.resources.gallery_size_mb
 import kotlin.math.roundToLong
 import com.melanoxy.noteelus.core.resources.Res
 import org.jetbrains.compose.resources.stringResource
-import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
+import com.melanoxy.noteelus.core.common.explorerDateLabel
 import kotlin.time.Instant
 
 // Formats an instant in the language's own way, as the explorer's dates are: « 12 nov. 08:36 »
 // or « Nov 12, 08:36 », not an ISO date. Also what the Corbeille shows.
-internal fun formatDriveDateTime(instant: Instant): String {
+fun formatDriveDateTime(instant: Instant): String {
     return try {
         explorerDateLabel(instant)
     } catch (_: Throwable) {
@@ -32,7 +32,7 @@ private const val TIB = GIB * 1024.0
 
 // Binary units (1024) as Google Drive measures quotas: 15 GiB = « 15 Go », 20 TiB = « 20 To »
 @Composable
-internal fun driveSizeText(bytes: Long): String {
+fun driveSizeText(bytes: Long): String {
     val separator = stringResource(Res.string.gallery_decimal_separator)
     fun number(value: Double): String {
         if (value >= 100.0) return value.roundToLong().toString()

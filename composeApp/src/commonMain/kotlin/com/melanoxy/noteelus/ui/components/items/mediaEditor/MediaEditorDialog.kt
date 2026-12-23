@@ -80,7 +80,8 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.designsystem.icons.ResetIcon
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.platform.CropAspectPreset
 import com.melanoxy.noteelus.core.platform.EditedImageResult
 import com.melanoxy.noteelus.core.platform.FileStorageManager
@@ -100,7 +101,7 @@ import com.melanoxy.noteelus.core.platform.mapSourcePositionToPreviewMs
 import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.filekit.core.extension
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTimeOf
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.CONTROL
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.CompactField

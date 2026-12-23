@@ -75,9 +75,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
-import com.melanoxy.noteelus.ui.components.items.linkField.NoteeFormulaField
-import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.linkField.NoteeFormulaField
+import com.melanoxy.noteelus.core.designsystem.linkField.NoteeLinkField
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack

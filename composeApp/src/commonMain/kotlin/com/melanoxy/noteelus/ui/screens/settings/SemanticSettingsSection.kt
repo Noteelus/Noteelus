@@ -33,6 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsRow
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSectionHeader
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitchRow
 import com.melanoxy.noteelus.data.search.semantic.SemanticController
 import com.melanoxy.noteelus.data.search.semantic.SemanticPackKind
 import com.melanoxy.noteelus.data.search.semantic.SemanticPackState

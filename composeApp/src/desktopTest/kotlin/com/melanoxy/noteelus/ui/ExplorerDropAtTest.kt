@@ -10,9 +10,9 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDropAt
-import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.LeafNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
+import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.LeafNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

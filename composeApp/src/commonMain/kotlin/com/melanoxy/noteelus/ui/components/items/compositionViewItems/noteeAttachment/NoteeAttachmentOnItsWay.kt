@@ -32,8 +32,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
-import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonLook
+import com.melanoxy.noteelus.core.designsystem.components.iconButtonBackground
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download

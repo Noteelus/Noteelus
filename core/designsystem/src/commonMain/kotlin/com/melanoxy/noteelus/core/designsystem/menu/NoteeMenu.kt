@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.menu
+package com.melanoxy.noteelus.core.designsystem.menu
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -61,8 +61,8 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeAddColorDot
-import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeCustomColorPickerCard
+import com.melanoxy.noteelus.core.designsystem.colorPicker.NoteeAddColorDot
+import com.melanoxy.noteelus.core.designsystem.colorPicker.NoteeCustomColorPickerCard
 import com.melanoxy.noteelus.core.designsystem.theme.LocalCustomColorPalette
 import com.melanoxy.noteelus.core.designsystem.theme.colorToHex
 import com.melanoxy.noteelus.core.designsystem.theme.hexToArgb
@@ -90,7 +90,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.core.common.PlatformCategory
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.delay
@@ -174,7 +174,7 @@ fun commandKeysName(letter: Char): String =
 // What changes between a pointer and a finger: a pointer is precise, so a desktop's entries are as
 // compact as its other lists; a finger needs a target of 48 dp and larger words
 @Immutable
-internal class NoteeMenuSizes(
+class NoteeMenuSizes(
     val entryHeight: Dp,
     val labelSize: TextUnit,
     val shortcutSize: TextUnit,
@@ -190,12 +190,12 @@ internal val TouchMenuSizes = NoteeMenuSizes(
     entryHeight = 48.dp, labelSize = 15.sp, shortcutSize = 13.sp, iconSize = 20.dp, dotSize = 26.dp, maxWidth = 320.dp,
 )
 
-internal val LocalNoteeMenuSizes = staticCompositionLocalOf {
+val LocalNoteeMenuSizes = staticCompositionLocalOf {
     if (getPlatform().platformCategory == PlatformCategory.MOBILE) TouchMenuSizes else PointerMenuSizes
 }
 
 // The measures every menu shares, in both themes and on every platform (docs/design/menus.md)
-internal object NoteeMenuLook {
+object NoteeMenuLook {
     val CornerRadius = 10.dp // Réglages' cards
     val Inset = 4.dp // between the container's edge and a lit entry, on every side
     val LitRadius = CornerRadius - Inset // so that a lit entry's corners follow the container's
@@ -797,7 +797,7 @@ private fun MenuIconSlot(
 // isChecked makes it a choice that stays, as a search option: ✓ in the icon's place when it is on,
 // and choosing it leaves the menu open
 @Composable
-internal fun NoteeMenuItem(
+fun NoteeMenuItem(
     label: String,
     icon: ImageVector? = null,
     iconTint: Color? = null,

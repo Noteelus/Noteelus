@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.notee.MapPlace
 import com.melanoxy.noteelus.core.notee.MapPlaceIndex
 import com.melanoxy.noteelus.core.notee.NOTEE_MAP_COLORS
@@ -100,12 +100,12 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Polaroid
-import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
-import com.melanoxy.noteelus.ui.screens.settings.SettingsCard
-import com.melanoxy.noteelus.ui.screens.settings.SettingsRow
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSectionHeader
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSwitchRow
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsAccentDots
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsRow
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSectionHeader
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSegmented
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitchRow
 import com.melanoxy.noteelus.core.designsystem.theme.BigElevation
 import com.melanoxy.noteelus.core.designsystem.theme.EditorFontFamily
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

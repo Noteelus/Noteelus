@@ -72,9 +72,9 @@ import com.melanoxy.noteelus.core.notee.whiteboard.BoardBackdrop
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardBounds
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardCamera
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardGeometry
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack

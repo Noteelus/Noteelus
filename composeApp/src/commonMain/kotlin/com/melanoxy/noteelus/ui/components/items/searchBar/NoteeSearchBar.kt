@@ -17,8 +17,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import com.melanoxy.noteelus.core.notee.code.utils.NoteeSearchBarUiState
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeDropdownMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme

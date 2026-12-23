@@ -78,9 +78,9 @@ import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.LocalExplorerDrag
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.commandKeysName
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.WhiteboardIcons
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ClipboardPaste

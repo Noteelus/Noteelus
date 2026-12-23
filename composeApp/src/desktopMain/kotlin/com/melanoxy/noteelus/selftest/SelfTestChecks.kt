@@ -40,7 +40,7 @@ import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundatio
 import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
 import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
 import com.melanoxy.noteelus.core.filekit.core.platform.windows.jna.Shell32
-import com.melanoxy.noteelus.ui.components.fileTree.formatLocalDate
+import com.melanoxy.noteelus.core.common.formatLocalDate
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen

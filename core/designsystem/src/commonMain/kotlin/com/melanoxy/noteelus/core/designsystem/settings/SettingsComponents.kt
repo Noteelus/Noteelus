@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.core.designsystem.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -60,9 +60,9 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeAddColorDot
-import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeColorPickerPopup
-import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeCustomColorPickerCard
+import com.melanoxy.noteelus.core.designsystem.colorPicker.NoteeAddColorDot
+import com.melanoxy.noteelus.core.designsystem.colorPicker.NoteeColorPickerPopup
+import com.melanoxy.noteelus.core.designsystem.colorPicker.NoteeCustomColorPickerCard
 import com.melanoxy.noteelus.core.designsystem.theme.LocalCustomColorPalette
 import com.melanoxy.noteelus.core.designsystem.theme.colorToHex
 import com.melanoxy.noteelus.core.designsystem.theme.hexToArgb
@@ -84,9 +84,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeDropdownMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuItem
 import com.melanoxy.noteelus.core.designsystem.utils.clickable
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
@@ -871,11 +871,11 @@ fun SettingsAction(text: String, color: Color = Notee.colors.accent, onClick: ()
     )
 }
 
-internal val SettingsStatusGreen = Color(0xFF2E9E5B)
-internal val SettingsStatusAmber = Color(0xFFD98A2B)
-internal val SettingsStatusRed = Color(0xFFD94A4A)
+val SettingsStatusGreen = Color(0xFF2E9E5B)
+val SettingsStatusAmber = Color(0xFFD98A2B)
+val SettingsStatusRed = Color(0xFFD94A4A)
 
-internal data class SettingsInsetGroupColors(
+data class SettingsInsetGroupColors(
     val bg: Color,
     val border: Color,
     val divider: Color,
@@ -883,7 +883,7 @@ internal data class SettingsInsetGroupColors(
 )
 
 @Composable
-internal fun rememberSettingsInsetGroupColors(): SettingsInsetGroupColors {
+fun rememberSettingsInsetGroupColors(): SettingsInsetGroupColors {
     val isDark = Notee.colors.isDark
     return SettingsInsetGroupColors(
         bg = if (isDark) Notee.colors.windowBg.copy(alpha = 0.78f).compositeOver(Notee.colors.cardBg) else Color(0xFFE7EAEE),
@@ -894,7 +894,7 @@ internal fun rememberSettingsInsetGroupColors(): SettingsInsetGroupColors {
 }
 
 @Composable
-internal fun SettingsFilterInput(
+fun SettingsFilterInput(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -950,7 +950,7 @@ internal fun SettingsFilterInput(
 }
 
 @Composable
-internal fun SettingsEmptyNoticeCard(
+fun SettingsEmptyNoticeCard(
     text: String,
     modifier: Modifier = Modifier,
 ) {
@@ -971,7 +971,7 @@ internal fun SettingsEmptyNoticeCard(
 }
 
 @Composable
-internal fun SettingsStatusPill(
+fun SettingsStatusPill(
     text: String,
     textColor: Color,
     backgroundColor: Color,

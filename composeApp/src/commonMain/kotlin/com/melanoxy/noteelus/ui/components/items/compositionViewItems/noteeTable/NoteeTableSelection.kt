@@ -29,8 +29,8 @@ import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.core.notee.NoteeCellRect
 import com.melanoxy.noteelus.core.notee.NoteeColor
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.commandKeysName
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowBarToDown

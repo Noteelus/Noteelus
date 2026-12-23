@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.core.notee.NoteeDefinedName
 import com.melanoxy.noteelus.core.filekit.core.PlatformFiles
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
-import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
+import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow

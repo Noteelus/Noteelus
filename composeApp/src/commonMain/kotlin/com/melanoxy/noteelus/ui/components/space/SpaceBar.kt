@@ -84,11 +84,11 @@ import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
 import com.melanoxy.noteelus.core.platform.LinkBrowserScope
 import com.melanoxy.noteelus.ui.components.items.menu.linkBrowserSubMenu
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
-import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
@@ -101,7 +101,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.HardDrive
-import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsAccentDots
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

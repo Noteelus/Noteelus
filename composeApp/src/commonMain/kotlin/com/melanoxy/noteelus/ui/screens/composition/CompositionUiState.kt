@@ -6,7 +6,7 @@ import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyFormatTool
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
-import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
+import com.melanoxy.noteelus.core.designsystem.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

@@ -32,10 +32,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
-import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonLook
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.iconButtonBackground
+import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

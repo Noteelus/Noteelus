@@ -62,7 +62,7 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultBarSize
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding

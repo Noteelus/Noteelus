@@ -2,6 +2,9 @@
 
 package com.melanoxy.noteelus.ui.components.items.menu
 
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.commandKeysName
 import com.melanoxy.noteelus.ui.components.items.LocalEditorTextMenus
 
 import androidx.compose.foundation.ContextMenuItem

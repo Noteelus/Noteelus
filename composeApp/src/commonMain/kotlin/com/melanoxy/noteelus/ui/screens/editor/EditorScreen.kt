@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.utils.keyboardLeavesNoRoom
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptScrollState
+import com.melanoxy.noteelus.core.designsystem.utils.rememberKeptScrollState
 import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
 import com.melanoxy.noteelus.ui.components.scroller.SyncSide
 import com.melanoxy.noteelus.ui.components.scroller.SyncedEditor
@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
@@ -54,7 +54,7 @@ import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEdito
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNotePickerDialog
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabMenuAction
-import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
+import com.melanoxy.noteelus.core.designsystem.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding

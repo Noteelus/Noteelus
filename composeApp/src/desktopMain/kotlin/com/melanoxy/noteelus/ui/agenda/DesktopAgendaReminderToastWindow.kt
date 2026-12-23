@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaReminderItem
 import com.melanoxy.noteelus.data.agenda.AgendaReminderStage
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.database.model.NoteIcon
-import com.melanoxy.noteelus.ui.capture.DesktopCornerToastWindow
+import com.melanoxy.noteelus.core.designsystem.window.DesktopCornerToastWindow
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X

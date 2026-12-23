@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree.node
+package com.melanoxy.noteelus.core.designsystem.tree.node
 
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import com.melanoxy.noteelus.ui.components.fileTree.tree.TreeScope
+import com.melanoxy.noteelus.core.designsystem.tree.tree.TreeScope
 
 @Composable
 public fun <T> TreeScope.Leaf(
@@ -82,7 +82,7 @@ fun <T> TreeScope.Branch(
     }
 }
 
-internal class TreeApplier<T> : AbstractApplier<Node<T>?>(null) {
+class TreeApplier<T> : AbstractApplier<Node<T>?>(null) {
 
     val children = mutableStateListOf<Node<T>>()
 

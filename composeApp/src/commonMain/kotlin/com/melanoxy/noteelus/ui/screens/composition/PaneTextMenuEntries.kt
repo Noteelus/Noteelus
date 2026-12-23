@@ -18,7 +18,7 @@ import com.melanoxy.noteelus.core.notee.format.toggleItalic
 import com.melanoxy.noteelus.core.notee.format.toggleStrikethrough
 import com.melanoxy.noteelus.core.notee.format.toggleTextColor
 import com.melanoxy.noteelus.core.notee.format.toggleUnderline
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Bold
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.ColorFilter

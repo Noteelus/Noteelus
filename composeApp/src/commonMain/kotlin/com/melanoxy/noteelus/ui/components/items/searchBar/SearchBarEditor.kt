@@ -22,8 +22,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.core.database.model.isFindOrReplaceShortcut
 import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
-import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
-import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.core.designsystem.components.LeftRightSelector
+import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight

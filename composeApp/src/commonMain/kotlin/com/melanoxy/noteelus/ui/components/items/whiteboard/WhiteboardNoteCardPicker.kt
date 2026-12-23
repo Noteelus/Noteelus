@@ -58,7 +58,7 @@ import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.search.foldForDeepSearch
 import com.melanoxy.noteelus.core.notee.cleanNoteeBoardBodyLineForSearch
 import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock

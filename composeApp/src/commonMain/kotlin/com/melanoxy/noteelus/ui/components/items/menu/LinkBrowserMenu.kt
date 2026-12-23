@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.menu
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.platform.InstalledBrowser
 import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
 import com.melanoxy.noteelus.core.platform.LinkBrowserPreferences

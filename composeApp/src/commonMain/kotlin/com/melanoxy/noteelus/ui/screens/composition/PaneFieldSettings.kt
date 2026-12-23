@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeFieldSettingsDialog
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeFieldSettingsUiState
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Variable
 import com.melanoxy.noteelus.core.resources.Res

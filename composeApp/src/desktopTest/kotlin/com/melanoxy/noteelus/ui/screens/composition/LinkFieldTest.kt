@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.notee.format.LinkEdit
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.format.linkEdit
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_X
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_Y

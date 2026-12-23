@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.core.designsystem.window
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Modifier
@@ -18,21 +18,21 @@ import org.jetbrains.skia.RRect
  * Outer transparent window inset reserved around floating capture windows so
  * Gaussian drop shadows fade cleanly to 0% alpha without clipping at window edges.
  */
-internal val CaptureWindowShadowPadding = PaddingValues(
+val CaptureWindowShadowPadding = PaddingValues(
     start = 24.dp,
     top = 18.dp,
     end = 24.dp,
     bottom = 30.dp,
 )
 
-internal val CaptureWindowShadowWidthExtra = 48.dp
-internal val CaptureWindowShadowHeightExtra = 48.dp
+val CaptureWindowShadowWidthExtra = 48.dp
+val CaptureWindowShadowHeightExtra = 48.dp
 
 /**
  * Renders a layered macOS-style soft drop shadow (diffuse ambient + subtle contact shadow)
  * inside the transparent host window without Compose's clipped elevation ring.
  */
-internal fun Modifier.captureWindowShadow(
+fun Modifier.captureWindowShadow(
     cornerRadius: Dp,
     isDark: Boolean,
     ambientAlphaLight: Float = 0.11f,

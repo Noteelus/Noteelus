@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.animatedIcon
+package com.melanoxy.noteelus.core.designsystem.animatedIcon
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.hoverable

@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
 import com.melanoxy.noteelus.data.agenda.AgendaDate
@@ -67,7 +68,7 @@ import com.melanoxy.noteelus.data.mcp.McpClientInstallStatus
 import com.melanoxy.noteelus.data.mcp.McpServerRunState
 import com.melanoxy.noteelus.data.mcp.McpSpaceChoice
 import com.melanoxy.noteelus.data.mcp.McpToastNotification
-import com.melanoxy.noteelus.ui.capture.captureWindowShadow
+import com.melanoxy.noteelus.core.designsystem.window.captureWindowShadow
 import com.melanoxy.noteelus.ui.mcp.McpToastCard
 import com.melanoxy.noteelus.ui.screens.settings.McpActivityCard
 import com.melanoxy.noteelus.ui.screens.settings.McpClientsCard

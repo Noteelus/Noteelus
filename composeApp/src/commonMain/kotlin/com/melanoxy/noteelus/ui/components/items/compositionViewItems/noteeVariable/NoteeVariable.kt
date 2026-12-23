@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeDropdownMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -24,7 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.core.resources.composition_field_no
 import com.melanoxy.noteelus.core.resources.composition_field_yes
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSegmented
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged

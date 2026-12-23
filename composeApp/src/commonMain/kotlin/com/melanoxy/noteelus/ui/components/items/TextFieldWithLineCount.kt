@@ -34,7 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
-import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
+import com.melanoxy.noteelus.core.designsystem.linkField.NoteeLinkField
 import com.melanoxy.noteelus.ui.screens.editor.EditorLinkField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -90,10 +90,10 @@ import com.melanoxy.noteelus.core.database.model.EditorFont
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.TextMetrics
 import com.melanoxy.noteelus.core.database.model.toShortcut
-import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
-import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
-import com.melanoxy.noteelus.ui.components.scroller.rememberAutoHideScrollbarAlpha
-import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
+import com.melanoxy.noteelus.core.designsystem.scroller.DefaultMaterialScrollbarStyle
+import com.melanoxy.noteelus.core.designsystem.scroller.VerticalScrollbar
+import com.melanoxy.noteelus.core.designsystem.scroller.rememberAutoHideScrollbarAlpha
+import com.melanoxy.noteelus.core.designsystem.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalSoftKeyboardInUse
 import androidx.compose.runtime.collectAsState

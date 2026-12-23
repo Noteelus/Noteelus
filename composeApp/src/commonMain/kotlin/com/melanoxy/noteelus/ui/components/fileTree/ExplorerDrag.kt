@@ -58,11 +58,12 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
+import com.melanoxy.noteelus.core.designsystem.tree.BonsaiScope
+import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
 import com.melanoxy.noteelus.core.designsystem.utils.awaitMoveBeyondTheSlop
 import com.melanoxy.noteelus.core.designsystem.utils.follow
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
-import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
+import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import androidx.compose.material3.Text

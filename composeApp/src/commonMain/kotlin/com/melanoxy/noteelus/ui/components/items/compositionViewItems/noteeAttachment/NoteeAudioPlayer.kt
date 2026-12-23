@@ -70,11 +70,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.core.platform.AudioWaveform
 import com.melanoxy.noteelus.core.platform.DEFAULT_AUDIO_WAVEFORM_BUCKETS
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonLook
 import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.iconButtonBackground
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
@@ -84,7 +84,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Repeat
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
-import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
+import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

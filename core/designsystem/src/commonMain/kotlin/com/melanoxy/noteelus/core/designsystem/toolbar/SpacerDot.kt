@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.toolbar
+package com.melanoxy.noteelus.core.designsystem.toolbar
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorGroup
@@ -9,9 +9,9 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 
 // The part of the icon's width its drawing leaves empty on the left and on the right, from 0 to 1
-internal data class SideBlank(val left: Float, val right: Float)
+data class SideBlank(val left: Float, val right: Float)
 
-internal fun ImageVector.sideBlank(): SideBlank {
+fun ImageVector.sideBlank(): SideBlank {
     var left = Float.MAX_VALUE
     var right = -Float.MAX_VALUE
     fun visit(group: VectorGroup) {
@@ -35,7 +35,7 @@ internal fun ImageVector.sideBlank(): SideBlank {
 
 // A spacer's dot sits halfway between the drawings beside it, not between their boxes: a narrow
 // arrow leaves more room on its side than a wide target does on the other
-internal fun spacerDotShift(items: List<ToolbarItem>, index: Int, iconSize: Dp): Dp {
+fun spacerDotShift(items: List<ToolbarItem>, index: Int, iconSize: Dp): Dp {
     val before = items.getOrNull(index - 1)?.takeUnless { it.isSpacer }?.icon ?: return 0.dp
     val after = items.getOrNull(index + 1)?.takeUnless { it.isSpacer }?.icon ?: return 0.dp
     val drawn = iconSize - SmallPadding * 2

@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.ui.components.items.toolbar
+package com.melanoxy.noteelus.core.designsystem.toolbar
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import com.melanoxy.noteelus.ui.components.scroller.ScrollbarStyle
+import com.melanoxy.noteelus.core.designsystem.scroller.ScrollbarStyle
 
 @Immutable
 data class ResponsiveToolbarStyle(

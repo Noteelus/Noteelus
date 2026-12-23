@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.core.designsystem.settings
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /** Dedicated 24dp thin-stroke outline icons for collapsible Réglages section headers. */
-internal object SettingsSectionIcons {
+object SettingsSectionIcons {
 
     val ChevronRight: ImageVector by lazy {
         strokeIcon("SettingsChevronRight", strokeWidth = 1.9f) {

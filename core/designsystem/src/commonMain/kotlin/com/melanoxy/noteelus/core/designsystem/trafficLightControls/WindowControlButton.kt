@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.trafficLightControls
+package com.melanoxy.noteelus.core.designsystem.trafficLightControls
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState

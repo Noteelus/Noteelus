@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.fileTree.tree.extension
+package com.melanoxy.noteelus.core.designsystem.tree.tree.extension
 
-import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.LeafNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
+import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.LeafNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
 
 interface SelectableTree<T> {
 

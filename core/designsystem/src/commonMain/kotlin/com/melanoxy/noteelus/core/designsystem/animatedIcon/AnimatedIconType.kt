@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.animatedIcon
+package com.melanoxy.noteelus.core.designsystem.animatedIcon
 
 enum class AnimationType {
     CLICK,

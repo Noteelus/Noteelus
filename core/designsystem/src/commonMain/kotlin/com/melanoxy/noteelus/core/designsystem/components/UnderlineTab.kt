@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.core.designsystem.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,7 +30,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 
 /** A text tab with its count, underlined in the accent colour when selected. */
 @Composable
-internal fun UnderlineTab(
+fun UnderlineTab(
     label: String,
     count: Int,
     selected: Boolean,

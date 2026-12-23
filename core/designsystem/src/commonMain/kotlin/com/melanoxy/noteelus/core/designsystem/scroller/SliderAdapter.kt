@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.scroller
+package com.melanoxy.noteelus.core.designsystem.scroller
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  * Optional hooks for [ScrollbarAdapter] implementations (e.g. variable-height lazy lists)
  * that freeze size estimates while the user is actively dragging the scrollbar thumb.
  */
-internal interface DraggableScrollbarAdapter {
+interface DraggableScrollbarAdapter {
     fun onDragStarted()
     fun onDragEnded()
 }

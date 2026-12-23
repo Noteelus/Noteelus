@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.trafficLightControls
+package com.melanoxy.noteelus.core.designsystem.trafficLightControls
 
 sealed class WindowControlAction {
     object OnFoldEditorClick : WindowControlAction()

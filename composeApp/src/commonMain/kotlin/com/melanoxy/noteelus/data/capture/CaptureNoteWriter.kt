@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
 import com.melanoxy.noteelus.core.notee.formatWebClipBlock
-import com.melanoxy.noteelus.ui.components.fileTree.formatLocalDate
+import com.melanoxy.noteelus.core.common.formatLocalDate
 import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock

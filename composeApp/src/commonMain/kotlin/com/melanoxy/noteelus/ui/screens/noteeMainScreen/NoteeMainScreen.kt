@@ -76,8 +76,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhite
 import com.melanoxy.noteelus.ui.components.items.whiteboard.StandaloneWhiteboardWorkspace
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPeekNote
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
-import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
-import com.melanoxy.noteelus.ui.components.items.LeftRightSide
+import com.melanoxy.noteelus.core.designsystem.utils.LocalKeptScroll
+import com.melanoxy.noteelus.core.designsystem.components.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
@@ -108,7 +108,7 @@ import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.core.filekit.InitFileKit
-import com.melanoxy.noteelus.ui.components.fileTree.Bonsai
+import com.melanoxy.noteelus.core.designsystem.tree.Bonsai
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
@@ -137,7 +137,7 @@ import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapScreen
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.database.model.NotesTree
 import com.melanoxy.noteelus.core.database.model.favouritesOnly
 import com.melanoxy.noteelus.core.database.model.matching
@@ -145,8 +145,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
+import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDragEffects
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDragOverlay
@@ -210,8 +210,8 @@ import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
-import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
-import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
+import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
+import com.melanoxy.noteelus.core.designsystem.components.LeftRightSelector
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
@@ -226,9 +226,9 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
 import com.melanoxy.noteelus.core.notee.code.utils.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
-import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbarStyle
-import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
-import com.melanoxy.noteelus.ui.components.scroller.ThumbStyle
+import com.melanoxy.noteelus.core.designsystem.toolbar.ResponsiveToolbarStyle
+import com.melanoxy.noteelus.core.designsystem.scroller.DefaultToolbarScrollbarStyle
+import com.melanoxy.noteelus.core.designsystem.scroller.ThumbStyle
 import com.melanoxy.noteelus.ui.components.scroller.ScrollSyncEffect
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollSync
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack

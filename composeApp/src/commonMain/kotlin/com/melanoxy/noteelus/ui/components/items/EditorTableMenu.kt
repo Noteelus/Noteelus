@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.Dp
 import com.melanoxy.noteelus.core.notee.NoteeEditorTableAction
 import com.melanoxy.noteelus.core.notee.NoteeEditorTableTarget
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlignCenter
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlignLeft

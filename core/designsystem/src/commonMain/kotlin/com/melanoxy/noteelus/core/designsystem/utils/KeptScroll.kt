@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.lock
+package com.melanoxy.noteelus.core.designsystem.utils
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState

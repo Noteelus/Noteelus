@@ -74,8 +74,8 @@ import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_WIDTH
 import com.melanoxy.noteelus.core.notee.NoteePictureAlign
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
@@ -102,7 +102,7 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
 import com.melanoxy.noteelus.ui.screens.composition.PaneBlockDragger
 import com.melanoxy.noteelus.ui.screens.composition.PaneGalleryTarget
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeMosaicArrangement
-import com.melanoxy.noteelus.ui.components.items.mediaEditor.ScissorsIcon
+import com.melanoxy.noteelus.core.designsystem.icons.ScissorsIcon
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemInsert
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemMenuEntries
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope

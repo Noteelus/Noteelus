@@ -61,8 +61,8 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.data.notes.lock.ResetOutcome
-import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeDialogTextField
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock

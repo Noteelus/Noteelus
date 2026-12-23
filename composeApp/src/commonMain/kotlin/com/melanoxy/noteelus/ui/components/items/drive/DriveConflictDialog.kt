@@ -35,11 +35,11 @@ import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.ConflictSide
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
-import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Refresh
-import com.melanoxy.noteelus.ui.screens.settings.formatDriveDateTime
+import com.melanoxy.noteelus.core.designsystem.utils.formatDriveDateTime
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

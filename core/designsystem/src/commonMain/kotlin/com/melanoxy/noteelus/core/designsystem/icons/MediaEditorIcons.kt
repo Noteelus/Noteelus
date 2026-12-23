@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.mediaEditor
+package com.melanoxy.noteelus.core.designsystem.icons
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -28,7 +28,7 @@ private fun editorLineIcon(name: String, draw: PathBuilder.() -> Unit): ImageVec
         )
     }.build()
 
-internal val RotateLeftIcon: ImageVector by lazy {
+val RotateLeftIcon: ImageVector by lazy {
     editorLineIcon("RotateLeft") {
         moveTo(9f, 4.55f)
         arcTo(8f, 8f, 0f, true, false, 19.5f, 15.5f)
@@ -38,7 +38,7 @@ internal val RotateLeftIcon: ImageVector by lazy {
     }
 }
 
-internal val RotateRightIcon: ImageVector by lazy {
+val RotateRightIcon: ImageVector by lazy {
     editorLineIcon("RotateRight") {
         moveTo(15f, 4.55f)
         arcTo(8f, 8f, 0f, true, true, 4.5f, 15.5f)
@@ -48,7 +48,7 @@ internal val RotateRightIcon: ImageVector by lazy {
     }
 }
 
-internal val FlipHorizontalIcon: ImageVector by lazy {
+val FlipHorizontalIcon: ImageVector by lazy {
     editorLineIcon("FlipHorizontal") {
         moveTo(12f, 3f)
         lineTo(12f, 21f)
@@ -63,7 +63,7 @@ internal val FlipHorizontalIcon: ImageVector by lazy {
     }
 }
 
-internal val FlipVerticalIcon: ImageVector by lazy {
+val FlipVerticalIcon: ImageVector by lazy {
     editorLineIcon("FlipVertical") {
         moveTo(3f, 12f)
         lineTo(21f, 12f)
@@ -78,7 +78,7 @@ internal val FlipVerticalIcon: ImageVector by lazy {
     }
 }
 
-internal val SplitIcon: ImageVector by lazy {
+val SplitIcon: ImageVector by lazy {
     editorLineIcon("Split") {
         moveTo(12f, 3f)
         lineTo(12f, 21f)
@@ -91,7 +91,7 @@ internal val SplitIcon: ImageVector by lazy {
     }
 }
 
-internal val MergeIcon: ImageVector by lazy {
+val MergeIcon: ImageVector by lazy {
     editorLineIcon("Merge") {
         moveTo(4f, 12f)
         lineTo(9f, 12f)
@@ -108,7 +108,7 @@ internal val MergeIcon: ImageVector by lazy {
     }
 }
 
-internal val ScissorsIcon: ImageVector by lazy {
+val ScissorsIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "Scissors",
         defaultWidth = 24.dp,
@@ -180,7 +180,7 @@ internal val ScissorsIcon: ImageVector by lazy {
     }.build()
 }
 
-internal val KeepCheckIcon: ImageVector by lazy {
+val KeepCheckIcon: ImageVector by lazy {
     editorLineIcon("KeepCheck") {
         moveTo(5f, 12f)
         lineTo(10f, 17f)
@@ -188,7 +188,7 @@ internal val KeepCheckIcon: ImageVector by lazy {
     }
 }
 
-internal val ResetIcon: ImageVector by lazy {
+val ResetIcon: ImageVector by lazy {
     editorLineIcon("Reset") {
         moveTo(20f, 11f)
         arcTo(8.1f, 8.1f, 0f, false, false, 4.5f, 9f)
@@ -203,7 +203,7 @@ internal val ResetIcon: ImageVector by lazy {
     }
 }
 
-internal val TrimStartIcon: ImageVector by lazy {
+val TrimStartIcon: ImageVector by lazy {
     editorLineIcon("TrimStart") {
         moveTo(6f, 4f)
         lineTo(6f, 20f)
@@ -215,7 +215,7 @@ internal val TrimStartIcon: ImageVector by lazy {
     }
 }
 
-internal val TrimEndIcon: ImageVector by lazy {
+val TrimEndIcon: ImageVector by lazy {
     editorLineIcon("TrimEnd") {
         moveTo(18f, 4f)
         lineTo(18f, 20f)
@@ -227,7 +227,7 @@ internal val TrimEndIcon: ImageVector by lazy {
     }
 }
 
-internal val EffectZoomIcon: ImageVector by lazy {
+val EffectZoomIcon: ImageVector by lazy {
     editorLineIcon("EffectZoom") {
         moveTo(11f, 4f)
         arcTo(7f, 7f, 0f, true, false, 11f, 18f)
@@ -241,7 +241,7 @@ internal val EffectZoomIcon: ImageVector by lazy {
     }
 }
 
-internal val EffectSpotlightIcon: ImageVector by lazy {
+val EffectSpotlightIcon: ImageVector by lazy {
     editorLineIcon("EffectSpotlight") {
         moveTo(12f, 8f)
         arcTo(4f, 4f, 0f, true, false, 12f, 16f)
@@ -257,7 +257,7 @@ internal val EffectSpotlightIcon: ImageVector by lazy {
     }
 }
 
-internal val EffectBlurIcon: ImageVector by lazy {
+val EffectBlurIcon: ImageVector by lazy {
     editorLineIcon("EffectBlur") {
         moveTo(12f, 3f)
         curveTo(12f, 3f, 6f, 10f, 6f, 14.5f)
@@ -267,7 +267,7 @@ internal val EffectBlurIcon: ImageVector by lazy {
     }
 }
 
-internal val EffectSpeedIcon: ImageVector by lazy {
+val EffectSpeedIcon: ImageVector by lazy {
     editorLineIcon("EffectSpeed") {
         moveTo(12f, 5f)
         arcTo(9f, 9f, 0f, false, false, 4.2f, 18.5f)
@@ -281,7 +281,7 @@ internal val EffectSpeedIcon: ImageVector by lazy {
     }
 }
 
-internal val EffectsSparkleIcon: ImageVector by lazy {
+val EffectsSparkleIcon: ImageVector by lazy {
     editorLineIcon("EffectsSparkle") {
         moveTo(12f, 3f)
         lineTo(14.2f, 9.2f)
@@ -295,7 +295,7 @@ internal val EffectsSparkleIcon: ImageVector by lazy {
     }
 }
 
-internal val DeleteEffectIcon: ImageVector by lazy {
+val DeleteEffectIcon: ImageVector by lazy {
     editorLineIcon("DeleteEffect") {
         moveTo(4f, 7f); lineTo(20f, 7f)
         moveTo(9f, 7f); lineTo(9f, 4f); lineTo(15f, 4f); lineTo(15f, 7f)
@@ -305,7 +305,7 @@ internal val DeleteEffectIcon: ImageVector by lazy {
     }
 }
 
-internal val RestartPlaybackIcon: ImageVector by lazy {
+val RestartPlaybackIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "RestartPlayback",
         defaultWidth = 24.dp,

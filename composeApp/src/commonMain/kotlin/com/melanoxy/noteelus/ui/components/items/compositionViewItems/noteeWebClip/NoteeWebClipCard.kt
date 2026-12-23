@@ -52,10 +52,10 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.platform.isWebUrl
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
-import com.melanoxy.noteelus.ui.components.fileTree.formatLocalDate
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.common.formatLocalDate
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowHeightExtra
+import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowPadding
+import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowWidthExtra
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureWriteResult
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity

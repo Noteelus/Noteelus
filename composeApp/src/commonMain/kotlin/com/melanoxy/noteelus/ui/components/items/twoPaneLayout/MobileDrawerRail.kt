@@ -31,8 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.update.advertisedUpdate
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntryIcon
@@ -44,8 +44,8 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.PanelCell
 import com.melanoxy.noteelus.ui.components.items.actionBar.buildPanelCells
 import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.WhiteboardIcons

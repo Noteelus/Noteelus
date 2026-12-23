@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.core.filekit
 
 import androidx.compose.runtime.getValue
 import com.melanoxy.noteelus.core.filekit.AppConfiguration

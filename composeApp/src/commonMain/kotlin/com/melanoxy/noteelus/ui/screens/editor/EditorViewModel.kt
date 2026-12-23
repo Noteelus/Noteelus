@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSwitch
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitch
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
@@ -159,7 +159,7 @@ import com.melanoxy.noteelus.core.notee.code.utils.highlightSearchText
 import com.melanoxy.noteelus.core.filekit.core.PlatformFiles
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.filekit.core.extension
-import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
+import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
@@ -169,8 +169,8 @@ import com.melanoxy.noteelus.core.notee.code.utils.NoteeSearchBarUiState
 import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
 import com.melanoxy.noteelus.core.notee.code.utils.SearchOption
 import com.melanoxy.noteelus.core.notee.code.utils.SearchOptionType
-import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
-import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
+import com.melanoxy.noteelus.core.designsystem.toolbar.DropDownItem
+import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.ui.screens.composition.PanePlace
 import com.melanoxy.noteelus.ui.screens.composition.writePaneInsert

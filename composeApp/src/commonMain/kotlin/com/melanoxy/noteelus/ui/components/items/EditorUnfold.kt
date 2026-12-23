@@ -28,6 +28,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltipLook
+import com.melanoxy.noteelus.core.designsystem.components.TooltipCard
+import com.melanoxy.noteelus.core.designsystem.components.TooltipPlacement
 import com.melanoxy.noteelus.core.notee.NoteeFold
 import com.melanoxy.noteelus.core.notee.NoteeShownText
 import com.melanoxy.noteelus.core.notee.noteeUnfoldedCaret

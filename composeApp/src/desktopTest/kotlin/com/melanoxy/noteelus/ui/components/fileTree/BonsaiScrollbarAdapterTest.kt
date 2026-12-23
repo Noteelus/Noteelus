@@ -1,9 +1,14 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.LeafNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
+import com.melanoxy.noteelus.core.designsystem.tree.BonsaiStyle
+import com.melanoxy.noteelus.core.designsystem.tree.bonsaiExpectedRowHeightDp
+import com.melanoxy.noteelus.core.designsystem.tree.computeBonsaiContentSize
+import com.melanoxy.noteelus.core.designsystem.tree.computeBonsaiScrollOffset
+import com.melanoxy.noteelus.core.designsystem.tree.findBonsaiTargetItem
+import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.LeafNode
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

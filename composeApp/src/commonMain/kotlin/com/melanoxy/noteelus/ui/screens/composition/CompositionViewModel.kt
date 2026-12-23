@@ -165,7 +165,7 @@ import com.melanoxy.noteelus.core.notee.noteeListOf
 import com.melanoxy.noteelus.core.notee.noteeParagraphAfter
 import com.melanoxy.noteelus.core.notee.noteeParagraphInPlaceOf
 import com.melanoxy.noteelus.core.notee.noteeTitleLevelEdit
-import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
+import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource
@@ -333,8 +333,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableWarning
-import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlAction
-import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
+import com.melanoxy.noteelus.core.designsystem.trafficLightControls.WindowControlAction
+import com.melanoxy.noteelus.core.designsystem.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
@@ -454,9 +454,9 @@ import com.melanoxy.noteelus.core.resources.composition_api_no_network
 import com.melanoxy.noteelus.core.resources.composition_api_no_answer
 import com.melanoxy.noteelus.core.resources.composition_api_enter_key
 import com.melanoxy.noteelus.core.resources.composition_api_http_error
-import com.melanoxy.noteelus.data.capture.UnavailableWebClipRefresher
-import com.melanoxy.noteelus.data.capture.WebClipRefreshResult
-import com.melanoxy.noteelus.data.capture.WebClipRefresher
+import com.melanoxy.noteelus.core.platform.UnavailableWebClipRefresher
+import com.melanoxy.noteelus.core.platform.WebClipRefreshResult
+import com.melanoxy.noteelus.core.platform.WebClipRefresher
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor

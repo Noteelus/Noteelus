@@ -32,10 +32,10 @@ import com.melanoxy.noteelus.data.lan.LanDirectAcceptTarget
 import com.melanoxy.noteelus.data.lan.LanDirectKind
 import com.melanoxy.noteelus.data.lan.LanIncomingDirectOffer
 import com.melanoxy.noteelus.core.database.model.LanReceiveDestination
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi
-import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
+import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res

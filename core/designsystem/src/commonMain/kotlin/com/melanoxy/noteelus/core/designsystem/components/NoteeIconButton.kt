@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.core.designsystem.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -38,7 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 // What the small icon buttons of the bars share (docs/design/menus.md, « Tooltips and icon
 // buttons »): a square a little larger than the icon, rounded as a menu's lit entry, lit softly
 // under the pointer, a little more while pressed, with a short fade
-internal object NoteeIconButtonLook {
+object NoteeIconButtonLook {
     val CornerRadius = 6.dp
     const val FadeMillis = 120
 }
@@ -46,7 +46,7 @@ internal object NoteeIconButtonLook {
 // The background of an icon button for this interaction source: nothing at rest, the menus' lit
 // colour under the pointer, stronger while pressed
 @Composable
-internal fun iconButtonBackground(interactionSource: MutableInteractionSource): Color {
+fun iconButtonBackground(interactionSource: MutableInteractionSource): Color {
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
     val lit = Notee.colors.menuLit

@@ -2,9 +2,9 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAtta
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuLook
-import com.melanoxy.noteelus.ui.components.items.menu.LocalNoteeMenuSizes
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuLook
+import com.melanoxy.noteelus.core.designsystem.menu.LocalNoteeMenuSizes
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonLook
 import com.melanoxy.noteelus.core.notee.NoteePictureAlign
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.wrapContentWidth

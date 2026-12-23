@@ -48,7 +48,7 @@ import com.melanoxy.noteelus.data.update.AvailableUpdate
 import com.melanoxy.noteelus.data.update.DOWNLOAD_PAGE_URL
 import com.melanoxy.noteelus.data.update.UpdateErrorKind
 import com.melanoxy.noteelus.data.update.UpdatePlatformKey
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.CircleArrowUp

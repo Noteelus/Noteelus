@@ -5,7 +5,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.border
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.animateColorAsState
@@ -44,8 +44,8 @@ import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
 import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.ui.components.space.onLanSecondaryPress
 import com.melanoxy.noteelus.core.resources.lan_send_disk_file_menu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.KeychainIcons
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Share
 import androidx.compose.ui.Alignment
@@ -67,10 +67,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimatedIcon
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimatedIconAnimation
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimationType
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

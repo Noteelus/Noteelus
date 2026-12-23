@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.ui.components.items.toolbar
+package com.melanoxy.noteelus.core.designsystem.toolbar
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
-import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
+import com.melanoxy.noteelus.core.designsystem.scroller.DefaultSpaceExploreScrollbarStyle
+import com.melanoxy.noteelus.core.designsystem.scroller.DefaultToolbarScrollbarStyle
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.IconSize
 

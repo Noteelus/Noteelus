@@ -42,9 +42,9 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeAddColorDot
-import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeColorPickerPopup
-import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeCustomColorPickerCard
+import com.melanoxy.noteelus.core.designsystem.colorPicker.NoteeAddColorDot
+import com.melanoxy.noteelus.core.designsystem.colorPicker.NoteeColorPickerPopup
+import com.melanoxy.noteelus.core.designsystem.colorPicker.NoteeCustomColorPickerCard
 import com.melanoxy.noteelus.core.designsystem.theme.LocalCustomColorPalette
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.colorToHex

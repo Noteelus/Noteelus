@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.scroller
+package com.melanoxy.noteelus.core.designsystem.scroller
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme

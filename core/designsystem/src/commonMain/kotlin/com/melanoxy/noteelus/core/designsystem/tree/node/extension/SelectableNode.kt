@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree.node.extension
+package com.melanoxy.noteelus.core.designsystem.tree.node.extension
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

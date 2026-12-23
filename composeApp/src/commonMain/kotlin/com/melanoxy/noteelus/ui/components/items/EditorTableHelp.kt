@@ -36,7 +36,7 @@ import com.melanoxy.noteelus.core.notee.noteeEditorTableApply
 import com.melanoxy.noteelus.core.notee.noteeEditorTableEnter
 import com.melanoxy.noteelus.core.notee.noteeEditorTableTab
 import com.melanoxy.noteelus.core.notee.noteeEditorTableTargetAt
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal data class EditorTablePointerTarget(

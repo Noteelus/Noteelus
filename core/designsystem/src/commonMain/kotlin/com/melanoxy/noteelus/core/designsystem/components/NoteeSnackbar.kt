@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.core.designsystem.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -37,9 +37,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
-import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimatedIcon
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimatedIconAnimation
+import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimationType
 import com.melanoxy.noteelus.core.designsystem.utils.brighten
 import com.melanoxy.noteelus.core.designsystem.theme.BigElevation
 import com.melanoxy.noteelus.core.designsystem.theme.BigPadding

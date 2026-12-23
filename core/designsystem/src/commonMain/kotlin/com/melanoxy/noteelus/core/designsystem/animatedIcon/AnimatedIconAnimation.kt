@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.animatedIcon
+package com.melanoxy.noteelus.core.designsystem.animatedIcon
 
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.a11y_icon_alert

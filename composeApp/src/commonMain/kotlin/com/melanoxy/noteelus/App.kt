@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.platform.CrashAutoSendOutcome
 import com.melanoxy.noteelus.core.platform.CrashEventReporter
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
@@ -74,9 +75,9 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import androidx.navigation.compose.rememberNavController
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.AppLockState
-import com.melanoxy.noteelus.ui.components.items.lock.KeptScroll
+import com.melanoxy.noteelus.core.designsystem.utils.KeptScroll
 import com.melanoxy.noteelus.core.designsystem.utils.BackAtTheRootLeaves
-import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
+import com.melanoxy.noteelus.core.designsystem.utils.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.lock.LockScreen
 import com.melanoxy.noteelus.ui.components.items.lock.SetPasswordDialog
 import com.melanoxy.noteelus.ui.screens.settings.LockSettingsDialogHost
@@ -102,10 +103,10 @@ import com.melanoxy.noteelus.data.notes.services.keepTheLayout
 import com.melanoxy.noteelus.core.common.NativeText
 import com.melanoxy.noteelus.core.common.asComposableString
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import com.melanoxy.noteelus.ui.components.items.NoteeLoadingSnackbar
-import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
-import com.melanoxy.noteelus.ui.components.items.NoteeSnackbarVisuals
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeLoadingSnackbar
+import com.melanoxy.noteelus.core.designsystem.components.NoteeSnackbar
+import com.melanoxy.noteelus.core.designsystem.components.NoteeSnackbarVisuals
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogSteps
 import com.melanoxy.noteelus.ui.navigation.AppNavigation

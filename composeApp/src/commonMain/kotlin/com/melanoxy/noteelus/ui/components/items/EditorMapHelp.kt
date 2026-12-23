@@ -67,7 +67,7 @@ import com.melanoxy.noteelus.core.notee.noteeEditorMapEnter
 import com.melanoxy.noteelus.core.notee.noteeEditorMapTab
 import com.melanoxy.noteelus.core.notee.noteeEditorMapTargetAt
 import com.melanoxy.noteelus.core.notee.noteeEditorMapsOf
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveDown

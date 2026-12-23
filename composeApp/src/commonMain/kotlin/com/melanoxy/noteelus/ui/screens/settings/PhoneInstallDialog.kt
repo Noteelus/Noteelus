@@ -40,7 +40,7 @@ import com.melanoxy.noteelus.data.update.install.PhoneInstallSession
 import com.melanoxy.noteelus.data.update.install.PhoneInstaller
 import com.melanoxy.noteelus.data.update.install.QrCode
 import com.melanoxy.noteelus.data.update.install.QrMatrix
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding

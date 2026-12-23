@@ -55,10 +55,10 @@ import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.platform.InstalledBrowser
 import com.melanoxy.noteelus.core.platform.LinkBrowserScope
-import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
+import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.drive.explorerShareSubMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.linkBrowserSubMenu
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
@@ -98,7 +98,7 @@ import com.melanoxy.noteelus.core.resources.explorer_menu_delete_rows
 import com.melanoxy.noteelus.core.resources.tab_menu_add_favourite
 import com.melanoxy.noteelus.core.resources.tab_menu_remove_favourite
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.FilePlus2
-import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsAccentDots
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
 import com.melanoxy.noteelus.core.designsystem.theme.containerSwatchOf

@@ -6,6 +6,9 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMove
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
+import com.melanoxy.noteelus.core.designsystem.toolbar.sideBlank
+import com.melanoxy.noteelus.core.designsystem.toolbar.spacerDotShift
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

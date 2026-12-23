@@ -35,8 +35,8 @@ import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.MODIFIER_KEYS
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.commandKeysName
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cut

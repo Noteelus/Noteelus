@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeDropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,7 +76,7 @@ import com.melanoxy.noteelus.core.notee.NoteeSuggestions
 import com.melanoxy.noteelus.core.notee.noteeSuggestionTriggerAt
 import com.melanoxy.noteelus.core.notee.noteeSuggestionsOf
 import com.melanoxy.noteelus.core.notee.code.prettify.parser.Prettify
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuItem
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.designsystem.utils.clickable
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack

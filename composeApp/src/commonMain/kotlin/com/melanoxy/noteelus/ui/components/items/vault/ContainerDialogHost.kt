@@ -38,8 +38,8 @@ import com.melanoxy.noteelus.data.notes.vault.MergeAnswer
 import com.melanoxy.noteelus.data.notes.vault.SystemExitAnswer
 import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
-import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
-import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeDialogTextField
+import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack

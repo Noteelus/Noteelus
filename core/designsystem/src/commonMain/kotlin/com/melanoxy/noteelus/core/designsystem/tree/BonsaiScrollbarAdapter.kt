@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.core.designsystem.tree
 
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
@@ -14,9 +14,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.fileTree.node.Node
-import com.melanoxy.noteelus.ui.components.scroller.DraggableScrollbarAdapter
-import com.melanoxy.noteelus.ui.components.scroller.ScrollbarAdapter
+import com.melanoxy.noteelus.core.designsystem.tree.node.Node
+import com.melanoxy.noteelus.core.designsystem.scroller.DraggableScrollbarAdapter
+import com.melanoxy.noteelus.core.designsystem.scroller.ScrollbarAdapter
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -47,10 +47,10 @@ internal fun <T> rememberBonsaiScrollbarAdapter(
     return adapter
 }
 
-internal fun <T> bonsaiExpectedRowHeightDp(style: BonsaiStyle<T>, index: Int, node: Node<T>): Dp =
+fun <T> bonsaiExpectedRowHeightDp(style: BonsaiStyle<T>, index: Int, node: Node<T>): Dp =
     style.nodeRowHeightFor(node) + style.nodeTopSpacing(index, node) + 2.dp
 
-internal fun computeBonsaiContentSize(
+fun computeBonsaiContentSize(
     heights: IntArray,
     spacing: Int,
     beforePadding: Int,
@@ -70,7 +70,7 @@ internal fun computeBonsaiContentSize(
     return total.coerceAtLeast(viewport + 1.0)
 }
 
-internal fun computeBonsaiScrollOffset(
+fun computeBonsaiScrollOffset(
     heights: IntArray,
     spacing: Int,
     firstVisibleIndex: Int,
@@ -91,7 +91,7 @@ internal fun computeBonsaiScrollOffset(
     return (beforeFirst - firstVisibleOffset.toDouble()).coerceIn(0.0, maxOffset)
 }
 
-internal fun findBonsaiTargetItem(prefixSum: IntArray, count: Int, targetPx: Int): Pair<Int, Int> {
+fun findBonsaiTargetItem(prefixSum: IntArray, count: Int, targetPx: Int): Pair<Int, Int> {
     if (count <= 0) return 0 to 0
     val clampedTarget = targetPx.coerceAtLeast(0)
     var lo = 0

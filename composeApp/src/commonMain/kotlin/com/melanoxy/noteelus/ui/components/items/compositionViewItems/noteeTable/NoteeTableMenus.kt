@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.core.resources.composition_graph_color_green
 import com.melanoxy.noteelus.core.resources.composition_graph_color_red
 import com.melanoxy.noteelus.core.resources.composition_table_colour
 import com.melanoxy.noteelus.core.resources.composition_table_colour_none
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlignCenter
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlignLeft

@@ -46,6 +46,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowHeightExtra
+import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowPadding
+import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowWidthExtra
+import com.melanoxy.noteelus.core.designsystem.window.captureWindowShadow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -103,7 +107,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
-import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.data.capture.AnnotationBackgroundPreset
 import com.melanoxy.noteelus.data.capture.AnnotationBackgroundSpec
 import com.melanoxy.noteelus.data.capture.AnnotationStrokeSize
@@ -120,7 +124,7 @@ import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
