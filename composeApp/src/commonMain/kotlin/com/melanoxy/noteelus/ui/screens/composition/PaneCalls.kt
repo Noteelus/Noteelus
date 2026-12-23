@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlin.concurrent.Volatile
 
 // What a key typed in the note costs the pane: each build makes every item again, with functions
@@ -93,17 +96,22 @@ internal class PaneItemsKept {
     private var generations: Map<String, Int> = emptyMap()
     private var lastGeneration = 0
 
+    // The keys touched since the last build took them: written on the main thread while a build ends
+    // on another one, so one that comes during it waits for the next
+    private val touchedKeys = MutableStateFlow<Set<String>>(emptySet())
+
     fun generationOf(key: String): Int = generations[key] ?: 0
 
     // An item whose field wrote into the note on the main thread: even if that write is undone
     // before a build reads it, the next build gives the field a new reading so it takes the note back
     fun touched(key: String) {
-        shown = shown - key
+        touchedKeys.update { it + key }
     }
 
     // The items of this build, each one equal to the one shown on its key replaced by it, whose
     // functions then call those of this build. A section or a frame is kept when everything in it is
     fun keep(items: List<CompositionItem>, calls: PaneCalls): List<CompositionItem> {
+        val touched = touchedKeys.getAndUpdate { emptySet() }
         val nextShown = HashMap<String, CompositionItem>()
         val nextLive = HashMap<String, Map<String, PaneCall>>()
         val nextGenerations = HashMap<String, Int>()
@@ -126,7 +134,7 @@ internal class PaneItemsKept {
                 is CompositionItem.WebClip -> keptInside(item.items, ::kept)?.let { item.copy(items = it) } ?: item
                 else -> item
             }
-            val old = shown[item.key]
+            val old = if (item.key in touched) null else shown[item.key]
             val oldCalls = live[item.key].orEmpty()
             val newCalls = calls.made[item.key].orEmpty()
             val result = if (!keepsNone && old != null && old == built && oldCalls.keys == newCalls.keys) {

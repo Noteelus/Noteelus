@@ -366,8 +366,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
@@ -459,6 +457,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.services.isNameInAFolder
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.data.whiteboard.BoardElement
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
@@ -1107,19 +1106,20 @@ class CompositionViewModel(
     private class AttachmentResolutionSnapshot(
         val storagePath: String,
         val tempStoragePath: String,
+        // The names looked for, those the note embeds, and which of them are in the storage folder
+        // and in the temporary one. Any other name is looked for on its own
+        val askedNames: Set<String>,
         val existingNames: Pair<Set<String>, Set<String>>?,
-    )
+    ) {
+        fun isStored(name: String): Boolean? = existingNames?.takeIf { name in askedNames }?.let { name in it.first }
+        fun isTemporary(name: String): Boolean? = existingNames?.takeIf { name in askedNames }?.let { name in it.second }
+    }
 
     private class TableMemoEntry(
         val table: NoteeBlock.Table,
         val raw: String,
         val colors: NoteeColors,
         val words: NoteeValueWords,
-        val storagePath: String,
-        val tempStoragePath: String,
-        val storageNames: Set<String>?,
-        val tempNames: Set<String>?,
-        val hasAnyImage: Boolean,
         val sealedUuid: String?,
         val vaultOpen: Set<String>?,
         val vaultCrossings: Int,
@@ -1135,8 +1135,8 @@ class CompositionViewModel(
         val uiState: NoteeTableUiState,
     )
 
-    private val tableMemoMutex = Mutex()
-
+    // The tables of the last build of the pane that came to its end, in the order of the note. An
+    // export reads them and leaves them as they are
     @Volatile
     private var tableMemoEntries: List<TableMemoEntry> = emptyList()
 
@@ -1959,9 +1959,10 @@ class CompositionViewModel(
         val sealedIn = sealedFilesOf(openNoteId)
         val storagePath = fileStorageManager.getStoragePath()
         val tempStoragePath = fileStorageManager.getTempStoragePath()
-        val existingNames = if ("![" in text || "```map" in text) {
+        val embeddedNames = if ("![" in text || "```map" in text) embeddedNamesIn(text) else emptySet()
+        val existingNames = if (embeddedNames.isNotEmpty()) {
             try {
-                fileStorageManager.existingStorageAndTempFileNames()
+                fileStorageManager.existingStorageAndTempFileNames(embeddedNames)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -1970,7 +1971,8 @@ class CompositionViewModel(
         } else {
             null
         }
-        val attachmentSnapshot = AttachmentResolutionSnapshot(storagePath, tempStoragePath, existingNames)
+        val attachmentSnapshot = AttachmentResolutionSnapshot(storagePath, tempStoragePath, embeddedNames, existingNames)
+        val tablesOfThisBuild = ArrayList<TableMemoEntry>()
         val isLanNote = starts != null && openNoteId != null && lanSpaceService?.isNoteInLanSpace(openNoteId) == true
         val noteMediaStorage = if (starts != null) openNoteMediaStorageFlow.value else NoteMediaStorage.LOCAL
         val isDriveConnected = starts != null && isDriveConnectedFlow.value && !isLanNote
@@ -2423,6 +2425,7 @@ class CompositionViewModel(
                                 sealedIn = sealedIn,
                                 attachmentSnapshot = attachmentSnapshot,
                             )
+                            tablesOfThisBuild += tableResult
                             CompositionItem.Table(
                                 key = key, uiState = tableResult.uiState.copy(
                                     onCellChange = if (isTooNew) null else calls.of4(key, "cell") { row, column, expected, typed ->
@@ -2529,6 +2532,7 @@ class CompositionViewModel(
                 if (starts != null) {
                     publishEditorResults(bufferId, text, blocks, values, shown, ::valueOf)
                     endLineKeys = endLines
+                    tableMemoEntries = tablesOfThisBuild
                 }
             }
 
@@ -2818,17 +2822,12 @@ class CompositionViewModel(
         }
         val storagePath = attachmentSnapshot?.storagePath ?: fileStorageManager.getStoragePath()
         val path = "$storagePath/$dest"
-        val existingNames = attachmentSnapshot?.existingNames
-        val exists = if (existingNames != null) {
-            dest in existingNames.first
-        } else {
-            try {
-                fileStorageManager.fileExists(path)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
+        val exists = attachmentSnapshot?.isStored(dest) ?: try {
+            fileStorageManager.fileExists(path)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
         return if (exists) path else ""
     }
@@ -3418,7 +3417,6 @@ class CompositionViewModel(
         val driveVersion = driveLocalMediaVersion.value
         val lanVersion = lanLocalMediaVersion.value
         val isDefinedTwice = table.start in shown.values.definedTwice
-        val snapshotNames = attachmentSnapshot.existingNames
 
         val memoSnapshot = tableMemoEntries
         val exactHit = memoSnapshot.firstOrNull { entry ->
@@ -3431,13 +3429,7 @@ class CompositionViewModel(
                 entry.vaultCrossings == vaultCrossings &&
                 entry.driveVersion == driveVersion &&
                 entry.lanVersion == lanVersion &&
-                (!entry.hasAnyImage || (
-                    snapshotNames != null &&
-                        entry.storagePath == attachmentSnapshot.storagePath &&
-                        entry.tempStoragePath == attachmentSnapshot.tempStoragePath &&
-                        entry.storageNames == snapshotNames.first &&
-                        entry.tempNames == snapshotNames.second
-                    )) &&
+                hasItsPictures(entry, sealedIn, attachmentSnapshot) &&
                 entry.formulaResults.all { (pos, cachedStyled) ->
                     val r = pos ushr 16
                     val c = pos and 0xFFFF
@@ -3449,7 +3441,8 @@ class CompositionViewModel(
             return exactHit
         }
 
-        val rowBase = memoSnapshot.firstOrNull { entry ->
+        // The table this one was before a key typed in it, for the rows it keeps
+        val rowBase = memoSnapshot.filter { entry ->
             entry.colors == colors &&
                 entry.words == words &&
                 entry.sealedUuid == sealedIn?.containerUuid &&
@@ -3457,15 +3450,8 @@ class CompositionViewModel(
                 entry.vaultCrossings == vaultCrossings &&
                 entry.driveVersion == driveVersion &&
                 entry.lanVersion == lanVersion &&
-                (!entry.hasAnyImage || (
-                    snapshotNames != null &&
-                        entry.storagePath == attachmentSnapshot.storagePath &&
-                        entry.tempStoragePath == attachmentSnapshot.tempStoragePath &&
-                        entry.storageNames == snapshotNames.first &&
-                        entry.tempNames == snapshotNames.second
-                    )) &&
                 entry.table.columns.size == table.columns.size
-        }
+        }.maxByOrNull { sharedEndsOf(it.raw, raw) }?.takeIf { hasItsPictures(it, sealedIn, attachmentSnapshot) }
 
         val queriedInlineValues = ArrayList<Pair<String, NoteeShownValue>>()
         val trackedValueOf: (String) -> NoteeShownValue = { src ->
@@ -3694,16 +3680,11 @@ class CompositionViewModel(
             rows = renderedRows,
         )
 
-        val newEntry = TableMemoEntry(
+        return TableMemoEntry(
             table = table,
             raw = raw,
             colors = colors,
             words = words,
-            storagePath = attachmentSnapshot.storagePath,
-            tempStoragePath = attachmentSnapshot.tempStoragePath,
-            storageNames = snapshotNames?.first,
-            tempNames = snapshotNames?.second,
-            hasAnyImage = hasAnyImage,
             sealedUuid = sealedIn?.containerUuid,
             vaultOpen = vaultOpen,
             vaultCrossings = vaultCrossings,
@@ -3718,14 +3699,16 @@ class CompositionViewModel(
             captionSource = captionSource,
             uiState = uiState,
         )
+    }
 
-        if (snapshotNames != null || !hasAnyImage) {
-            tableMemoMutex.withLock {
-                tableMemoEntries = (listOf(newEntry) + tableMemoEntries.filter { it.raw != raw }).take(8)
-            }
-        }
-
-        return newEntry
+    // How many characters two texts share at their start and at their end
+    private fun sharedEndsOf(a: String, b: String): Int {
+        val shorter = minOf(a.length, b.length)
+        var start = 0
+        while (start < shorter && a[start] == b[start]) start++
+        var end = 0
+        while (end < shorter - start && a[a.length - 1 - end] == b[b.length - 1 - end]) end++
+        return start + end
     }
 
     private suspend fun resolveTableImagePath(
@@ -3737,19 +3720,41 @@ class CompositionViewModel(
         if (local.isNotEmpty()) return local
         if (dest.isBlank() || '/' in dest || '\\' in dest || dest == "." || dest == "..") return ""
         val tempPath = "${attachmentSnapshot.tempStoragePath}/$dest"
-        val existingNames = attachmentSnapshot.existingNames
-        val tempExists = if (existingNames != null) {
-            dest in existingNames.second
-        } else {
-            try {
-                fileStorageManager.tempFileExists(dest)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
+        val tempExists = attachmentSnapshot.isTemporary(dest) ?: try {
+            fileStorageManager.tempFileExists(dest)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
         return if (tempExists) tempPath else ""
+    }
+
+    // Whether the pictures of a table styled before are still where it shows them: one that came
+    // since, or that is gone, makes the table again
+    private suspend fun hasItsPictures(entry: TableMemoEntry, sealedIn: SealedNoteFiles?, attachmentSnapshot: AttachmentResolutionSnapshot): Boolean =
+        entry.uiState.cellImages.all { row ->
+            row.all { it == null || resolveTableImagePath(it.file.name, sealedIn, attachmentSnapshot) == it.file.path }
+        }
+
+    // The files a note may embed, by what its ![…](…) and its links hold between their parentheses.
+    // One this misses is looked for on its own, and one too many costs one look
+    private fun embeddedNamesIn(text: String): Set<String> {
+        val names = HashSet<String>()
+        var link = text.indexOf("](")
+        while (link != -1) {
+            val start = link + 2
+            var end = start
+            var depth = 0
+            while (end < text.length && end - start <= LONGEST_FILE_NAME && !text[end].isWhitespace() && !(text[end] == ')' && depth == 0)) {
+                if (text[end] == '(') depth++
+                if (text[end] == ')') depth--
+                end++
+            }
+            if (text.getOrNull(end) == ')') text.substring(start, end).takeIf(::isNameInAFolder)?.let { names += it }
+            link = text.indexOf("](", start)
+        }
+        return names
     }
 
     // A directive that does not read yet, or an unclosed fence, is a directive or a code block being
@@ -5437,6 +5442,8 @@ class CompositionViewModel(
     }
 }
 
+// In characters: no system keeps a longer one
+private const val LONGEST_FILE_NAME = 255
 private const val KEY_WEBCLIP_AUTO_RESYNC_NOTES = "webclip_auto_resync_notes"
 
 // A part of the note that fails to become an item is shown as an error line, with its text as typed,

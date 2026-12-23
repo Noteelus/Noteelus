@@ -197,4 +197,27 @@ class EmailShareTest {
         assertTrue(draft.attachments[0].fileName.endsWith(".zip"))
         assertTrue(draft.attachments[0].bytes.isNotEmpty())
     }
+
+    @Test
+    fun emailFromExportWithoutClientDuringTheRenderingRendersThePreviewAgain() = runBlocking {
+        openNote("Export PDF Mail", "Bonjour depuis Noteelus")
+        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }
+        app.waitUntil("export preview ready") {
+            val s = app.sharedComponentViewModel.exportPreviewStateFlow.value
+            s != null && !s.isRendering && s.raster != null
+        }
+        app.emailComposer.nextResult = EmailComposeResult.NoEmailClient
+
+        app.ui {
+            app.sharedComponentViewModel.updateNoteExportOptions { it.copy(textScale = it.textScale + 0.1f) }
+            app.sharedComponentViewModel.emailNoteFromExport()
+        }
+        val expected = getString(Res.string.snackbar_email_no_client)
+        app.waitUntil("no email client snackbar") { snackbars().contains(expected) }
+
+        app.waitUntil("the preview is drawn again") {
+            val s = app.sharedComponentViewModel.exportPreviewStateFlow.value
+            s != null && !s.isRendering && !s.isExporting && !s.previewFailed
+        }
+    }
 }

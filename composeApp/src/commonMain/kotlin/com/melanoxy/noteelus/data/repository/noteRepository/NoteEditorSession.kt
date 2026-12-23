@@ -892,7 +892,9 @@ class NoteEditorSession(
     ) {
         var didMove = false
         var didChangeText = false
+        var asyncRequest: HighlightRequest? = null
         editorStateMutableStateFlow.update { current ->
+            asyncRequest = null
             if (isCurrentNoteReadOnly(current)) {
                 didMove = false
                 didChangeText = false
@@ -904,18 +906,26 @@ class NoteEditorSession(
                 val (textFieldValue, undoHistory) = moved
                 val textChanged = textFieldValue.text != current.textFieldValue.text
                 if (textChanged) didChangeText = true
+                val nextVersion = if (textChanged) current.textVersion + 1L else current.textVersion
+                val nextGen = current.highlightGeneration + 1L
+                val annotated = if (textFieldValue.text.length >= ASYNC_HIGHLIGHT_THRESHOLD) {
+                    asyncRequest = HighlightRequest(bufferId, nextVersion, nextGen, textFieldValue.text)
+                    patchHighlightedSpans(current.textFieldValue.annotatedString, textFieldValue.text)
+                } else {
+                    highlight(textFieldValue.text)
+                }
                 current.copy(
-                    textFieldValue = textFieldValue.copy(annotatedString = highlight(textFieldValue.text)),
+                    textFieldValue = textFieldValue.copy(annotatedString = annotated),
                     undoHistory = undoHistory,
-                    textVersion = if (textChanged) current.textVersion + 1L else current.textVersion,
-                    highlightGeneration = current.highlightGeneration + 1L,
+                    textVersion = nextVersion,
+                    highlightGeneration = nextGen,
                 )
             } else {
                 didMove = false
                 current
             }
         }
-        if (didMove) cancelHighlightJob()
+        if (asyncRequest != null) scheduleAsyncHighlight(asyncRequest) else if (didMove) cancelHighlightJob()
         if (didChangeText) clearRecentRemoteBeforeTexts(bufferId)
     }
 
@@ -1266,15 +1276,21 @@ class NoteEditorSession(
             val span = diffEditSpan(currentText, mergedText)
             val nextSelection = mapRangeAcrossDiff(currentText, mergedText, current.textFieldValue.selection)
             val nextComposition = mapCompositionAcrossDiff(currentText, mergedText, current.textFieldValue.composition)
+            val isHuge = mergedText.length >= ASYNC_HIGHLIGHT_THRESHOLD
+            val annotated = if (isHuge) patchHighlightedSpans(current.textFieldValue.annotatedString, mergedText) else highlight(mergedText)
             val next = current.copy(
-                textFieldValue = TextFieldValue(highlight(mergedText), nextSelection, nextComposition),
+                textFieldValue = TextFieldValue(annotated, nextSelection, nextComposition),
                 savedText = if (markSaved) mergedText else current.savedText,
                 remoteRevision = current.remoteRevision + 1L,
                 textVersion = current.textVersion + 1L,
                 highlightGeneration = current.highlightGeneration + 1L,
             )
             if (editorStateMutableStateFlow.compareAndSet(current, next)) {
-                cancelHighlightJob()
+                if (isHuge) {
+                    scheduleAsyncHighlight(HighlightRequest(next.bufferId, next.textVersion, next.highlightGeneration, mergedText))
+                } else {
+                    cancelHighlightJob()
+                }
                 recordRecentRemoteBeforeText(current.bufferId, currentText)
                 if (span != null) {
                     remoteShiftLog.update { log ->

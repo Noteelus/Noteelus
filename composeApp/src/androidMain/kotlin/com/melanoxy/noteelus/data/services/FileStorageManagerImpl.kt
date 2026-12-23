@@ -8,7 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 import kotlin.concurrent.Volatile
 
@@ -101,14 +103,27 @@ class FileStorageManagerImpl(
         file.exists() && isFileInAppDirectory(file)
     }
 
-    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> = withContext(Dispatchers.IO) {
+    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> = namesInStorageAndTemp(::scanPlainFileNames)
+
+    override suspend fun existingStorageAndTempFileNames(among: Set<String>): Pair<Set<String>, Set<String>> =
+        namesInStorageAndTemp { dir, canonicalBase ->
+            among.filterTo(HashSet()) { name ->
+                isNameInAFolder(name) && try {
+                    isPlainFile(dir.toPath().resolve(name), canonicalBase)
+                } catch (_: InvalidPathException) { // a name this system gives to no file
+                    false
+                }
+            }
+        }
+
+    private suspend fun namesInStorageAndTemp(namesIn: (File, String) -> Set<String>): Pair<Set<String>, Set<String>> = withContext(Dispatchers.IO) {
         val baseDir = fileDir
         if (!baseDir.exists()) return@withContext emptySet<String>() to emptySet<String>()
         val canonicalBase = canonicalBasePath(baseDir)
-        val storageNames = scanPlainFileNames(baseDir, canonicalBase)
+        val storageNames = namesIn(baseDir, canonicalBase)
         val tempDir = File(getTempStoragePath())
         val tempNames = if (tempDir.isDirectory && isWithinCanonicalBase(tempDir, canonicalBase)) {
-            scanPlainFileNames(tempDir, canonicalBase)
+            namesIn(tempDir, canonicalBase)
         } else {
             emptySet()
         }
@@ -165,24 +180,24 @@ class FileStorageManagerImpl(
         }
     }
 
+    // A file of the folder it is in, or a link to one that stays inside the app's folder
+    private fun isPlainFile(entry: Path, canonicalBase: String): Boolean {
+        val attrs = try {
+            Files.readAttributes(entry, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        } catch (_: Exception) {
+            return false
+        }
+        return attrs.isRegularFile ||
+            (attrs.isSymbolicLink && Files.exists(entry) && isWithinCanonicalBase(entry.toFile(), canonicalBase))
+    }
+
     private fun scanPlainFileNames(dir: File, canonicalBase: String): Set<String> {
         if (!dir.isDirectory) return emptySet()
         val result = HashSet<String>()
         try {
             Files.newDirectoryStream(dir.toPath()).use { stream ->
                 for (entry in stream) {
-                    val attrs = try {
-                        Files.readAttributes(entry, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-                    } catch (_: Exception) {
-                        null
-                    } ?: continue
-                    if (attrs.isRegularFile) {
-                        result += entry.fileName.toString()
-                    } else if (attrs.isSymbolicLink) {
-                        if (Files.exists(entry) && isWithinCanonicalBase(entry.toFile(), canonicalBase)) {
-                            result += entry.fileName.toString()
-                        }
-                    }
+                    if (isPlainFile(entry, canonicalBase)) result += entry.fileName.toString()
                 }
             }
         } catch (_: Exception) {

@@ -1050,13 +1050,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     val explorerPickingStateFlow = explorerPickingMutableStateFlow.asStateFlow()
 
     val activeKeychainStateFlow: StateFlow<ActiveKeychainState?> = combine(
-        noteEditorSession.editorStateFlow,
+        noteEditorSession.editorStateFlow.map { it.noteId to it.place }.distinctUntilChanged(),
         spacesTreeStateFlow,
         containerDialogs?.vault?.state ?: MutableStateFlow(VaultState()),
-    ) { editorState, spacesTree, vaultState ->
+    ) { (noteId, place), spacesTree, vaultState ->
         val tree = spacesTree.activeBranch()?.tree ?: NotesTree()
-        val noteId = editorState.noteId
-        val place = editorState.place
         val branch = when {
             noteId != null -> tree.containers.firstOrNull { b ->
                 b.notes.any { it.id == noteId } || b.folders.any { f -> f.notes.any { it.id == noteId } }
@@ -2327,6 +2325,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         exportPreviewMutableStateFlow.value = null
     }
 
+    // The dialog after an export that gave nothing. The export stopped the preview being drawn: it
+    // is drawn again, or the dialog would wait for it for ever
+    private fun backToExportPreview() {
+        exportPreviewMutableStateFlow.update { it?.copy(isExporting = false) }
+        if (exportPreviewMutableStateFlow.value?.isRendering == true) renderExportPreview(debounceMillis = 0L)
+    }
+
     private suspend fun buildExportedNoteBytes(state: NoteExportDialogState): (() -> ByteArray)? {
         val options = state.options
         val noteTitle = state.noteTitle
@@ -2346,7 +2351,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     when (val parsed = parsePageRange(options.pageRangeText, state.totalPdfPages)) {
                         is PageRangeResult.Valid -> parsed.pages.takeIf { it.size < state.totalPdfPages }
                         PageRangeResult.Invalid -> {
-                            exportPreviewMutableStateFlow.update { it?.copy(isExporting = false, pageRangeInvalid = true) }
+                            exportPreviewMutableStateFlow.update { it?.copy(pageRangeInvalid = true) }
+                            backToExportPreview()
                             return null
                         }
                     }
@@ -2371,7 +2377,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                exportPreviewMutableStateFlow.update { it?.copy(isExporting = false) }
+                backToExportPreview()
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_download_failed))
                 return@launchWithFileDialog
             }
@@ -2409,7 +2415,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                exportPreviewMutableStateFlow.update { it?.copy(isExporting = false) }
+                backToExportPreview()
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
                 return@launch
             }
@@ -2431,7 +2437,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     ),
                 )
             )
-            exportPreviewMutableStateFlow.value = if (result is EmailComposeResult.Opened) null else state.copy(isExporting = false)
+            if (result is EmailComposeResult.Opened) {
+                exportPreviewMutableStateFlow.value = null
+            } else {
+                exportPreviewMutableStateFlow.value = state
+                backToExportPreview()
+            }
             reportEmailComposeResult(result, notEncrypted = notEncrypted, missingAttachments = false)
         }
     }
@@ -3401,7 +3412,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     ) {
         if (notEncrypted) noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.export_not_encrypted))
         val message = try {
-            if (fileSaver.saveFile(bytes(), baseName, extension)) savedMessage else null
+            val made = withContext(Dispatchers.Default) { bytes() } // a zip or a picture takes a while
+            if (fileSaver.saveFile(made, baseName, extension)) savedMessage else null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) { // a folder the system will not write to, a full disk, a zip too big

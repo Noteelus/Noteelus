@@ -1409,13 +1409,26 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
 
             // The cursor stays after the last replacement when no match is left to select
-            noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText, TextRange(replacements.last().end)) }
-
-            showSearchResultAfter(replacements, newText)
-            trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
+            if (replaceText(editorState.bufferId, text, newText, caret = replacements.last().end)) {
+                showSearchResultAfter(replacements, newText)
+                trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
+            } else {
+                onReplaceRefused()
+            }
         } else {
             onReplaceRefused()
         }
+    }
+
+    // Writes a text built from expected, only while the note still holds it: one another device
+    // merged in between, on its own thread, stays. false when nothing was written
+    private fun replaceText(bufferId: Long, expected: String, newText: String, caret: Int): Boolean {
+        var isApplied = false // set again if the edit is tried again on a newer text
+        noteEditorSession.edit(bufferId) { value ->
+            isApplied = value.text == expected
+            if (isApplied) TextFieldValue(newText, TextRange(caret)) else value
+        }
+        return isApplied && !isOpenNoteReadOnlyStateFlow.value
     }
 
     private fun onReplaceSelectedItemFoundClicked() {
@@ -1437,13 +1450,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             // The cursor stays after the replacement when no match is left to select
             val replacementEnd = match.start + replaceOnEditorStringValueStateFlow.value.length
-            noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText, TextRange(replacementEnd)) }
-
-            showSearchResultAfter(listOf(TextRange(match.start, replacementEnd)), newText)
-
-            trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
-
-
+            if (replaceText(editorState.bufferId, editorState.textFieldValue.text, newText, caret = replacementEnd)) {
+                showSearchResultAfter(listOf(TextRange(match.start, replacementEnd)), newText)
+                trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
+            } else {
+                onReplaceRefused()
+            }
         } else {
             onReplaceRefused()
         }
@@ -1709,7 +1721,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val editorState = editorStateFlow.value
         val selection = editorState.textFieldValue.selection
         if (editorState.bufferId != bufferId) return // the edit was dropped, another note is open
-        // A key leaves no selection, so typing does not search the note each time
+        // A key leaves no selection, so typing does not search the note each time, an empty query
+        // included, which is as long as no selection
+        if (selection.collapsed) return
         if (selection.length != searchOnEditorStringValueStateFlow.value.length) return
 
         val matches = findMatches(editorState.textFieldValue.text)

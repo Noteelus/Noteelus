@@ -12,6 +12,9 @@ import okio.Path.Companion.toPath
 private val PLAIN_EXTENSION = Regex("[A-Za-z0-9]{1,16}")
 private val PLAIN_FILE_NAME = Regex("[A-Za-z0-9._-]+")
 
+// Whether a name can only be that of a file right in a folder, never a way out of it
+internal fun isNameInAFolder(name: String) = name.isNotBlank() && '/' !in name && '\\' !in name && name != "." && name != ".."
+
 interface FileStorageManager {
     fun getStoragePath(): String
     // Returns where the file went: it is not stored under fileName, see storageFileName
@@ -40,6 +43,10 @@ interface FileStorageManager {
     // Single-pass snapshot of plain file names currently in storage and temp-media, or null when
     // a platform or test stub does not support batch scanning (callers fall back to fileExists).
     suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>>? = null
+    // The same for these names alone, those a note embeds: the platforms that override it look at
+    // these files and list no folder, so its cost does not grow with the files of the other notes
+    suspend fun existingStorageAndTempFileNames(among: Set<String>): Pair<Set<String>, Set<String>>? =
+        existingStorageAndTempFileNames()?.let { (stored, temp) -> among.filterTo(HashSet()) { it in stored } to among.filterTo(HashSet()) { it in temp } }
     // The files of the storage folder by name, with their sizes, folders left out: where a file
     // being added looks for one of its size, and what the launch's clean-up looks over
     // (docs/design/note-files.md). One listing and one size per file, nothing read

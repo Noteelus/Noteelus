@@ -73,6 +73,17 @@ class FileStorageSymlinkBoundaryTest {
 
         assertFalse("escape_temp.jpg" in tempNames, "Escaping temp symlink leaked into tempNames")
         assertTrue("temp_real.jpg" in tempNames)
+
+        // And so must the look at some names alone, which leaves neither folder
+        val folderName = File(rootA, "a folder").apply { mkdirs() }.name
+        val (storedAmong, tempAmong) = fileStorageManager.existingStorageAndTempFileNames(
+            setOf(
+                "real.jpg", "alias_real.jpg", "escape_storage.jpg", "broken.jpg", "temp_real.jpg", "escape_temp.jpg", "absent.jpg",
+                folderName, "", ".", "..", "../${outsideDir.name}/secret.jpg", outsideSecret.path, "nul\u0000.jpg",
+            )
+        )
+        assertEquals(setOf("real.jpg", "alias_real.jpg"), storedAmong)
+        assertEquals(setOf("temp_real.jpg"), tempAmong)
     }
 
     @Test

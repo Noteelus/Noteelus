@@ -128,16 +128,22 @@ class FileStorageManagerImpl : FileStorageManager {
         fileManager.fileExistsAtPath(filePath) && isFileInAppDirectory(fileURL)
     }
 
-    @OptIn(ExperimentalForeignApi::class)
-    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> = withContext(Dispatchers.Default) {
+    override suspend fun existingStorageAndTempFileNames(): Pair<Set<String>, Set<String>> = namesInStorageAndTemp(::scanPlainFileNamesIos)
+
+    override suspend fun existingStorageAndTempFileNames(among: Set<String>): Pair<Set<String>, Set<String>> =
+        namesInStorageAndTemp { dirPath, canonicalBase ->
+            among.filterTo(HashSet()) { isNameInAFolder(it) && isPlainFile("$dirPath/$it", canonicalBase) }
+        }
+
+    private suspend fun namesInStorageAndTemp(namesIn: (String, String) -> Set<String>): Pair<Set<String>, Set<String>> = withContext(Dispatchers.Default) {
         val baseDirUrl = getAppSupportDirectory()
         val basePath = baseDirUrl.path ?: return@withContext emptySet<String>() to emptySet<String>()
         val canonicalBase = canonicalBasePath(baseDirUrl) ?: return@withContext emptySet<String>() to emptySet<String>()
-        val storageNames = scanPlainFileNamesIos(basePath, canonicalBase)
+        val storageNames = namesIn(basePath, canonicalBase)
         val tempPath = getTempStoragePath()
         val tempResolved = NSURL.fileURLWithPath(tempPath).URLByResolvingSymlinksInPath?.path?.trimEnd('/')
         val tempNames = if (tempResolved != null && (tempResolved == canonicalBase || tempResolved.startsWith("$canonicalBase/"))) {
-            scanPlainFileNamesIos(tempPath, canonicalBase)
+            namesIn(tempPath, canonicalBase)
         } else {
             emptySet()
         }
@@ -189,21 +195,24 @@ class FileStorageManagerImpl : FileStorageManager {
         val result = HashSet<String>(entries.size)
         for (rawEntry in entries) {
             val name = rawEntry as? String ?: continue
-            val itemPath = "$dirPath/$name"
-            val attrs = fileManager.attributesOfItemAtPath(itemPath, error = null) ?: continue
-            when (attrs[NSFileType] as? String) {
-                NSFileTypeRegular -> result += name
-                NSFileTypeSymbolicLink -> {
-                    if (fileManager.fileExistsAtPath(itemPath)) {
-                        val resolved = NSURL.fileURLWithPath(itemPath).URLByResolvingSymlinksInPath?.path?.trimEnd('/')
-                        if (resolved != null && (resolved == canonicalBase || resolved.startsWith("$canonicalBase/"))) {
-                            result += name
-                        }
-                    }
-                }
-            }
+            if (isPlainFile("$dirPath/$name", canonicalBase)) result += name
         }
         return result
+    }
+
+    // A file of the folder it is in, or a link to one that stays inside the app's folder
+    @OptIn(ExperimentalForeignApi::class)
+    private fun isPlainFile(itemPath: String, canonicalBase: String): Boolean {
+        val attrs = fileManager.attributesOfItemAtPath(itemPath, error = null) ?: return false
+        return when (attrs[NSFileType] as? String) {
+            NSFileTypeRegular -> true
+            NSFileTypeSymbolicLink -> {
+                val resolved = if (!fileManager.fileExistsAtPath(itemPath)) null
+                    else NSURL.fileURLWithPath(itemPath).URLByResolvingSymlinksInPath?.path?.trimEnd('/')
+                resolved != null && (resolved == canonicalBase || resolved.startsWith("$canonicalBase/"))
+            }
+            else -> false
+        }
     }
 }
 

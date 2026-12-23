@@ -68,4 +68,25 @@ class PaneItemsKeptTest {
         (second[0] as CompositionItem.Divider).onDelete!!()
         assertEquals(listOf("outer of 1", "outer of 2"), deleted)
     }
+
+    // The pane writes on the main thread while a build ends on another one
+    @Test
+    fun anItemTouchedWhileABuildEndsIsNewInTheNextOne() {
+        var duringTheBuild = {}
+        // Compared with the item shown in the middle of keep
+        class Delete : () -> Unit {
+            override fun invoke() {}
+            override fun equals(other: Any?): Boolean { duringTheBuild(); return other is Delete }
+            override fun hashCode() = 0
+        }
+        fun build() = kept.keep(listOf(CompositionItem.Divider("outer", onDelete = Delete())), PaneCalls(kept::generationOf))[0]
+
+        val first = build()
+        duringTheBuild = { kept.touched("outer") }
+        assertSame(first, build())
+        duringTheBuild = {}
+        val afterTheTouch = build()
+        assertNotSame(first, afterTheTouch)
+        assertSame(afterTheTouch, build()) // the mark is good for one build
+    }
 }

@@ -59,6 +59,13 @@ class WebFileStorageManager(
         return storageNames to tempNames
     }
 
+    override suspend fun existingStorageAndTempFileNames(among: Set<String>): Pair<Set<String>, Set<String>> {
+        fun namesIn(folder: String) = among.filterTo(HashSet()) {
+            isNameInAFolder(it) && fs.metadataOrNull("$folder/$it".toPath())?.isRegularFile == true
+        }
+        return namesIn(WEB_STORAGE_ROOT) to namesIn(getTempStoragePath())
+    }
+
     override fun appendToCrashLog(entry: String) {
         // Ephemeral web session: never persist crash logs to disk.
     }

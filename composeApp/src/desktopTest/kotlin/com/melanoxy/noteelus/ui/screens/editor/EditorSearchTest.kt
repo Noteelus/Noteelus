@@ -988,4 +988,57 @@ class EditorSearchTest {
         assertEquals("QQ QQ", app.editorText)
         waitForCounter("")
     }
+
+    // ---- A MERGE FROM ANOTHER DEVICE DURING A REPLACE ----
+
+    // The text another device merges between the moment the click reads the note and the one it
+    // writes it: the session asks which notes are read-only in the middle of each write
+    private fun mergeDuringTheNextWrite(merged: String) {
+        val session = app.noteRepository.noteEditorSession
+        val noteId = session.editorStateFlow.value.noteId!!
+        var isMerged = false
+        session.readOnlyNoteIds = {
+            if (!isMerged) {
+                isMerged = true
+                session.applyLiveRemoteMerge(noteId) { merged }
+            }
+            emptySet()
+        }
+    }
+
+    @Test
+    fun replaceAllKeepsATextMergedMeanwhile() = runBlocking {
+        openNote("foo foo")
+        app.ui { app.search("foo") }
+
+        app.ui {
+            app.replaceBy("QQ")
+            mergeDuringTheNextWrite("foo foo from the other device")
+            app.clickReplaceAll()
+        }
+
+        assertEquals("foo foo from the other device", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+
+        app.ui { app.clickReplaceAll() }
+        app.waitForEditorText("QQ QQ from the other device")
+    }
+
+    @Test
+    fun replaceKeepsATextMergedMeanwhile() = runBlocking {
+        openNote("foo foo")
+        app.ui { app.search("foo") }
+
+        app.ui {
+            app.replaceBy("QQ")
+            mergeDuringTheNextWrite("foo foo from the other device")
+            app.clickReplace()
+        }
+
+        assertEquals("foo foo from the other device", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+
+        app.ui { app.clickReplace() }
+        app.waitForEditorText("QQ foo from the other device")
+    }
 }

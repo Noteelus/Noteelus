@@ -210,4 +210,47 @@ class NoteEditorSessionAsyncHighlightTest {
         assertTrue(cleared.paragraphStyles.isEmpty())
         assertTrue(cleared.getStringAnnotations(0, 0).isEmpty())
     }
+
+    @Test
+    fun undoRedoAndRemoteMergeHighlightAHugeNoteInTheBackground() = runTest {
+        val colors = lightNoteeColors()
+        val theme = codeThemeOf(colors)
+        var highlightCalls = 0
+        val session = NoteEditorSession(
+            noteDao = noteDao,
+            folderDao = folderDao,
+            scope = backgroundScope,
+            debounceMillis = 500L,
+            timeSource = testTimeSource,
+        ) { text ->
+            highlightCalls++
+            highlightNotee(text, colors, theme)
+        }
+        runCurrent()
+
+        val folderId = folderDao.upsert(FolderEntity(name = "Folder"))
+        val initial = hugeNoteText(101_000)
+        val noteId = noteDao.upsert(NoteEntity(folderId = folderId, title = "Huge", content = initial))
+        session.openNote(noteId)
+        val bufferId = session.editorStateFlow.value.bufferId
+        val edited = "**new** $initial"
+        session.edit(bufferId) { TextFieldValue(edited, TextRange(0)) }
+        runCurrent()
+
+        fun staysInTheBackground(expected: String, change: () -> Unit) {
+            val calls = highlightCalls
+            change()
+            val patched = session.editorStateFlow.value.textFieldValue
+            assertEquals(expected, patched.text)
+            assertEquals(expected, patched.annotatedString.text)
+            assertEquals(calls, highlightCalls, "highlighted while the caller waits")
+            runCurrent()
+            assertEquals(calls + 1, highlightCalls)
+            assertEquals(highlightNotee(expected, colors, theme), session.editorStateFlow.value.textFieldValue.annotatedString)
+        }
+        staysInTheBackground(initial) { session.undo(bufferId) }
+        staysInTheBackground(edited) { session.redo(bufferId) }
+        val merged = "$edited\nfrom **the other** device"
+        staysInTheBackground(merged) { session.applyLiveRemoteMerge(noteId) { merged } }
+    }
 }

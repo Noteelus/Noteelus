@@ -484,4 +484,24 @@ class NoteExportCustomizationTest {
             composeScene.close()
         }
     }
+
+    // Télécharger stops the preview that is being drawn: one that fails must not leave the dialog
+    // on a preview nothing draws any more
+    @Test
+    fun aFailedExportDuringTheRenderingDoesNotLeaveThePreviewRendering() = runBlocking {
+        openNote("Note", "Bonjour")
+        openExportPreview(ActionBarAction.ExportCurrentNoteAsPdf)
+
+        app.ui {
+            app.noteSnapshotter.hosts.value = 0 // no screen draws the note: the export fails
+            app.sharedComponentViewModel.updateNoteExportOptions { it.copy(textScale = it.textScale + 0.1f) }
+            app.sharedComponentViewModel.confirmNoteExport()
+        }
+        app.waitUntil("the export fails") { app.noteeManager.snackbars.isNotEmpty() }
+
+        app.waitUntil("the preview is no longer rendering") {
+            app.sharedComponentViewModel.exportPreviewStateFlow.value?.let { !it.isRendering && !it.isExporting } == true
+        }
+        app.ui { app.noteSnapshotter.hosts.value = 1 }
+    }
 }
