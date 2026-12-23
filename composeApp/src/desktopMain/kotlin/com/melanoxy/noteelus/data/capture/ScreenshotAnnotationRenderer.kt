@@ -303,19 +303,46 @@ object ScreenshotAnnotationRenderer {
             color = ann.colorArgb
             strokeWidth = stroke
             strokeCap = PaintStrokeCap.ROUND
+            strokeJoin = PaintStrokeJoin.ROUND
             isAntiAlias = true
         }.use { linePaint ->
-            canvas.drawLine(sx, sy, ex, ey, linePaint)
+            val angle: Double
+            if (ann.controlX != null && ann.controlY != null) {
+                val cx = ann.controlX * w + offsetX
+                val cy = ann.controlY * h + offsetY
+                PathBuilder().use { builder ->
+                    builder.moveTo(sx, sy)
+                    builder.quadTo(cx, cy, ex, ey)
+                    builder.detach().use { path ->
+                        canvas.drawPath(path, linePaint)
+                    }
+                }
+                val tx = ex - cx
+                val ty = ey - cy
+                angle = if (tx * tx + ty * ty < 1e-4f) {
+                    atan2((ey - sy).toDouble(), (ex - sx).toDouble())
+                } else {
+                    atan2(ty.toDouble(), tx.toDouble())
+                }
+            } else {
+                canvas.drawLine(sx, sy, ex, ey, linePaint)
+                angle = atan2((ey - sy).toDouble(), (ex - sx).toDouble())
+            }
 
-            val angle = atan2((ey - sy).toDouble(), (ex - sx).toDouble())
             val headLen = max(14f, stroke * 3.5f)
             val spread = Math.toRadians(28.0)
             val p1x = (ex - headLen * cos(angle - spread)).toFloat()
             val p1y = (ey - headLen * sin(angle - spread)).toFloat()
             val p2x = (ex - headLen * cos(angle + spread)).toFloat()
             val p2y = (ey - headLen * sin(angle + spread)).toFloat()
-            canvas.drawLine(ex, ey, p1x, p1y, linePaint)
-            canvas.drawLine(ex, ey, p2x, p2y, linePaint)
+            PathBuilder().use { builder ->
+                builder.moveTo(p1x, p1y)
+                builder.lineTo(ex, ey)
+                builder.lineTo(p2x, p2y)
+                builder.detach().use { headPath ->
+                    canvas.drawPath(headPath, linePaint)
+                }
+            }
         }
     }
 

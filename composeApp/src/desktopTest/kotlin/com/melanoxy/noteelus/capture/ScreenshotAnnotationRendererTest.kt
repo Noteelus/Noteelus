@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
@@ -31,13 +33,21 @@ import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.capture.ActiveAnnotationDrag
 import com.melanoxy.noteelus.ui.capture.AnnotationColorPopoverContent
 import com.melanoxy.noteelus.ui.capture.AnnotationCustomColorPickerCard
+import com.melanoxy.noteelus.ui.capture.AnnotationDragMode
 import com.melanoxy.noteelus.ui.capture.AnnotationEditorFooter
 import com.melanoxy.noteelus.ui.capture.AnnotationEditorToolbar
+import com.melanoxy.noteelus.ui.capture.AnnotationLiveEditPreviewCanvas
 import com.melanoxy.noteelus.ui.capture.AnnotationStrokePopoverContent
 import com.melanoxy.noteelus.ui.capture.AnnotationToolGroupPopoverContent
 import com.melanoxy.noteelus.ui.capture.CapturePopoverIcons
+import com.melanoxy.noteelus.ui.capture.applyAnnotationDrag
+import com.melanoxy.noteelus.ui.capture.hitTestAnyAnnotation
+import com.melanoxy.noteelus.ui.capture.recolorAnnotation
+import com.melanoxy.noteelus.ui.capture.resizeAnnotationStroke
+import kotlin.math.abs
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -556,6 +566,264 @@ class ScreenshotAnnotationRendererTest {
 
         val outPath = System.getenv("NOTEELUS_ANNOTATION_PREVIEW_OUT")
             ?: System.getProperty("noteelus.annotationPreviewOut")
+        if (!outPath.isNullOrBlank()) {
+            val outFile = File(outPath)
+            outFile.parentFile?.mkdirs()
+            outFile.writeBytes(pngBytes)
+        }
+    }
+
+    @Test
+    fun rendersCurvedArrowWithBezierShaftAndAlignedHead() {
+        val basePng = makeSolidPng(400, 260, 0xFF1A1D24.toInt())
+        val curved = ScreenshotAnnotation.Arrow(
+            startX = 0.15f,
+            startY = 0.50f,
+            endX = 0.85f,
+            endY = 0.50f,
+            colorArgb = 0xFFFF2D6F.toInt(),
+            strokeRatio = 0.03f,
+            controlX = 0.50f,
+            controlY = 0.05f,
+            id = 1L,
+        )
+        // Check curve midpoint matches B(0.5) = 0.25*S + 0.5*C + 0.25*E = (0.50, 0.275)
+        val (mx, my) = curved.curveMidpoint()
+        assertTrue(abs(mx - 0.50f) < 0.001f)
+        assertTrue(abs(my - 0.275f) < 0.001f)
+
+        val outPng = ScreenshotAnnotationRenderer.renderToPng(basePng, listOf(curved))
+        Image.makeFromEncoded(outPng).use { decoded ->
+            org.jetbrains.skia.Bitmap.makeFromImage(decoded).use { bmp ->
+                // Midpoint on bowed curve (200, 72) must be pink
+                val onCurve = bmp.getColor(200, 72)
+                assertTrue(
+                    ((onCurve ushr 16) and 0xFF) > 200 && ((onCurve ushr 8) and 0xFF) < 80,
+                    "Expected pink curved arrow at (200, 72), got #${onCurve.toUInt().toString(16)}",
+                )
+                // Straight chord midpoint (200, 130) must stay dark background
+                val onChord = bmp.getColor(200, 130)
+                assertTrue(
+                    ((onChord ushr 16) and 0xFF) < 50 && ((onChord ushr 8) and 0xFF) < 50,
+                    "Expected dark background at straight chord midpoint (200, 130), got #${onChord.toUInt().toString(16)}",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun everyAnnotationTypeCanBeHitTestedMovedResizedCurvedAndRestyled() {
+        val overlayPng = makeSolidPng(60, 60, 0xFF2196F3.toInt())
+        val baseW = 1000f
+        val baseH = 600f
+        val minDim = 600f
+
+        val arrow = ScreenshotAnnotation.Arrow(0.2f, 0.5f, 0.6f, 0.5f, colorArgb = 0xFFFF2D6F.toInt(), strokeRatio = 0.01f, id = 1L)
+        val rect = ScreenshotAnnotation.Rectangle(0.1f, 0.2f, 0.8f, 0.8f, colorArgb = 0xFFE53935.toInt(), strokeRatio = 0.01f, id = 2L)
+        val highlight = ScreenshotAnnotation.Highlight(0.2f, 0.6f, 0.5f, 0.7f, colorArgb = 0xFFFFD60A.toInt(), strokeRatio = 0.01f, id = 3L)
+        val blur = ScreenshotAnnotation.Blur(0.6f, 0.6f, 0.8f, 0.75f, strokeRatio = 0.02f, id = 4L)
+        val freehand = ScreenshotAnnotation.Freehand(
+            points = listOf(FreehandPoint(0.2f, 0.3f), FreehandPoint(0.4f, 0.3f)),
+            colorArgb = 0xFF34C759.toInt(),
+            strokeRatio = 0.01f,
+            id = 5L,
+        )
+        val label = ScreenshotAnnotation.TextLabel(0.3f, 0.4f, "Note", colorArgb = 0xFF0A84FF.toInt(), strokeRatio = 0.03f, id = 6L)
+        val badge = ScreenshotAnnotation.StepBadge(id = 7L, x = 0.5f, y = 0.5f, number = 1, colorArgb = 0xFFFF9500.toInt(), strokeRatio = 0.06f)
+        val overlay = ScreenshotAnnotation.ImageOverlay(id = 8L, pngBytes = overlayPng, imageWidth = 60, imageHeight = 60, left = 0.7f, top = 0.1f, right = 0.85f, bottom = 0.35f)
+
+        // MOVE works for all 8 subclasses
+        listOf(arrow, rect, highlight, blur, freehand, label, badge, overlay).forEach { ann ->
+            val moved = applyAnnotationDrag(
+                drag = ActiveAnnotationDrag(ann.id, AnnotationDragMode.MOVE, Offset.Zero, ann),
+                dx = 0.05f,
+                dy = -0.04f,
+                baseW = baseW,
+                baseH = baseH,
+                scale = 1f,
+                snapStraightPx = 6f,
+            )
+            when (moved) {
+                is ScreenshotAnnotation.Arrow -> {
+                    assertTrue(abs(moved.startX - 0.25f) < 1e-4f)
+                    assertTrue(abs(moved.endY - 0.46f) < 1e-4f)
+                }
+                is ScreenshotAnnotation.Rectangle -> assertTrue(abs(moved.left - 0.15f) < 1e-4f)
+                is ScreenshotAnnotation.Highlight -> assertTrue(abs(moved.top - 0.56f) < 1e-4f)
+                is ScreenshotAnnotation.Blur -> assertTrue(abs(moved.right - 0.85f) < 1e-4f)
+                is ScreenshotAnnotation.Freehand -> assertTrue(abs(moved.points[0].x - 0.25f) < 1e-4f)
+                is ScreenshotAnnotation.TextLabel -> assertTrue(abs(moved.y - 0.36f) < 1e-4f)
+                is ScreenshotAnnotation.StepBadge -> assertTrue(abs(moved.x - 0.55f) < 1e-4f)
+                is ScreenshotAnnotation.ImageOverlay -> assertTrue(abs(moved.left - 0.75f) < 1e-4f)
+            }
+        }
+
+        // ARROW_MID curving and snap-to-straight
+        val curved = applyAnnotationDrag(
+            drag = ActiveAnnotationDrag(arrow.id, AnnotationDragMode.ARROW_MID, Offset.Zero, arrow),
+            dx = 0f,
+            dy = -0.15f,
+            baseW = baseW,
+            baseH = baseH,
+            scale = 1f,
+            snapStraightPx = 6f,
+        ) as ScreenshotAnnotation.Arrow
+        assertTrue(curved.isCurved)
+        val (cmx, cmy) = curved.curveMidpoint()
+        assertTrue(abs(cmx - 0.4f) < 1e-4f)
+        assertTrue(abs(cmy - 0.35f) < 1e-4f)
+
+        val snapped = applyAnnotationDrag(
+            drag = ActiveAnnotationDrag(curved.id, AnnotationDragMode.ARROW_MID, Offset.Zero, curved),
+            dx = 0f,
+            dy = 0.152f, // brings midpoint within ~1.2px of the horizontal chord
+            baseW = baseW,
+            baseH = baseH,
+            scale = 1f,
+            snapStraightPx = 6f,
+        ) as ScreenshotAnnotation.Arrow
+        assertFalse(snapped.isCurved, "Expected arrow midpoint near chord to snap straight")
+
+        // ARROW_END rotates curved arrow's control point proportionally
+        val rotated = applyAnnotationDrag(
+            drag = ActiveAnnotationDrag(curved.id, AnnotationDragMode.ARROW_END, Offset.Zero, curved),
+            dx = -0.4f,
+            dy = 0.4f, // now vertical downward chord
+            baseW = baseW,
+            baseH = baseH,
+            scale = 1f,
+            snapStraightPx = 6f,
+        ) as ScreenshotAnnotation.Arrow
+        assertTrue(rotated.isCurved)
+        assertTrue(rotated.controlX!! > rotated.startX, "Expected control point to rotate outward to the right of downward chord")
+
+        // RESIZE_BR / RESIZE_TL on Rectangle, Highlight, Blur with min-size clamp
+        val shrunkRect = applyAnnotationDrag(
+            drag = ActiveAnnotationDrag(rect.id, AnnotationDragMode.RESIZE_BR, Offset.Zero, rect),
+            dx = -10f,
+            dy = -10f,
+            baseW = baseW,
+            baseH = baseH,
+            scale = 1f,
+            snapStraightPx = 6f,
+        ) as ScreenshotAnnotation.Rectangle
+        assertTrue(shrunkRect.right > shrunkRect.left)
+        assertTrue(shrunkRect.bottom > shrunkRect.top)
+
+        val grownHighlight = applyAnnotationDrag(
+            drag = ActiveAnnotationDrag(highlight.id, AnnotationDragMode.RESIZE_TL, Offset.Zero, highlight),
+            dx = -0.05f,
+            dy = -0.05f,
+            baseW = baseW,
+            baseH = baseH,
+            scale = 1f,
+            snapStraightPx = 6f,
+        ) as ScreenshotAnnotation.Highlight
+        assertTrue(abs(grownHighlight.left - 0.15f) < 1e-4f)
+
+        val grownBlur = applyAnnotationDrag(
+            drag = ActiveAnnotationDrag(blur.id, AnnotationDragMode.RESIZE_BR, Offset.Zero, blur),
+            dx = 0.05f,
+            dy = 0.05f,
+            baseW = baseW,
+            baseH = baseH,
+            scale = 1f,
+            snapStraightPx = 6f,
+        ) as ScreenshotAnnotation.Blur
+        assertTrue(abs(grownBlur.right - 0.85f) < 1e-4f)
+
+        // Hit-test priority: StepBadge and Arrow win over enclosing Rectangle; selected handle wins over all
+        val list = listOf(rect, arrow, badge)
+        val hitBadge = hitTestAnyAnnotation(Offset(500f, 300f), list, selectedId = null, baseW, baseH, minDim, 1f, 0f, 0f, 14f, 10f)
+        assertEquals(badge.id, hitBadge?.annotationId)
+        val hitArrow = hitTestAnyAnnotation(Offset(300f, 300f), list, selectedId = null, baseW, baseH, minDim, 1f, 0f, 0f, 14f, 10f)
+        assertEquals(arrow.id, hitArrow?.annotationId)
+        val hitMidHandle = hitTestAnyAnnotation(Offset(400f, 300f), list, selectedId = arrow.id, baseW, baseH, minDim, 1f, 0f, 0f, 14f, 10f)
+        assertEquals(AnnotationDragMode.ARROW_MID, hitMidHandle?.mode)
+
+        // Live recolor & stroke resize
+        assertEquals(0xFF0A84FF.toInt(), recolorAnnotation(arrow, 0xFF0A84FF.toInt()).colorArgb)
+        assertEquals(blur, recolorAnnotation(blur, 0xFF0A84FF.toInt()))
+        assertEquals(
+            AnnotationStrokeSize.EXTRA.strokeRatioFor(AnnotationTool.RECTANGLE),
+            resizeAnnotationStroke(rect, AnnotationStrokeSize.EXTRA).strokeRatio,
+        )
+        assertEquals(highlight, resizeAnnotationStroke(highlight, AnnotationStrokeSize.EXTRA))
+    }
+
+    @Test
+    fun rendersSelectedCurvedArrowAndRectHandlesPreview() {
+        val sampleAnnotations = listOf<ScreenshotAnnotation>(
+            ScreenshotAnnotation.Arrow(
+                startX = 0.14f,
+                startY = 0.52f,
+                endX = 0.54f,
+                endY = 0.58f,
+                colorArgb = 0xFFFF2D6F.toInt(),
+                strokeRatio = 0.030f,
+                controlX = 0.34f,
+                controlY = 0.20f,
+                id = 1L,
+            ),
+            ScreenshotAnnotation.Rectangle(
+                left = 0.62f,
+                top = 0.26f,
+                right = 0.90f,
+                bottom = 0.72f,
+                colorArgb = 0xFF0A84FF.toInt(),
+                strokeRatio = 0.015f,
+                id = 2L,
+            ),
+        )
+        val scene = ImageComposeScene(width = 1400, height = 840, density = Density(2f)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(androidx.compose.ui.graphics.Color(0xFF888D96))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                NoteeTheme(
+                    themeMode = ThemeMode.Light,
+                    darkBackground = DarkBackground.Ink,
+                    accent = AccentColor.Coral,
+                ) {
+                    AnnotationLiveEditPreviewCanvas(
+                        annotations = sampleAnnotations,
+                        selectedIds = setOf(1L, 2L),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(185.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Notee.colors.cardBg)
+                            .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(12.dp)),
+                    )
+                }
+                NoteeTheme(
+                    themeMode = ThemeMode.Dark,
+                    darkBackground = DarkBackground.Ink,
+                    accent = AccentColor.Coral,
+                ) {
+                    AnnotationLiveEditPreviewCanvas(
+                        annotations = sampleAnnotations,
+                        selectedIds = setOf(1L, 2L),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(185.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Notee.colors.cardBg)
+                            .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(12.dp)),
+                    )
+                }
+            }
+        }
+        val rendered = scene.render()
+        val pngBytes = rendered.encodeToData(EncodedImageFormat.PNG)!!.bytes
+        assertTrue(pngBytes.isNotEmpty())
+        scene.close()
+
+        val outPath = System.getenv("NOTEELUS_ARROW_EDIT_PREVIEW_OUT")
+            ?: System.getProperty("noteelus.arrowEditPreviewOut")
         if (!outPath.isNullOrBlank()) {
             val outFile = File(outPath)
             outFile.parentFile?.mkdirs()

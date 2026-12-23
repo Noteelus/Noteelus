@@ -75,6 +75,7 @@ data class FreehandPoint(
 )
 
 sealed class ScreenshotAnnotation {
+    abstract val id: Long
     abstract val colorArgb: Int
     abstract val strokeRatio: Float
 
@@ -82,6 +83,7 @@ sealed class ScreenshotAnnotation {
         val points: List<FreehandPoint>,
         override val colorArgb: Int = 0xFFE53935.toInt(),
         override val strokeRatio: Float = 0.006f,
+        override val id: Long = 0L,
     ) : ScreenshotAnnotation()
 
     data class Arrow(
@@ -91,7 +93,26 @@ sealed class ScreenshotAnnotation {
         val endY: Float,
         override val colorArgb: Int = 0xFFE53935.toInt(),
         override val strokeRatio: Float = 0.006f,
-    ) : ScreenshotAnnotation()
+        val controlX: Float? = null,
+        val controlY: Float? = null,
+        override val id: Long = 0L,
+    ) : ScreenshotAnnotation() {
+        val isCurved: Boolean get() = controlX != null && controlY != null
+
+        fun effectiveControl(): Pair<Float, Float> =
+            (controlX ?: ((startX + endX) * 0.5f)) to (controlY ?: ((startY + endY) * 0.5f))
+
+        fun curveMidpoint(): Pair<Float, Float> {
+            val (cx, cy) = effectiveControl()
+            return (0.25f * startX + 0.5f * cx + 0.25f * endX) to
+                (0.25f * startY + 0.5f * cy + 0.25f * endY)
+        }
+
+        fun withCurveMidpoint(mx: Float, my: Float): Arrow = copy(
+            controlX = 2f * mx - (startX + endX) * 0.5f,
+            controlY = 2f * my - (startY + endY) * 0.5f,
+        )
+    }
 
     data class Rectangle(
         val left: Float,
@@ -100,6 +121,7 @@ sealed class ScreenshotAnnotation {
         val bottom: Float,
         override val colorArgb: Int = 0xFFE53935.toInt(),
         override val strokeRatio: Float = 0.005f,
+        override val id: Long = 0L,
     ) : ScreenshotAnnotation()
 
     data class Highlight(
@@ -109,6 +131,7 @@ sealed class ScreenshotAnnotation {
         val bottom: Float,
         override val colorArgb: Int = 0xFFFFEB3B.toInt(),
         override val strokeRatio: Float = 0.005f,
+        override val id: Long = 0L,
     ) : ScreenshotAnnotation()
 
     data class Blur(
@@ -118,6 +141,7 @@ sealed class ScreenshotAnnotation {
         val bottom: Float,
         override val colorArgb: Int = 0xFF000000.toInt(),
         override val strokeRatio: Float = 0.02f,
+        override val id: Long = 0L,
     ) : ScreenshotAnnotation()
 
     data class TextLabel(
@@ -126,10 +150,11 @@ sealed class ScreenshotAnnotation {
         val text: String,
         override val colorArgb: Int = 0xFFE53935.toInt(),
         override val strokeRatio: Float = 0.028f,
+        override val id: Long = 0L,
     ) : ScreenshotAnnotation()
 
     data class StepBadge(
-        val id: Long,
+        override val id: Long,
         val x: Float,
         val y: Float,
         val number: Int,
@@ -138,7 +163,7 @@ sealed class ScreenshotAnnotation {
     ) : ScreenshotAnnotation()
 
     data class ImageOverlay(
-        val id: Long,
+        override val id: Long,
         val pngBytes: ByteArray,
         val imageWidth: Int,
         val imageHeight: Int,
