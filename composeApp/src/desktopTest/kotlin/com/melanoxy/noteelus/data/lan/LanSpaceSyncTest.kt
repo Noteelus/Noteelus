@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +25,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -69,6 +73,24 @@ class InMemoryLanNetwork {
         recordedFrames += frame
     }
 
+    // The devices these ids name are off the network: nobody sees or reaches them
+    private var awayIds: Set<String> = emptySet()
+
+    // Frames are taken by the sender's socket and never arrive, as when the Wi-Fi has just gone
+    @Volatile
+    var isLosingFrames = false
+
+    @Synchronized
+    fun setAway(vararg ids: String) {
+        awayIds = ids.toSet()
+        isLosingFrames = false
+        val (cut, kept) = connections.partition { it.first in awayIds || it.second.peerId in awayIds }
+        cut.forEach { (_, conn) -> conn.close() }
+        connections.clear()
+        connections += kept
+        broadcastPeers()
+    }
+
     @Synchronized
     fun register(transport: FakeLanTransport) {
         transports[transport.localDeviceId] = transport
@@ -81,7 +103,7 @@ class InMemoryLanNetwork {
         for ((id, target) in transports) {
             target.setPeers(
                 transports.values
-                    .filter { it.localDeviceId != id && it.isStarted }
+                    .filter { it.localDeviceId != id && it.isStarted && it.localDeviceId !in awayIds && id !in awayIds }
                     .map { peer ->
                         LanPeer(
                             deviceId = peer.localDeviceId,
@@ -103,13 +125,14 @@ class InMemoryLanNetwork {
     }
 
     @Synchronized
-    fun connect(host: String, port: Int): Pair<LanConnection, LanConnection>? {
+    fun connect(host: String, port: Int, callerId: String = ""): Pair<LanConnection, LanConnection>? {
         val target = transports[host] ?: return null
+        if (host in awayIds || callerId in awayIds) return null
         if (!target.isStarted || target.tcpPort != port) return null
         val aToB = Channel<ByteArray>(Channel.UNLIMITED)
         val bToA = Channel<ByteArray>(Channel.UNLIMITED)
-        val clientSide = ChannelLanConnection("fake-$host", outbound = aToB, inbound = bToA, onSend = ::recordFrame)
-        val serverSide = ChannelLanConnection("fake-client", outbound = bToA, inbound = aToB, onSend = ::recordFrame)
+        val clientSide = ChannelLanConnection("fake-$host", outbound = aToB, inbound = bToA, peerId = callerId, isLosing = ::isLosingFrames, onSend = ::recordFrame)
+        val serverSide = ChannelLanConnection("fake-client", outbound = bToA, inbound = aToB, peerId = callerId, isLosing = ::isLosingFrames, onSend = ::recordFrame)
         connections += host to serverSide
         connections += host to clientSide
         target.acceptIncoming(serverSide)
@@ -120,11 +143,16 @@ class InMemoryLanNetwork {
         override val remoteHost: String,
         private val outbound: Channel<ByteArray>,
         private val inbound: Channel<ByteArray>,
+        val peerId: String,
+        private val isLosing: () -> Boolean,
         private val onSend: (ByteArray) -> Unit = {},
     ) : LanConnection {
         override val incoming: Flow<ByteArray> = inbound.receiveAsFlow()
         override suspend fun send(frame: ByteArray) {
+            // As a socket does, which writes in withContext
+            currentCoroutineContext().ensureActive()
             onSend(frame)
+            if (isLosing()) return
             outbound.send(frame)
         }
 
@@ -176,7 +204,7 @@ class FakeLanTransport(
     }
 
     override suspend fun connect(host: String, port: Int): LanConnection? {
-        return network.connect(host, port)?.first
+        return network.connect(host, port, localDeviceId)?.first
     }
 }
 
@@ -189,6 +217,7 @@ class LanSpaceSyncTest {
         val transport: FakeLanTransport,
         val service: LanSpaceService,
         val scope: CoroutineScope,
+        val history: NoteVersionHistoryStore,
     ) : AutoCloseable {
         override fun close() {
             runBlocking { service.stopAndAwait() }
@@ -211,6 +240,8 @@ class LanSpaceSyncTest {
         name: String,
         port: Int,
         clock: Clock = Clock.System,
+        keepAliveIntervalMillis: Long = 10_000L,
+        attachmentTimeoutMillis: Long = 20_000L,
     ): PeerNode {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val db = inMemoryNoteeDatabase()
@@ -228,6 +259,7 @@ class LanSpaceSyncTest {
         )
         val transport = FakeLanTransport(network, deviceId, name, port)
         val keyStore = InMemoryLockStore()
+        val history = NoteVersionHistoryStore()
         val service = LanSpaceService(
             transport = transport,
             database = db,
@@ -236,10 +268,13 @@ class LanSpaceSyncTest {
             storage = storage,
             clock = clock,
             roomKeyStore = keyStore,
-            passwordIterations = 1_000,
+            passwordIterations = 100_000,
+            keepAliveIntervalMillis = keepAliveIntervalMillis,
+            attachmentTimeoutMillis = attachmentTimeoutMillis,
+            versionHistory = history,
         )
         service.start()
-        return PeerNode(db, storage, repo, transport, service, scope).also { toClose += it }
+        return PeerNode(db, storage, repo, transport, service, scope, history).also { toClose += it }
     }
 
     private suspend fun waitUntil(
@@ -1495,7 +1530,7 @@ class LanSpaceSyncTest {
             scope = bob.scope,
             storage = bob.storage,
             roomKeyStore = InMemoryLockStore(),
-            passwordIterations = 1_000,
+            passwordIterations = 100_000,
         )
         bobRestartedService.start()
         try {
@@ -1622,5 +1657,376 @@ class LanSpaceSyncTest {
         ) {
             bob.db.spaceDao().spaceById(bobSpaceId)?.accentColor == null
         }
+    }
+
+    // A LAN Space shared by two peers, one note in it, both devices connected
+    private class SharedNote(val roomUuid: String, val aliceSpaceId: Long, val aliceNoteId: Long, val bobNoteId: Long)
+
+    private fun PeerNode.connectedCount(roomUuid: String): Int =
+        service.roomStatusByUuidFlow.value[roomUuid]?.connectedCount ?: 0
+
+    private suspend fun PeerNode.noteText(noteId: Long): String? = db.sharedDriveDao().noteById(noteId)?.content
+
+    private fun PeerNode.openText(): String = repo.noteEditorSession.editorStateFlow.value.textFieldValue.text
+
+    private fun PeerNode.type(text: String) {
+        repo.noteEditorSession.edit(repo.noteEditorSession.editorStateFlow.value.bufferId) { it.copy(text = text) }
+    }
+
+    private suspend fun shareNote(alice: PeerNode, bob: PeerNode, content: String, noteUuid: String): SharedNote {
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        val bobId = bob.transport.localDeviceId
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == bobId } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == bobId }
+        val aliceSpaceId = alice.service.createLanSpace("Shared LAN", invitePeer = bobPeer)
+        val roomUuid = alice.db.spaceDao().spaceById(aliceSpaceId)!!.uuid
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == roomUuid } }
+        bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single { it.roomUuid == roomUuid })
+        waitUntil { alice.connectedCount(roomUuid) == 1 && bob.connectedCount(roomUuid) == 1 }
+        val folderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        val aliceNoteId = alice.repo.createNote(NotePlace.Folder(folderId), "Shared", content, uuid = noteUuid)
+        waitUntil { bob.db.sealedDao().noteByUuid(noteUuid)?.content == content }
+        return SharedNote(roomUuid, aliceSpaceId, aliceNoteId, bob.db.sealedDao().noteByUuid(noteUuid)!!.id)
+    }
+
+    private fun InMemoryLanNetwork.pingCount(): Int =
+        recordedFramesSnapshot().count { decodeLanMessage(it) is LanMessage.Ping }
+
+    @Test
+    fun idleSessionSendsKeepAlivePingsUntilItCloses(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-ping-a", "Mac", 6001, keepAliveIntervalMillis = 40L)
+        val bob = createNode(network, "dev-ping-b", "Phone", 6002, keepAliveIntervalMillis = 60_000L)
+        val shared = shareNote(alice, bob, "Idle", "note-ping-1")
+
+        network.clearRecordedFrames()
+        waitUntil { network.pingCount() >= 3 }
+        waitUntil { network.recordedFramesSnapshot().any { decodeLanMessage(it) is LanMessage.Pong } }
+        assertEquals(1, alice.connectedCount(shared.roomUuid))
+
+        bob.service.stopAndAwait()
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 }
+        delay(100)
+        network.clearRecordedFrames()
+        delay(200)
+        assertEquals(0, network.pingCount())
+    }
+
+    private suspend fun assertBothEndWith(alice: PeerNode, bob: PeerNode, shared: SharedNote, expected: String) {
+        waitUntil(
+            onTimeout = { "alice=${alice.noteText(shared.aliceNoteId)} bob=${bob.noteText(shared.bobNoteId)}" },
+        ) {
+            alice.noteText(shared.aliceNoteId) == expected && bob.noteText(shared.bobNoteId) == expected
+        }
+        // A copy still on its way must not undo it
+        delay(400)
+        assertEquals(expected, alice.noteText(shared.aliceNoteId))
+        assertEquals(expected, bob.noteText(shared.bobNoteId))
+    }
+
+    @Test
+    fun editMadeAloneInTheOpenNoteSurvivesAPeerComingBackWithTheOldText(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-old-a", "Mac", 6011)
+        val bob = createNode(network, "dev-old-b", "Phone", 6012)
+        val shared = shareNote(alice, bob, "Old text", "note-old-1")
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        waitUntil { alice.openText() == "Old text" }
+
+        network.setAway("dev-old-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 && bob.connectedCount(shared.roomUuid) == 0 }
+        alice.type("Old text, then")
+        delay(100)
+        alice.type("Old text, then more")
+        delay(100)
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "Old text, then more")
+        assertEquals("Old text, then more", alice.openText())
+
+        // Live again: the exact old text typed back reaches Bob too
+        alice.type("Old text")
+        waitUntil { bob.noteText(shared.bobNoteId) == "Old text" }
+    }
+
+    @Test
+    fun editMadeAloneInANoteSinceClosedSurvivesAPeerComingBackWithTheOldText(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-shut-a", "Mac", 6021)
+        val bob = createNode(network, "dev-shut-b", "Phone", 6022)
+        val shared = shareNote(alice, bob, "Old text", "note-shut-1")
+        val otherId = alice.repo.createNote(
+            NotePlace.Folder(alice.db.sharedDriveDao().noteById(shared.aliceNoteId)!!.folderId!!), "Other", "Other", uuid = "note-shut-2",
+        )
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        waitUntil { alice.openText() == "Old text" }
+
+        network.setAway("dev-shut-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 && bob.connectedCount(shared.roomUuid) == 0 }
+        alice.type("Newer text")
+        delay(100)
+        alice.repo.openNoteAcrossSpaces(otherId)
+        waitUntil { alice.noteText(shared.aliceNoteId) == "Newer text" }
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "Newer text")
+    }
+
+    @Test
+    fun editMadeAloneSurvivesARenameMadeOnThePeerMeanwhile(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-ren-a", "Mac", 6031)
+        val bob = createNode(network, "dev-ren-b", "Phone", 6032)
+        val shared = shareNote(alice, bob, "Old text", "note-ren-1")
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        waitUntil { alice.openText() == "Old text" }
+
+        network.setAway("dev-ren-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 && bob.connectedCount(shared.roomUuid) == 0 }
+        alice.type("Newer text")
+        delay(100)
+        // Bob's row is the more recent one, its text the older one
+        val row = bob.db.sharedDriveDao().noteById(shared.bobNoteId)!!
+        bob.db.sharedDriveDao().updateNoteFromShared(
+            row.id, "Renamed", row.content, row.folderId, row.containerId, row.position, null, System.currentTimeMillis() + 60_000,
+        )
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "Newer text")
+        assertEquals("Renamed", alice.db.sharedDriveDao().noteById(shared.aliceNoteId)?.title)
+        assertEquals("Renamed", bob.db.sharedDriveDao().noteById(shared.bobNoteId)?.title)
+    }
+
+    @Test
+    fun editsMadeApartOnBothSidesAreMergedOnReconnect(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-apart-a", "Mac", 6041)
+        val bob = createNode(network, "dev-apart-b", "Phone", 6042)
+        val shared = shareNote(alice, bob, "One\nTwo\nThree", "note-apart-1")
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        bob.repo.openNoteAcrossSpaces(shared.bobNoteId)
+        waitUntil { alice.openText() == "One\nTwo\nThree" && bob.openText() == "One\nTwo\nThree" }
+
+        network.setAway("dev-apart-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 && bob.connectedCount(shared.roomUuid) == 0 }
+        alice.type("One (Alice)\nTwo\nThree")
+        delay(60)
+        bob.type("One\nTwo\nThree (Bob)")
+        delay(100)
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "One (Alice)\nTwo\nThree (Bob)")
+    }
+
+    @Test
+    fun editTypedWhileTheConnectionWasDyingIsNotReplacedByTheOldText(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-die-a", "Mac", 6051)
+        val bob = createNode(network, "dev-die-b", "Phone", 6052)
+        val shared = shareNote(alice, bob, "Old text", "note-die-1")
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        waitUntil { alice.openText() == "Old text" }
+
+        network.isLosingFrames = true
+        repeat(30) {
+            alice.type("Old text $it")
+            delay(40)
+        }
+        network.setAway("dev-die-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 && bob.connectedCount(shared.roomUuid) == 0 }
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "Old text 29")
+    }
+
+    @Test
+    fun editSharedWithAThirdDeviceSurvivesAPeerComingBackWithTheOldText(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-tri-a", "Mac", 6061)
+        val bob = createNode(network, "dev-tri-b", "Phone", 6062)
+        val shared = shareNote(alice, bob, "Old text", "note-tri-1")
+        val carol = createNode(network, "dev-tri-c", "Tablet", 6063)
+        carol.repo.ensureDefaultSpace("Personal")
+        waitUntil { carol.service.discoveredPeersFlow.value.any { p -> p.deviceId == "dev-tri-a" && p.activeRooms.any { it.roomUuid == shared.roomUuid } } }
+        val alicePeer = carol.service.discoveredPeersFlow.value.single { it.deviceId == "dev-tri-a" }
+        carol.service.joinLanRoom(alicePeer.activeRooms.single { it.roomUuid == shared.roomUuid }, alicePeer)
+        waitUntil { carol.db.sealedDao().noteByUuid("note-tri-1")?.content == "Old text" }
+        val carolNoteId = carol.db.sealedDao().noteByUuid("note-tri-1")!!.id
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        waitUntil { alice.openText() == "Old text" }
+
+        network.setAway("dev-tri-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 1 && bob.connectedCount(shared.roomUuid) == 0 }
+        alice.type("Newer text")
+        waitUntil { carol.noteText(carolNoteId) == "Newer text" }
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "Newer text")
+        assertEquals("Newer text", carol.noteText(carolNoteId))
+    }
+
+    private suspend fun PeerNode.writeText(noteId: Long, text: String, updatedAt: Long) {
+        val row = db.sharedDriveDao().noteById(noteId)!!
+        db.sharedDriveDao().updateNoteFromShared(row.id, row.title, text, row.folderId, row.containerId, row.position, null, updatedAt)
+    }
+
+    @Test
+    fun textReplacedWithoutACommonBaseIsKeptInTheVersionHistory(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-base-a", "Mac", 6071)
+        val bob = createNode(network, "dev-base-b", "Phone", 6072)
+        val shared = shareNote(alice, bob, "Old text", "note-base-1")
+
+        // Both restarted: neither remembers the last text they shared
+        network.setAway("dev-base-b")
+        alice.service.stopAndAwait()
+        bob.service.stopAndAwait()
+        val now = System.currentTimeMillis()
+        alice.writeText(shared.aliceNoteId, "Alice wrote this", now + 1_000)
+        bob.writeText(shared.bobNoteId, "Bob wrote that later", now + 2_000)
+        alice.service.start()
+        bob.service.start()
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "Bob wrote that later")
+        assertEquals(listOf("Alice wrote this"), alice.history.snapshotsFor("note-base-1").map { it.content })
+        assertFalse(bob.history.hasSnapshots("note-base-1"))
+    }
+
+    @Test
+    fun patchWithoutACommonBaseKeepsTheReplacedTextInTheVersionHistory(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-pat-a", "Mac", 6081)
+        val bob = createNode(network, "dev-pat-b", "Phone", 6082)
+        val shared = shareNote(alice, bob, "Shared text", "note-pat-1")
+        val peer = alice.transport.connect("dev-pat-b", 6082)!!
+        peer.send(encodeLanMessage(LanMessage.Hello("dev-pat-z", "Tablet", shared.roomUuid, "Shared LAN", tcpPort = 6083)))
+        peer.send(
+            encodeLanMessage(
+                LanMessage.NoteContentPatch(
+                    shared.roomUuid, "note-pat-1", "Shared", "Another text", "unknown", System.currentTimeMillis() + 5_000, "dev-pat-z",
+                ),
+            ),
+        )
+        waitUntil { bob.noteText(shared.bobNoteId) == "Another text" }
+        assertEquals(listOf("Shared text"), bob.history.snapshotsFor("note-pat-1").map { it.content })
+        peer.close()
+    }
+
+    @Test
+    fun editsTypedOnBothSidesWhileTheConnectionWasDyingAreNotLost(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-both-a", "Mac", 6091)
+        val bob = createNode(network, "dev-both-b", "Phone", 6092)
+        val shared = shareNote(alice, bob, "Line", "note-both-1")
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        bob.repo.openNoteAcrossSpaces(shared.bobNoteId)
+        waitUntil { alice.openText() == "Line" && bob.openText() == "Line" }
+
+        network.isLosingFrames = true
+        alice.type("A Line")
+        delay(100)
+        network.setAway("dev-both-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 && bob.connectedCount(shared.roomUuid) == 0 }
+        bob.type("Line B")
+        delay(100)
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "A Line B")
+    }
+
+    @Test
+    fun conflictingEditsTypedWhileTheConnectionWasDyingKeepTheReplacedOne(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-lww-a", "Mac", 6101)
+        val bob = createNode(network, "dev-lww-b", "Phone", 6102)
+        val shared = shareNote(alice, bob, "Line", "note-lww-1")
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        bob.repo.openNoteAcrossSpaces(shared.bobNoteId)
+        waitUntil { alice.openText() == "Line" && bob.openText() == "Line" }
+
+        network.isLosingFrames = true
+        alice.type("Alice wrote this")
+        delay(100)
+        bob.type("Bob wrote that later")
+        delay(100)
+        network.setAway("dev-lww-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 && bob.connectedCount(shared.roomUuid) == 0 }
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "Bob wrote that later")
+        assertTrue(alice.history.snapshotsFor("note-lww-1").any { it.content == "Alice wrote this" })
+    }
+
+    private fun PeerNode.hasFile(name: String): Boolean = runBlocking { storage.fileExists("${storage.getStoragePath()}/$name") }
+
+    @Test
+    fun attachmentWaitingItsTurnDoesNotTimeOutWhileItsPeerSendsAnother(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-que-a", "Mac", 6111)
+        val bob = createNode(network, "dev-que-b", "Phone", 6112, attachmentTimeoutMillis = 500L)
+        val shared = shareNote(alice, bob, "Pictures", "note-que-1")
+        val first = "aaaaaaaa-1111-2222-3333-555555555555.png"
+        val queued = "bbbbbbbb-1111-2222-3333-555555555555.png"
+
+        val peer = alice.transport.connect("dev-que-b", 6112)!!
+        peer.send(encodeLanMessage(LanMessage.Hello("dev-que-z", "Tablet", shared.roomUuid, "Shared LAN", tcpPort = 6113)))
+        peer.send(
+            encodeLanMessage(
+                LanMessage.NoteContentPatch(
+                    shared.roomUuid, "note-que-1", "Shared", "![a]($first)\n![b]($queued)", "", System.currentTimeMillis() + 5_000, "dev-que-z",
+                ),
+            ),
+        )
+        waitUntil { bob.service.attachmentTransfersFlow.value.keys.containsAll(listOf(first, queued)) }
+        // A long file first, over twice the time a request may stay silent
+        repeat(10) { index ->
+            peer.send(encodeLanMessage(LanMessage.AttachmentChunk(shared.roomUuid, first, index, 10, Base64.encode(byteArrayOf(index.toByte())))))
+            delay(120)
+        }
+        peer.send(encodeLanMessage(LanMessage.AttachmentChunk(shared.roomUuid, queued, 0, 1, Base64.encode(byteArrayOf(7)))))
+        waitUntil(onTimeout = { "transfers=${bob.service.attachmentTransfersFlow.value}" }) { bob.hasFile(first) && bob.hasFile(queued) }
+        peer.close()
+    }
+
+    @Test
+    fun attachmentIsAskedOfAnotherPeerWhenTheFirstStaysSilent(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-sil-a", "Mac", 6121)
+        val bob = createNode(network, "dev-sil-b", "Phone", 6122, attachmentTimeoutMillis = 300L)
+        val pic = "cccccccc-1111-2222-3333-555555555555.png"
+        val shared = shareNote(alice, bob, "![a]($pic)", "note-sil-1")
+        waitUntil { bob.service.attachmentTransfersFlow.value[pic] == AttachmentTransfer.Failed }
+        alice.storage.saveFileNamed(pic, byteArrayOf(1, 2, 3))
+
+        val peer = alice.transport.connect("dev-sil-b", 6122)!!
+        peer.send(encodeLanMessage(LanMessage.Hello("dev-sil-z", "Tablet", shared.roomUuid, "Shared LAN", tcpPort = 6123)))
+        waitUntil(onTimeout = { "transfers=${bob.service.attachmentTransfersFlow.value}" }) { bob.hasFile(pic) }
+        peer.close()
+    }
+
+    @Test
+    fun allNotesInSpaceReturnsEveryNoteOfThatSpaceOnly(): Unit = runBlocking {
+        val node = createNode(InMemoryLanNetwork(), "dev-q-a", "Mac", 6131)
+        val personalId = node.repo.ensureDefaultSpace("Personal").let { node.db.spaceDao().liveSpaces().first().id }
+        val lanId = node.service.createLanSpace("Room")
+        suspend fun fill(spaceId: Long, prefix: String) {
+            val containerId = node.db.containerDao().insertLast(ContainerEntity(name = "Box", color = ContainerColor.Blue, spaceId = spaceId))
+            val inSpace = node.repo.createFolder(FolderEntity(name = "Direct", spaceId = spaceId))
+            val inContainer = node.repo.createFolder(FolderEntity(name = "Boxed", containerId = containerId))
+            node.repo.createNote(NotePlace.Folder(inSpace), "a", "a", uuid = "$prefix-folder")
+            val trashed = node.repo.createNote(NotePlace.Folder(inContainer), "b", "b", uuid = "$prefix-boxed")
+            node.db.noteDao().upsert(NoteEntity(folderId = null, containerId = containerId, title = "c", content = "c", uuid = "$prefix-direct"))
+            val row = node.db.sharedDriveDao().noteById(trashed)!!
+            node.db.sharedDriveDao().updateNoteFromShared(row.id, row.title, row.content, row.folderId, row.containerId, row.position, 5L, 5L)
+        }
+        fill(personalId, "personal")
+        fill(lanId, "lan")
+        assertEquals(
+            listOf("lan-folder", "lan-boxed", "lan-direct"),
+            node.db.sharedDriveDao().allNotesInSpace(lanId).map { it.uuid },
+        )
     }
 }

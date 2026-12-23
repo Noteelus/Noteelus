@@ -198,7 +198,7 @@ class LanSpaceUiTest {
                     noteRepository = repo,
                     scope = scope,
                     roomKeyStore = InMemoryLockStore(),
-                    passwordIterations = 1_000,
+                    passwordIterations = 100_000,
                 ).also { it.start() }
             }
         )
@@ -223,7 +223,7 @@ class LanSpaceUiTest {
             scope = peerScope,
             storage = InMemoryFileStorageManager(),
             roomKeyStore = InMemoryLockStore(),
-            passwordIterations = 1_000,
+            passwordIterations = 100_000,
         )
         peerService.start()
         try {

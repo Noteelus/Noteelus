@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.LocalCursorLocation
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.notee.format.hasPendingImports
@@ -63,9 +64,12 @@ private const val STRUCTURE_SYNC_DEBOUNCE_MS = 200L
 private const val FALLBACK_DIAL_AFTER_MS = 4_000L
 private const val ATTACHMENT_REQUEST_TIMEOUT_MS = 20_000L
 private const val SNAPSHOT_REQUEST_COOLDOWN_MS = 1_000L
+private const val MAX_SEEN_TEXTS_PER_NOTE = 1_024
 private const val META_RESYNC_COOLDOWN_MS = 3_000L
 private const val MAX_META_RESYNC_ATTEMPTS = 2
 private const val AUTH_HANDSHAKE_TIMEOUT_MS = 10_000L
+// Well under the 30 s read timeout of the sockets, so that an idle room keeps its connection
+private const val KEEP_ALIVE_INTERVAL_MS = 10_000L
 private const val AUTH_REJECT_DELAY_MS = 250L
 private const val MAX_PENDING_LAN_INVITES = 20
 private const val MAX_CONCURRENT_SEMANTIC_QUERIES = 2
@@ -97,6 +101,8 @@ class LanSpaceService(
     private val versionHistory: NoteVersionHistoryStore? = null,
     private val roomKeyStore: NoteeKeyStore = InMemoryLockStore(),
     private val passwordIterations: Int = LAN_ROOM_PBKDF2_ITERATIONS,
+    private val keepAliveIntervalMillis: Long = KEEP_ALIVE_INTERVAL_MS,
+    private val attachmentTimeoutMillis: Long = ATTACHMENT_REQUEST_TIMEOUT_MS,
 ) {
     private val spaceDao = database.spaceDao()
     private val containerDao = database.containerDao()
@@ -163,6 +169,14 @@ class LanSpaceService(
         val cipher: LanSessionCipher? = null,
         val peerTcpPort: Int = 0,
     ) {
+        @kotlin.concurrent.Volatile
+        var keepAliveJob: Job? = null
+
+        fun close() {
+            keepAliveJob?.cancel()
+            connection.close()
+        }
+
         suspend fun sendFrame(plainFrame: ByteArray) {
             if (cipher != null) {
                 cipher.sendEncrypted(connection, plainFrame)
@@ -191,14 +205,9 @@ class LanSpaceService(
     }
 
     private sealed interface ProbeOutcome {
-        data class Authenticated(
-            val credential: LanRoomCredential,
-            val roomName: String?,
-            val accentColor: String?,
-            val roomMetaUpdatedAtMillis: Long,
-        ) : ProbeOutcome
-
-        data class OpenRoom(
+        // credential: null when the room asks for no password
+        data class Accepted(
+            val credential: LanRoomCredential?,
             val roomName: String?,
             val accentColor: String?,
             val roomMetaUpdatedAtMillis: Long,
@@ -272,6 +281,10 @@ class LanSpaceService(
     private val lastSyncedMd5ByNoteUuid = mutableMapOf<String, String>()
     private val lastSyncedContentByNoteUuid = mutableMapOf<String, String>()
     private val recentContentByNoteUuid = mutableMapOf<String, LinkedHashMap<String, String>>()
+    // The md5 of the texts a note has had here, far more of them than recentContentByNoteUuid keeps whole
+    private val seenMd5sByNoteUuid = mutableMapOf<String, LinkedHashSet<String>>()
+    // The last text typed here and sent: a connection that was dying may never have delivered it
+    private val lastSentEditMd5ByNoteUuid = mutableMapOf<String, String>()
     private val lastStructureHashByRoomUuid = mutableMapOf<String, String>()
     private val roomLogicalClock = mutableMapOf<String, Long>()
     private val lastSyncedStructureByRoom = mutableMapOf<String, SyncedRoomSnapshot>()
@@ -366,6 +379,10 @@ class LanSpaceService(
             val eldest = map.entries.first().key
             map.remove(eldest)
         }
+        val seen = seenMd5sByNoteUuid.getOrPut(noteUuid) { LinkedHashSet() }
+        seen.remove(md5)
+        seen += md5
+        while (seen.size > MAX_SEEN_TEXTS_PER_NOTE) seen.remove(seen.first())
         return md5
     }
 
@@ -420,7 +437,8 @@ class LanSpaceService(
                         if (meta != null) {
                             roomMutexFor(meta.roomUuid).withLock {
                                 recordRecentContentLocked(meta.noteUuid, text)
-                                if (state.noteId == noteId && text == state.savedText) {
+                                // With nobody connected, the text may hold edits no peer has: not a base
+                                if (state.noteId == noteId && text == state.savedText && roomSessions(meta.roomUuid).isNotEmpty()) {
                                     val md5 = md5Hex(text)
                                     if (meta.noteUuid !in lastSyncedMd5ByNoteUuid) lastSyncedMd5ByNoteUuid[meta.noteUuid] = md5
                                     if (meta.noteUuid !in lastSyncedContentByNoteUuid) lastSyncedContentByNoteUuid[meta.noteUuid] = text
@@ -492,16 +510,7 @@ class LanSpaceService(
     }
 
     fun stop() {
-        started = false
-        localEditSignal?.close()
-        localEditSignal = null
-        backgroundJobs.forEach { it.cancel() }
-        backgroundJobs.clear()
-        clearAllRemoteCursors()
-        lastBroadcastCursor = null
-        lastBroadcastCursorRoomUuid = null
-        cachedOpenLanNoteMeta = null
-        cachedOpenNonLanNoteId = null
+        stopBackgroundWork()
         scope.launch(NonCancellable) {
             cleanupOnStop()
         }
@@ -509,6 +518,14 @@ class LanSpaceService(
     }
 
     internal suspend fun stopAndAwait() {
+        stopBackgroundWork()
+        withContext(NonCancellable) {
+            cleanupOnStop()
+        }
+        transport.stop()
+    }
+
+    private fun stopBackgroundWork() {
         started = false
         localEditSignal?.close()
         localEditSignal = null
@@ -519,10 +536,6 @@ class LanSpaceService(
         lastBroadcastCursorRoomUuid = null
         cachedOpenLanNoteMeta = null
         cachedOpenNonLanNoteId = null
-        withContext(NonCancellable) {
-            cleanupOnStop()
-        }
-        transport.stop()
     }
 
     suspend fun flushForExit() {
@@ -591,7 +604,7 @@ class LanSpaceService(
         }
         sessionsMutex.withLock {
             sessionsByRoom.values.forEach { map ->
-                map.values.forEach { it.connection.close() }
+                map.values.forEach { it.close() }
             }
             sessionsByRoom.clear()
             inFlightDials.clear()
@@ -603,6 +616,8 @@ class LanSpaceService(
         lastSyncedMd5ByNoteUuid.clear()
         lastSyncedContentByNoteUuid.clear()
         recentContentByNoteUuid.clear()
+        seenMd5sByNoteUuid.clear()
+        lastSentEditMd5ByNoteUuid.clear()
         lastStructureHashByRoomUuid.clear()
         roomLogicalClock.clear()
         lastSyncedStructureByRoom.clear()
@@ -842,8 +857,8 @@ class LanSpaceService(
         password: String,
     ): LanJoinResult = withContext(NonCancellable) {
         when (val probe = probePeerPassword(room.roomUuid, room.roomName, peer, password)) {
-            is ProbeOutcome.Authenticated -> {
-                if (!saveLanRoomCredential(roomKeyStore, probe.credential)) {
+            is ProbeOutcome.Accepted -> {
+                if (!keepProbedCredential(room.roomUuid, probe.credential)) {
                     return@withContext LanJoinResult.Failed
                 }
                 roomAuthRequiredByUuidState.update { it - room.roomUuid }
@@ -851,21 +866,7 @@ class LanSpaceService(
                 val resolvedRoom = room.copy(
                     roomName = effectiveName,
                     accentColor = probe.accentColor ?: room.accentColor,
-                    requiresPassword = true,
-                    roomMetaUpdatedAtMillis = maxOf(room.roomMetaUpdatedAtMillis, probe.roomMetaUpdatedAtMillis),
-                )
-                val spaceId = joinLanRoom(resolvedRoom, peer)
-                if (spaceId <= 0L) LanJoinResult.Failed else LanJoinResult.Joined(spaceId, effectiveName)
-            }
-
-            is ProbeOutcome.OpenRoom -> {
-                deleteLanRoomCredential(roomKeyStore, room.roomUuid)
-                roomAuthRequiredByUuidState.update { it - room.roomUuid }
-                val effectiveName = probe.roomName?.takeIf { it.isNotBlank() } ?: room.roomName
-                val resolvedRoom = room.copy(
-                    roomName = effectiveName,
-                    accentColor = probe.accentColor ?: room.accentColor,
-                    requiresPassword = false,
+                    requiresPassword = probe.credential != null,
                     roomMetaUpdatedAtMillis = maxOf(room.roomMetaUpdatedAtMillis, probe.roomMetaUpdatedAtMillis),
                 )
                 val spaceId = joinLanRoom(resolvedRoom, peer)
@@ -881,6 +882,12 @@ class LanSpaceService(
     suspend fun acceptInviteWithPassword(invite: LanInvitePrompt, password: String): LanJoinResult {
         val (room, peer) = resolveLatestRoomForInvite(invite)
         return verifyAndJoinLanRoom(room, peer, password)
+    }
+
+    private suspend fun keepProbedCredential(roomUuid: String, credential: LanRoomCredential?): Boolean {
+        if (credential != null) return saveLanRoomCredential(roomKeyStore, credential)
+        deleteLanRoomCredential(roomKeyStore, roomUuid)
+        return true
     }
 
     private suspend fun applyProbeRoomMeta(
@@ -931,35 +938,10 @@ class LanSpaceService(
         } ?: return@withContext LanJoinResult.PeerUnreachable
 
         when (val probe = probePeerPassword(roomUuid, space.name, peer, password)) {
-            is ProbeOutcome.Authenticated -> {
-                if (!saveLanRoomCredential(roomKeyStore, probe.credential)) {
+            is ProbeOutcome.Accepted -> {
+                if (!keepProbedCredential(roomUuid, probe.credential)) {
                     return@withContext LanJoinResult.Failed
                 }
-                val refreshedSpace = applyProbeRoomMeta(
-                    space = space,
-                    peerDeviceId = peer.deviceId,
-                    probeRoomName = probe.roomName,
-                    probeAccentColor = probe.accentColor,
-                    probeMetaUpdatedAtMillis = probe.roomMetaUpdatedAtMillis,
-                )
-                roomAuthRequiredByUuidState.update { it - roomUuid }
-                refreshCachedAnnouncements()
-                transport.notifyRoomsChanged()
-                scope.launch {
-                    dialPeerForRoom(
-                        roomUuid = roomUuid,
-                        roomName = refreshedSpace.name,
-                        accentColor = refreshedSpace.accentColor?.name,
-                        peer = peer,
-                        requestSnapshot = true,
-                        sendLocalSnapshot = true,
-                    )
-                }
-                LanJoinResult.Joined(refreshedSpace.id, refreshedSpace.name)
-            }
-
-            is ProbeOutcome.OpenRoom -> {
-                deleteLanRoomCredential(roomKeyStore, roomUuid)
                 val refreshedSpace = applyProbeRoomMeta(
                     space = space,
                     peerDeviceId = peer.deviceId,
@@ -1081,7 +1063,8 @@ class LanSpaceService(
                                 return@collect
                             }
                             if (msg.reason == "open") {
-                                outcome = ProbeOutcome.OpenRoom(
+                                outcome = ProbeOutcome.Accepted(
+                                    credential = null,
                                     roomName = msg.roomName,
                                     accentColor = msg.accentColor,
                                     roomMetaUpdatedAtMillis = msg.roomMetaUpdatedAtMillis,
@@ -1106,7 +1089,7 @@ class LanSpaceService(
                                 candidateBase64 = msg.serverProofBase64,
                             )
                             outcome = if (serverOk) {
-                                ProbeOutcome.Authenticated(
+                                ProbeOutcome.Accepted(
                                     credential = cred,
                                     roomName = msg.roomName,
                                     accentColor = msg.accentColor,
@@ -1120,7 +1103,8 @@ class LanSpaceService(
 
                         is LanMessage.Hello -> {
                             if (msg.roomUuid == roomUuid && !msg.requiresPassword) {
-                                outcome = ProbeOutcome.OpenRoom(
+                                outcome = ProbeOutcome.Accepted(
+                                    credential = null,
                                     roomName = msg.roomName,
                                     accentColor = msg.accentColor,
                                     roomMetaUpdatedAtMillis = msg.roomMetaUpdatedAtMillis,
@@ -1156,7 +1140,7 @@ class LanSpaceService(
         val remaining = spaceDao.liveSpaces()
         if (remaining.size <= 1) return@withContext
 
-        val noteUuidsToClean = collectSpaceNoteUuids(space.id)
+        val noteUuidsToClean = sharedDao.allNotesInSpace(space.id).map { it.uuid }
         closeSessionsForRoom(space.uuid)
         clearRoomSyncState(space.uuid)
         deleteLanRoomCredential(roomKeyStore, space.uuid)
@@ -1307,12 +1291,7 @@ class LanSpaceService(
                                 }
                                 session = created
                                 sendHello(created, space)
-                                val (snapshot, localAttachments) = roomMutexFor(space.uuid).withLock {
-                                    buildSnapshotLocked(space) to collectSpaceAttachmentNamesLocked(space)
-                                }
-                                created.sendMessage(snapshot)
-                                sendLocalCursorToSession(created)
-                                requestMissingAttachments(space.uuid, localAttachments, preferredSession = created, forceRetry = true)
+                                sendFirstSnapshot(created, space)
                             }
 
                             else -> {
@@ -1424,12 +1403,7 @@ class LanSpaceService(
                             return@collect
                         }
                         session = created
-                        val (snapshot, localAttachments) = roomMutexFor(freshSpace.uuid).withLock {
-                            buildSnapshotLocked(freshSpace) to collectSpaceAttachmentNamesLocked(freshSpace)
-                        }
-                        created.sendMessage(snapshot)
-                        sendLocalCursorToSession(created)
-                        requestMissingAttachments(freshSpace.uuid, localAttachments, preferredSession = created, forceRetry = true)
+                        sendFirstSnapshot(created, freshSpace)
                     }
 
                     currentSession != null -> {
@@ -1643,12 +1617,7 @@ class LanSpaceService(
                     roomMetaUpdatedAtMillis = space?.updatedInstant?.toEpochMilliseconds() ?: 0L,
                 )
                 if (space != null && sendLocalSnapshot) {
-                    val (snapshot, localAttachments) = roomMutexFor(roomUuid).withLock {
-                        buildSnapshotLocked(space) to collectSpaceAttachmentNamesLocked(space)
-                    }
-                    session.sendMessage(snapshot)
-                    sendLocalCursorToSession(session)
-                    requestMissingAttachments(roomUuid, localAttachments, preferredSession = session, forceRetry = true)
+                    sendFirstSnapshot(session, space)
                 } else {
                     if (requestSnapshot) {
                         session.sendMessage(LanMessage.SnapshotRequest(roomUuid))
@@ -1794,12 +1763,7 @@ class LanSpaceService(
 
                         val currentSpace = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
                         if (currentSpace != null && sendLocalSnapshot) {
-                            val (snapshot, localAttachments) = roomMutexFor(roomUuid).withLock {
-                                buildSnapshotLocked(currentSpace) to collectSpaceAttachmentNamesLocked(currentSpace)
-                            }
-                            created.sendMessage(snapshot)
-                            sendLocalCursorToSession(created)
-                            requestMissingAttachments(roomUuid, localAttachments, preferredSession = created, forceRetry = true)
+                            sendFirstSnapshot(created, currentSpace)
                         } else {
                             if (requestSnapshot) {
                                 created.sendMessage(LanMessage.SnapshotRequest(roomUuid))
@@ -1952,6 +1916,7 @@ class LanSpaceService(
                         deleted = msg.deleted,
                         senderSession = session,
                         roomMetaUpdatedAtMillis = msg.roomMetaUpdatedAtMillis,
+                        isSnapshot = true,
                     )
                 }
             }
@@ -1994,7 +1959,7 @@ class LanSpaceService(
 
             is LanMessage.AttachmentChunk -> {
                 if (msg.roomUuid == session.roomUuid) {
-                    receiveAttachmentChunk(msg)
+                    receiveAttachmentChunk(msg, session.peerDeviceId)
                 }
             }
 
@@ -2086,6 +2051,12 @@ class LanSpaceService(
             val newMd5 = md5Hex(liveText)
             val prevMd5 = lastSyncedMd5ByNoteUuid[meta.noteUuid]
             if (prevMd5 == newMd5) return@withLock null
+            // Nobody to send it to: the base stays the last text shared with a peer, for the merge
+            // with the copy that peer brings back
+            if (roomSessions(meta.roomUuid).isEmpty()) {
+                recordRecentContentLocked(meta.noteUuid, liveText)
+                return@withLock null
+            }
 
             val liveNote = sharedDao.noteById(noteId)
             val title = liveNote?.title ?: meta.title
@@ -2119,6 +2090,7 @@ class LanSpaceService(
             )
             lastSyncedMd5ByNoteUuid[meta.noteUuid] = newMd5
             lastSyncedContentByNoteUuid[meta.noteUuid] = liveText
+            lastSentEditMd5ByNoteUuid[meta.noteUuid] = newMd5
             recordRecentContentLocked(meta.noteUuid, liveText)
             if (lastBroadcastCursor?.second == meta.noteUuid) {
                 lastBroadcastCursorRoomUuid = meta.roomUuid
@@ -2242,27 +2214,7 @@ class LanSpaceService(
             }
         }
 
-        val protectedUuids = linkedSetOf<String>()
-        val announcements = lanBranches.map { branch ->
-            val space = freshSpaces[branch.space.uuid] ?: branch.space
-            val cred = loadLanRoomCredential(roomKeyStore, space.uuid)
-            val isProtected = cred != null
-            if (isProtected) protectedUuids += space.uuid
-            val effectiveMetaTs = maxOf(
-                space.updatedInstant.toEpochMilliseconds(),
-                metaTsByRoomUuid[space.uuid] ?: 0L,
-            )
-            LanRoomAnnouncement(
-                roomUuid = space.uuid,
-                roomName = space.name,
-                accentColor = space.accentColor?.name,
-                hostDeviceId = transport.localDeviceId,
-                requiresPassword = isProtected,
-                roomMetaUpdatedAtMillis = effectiveMetaTs,
-                passwordUpdatedAtMillis = cred?.updatedAtMillis ?: 0L,
-            )
-        }
-        protectedRoomUuidsState.value = protectedUuids
+        val announcements = announcementsOf(lanBranches.map { freshSpaces[it.space.uuid] ?: it.space }, metaTsByRoomUuid)
         val changedList = announcements != cachedAnnouncements
         cachedAnnouncements = announcements
         if (changedList) {
@@ -2358,6 +2310,8 @@ class LanSpaceService(
                     recordRecentContentLocked(patch.noteUuid, mergeResult.previousText)
                     recordRecentContentLocked(patch.noteUuid, patch.content)
                     recordRecentContentLocked(patch.noteUuid, mergedText)
+                    val hasBase = preResolvedBase != null || md5Hex(mergeResult.previousText) == patch.baseContentMd5
+                    if (!hasBase && mergedText == patch.content) keepReplacedTextLocked(existing, mergeResult.previousText)
                     if (mergedText == patch.content) {
                         lastSyncedMd5ByNoteUuid[patch.noteUuid] = md5Hex(mergedText)
                         lastSyncedContentByNoteUuid[patch.noteUuid] = mergedText
@@ -2373,22 +2327,7 @@ class LanSpaceService(
                         newText = mergedText,
                         excludeDeviceId = patch.senderDeviceId,
                     )
-                    if (patch.cursorStart != null && patch.cursorEnd != null) {
-                        val mappedStart = mapOffsetAcrossDiff(patch.content, mergedText, patch.cursorStart)
-                        val mappedEnd = mapOffsetAcrossDiff(patch.content, mergedText, patch.cursorEnd)
-                        upsertRemoteCursor(
-                            LanRemoteCursor(
-                                deviceId = patch.senderDeviceId,
-                                deviceName = senderName,
-                                roomUuid = patch.roomUuid,
-                                noteUuid = patch.noteUuid,
-                                selectionStart = mappedStart,
-                                selectionEnd = mappedEnd,
-                                colorIndex = lanPeerColorIndex(patch.senderDeviceId),
-                                updatedAtMillis = patch.updatedAtMillis,
-                            )
-                        )
-                    }
+                    showPatchCursor(patch, senderName, mergedText)
                     val updatedAt = maxOf(clock.now().toEpochMilliseconds(), patch.updatedAtMillis)
                     if (mergedTitle != existing.title) {
                         persistRemoteNoteNow(existing.id, patch.noteUuid, mergedTitle, mergedText, updatedAt)
@@ -2404,22 +2343,7 @@ class LanSpaceService(
                     recordRecentContentLocked(patch.noteUuid, text)
                     lastSyncedMd5ByNoteUuid[patch.noteUuid] = md5Hex(text)
                     lastSyncedContentByNoteUuid[patch.noteUuid] = text
-                    if (patch.cursorStart != null && patch.cursorEnd != null) {
-                        val mappedStart = mapOffsetAcrossDiff(patch.content, text, patch.cursorStart)
-                        val mappedEnd = mapOffsetAcrossDiff(patch.content, text, patch.cursorEnd)
-                        upsertRemoteCursor(
-                            LanRemoteCursor(
-                                deviceId = patch.senderDeviceId,
-                                deviceName = senderName,
-                                roomUuid = patch.roomUuid,
-                                noteUuid = patch.noteUuid,
-                                selectionStart = mappedStart,
-                                selectionEnd = mappedEnd,
-                                colorIndex = lanPeerColorIndex(patch.senderDeviceId),
-                                updatedAtMillis = patch.updatedAtMillis,
-                            )
-                        )
-                    }
+                    showPatchCursor(patch, senderName, text)
                     if (patch.title.isNotBlank() && patch.title != existing.title && patch.updatedAtMillis > openUpdatedMs) {
                         val updatedAt = maxOf(clock.now().toEpochMilliseconds(), patch.updatedAtMillis)
                         persistRemoteNoteNow(existing.id, patch.noteUuid, patch.title, text, updatedAt)
@@ -2459,22 +2383,9 @@ class LanSpaceService(
                     recordRecentContentLocked(patch.noteUuid, mergedContent)
                     lastSyncedMd5ByNoteUuid[patch.noteUuid] = md5Hex(mergedContent)
                     lastSyncedContentByNoteUuid[patch.noteUuid] = mergedContent
-                    if (patch.cursorStart != null && patch.cursorEnd != null) {
-                        val mappedStart = mapOffsetAcrossDiff(patch.content, mergedContent, patch.cursorStart)
-                        val mappedEnd = mapOffsetAcrossDiff(patch.content, mergedContent, patch.cursorEnd)
-                        upsertRemoteCursor(
-                            LanRemoteCursor(
-                                deviceId = patch.senderDeviceId,
-                                deviceName = senderName,
-                                roomUuid = patch.roomUuid,
-                                noteUuid = patch.noteUuid,
-                                selectionStart = mappedStart,
-                                selectionEnd = mappedEnd,
-                                colorIndex = lanPeerColorIndex(patch.senderDeviceId),
-                                updatedAtMillis = patch.updatedAtMillis,
-                            )
-                        )
-                    }
+                    showPatchCursor(patch, senderName, mergedContent)
+                    val hasBase = preResolvedBase != null || currentMd5 == patch.baseContentMd5
+                    if (!hasBase && mergedContent != currentText) keepReplacedTextLocked(existing, currentText)
                     if (mergedContent != existing.content || mergedTitle != existing.title) {
                         persistRemoteNoteNow(
                             noteId = existing.id,
@@ -2493,6 +2404,23 @@ class LanSpaceService(
             runCatching { senderSession.sendMessage(LanMessage.SnapshotRequest(patch.roomUuid)) }
         }
         requestMissingAttachments(patch.roomUuid, missingAttachments, preferredSession = senderSession)
+    }
+
+    // The sender's cursor, its offsets in the patch's text moved to those of the text shown here
+    private fun showPatchCursor(patch: LanMessage.NoteContentPatch, senderName: String, shownText: String) {
+        if (patch.cursorStart == null || patch.cursorEnd == null) return
+        upsertRemoteCursor(
+            LanRemoteCursor(
+                deviceId = patch.senderDeviceId,
+                deviceName = senderName,
+                roomUuid = patch.roomUuid,
+                noteUuid = patch.noteUuid,
+                selectionStart = mapOffsetAcrossDiff(patch.content, shownText, patch.cursorStart),
+                selectionEnd = mapOffsetAcrossDiff(patch.content, shownText, patch.cursorEnd),
+                colorIndex = lanPeerColorIndex(patch.senderDeviceId),
+                updatedAtMillis = patch.updatedAtMillis,
+            )
+        )
     }
 
     private suspend fun applyRemoteCursorUpdate(msg: LanMessage.NoteCursorUpdate, session: PeerSession) {
@@ -2682,19 +2610,6 @@ class LanSpaceService(
         }
     }
 
-    private suspend fun collectSpaceNoteUuids(spaceId: Long): List<String> {
-        val containerIds = driveDao.allContainers().filter { it.spaceId == spaceId }.map { it.id }.toSet()
-        val folderIds = driveDao.allFolders().filter {
-            (it.containerId == null && it.spaceId == spaceId) || (it.containerId != null && it.containerId in containerIds)
-        }.map { it.id }.toSet()
-        return driveDao.allNotes().mapNotNull { row ->
-            val note = sharedDao.noteById(row.id) ?: return@mapNotNull null
-            if ((note.folderId != null && note.folderId in folderIds) || (note.containerId != null && note.containerId in containerIds)) {
-                note.uuid
-            } else null
-        }
-    }
-
     private suspend fun applySnapshotOrDelta(
         roomUuid: String,
         roomName: String,
@@ -2705,8 +2620,11 @@ class LanSpaceService(
         deleted: List<LanDeletedDto>,
         senderSession: PeerSession,
         roomMetaUpdatedAtMillis: Long = 0L,
+        isSnapshot: Boolean = false,
     ) {
         val mutex = roomMutexFor(roomUuid)
+        var keptOpenNoteId: Long? = null
+        val keptPatchesToSend = mutableListOf<LanMessage.NoteContentPatch>()
         val missingAttachments = linkedSetOf<String>()
         var spaceMetaChanged = false
         var replyDeltaToSender: LanMessage.SpaceStructureDelta? = null
@@ -2758,6 +2676,10 @@ class LanSpaceService(
             val remoteTsByKey = mutableMapOf<Pair<String, String>, Long>()
             val containerIdByUuid = mutableMapOf<String, Long>()
             val folderIdByUuid = mutableMapOf<String, Long>()
+            // holdForDrive first saves the open note, which dates its row now: its text is only as
+            // recent as its last edit, the date the peer was sent
+            val unsavedOpenNoteId = noteRepository.noteEditorSession.editorStateFlow.value
+                .takeIf { isSnapshot && it.textFieldValue.text != it.savedText }?.noteId
 
             noteRepository.noteEditorSession.holdForDrive {
                 for (dto in containers) {
@@ -2938,7 +2860,9 @@ class LanSpaceService(
                         }
                         if (!existing.holdsItsText || existing.waitsForSeal) continue
                         val openId = noteRepository.noteEditorSession.openNoteId
-                        val localUpdatedMs = if (openId == existing.id) {
+                        val localUpdatedMs = if (openId == existing.id && unsavedOpenNoteId == existing.id) {
+                            noteRepository.noteEditorSession.lastLocalEditMillis
+                        } else if (openId == existing.id) {
                             maxOf(existing.updatedInstant.toEpochMilliseconds(), noteRepository.noteEditorSession.lastLocalEditMillis)
                         } else {
                             existing.updatedInstant.toEpochMilliseconds()
@@ -2955,79 +2879,42 @@ class LanSpaceService(
                             continue
                         }
                         val base = lastSyncedContentByNoteUuid[dto.uuid]
-                        var resolvedText = existing.content
-                        var resolvedTitle = existing.title
+                        fun mergeWith(currentText: String) = mergeIncomingNoteLocked(
+                            existing = existing,
+                            dto = dto,
+                            currentText = currentText,
+                            base = base,
+                            localUpdatedMs = localUpdatedMs,
+                            localStructuralTs = localStructuralTs,
+                            remoteStructuralWins = remoteStructuralWins,
+                            peerDeviceId = senderSession.peerDeviceId,
+                            isSnapshot = isSnapshot,
+                        )
+                        var previousText = existing.content
+                        var resolved = MergedIncomingNote(existing.content, existing.title)
                         if (openId == existing.id) {
-                            var capturedTitle = existing.title
+                            var captured = resolved
                             val res = noteRepository.noteEditorSession.applyLiveRemoteMerge(
                                 noteId = existing.id,
                                 markSaved = true,
-                            ) { currentText ->
-                                val merged = if (existing.deletedAt != null) {
-                                    dto.content
-                                } else if (md5Hex(currentText) == md5Hex(dto.content)) {
-                                    currentText
-                                } else {
-                                    mergeLanNoteText(
-                                        base = base,
-                                        mine = currentText,
-                                        theirs = dto.content,
-                                        mineUpdatedAt = localUpdatedMs,
-                                        theirsUpdatedAt = dto.updatedAtMillis,
-                                        myDeviceId = transport.localDeviceId,
-                                        theirDeviceId = senderSession.peerDeviceId,
-                                    )
-                                }
-                                capturedTitle = if (
-                                    dto.title.isNotBlank() &&
-                                    dto.title != existing.title &&
-                                    (existing.deletedAt != null || remoteStructuralWins || lastSyncedMd5ByNoteUuid[dto.uuid] == md5Hex(currentText))
-                                ) {
-                                    dto.title
-                                } else {
-                                    existing.title
-                                }
-                                merged
-                            }
+                            ) { currentText -> mergeWith(currentText).also { captured = it }.text }
                             when (res) {
                                 is LiveRemoteMergeResult.Applied -> {
-                                    resolvedText = res.mergedText
-                                    resolvedTitle = capturedTitle
+                                    previousText = res.previousText
+                                    resolved = captured
                                     shiftRemoteCursorsForNote(roomUuid, dto.uuid, res.previousText, res.mergedText)
                                 }
                                 is LiveRemoteMergeResult.Unchanged -> {
-                                    resolvedText = res.text
-                                    resolvedTitle = capturedTitle
+                                    previousText = res.text
+                                    resolved = captured
                                 }
                                 LiveRemoteMergeResult.NotOpen -> Unit
                             }
                         } else {
-                            val currentText = existing.content
-                            resolvedText = if (existing.deletedAt != null) {
-                                dto.content
-                            } else if (md5Hex(currentText) == md5Hex(dto.content)) {
-                                currentText
-                            } else {
-                                mergeLanNoteText(
-                                    base = base,
-                                    mine = currentText,
-                                    theirs = dto.content,
-                                    mineUpdatedAt = localUpdatedMs,
-                                    theirsUpdatedAt = dto.updatedAtMillis,
-                                    myDeviceId = transport.localDeviceId,
-                                    theirDeviceId = senderSession.peerDeviceId,
-                                )
-                            }
-                            resolvedTitle = if (
-                                dto.title.isNotBlank() &&
-                                dto.title != existing.title &&
-                                (existing.deletedAt != null || remoteStructuralWins || lastSyncedMd5ByNoteUuid[dto.uuid] == md5Hex(currentText))
-                            ) {
-                                dto.title
-                            } else {
-                                existing.title
-                            }
+                            resolved = mergeWith(existing.content)
                         }
+                        val resolvedText = resolved.text
+                        val resolvedTitle = resolved.title
                         val resolvedFolderId = if (existing.deletedAt != null || remoteStructuralWins) targetFolderId else existing.folderId
                         val resolvedContainerId = if (existing.deletedAt != null || remoteStructuralWins) targetContainerId else existing.containerId
                         val resolvedPosition = if (existing.deletedAt != null || remoteStructuralWins) dto.position else existing.position
@@ -3041,10 +2928,29 @@ class LanSpaceService(
                             anyLocalWon = true
                             replyableLocalWon = true
                         }
+                        recordRecentContentLocked(dto.uuid, previousText)
                         recordRecentContentLocked(dto.uuid, dto.content)
                         recordRecentContentLocked(dto.uuid, resolvedText)
-                        lastSyncedMd5ByNoteUuid[dto.uuid] = md5Hex(resolvedText)
-                        lastSyncedContentByNoteUuid[dto.uuid] = resolvedText
+                        if (resolved.dropsLocalText) keepReplacedTextLocked(existing, previousText)
+                        // The text the peer holds, even when another one was kept here
+                        lastSyncedMd5ByNoteUuid[dto.uuid] = md5Hex(dto.content)
+                        lastSyncedContentByNoteUuid[dto.uuid] = dto.content
+                        if (resolved.isAheadOfPeer && !hasPendingImports(resolvedText)) {
+                            if (openId == existing.id) {
+                                keptOpenNoteId = existing.id
+                            } else {
+                                keptPatchesToSend += LanMessage.NoteContentPatch(
+                                    roomUuid = roomUuid,
+                                    noteUuid = dto.uuid,
+                                    title = resolvedTitle,
+                                    content = resolvedText,
+                                    baseContentMd5 = md5Hex(dto.content),
+                                    updatedAtMillis = maxOf(localStructuralTs, dto.updatedAtMillis),
+                                    senderDeviceId = transport.localDeviceId,
+                                    senderDeviceName = transport.localDeviceName,
+                                )
+                            }
+                        }
                         val needsDbUpdate = resolvedText != existing.content ||
                             resolvedTitle != existing.title ||
                             existing.folderId != resolvedFolderId ||
@@ -3061,7 +2967,7 @@ class LanSpaceService(
                                 containerId = resolvedContainerId,
                                 position = resolvedPosition,
                                 deletedAt = null,
-                                updatedAt = maxOf(localUpdatedMs, localStructuralTs, dto.updatedAtMillis),
+                                updatedAt = maxOf(existing.updatedInstant.toEpochMilliseconds(), localStructuralTs, dto.updatedAtMillis),
                             )
                             remoteStructureApplied = true
                         }
@@ -3117,21 +3023,7 @@ class LanSpaceService(
                                 prevSynced?.notes?.get(tomb.uuid)?.logicalTs ?: 0L,
                             )
                             if (existing.deletedAt == null && isRemoteNewer(tomb.deletedAtMillis, localTs, senderSession.peerDeviceId)) {
-                                persistMutex.withLock { pendingRemotePersists.remove(tomb.uuid)?.job?.cancel() }
-                                if (noteRepository.noteEditorSession.openNoteId == existing.id) {
-                                    val openText = noteRepository.noteEditorSession.editorStateFlow.value.textFieldValue.text
-                                    noteRepository.noteEditorSession.leaveOpenNote(existing.id, openText)
-                                }
-                                sharedDao.updateNoteFromShared(
-                                    id = existing.id,
-                                    title = existing.title,
-                                    content = existing.content,
-                                    folderId = existing.folderId,
-                                    containerId = existing.containerId,
-                                    position = existing.position,
-                                    deletedAt = tomb.deletedAtMillis,
-                                    updatedAt = tomb.deletedAtMillis,
-                                )
+                                trashNoteFromPeer(existing, tomb.deletedAtMillis)
                                 remoteTsByKey["note" to tomb.uuid] = tomb.deletedAtMillis
                                 remoteStructureApplied = true
                             } else if (existing.deletedAt == null) {
@@ -3157,12 +3049,7 @@ class LanSpaceService(
                             )
                             if (existing.deletedAt == null && existing.sealedHead == null && isRemoteNewer(tomb.deletedAtMillis, localTs, senderSession.peerDeviceId)) {
                                 sharedDao.allNotesInFolder(existing.id).forEach { n ->
-                                    persistMutex.withLock { pendingRemotePersists.remove(n.uuid)?.job?.cancel() }
-                                    if (noteRepository.noteEditorSession.openNoteId == n.id) {
-                                        val openText = noteRepository.noteEditorSession.editorStateFlow.value.textFieldValue.text
-                                        noteRepository.noteEditorSession.leaveOpenNote(n.id, openText)
-                                    }
-                                    sharedDao.updateNoteFromShared(n.id, n.title, n.content, n.folderId, n.containerId, n.position, tomb.deletedAtMillis, tomb.deletedAtMillis)
+                                    trashNoteFromPeer(n, tomb.deletedAtMillis)
                                     remoteTsByKey["note" to n.uuid] = tomb.deletedAtMillis
                                 }
                                 sharedDao.updateFolderFromLan(existing.id, existing.name, existing.containerId, existing.spaceId, existing.position, tomb.deletedAtMillis, tomb.deletedAtMillis)
@@ -3190,22 +3077,12 @@ class LanSpaceService(
                             )
                             if (existing.deletedAt == null && !existing.isEncrypted && isRemoteNewer(tomb.deletedAtMillis, localTs, senderSession.peerDeviceId)) {
                                 sharedDao.allNotesInContainer(existing.id).forEach { n ->
-                                    persistMutex.withLock { pendingRemotePersists.remove(n.uuid)?.job?.cancel() }
-                                    if (noteRepository.noteEditorSession.openNoteId == n.id) {
-                                        val openText = noteRepository.noteEditorSession.editorStateFlow.value.textFieldValue.text
-                                        noteRepository.noteEditorSession.leaveOpenNote(n.id, openText)
-                                    }
-                                    sharedDao.updateNoteFromShared(n.id, n.title, n.content, n.folderId, n.containerId, n.position, tomb.deletedAtMillis, tomb.deletedAtMillis)
+                                    trashNoteFromPeer(n, tomb.deletedAtMillis)
                                     remoteTsByKey["note" to n.uuid] = tomb.deletedAtMillis
                                 }
                                 sharedDao.allFoldersInContainer(existing.id).forEach { f ->
                                     sharedDao.allNotesInFolder(f.id).forEach { n ->
-                                        persistMutex.withLock { pendingRemotePersists.remove(n.uuid)?.job?.cancel() }
-                                        if (noteRepository.noteEditorSession.openNoteId == n.id) {
-                                            val openText = noteRepository.noteEditorSession.editorStateFlow.value.textFieldValue.text
-                                            noteRepository.noteEditorSession.leaveOpenNote(n.id, openText)
-                                        }
-                                        sharedDao.updateNoteFromShared(n.id, n.title, n.content, n.folderId, n.containerId, n.position, tomb.deletedAtMillis, tomb.deletedAtMillis)
+                                        trashNoteFromPeer(n, tomb.deletedAtMillis)
                                         remoteTsByKey["note" to n.uuid] = tomb.deletedAtMillis
                                     }
                                     sharedDao.updateFolderFromLan(f.id, f.name, f.containerId, f.spaceId, f.position, tomb.deletedAtMillis, tomb.deletedAtMillis)
@@ -3268,6 +3145,8 @@ class LanSpaceService(
             refreshCachedAnnouncements()
             transport.notifyRoomsChanged()
         }
+        keptOpenNoteId?.let { localEditSignal?.trySend(it) }
+        for (patch in keptPatchesToSend) sendMessageOrDisconnect(senderSession, patch)
         if (replyDeltaToSender != null) {
             sendMessageOrDisconnect(senderSession, replyDeltaToSender)
         }
@@ -3281,6 +3160,98 @@ class LanSpaceService(
             }
         }
         requestMissingAttachments(roomUuid, missingAttachments, preferredSession = senderSession)
+    }
+
+    // Inside holdForDrive only
+    private suspend fun trashNoteFromPeer(note: NoteEntity, deletedAtMillis: Long) {
+        persistMutex.withLock { pendingRemotePersists.remove(note.uuid)?.job?.cancel() }
+        val session = noteRepository.noteEditorSession
+        if (session.openNoteId == note.id) session.leaveOpenNote(note.id, session.editorStateFlow.value.textFieldValue.text)
+        sharedDao.updateNoteFromShared(
+            id = note.id,
+            title = note.title,
+            content = note.content,
+            folderId = note.folderId,
+            containerId = note.containerId,
+            position = note.position,
+            deletedAt = deletedAtMillis,
+            updatedAt = deletedAtMillis,
+        )
+    }
+
+    private data class MergedIncomingNote(
+        val text: String,
+        val title: String,
+        // The peer's text is the last one shared with it, or was merged with the one here: it lacks
+        // what was typed here while it was away
+        val isAheadOfPeer: Boolean = false,
+        // The peer's text replaces one that it may never have had
+        val dropsLocalText: Boolean = false,
+    )
+
+    // What a note becomes when a peer sends its whole copy of it, currentText being its text here.
+    // isSnapshot: the first exchange of a connection, where the peer's copy may be an old one
+    private fun mergeIncomingNoteLocked(
+        existing: NoteEntity,
+        dto: LanNoteDto,
+        currentText: String,
+        base: String?,
+        localUpdatedMs: Long,
+        localStructuralTs: Long,
+        remoteStructuralWins: Boolean,
+        peerDeviceId: String,
+        isSnapshot: Boolean,
+    ): MergedIncomingNote {
+        val isDeleted = existing.deletedAt != null
+        val takesTitle = isDeleted || remoteStructuralWins ||
+            (!isSnapshot && lastSyncedMd5ByNoteUuid[dto.uuid] == md5Hex(currentText))
+        val title = if (dto.title.isNotBlank() && takesTitle) dto.title else existing.title
+        if (isDeleted || currentText == dto.content) return MergedIncomingNote(dto.content, title)
+        // An old copy: a text this note has already moved on from, or one that is not newer than an
+        // unedited text here. The base says nothing of it, mergeLanNoteText would take it
+        val isOldCopy = isSnapshot && dto.content != base && (
+            md5Hex(dto.content) in seenMd5sByNoteUuid[dto.uuid].orEmpty() ||
+                (currentText == base && !remoteStructuralWins)
+            )
+        if (isOldCopy) return MergedIncomingNote(currentText, title)
+        val merged = mergeLanNoteText(
+            base = base,
+            mine = currentText,
+            theirs = dto.content,
+            // The clock the snapshot's own dates follow, so that both sides decide alike
+            mineUpdatedAt = if (isSnapshot) localStructuralTs else localUpdatedMs,
+            theirsUpdatedAt = dto.updatedAtMillis,
+            myDeviceId = transport.localDeviceId,
+            theirDeviceId = peerDeviceId,
+        )
+        return MergedIncomingNote(
+            text = merged,
+            title = title,
+            isAheadOfPeer = isSnapshot && base != null && currentText != base && merged != dto.content,
+            dropsLocalText = merged == dto.content &&
+                (base == null || (isSnapshot && currentText == base && lastSentEditMd5ByNoteUuid[dto.uuid] == md5Hex(currentText))),
+        )
+    }
+
+    // A whole text about to be replaced by a peer's, with no merge: its version history gives it back.
+    // It is no base either for the patches that follow, which were not made from it
+    private suspend fun keepReplacedTextLocked(note: NoteEntity, text: String) {
+        recentContentByNoteUuid[note.uuid]?.remove(md5Hex(text))
+        if (text.isBlank()) return
+        try {
+            versionHistory?.recordSnapshot(
+                noteUuid = note.uuid,
+                title = note.title,
+                content = text,
+                noteUpdatedMillis = note.updatedInstant.toEpochMilliseconds(),
+                savedAtMillis = clock.now().toEpochMilliseconds(),
+                reason = NoteSnapshotReason.CONFLICT_MERGE,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A full disk must not stop the sync
+        }
     }
 
     private suspend fun buildSnapshotLocked(space: SpaceEntity): LanMessage.Snapshot {
@@ -3308,10 +3279,7 @@ class LanSpaceService(
                 ((it.containerId == null && it.spaceId == space.id) || (it.containerId != null && it.containerId in containerById))
         }
         val folderById = allFolders.associateBy { it.id }
-        val allNotes = driveDao.allNotes().mapNotNull { row -> sharedDao.noteById(row.id) }.filter { n ->
-            n.holdsItsText && !n.waitsForSeal &&
-                ((n.folderId != null && n.folderId in folderById) || (n.folderId == null && n.containerId != null && n.containerId in containerById))
-        }
+        val allNotes = syncableNotesOf(space, folderById.keys, containerById.keys)
 
         val prev = lastSyncedStructureByRoom[space.uuid]
         val departures = roomDepartureTombstones.getOrPut(space.uuid) { mutableMapOf() }
@@ -3500,10 +3468,7 @@ class LanSpaceService(
                 ((it.containerId == null && it.spaceId == space.id) || (it.containerId != null && it.containerId in containerById))
         }
         val folderById = allFolders.associateBy { it.id }
-        val allNotes = driveDao.allNotes().mapNotNull { row -> sharedDao.noteById(row.id) }.filter { n ->
-            n.holdsItsText && !n.waitsForSeal &&
-                ((n.folderId != null && n.folderId in folderById) || (n.folderId == null && n.containerId != null && n.containerId in containerById))
-        }
+        val allNotes = syncableNotesOf(space, folderById.keys, containerById.keys)
 
         val incomingContainerUuids = if (prevSynced == null) incomingDelta.containers.mapTo(HashSet()) { it.uuid } else emptySet()
         val incomingFolderUuids = if (prevSynced == null) incomingDelta.folders.mapTo(HashSet()) { it.uuid } else emptySet()
@@ -3578,16 +3543,21 @@ class LanSpaceService(
         val folderById = allFolders.associateBy { it.id }
         val openState = noteRepository.noteEditorSession.editorStateFlow.value
         val names = linkedSetOf<String>()
-        driveDao.allNotes().mapNotNull { row -> sharedDao.noteById(row.id) }.forEach { n ->
-            if (n.deletedAt == null && n.holdsItsText && !n.waitsForSeal &&
-                ((n.folderId != null && n.folderId in folderById) || (n.folderId == null && n.containerId != null && n.containerId in containerById))
-            ) {
+        syncableNotesOf(space, folderById.keys, containerById.keys).forEach { n ->
+            if (n.deletedAt == null) {
                 val text = if (openState.noteId == n.id) openState.textFieldValue.text else n.content
                 names += attachmentNamesOf(text)
             }
         }
         return names
     }
+
+    // The notes of a room that go to its peers, read in one query, those of its given folders and containers
+    private suspend fun syncableNotesOf(space: SpaceEntity, folderIds: Set<Long>, containerIds: Set<Long>): List<NoteEntity> =
+        sharedDao.allNotesInSpace(space.id).filter { n ->
+            n.holdsItsText && !n.waitsForSeal &&
+                if (n.folderId != null) n.folderId in folderIds else n.containerId != null && n.containerId in containerIds
+        }
 
     private suspend fun resolveFolderSpaceId(folder: FolderEntity): Long? =
         if (folder.containerId != null) sharedDao.containerById(folder.containerId)?.spaceId else folder.spaceId
@@ -3710,8 +3680,9 @@ class LanSpaceService(
 
     private fun launchAttachmentTimeout(roomUuid: String, storedName: String, peerDeviceId: String): Job =
         scope.launch {
-            delay(ATTACHMENT_REQUEST_TIMEOUT_MS)
-            failOverOrFailAttachmentRequest(roomUuid, storedName, peerDeviceId)
+            delay(attachmentTimeoutMillis)
+            // In a job of its own: it cancels this one, and could then send nothing to the next peer
+            scope.launch { failOverOrFailAttachmentRequest(roomUuid, storedName, peerDeviceId) }
         }
 
     private suspend fun failOverOrFailAttachmentRequest(
@@ -3818,7 +3789,7 @@ class LanSpaceService(
         }
     }
 
-    private suspend fun receiveAttachmentChunk(chunk: LanMessage.AttachmentChunk) {
+    private suspend fun receiveAttachmentChunk(chunk: LanMessage.AttachmentChunk, senderDeviceId: String) {
         if (!STORED_NAME.matches(chunk.storedName)) return
         if (chunk.totalChunks <= 0 || chunk.chunkIndex !in 0 until chunk.totalChunks) return
         if (chunk.totalChunks.toLong() * LAN_ATTACHMENT_CHUNK_BYTES > LAN_MAX_ATTACHMENT_BYTES + LAN_ATTACHMENT_CHUNK_BYTES) return
@@ -3828,9 +3799,13 @@ class LanSpaceService(
 
         val key = chunk.roomUuid to chunk.storedName
         val completed: ByteArray? = attachmentMutex.withLock {
-            val active = activeAttachmentRequests[key] ?: return@withLock null
-            active.timeoutJob?.cancel()
-            active.timeoutJob = launchAttachmentTimeout(chunk.roomUuid, chunk.storedName, active.assignedPeerId)
+            // A peer sends a few files at a time: while its chunks come, those still queued there wait too
+            for ((requestKey, request) in activeAttachmentRequests) {
+                if (requestKey != key && request.assignedPeerId != senderDeviceId) continue
+                request.timeoutJob?.cancel()
+                request.timeoutJob = launchAttachmentTimeout(request.roomUuid, request.storedName, request.assignedPeerId)
+            }
+            if (key !in activeAttachmentRequests) return@withLock null
             val acc = incomingAttachments.getOrPut(key) { ChunkAccumulator(chunk.totalChunks) }
             if (acc.totalChunks != chunk.totalChunks) {
                 incomingAttachments[key] = ChunkAccumulator(chunk.totalChunks).also { it.chunks[chunk.chunkIndex] = bytes }
@@ -3932,23 +3907,39 @@ class LanSpaceService(
     }
 
     private suspend fun refreshCachedAnnouncements() {
-        val spaces = spaceDao.liveSpaces().filter { it.isLanSpace }
+        cachedAnnouncements = announcementsOf(spaceDao.liveSpaces().filter { it.isLanSpace })
+    }
+
+    // Also tells protectedRoomUuidsFlow which of these rooms have a password
+    private suspend fun announcementsOf(
+        spaces: List<SpaceEntity>,
+        metaTsByRoomUuid: Map<String, Long> = emptyMap(),
+    ): List<LanRoomAnnouncement> {
         val protectedUuids = linkedSetOf<String>()
-        cachedAnnouncements = spaces.map { s ->
-            val cred = loadLanRoomCredential(roomKeyStore, s.uuid)
-            val isProtected = cred != null
-            if (isProtected) protectedUuids += s.uuid
+        val announcements = spaces.map { space ->
+            val cred = loadLanRoomCredential(roomKeyStore, space.uuid)
+            if (cred != null) protectedUuids += space.uuid
             LanRoomAnnouncement(
-                roomUuid = s.uuid,
-                roomName = s.name,
-                accentColor = s.accentColor?.name,
+                roomUuid = space.uuid,
+                roomName = space.name,
+                accentColor = space.accentColor?.name,
                 hostDeviceId = transport.localDeviceId,
-                requiresPassword = isProtected,
-                roomMetaUpdatedAtMillis = s.updatedInstant.toEpochMilliseconds(),
+                requiresPassword = cred != null,
+                roomMetaUpdatedAtMillis = maxOf(space.updatedInstant.toEpochMilliseconds(), metaTsByRoomUuid[space.uuid] ?: 0L),
                 passwordUpdatedAtMillis = cred?.updatedAtMillis ?: 0L,
             )
         }
         protectedRoomUuidsState.value = protectedUuids
+        return announcements
+    }
+
+    private suspend fun sendFirstSnapshot(session: PeerSession, space: SpaceEntity) {
+        val (snapshot, localAttachments) = roomMutexFor(space.uuid).withLock {
+            buildSnapshotLocked(space) to collectSpaceAttachmentNamesLocked(space)
+        }
+        session.sendMessage(snapshot)
+        sendLocalCursorToSession(session)
+        requestMissingAttachments(space.uuid, localAttachments, preferredSession = session, forceRetry = true)
     }
 
     private suspend fun sendHello(session: PeerSession, space: SpaceEntity) {
@@ -4007,10 +3998,6 @@ class LanSpaceService(
         sessionsByRoom[roomUuid]?.get(peerDeviceId)
     }
 
-    private suspend fun hasSession(roomUuid: String, peerDeviceId: String): Boolean = sessionsMutex.withLock {
-        sessionsByRoom[roomUuid]?.containsKey(peerDeviceId) == true
-    }
-
     private suspend fun hasSessionOrDialing(roomUuid: String, peerDeviceId: String): Boolean = sessionsMutex.withLock {
         sessionsByRoom[roomUuid]?.containsKey(peerDeviceId) == true || (roomUuid to peerDeviceId) in inFlightDials
     }
@@ -4037,14 +4024,33 @@ class LanSpaceService(
                     return@withLock false
                 }
             }
-            existing.connection.close()
+            existing.close()
         }
         map[session.peerDeviceId] = session
+        session.keepAliveJob = launchKeepAlive(session)
         updateRoomStatusLocked()
         true
     }
 
+    // Both read loops take 30 s without a frame for a dead socket: a Ping, and the Pong it brings
+    // back, keep the two sides of an idle room open. A failed send only closes the connection, and
+    // the read loop then ends the session
+    private fun launchKeepAlive(session: PeerSession): Job = scope.launch {
+        while (true) {
+            delay(keepAliveIntervalMillis)
+            try {
+                session.sendMessage(LanMessage.Ping(clock.now().toEpochMilliseconds()))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                session.connection.close()
+                return@launch
+            }
+        }
+    }
+
     private suspend fun unregisterSession(session: PeerSession) {
+        session.keepAliveJob?.cancel()
         val removed = sessionsMutex.withLock {
             val map = sessionsByRoom[session.roomUuid] ?: return@withLock false
             if (map[session.peerDeviceId] === session) {
@@ -4071,7 +4077,7 @@ class LanSpaceService(
     private suspend fun closeSessionsForRoom(roomUuid: String) {
         flushAllPendingRemotePersists()
         sessionsMutex.withLock {
-            sessionsByRoom.remove(roomUuid)?.values?.forEach { it.connection.close() }
+            sessionsByRoom.remove(roomUuid)?.values?.forEach { it.close() }
             updateRoomStatusLocked()
         }
         removeRemoteCursorsForRoom(roomUuid)

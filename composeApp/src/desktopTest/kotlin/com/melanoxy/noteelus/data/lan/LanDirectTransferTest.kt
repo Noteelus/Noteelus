@@ -109,7 +109,7 @@ class LanDirectTransferTest {
             storage = storage,
             noteFiles = noteFiles,
             roomKeyStore = InMemoryLockStore(),
-            passwordIterations = 1_000,
+            passwordIterations = 100_000,
         )
         val direct = LanDirectTransferService(
             transport = transport,

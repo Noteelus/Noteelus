@@ -147,6 +147,16 @@ interface SharedDriveDao {
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE containerId = :containerId")
     suspend fun allFoldersInContainer(containerId: Long): List<FolderEntity>
 
+    // Every note row of a Space, the trashed and the sealed ones too, whole: in its folders, in the
+    // folders of its containers, or directly in its containers
+    @Query(
+        "SELECT * FROM $NOTE_TABLE_NAME WHERE folderId IN (" +
+            "SELECT f.id FROM $FOLDER_TABLE_NAME AS f LEFT JOIN $CONTAINER_TABLE_NAME AS c ON c.id = f.containerId " +
+            "WHERE (f.containerId IS NULL AND f.spaceId = :spaceId) OR c.spaceId = :spaceId) " +
+            "OR containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId) ORDER BY id"
+    )
+    suspend fun allNotesInSpace(spaceId: Long): List<NoteEntity>
+
     @Query("UPDATE $NOTE_TABLE_NAME SET title = :title, content = :content, folderId = :folderId, containerId = :containerId, position = :position, deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id")
     suspend fun updateNoteFromShared(
         id: Long,
