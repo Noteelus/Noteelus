@@ -44,7 +44,8 @@ class PaneEnterRulesTest {
 
     // ---- THE WINDOW ----
 
-    private suspend fun launch(text: String, mode: LayoutMode = LayoutMode.Advanced, width: Int = 1400, height: Int = 1000, drawn: String): TestScene {
+    // High enough for the call-out at the end of the note to be drawn in the narrow pane beside the editor
+    private suspend fun launch(text: String, mode: LayoutMode = LayoutMode.Advanced, width: Int = 1400, height: Int = 1800, drawn: String): TestScene {
         app.userPreferencesRepository.setLayout(mode, DesktopLayout())
         val (folder, notes) = app.folder("Démo", "La note" to text)
         val launched = TestScene(width, height) { App(AppConfiguration(width.dp, height.dp)) }.also { scene = it }

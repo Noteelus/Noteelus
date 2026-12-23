@@ -139,8 +139,8 @@ class PictureCaretTest {
     fun aTapAboveAPictureFirstInTheNoteOpensALineBeforeIt() = runBlocking {
         val first = "![a](q.png){w=30%}\n\nAprès"
         openNote(first)
-        // The pane starts 26 points down, under its bar, and its first block 16 points lower
-        scene.clickAt(400f, 34f)
+        // The pane starts 36 points down, under its bar, and its first block 16 points lower
+        scene.clickAt(400f, 44f)
         typeInTheNewLine("Titre")
         app.waitForEditorText("Titre\n\n![a](q.png){w=30%}\n\nAprès")
         undo(first)

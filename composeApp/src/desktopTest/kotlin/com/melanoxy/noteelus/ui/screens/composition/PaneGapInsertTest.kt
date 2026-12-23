@@ -37,8 +37,9 @@ class PaneGapInsertTest {
     // Set before the scene is first used: the pane knows at its first drawing whether it is a phone's
     private var isTouch = false
 
+    // High enough for the whole list of « Insérer », which scrolls in a lower window
     private val scene by lazy {
-        TestScene {
+        TestScene(height = 800) {
             CompositionLocalProvider(LocalPaneIsTouch provides isTouch) {
                 NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
             }
@@ -79,6 +80,9 @@ class PaneGapInsertTest {
         app.waitForEditorText(text)
         if (shows != null) app.waitUntil("the pane shows '$shows', it shows ${scene.texts.map { it.first }}") { scene.renderFrame(); scene.texts.any { it.first == shows } }
         else app.waitUntil("the pane is built") { scene.renderFrame(); app.compositionViewModel.placeAfter(null) != null }
+        // An empty note under a finger opens a line with the caret, and the pane scrolls to it: a touch
+        // while it scrolls only stops it
+        repeat(3) { app.settle(); scene.clockMillis += 1_000; scene.renderFrame() }
     }
 
     private fun isText(label: String) = { node: SemanticsNode -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }
@@ -256,7 +260,7 @@ class PaneGapInsertTest {
     // a line to type in instead, as a click there does
     @Test
     fun eachKindWritesOneValidBlockIntoANoteWithNoBlock() = runBlocking {
-        val kinds = PaneInsertKind.entries.filter { it != PaneInsertKind.Text && it != PaneInsertKind.Picture && it != PaneInsertKind.File && it != PaneInsertKind.NoteLink }
+        val kinds = PaneInsertKind.entries.filter { it !in setOf(PaneInsertKind.Text, PaneInsertKind.Picture, PaneInsertKind.File, PaneInsertKind.NoteLink, PaneInsertKind.Whiteboard) }
         for ((index, text) in notesWithNoBlock.withIndex()) {
             val (_, notes) = app.folder("Shape $index", "Note" to text)
             session.openNote(notes.single().id)

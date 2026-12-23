@@ -561,9 +561,12 @@ class PaneEnterTest {
                         !shown[index].isWhitespace() && styles[index] != stylesAfter[if (index < caret) index else index + typed.length]
                     }
                     if (changed.isNotEmpty()) problems += "$what changed the look of ${changed.map { shown[it] }}: '${show(written)}'"
-                    // x is typed in the look of the character before the caret, as any letter
-                    if (typed.startsWith("x") && caret > 0 && stylesAfter[caret] != styles[caret - 1])
-                        problems +="$what typed x in ${stylesAfter[caret]} after ${styles[caret - 1]}: '${show(written)}'"
+                    // x is typed in the look of the character before the caret, as any letter, but
+                    // for a link, which a letter typed right at its end is not part of
+                    if (typed.startsWith("x") && caret > 0) {
+                        val look = if ("Link" !in styles.getOrElse(caret) { emptySet() }) styles[caret - 1] - "Link" else styles[caret - 1]
+                        if (stylesAfter[caret] != look) problems += "$what typed x in ${stylesAfter[caret]}, not $look: '${show(written)}'"
+                    }
                 }
             }
         }

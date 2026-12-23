@@ -845,9 +845,8 @@ class LayoutModesTest {
 
     // With no editor composed: a key typed in the pane is undone by Cmd+Z there, the next one is
     // saved though the mode changes before the autosave, the editor that comes back holds it, and
-    // what is typed there shows in the pane alone again. The editor's caret is its own: a
-    // paragraph typed in the pane never moved it, and a change of mode takes the focus, as it
-    // always did
+    // what is typed there shows in the pane alone again. The editor's caret comes back
+    // on the line last typed in the pane, and a change of mode takes the focus
     @Test
     fun whatIsTypedInThePaneAloneIsUndoneSavedAndKeptThroughTheOtherModes() = runBlocking {
         keep(LayoutMode.Rendered)
@@ -878,15 +877,15 @@ class LayoutModesTest {
         assertEquals(LayoutMode.Advanced, mode)
         app.waitForDatabaseText(noteId, typed)
 
-        // The editor takes the keys where its caret was left, and the pane alone shows them
+        // The editor takes the keys where the pane's caret was, and the pane alone shows them
         showTheAnimationsToTheEnd()
         scene.requestFocus { it.config.getOrNull(SemanticsProperties.EditableText)?.text == typed }
-        scene.typeText("Mes ")
-        val again = "Mes $typed"
-        app.waitUntil("the editor took the keys at its caret, the note is '${app.editorText}'") { app.editorText == again }
+        scene.typeText(" Mes")
+        val again = typed.replace("alpha text?", "alpha text? Mes")
+        app.waitUntil("the editor took the keys at the pane's caret, the note is '${app.editorText}'") { app.editorText == again }
         scene.clickOn(paneLight)
         scene.waitForTheScreenOfTheText(again)
-        app.waitUntil("the pane alone shows the keys") { scene.has(rendered("alpha text?")) && !scene.has(rendered("Courses")) }
+        app.waitUntil("the pane alone shows the keys") { scene.has(rendered("alpha text? Mes")) }
         app.waitForDatabaseText(noteId, again)
     }
 

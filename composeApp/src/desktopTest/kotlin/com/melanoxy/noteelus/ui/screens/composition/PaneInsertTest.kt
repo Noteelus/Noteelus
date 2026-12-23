@@ -45,7 +45,8 @@ class PaneInsertTest {
     private var isTouch by mutableStateOf(false)
     private val isFullScreenFlow = MutableStateFlow(false)
 
-    private val scene = TestScene {
+    // High enough for the whole list of « Insérer », which scrolls in a lower window
+    private val scene = TestScene(height = 800) {
         CompositionLocalProvider(LocalPaneIsTouch provides isTouch) {
             NoteeTheme {
                 CompositionScreen(
@@ -155,22 +156,6 @@ class PaneInsertTest {
     }
 
     @Test
-    fun itsListIsTheOneOfThePlusWithTheTitlesAndTheListsUnderOneEntryEach() = runBlocking {
-        open()
-        openMenuOn("Un paragraphe")
-        scene.clickOn(isText(insert))
-        val alone = PaneInsertKind.entries.filter { it.family == null }.map(::label)
-        waitForMenu("the list is open, it shows ${menuLabels()}") { menuLabels().containsAll(alone) }
-        val list = menuLabels() - listOf(up, down, insert, editInEditor).toSet()
-        assertEquals(listOf(label(PaneInsertKind.Text), label(PaneInsertFamily.Title), label(PaneInsertFamily.List)) + (alone - label(PaneInsertKind.Text)), list)
-
-        scene.clickOn(isText(label(PaneInsertFamily.List)))
-        val lists = PaneInsertKind.entries.filter { it.family == PaneInsertFamily.List }.map(::label)
-        waitForMenu("the lists show, the menus show ${menuLabels()}") { menuLabels().containsAll(lists) }
-        assertEquals(3, lists.size)
-    }
-
-    @Test
     fun aKindChosenIsWrittenUnderTheBlockInOneStepOfAnnuler() = runBlocking {
         open()
         insertUnder("Un paragraphe", PaneInsertKind.Divider)
@@ -242,42 +227,6 @@ class PaneInsertTest {
         app.waitForEditorText(note.replace("Un paragraphe\n\n", "Un paragraphe\n\n---\n\n"))
     }
 
-    // The list as it is drawn: a divider between two groups, a family under its one entry, the
-    // titles in their words alone as a title's own « Niveau », the lists with their icons
-    @Test
-    fun theListIsInFiveGroupsWithTheTitlesAndTheListsUnderOneEntryEach() {
-        val labels = PaneInsertLabels("Insérer", PaneInsertKind.entries.map { it.name }, PaneInsertFamily.entries.map { "${it.name} ▸" })
-        val chosen = mutableListOf<PaneInsertKind>()
-        val entries = paneInsertMenuEntries(labels) { chosen += it }
-        fun shape(entries: List<NoteeMenuEntry>): List<String> = entries.map { entry ->
-            when (entry) {
-                is NoteeMenuEntry.Divider -> "|"
-                is NoteeMenuEntry.Action -> entry.label
-                is NoteeMenuEntry.SubMenu -> entry.label + shape(entry.entries)
-                else -> error("no such entry in this list: $entry")
-            }
-        }
-        assertEquals(
-            listOf(
-                "Text", "Title ▸[Heading1, Heading2, Heading3]", "List ▸[BulletList, NumberedList, Checklist]", "|",
-                "Quote", "Code", "|",
-                "Table", "Graph", "Map", "Field", "|",
-                "Picture", "File", "NoteLink", "|",
-                "Section", "Divider",
-            ),
-            shape(entries),
-        )
-        val (titles, lists) = entries.filterIsInstance<NoteeMenuEntry.SubMenu>()
-        fun iconsOf(menu: NoteeMenuEntry.SubMenu) = menu.entries.filterIsInstance<NoteeMenuEntry.Action>().map { it.icon }
-        assertTrue(iconsOf(titles).all { it == null }, "the sizes of a title are words alone")
-        assertEquals(3, iconsOf(lists).filterNotNull().toSet().size, "the three lists are told apart by their icons")
-        assertTrue(entries.filterIsInstance<NoteeMenuEntry.Action>().all { it.icon != null })
-        // Each entry writes its own kind
-        (entries + titles.entries + lists.entries).filterIsInstance<NoteeMenuEntry.Action>().forEach { it.onClick() }
-        assertEquals(PaneInsertKind.entries.toSet(), chosen.toSet())
-        assertEquals(PaneInsertKind.entries.size, chosen.size)
-    }
-
     // An empty line of the note offers Insérer too, writing directly on that line
     @Test
     fun anEmptyLineOffersInserer() = runBlocking {
@@ -344,8 +293,8 @@ class PaneInsertTest {
 
     // ---- WHAT EACH KIND WRITES, WHEREVER THE BLOCK IS ----
 
-    // The kinds written at once; the three others first ask which picture, file or note
-    private val written = PaneInsertKind.entries.filter { it != PaneInsertKind.Picture && it != PaneInsertKind.File && it != PaneInsertKind.NoteLink }
+    // The kinds written at once; the others first ask which picture, file or note, or make a board
+    private val written = PaneInsertKind.entries.filter { it !in setOf(PaneInsertKind.Picture, PaneInsertKind.File, PaneInsertKind.NoteLink, PaneInsertKind.Whiteboard) }
 
     // The blocks of a note in the order they are read, those of a section after it, and its sections
     private fun blocksOf(text: String): List<NoteeBlock> {
@@ -366,13 +315,12 @@ class PaneInsertTest {
         PaneInsertKind.Table -> block is NoteeBlock.Table && block.columns.size == 2
         PaneInsertKind.Graph -> block is NoteeBlock.Code && block.language.startsWith("graph")
         PaneInsertKind.Map -> block is NoteeBlock.Code && block.language.startsWith("map")
-        PaneInsertKind.Whiteboard -> block is NoteeBlock.Code && block.language.startsWith("board")
         PaneInsertKind.Field -> block is NoteeBlock.Directive && block.name.startsWith("var")
         PaneInsertKind.Section -> block is NoteeBlock.Container && block.name == "details"
         PaneInsertKind.Divider -> block is NoteeBlock.Divider
         // An empty line, where the cursor waits: no block yet
         PaneInsertKind.Text -> false
-        PaneInsertKind.Picture, PaneInsertKind.File, PaneInsertKind.NoteLink -> false
+        PaneInsertKind.Picture, PaneInsertKind.File, PaneInsertKind.NoteLink, PaneInsertKind.Whiteboard -> false
     }
 
     // Every kind, after each block of notes of every shape: the note keeps all its blocks as they

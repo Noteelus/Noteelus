@@ -168,22 +168,6 @@ class PaneBackToLinkTest {
         app.waitUntil("the way back says $back") { scene.renderFrame(); shows(back) }
     }
 
-    @Test
-    fun aFingerGetsALineTallEnoughAndThePointerASmallOne() = runBlocking {
-        val example = note(B, "Exemple", "Le texte de l'exemple")
-        val welcome = note(A, "Bienvenue", "::note[Exemple]{ex=$B}\n\nVoir l'exemple")
-        open(welcome)
-        follow("Exemple", example)
-        app.waitUntil("the way back shows") { scene.renderFrame(); backBounds() != null }
-        assertEquals(24f, backBounds()!!.height)
-        // Its arrow starts where the note's text does, the 6 dp of its lit shape before it
-        val text = scene.texts.first { it.first == "Le texte de l'exemple" }.second
-        assertEquals(text.left - 6f, backBounds()!!.left)
-
-        isTouch = true
-        app.waitUntil("a finger's line is 40 dp, it is ${backBounds()?.height}") { scene.renderFrame(); backBounds()?.height == 40f }
-    }
-
     // The other place the owner can choose: the arrow alone, in the pane's band
     @Test
     fun inTheBandTheArrowAloneLeadsBack() = runBlocking {

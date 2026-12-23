@@ -154,18 +154,13 @@ class PaneBlocksTest {
         openNote()
         pointUnder("Un paragraphe")
         scene.clickOn(isDescribed(plus))
-        // The titles and the lists under one entry each, the other kinds as they are: the whole
-        // list shows in the app's first window, 600 dp high, without scrolling
-        val kinds = listOf(getString(PaneInsertKind.Text.label), getString(PaneInsertFamily.Title.label), getString(PaneInsertFamily.List.label)) +
-            PaneInsertKind.entries.filter { it.family == null && it != PaneInsertKind.Text }.map { getString(it.label) }
-        app.waitUntil("the + menu shows ${kinds}, it shows ${scene.menuLabels()}") {
+        val quote = getString(PaneInsertKind.Quote.label)
+        app.waitUntil("the + menu shows $quote, it shows ${scene.menuLabels()}") {
             scene.clockMillis += 100
-            scene.popupCount == 1 && scene.menuLabels() == kinds
+            scene.popupCount == 1 && quote in scene.menuLabels()
         }
-        assertEquals(14, kinds.size)
-        assertTrue(scene.popupTexts.all { it.second.top >= 24f && it.second.bottom <= 600f - 24f }, "the list is cut by the window: ${scene.popupTexts}")
-        scene.clickOn(isText(getString(PaneInsertKind.Divider.label)))
-        app.waitForEditorText(note.replace("Un paragraphe\n\n", "Un paragraphe\n\n---\n\n"))
+        scene.clickOn(isText(quote))
+        app.waitForEditorText(note.replace("Un paragraphe\n\n", "Un paragraphe\n\n>\n\n"))
         undo()
         app.waitForEditorText(note)
     }

@@ -355,6 +355,8 @@ import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.utils.platformIsWeb
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onCompletion
@@ -1308,6 +1310,9 @@ class CompositionViewModel(
                 editorState.bufferId, editorState.textFieldValue.text, starts, editorState.noteId, editorState.byHistory,
                 editorState.remoteRevision,
             )
+            // The parse of a short note never suspends, so it does not see on its own that a newer text
+            // cancelled it: without this the pane would show the older text
+            currentCoroutineContext().ensureActive()
             // Nothing suspends from here on: a newer text cannot cancel it half way
             val targetTemp = pendingTempOpenName
             if (targetTemp != null) {

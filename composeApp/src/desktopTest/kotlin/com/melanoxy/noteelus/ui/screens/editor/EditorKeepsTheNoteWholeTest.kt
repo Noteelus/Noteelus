@@ -486,7 +486,8 @@ class EditorKeepsTheNoteWholeTest {
         val inNote = note.indexOf("remarque")
         for (letter in 0 until 8) {
             for ((part, expected) in listOf(0.2f to inNote + letter, 0.8f to inNote + letter + 1)) {
-                val point = scene.pointOf(word + letter, part)
+                // A click near the cut edge scrolls the table, which then shows other characters
+                val point = scene.pointOf(scene.shownText().indexOf("remarque") + letter, part)
                 scene.clickAt(point.x, point.y)
                 scene.frames()
                 if (app.selection != TextRange(expected)) failures += "a click on letter $letter of « remarque » at $part: ${app.selection}, not $expected"
@@ -494,7 +495,7 @@ class EditorKeepsTheNoteWholeTest {
             }
         }
         // A letter typed there is in the note at that place, and shows
-        val at = scene.pointOf(word + 3, 0.2f)
+        val at = scene.pointOf(scene.shownText().indexOf("remarque") + 3, 0.2f)
         scene.clickAt(at.x, at.y)
         scene.frames()
         scene.typeText("Z")

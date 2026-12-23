@@ -48,7 +48,8 @@ class PaneGapTapTest {
         settled()
     }
 
-    private suspend fun settled() = repeat(3) { app.settle(); scene.renderFrame(); Thread.sleep(50) }
+    // The clock moves on too: a pane still scrolling to its caret stops at the next touch and takes it
+    private suspend fun settled() = repeat(3) { app.settle(); scene.clockMillis += 1_000; scene.renderFrame(); Thread.sleep(50) }
 
     private fun boundsOf(text: String): Rect {
         scene.renderFrame()

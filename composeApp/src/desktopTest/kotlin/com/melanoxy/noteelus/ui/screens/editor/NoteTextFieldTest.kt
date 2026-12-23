@@ -65,6 +65,14 @@ class NoteTextFieldTest {
     // The editor pane of a phone goes when the user swipes to the rendered note, and comes back
     private var isEditorShown by mutableStateOf(true)
 
+    private val editorUiState = app.editorViewModel.editorUiState.let { state ->
+        val change = checkNotNull(state.onFieldValueChange)
+        state.copy(onFieldValueChange = { bufferId, baseText, value ->
+            sentByTheField += value.text
+            change(bufferId, baseText, value)
+        })
+    }
+
     private val screen = TestScene {
         CompositionLocalProvider(
             LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp),
@@ -73,11 +81,8 @@ class NoteTextFieldTest {
             LocalWindowInfo provides windowInfo
         ) {
             if (isEditorShown) EditorScreen(
-                editorUiState = app.editorViewModel.editorUiState,
-                onEditorTextFieldValueChange = { bufferId, textFieldValue ->
-                    sentByTheField += textFieldValue.text
-                    app.editorViewModel.onEditorTextFieldValueChange(bufferId, textFieldValue)
-                },
+                editorUiState = editorUiState,
+                onEditorTextFieldValueChange = app.editorViewModel::onEditorTextFieldValueChange,
                 onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed
             )
         }
