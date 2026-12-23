@@ -109,16 +109,17 @@ internal val MergeIcon: ImageVector by lazy {
 
 internal val ScissorsIcon: ImageVector by lazy {
     editorLineIcon("Scissors") {
-        moveTo(6f, 7f)
-        moveToRelative(-3f, 0f)
-        arcTo(3f, 3f, 0f, true, false, 6f, 7f + 0.01f)
-        moveTo(6f, 17f)
-        moveToRelative(-3f, 0f)
-        arcTo(3f, 3f, 0f, true, false, 6f, 17f + 0.01f)
-        moveTo(8.6f, 8.6f)
-        lineTo(19f, 19f)
-        moveTo(8.6f, 15.4f)
-        lineTo(19f, 5f)
+        // Tabler-proportioned horizontal scissors (distinct from vertical ActionbarIconPack.Cut)
+        moveTo(4f, 7f)
+        arcToRelative(3f, 3f, 0f, true, false, 6f, 0f)
+        arcToRelative(3f, 3f, 0f, true, false, -6f, 0f)
+        moveTo(4f, 17f)
+        arcToRelative(3f, 3f, 0f, true, false, 6f, 0f)
+        arcToRelative(3f, 3f, 0f, true, false, -6f, 0f)
+        moveTo(9.15f, 9.15f)
+        lineTo(20f, 18f)
+        moveTo(9.15f, 14.85f)
+        lineTo(20f, 6f)
     }
 }
 
@@ -217,9 +218,9 @@ internal val EffectSpeedIcon: ImageVector by lazy {
         arcTo(9f, 9f, 0f, false, true, 19.8f, 18.5f)
         moveTo(12f, 14f)
         lineTo(16.5f, 9.5f)
-        moveTo(12f, 14f)
-        moveToRelative(-1.5f, 0f)
-        arcTo(1.5f, 1.5f, 0f, true, false, 12f, 14.01f)
+        moveTo(10.5f, 14f)
+        arcToRelative(1.5f, 1.5f, 0f, true, false, 3f, 0f)
+        arcToRelative(1.5f, 1.5f, 0f, true, false, -3f, 0f)
     }
 }
 

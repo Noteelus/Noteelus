@@ -160,13 +160,17 @@ private const val STEP_LARGE_MS = 1_000L
 private const val STEP_TEN_SECONDS_MS = 10_000L
 
 private val PlayheadRed = Color(0xFFEF4444)
-private val EffectZoomBlue = Color(0xFF2563EB)
+private val EffectZoomBlueLight = Color(0xFF2182D8)
+private val EffectZoomBlueDark = Color(0xFF3A96E8)
 private val EffectSpotlightAmber = Color(0xFFD97706)
 private val EffectBlurPurple = Color(0xFF7C3AED)
 private val EffectSpeedEmerald = Color(0xFF059669)
 
-private fun effectColorOf(type: VideoEffectType): Color = when (type) {
-    VideoEffectType.ZOOM -> EffectZoomBlue
+private fun effectZoomBlue(isDark: Boolean): Color =
+    if (isDark) EffectZoomBlueDark else EffectZoomBlueLight
+
+private fun effectColorOf(type: VideoEffectType, isDark: Boolean): Color = when (type) {
+    VideoEffectType.ZOOM -> effectZoomBlue(isDark)
     VideoEffectType.SPOTLIGHT -> EffectSpotlightAmber
     VideoEffectType.BLUR -> EffectBlurPurple
     VideoEffectType.SPEED -> EffectSpeedEmerald
@@ -488,7 +492,8 @@ internal fun VideoEditorContent(
                                     }
                                 },
                         ) {
-                            Canvas(Modifier.fillMaxSize()) {
+                            val zoomBlue = effectZoomBlue(Notee.colors.isDark)
+                        Canvas(Modifier.fillMaxSize()) {
                                 val cx = curEff.focusX * size.width
                                 val cy = curEff.focusY * size.height
                                 val r = 14.dp.toPx()
@@ -499,13 +504,13 @@ internal fun VideoEditorContent(
                                     style = Stroke(width = 3.5.dp.toPx()),
                                 )
                                 drawCircle(
-                                    color = EffectZoomBlue,
+                                    color = zoomBlue,
                                     radius = r,
                                     center = Offset(cx, cy),
                                     style = Stroke(width = 2.5.dp.toPx()),
                                 )
                                 drawCircle(color = Color.White, radius = 4.dp.toPx(), center = Offset(cx, cy))
-                                drawCircle(color = EffectZoomBlue, radius = 2.5.dp.toPx(), center = Offset(cx, cy))
+                                drawCircle(color = zoomBlue, radius = 2.5.dp.toPx(), center = Offset(cx, cy))
                             }
                         }
                     }
@@ -513,7 +518,7 @@ internal fun VideoEditorContent(
                     // Interactive Region Box for Spotlight / Blur when selected & paused
                     if (editRegion && selEff != null && videoBoxSize.width > 0 && videoBoxSize.height > 0) {
                         val curEff by rememberUpdatedState(selEff)
-                        val boxColor = effectColorOf(selEff.type)
+                        val boxColor = effectColorOf(selEff.type, Notee.colors.isDark)
                         val density = LocalDensity.current
                         val handleRadiusPx = with(density) { 14.dp.toPx() }
                         Box(
@@ -787,7 +792,7 @@ internal fun VideoEditorContent(
                                 NoteeMenuEntry.Action(
                                     label = zoomLabel,
                                     icon = EffectZoomIcon,
-                                    iconTint = EffectZoomBlue,
+                                    iconTint = effectZoomBlue(Notee.colors.isDark),
                                     onClick = { addEffectOf(VideoEffectType.ZOOM) },
                                 ),
                                 NoteeMenuEntry.Action(
@@ -893,7 +898,7 @@ private fun VideoEffectInspectorBar(
     onDelete: () -> Unit,
 ) {
     val colors = Notee.colors
-    val accentColor = effectColorOf(effect.type)
+    val accentColor = effectColorOf(effect.type, colors.isDark)
     val typeLabel = when (effect.type) {
         VideoEffectType.ZOOM -> stringResource(Res.string.media_editor_video_effect_zoom)
         VideoEffectType.SPOTLIGHT -> stringResource(Res.string.media_editor_video_effect_spotlight)
@@ -1422,7 +1427,7 @@ private fun VideoCutFilmstripTimeline(
                                         val leftPx = (startFrac * trackW).roundToInt()
                                         val widthPx = ((endFrac - startFrac) * trackW).roundToInt().coerceAtLeast(22)
                                         val isSel = eff.id == selectedEffectId
-                                        val pillColor = effectColorOf(eff.type)
+                                        val pillColor = effectColorOf(eff.type, colors.isDark)
                                         val pillLabel = when (eff.type) {
                                             VideoEffectType.ZOOM -> "Zoom ${(eff.intensity * 100f).roundToInt()}%"
                                             VideoEffectType.SPOTLIGHT -> spotlightLabel
