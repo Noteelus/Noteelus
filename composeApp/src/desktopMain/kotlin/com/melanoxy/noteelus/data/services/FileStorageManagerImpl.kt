@@ -113,7 +113,7 @@ class FileStorageManagerImpl : FileStorageManager {
         namesInStorageAndTemp { dir, canonicalBase ->
             among.filterTo(HashSet()) { name ->
                 isNameInAFolder(name) && try {
-                    isPlainFile(dir.toPath().resolve(name), canonicalBase)
+                    dir.toPath().resolve(name).let { entry -> isPlainFile(entry, canonicalBase) && hasExactName(entry, name) }
                 } catch (_: InvalidPathException) { // a name this system gives to no file
                     false
                 }
@@ -186,6 +186,14 @@ class FileStorageManagerImpl : FileStorageManager {
         } catch (e: Exception) {
             false
         }
+    }
+
+    // On a file system that ignores case, a name written in another case is not this file's name:
+    // the folder listing answered by exact names, and so does this
+    private fun hasExactName(entry: Path, name: String): Boolean = try {
+        entry.toRealPath(LinkOption.NOFOLLOW_LINKS).fileName?.toString() == name
+    } catch (_: Exception) {
+        false
     }
 
     // A file of the folder it is in, or a link to one that stays inside the app's folder
