@@ -24,8 +24,6 @@ private data class SavedApiAnswer(
 
 private val cacheJson = Json { ignoreUnknownKeys = true }
 
-internal fun apiAnswersFileName(noteId: Long): String = "api-answers-$noteId.json"
-
 // Keeps the last good answer of each api of a saved note on the device so that opening the note
 // again shows its values without asking the network or the key store
 // keepsOnDisk is false for a note of an encrypted container: its answers are never written in

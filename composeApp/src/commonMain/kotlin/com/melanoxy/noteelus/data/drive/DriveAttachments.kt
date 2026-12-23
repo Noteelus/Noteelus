@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
 import com.melanoxy.noteelus.core.database.dao.SealedDao
@@ -24,13 +23,8 @@ import com.melanoxy.noteelus.data.services.pinnedLocalFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.uuidPartOf
-import com.melanoxy.noteelus.core.notee.noteeBoardAttachmentNamesOf
-import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
-import com.melanoxy.noteelus.core.notee.noteeTableEmbedsIn
-import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.common.platformIsWeb
-import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.CancellationException
@@ -56,32 +50,6 @@ enum class AttachmentTransfer {
     Coming, // on Drive, on its way here
     Failed, // on Drive, its download failed: the next pass or Réessayer tries again
     NotOnDrive, // not on Drive yet, as a large video still going up from another device
-}
-
-// The stored names of the files a note's embeds use, ![légende](nom.ext): only names as the app
-// stores them, never an address, a path or another file of the data folder
-fun attachmentNamesOf(content: String): Set<String> {
-    val hasBoard = "```board" in content.lowercase()
-    if ("![" !in content && !hasBoard) return emptySet()
-    val names = mutableSetOf<String>()
-    if ("![" in content) {
-        for (line in content.lineSequence()) {
-            if ("![" !in line) continue
-            readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
-                if (STORED_NAME.matches(embed.dest)) names += embed.dest
-            }
-        }
-        noteeMapEmbedsIn(content).forEach { embed ->
-            if (STORED_NAME.matches(embed.dest)) names += embed.dest
-        }
-        noteeTableEmbedsIn(content).forEach { embed ->
-            if (STORED_NAME.matches(embed.dest)) names += embed.dest
-        }
-    }
-    if (hasBoard) {
-        names += noteeBoardAttachmentNamesOf(content)
-    }
-    return names
 }
 
 // The files of the notes, after the notes: each one a note uses goes to Drive once, by its stored
@@ -3069,25 +3037,3 @@ internal fun oldestCopies(files: List<DriveFile>): Map<String, DriveFile> = file
     .filter { it.appProperties[DRIVE_STORED_NAME] != null }
     .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
     .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
-
-// What Drive is told a file is, so that its site shows it; any other is plain bytes
-internal fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
-    "jpg", "jpeg" -> "image/jpeg"
-    "png" -> "image/png"
-    "gif" -> "image/gif"
-    "webp" -> "image/webp"
-    "heic" -> "image/heic"
-    "mp3" -> "audio/mpeg"
-    "wav" -> "audio/wav"
-    "m4a", "aac" -> "audio/mp4"
-    "flac" -> "audio/flac"
-    "aif", "aiff" -> "audio/aiff"
-    "ogg" -> "audio/ogg"
-    "au" -> "audio/basic"
-    "caf" -> "audio/x-caf"
-    "mp4", "m4v" -> "video/mp4"
-    "mov" -> "video/quicktime"
-    "webm" -> "video/webm"
-    "pdf" -> "application/pdf"
-    else -> "application/octet-stream"
-}

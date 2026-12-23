@@ -4,10 +4,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-const val CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
-const val CALENDAR_LIST_READONLY_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
-const val GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
-
 sealed interface CalendarAccountState {
     data object NotSetUp : CalendarAccountState
     data object Disconnected : CalendarAccountState

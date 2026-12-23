@@ -164,6 +164,8 @@ class Map:
     def __init__(self, graph):
         self.graph = graph
         self.modules = json.loads(MAP.read_text())["modules"]
+        # Files a package rule would take that stay in the app: its own shell, or a later stage
+        self.stay = set(json.loads(MAP.read_text()).get("stay", ()))
         self.rank = {module["path"]: index for index, module in enumerate(self.modules)}
         self.rank[APP] = len(self.modules)
         for path in gradle_modules():
@@ -179,6 +181,8 @@ class Map:
         # A single file is named by its path under the app's package: "Platform.kt" is the one
         # of the root package, "ui/screens/settings/AppVersion.kt" one of a sub-package
         name = source.path.split("/kotlin/" + BASE.replace(".", "/") + "/", 1)[-1]
+        if name in self.stay:
+            return APP, None, None
         if name in self.by_file:
             module = self.by_file[name]
             return module, None, self.by_path[module]["files"][name]

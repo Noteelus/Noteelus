@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.data.services
 
-import platform.Foundation.NSProcessInfo
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.setUnhandledExceptionHook
 import kotlin.native.terminateWithUnhandledException
@@ -19,9 +18,4 @@ actual fun chainUncaughtExceptionHandler(crashNet: CrashNet) {
             terminateWithUnhandledException(throwable)
         }
     }
-}
-
-actual fun crashSystemSummary(): String {
-    val version = NSProcessInfo.processInfo.operatingSystemVersionString.takeIf { it.isNotBlank() }
-    return if (version != null) "iOS $version" else "iOS"
 }

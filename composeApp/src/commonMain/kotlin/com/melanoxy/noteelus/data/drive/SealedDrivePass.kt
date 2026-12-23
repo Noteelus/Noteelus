@@ -8,7 +8,6 @@ import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.sealed.ContainerKeyEntity
-import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_CROSSED
 import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_PLAIN_FOLDER
 import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_PLAIN_NOTE
@@ -38,7 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.melanoxy.noteelus.data.services.platformFileSystem
-import okio.FileSystem
 import okio.HashingSink
 import okio.blackholeSink
 import okio.buffer
@@ -52,8 +50,6 @@ internal const val UNSEALING = "unsealing"
 
 internal val EPOCH = Instant.fromEpochMilliseconds(0)
 
-internal val DriveFile.kind: String? get() = appProperties[DRIVE_KIND]
-internal val DriveFile.itemUuid: String? get() = appProperties[DRIVE_UUID]
 internal val DriveFile.isMarkedDeleted: Boolean get() = appProperties[FOLDER_DELETED] == "1"
 internal val DriveFile.isUnsealing: Boolean get() = appProperties[UNSEALING] == "1"
 internal val DriveFile.noteFolder: String? get() = appProperties[DRIVE_SEALED_NOTE_FOLDER]?.takeIf { it.isNotEmpty() }
