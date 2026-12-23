@@ -55,6 +55,7 @@ import com.melanoxy.noteelus.notee.NoteeSpan
 import com.melanoxy.noteelus.notee.mayHaveNoteeInlineMarkup
 import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.ui.theme.CanaryYellowColor
+import com.melanoxy.noteelus.ui.theme.parseHexColor
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -136,6 +137,7 @@ internal fun NoteeColor.tint() = when (this) {
     NoteeColor.Red -> PhoenixRedColor
     NoteeColor.Green -> ForestGreenColor
     NoteeColor.Blue -> ElectricBlueColor
+    is NoteeColor.Custom -> parseHexColor(hex) ?: PhoenixRedColor
 }
 
 // A part of the note with its styles, as noteeStyledText gives it. The text of a directive Notee 1

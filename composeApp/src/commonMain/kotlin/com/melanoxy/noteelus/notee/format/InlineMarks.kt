@@ -8,12 +8,53 @@ import com.melanoxy.noteelus.notee.NoteeSpan
 import com.melanoxy.noteelus.notee.noteeShownStylesOf
 import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
 
-// The colours the toolbar offers for text coloring, written :red[text], :green[text], :blue[text].
-enum class TextColor {
-    Red,
-    Green,
-    Blue
+// The colours the toolbar offers for text coloring, written :red[text], :green[text], :blue[text], or :c-rrggbb[text].
+sealed class TextColor(val code: String) {
+    data object Red : TextColor("red")
+    data object Green : TextColor("green")
+    data object Blue : TextColor("blue")
+    data class Custom(val hex: String) : TextColor("c-${(normalizeHexColor(hex) ?: "#EA312C").removePrefix("#").lowercase()}") {
+        override fun equals(other: Any?): Boolean =
+            other is Custom && code.equals(other.code, ignoreCase = true)
+
+        override fun hashCode(): Int = code.lowercase().hashCode()
+    }
+
+    val name: String get() = code
+
+    companion object {
+        val entries: List<TextColor> by lazy { listOf(Red, Green, Blue) }
+
+        fun fromCode(raw: String?): TextColor? = NoteeColor.fromCode(raw)?.let {
+            when (it) {
+                NoteeColor.Red -> Red
+                NoteeColor.Green -> Green
+                NoteeColor.Blue -> Blue
+                is NoteeColor.Custom -> Custom(it.hex)
+            }
+        }
+    }
+}
+
+private fun enclosingColorCode(text: String, innerStart: Int, innerEnd: Int): Pair<String, Int>? {
+    if (text.getOrNull(innerEnd) != ']' || innerStart < 3) return null
+    val openBracket = innerStart - 1
+    if (text[openBracket] != '[') return null
+    val colon = text.lastIndexOf(':', openBracket - 1)
+    if (colon < 0 || !isValidDirectiveOpener(text, colon)) return null
+    val name = text.substring(colon + 1, openBracket).lowercase()
+    if (NoteeColor.fromCode(name) == null) return null
+    return name to (innerStart - colon)
+}
+
+private fun innerColorCode(slice: String): String? {
+    if (!slice.startsWith(":") || !slice.endsWith("]")) return null
+    val openBracket = slice.indexOf('[')
+    if (openBracket <= 1) return null
+    val name = slice.substring(1, openBracket).lowercase()
+    return name.takeIf { NoteeColor.fromCode(it) != null }
 }
 
 // ---- Public functions for the inline mark buttons ----
@@ -199,7 +240,7 @@ private fun MarkKind.style(): Any = when (this) {
     is MarkKind.Strikethrough -> NoteeSpan.Strike::class
     is MarkKind.Underline -> NoteeSpan.Underline::class
     is MarkKind.Highlight -> NoteeSpan.Highlight::class
-    is MarkKind.Color -> NoteeColor.entries.first { it.code == color.name.lowercase() }
+    is MarkKind.Color -> NoteeColor.fromCode(color.code) ?: NoteeColor.Red
 }
 
 // ---- A mark taken out of part of its span ----
@@ -248,7 +289,7 @@ private class LineRead(text: String, start: Int, end: Int) {
                 opener.startsWith(':') -> when (val name = opener.substring(1, opener.length - 1).lowercase()) {
                     "u" -> NoteeSpan.Underline::class
                     "hl" -> NoteeSpan.Highlight::class
-                    else -> NoteeColor.entries.firstOrNull { it.code == name }
+                    else -> NoteeColor.fromCode(name)
                 }
                 else -> null
             }
@@ -298,7 +339,7 @@ private fun touchesSpanOf(text: String, start: Int, end: Int, kind: MarkKind): B
 // the part without that colour, so in the asked one. Else the colour is renamed, as before
 private fun dropsTheOtherColour(text: String, start: Int, end: Int, kind: MarkKind, other: String, written: String): Boolean =
     isInsideSpanOf(text, start, end, kind) &&
-        showsTheSame(text, start, end, written) { styles -> styles - NoteeColor.entries.first { it.code == other } }
+        showsTheSame(text, start, end, written) { styles -> styles - (NoteeColor.fromCode(other) ?: return@showsTheSame styles) }
 
 // A part of a line wholly inside a span of the mark, as b in **a b c**: the mark is taken out of the
 // part, closed before it and opened again after it, the spaces between outside the marks, so that
@@ -582,7 +623,7 @@ private fun toggleCollapsed(text: String, pos: Int, kind: MarkKind): TextAndSele
     val hugged = when (kind) {
         is MarkKind.Bold, is MarkKind.Italic, is MarkKind.Strikethrough -> isLinePartMarkedAround(text, wordStart, wordEnd, kind)
         is MarkKind.Underline, is MarkKind.Highlight -> isLinePartMarkedAround(text, innerStart, innerEnd, kind)
-        is MarkKind.Color -> TextColor.entries.any { isLinePartMarkedAround(text, innerStart, innerEnd, MarkKind.Color(it)) }
+        is MarkKind.Color -> enclosingColorCode(text, innerStart, innerEnd) != null
     }
     if (!hugged) splitOut(text, wordStart, wordEnd, kind, caret = pos)?.let { return it }
 
@@ -654,19 +695,10 @@ private fun toggleCollapsed(text: String, pos: Int, kind: MarkKind): TextAndSele
             }
         }
         is MarkKind.Color -> {
-            val targetColor = kind.color.name.lowercase()
-            var existingColor: String? = null
-            var openerLen = 0
-            for (c in listOf("red", "green", "blue")) {
-                val len = c.length + 2
-                if (innerStart >= len && text.substring(innerStart - len, innerStart) == ":$c[" &&
-                    text.getOrNull(innerEnd) == ']' && isValidDirectiveOpener(text, innerStart - len)
-                ) {
-                    existingColor = c
-                    openerLen = len
-                    break
-                }
-            }
+            val targetColor = kind.color.code.lowercase()
+            val found = enclosingColorCode(text, innerStart, innerEnd)
+            val existingColor = found?.first
+            val openerLen = found?.second ?: 0
 
             val removed = if (existingColor != null) text.removeRange(innerEnd, innerEnd + 1).removeRange(innerStart - openerLen, innerStart) else text
             // Another colour inside a span of this one: it goes, and the word shows this one
@@ -694,8 +726,9 @@ private fun toggleSingleLine(text: String, selStart: Int, selEnd: Int, kind: Mar
 
     // Inside a span of the mark, with none of its marks right around or inside the selection: the
     // mark leaves the selection. A colour right around or inside it is dealt with below
-    val marked = if (kind is MarkKind.Color) TextColor.entries.any { isLinePartMarked(text, selStart, selEnd, MarkKind.Color(it)) }
-    else isLinePartMarked(text, selStart, selEnd, kind)
+    val marked = if (kind is MarkKind.Color) {
+        enclosingColorCode(text, selStart, selEnd) != null || innerColorCode(selected) != null
+    } else isLinePartMarked(text, selStart, selEnd, kind)
     if (!marked) {
         splitOut(text, selStart, selEnd, kind)?.let { return it }
         // Spans of the mark inside the selection lose their marks, which then go around it all
@@ -815,28 +848,11 @@ private fun toggleSingleLine(text: String, selStart: Int, selEnd: Int, kind: Mar
             }
         }
         is MarkKind.Color -> {
-            val targetColor = kind.color.name.lowercase()
-            var aroundColor: String? = null
-            var aroundLen = 0
-            for (c in listOf("red", "green", "blue")) {
-                val len = c.length + 2
-                if (selStart >= len && text.substring(selStart - len, selStart) == ":$c[" &&
-                    text.getOrNull(selEnd) == ']' && isValidDirectiveOpener(text, selStart - len)
-                ) {
-                    aroundColor = c
-                    aroundLen = len
-                    break
-                }
-            }
-
-            var insideColor: String? = null
-            for (c in listOf("red", "green", "blue")) {
-                val prefix = ":$c["
-                if (selected.startsWith(prefix) && selected.endsWith("]") && selected.length >= prefix.length + 1) {
-                    insideColor = c
-                    break
-                }
-            }
+            val targetColor = kind.color.code.lowercase()
+            val foundAround = enclosingColorCode(text, selStart, selEnd)
+            val aroundColor = foundAround?.first
+            val aroundLen = foundAround?.second ?: 0
+            val insideColor = innerColorCode(selected)
 
             if (aroundColor != null) {
                 val removed = text.removeRange(selEnd, selEnd + 1).removeRange(selStart - aroundLen, selStart)

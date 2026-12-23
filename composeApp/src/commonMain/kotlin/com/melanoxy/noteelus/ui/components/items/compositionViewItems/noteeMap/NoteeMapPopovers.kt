@@ -122,6 +122,8 @@ import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -707,10 +709,13 @@ internal fun MapSettingsContent(
                 SettingsRow(
                     label = stringResource(Res.string.composition_map_color),
                     trailing = {
+                        val customHex = normalizeHexColor(settings.colorName)
                         SettingsAccentDots(
                             swatches = swatches,
-                            selectedIndex = NOTEE_MAP_COLORS.indexOf(settings.colorName).coerceAtLeast(0),
+                            selectedIndex = if (customHex != null) -1 else NOTEE_MAP_COLORS.indexOf(settings.colorName).coerceAtLeast(0),
                             onSelect = { idx -> settings.onColor(NOTEE_MAP_COLORS[idx]) },
+                            selectedCustomHex = customHex,
+                            onSelectCustomHex = { hex -> settings.onColor(toNoteeColorCode(hex) ?: hex) },
                         )
                     },
                 )

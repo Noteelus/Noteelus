@@ -85,6 +85,8 @@ import com.melanoxy.noteelus.ui.screens.settings.SettingsSlider
 import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
 import kotlin.math.roundToInt
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_graph_color_blue
@@ -264,6 +266,8 @@ private fun GraphSettings(
                                 swatches = swatches,
                                 selectedIndex = NOTEE_GRAPH_COLORS.indexOf(series.color),
                                 onSelect = { index -> settings.onColor(rank, NOTEE_GRAPH_COLORS[index]) },
+                                selectedCustomHex = normalizeHexColor(series.color),
+                                onSelectCustomHex = { hex -> settings.onColor(rank, toNoteeColorCode(hex) ?: hex) },
                             )
                         },
                     )

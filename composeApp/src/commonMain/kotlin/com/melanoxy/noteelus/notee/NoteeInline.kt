@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+
 // A paragraph, a title, a quote or an item of a list once its marks are read: the text it shows,
 // without its marks, and the styles of its parts
 data class NoteeInline(
@@ -69,11 +71,27 @@ internal fun noteeShownStylesOf(inline: NoteeInline): List<Set<Any>> {
 // What a $name or a ${formula} of the text shows: its value, or a chip
 data class NoteeShownValue(val text: String, val isChip: Boolean)
 
-// The colours of :red[text], :green[text] and :blue[text], the ones the toolbar offers
-enum class NoteeColor(val code: String) {
-    Red("red"),
-    Green("green"),
-    Blue("blue")
+// The colours of :red[text], :green[text], :blue[text] and custom :c-rrggbb[text] directives.
+sealed class NoteeColor(val code: String) {
+    data object Red : NoteeColor("red")
+    data object Green : NoteeColor("green")
+    data object Blue : NoteeColor("blue")
+    data class Custom(val hex: String) : NoteeColor("c-${(normalizeHexColor(hex) ?: "#EA312C").removePrefix("#").lowercase()}") {
+        override fun equals(other: Any?): Boolean =
+            other is Custom && code.equals(other.code, ignoreCase = true)
+
+        override fun hashCode(): Int = code.lowercase().hashCode()
+    }
+
+    companion object {
+        val entries: List<NoteeColor> by lazy { listOf(Red, Green, Blue) }
+
+        fun fromCode(raw: String?): NoteeColor? {
+            val cleaned = raw?.trim()?.lowercase() ?: return null
+            entries.firstOrNull { it.code == cleaned }?.let { return it }
+            return normalizeHexColor(cleaned)?.let(::Custom)
+        }
+    }
 }
 
 // A mark of bold, italic, strike, underline, colour or highlight, from start until end in the text
@@ -711,7 +729,7 @@ private class NoteeLineReader(
 
     // The style of a directive by its name, or null for a name Notee 1 does not know
     private fun styleOf(name: String): ((start: Int, end: Int) -> NoteeSpan)? {
-        val color = NoteeColor.entries.firstOrNull { it.code == name }
+        val color = NoteeColor.fromCode(name)
         return when {
             color != null -> { start, end -> NoteeSpan.Colored(start, end, color) }
             name == "hl" -> NoteeSpan::Highlight

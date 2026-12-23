@@ -1,7 +1,14 @@
 package com.melanoxy.noteelus.data.whiteboard
 
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -27,19 +34,49 @@ data class BoardCamera(
     val zoom: Float = 1f,
 )
 
-@Serializable
-enum class BoardColor {
-    DEFAULT,
-    ACCENT,
-    CORAL,
-    BLUE,
-    GREEN,
-    VIOLET,
-    GOLD,
-    RED,
-    TEAL,
-    GRAY,
-    NONE,
+@Serializable(with = BoardColorSerializer::class)
+sealed class BoardColor(val name: String) {
+    data object DEFAULT : BoardColor("DEFAULT")
+    data object ACCENT : BoardColor("ACCENT")
+    data object CORAL : BoardColor("CORAL")
+    data object BLUE : BoardColor("BLUE")
+    data object GREEN : BoardColor("GREEN")
+    data object VIOLET : BoardColor("VIOLET")
+    data object GOLD : BoardColor("GOLD")
+    data object RED : BoardColor("RED")
+    data object TEAL : BoardColor("TEAL")
+    data object GRAY : BoardColor("GRAY")
+    data object NONE : BoardColor("NONE")
+    data class Custom(val hex: String) : BoardColor(normalizeHexColor(hex) ?: "#FF876F") {
+        override fun equals(other: Any?): Boolean =
+            other is Custom && name.equals(other.name, ignoreCase = true)
+
+        override fun hashCode(): Int = name.uppercase().hashCode()
+    }
+
+    companion object {
+        val entries: List<BoardColor> by lazy {
+            listOf(DEFAULT, ACCENT, CORAL, BLUE, GREEN, VIOLET, GOLD, RED, TEAL, GRAY, NONE)
+        }
+
+        fun fromWire(raw: String?): BoardColor {
+            if (raw.isNullOrBlank()) return DEFAULT
+            val trimmed = raw.trim()
+            entries.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }?.let { return it }
+            return normalizeHexColor(trimmed)?.let(::Custom) ?: DEFAULT
+        }
+    }
+}
+
+object BoardColorSerializer : KSerializer<BoardColor> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("BoardColor", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: BoardColor) {
+        encoder.encodeString(value.name)
+    }
+
+    override fun deserialize(decoder: Decoder): BoardColor =
+        BoardColor.fromWire(decoder.decodeString())
 }
 
 @Serializable

@@ -32,6 +32,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Strikethrough
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
+import com.melanoxy.noteelus.ui.theme.parseHexColor
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -72,6 +73,7 @@ internal val TextColor.tint: Color
         TextColor.Red -> PhoenixRedColor
         TextColor.Green -> ForestGreenColor
         TextColor.Blue -> ElectricBlueColor
+        is TextColor.Custom -> parseHexColor(hex) ?: PhoenixRedColor
     }
 
 // The words of these menus, read once for the whole pane in the app's language, as those of
@@ -130,9 +132,10 @@ internal fun paneTextMenuEntries(
             NoteeMenuEntry.Swatches(
                 label = labels.colour,
                 icon = ToolbarIconPack.ColorFilter,
-                swatches = TextColor.entries.map { it.tint to labels.colours[it.ordinal] },
+                swatches = TextColor.entries.mapIndexed { idx, color -> color.tint to labels.colours[idx] },
                 selectedIndex = null,
                 onSelect = { index -> actions.format { text -> text.toggleTextColor(TextColor.entries[index]) } },
+                onSelectCustomHex = { hex -> actions.format { text -> text.toggleTextColor(TextColor.Custom(hex)) } },
             ),
         )
     }

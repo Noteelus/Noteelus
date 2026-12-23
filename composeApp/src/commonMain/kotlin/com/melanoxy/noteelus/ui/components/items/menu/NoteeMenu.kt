@@ -40,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -339,6 +340,7 @@ private fun NoteeMenuPopup(
     isSubMenu: Boolean = false,
 ) {
     var openSubMenu by remember { mutableStateOf<Int?>(null) }
+    var openCustomPickers by remember { mutableIntStateOf(0) }
     // A sub-menu opened by a click or the keys takes them; one the pointer opened leaves them here
     // and lets the pointer go on over this menu: an open popup that takes the keys holds the pointer
     // too, and the pointer could no longer close it by resting on another entry
@@ -382,7 +384,7 @@ private fun NoteeMenuPopup(
                 true
             } else false
         } else Modifier,
-        properties = PopupProperties(focusable = isFocusable),
+        properties = PopupProperties(focusable = isFocusable || openCustomPickers > 0),
     ) {
         entries.forEachIndexed { index, entry ->
             val onHover = { isOver: Boolean ->
@@ -464,6 +466,9 @@ private fun NoteeMenuPopup(
                         onChosen()
                         entry.onSelectCustomHex?.invoke(hex)
                     },
+                    onCustomPickerVisibilityChanged = { visible ->
+                        openCustomPickers = (openCustomPickers + if (visible) 1 else -1).coerceAtLeast(0)
+                    },
                 )
 
                 is NoteeMenuEntry.Buttons -> NoteeMenuButtons(entry, onHover) { button ->
@@ -488,12 +493,19 @@ private fun NoteeMenuSwatches(
     onHover: (Boolean) -> Unit,
     onSelect: (Int) -> Unit,
     onSelectCustom: (String) -> Unit,
+    onCustomPickerVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val sizes = LocalNoteeMenuSizes.current
     val palette = LocalCustomColorPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     var showCustomPicker by remember { mutableStateOf(false) }
+    DisposableEffect(showCustomPicker) {
+        if (showCustomPicker) onCustomPickerVisibilityChanged(true)
+        onDispose {
+            if (showCustomPicker) onCustomPickerVisibilityChanged(false)
+        }
+    }
     LaunchedEffect(isHovered) { onHover(isHovered) }
     val label = entry.label
     val onOpenCustomPicker: (() -> Unit)? = if (entry.onSelectCustomHex != null) {

@@ -627,7 +627,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     labelResourceId = Res.string.toolbar_color_blue,
                     action = { onToolbarItemAction(ToolbarItemAction.OnColorTextButtonClicked(TextColor.Blue)) }
                 )
-            )
+            ),
+            onSelectCustomColorHex = { hex ->
+                onToolbarItemAction(ToolbarItemAction.OnColorTextButtonClicked(TextColor.Custom(hex)))
+            }
         ),
         // One colour, as Notee 1 writes it: :hl[…]
         ToolbarItem(

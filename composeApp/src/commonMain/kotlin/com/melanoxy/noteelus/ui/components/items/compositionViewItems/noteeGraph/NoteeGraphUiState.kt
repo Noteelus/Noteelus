@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.OceanTealColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.accentColorOf
+import com.melanoxy.noteelus.ui.theme.parseHexColor
 import com.melanoxy.noteelus.utils.generateDistinctMaterialColors
 import org.jetbrains.compose.resources.StringResource
 
@@ -83,7 +84,7 @@ fun noteeGraphColorOf(name: String): Color? = when (name) {
     "pink" -> BlossomPinkColor
     "teal" -> OceanTealColor
     "red" -> PhoenixRedColor
-    else -> null
+    else -> parseHexColor(name)
 }
 
 // The colours of so many series when their fence names none: those of NOTEE_GRAPH_COLORS in order,

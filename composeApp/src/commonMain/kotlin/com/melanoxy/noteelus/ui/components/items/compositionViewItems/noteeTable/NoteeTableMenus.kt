@@ -84,6 +84,8 @@ internal fun tableColourEntry(colours: List<NoteeColor?>, onColour: (NoteeColor?
                 swatches = NoteeColor.entries.map { it.tint() to stringResource(colourNameOf(it)) },
                 selectedIndex = shared?.let { NoteeColor.entries.indexOf(it) },
                 onSelect = { index -> onColour(NoteeColor.entries[index]) },
+                selectedCustomHex = (shared as? NoteeColor.Custom)?.hex,
+                onSelectCustomHex = { hex -> onColour(NoteeColor.Custom(hex)) },
             ),
             NoteeMenuEntry.Action(
                 label = stringResource(Res.string.composition_table_colour_none),
@@ -98,6 +100,7 @@ private fun colourNameOf(colour: NoteeColor) = when (colour) {
     NoteeColor.Red -> Res.string.composition_graph_color_red
     NoteeColor.Green -> Res.string.composition_graph_color_green
     NoteeColor.Blue -> Res.string.composition_graph_color_blue
+    is NoteeColor.Custom -> Res.string.composition_graph_color_red
 }
 
 // What a row can do

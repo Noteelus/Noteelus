@@ -12,4 +12,5 @@ data class ToolbarItem(
     val dropdownItems: List<DropDownItem>? = null,
     val isEnabled: Boolean = true,
     val shortcut: KeyShortcut? = null, // the keys that do the same, which a desktop tooltip names
+    val onSelectCustomColorHex: ((String) -> Unit)? = null,
 )

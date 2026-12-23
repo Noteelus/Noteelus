@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.NoteeColors
 import com.melanoxy.noteelus.ui.theme.OceanTealColor
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
+import com.melanoxy.noteelus.ui.theme.parseHexColor
 
 /**
  * Adaptive semantic palette for Noteelus Whiteboard across Light, Dark (Graphite / Ink / Moka),
@@ -38,6 +39,7 @@ object WhiteboardPalette {
         BoardColor.RED -> if (colors.isDark) Color(0xFFE86C68) else Color(0xFFD64540)
         BoardColor.TEAL -> if (colors.isDark) Color(0xFF54BCC8) else OceanTealColor
         BoardColor.GRAY -> colors.textMuted
+        is BoardColor.Custom -> parseHexColor(color.hex) ?: colors.accent
     }
 
     fun fillColor(color: BoardColor, style: BoardFillStyle, colors: NoteeColors): Color {
@@ -128,5 +130,6 @@ object WhiteboardPalette {
         BoardColor.RED -> Color(0xFFE0524D)
         BoardColor.TEAL -> OceanTealColor
         BoardColor.GRAY -> Color(0xFF8C929B)
+        is BoardColor.Custom -> parseHexColor(color.hex) ?: colors.accent
     }
 }
