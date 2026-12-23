@@ -750,22 +750,6 @@ internal fun VideoEditorContent(
                     val spotlightLabel = stringResource(Res.string.media_editor_video_effect_spotlight)
                     val blurLabel = stringResource(Res.string.media_editor_video_effect_blur)
                     val speedLabel = stringResource(Res.string.media_editor_video_effect_speed)
-                    TimelineActionChip(
-                        icon = EffectZoomIcon,
-                        label = "+ $zoomLabel",
-                        enabled = true,
-                        onClick = {
-                            val (next, addedId) = currentEffects.addEffect(
-                                type = VideoEffectType.ZOOM,
-                                atMs = currentPositionMs,
-                                totalDurationMs = durationMs,
-                            )
-                            if (addedId != null) {
-                                onEffectsChange(next)
-                                onSelectEffect(addedId)
-                            }
-                        },
-                    )
                     Box {
                         TimelineActionChip(
                             icon = EffectsSparkleIcon,
