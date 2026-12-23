@@ -536,6 +536,21 @@ internal object CapturePopoverIcons {
             }
         }
     }
+
+    val AnnotateChevronDown: ImageVector by lazy {
+        strokeIcon("AnnotateChevronDown") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(6.5f, 9.5f)
+                lineTo(12f, 15f)
+                lineTo(17.5f, 9.5f)
+            }
+        }
+    }
 }
 
 private inline fun strokeIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =

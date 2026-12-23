@@ -7,12 +7,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.capture.AnnotationStrokeSize
@@ -23,8 +31,14 @@ import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.capture.AnnotationColorPopoverContent
+import com.melanoxy.noteelus.ui.capture.AnnotationCustomColorPickerCard
 import com.melanoxy.noteelus.ui.capture.AnnotationEditorFooter
 import com.melanoxy.noteelus.ui.capture.AnnotationEditorToolbar
+import com.melanoxy.noteelus.ui.capture.AnnotationStrokePopoverContent
+import com.melanoxy.noteelus.ui.capture.AnnotationToolGroupPopoverContent
+import com.melanoxy.noteelus.ui.capture.CapturePopoverIcons
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import org.jetbrains.skia.EncodedImageFormat
@@ -229,15 +243,139 @@ class ScreenshotAnnotationRendererTest {
         }
     }
 
+    private fun TestScene.clickTestTag(tag: String) {
+        var bounds: androidx.compose.ui.geometry.Rect? = null
+        repeat(40) {
+            renderFrame()
+            bounds = boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+            if (bounds != null) return@repeat
+            Thread.sleep(15)
+        }
+        val found = bounds ?: error("Could not find testTag '$tag'")
+        clickAt(found.center.x, found.center.y)
+        renderFrame()
+    }
+
+    @Test
+    fun annotationToolbarColorAndStrokePopoversUpdateSelection() {
+        var activeColor by mutableStateOf(0xFFE53935.toInt())
+        var activeStroke by mutableStateOf(AnnotationStrokeSize.MEDIUM)
+
+        TestScene(width = 900, height = 640, density = 1f) {
+            NoteeTheme(
+                themeMode = ThemeMode.Light,
+                darkBackground = DarkBackground.Ink,
+                accent = AccentColor.Coral,
+            ) {
+                Box(Modifier.fillMaxSize().padding(16.dp)) {
+                    AnnotationEditorToolbar(
+                        activeTool = AnnotationTool.ARROW,
+                        onSelectTool = {},
+                        activeStrokeSize = activeStroke,
+                        onSelectStrokeSize = { activeStroke = it },
+                        activeColorArgb = activeColor,
+                        onSelectColor = { activeColor = it },
+                        canUndo = true,
+                        canRedo = false,
+                        onAddScreenshot = {},
+                        onUndo = {},
+                        onRedo = {},
+                        onCrop = {},
+                    )
+                }
+            }
+        }.use { scene ->
+            // Pick Violet swatch from the color pill popover
+            scene.clickTestTag("annotation_color_pill")
+            scene.clickTestTag("annotation_color_swatch_Violet")
+            assertEquals(0xFF8E5CF6.toInt(), activeColor)
+
+            // Reopen color pill, pick Blanc swatch
+            scene.clickTestTag("annotation_color_pill")
+            scene.clickTestTag("annotation_color_swatch_Blanc")
+            assertEquals(0xFFFFFFFF.toInt(), activeColor)
+
+            // Open custom color wheel picker inside color popover
+            scene.clickTestTag("annotation_color_pill")
+            scene.clickTestTag("annotation_color_custom_wheel")
+            var customPickerBounds: androidx.compose.ui.geometry.Rect? = null
+            repeat(20) {
+                scene.renderFrame()
+                customPickerBounds = scene.boundsOf {
+                    it.config.getOrNull(SemanticsProperties.TestTag) == "annotation_custom_color_picker"
+                }
+                if (customPickerBounds != null) return@repeat
+                Thread.sleep(15)
+            }
+            assertTrue(customPickerBounds != null, "Expected custom HSV color picker card to open")
+
+            // Switch to stroke pill and pick EXTRA (close color popup first by pressing Esc)
+            scene.pressKey(androidx.compose.ui.input.key.Key.Escape)
+            scene.renderFrame()
+            scene.clickTestTag("annotation_stroke_pill")
+            scene.clickTestTag("annotation_stroke_EXTRA")
+            assertEquals(AnnotationStrokeSize.EXTRA, activeStroke)
+        }
+    }
+
+    @Test
+    fun annotationToolbarToolGroupPillsSwitchBetweenGroupedTools() {
+        var activeTool by mutableStateOf(AnnotationTool.ARROW)
+
+        TestScene(width = 900, height = 640, density = 1f) {
+            NoteeTheme(
+                themeMode = ThemeMode.Dark,
+                darkBackground = DarkBackground.Ink,
+                accent = AccentColor.Coral,
+            ) {
+                Box(Modifier.fillMaxSize().padding(16.dp)) {
+                    AnnotationEditorToolbar(
+                        activeTool = activeTool,
+                        onSelectTool = { activeTool = it },
+                        activeStrokeSize = AnnotationStrokeSize.MEDIUM,
+                        onSelectStrokeSize = {},
+                        activeColorArgb = 0xFFE53935.toInt(),
+                        onSelectColor = {},
+                        canUndo = false,
+                        canRedo = false,
+                        onAddScreenshot = {},
+                        onUndo = {},
+                        onRedo = {},
+                        onCrop = {},
+                    )
+                }
+            }
+        }.use { scene ->
+            // Open draw group via chevron and select HIGHLIGHT
+            scene.clickTestTag("annotation_tool_group_draw_chevron")
+            scene.clickTestTag("annotation_tool_option_HIGHLIGHT")
+            assertEquals(AnnotationTool.HIGHLIGHT, activeTool)
+
+            // Open label group via chevron and select STEP_BADGE
+            scene.clickTestTag("annotation_tool_group_label_chevron")
+            scene.clickTestTag("annotation_tool_option_STEP_BADGE")
+            assertEquals(AnnotationTool.STEP_BADGE, activeTool)
+
+            // Clicking draw group primary icon recalls lastDrawTool (HIGHLIGHT)
+            scene.clickTestTag("annotation_tool_group_draw")
+            assertEquals(AnnotationTool.HIGHLIGHT, activeTool)
+
+            // Open draw group again and switch to FREEHAND
+            scene.clickTestTag("annotation_tool_group_draw_chevron")
+            scene.clickTestTag("annotation_tool_option_FREEHAND")
+            assertEquals(AnnotationTool.FREEHAND, activeTool)
+        }
+    }
+
     @Test
     fun rendersLightAndDarkAnnotationToolbarPreview() {
-        val scene = ImageComposeScene(width = 1760, height = 520, density = Density(2f)) {
+        val scene = ImageComposeScene(width = 1760, height = 2400, density = Density(2f)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(androidx.compose.ui.graphics.Color(0xFF888D96))
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 NoteeTheme(
                     themeMode = ThemeMode.Dark,
@@ -251,15 +389,15 @@ class ScreenshotAnnotationRendererTest {
                             .clip(shape)
                             .background(Notee.colors.cardBg)
                             .border(1.dp, Notee.colors.borderSoft, shape)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         AnnotationEditorToolbar(
                             activeTool = AnnotationTool.FREEHAND,
                             onSelectTool = {},
                             activeStrokeSize = AnnotationStrokeSize.MEDIUM,
                             onSelectStrokeSize = {},
-                            activeColorArgb = 0xFFE53935.toInt(),
+                            activeColorArgb = 0xFFFF2D6F.toInt(),
                             onSelectColor = {},
                             canUndo = true,
                             canRedo = false,
@@ -268,6 +406,51 @@ class ScreenshotAnnotationRendererTest {
                             onRedo = {},
                             onCrop = {},
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Notee.colors.insetBg)
+                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 24.dp, vertical = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(28.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            AnnotationColorPopoverContent(
+                                activeColorArgb = 0xFFFF2D6F.toInt(),
+                                isCustomOpen = false,
+                                onSelectColor = {},
+                                onToggleCustomPicker = {},
+                                hoveredSwatchIndex = 2,
+                            )
+                            AnnotationCustomColorPickerCard(
+                                initialColorArgb = 0xFFFF2D6F.toInt(),
+                                onColorChange = {},
+                                onConfirm = {},
+                            )
+                            AnnotationStrokePopoverContent(
+                                activeStrokeSize = AnnotationStrokeSize.MEDIUM,
+                                onSelectStrokeSize = {},
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                AnnotationToolGroupPopoverContent(
+                                    items = listOf(
+                                        Triple(AnnotationTool.FREEHAND, CapturePopoverIcons.AnnotatePen, "Dessiner"),
+                                        Triple(AnnotationTool.HIGHLIGHT, CapturePopoverIcons.AnnotateHighlighter, "Surligner"),
+                                    ),
+                                    activeTool = AnnotationTool.FREEHAND,
+                                    onSelectTool = {},
+                                )
+                                AnnotationToolGroupPopoverContent(
+                                    items = listOf(
+                                        Triple(AnnotationTool.TEXT, CapturePopoverIcons.AnnotateText, "Texte"),
+                                        Triple(AnnotationTool.STEP_BADGE, CapturePopoverIcons.AnnotateStepBadge, "Numéros (1, 2, 3…)"),
+                                    ),
+                                    activeTool = AnnotationTool.STEP_BADGE,
+                                    onSelectTool = {},
+                                )
+                            }
+                        }
                         AnnotationEditorFooter(
                             hint = "2 élément(s) · ⌘V pour coller une image",
                             isApplying = false,
@@ -291,15 +474,15 @@ class ScreenshotAnnotationRendererTest {
                             .clip(shape)
                             .background(Notee.colors.cardBg)
                             .border(1.dp, Notee.colors.borderSoft, shape)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         AnnotationEditorToolbar(
                             activeTool = AnnotationTool.STEP_BADGE,
                             onSelectTool = {},
                             activeStrokeSize = AnnotationStrokeSize.THICK,
                             onSelectStrokeSize = {},
-                            activeColorArgb = 0xFFFFC107.toInt(),
+                            activeColorArgb = 0xFFFF9500.toInt(),
                             onSelectColor = {},
                             canUndo = true,
                             canRedo = true,
@@ -308,6 +491,51 @@ class ScreenshotAnnotationRendererTest {
                             onRedo = {},
                             onCrop = {},
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Notee.colors.insetBg)
+                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 24.dp, vertical = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(28.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            AnnotationColorPopoverContent(
+                                activeColorArgb = 0xFFFFFFFF.toInt(),
+                                isCustomOpen = false,
+                                onSelectColor = {},
+                                onToggleCustomPicker = {},
+                                hoveredSwatchIndex = 1,
+                            )
+                            AnnotationCustomColorPickerCard(
+                                initialColorArgb = 0xFF0A84FF.toInt(),
+                                onColorChange = {},
+                                onConfirm = {},
+                            )
+                            AnnotationStrokePopoverContent(
+                                activeStrokeSize = AnnotationStrokeSize.THICK,
+                                onSelectStrokeSize = {},
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                AnnotationToolGroupPopoverContent(
+                                    items = listOf(
+                                        Triple(AnnotationTool.FREEHAND, CapturePopoverIcons.AnnotatePen, "Dessiner"),
+                                        Triple(AnnotationTool.HIGHLIGHT, CapturePopoverIcons.AnnotateHighlighter, "Surligner"),
+                                    ),
+                                    activeTool = AnnotationTool.HIGHLIGHT,
+                                    onSelectTool = {},
+                                )
+                                AnnotationToolGroupPopoverContent(
+                                    items = listOf(
+                                        Triple(AnnotationTool.TEXT, CapturePopoverIcons.AnnotateText, "Texte"),
+                                        Triple(AnnotationTool.STEP_BADGE, CapturePopoverIcons.AnnotateStepBadge, "Numéros (1, 2, 3…)"),
+                                    ),
+                                    activeTool = AnnotationTool.STEP_BADGE,
+                                    onSelectTool = {},
+                                )
+                            }
+                        }
                         AnnotationEditorFooter(
                             hint = "0 élément(s) · ⌘V pour coller une image",
                             isApplying = false,
