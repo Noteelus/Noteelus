@@ -46,8 +46,8 @@ import com.melanoxy.noteelus.ui.capture.AnnotationEditorFooter
 import com.melanoxy.noteelus.ui.capture.AnnotationEditorToolbar
 import com.melanoxy.noteelus.ui.capture.AnnotationLiveEditPreviewCanvas
 import com.melanoxy.noteelus.ui.capture.AnnotationStrokePopoverContent
-import com.melanoxy.noteelus.ui.capture.AnnotationToolGroupPopoverContent
 import com.melanoxy.noteelus.ui.capture.CapturePopoverIcons
+import com.melanoxy.noteelus.ui.screens.settings.AboutSection
 import com.melanoxy.noteelus.ui.capture.applyAnnotationDrag
 import com.melanoxy.noteelus.ui.capture.hitTestAnyAnnotation
 import com.melanoxy.noteelus.ui.capture.recolorAnnotation
@@ -337,7 +337,7 @@ class ScreenshotAnnotationRendererTest {
     }
 
     @Test
-    fun annotationToolbarToolGroupPillsSwitchBetweenGroupedTools() {
+    fun annotationToolbarDirectToolButtonsSwitchTools() {
         var activeTool by mutableStateOf(AnnotationTool.ARROW)
 
         TestScene(width = 900, height = 640, density = 1f) {
@@ -364,30 +364,23 @@ class ScreenshotAnnotationRendererTest {
                 }
             }
         }.use { scene ->
-            // Open draw group via chevron and select HIGHLIGHT
-            scene.clickTestTag("annotation_tool_group_draw_chevron")
-            scene.clickTestTag("annotation_tool_option_HIGHLIGHT")
+            scene.clickTestTag("annotation_tool_HIGHLIGHT")
             assertEquals(AnnotationTool.HIGHLIGHT, activeTool)
 
-            // Open label group via chevron and select STEP_BADGE
-            scene.clickTestTag("annotation_tool_group_label_chevron")
-            scene.clickTestTag("annotation_tool_option_STEP_BADGE")
+            scene.clickTestTag("annotation_tool_STEP_BADGE")
             assertEquals(AnnotationTool.STEP_BADGE, activeTool)
 
-            // Clicking draw group primary icon recalls lastDrawTool (HIGHLIGHT)
-            scene.clickTestTag("annotation_tool_group_draw")
-            assertEquals(AnnotationTool.HIGHLIGHT, activeTool)
-
-            // Open draw group again and switch to FREEHAND
-            scene.clickTestTag("annotation_tool_group_draw_chevron")
-            scene.clickTestTag("annotation_tool_option_FREEHAND")
+            scene.clickTestTag("annotation_tool_FREEHAND")
             assertEquals(AnnotationTool.FREEHAND, activeTool)
+
+            scene.clickTestTag("annotation_tool_TEXT")
+            assertEquals(AnnotationTool.TEXT, activeTool)
         }
     }
 
     @Test
     fun rendersLightAndDarkAnnotationToolbarPreview() {
-        val scene = ImageComposeScene(width = 1760, height = 2400, density = Density(2f)) {
+        val scene = ImageComposeScene(width = 1760, height = 3000, density = Density(2f)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -450,24 +443,6 @@ class ScreenshotAnnotationRendererTest {
                                 activeStrokeSize = AnnotationStrokeSize.MEDIUM,
                                 onSelectStrokeSize = {},
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                AnnotationToolGroupPopoverContent(
-                                    items = listOf(
-                                        Triple(AnnotationTool.FREEHAND, CapturePopoverIcons.AnnotatePen, "Dessiner"),
-                                        Triple(AnnotationTool.HIGHLIGHT, CapturePopoverIcons.AnnotateHighlighter, "Surligner"),
-                                    ),
-                                    activeTool = AnnotationTool.FREEHAND,
-                                    onSelectTool = {},
-                                )
-                                AnnotationToolGroupPopoverContent(
-                                    items = listOf(
-                                        Triple(AnnotationTool.TEXT, CapturePopoverIcons.AnnotateText, "Texte"),
-                                        Triple(AnnotationTool.STEP_BADGE, CapturePopoverIcons.AnnotateStepBadge, "Numéros (1, 2, 3…)"),
-                                    ),
-                                    activeTool = AnnotationTool.STEP_BADGE,
-                                    onSelectTool = {},
-                                )
-                            }
                         }
                         AnnotationEditorFooter(
                             hint = "2 élément(s) · ⌘V pour coller une image",
@@ -478,6 +453,22 @@ class ScreenshotAnnotationRendererTest {
                             onDismiss = {},
                             onApply = {},
                         )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Notee.colors.insetBg)
+                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(10.dp))
+                                .padding(12.dp),
+                        ) {
+                            AboutSection(
+                                version = "1.0.278",
+                                crashLog = null,
+                                onCopy = {},
+                                onClear = {},
+                                onOpenSupport = {},
+                            )
+                        }
                     }
                 }
                 NoteeTheme(
@@ -535,24 +526,6 @@ class ScreenshotAnnotationRendererTest {
                                 activeStrokeSize = AnnotationStrokeSize.THICK,
                                 onSelectStrokeSize = {},
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                AnnotationToolGroupPopoverContent(
-                                    items = listOf(
-                                        Triple(AnnotationTool.FREEHAND, CapturePopoverIcons.AnnotatePen, "Dessiner"),
-                                        Triple(AnnotationTool.HIGHLIGHT, CapturePopoverIcons.AnnotateHighlighter, "Surligner"),
-                                    ),
-                                    activeTool = AnnotationTool.HIGHLIGHT,
-                                    onSelectTool = {},
-                                )
-                                AnnotationToolGroupPopoverContent(
-                                    items = listOf(
-                                        Triple(AnnotationTool.TEXT, CapturePopoverIcons.AnnotateText, "Texte"),
-                                        Triple(AnnotationTool.STEP_BADGE, CapturePopoverIcons.AnnotateStepBadge, "Numéros (1, 2, 3…)"),
-                                    ),
-                                    activeTool = AnnotationTool.STEP_BADGE,
-                                    onSelectTool = {},
-                                )
-                            }
                         }
                         AnnotationEditorFooter(
                             hint = "0 élément(s) · ⌘V pour coller une image",
@@ -563,6 +536,22 @@ class ScreenshotAnnotationRendererTest {
                             onDismiss = {},
                             onApply = {},
                         )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Notee.colors.insetBg)
+                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(10.dp))
+                                .padding(12.dp),
+                        ) {
+                            AboutSection(
+                                version = "1.0.278",
+                                crashLog = null,
+                                onCopy = {},
+                                onClear = {},
+                                onOpenSupport = {},
+                            )
+                        }
                     }
                 }
             }

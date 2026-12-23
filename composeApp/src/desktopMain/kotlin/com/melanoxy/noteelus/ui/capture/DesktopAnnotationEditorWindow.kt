@@ -1391,8 +1391,6 @@ internal fun DesktopAnnotationEditorWindow(
 internal enum class AnnotationToolbarPopover {
     COLOR,
     STROKE,
-    DRAW_TOOLS,
-    LABEL_TOOLS,
 }
 
 internal data class AnnotationColorSwatch(
@@ -1413,7 +1411,8 @@ internal val ANNOTATION_COLOR_PALETTE = listOf(
     AnnotationColorSwatch(0xFFFFFFFF.toInt(), "Blanc"),
 )
 
-private val ToolbarCapsuleHeight = 32.dp
+private val ToolbarButtonHeight = 30.dp
+private val ToolbarButtonCorner = 7.dp
 private val PopoverShadowStart = 14.dp
 private val PopoverShadowTop = 8.dp
 private val PopoverShadowEnd = 14.dp
@@ -1521,26 +1520,7 @@ internal fun AnnotationEditorToolbar(
     var openPopover by remember { mutableStateOf(initialOpenPopover) }
     var lastDismissAtNanos by remember { mutableLongStateOf(0L) }
     var lastDismissedPopover by remember { mutableStateOf<AnnotationToolbarPopover?>(null) }
-    var lastDrawTool by remember {
-        mutableStateOf(
-            if (activeTool == AnnotationTool.HIGHLIGHT) AnnotationTool.HIGHLIGHT else AnnotationTool.FREEHAND
-        )
-    }
-    var lastLabelTool by remember {
-        mutableStateOf(
-            if (activeTool == AnnotationTool.STEP_BADGE) AnnotationTool.STEP_BADGE else AnnotationTool.TEXT
-        )
-    }
     var showCustomColorPicker by remember { mutableStateOf(false) }
-
-    LaunchedEffect(activeTool) {
-        if (activeTool == AnnotationTool.FREEHAND || activeTool == AnnotationTool.HIGHLIGHT) {
-            lastDrawTool = activeTool
-        }
-        if (activeTool == AnnotationTool.TEXT || activeTool == AnnotationTool.STEP_BADGE) {
-            lastLabelTool = activeTool
-        }
-    }
 
     fun closePopover() {
         openPopover = null
@@ -1568,136 +1548,187 @@ internal fun AnnotationEditorToolbar(
         }
     }
 
-    val isDrawActive = activeTool == AnnotationTool.FREEHAND || activeTool == AnnotationTool.HIGHLIGHT
-    val isLabelActive = activeTool == AnnotationTool.TEXT || activeTool == AnnotationTool.STEP_BADGE
-    val drawIconTool = if (isDrawActive) activeTool else lastDrawTool
-    val labelIconTool = if (isLabelActive) activeTool else lastLabelTool
+    val buttonShape = RoundedCornerShape(ToolbarButtonCorner)
 
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left: Unified 32dp tool capsule
-        ToolbarCapsule {
-            CapsuleIconButton(
+        // Left: direct flat square-rounded tool buttons (base UI) + background & add capture
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            AnnotationToolIconButton(
                 icon = CapturePopoverIcons.AnnotateSelect,
                 tooltip = "Sélectionner / Déplacer",
                 isActive = activeTool == AnnotationTool.SELECT,
+                testTag = "annotation_tool_SELECT",
                 onClick = {
                     closePopover()
                     onSelectTool(AnnotationTool.SELECT)
                 },
             )
-            CapsuleDivider()
-            CapsuleIconButton(
+            AnnotationToolIconButton(
+                icon = CapturePopoverIcons.AnnotatePen,
+                tooltip = "Dessiner (main levée)",
+                isActive = activeTool == AnnotationTool.FREEHAND,
+                testTag = "annotation_tool_FREEHAND",
+                onClick = {
+                    closePopover()
+                    onSelectTool(AnnotationTool.FREEHAND)
+                },
+            )
+            AnnotationToolIconButton(
                 icon = CapturePopoverIcons.AnnotateArrow,
                 tooltip = "Flèche",
                 isActive = activeTool == AnnotationTool.ARROW,
+                testTag = "annotation_tool_ARROW",
                 onClick = {
                     closePopover()
                     onSelectTool(AnnotationTool.ARROW)
                 },
             )
-            CapsuleIconButton(
+            AnnotationToolIconButton(
                 icon = CapturePopoverIcons.AnnotateRectangle,
                 tooltip = "Cadre",
                 isActive = activeTool == AnnotationTool.RECTANGLE,
+                testTag = "annotation_tool_RECTANGLE",
                 onClick = {
                     closePopover()
                     onSelectTool(AnnotationTool.RECTANGLE)
                 },
             )
-            Box {
-                CapsuleToolGroupButton(
-                    icon = if (drawIconTool == AnnotationTool.HIGHLIGHT) {
-                        CapturePopoverIcons.AnnotateHighlighter
-                    } else {
-                        CapturePopoverIcons.AnnotatePen
-                    },
-                    tooltip = if (drawIconTool == AnnotationTool.HIGHLIGHT) "Surligner" else "Dessiner (main levée)",
-                    isActive = isDrawActive,
-                    isOpen = openPopover == AnnotationToolbarPopover.DRAW_TOOLS,
-                    testTag = "annotation_tool_group_draw",
-                    onPrimaryClick = {
-                        if (isDrawActive) {
-                            togglePopover(AnnotationToolbarPopover.DRAW_TOOLS)
-                        } else {
-                            closePopover()
-                            onSelectTool(lastDrawTool)
-                        }
-                    },
-                    onChevronClick = { togglePopover(AnnotationToolbarPopover.DRAW_TOOLS) },
-                )
-                if (openPopover == AnnotationToolbarPopover.DRAW_TOOLS) {
-                    AnnotationFloatingPopover(onDismissRequest = ::dismissPopover) {
-                        AnnotationToolGroupPopoverContent(
-                            items = listOf(
-                                Triple(AnnotationTool.FREEHAND, CapturePopoverIcons.AnnotatePen, "Dessiner"),
-                                Triple(AnnotationTool.HIGHLIGHT, CapturePopoverIcons.AnnotateHighlighter, "Surligner"),
-                            ),
-                            activeTool = activeTool,
-                            onSelectTool = { tool ->
-                                onSelectTool(tool)
-                                closePopover()
-                            },
-                        )
-                    }
-                }
-            }
-            CapsuleIconButton(
+            AnnotationToolIconButton(
+                icon = CapturePopoverIcons.AnnotateHighlighter,
+                tooltip = "Surligner",
+                isActive = activeTool == AnnotationTool.HIGHLIGHT,
+                testTag = "annotation_tool_HIGHLIGHT",
+                onClick = {
+                    closePopover()
+                    onSelectTool(AnnotationTool.HIGHLIGHT)
+                },
+            )
+            AnnotationToolIconButton(
                 icon = CapturePopoverIcons.AnnotateBlur,
                 tooltip = "Flouter",
                 isActive = activeTool == AnnotationTool.BLUR,
+                testTag = "annotation_tool_BLUR",
                 onClick = {
                     closePopover()
                     onSelectTool(AnnotationTool.BLUR)
                 },
             )
+            AnnotationToolIconButton(
+                icon = CapturePopoverIcons.AnnotateText,
+                tooltip = "Texte",
+                isActive = activeTool == AnnotationTool.TEXT,
+                testTag = "annotation_tool_TEXT",
+                onClick = {
+                    closePopover()
+                    onSelectTool(AnnotationTool.TEXT)
+                },
+            )
+            AnnotationToolIconButton(
+                icon = CapturePopoverIcons.AnnotateStepBadge,
+                tooltip = "Numéros (1, 2, 3…)",
+                isActive = activeTool == AnnotationTool.STEP_BADGE,
+                testTag = "annotation_tool_STEP_BADGE",
+                onClick = {
+                    closePopover()
+                    onSelectTool(AnnotationTool.STEP_BADGE)
+                },
+            )
+
+            ToolbarVerticalDivider()
+
+            AnnotationToolIconButton(
+                icon = CapturePopoverIcons.AnnotateBackground,
+                tooltip = "Arrière-plan & effets",
+                isActive = isBackgroundPanelOpen || hasActiveBackground,
+                testTag = "annotation_tool_BACKGROUND",
+                onClick = {
+                    closePopover()
+                    onToggleBackgroundPanel()
+                },
+            )
+            AnnotationToolIconButton(
+                icon = CapturePopoverIcons.AnnotateAddCapture,
+                tooltip = "Ajouter une capture (ou ⌘V)",
+                isActive = false,
+                testTag = "annotation_tool_ADD_CAPTURE",
+                onClick = {
+                    closePopover()
+                    onAddScreenshot()
+                },
+            )
+        }
+
+        // Center: draggable handle area for moving the undecorated editor window
+        dragArea()
+
+        // Right: Stroke dropdown + Color dropdown + Undo / Redo / Crop
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // 1. Stroke thickness dropdown (base UI shape)
             Box {
-                CapsuleToolGroupButton(
-                    icon = if (labelIconTool == AnnotationTool.STEP_BADGE) {
-                        CapturePopoverIcons.AnnotateStepBadge
-                    } else {
-                        CapturePopoverIcons.AnnotateText
-                    },
-                    tooltip = if (labelIconTool == AnnotationTool.STEP_BADGE) "Numéros (1, 2, 3…)" else "Texte",
-                    isActive = isLabelActive,
-                    isOpen = openPopover == AnnotationToolbarPopover.LABEL_TOOLS,
-                    testTag = "annotation_tool_group_label",
-                    onPrimaryClick = {
-                        if (isLabelActive) {
-                            togglePopover(AnnotationToolbarPopover.LABEL_TOOLS)
-                        } else {
-                            closePopover()
-                            onSelectTool(lastLabelTool)
-                        }
-                    },
-                    onChevronClick = { togglePopover(AnnotationToolbarPopover.LABEL_TOOLS) },
-                )
-                if (openPopover == AnnotationToolbarPopover.LABEL_TOOLS) {
+                val strokeOpen = openPopover == AnnotationToolbarPopover.STROKE
+                val hover = remember { MutableInteractionSource() }
+                val isHovered by hover.collectIsHoveredAsState()
+                val trigger: @Composable () -> Unit = {
+                    Row(
+                        modifier = Modifier
+                            .height(ToolbarButtonHeight)
+                            .clip(buttonShape)
+                            .background(
+                                when {
+                                    strokeOpen -> Notee.colors.accent.copy(alpha = 0.14f)
+                                    isHovered -> Notee.colors.menuLit
+                                    else -> Notee.colors.insetBg
+                                }
+                            )
+                            .border(
+                                width = 0.75.dp,
+                                color = if (strokeOpen) Notee.colors.accent.copy(alpha = 0.55f) else Notee.colors.border,
+                                shape = buttonShape,
+                            )
+                            .hoverable(hover)
+                            .testTag("annotation_stroke_pill")
+                            .clickable { togglePopover(AnnotationToolbarPopover.STROKE) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(start = 8.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        StrokeLineGlyph(
+                            preset = activeStrokeSize,
+                            color = if (strokeOpen) Notee.colors.accent else Notee.colors.text,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Icon(
+                            imageVector = CapturePopoverIcons.AnnotateChevronDown,
+                            contentDescription = null,
+                            tint = if (strokeOpen) Notee.colors.accent else Notee.colors.textMuted,
+                            modifier = Modifier.size(10.dp),
+                        )
+                    }
+                }
+                if (strokeOpen) {
+                    trigger()
+                } else {
+                    NoteeTooltip(labelResourceId = null, label = "Épaisseur : ${activeStrokeSize.labelFr}") { trigger() }
+                }
+
+                if (strokeOpen) {
                     AnnotationFloatingPopover(onDismissRequest = ::dismissPopover) {
-                        AnnotationToolGroupPopoverContent(
-                            items = listOf(
-                                Triple(AnnotationTool.TEXT, CapturePopoverIcons.AnnotateText, "Texte"),
-                                Triple(AnnotationTool.STEP_BADGE, CapturePopoverIcons.AnnotateStepBadge, "Numéros (1, 2, 3…)"),
-                            ),
-                            activeTool = activeTool,
-                            onSelectTool = { tool ->
-                                onSelectTool(tool)
+                        AnnotationStrokePopoverContent(
+                            activeStrokeSize = activeStrokeSize,
+                            onSelectStrokeSize = { preset ->
+                                onSelectStrokeSize(preset)
                                 closePopover()
                             },
                         )
                     }
                 }
             }
-        }
 
-        // Center: draggable handle area for moving the undecorated editor window
-        dragArea()
-
-        // Right: Color pill + Stroke pill + Canvas actions capsule + History capsule
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            // 1. Color pill dropdown
+            // 2. Color dropdown (base UI shape)
             Box {
                 val colorOpen = openPopover == AnnotationToolbarPopover.COLOR
                 val hover = remember { MutableInteractionSource() }
@@ -1705,13 +1736,19 @@ internal fun AnnotationEditorToolbar(
                 val trigger: @Composable () -> Unit = {
                     Row(
                         modifier = Modifier
-                            .height(ToolbarCapsuleHeight)
-                            .clip(CircleShape)
-                            .background(if (colorOpen || isHovered) Notee.colors.menuLit else Notee.colors.insetBg)
+                            .height(ToolbarButtonHeight)
+                            .clip(buttonShape)
+                            .background(
+                                when {
+                                    colorOpen -> Notee.colors.accent.copy(alpha = 0.14f)
+                                    isHovered -> Notee.colors.menuLit
+                                    else -> Notee.colors.insetBg
+                                }
+                            )
                             .border(
                                 width = 0.75.dp,
-                                color = if (colorOpen) Notee.colors.accent.copy(alpha = 0.6f) else Notee.colors.border,
-                                shape = CircleShape,
+                                color = if (colorOpen) Notee.colors.accent.copy(alpha = 0.55f) else Notee.colors.border,
+                                shape = buttonShape,
                             )
                             .hoverable(hover)
                             .testTag("annotation_color_pill")
@@ -1723,7 +1760,7 @@ internal fun AnnotationEditorToolbar(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(18.dp)
+                                .size(16.dp)
                                 .clip(CircleShape)
                                 .background(Color(activeColorArgb))
                                 .border(0.75.dp, swatchBorderColor(activeColorArgb), CircleShape),
@@ -1731,7 +1768,7 @@ internal fun AnnotationEditorToolbar(
                         Icon(
                             imageVector = CapturePopoverIcons.AnnotateChevronDown,
                             contentDescription = null,
-                            tint = Notee.colors.textMuted,
+                            tint = if (colorOpen) Notee.colors.accent else Notee.colors.textMuted,
                             modifier = Modifier.size(10.dp),
                         )
                     }
@@ -1771,96 +1808,11 @@ internal fun AnnotationEditorToolbar(
                 }
             }
 
-            // 2. Stroke thickness pill dropdown
-            Box {
-                val strokeOpen = openPopover == AnnotationToolbarPopover.STROKE
-                val hover = remember { MutableInteractionSource() }
-                val isHovered by hover.collectIsHoveredAsState()
-                val trigger: @Composable () -> Unit = {
-                    Row(
-                        modifier = Modifier
-                            .height(ToolbarCapsuleHeight)
-                            .clip(CircleShape)
-                            .background(if (strokeOpen || isHovered) Notee.colors.menuLit else Notee.colors.insetBg)
-                            .border(
-                                width = 0.75.dp,
-                                color = if (strokeOpen) Notee.colors.accent.copy(alpha = 0.6f) else Notee.colors.border,
-                                shape = CircleShape,
-                            )
-                            .hoverable(hover)
-                            .testTag("annotation_stroke_pill")
-                            .clickable { togglePopover(AnnotationToolbarPopover.STROKE) }
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(start = 9.dp, end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        StrokeLineGlyph(
-                            preset = activeStrokeSize,
-                            color = Notee.colors.text,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Icon(
-                            imageVector = CapturePopoverIcons.AnnotateChevronDown,
-                            contentDescription = null,
-                            tint = Notee.colors.textMuted,
-                            modifier = Modifier.size(10.dp),
-                        )
-                    }
-                }
-                if (strokeOpen) {
-                    trigger()
-                } else {
-                    NoteeTooltip(labelResourceId = null, label = "Épaisseur : ${activeStrokeSize.labelFr}") { trigger() }
-                }
+            ToolbarVerticalDivider()
 
-                if (strokeOpen) {
-                    AnnotationFloatingPopover(onDismissRequest = ::dismissPopover) {
-                        AnnotationStrokePopoverContent(
-                            activeStrokeSize = activeStrokeSize,
-                            onSelectStrokeSize = { preset ->
-                                onSelectStrokeSize(preset)
-                                closePopover()
-                            },
-                        )
-                    }
-                }
-            }
-
-            // 3. Canvas actions capsule
-            ToolbarCapsule {
-                CapsuleIconButton(
-                    icon = CapturePopoverIcons.AnnotateBackground,
-                    tooltip = "Arrière-plan & effets",
-                    isActive = isBackgroundPanelOpen || hasActiveBackground,
-                    onClick = {
-                        closePopover()
-                        onToggleBackgroundPanel()
-                    },
-                )
-                CapsuleIconButton(
-                    icon = CapturePopoverIcons.AnnotateAddCapture,
-                    tooltip = "Ajouter une capture (ou ⌘V)",
-                    isActive = false,
-                    onClick = {
-                        closePopover()
-                        onAddScreenshot()
-                    },
-                )
-                CapsuleIconButton(
-                    icon = CapturePopoverIcons.AnnotateCrop,
-                    tooltip = "Recadrer / Pivoter",
-                    isActive = false,
-                    onClick = {
-                        closePopover()
-                        onCrop()
-                    },
-                )
-            }
-
-            // 4. History capsule
-            ToolbarCapsule {
-                CapsuleIconButton(
+            // History & crop action icons
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                AnnotationToolIconButton(
                     icon = CapturePopoverIcons.AnnotateUndo,
                     tooltip = "Annuler (⌘Z)",
                     isActive = false,
@@ -1870,7 +1822,7 @@ internal fun AnnotationEditorToolbar(
                         onUndo()
                     },
                 )
-                CapsuleIconButton(
+                AnnotationToolIconButton(
                     icon = CapturePopoverIcons.AnnotateRedo,
                     tooltip = "Rétablir (⇧⌘Z)",
                     isActive = false,
@@ -1880,55 +1832,49 @@ internal fun AnnotationEditorToolbar(
                         onRedo()
                     },
                 )
+                AnnotationToolIconButton(
+                    icon = CapturePopoverIcons.AnnotateCrop,
+                    tooltip = "Recadrer / Pivoter",
+                    isActive = false,
+                    onClick = {
+                        closePopover()
+                        onCrop()
+                    },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ToolbarCapsule(
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .height(ToolbarCapsuleHeight)
-            .clip(CircleShape)
-            .background(Notee.colors.insetBg)
-            .border(0.75.dp, Notee.colors.border, CircleShape)
-            .padding(horizontal = 3.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        content = content,
-    )
-}
-
-@Composable
-private fun CapsuleDivider() {
+private fun ToolbarVerticalDivider() {
     Box(
         modifier = Modifier
             .padding(horizontal = 2.dp)
             .width(1.dp)
-            .height(14.dp)
+            .height(18.dp)
             .background(Notee.colors.borderSoft),
     )
 }
 
 @Composable
-private fun CapsuleIconButton(
+private fun AnnotationToolIconButton(
     icon: ImageVector,
     tooltip: String,
     isActive: Boolean,
     enabled: Boolean = true,
+    testTag: String? = null,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(ToolbarButtonCorner)
     val hover = remember { MutableInteractionSource() }
     val isHovered by hover.collectIsHoveredAsState()
     val bg = when {
-        isActive -> Notee.colors.accent.copy(alpha = 0.16f)
+        isActive -> Notee.colors.accent.copy(alpha = 0.14f)
         enabled && isHovered -> Notee.colors.menuLit
-        else -> Color.Transparent
+        else -> Notee.colors.insetBg
     }
+    val borderColor = if (isActive) Notee.colors.accent.copy(alpha = 0.55f) else Notee.colors.border
     val tint = when {
         !enabled -> Notee.colors.textFaded.copy(alpha = 0.42f)
         isActive -> Notee.colors.accent
@@ -1937,11 +1883,12 @@ private fun CapsuleIconButton(
     NoteeTooltip(labelResourceId = null, label = tooltip) {
         Box(
             modifier = Modifier
-                .width(28.dp)
-                .height(26.dp)
-                .clip(CircleShape)
+                .size(ToolbarButtonHeight)
+                .clip(shape)
                 .background(bg)
+                .border(0.75.dp, borderColor, shape)
                 .hoverable(hover)
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .then(
                     if (enabled) {
                         Modifier
@@ -1960,78 +1907,6 @@ private fun CapsuleIconButton(
                 modifier = Modifier.size(16.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun CapsuleToolGroupButton(
-    icon: ImageVector,
-    tooltip: String,
-    isActive: Boolean,
-    isOpen: Boolean,
-    testTag: String,
-    onPrimaryClick: () -> Unit,
-    onChevronClick: () -> Unit,
-) {
-    val hover = remember { MutableInteractionSource() }
-    val isHovered by hover.collectIsHoveredAsState()
-    val bg = when {
-        isActive -> Notee.colors.accent.copy(alpha = 0.16f)
-        isOpen || isHovered -> Notee.colors.menuLit
-        else -> Color.Transparent
-    }
-    val tint = if (isActive) Notee.colors.accent else Notee.colors.text
-    val chevronTint = if (isActive) Notee.colors.accent.copy(alpha = 0.85f) else Notee.colors.textMuted
-
-    val pill: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier
-                .height(26.dp)
-                .clip(CircleShape)
-                .background(bg)
-                .hoverable(hover)
-                .testTag(testTag),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(26.dp)
-                    .height(26.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onPrimaryClick)
-                    .pointerHoverIcon(PointerIcon.Hand),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .width(15.dp)
-                    .height(26.dp)
-                    .clip(CircleShape)
-                    .testTag("${testTag}_chevron")
-                    .clickable(onClick = onChevronClick)
-                    .pointerHoverIcon(PointerIcon.Hand),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = CapturePopoverIcons.AnnotateChevronDown,
-                    contentDescription = null,
-                    tint = chevronTint,
-                    modifier = Modifier.size(10.dp),
-                )
-            }
-        }
-    }
-    if (isOpen) {
-        pill()
-    } else {
-        NoteeTooltip(labelResourceId = null, label = tooltip) { pill() }
     }
 }
 
@@ -2114,11 +1989,11 @@ internal fun AnnotationColorPopoverContent(
     onToggleCustomPicker: () -> Unit,
     hoveredSwatchIndex: Int? = null,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(10.dp)
     val inPalette = ANNOTATION_COLOR_PALETTE.any { it.argb == activeColorArgb }
     Column(
         modifier = Modifier
-            .captureWindowShadow(24.dp, Notee.colors.isDark)
+            .captureWindowShadow(10.dp, Notee.colors.isDark)
             .clip(shape)
             .background(Notee.colors.menuBg)
             .border(0.75.dp, Notee.colors.menuBorder, shape)
@@ -2135,7 +2010,7 @@ internal fun AnnotationColorPopoverContent(
                 Box(
                     modifier = Modifier
                         .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(7.dp))
                         .background(if (showHover) Notee.colors.menuLit else Color.Transparent)
                         .hoverable(interaction)
                         .testTag("annotation_color_swatch_${swatch.labelFr}")
@@ -2174,7 +2049,7 @@ internal fun AnnotationColorPopoverContent(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(7.dp))
                     .background(if (wheelHovered || isCustomOpen) Notee.colors.menuLit else Color.Transparent)
                     .hoverable(wheelInteraction)
                     .testTag("annotation_color_custom_wheel")
@@ -2235,7 +2110,7 @@ internal fun AnnotationCustomColorPickerCard(
     var hexText by remember { mutableStateOf(formatHexRgb(initialColorArgb)) }
 
     val currentArgb = hsvToArgb(hue, sat, value)
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(10.dp)
 
     fun updateFromHsv(h: Float, s: Float, v: Float) {
         hue = h.coerceIn(0f, 360f)
@@ -2249,7 +2124,7 @@ internal fun AnnotationCustomColorPickerCard(
     Column(
         modifier = Modifier
             .width(192.dp)
-            .captureWindowShadow(14.dp, Notee.colors.isDark)
+            .captureWindowShadow(10.dp, Notee.colors.isDark)
             .clip(shape)
             .background(Notee.colors.menuBg)
             .border(0.75.dp, Notee.colors.menuBorder, shape)
@@ -2388,10 +2263,10 @@ internal fun AnnotationStrokePopoverContent(
     activeStrokeSize: AnnotationStrokeSize,
     onSelectStrokeSize: (AnnotationStrokeSize) -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(10.dp)
     Column(
         modifier = Modifier
-            .captureWindowShadow(22.dp, Notee.colors.isDark)
+            .captureWindowShadow(10.dp, Notee.colors.isDark)
             .clip(shape)
             .background(Notee.colors.menuBg)
             .border(0.75.dp, Notee.colors.menuBorder, shape)
@@ -2407,7 +2282,7 @@ internal fun AnnotationStrokePopoverContent(
                 Box(
                     modifier = Modifier
                         .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(7.dp))
                         .background(
                             when {
                                 selected -> Notee.colors.accent.copy(alpha = 0.16f)
@@ -2418,7 +2293,7 @@ internal fun AnnotationStrokePopoverContent(
                         .border(
                             width = 0.75.dp,
                             color = if (selected) Notee.colors.accent.copy(alpha = 0.55f) else Color.Transparent,
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(7.dp),
                         )
                         .hoverable(interaction)
                         .testTag("annotation_stroke_${preset.name}")
@@ -2432,64 +2307,6 @@ internal fun AnnotationStrokePopoverContent(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun AnnotationToolGroupPopoverContent(
-    items: List<Triple<AnnotationTool, ImageVector, String>>,
-    activeTool: AnnotationTool,
-    onSelectTool: (AnnotationTool) -> Unit,
-) {
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier = Modifier
-            .captureWindowShadow(14.dp, Notee.colors.isDark)
-            .clip(shape)
-            .background(Notee.colors.menuBg)
-            .border(0.75.dp, Notee.colors.menuBorder, shape)
-            .padding(4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        items.forEach { (tool, icon, label) ->
-            val selected = activeTool == tool
-            val interaction = remember { MutableInteractionSource() }
-            val hovered by interaction.collectIsHoveredAsState()
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        when {
-                            selected -> Notee.colors.accent.copy(alpha = 0.14f)
-                            hovered -> Notee.colors.menuLit
-                            else -> Color.Transparent
-                        }
-                    )
-                    .hoverable(interaction)
-                    .testTag("annotation_tool_option_${tool.name}")
-                    .clickable { onSelectTool(tool) }
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (selected) Notee.colors.accent else Notee.colors.text,
-                    modifier = Modifier.size(15.dp),
-                )
-                Text(
-                    text = label,
-                    style = NoteeStyle().copy(
-                        fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                        color = if (selected) Notee.colors.accent else Notee.colors.text,
-                    ),
-                    maxLines = 1,
-                )
             }
         }
     }
