@@ -185,6 +185,7 @@
     <string name="media_editor_video_merge">Birleştir</string>
     <string name="media_editor_video_play">Oynat</string>
     <string name="media_editor_video_pause">Duraklat</string>
+    <string name="media_editor_video_restart">Oynatmayı baştan başlat</string>
     <string name="media_editor_video_step_back_1s">1 saniye geri</string>
     <string name="media_editor_video_step_back_10s">10 saniye geri</string>
     <string name="media_editor_video_step_back">0,1 saniye geri</string>

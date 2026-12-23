@@ -247,3 +247,28 @@ internal val DeleteEffectIcon: ImageVector by lazy {
         moveTo(14f, 11f); lineTo(14f, 16.5f)
     }
 }
+
+internal val RestartPlaybackIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "RestartPlayback",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            pathBuilder = {
+                moveTo(5.5f, 6f)
+                lineTo(7.7f, 6f)
+                lineTo(7.7f, 18f)
+                lineTo(5.5f, 18f)
+                close()
+                moveTo(18.5f, 6.2f)
+                lineTo(9.5f, 12f)
+                lineTo(18.5f, 17.8f)
+                close()
+            },
+        )
+    }.build()
+}

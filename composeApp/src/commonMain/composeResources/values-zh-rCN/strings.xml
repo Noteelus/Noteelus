@@ -176,6 +176,7 @@
     <string name="media_editor_video_merge">合并</string>
     <string name="media_editor_video_play">播放</string>
     <string name="media_editor_video_pause">暂停</string>
+    <string name="media_editor_video_restart">从头重新播放</string>
     <string name="media_editor_video_step_back_1s">后退 1 秒</string>
     <string name="media_editor_video_step_back_10s">后退 10 秒</string>
     <string name="media_editor_video_step_back">后退 0.1 秒</string>

@@ -181,6 +181,7 @@
     <string name="media_editor_video_merge">Merge</string>
     <string name="media_editor_video_play">Play</string>
     <string name="media_editor_video_pause">Pause</string>
+    <string name="media_editor_video_restart">Restart playback from the beginning</string>
     <string name="media_editor_video_step_back_1s">Back 1 second</string>
     <string name="media_editor_video_step_back_10s">Back 10 seconds</string>
     <string name="media_editor_video_step_back">Back 0.1 second</string>

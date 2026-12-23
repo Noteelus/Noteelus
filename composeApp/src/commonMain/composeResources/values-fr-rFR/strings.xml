@@ -177,6 +177,7 @@
     <string name="media_editor_video_merge">Fusionner</string>
     <string name="media_editor_video_play">Lire</string>
     <string name="media_editor_video_pause">Pause</string>
+    <string name="media_editor_video_restart">Reprendre la lecture depuis le début</string>
     <string name="media_editor_video_step_back_1s">Reculer de 1 seconde</string>
     <string name="media_editor_video_step_back_10s">Reculer de 10 secondes</string>
     <string name="media_editor_video_step_back">Reculer de 0,1 seconde</string>

@@ -185,6 +185,7 @@
     <string name="media_editor_video_merge">Unir</string>
     <string name="media_editor_video_play">Reproducir</string>
     <string name="media_editor_video_pause">Pausar</string>
+    <string name="media_editor_video_restart">Reiniciar la reproducción desde el principio</string>
     <string name="media_editor_video_step_back_1s">Retroceder 1 segundo</string>
     <string name="media_editor_video_step_back_10s">Retroceder 10 segundos</string>
     <string name="media_editor_video_step_back">Retroceder 0,1 segundos</string>

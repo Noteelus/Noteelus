@@ -691,6 +691,36 @@ fun MediaEditorDialog(
         }
     }
 
+    fun restartPlayback() {
+        if (videoDurationMs <= 0L) return
+        val firstKept = videoTimeline.keptRanges().firstOrNull()?.first ?: 0L
+        videoTimeline.segmentAt(firstKept)?.let { selectedSegmentId = it.id }
+        val native = loadedVideo
+        if (native != null) {
+            native.seekTo(firstKept)
+            videoPositionMs = firstKept
+            native.setMuted(selectedAudioTrackIndex == -1)
+            native.play()
+            isVideoPlaying = true
+            return
+        }
+        if (isPreparingPreview) {
+            previewBuildJob?.cancel()
+            previewBuildJob = null
+            isPreparingPreview = false
+        }
+        if (isVideoPlaying) {
+            previewVideo?.pause()
+            isVideoPlaying = false
+        }
+        videoPositionMs = firstKept
+        if (canPlayPreview) {
+            togglePlay()
+        } else {
+            seekToMs(firstKept)
+        }
+    }
+
     val canConfirm = !isLoading && !isExporting && (!requireChangesToConfirm || hasAnyEdit) && (if (!isVideo) {
         rawImageBytes != null && imagePreview != null
     } else {
@@ -859,6 +889,7 @@ fun MediaEditorDialog(
                                 onSeek = ::seekToMs,
                                 onStepSeek = ::stepSeek,
                                 onTogglePlay = ::togglePlay,
+                                onRestartPlayback = ::restartPlayback,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             else -> Text(

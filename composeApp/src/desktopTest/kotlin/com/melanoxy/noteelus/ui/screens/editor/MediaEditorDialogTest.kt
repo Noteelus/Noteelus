@@ -36,9 +36,12 @@ import noteelus.composeapp.generated.resources.media_editor_reset
 import noteelus.composeapp.generated.resources.media_editor_rotate_right
 import noteelus.composeapp.generated.resources.media_editor_save
 import noteelus.composeapp.generated.resources.media_editor_video_cut_segment
+import noteelus.composeapp.generated.resources.media_editor_video_restart
 import noteelus.composeapp.generated.resources.media_editor_video_set_end
 import noteelus.composeapp.generated.resources.media_editor_video_set_start
 import noteelus.composeapp.generated.resources.media_editor_video_split
+import noteelus.composeapp.generated.resources.media_editor_video_step_back
+import noteelus.composeapp.generated.resources.media_editor_video_step_forward
 import noteelus.composeapp.generated.resources.media_editor_video_title
 import noteelus.composeapp.generated.resources.toolbar_media
 import noteelus.composeapp.generated.resources.toolbar_undo
@@ -328,6 +331,13 @@ class MediaEditorDialogTest {
         }
     }
 
+    private fun TestScene.stepTenths(steps: Int, forward: Boolean = true) {
+        val desc = runBlocking {
+            getString(if (forward) Res.string.media_editor_video_step_forward else Res.string.media_editor_video_step_back)
+        }
+        repeat(steps) { clickOn(described(desc)) }
+    }
+
     @Test
     fun editVideoSplitCutAndExportWritesEditedVideoToNote() = runBlocking<Unit> {
         val (_, notes) = app.folder("Notes", "VideoNote" to "Début")
@@ -347,8 +357,7 @@ class MediaEditorDialogTest {
             app.settle()
 
             // Seek forward 2 seconds, split, cut second segment, export
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
+            screen.stepTenths(20, forward = true)
             app.settle()
             screen.clickOn(hasText(getString(Res.string.media_editor_video_split)))
             app.settle()
@@ -412,8 +421,7 @@ class MediaEditorDialogTest {
             assertEquals(null, screen.boundsOf(described(getString(Res.string.media_editor_back))))
 
             // Split at +2s and cut the second segment, then click Enregistrer
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
+            screen.stepTenths(20, forward = true)
             app.settle()
             screen.clickOn(hasText(getString(Res.string.media_editor_video_split)))
             app.settle()
@@ -506,15 +514,12 @@ class MediaEditorDialogTest {
             app.settle()
 
             // Seek to +2s, split; seek to +5s, split -> newly framed [2s..5s] is auto-selected
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
+            screen.stepTenths(20, forward = true)
             app.settle()
             screen.clickOn(hasText(getString(Res.string.media_editor_video_split)))
             app.settle()
 
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
+            screen.stepTenths(30, forward = true)
             app.settle()
             screen.clickOn(hasText(getString(Res.string.media_editor_video_split)))
             app.settle()
@@ -549,15 +554,12 @@ class MediaEditorDialogTest {
             }
             app.settle()
 
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
+            screen.stepTenths(20, forward = true)
             app.settle()
             screen.clickOn(hasText(getString(Res.string.media_editor_video_set_start)))
             app.settle()
 
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
+            screen.stepTenths(30, forward = true)
             app.settle()
             app.waitUntil("Tenths timecode displayed") {
                 screen.boundsOf(hasText("00:05.0 / 01:15.0")) != null
@@ -595,13 +597,11 @@ class MediaEditorDialogTest {
             assertFalse(fakeVideo.isPlaying)
 
             // Cut [0..2s], then step back to 0s so child buttons are clicked right before Space
-            screen.clickOn(hasText("+1s"))
-            screen.clickOn(hasText("+1s"))
+            screen.stepTenths(20, forward = true)
             app.settle()
             screen.clickOn(hasText(getString(Res.string.media_editor_video_set_start)))
             app.settle()
-            screen.clickOn(hasText("-1s"))
-            screen.clickOn(hasText("-1s"))
+            screen.stepTenths(20, forward = false)
             app.waitUntil("Playhead back at start") {
                 screen.boundsOf(hasText("00:00.0 / 01:15.0")) != null
             }
@@ -616,6 +616,18 @@ class MediaEditorDialogTest {
             // Space again pauses
             screen.pressKey(Key.Spacebar)
             app.waitUntil("Video pauses on second Spacebar") {
+                !fakeVideo.isPlaying
+            }
+
+            // Advance then click Restart button -> jumps to first kept start (2_000ms) and plays
+            screen.stepTenths(5, forward = true)
+            app.settle()
+            screen.clickOn(described(getString(Res.string.media_editor_video_restart)))
+            app.waitUntil("Restart button plays from kept start") {
+                fakeVideo.isPlaying && fakeVideo.positionMillis == 2_000L
+            }
+            screen.pressKey(Key.Spacebar)
+            app.waitUntil("Video pauses after restart check") {
                 !fakeVideo.isPlaying
             }
 

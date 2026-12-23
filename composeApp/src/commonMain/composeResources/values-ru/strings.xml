@@ -203,6 +203,7 @@
     <string name="media_editor_video_merge">Объединить</string>
     <string name="media_editor_video_play">Воспроизвести</string>
     <string name="media_editor_video_pause">Пауза</string>
+    <string name="media_editor_video_restart">Начать воспроизведение с начала</string>
     <string name="media_editor_video_step_back_1s">Назад на 1 секунду</string>
     <string name="media_editor_video_step_back_10s">Назад на 10 секунд</string>
     <string name="media_editor_video_step_back">Назад на 0,1 секунды</string>

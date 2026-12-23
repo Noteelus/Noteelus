@@ -148,6 +148,7 @@ import noteelus.composeapp.generated.resources.media_editor_video_keep_segment
 import noteelus.composeapp.generated.resources.media_editor_video_merge
 import noteelus.composeapp.generated.resources.media_editor_video_pause
 import noteelus.composeapp.generated.resources.media_editor_video_play
+import noteelus.composeapp.generated.resources.media_editor_video_restart
 import noteelus.composeapp.generated.resources.media_editor_video_set_end
 import noteelus.composeapp.generated.resources.media_editor_video_set_end_tooltip
 import noteelus.composeapp.generated.resources.media_editor_video_set_start
@@ -155,10 +156,8 @@ import noteelus.composeapp.generated.resources.media_editor_video_set_start_tool
 import noteelus.composeapp.generated.resources.media_editor_video_split
 import noteelus.composeapp.generated.resources.media_editor_video_step_back
 import noteelus.composeapp.generated.resources.media_editor_video_step_back_10s
-import noteelus.composeapp.generated.resources.media_editor_video_step_back_1s
 import noteelus.composeapp.generated.resources.media_editor_video_step_forward
 import noteelus.composeapp.generated.resources.media_editor_video_step_forward_10s
-import noteelus.composeapp.generated.resources.media_editor_video_step_forward_1s
 import noteelus.composeapp.generated.resources.media_editor_video_zoom_in
 import noteelus.composeapp.generated.resources.media_editor_video_zoom_out
 import noteelus.composeapp.generated.resources.media_editor_video_zoom_reset
@@ -169,7 +168,6 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private const val STEP_SMALL_MS = 100L
-private const val STEP_LARGE_MS = 1_000L
 private const val STEP_TEN_SECONDS_MS = 10_000L
 
 private val PlayheadRed = Color(0xFFEF4444)
@@ -351,6 +349,7 @@ internal fun VideoEditorContent(
     onSeek: (Long) -> Unit,
     onStepSeek: (Long) -> Unit,
     onTogglePlay: () -> Unit,
+    onRestartPlayback: () -> Unit = { onSeek(0L) },
     modifier: Modifier = Modifier,
 ) {
     val currentPositionMs by rememberUpdatedState(positionMs)
@@ -740,11 +739,11 @@ internal fun VideoEditorContent(
                         onClick = { onStepSeek(-STEP_TEN_SECONDS_MS) },
                     )
                 }
-                StepSmallButton(
-                    label = "-1s",
-                    tooltip = stringResource(Res.string.media_editor_video_step_back_1s),
+                TransportIconButton(
+                    icon = RestartPlaybackIcon,
+                    tooltip = stringResource(Res.string.media_editor_video_restart),
                     enabled = durationMs > 0L,
-                    onClick = { onStepSeek(-STEP_LARGE_MS) },
+                    onClick = onRestartPlayback,
                 )
                 TransportIconButton(
                     icon = NoteeIconPack.CaretLeft,
@@ -766,12 +765,6 @@ internal fun VideoEditorContent(
                     tooltip = stringResource(Res.string.media_editor_video_step_forward),
                     enabled = durationMs > 0L,
                     onClick = { onStepSeek(STEP_SMALL_MS) },
-                )
-                StepSmallButton(
-                    label = "+1s",
-                    tooltip = stringResource(Res.string.media_editor_video_step_forward_1s),
-                    enabled = durationMs > 0L,
-                    onClick = { onStepSeek(STEP_LARGE_MS) },
                 )
                 if (showLongJump) {
                     StepSmallButton(
