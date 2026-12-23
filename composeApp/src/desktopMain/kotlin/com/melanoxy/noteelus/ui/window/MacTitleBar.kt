@@ -58,6 +58,11 @@ fun requestSettingsUnlessLocked(lock: AppLock?, manager: NoteeManager) {
     if (lock?.state?.value?.isLocked != true) manager.requestSettings()
 }
 
+// Réglages asked from the tray gear button: open directly on the Capture section unless locked
+fun requestSettingsAtCaptureUnlessLocked(lock: AppLock?, manager: NoteeManager) {
+    if (lock?.state?.value?.isLocked != true) manager.requestSettingsAtCapture()
+}
+
 fun isMac(): Boolean = System.getProperty("os.name").lowercase().contains("mac")
 
 // The Mac's title bar made transparent, so the app draws under it: the system keeps its three

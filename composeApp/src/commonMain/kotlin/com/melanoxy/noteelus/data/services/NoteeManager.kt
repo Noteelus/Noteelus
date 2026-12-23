@@ -16,6 +16,8 @@ import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
 
+private val NeverRequestedSectionFlow: StateFlow<Boolean> = MutableStateFlow(false)
+
 interface NoteeManager {
 
     val eventFlow: Flow<NoteeEvent>
@@ -43,6 +45,13 @@ interface NoteeManager {
     val driveSectionRequestedStateFlow: StateFlow<Boolean>
     fun requestSettingsAtDrive()
     fun driveSectionShown()
+    // Réglages opened by the tray gear button scroll to the Capture section; the screen says when it has
+    val captureSectionRequestedStateFlow: StateFlow<Boolean>
+        get() = NeverRequestedSectionFlow
+    fun requestSettingsAtCapture() {
+        requestSettings()
+    }
+    fun captureSectionShown() {}
     fun toggleIsCompositionScreenMaximized()
     fun toggleIsFirstScreenToFold()
     fun setFirstScreenToFold(folded: Boolean)
@@ -143,6 +152,16 @@ class NoteeManagerImpl : NoteeManager {
     }
     override fun driveSectionShown() {
         driveSectionRequestedMutableStateFlow.value = false
+    }
+
+    private val captureSectionRequestedMutableStateFlow = MutableStateFlow(false)
+    override val captureSectionRequestedStateFlow = captureSectionRequestedMutableStateFlow.asStateFlow()
+    override fun requestSettingsAtCapture() {
+        captureSectionRequestedMutableStateFlow.value = true
+        requestSettings()
+    }
+    override fun captureSectionShown() {
+        captureSectionRequestedMutableStateFlow.value = false
     }
 
     // ---- PRIVATE MEMBERS ----

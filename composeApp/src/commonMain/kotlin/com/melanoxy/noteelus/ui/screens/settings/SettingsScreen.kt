@@ -142,6 +142,7 @@ import com.melanoxy.noteelus.ui.components.items.drive.LocalDriveConflictQueue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.snapshotFlow
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -505,6 +506,7 @@ fun SettingsScreen(
     var driveTop by remember { mutableStateOf(0f) }
     val noteeManager = currentKoinScope().getOrNull<NoteeManager>()
     val driveSectionRequested by remember(noteeManager) { noteeManager?.driveSectionRequestedStateFlow ?: MutableStateFlow(false) }.collectAsState()
+    val captureSectionRequested by remember(noteeManager) { noteeManager?.captureSectionRequestedStateFlow ?: MutableStateFlow(false) }.collectAsState()
 
     var crashLog by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -671,6 +673,24 @@ fun SettingsScreen(
         val top = snapshotFlow { driveTop }.first { it > 0f }
         scrollState.animateScrollTo(top.toInt())
         noteeManager?.driveSectionShown()
+    }
+
+    LaunchedEffect(captureSectionRequested, showCaptureSection) {
+        if (!captureSectionRequested) return@LaunchedEffect
+        if (!showCaptureSection) {
+            noteeManager?.captureSectionShown()
+            return@LaunchedEffect
+        }
+        if (searchQuery.isNotBlank()) searchQuery = ""
+        expandedSections = expandedSections + SettingsSection.CAPTURE
+        highlightedSection = SettingsSection.CAPTURE
+        val top = withTimeoutOrNull(1500L) {
+            snapshotFlow { sectionTops[SettingsSection.CAPTURE] }.first { it != null }
+        }
+        if (top != null) {
+            scrollState.animateScrollTo(top.toInt().coerceAtLeast(0))
+        }
+        noteeManager?.captureSectionShown()
     }
 
     NavigationBackHandler(

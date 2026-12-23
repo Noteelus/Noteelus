@@ -68,6 +68,7 @@ import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
 import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AppLockState
+import com.melanoxy.noteelus.ui.window.requestSettingsAtCaptureUnlessLocked
 import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
@@ -332,7 +333,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 onOpenSettings = {
                     isMainWindowVisible = true
                     reopenRequestSeq += 1
-                    requestSettingsUnlessLocked(koin.getOrNull<AppLock>(), koin.get<NoteeManager>())
+                    requestSettingsAtCaptureUnlessLocked(koin.getOrNull<AppLock>(), koin.get<NoteeManager>())
                 },
                 onQuitApp = { closeWindow(saveOnExit) },
             )
