@@ -555,7 +555,7 @@ class DesktopCaptureCoordinator(
         }
 
         notesObserverJob = scope.launch {
-            noteRepository.getNotesTreeFlow().collectLatest { tree ->
+            noteRepository.getNotesMetadataTreeFlow().collectLatest { tree ->
                 val nextNotes = tree.allNotes
                     .filter { it.deletedAt == null }
                     .map { note ->

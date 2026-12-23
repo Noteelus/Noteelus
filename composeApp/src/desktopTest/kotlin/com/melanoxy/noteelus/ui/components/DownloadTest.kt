@@ -314,7 +314,7 @@ class DownloadTest {
         app.fileStorageManager.files["$storage/$mapImgName"] = mapImgBytes
 
         val note1 = "![Vue]($imgName){align=center}"
-        val note2 = "![Vue]($imgName)\n\n```map\n48.85,2.35 | Paris | ![Arrêt]($mapImgName)\n```"
+        val note2 = "![Vue]($imgName)\n\n```map\n- Paris\n  coords: 48.85,2.35\n  ![Arrêt]($mapImgName)\n```"
         val (folder, notes) = app.folder("Balade", "Jour 1" to note1, "Jour 2" to note2)
         app.ui { app.clickNote(folder, notes.first()) }
         app.waitForEditorText(note1)
@@ -332,7 +332,7 @@ class DownloadTest {
             entries.getValue("Balade/Jour 1.md").decodeToString(),
         )
         assertEquals(
-            "![Vue](media/$imgName)\n\n```map\n48.85,2.35 | Paris | ![Arrêt](media/$mapImgName)\n```",
+            "![Vue](media/$imgName)\n\n```map\n- Paris\n  coords: 48.85,2.35\n  ![Arrêt](media/$mapImgName)\n```",
             entries.getValue("Balade/Jour 2.md").decodeToString(),
         )
         assertContentEquals(imgBytes, entries.getValue("Balade/media/$imgName"))

@@ -126,6 +126,7 @@ import com.melanoxy.noteelus.data.services.zipEntriesOfFolderWithMedia
 import com.melanoxy.noteelus.data.services.zipEntriesOfNoteWithMedia
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
@@ -2060,9 +2061,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             // The panel or the drawer opens, then the explorer opens the rows down to the note
             is ActionBarAction.RevealNote -> viewModelScope.launch {
-                val spacesTree = noteRepository.getSpacesTreeFlow().first()
+                val spacesTree = noteRepository.getSpacesMetadataTreeFlow().first()
                 val element = if (spacesTree.spaces.isEmpty()) {
-                    explorerElementsOf(noteRepository.getNotesTreeFlow().first()).noteElement(actionBarAction.noteId) ?: return@launch
+                    explorerElementsOf(noteRepository.getNotesMetadataTreeFlow().first()).noteElement(actionBarAction.noteId) ?: return@launch
                 } else {
                     val matchBranch = spacesTree.spaces.firstOrNull { branch ->
                         explorerElementsOf(branch.tree).noteElement(actionBarAction.noteId) != null
@@ -2535,101 +2536,89 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     openEmailNoteDialog(open = syntheticOpen, noteId = resolved.id, title = resolved.title, isEncrypted = isEncrypted)
                 }
             }
-            is FolderElement -> {
-                val place = NotePlace.Folder(element.id)
-                val composer = emailComposer ?: run {
-                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
-                    return
+            is FolderElement -> emailZip(NotePlace.Folder(element.id)) { folderZip(element.id) }
+            is ContainerElement -> emailZip(NotePlace.Container(element.id)) { containerZip(element.id) }
+        }
+    }
+
+    // What the zip of a folder or a container holds, for Télécharger and Envoyer par mail. The
+    // entries are made where each of them asks, once the file's name is known
+    private class ZipSource(
+        val title: String,
+        val entries: suspend (name: String, untitled: String) -> List<ZipEntry>,
+    )
+
+    // A Trousseau is refused and said so; else the open note is saved, its last keys in the zip
+    private suspend fun flushForZip(place: NotePlace): Boolean {
+        if (noteRepository.isKeychainPlace(place)) {
+            showSnackbar(Res.string.keychain_export_blocked)
+            return false
+        }
+        noteEditorSession.flush()
+        return true
+    }
+
+    // Null with nothing in it, which is said
+    private suspend fun folderZip(folderId: Long): ZipSource? {
+        val folder = noteRepository.getFolderById(folderId).first()
+        // A sealed note's text is opened for the file the owner asked for
+        val notes = noteRepository.withTheirTexts(noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first())
+        if (folder == null || notes.isEmpty()) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+            return null
+        }
+        return ZipSource(folder.name) { name, untitled ->
+            zipEntriesOfFolderWithMedia(name, notes, untitled, ::readAttachmentBytesForDownload)
+        }
+    }
+
+    private suspend fun containerZip(containerId: Long): ZipSource? {
+        // The tree holds a sealed note's head alone: its text is opened for the file asked for
+        val branch = noteRepository.getNotesTreeFlow().first().containers.firstOrNull { it.container.id == containerId }?.let { shown ->
+            shown.copy(notes = noteRepository.withTheirTexts(shown.notes), folders = shown.folders.map { it.copy(notes = noteRepository.withTheirTexts(it.notes)) })
+        }
+        if (branch == null || (branch.notes.isEmpty() && branch.folders.all { it.notes.isEmpty() })) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+            return null
+        }
+        return ZipSource(branch.container.name) { name, untitled ->
+            zipEntriesOfContainerWithMedia(name, branch, untitled, ::readAttachmentBytesForDownload)
+        }
+    }
+
+    private fun emailZip(place: NotePlace, load: suspend () -> ZipSource?) {
+        val composer = emailComposer ?: run {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
+            return
+        }
+        viewModelScope.launch {
+            if (!flushForZip(place)) return@launch
+            val source = load() ?: return@launch
+            try {
+                val untitled = getString(Res.string.file_name_untitled)
+                val name = fileNameFor(source.title, untitled, "zip")
+                val zipBytes = withContext(IoDispatcher) {
+                    val entries = source.entries(name, untitled)
+                    zipOf(entries)
                 }
-                viewModelScope.launch {
-                    if (noteRepository.isKeychainPlace(place)) {
-                        showSnackbar(Res.string.keychain_export_blocked)
-                        return@launch
-                    }
-                    noteEditorSession.flush()
-                    val folder = noteRepository.getFolderById(element.id).first()
-                    val notes = noteRepository.withTheirTexts(noteRepository.getNotesAssociatedWithAFolderFlow(element.id).first())
-                    if (folder == null || notes.isEmpty()) {
-                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
-                        return@launch
-                    }
-                    try {
-                        val untitled = getString(Res.string.file_name_untitled)
-                        val folderName = fileNameFor(folder.name, untitled, "zip")
-                        val zipBytes = withContext(IoDispatcher) {
-                            val entries = zipEntriesOfFolderWithMedia(folderName, notes, untitled, ::readAttachmentBytesForDownload)
-                            zipOf(entries)
-                        }
-                        val notEncrypted = noteRepository.isEncryptedPlace(place)
-                        val result = composer.compose(
-                            EmailDraft(
-                                subject = folder.name,
-                                attachments = listOf(
-                                    EmailAttachment(
-                                        fileName = "$folderName.zip",
-                                        mimeType = "application/zip",
-                                        bytes = zipBytes,
-                                    )
-                                ),
+                val notEncrypted = noteRepository.isEncryptedPlace(place)
+                val result = composer.compose(
+                    EmailDraft(
+                        subject = source.title,
+                        attachments = listOf(
+                            EmailAttachment(
+                                fileName = "$name.zip",
+                                mimeType = "application/zip",
+                                bytes = zipBytes,
                             )
-                        )
-                        reportEmailComposeResult(result, notEncrypted = notEncrypted, missingAttachments = false)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
-                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
-                    }
-                }
-            }
-            is ContainerElement -> {
-                val place = NotePlace.Container(element.id)
-                val composer = emailComposer ?: run {
-                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_no_client))
-                    return
-                }
-                viewModelScope.launch {
-                    if (noteRepository.isKeychainPlace(place)) {
-                        showSnackbar(Res.string.keychain_export_blocked)
-                        return@launch
-                    }
-                    noteEditorSession.flush()
-                    val branch = noteRepository.getNotesTreeFlow().first().containers.firstOrNull { it.container.id == element.id }?.let { shown ->
-                        shown.copy(
-                            notes = noteRepository.withTheirTexts(shown.notes),
-                            folders = shown.folders.map { it.copy(notes = noteRepository.withTheirTexts(it.notes)) },
-                        )
-                    }
-                    if (branch == null || (branch.notes.isEmpty() && branch.folders.all { it.notes.isEmpty() })) {
-                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
-                        return@launch
-                    }
-                    try {
-                        val untitled = getString(Res.string.file_name_untitled)
-                        val name = fileNameFor(branch.container.name, untitled, "zip")
-                        val zipBytes = withContext(IoDispatcher) {
-                            val entries = zipEntriesOfContainerWithMedia(name, branch, untitled, ::readAttachmentBytesForDownload)
-                            zipOf(entries)
-                        }
-                        val notEncrypted = noteRepository.isEncryptedPlace(place)
-                        val result = composer.compose(
-                            EmailDraft(
-                                subject = branch.container.name,
-                                attachments = listOf(
-                                    EmailAttachment(
-                                        fileName = "$name.zip",
-                                        mimeType = "application/zip",
-                                        bytes = zipBytes,
-                                    )
-                                ),
-                            )
-                        )
-                        reportEmailComposeResult(result, notEncrypted = notEncrypted, missingAttachments = false)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
-                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
-                    }
-                }
+                        ),
+                    )
+                )
+                reportEmailComposeResult(result, notEncrypted = notEncrypted, missingAttachments = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_email_failed))
             }
         }
     }
@@ -2985,58 +2974,27 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         if (place is NotePlace.Container) return downloadContainer(place.containerId)
         val folderId = (place as NotePlace.Folder).folderId
 
-        launchWithFileDialog {
-            if (noteRepository.isKeychainPlace(place)) {
-                showSnackbar(Res.string.keychain_export_blocked)
-                return@launchWithFileDialog
-            }
-            noteEditorSession.flush()
-            val folder = noteRepository.getFolderById(folderId).first()
-            // A sealed note's text is opened for the file the owner asked for
-            val notes = noteRepository.withTheirTexts(noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first())
-
-            if (folder == null || notes.isEmpty()) {
-                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
-            } else {
-                val untitled = getString(Res.string.file_name_untitled)
-                val folderName = fileNameFor(folder.name, untitled, "zip")
-                val entries = zipEntriesOfFolderWithMedia(folderName, notes, untitled, ::readAttachmentBytesForDownload)
-                saveFile(
-                    bytes = { zipOf(entries) },
-                    baseName = folderName,
-                    extension = "zip",
-                    savedMessage = Res.string.snackbar_folder_downloaded,
-                    notEncrypted = noteRepository.isEncryptedPlace(NotePlace.Folder(folderId)),
-                )
-            }
-        }
+        downloadZip(place) { folderZip(folderId) }
     }
 
     private fun downloadContainer(containerId: Long) {
+        downloadZip(NotePlace.Container(containerId)) { containerZip(containerId) }
+    }
+
+    private fun downloadZip(place: NotePlace, load: suspend () -> ZipSource?) {
         launchWithFileDialog {
-            if (noteRepository.isKeychainPlace(NotePlace.Container(containerId))) {
-                showSnackbar(Res.string.keychain_export_blocked)
-                return@launchWithFileDialog
-            }
-            noteEditorSession.flush()
-            // The tree holds a sealed note's head alone: its text is opened for the file asked for
-            val branch = noteRepository.getNotesTreeFlow().first().containers.firstOrNull { it.container.id == containerId }?.let { shown ->
-                shown.copy(notes = noteRepository.withTheirTexts(shown.notes), folders = shown.folders.map { it.copy(notes = noteRepository.withTheirTexts(it.notes)) })
-            }
-            if (branch == null || (branch.notes.isEmpty() && branch.folders.all { it.notes.isEmpty() })) {
-                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
-            } else {
-                val untitled = getString(Res.string.file_name_untitled)
-                val name = fileNameFor(branch.container.name, untitled, "zip")
-                val entries = zipEntriesOfContainerWithMedia(name, branch, untitled, ::readAttachmentBytesForDownload)
-                saveFile(
-                    bytes = { zipOf(entries) },
-                    baseName = name,
-                    extension = "zip",
-                    savedMessage = Res.string.snackbar_folder_downloaded,
-                    notEncrypted = noteRepository.isEncryptedPlace(NotePlace.Container(containerId)),
-                )
-            }
+            if (!flushForZip(place)) return@launchWithFileDialog
+            val source = load() ?: return@launchWithFileDialog
+            val untitled = getString(Res.string.file_name_untitled)
+            val name = fileNameFor(source.title, untitled, "zip")
+            val entries = source.entries(name, untitled)
+            saveFile(
+                bytes = { zipOf(entries) },
+                baseName = name,
+                extension = "zip",
+                savedMessage = Res.string.snackbar_folder_downloaded,
+                notEncrypted = noteRepository.isEncryptedPlace(place),
+            )
         }
     }
 

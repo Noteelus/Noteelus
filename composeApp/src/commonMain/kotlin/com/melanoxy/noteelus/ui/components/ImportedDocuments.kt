@@ -59,9 +59,6 @@ internal val IMPORTED_EXTENSIONS = listOf("md", "markdown", "txt", "json", "docx
 private val TRIED_EXTENSIONS = IMPORTED_EXTENSIONS + "doc"
 private const val MAX_IMPORT_TITLE_LENGTH = 120
 
-internal fun isSupportedImportFileName(name: String): Boolean =
-    name.substringAfterLast('.', "").lowercase() in TRIED_EXTENSIONS
-
 internal data class DocumentImportSummary(
     val importedNotes: Int,
     val message: String?,

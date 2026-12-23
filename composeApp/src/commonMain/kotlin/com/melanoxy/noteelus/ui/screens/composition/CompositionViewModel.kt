@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.ui.screens.openNoteRemoteCursors
+import com.melanoxy.noteelus.ui.screens.openNoteReadOnly
+import com.melanoxy.noteelus.ui.screens.copyOpenReadOnlyNote
+import com.melanoxy.noteelus.ui.screens.syncSharedLinks
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
@@ -370,7 +374,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.snackbar_select_text_to_format
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
@@ -884,27 +887,11 @@ class CompositionViewModel(
 
     private val sharedDriveService = getKoin().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val openNoteRemoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = combine(
-        noteEditorSession.editorStateFlow
-            .map { it.noteId }
-            .distinctUntilChanged()
-            .flatMapLatest { id ->
-                if (id == null) flowOf(null)
-                else noteRepository.getNoteById(id).map { it?.uuid }.distinctUntilChanged()
-            },
-        lanSpaceService?.remoteCursorsFlow ?: flowOf(emptyList()),
-    ) { openUuid, cursors ->
-        if (openUuid == null || cursors.isEmpty()) emptyList()
-        else cursors.filter { it.noteUuid == openUuid }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
+    private val openNoteRemoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> =
+        openNoteRemoteCursors(viewModelScope, noteEditorSession, noteRepository, lanSpaceService)
 
-    private val isOpenNoteReadOnlyStateFlow: StateFlow<Boolean> = combine(
-        noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
-        sharedDriveService?.readOnlyNoteIdsFlow ?: kotlinx.coroutines.flow.flowOf(emptySet()),
-    ) { noteId, ids ->
-        noteId != null && noteId in ids
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val isOpenNoteReadOnlyStateFlow: StateFlow<Boolean> =
+        openNoteReadOnly(viewModelScope, noteEditorSession, sharedDriveService)
 
     // The :::details sections opened or closed in the pane, each by the note it is in and its rank
     // among the sections of that note. Kept on this device only, never written into the note
@@ -1470,22 +1457,10 @@ class CompositionViewModel(
         }
     }
 
-    private fun copyOpenReadOnlyNoteToSpace() {
-        val noteId = noteEditorSession.editorStateFlow.value.noteId ?: return
-        val service = sharedDriveService ?: return
-        viewModelScope.launch {
-            if (service.duplicateSharedNoteLocally(noteId) == com.melanoxy.noteelus.data.local.domain.model.PasteOutcome.Pasted) {
-                noteeManager.triggerNoteeSuccessSnackBar(
-                    com.melanoxy.noteelus.utils.NativeText.ResourceText(Res.string.shared_with_me_copied_to_space)
-                )
-            }
-        }
-    }
+    private fun copyOpenReadOnlyNoteToSpace() =
+        copyOpenReadOnlyNote(viewModelScope, noteEditorSession, sharedDriveService, noteeManager)
 
-    private fun syncOpenReadOnlyNote() {
-        val service = sharedDriveService ?: return
-        viewModelScope.launch { service.syncAllSharedLinks() }
-    }
+    private fun syncOpenReadOnlyNote() = syncSharedLinks(viewModelScope, sharedDriveService)
 
     private fun applyPaneFormatTool(tool: PrettyFormatTool) {
         val state = noteEditorSession.editorStateFlow.value
@@ -4165,16 +4140,13 @@ class CompositionViewModel(
                     place = place,
                 ).also { written -> if (written is NoteeShownWritten.Written) typedAtTheEnd(bufferId, key, before) }
             },
-            isInNote = calls.of1(key, "in note") { lines ->
-                val state = noteEditorSession.editorStateFlow.value
-                state.bufferId == bufferId && noteEditorSession.resolveBlock(bufferId, state.textFieldValue.text, lines, owned = null) != null
-            },
+            isInNote = isInNoteCall(bufferId, calls, key, "in note"),
             onUndo = calls.of0(key, "undo") { noteEditorSession.undo(bufferId) },
             onRedo = calls.of0(key, "redo") { noteEditorSession.redo(bufferId) },
             onKey = calls.of5(key, "keys", lineAfterKeys(bufferId, key)),
             focus = focusOf(key),
-            toolbar = NoteeShownToolbar(
-                bufferId = bufferId,
+            toolbar = shownToolbar(
+                bufferId, kind = null, textKey = key, shown, calls, owner = key, prefix = "",
                 format = calls.of5(key, "format") { expected, shownText, selection, writesText, function ->
                     itemsKept.touched(key)
                     paneTextWriter.format(
@@ -4184,23 +4156,7 @@ class CompositionViewModel(
                         writesText = writesText,
                     )
                 },
-                insertAfter = calls.of2(key, "insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
                 insertAfterLine = calls.of3(key, "insert after line") { expected, line, asBlock -> insertAfterLine(bufferId, expected, line, asBlock) },
-                onFocus = ::onToolbarFocus,
-                fieldNames = calls.of0(key, "field names") { shown.fieldNames() },
-                sourceOffsetOf = calls.of2(key, "source offset") { expected, shownOffset ->
-                    noteeSourceOffsetOf(expected.start, expected.text, null, shownOffset, shown::of)
-                },
-                textKey = key,
-                shownRangeOf = calls.of3(key, "shown range") { expected, minSource, maxSource ->
-                    noteeShownRangeInBlock(expected.start, expected.text, null, minSource, maxSource, shown::of)
-                },
-                shownCaretOf = calls.of2(key, "shown caret") { expected, sourceOffset ->
-                    noteeShownCaretIfInBlock(expected.start, expected.text, null, sourceOffset, shown::of)
-                },
-                onCursorChange = calls.of2(key, "cursor change") { startSource, endSource ->
-                    noteEditorSession.updatePaneCursor(bufferId, startSource, endSource)
-                },
             ),
             onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
                 if (hasFocus) {
@@ -4414,10 +4370,7 @@ class CompositionViewModel(
                 }
             }
         },
-        isInNote = calls.of1(owner, "$key/in note") { lines ->
-            val state = noteEditorSession.editorStateFlow.value
-            state.bufferId == bufferId && noteEditorSession.resolveBlock(bufferId, state.textFieldValue.text, lines, owned = null) != null
-        },
+        isInNote = isInNoteCall(bufferId, calls, owner, "$key/in note"),
         onUndo = calls.of0(owner, "$key/undo") { noteEditorSession.undo(bufferId) },
         onRedo = calls.of0(owner, "$key/redo") { noteEditorSession.redo(bufferId) },
         onFocusChange = calls.of2(owner, "$key/focus change") { hasFocus, lines ->
@@ -4437,32 +4390,54 @@ class CompositionViewModel(
         tabText = tabText,
         focus = focusOf(key),
         focusSentElsewhere = calls.of0(owner, "$key/focus sent") { pendingFocus?.takeIf { it.key != key }?.request },
-        toolbar = NoteeShownToolbar(
-            bufferId = bufferId,
+        toolbar = shownToolbar(
+            bufferId, kind, textKey = key, shown, calls, owner, prefix = "$key/",
             format = calls.of5(owner, "$key/format") { expected, shownText, selection, writesText, function ->
                 itemsKept.touched(owner)
                 paneTextWriter.format(bufferId, kind, expected, shownText, selection, function, shown::of, styled, writesText = writesText)
             },
-            insertAfter = calls.of2(owner, "$key/insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
-            onFocus = ::onToolbarFocus,
             // Code is typed as it is: a mark there would be text
             takesMarks = !kind.isPlain,
-            fieldNames = calls.of0(owner, "$key/field names") { shown.fieldNames() },
-            sourceOffsetOf = calls.of2(owner, "$key/source offset") { expected, shownOffset ->
-                noteeSourceOffsetOf(expected.start, expected.text, kind, shownOffset, shown::of)
-            },
-            textKey = key,
-            shownRangeOf = calls.of3(owner, "$key/shown range") { expected, minSource, maxSource ->
-                noteeShownRangeInBlock(expected.start, expected.text, kind, minSource, maxSource, shown::of)
-            },
-            shownCaretOf = calls.of2(owner, "$key/shown caret") { expected, sourceOffset ->
-                noteeShownCaretIfInBlock(expected.start, expected.text, kind, sourceOffset, shown::of)
-            },
-            onCursorChange = calls.of2(owner, "$key/cursor change") { startSource, endSource ->
-                noteEditorSession.updatePaneCursor(bufferId, startSource, endSource)
-            },
         ),
         blockNow = calls.of0(owner, "$key/block") { block },
+    )
+
+    // What a text of the pane, paragraph or not, has in common. kind is null for a paragraph;
+    // prefix is what the names of its calls start with
+    private fun isInNoteCall(bufferId: Long, calls: PaneCalls, owner: String, name: String): (NoteePaneBlock) -> Boolean =
+        calls.of1(owner, name) { lines: NoteePaneBlock ->
+            val state = noteEditorSession.editorStateFlow.value
+            state.bufferId == bufferId && noteEditorSession.resolveBlock(bufferId, state.textFieldValue.text, lines, owned = null) != null
+        }
+
+    private fun shownToolbar(
+        bufferId: Long, kind: NoteePaneText?, textKey: String, shown: NoteeShownValues, calls: PaneCalls, owner: String, prefix: String,
+        format: (NoteePaneBlock, String, TextRange, Boolean, (TextAndSelection) -> TextAndSelection) -> NoteeShownWritten,
+        insertAfterLine: ((NoteePaneBlock, Int, (TextAndSelection, Int) -> TextAndSelection) -> Boolean)? = null,
+        takesMarks: Boolean = true,
+    ) = NoteeShownToolbar(
+        bufferId = bufferId,
+        format = format,
+        insertAfter = calls.of2(owner, "${prefix}insert after") { expected: NoteePaneBlock?, function: (TextAndSelection) -> TextAndSelection ->
+            insertAfterBlock(bufferId, expected, function)
+        },
+        insertAfterLine = insertAfterLine,
+        onFocus = ::onToolbarFocus,
+        takesMarks = takesMarks,
+        fieldNames = calls.of0(owner, "${prefix}field names") { shown.fieldNames() },
+        sourceOffsetOf = calls.of2(owner, "${prefix}source offset") { expected: NoteePaneBlock, shownOffset: Int ->
+            noteeSourceOffsetOf(expected.start, expected.text, kind, shownOffset, shown::of)
+        },
+        textKey = textKey,
+        shownRangeOf = calls.of3(owner, "${prefix}shown range") { expected: NoteePaneBlock, minSource: Int, maxSource: Int ->
+            noteeShownRangeInBlock(expected.start, expected.text, kind, minSource, maxSource, shown::of)
+        },
+        shownCaretOf = calls.of2(owner, "${prefix}shown caret") { expected: NoteePaneBlock, sourceOffset: Int ->
+            noteeShownCaretIfInBlock(expected.start, expected.text, kind, sourceOffset, shown::of)
+        },
+        onCursorChange = calls.of2(owner, "${prefix}cursor change") { startSource: Int, endSource: Int ->
+            noteEditorSession.updatePaneCursor(bufferId, startSource, endSource)
+        },
     )
 
     // ---- THE TOOLBAR IN THE PANE (lot 6k) ----

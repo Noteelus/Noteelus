@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.ui.screens.openNoteRemoteCursors
+import com.melanoxy.noteelus.ui.screens.openNoteReadOnly
+import com.melanoxy.noteelus.ui.screens.copyOpenReadOnlyNote
+import com.melanoxy.noteelus.ui.screens.syncSharedLinks
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +53,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingMetasFlow
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
@@ -247,7 +252,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
@@ -333,35 +337,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val whiteboardPickerMutableStateFlow = MutableStateFlow<WhiteboardEmbedPickerRequest?>(null)
     private val pendingWhiteboardFocusMutableStateFlow = MutableStateFlow<Pair<Long, String>?>(null)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val openNoteRemoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = combine(
-        noteEditorSession.editorStateFlow
-            .map { it.noteId }
-            .distinctUntilChanged()
-            .flatMapLatest { id ->
-                if (id == null) flowOf(null)
-                else noteRepository.getNoteById(id).map { it?.uuid }.distinctUntilChanged()
-            },
-        lanSpaceService?.remoteCursorsFlow ?: flowOf(emptyList()),
-    ) { openUuid, cursors ->
-        if (openUuid == null || cursors.isEmpty()) emptyList()
-        else cursors.filter { it.noteUuid == openUuid }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(),
-        initialValue = emptyList(),
-    )
+    private val openNoteRemoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> =
+        openNoteRemoteCursors(viewModelScope, noteEditorSession, noteRepository, lanSpaceService)
 
-    private val isOpenNoteReadOnlyStateFlow: StateFlow<Boolean> = combine(
-        noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
-        sharedDriveService?.readOnlyNoteIdsFlow ?: kotlinx.coroutines.flow.flowOf(emptySet()),
-    ) { noteId, ids ->
-        noteId != null && noteId in ids
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly,
-        initialValue = false,
-    )
+    private val isOpenNoteReadOnlyStateFlow: StateFlow<Boolean> =
+        openNoteReadOnly(viewModelScope, noteEditorSession, sharedDriveService)
 
     // ---- PRIVATE MEMBERS ----
 
@@ -1070,22 +1050,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
         return !isLocked() && !isOpenNoteReadOnlyStateFlow.value && open.noteId != null && !isNoteeOfANewerVersion(open.textFieldValue.text)
     }
 
-    private fun copyOpenReadOnlyNoteToSpace() {
-        val noteId = noteEditorSession.editorStateFlow.value.noteId ?: return
-        val service = sharedDriveService ?: return
-        viewModelScope.launch {
-            if (service.duplicateSharedNoteLocally(noteId) == com.melanoxy.noteelus.data.local.domain.model.PasteOutcome.Pasted) {
-                noteeManager.triggerNoteeSuccessSnackBar(
-                    com.melanoxy.noteelus.utils.NativeText.ResourceText(Res.string.shared_with_me_copied_to_space)
-                )
-            }
-        }
-    }
+    private fun copyOpenReadOnlyNoteToSpace() =
+        copyOpenReadOnlyNote(viewModelScope, noteEditorSession, sharedDriveService, noteeManager)
 
-    private fun syncOpenReadOnlyNote() {
-        val service = sharedDriveService ?: return
-        viewModelScope.launch { service.syncAllSharedLinks() }
-    }
+    private fun syncOpenReadOnlyNote() = syncSharedLinks(viewModelScope, sharedDriveService)
 
     // Files dragged from the Finder or the Explorer and dropped on the editor or the pane: a block
     // of their own at that place, or at the cursor if the note has moved on since. The tests call
@@ -1678,8 +1646,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // main thread each time the notes or the open note change. Cold: read only while it is collected
     private fun noteLinkChoicesFlow(): Flow<List<NoteLinkChoice>> =
         combine(
-            noteRepository.getSpacesTreeFlow(),
-            noteRepository.getNotesTreeFlow(),
+            noteRepository.getSpacesMetadataTreeFlow(),
+            noteRepository.getNotesMetadataTreeFlow(),
             editorStateFlow.map { it.noteId }.distinctUntilChanged(),
         ) { spacesTree, notesTree, openNoteId ->
             if (spacesTree.spaces.isEmpty()) noteLinkChoicesOf(notesTree, openNoteId)
@@ -1824,10 +1792,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     ) {
         // What this app does not know of a newer Notee would be lost: the note is left as it is,
         // and typing in it still works
-        if (isNoteeOfANewerVersion(editorStateFlow.value.textFieldValue.text)) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
-            return
-        }
+        if (refusesNewerVersion(editorStateFlow.value.textFieldValue.text)) return
         noteEditorSession.edit(bufferId) { textFieldValue ->
             val formatted = function(TextAndSelection(textFieldValue.text, textFieldValue.selection))
             TextFieldValue(formatted.text, formatted.selection)
@@ -1875,10 +1840,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // the cursor is in. A selection no link can be made of opens nothing
     private fun openLinkField() {
         val open = editorStateFlow.value
-        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
-            return
-        }
+        if (refusesNewerVersion(open.textFieldValue.text)) return
         val selection = open.textFieldValue.selection
         val edit = TextAndSelection(open.textFieldValue.text, selection).linkEdit() ?: return
         linkFieldMutableStateFlow.value = EditorLinkField(open.bufferId, open.textFieldValue.text, selection, edit)
@@ -1932,33 +1894,33 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     fun insertWhiteboardAsABlock(place: PanePlace) = insertNewWhiteboard(place)
 
+    // A note a newer version wrote is left as it is, which is said
+    private fun refusesNewerVersion(text: String): Boolean {
+        if (!isNoteeOfANewerVersion(text)) return false
+        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+        return true
+    }
+
     private fun insertWhiteboardAtCursorOrPaneFocus() {
         val open = editorStateFlow.value
-        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
-            return
-        }
+        if (refusesNewerVersion(open.textFieldValue.text)) return
         val pane = paneFocus()
-        viewModelScope.launch {
-            val defaultTitle = getString(Res.string.whiteboard_label)
-            val storedName = whiteboardStorageService?.saveBoard(
-                noteId = open.noteId,
-                draftPlace = open.place,
-                openText = open.textFieldValue.text,
-                boardTitle = defaultTitle,
-                doc = WhiteboardDocument(),
-            ) ?: "${randomUUID}.noteeboard"
-            val write: (TextAndSelection) -> TextAndSelection = { it.insertWhiteboard(defaultTitle, storedName) }
+        saveNewWhiteboard(open) { write ->
             if (pane != null) pane.insertAfter(write) else format(open.bufferId, write)
         }
     }
 
     private fun insertNewWhiteboard(place: PanePlace) {
         val open = editorStateFlow.value
-        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
-            return
+        if (refusesNewerVersion(open.textFieldValue.text)) return
+        saveNewWhiteboard(open) { write ->
+            if (place.bufferId != open.bufferId || !noteEditorSession.writePaneInsert(place, write)) {
+                format(open.bufferId, write)
+            }
         }
+    }
+
+    private fun saveNewWhiteboard(open: NoteEditorState, insert: (write: (TextAndSelection) -> TextAndSelection) -> Unit) {
         viewModelScope.launch {
             val defaultTitle = getString(Res.string.whiteboard_label)
             val storedName = whiteboardStorageService?.saveBoard(
@@ -1968,19 +1930,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 boardTitle = defaultTitle,
                 doc = WhiteboardDocument(),
             ) ?: "${randomUUID}.noteeboard"
-            val write: (TextAndSelection) -> TextAndSelection = { it.insertWhiteboard(defaultTitle, storedName) }
-            if (place.bufferId != open.bufferId || !noteEditorSession.writePaneInsert(place, write)) {
-                format(open.bufferId, write)
-            }
+            insert { it.insertWhiteboard(defaultTitle, storedName) }
         }
     }
 
     private fun openEmbedWhiteboardPicker(place: PanePlace? = null) {
         val open = editorStateFlow.value
-        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
-            return
-        }
+        if (refusesNewerVersion(open.textFieldValue.text)) return
         val pane = if (place == null) paneFocus() else null
         viewModelScope.launch {
             val spacesTree = noteRepository.getSpacesTreeFlow().first()
@@ -2009,19 +1965,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // the click was on
     private fun openNoteLinkPicker(place: PanePlace? = null) {
         val open = editorStateFlow.value
-        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
-            return
-        }
+        if (refusesNewerVersion(open.textFieldValue.text)) return
         viewModelScope.launch {
-            val spacesTree = noteRepository.getSpacesTreeFlow().first()
+            val spacesTree = noteRepository.getSpacesMetadataTreeFlow().first()
             val choices = if (spacesTree.spaces.isEmpty()) {
-                noteLinkChoicesOf(noteRepository.getNotesTreeFlow().first(), open.noteId)
+                noteLinkChoicesOf(noteRepository.getNotesMetadataTreeFlow().first(), open.noteId)
             } else {
                 noteLinkChoicesOf(spacesTree, open.noteId)
             }
             val allContainers = if (spacesTree.spaces.isEmpty()) {
-                noteRepository.getNotesTreeFlow().first().containers
+                noteRepository.getNotesMetadataTreeFlow().first().containers
             } else {
                 spacesTree.spaces.flatMap { it.tree.containers }
             }
@@ -2138,10 +2091,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun filesGallery(firstStep: NoteeDialogBoxStateItem): NoteeDialogBoxStateItem {
         val open = editorStateFlow.value
         val gallery = noteFiles()?.gallery ?: return firstStep
-        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
-            return firstStep
-        }
+        if (refusesNewerVersion(open.textFieldValue.text)) return firstStep
         val state = NoteFilesGalleryState(
             load = { gallery.filesFor(open.noteId, open.place, open.textFieldValue.text) },
             legend = filesLegendMutableStateFlow,
@@ -2179,10 +2129,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun requestMediaToEdit(firstStep: NoteeDialogBoxStateItem) {
         if (isLocked()) return
         val open = editorStateFlow.value
-        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
-            return
-        }
+        if (refusesNewerVersion(open.textFieldValue.text)) return
         mediaEditReturnStep = firstStep
         emitEditorEvent(EditorEvent.OpenPickerMediaToEdit)
     }

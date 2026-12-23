@@ -494,7 +494,7 @@ class LanSpaceService(
         }
 
         backgroundJobs += scope.launch {
-            noteRepository.getSpacesTreeFlow()
+            noteRepository.getSpacesMetadataTreeFlow()
                 .debounce(STRUCTURE_SYNC_DEBOUNCE_MS)
                 .collect { tree ->
                     cachedOpenLanNoteMeta = null
