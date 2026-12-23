@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.notesMap
 
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

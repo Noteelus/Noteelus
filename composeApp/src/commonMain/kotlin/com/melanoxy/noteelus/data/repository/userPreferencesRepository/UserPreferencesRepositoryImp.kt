@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
+import com.melanoxy.noteelus.core.common.DeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.lan.LanReceiveDestination
 import com.melanoxy.noteelus.core.database.dao.UserPreferencesDao
 import com.melanoxy.noteelus.core.database.entities.userPreferences.TEXT_SCALE_RANGE

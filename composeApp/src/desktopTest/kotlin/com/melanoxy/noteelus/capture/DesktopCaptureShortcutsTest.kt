@@ -24,7 +24,7 @@ import com.melanoxy.noteelus.data.capture.DesktopCaptureSettingsSnapshot
 import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
 import com.melanoxy.noteelus.data.capture.SingleKeyHotkeyStack
 import com.melanoxy.noteelus.data.capture.mapShortcutCharToJvm
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.CaptureSettingsSection

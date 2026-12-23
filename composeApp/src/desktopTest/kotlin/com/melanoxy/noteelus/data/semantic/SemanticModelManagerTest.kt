@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond

@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

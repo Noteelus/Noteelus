@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.semantic
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

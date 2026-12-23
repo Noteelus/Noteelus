@@ -40,7 +40,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.CrashNet
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
@@ -80,7 +80,7 @@ import com.melanoxy.noteelus.data.lock.SystemUnlock
 import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.core.crypto.CipherAvailability
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.vault.ContainerVault

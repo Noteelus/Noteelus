@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.capture
 
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 
 class DesktopCaptureSettings(
     private val settings: DeviceSettings,

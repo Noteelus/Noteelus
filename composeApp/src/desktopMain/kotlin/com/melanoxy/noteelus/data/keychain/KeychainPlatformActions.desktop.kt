@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.keychain
 
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import org.koin.mp.KoinPlatform
 
 private const val HOTKEY_SETTING_KEY = "keychain.desktopGlobalHotkey"

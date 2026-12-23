@@ -20,8 +20,8 @@ import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
 import com.melanoxy.noteelus.core.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.services.BrowserOpener
 import com.melanoxy.noteelus.data.services.CrashEventReporter

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.mcp
 
 import com.melanoxy.noteelus.core.database.databaseFile
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion

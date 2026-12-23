@@ -49,7 +49,7 @@ import com.melanoxy.noteelus.data.lock.AndroidSystemUnlock
 import com.melanoxy.noteelus.data.lock.SystemUnlock
 import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.AndroidDeviceSettings
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.lan.AndroidLanTransport
 import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport

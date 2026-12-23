@@ -36,7 +36,7 @@ import com.melanoxy.noteelus.data.drive.driveHttpClient
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.IosDeviceSettings
 import com.melanoxy.noteelus.data.lan.LAN_ROOM_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.lan.LanRoomKeyStore

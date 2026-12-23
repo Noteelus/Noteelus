@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.update.parseSemVer
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import io.ktor.client.HttpClient

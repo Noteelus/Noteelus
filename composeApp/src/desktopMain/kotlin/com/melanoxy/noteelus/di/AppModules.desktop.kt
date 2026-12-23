@@ -65,7 +65,7 @@ import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.data.lock.WindowsSystemUnlock
 import com.melanoxy.noteelus.data.vault.VAULT_BIOMETRIC_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.lan.DesktopLanTransport

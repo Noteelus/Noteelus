@@ -14,8 +14,3 @@ class AppearanceState {
         colorsMutableStateFlow.value = colors
     }
 }
-
-// The syntax colours that go with a theme
-fun codeThemeOf(colors: NoteeColors): com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme =
-    if (colors.isDark) com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType.NoteeDark.theme
-    else com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType.NoteeLight.theme

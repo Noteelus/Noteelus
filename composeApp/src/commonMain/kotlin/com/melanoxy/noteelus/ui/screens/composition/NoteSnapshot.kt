@@ -109,10 +109,6 @@ internal val LocalPageBreaks = staticCompositionLocalOf<((LayoutCoordinates) -> 
 // there are none, so that it draws them as the pane does. Null in the pane on the screen
 internal val LocalPictureLoads = staticCompositionLocalOf<MutableStateFlow<Int>?> { null }
 
-// True while the note is drawn for a PDF, whose code is drawn without ligatures: a ligature is one
-// glyph for several characters, and the PDF could not say which
-internal val LocalDrawsPdf = staticCompositionLocalOf { false }
-
 // Asks the screen for the picture of a note, which only a composition can draw: the screen hosts
 // NoteSnapshotHost, which draws the note out of sight and hands its pixels back
 class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS) {

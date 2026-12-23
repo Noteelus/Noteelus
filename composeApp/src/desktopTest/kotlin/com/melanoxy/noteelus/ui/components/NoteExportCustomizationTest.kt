@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteExport.NoteExportDialogCard
 import com.melanoxy.noteelus.ui.screens.composition.ExportTheme

@@ -14,7 +14,7 @@ import com.melanoxy.noteelus.data.mcp.McpServerEngine
 import com.melanoxy.noteelus.data.mcp.McpSettingsStore
 import com.melanoxy.noteelus.data.mcp.McpUiActionsPort
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles

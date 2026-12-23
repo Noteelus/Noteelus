@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import platform.Foundation.NSUserDefaults
 
 // The settings of an iPhone kept out of the database, in the app's user defaults

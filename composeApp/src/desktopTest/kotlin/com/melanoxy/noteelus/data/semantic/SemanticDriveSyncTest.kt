@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_S
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import kotlinx.coroutines.CoroutineScope

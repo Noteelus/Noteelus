@@ -14,7 +14,7 @@ import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.SpacesTree
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.semantic.NotesMapEngine
 import com.melanoxy.noteelus.data.semantic.NotesMapGraph

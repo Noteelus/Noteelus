@@ -8,7 +8,7 @@ import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest

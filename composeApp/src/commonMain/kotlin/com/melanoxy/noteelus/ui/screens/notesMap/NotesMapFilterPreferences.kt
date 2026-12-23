@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.notesMap
 
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import kotlin.math.abs
 
 object NotesMapFilterKeys {

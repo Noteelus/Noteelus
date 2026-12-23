@@ -128,8 +128,8 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.services.zipOf
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.core.database.model.DarkBackground
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.composition.ExportTheme
 import com.melanoxy.noteelus.ui.screens.composition.NoteExportFormat
 import com.melanoxy.noteelus.ui.screens.composition.NoteExportOptions

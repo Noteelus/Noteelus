@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
 import android.content.Context
+import com.melanoxy.noteelus.core.common.DeviceSettings
 
 // The settings of a phone kept out of the database, in SharedPreferences of their own
 class AndroidDeviceSettings(context: Context) : DeviceSettings {

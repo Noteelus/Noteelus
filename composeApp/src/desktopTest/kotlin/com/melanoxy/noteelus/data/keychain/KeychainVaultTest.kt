@@ -21,7 +21,7 @@ import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.lock.SystemUnlockKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.FakeClipboard
 import com.melanoxy.noteelus.data.vault.KeychainCreation

@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files

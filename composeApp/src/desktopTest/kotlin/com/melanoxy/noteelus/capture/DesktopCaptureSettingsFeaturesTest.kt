@@ -15,7 +15,7 @@ import com.melanoxy.noteelus.data.capture.TrayAnchorRect
 import com.melanoxy.noteelus.data.capture.TrayEventAction
 import com.melanoxy.noteelus.data.capture.VideoRecordingOptions
 import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import com.melanoxy.noteelus.ui.screens.settings.PrecomputedSettingsIndex

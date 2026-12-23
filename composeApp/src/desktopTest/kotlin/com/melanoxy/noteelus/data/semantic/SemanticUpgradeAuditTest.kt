@@ -162,7 +162,7 @@ class SemanticUpgradeAuditTest {
 
         // DesktopSemanticIndexer extracts both whiteboard and inline embeds
         VaultFixture().use { fixture ->
-            val settingsStore = SemanticSettingsStore(com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings())
+            val settingsStore = SemanticSettingsStore(com.melanoxy.noteelus.core.common.InMemoryDeviceSettings())
             val modelManager = SemanticModelManager(File(fixture.folder, "models"), settingsStore)
             val engine = OnnxEmbeddingGemmaEngine({ null }, { false }, { false }, fixture.scope)
             val indexer = DesktopSemanticIndexer(

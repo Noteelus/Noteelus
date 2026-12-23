@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.userPreferencesRepository
+package com.melanoxy.noteelus.core.common
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update

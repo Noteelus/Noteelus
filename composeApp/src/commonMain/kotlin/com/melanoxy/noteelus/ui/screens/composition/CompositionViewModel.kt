@@ -457,7 +457,7 @@ import com.melanoxy.noteelus.core.resources.composition_api_http_error
 import com.melanoxy.noteelus.data.capture.UnavailableWebClipRefresher
 import com.melanoxy.noteelus.data.capture.WebClipRefreshResult
 import com.melanoxy.noteelus.data.capture.WebClipRefresher
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NoteIcon
