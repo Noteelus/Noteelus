@@ -88,6 +88,7 @@ import com.melanoxy.noteelus.utils.randomUUID
 import noteelus.composeapp.generated.resources.whiteboard_untitled
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
@@ -1173,6 +1174,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
         }
         noteeMapEmbedsIn(liveText).forEach { embed ->
+            if (embed.dest !in captionsByStoredName && embed.alt.isNotBlank()) {
+                captionsByStoredName[embed.dest] = embed.alt
+            }
+        }
+        noteeTableEmbedsIn(liveText).forEach { embed ->
             if (embed.dest !in captionsByStoredName && embed.alt.isNotBlank()) {
                 captionsByStoredName[embed.dest] = embed.alt
             }
@@ -2605,6 +2611,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
         }
         noteeMapEmbedsIn(liveText).forEach { embed ->
+            if (embed.dest !in captionsByStoredName && embed.alt.isNotBlank()) {
+                captionsByStoredName[embed.dest] = embed.alt
+            }
+        }
+        noteeTableEmbedsIn(liveText).forEach { embed ->
             if (embed.dest !in captionsByStoredName && embed.alt.isNotBlank()) {
                 captionsByStoredName[embed.dest] = embed.alt
             }

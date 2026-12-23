@@ -397,4 +397,31 @@ class TableCellTest {
         app.settle()
         assertEquals("| a |\n|---|\n| 1 |", app.editorText)
     }
+
+    @Test
+    fun aTableWithImagesAndCheckboxesRendersTogglesAndRecomputesSum() = runBlocking {
+        val cover = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg"
+        val note = "Table: arran\n| Cover | Title | Lu |\n|---|---|:---:|\n| ![Elfes T01]($cover) | Elfes T01 | [ ] |\n| ![Nains T01]($cover) | Nains T01 | [x] |\n| | **Total** | =sum(arran.lu) |"
+        openNote(note)
+        app.waitUntil("the table renders checkboxes and image slots") {
+            val state = tables.singleOrNull()?.uiState
+            state != null && state.cellImages.size == 3 && state.cellCheckboxes.size == 3
+        }
+        val initial = tables.single().uiState
+        assertEquals(false, initial.cellCheckboxes[0][2])
+        assertEquals(true, initial.cellCheckboxes[1][2])
+        assertEquals(null, initial.cellCheckboxes[2][2])
+        assertEquals(cover, initial.cellImages[0][0]?.file?.name)
+        assertEquals("1", initial.rows[2][2].text)
+
+        app.ui { initial.onCheckboxToggle?.invoke(0, 2, true) }
+        app.waitForEditorText(note.replace("| [ ] |", "| [x] |"))
+        app.waitUntil("sum updates to 2") { tables.single().uiState.rows[2][2].text == "2" }
+
+        app.ui { tables.single().uiState.onCheckboxToggle?.invoke(1, 2, false) }
+        app.waitForEditorText(
+            "Table: arran\n| Cover | Title | Lu |\n|---|---|:---:|\n| ![Elfes T01]($cover) | Elfes T01 | [x] |\n| ![Nains T01]($cover) | Nains T01 | [ ] |\n| | **Total** | =sum(arran.lu) |"
+        )
+        app.waitUntil("sum updates to 1") { tables.single().uiState.rows[2][2].text == "1" }
+    }
 }

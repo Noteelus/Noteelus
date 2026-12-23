@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.utils.getString
 import noteelus.composeapp.generated.resources.Res
@@ -252,6 +253,9 @@ private fun extractStoredEmbeds(content: String): List<Pair<String, String>> {
         }
     }
     noteeMapEmbedsIn(content).forEach { embed ->
+        if (isAStoredName(embed.dest)) found += embed.dest to embed.alt
+    }
+    noteeTableEmbedsIn(content).forEach { embed ->
         if (isAStoredName(embed.dest)) found += embed.dest to embed.alt
     }
     return found

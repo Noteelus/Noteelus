@@ -6,7 +6,14 @@ import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.NoteeCellRect
 import com.melanoxy.noteelus.notee.NoteeColor
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import org.jetbrains.compose.resources.StringResource
+
+// An image embedded inside a table body cell, with its rank in the table's lightbox viewer list (-1 if missing locally)
+data class NoteeTableCellImage(
+    val file: NoteeAttachedFile,
+    val viewerIndex: Int = -1,
+)
 
 // A table as the pane draws it: the caption of its Table: line above it, then its header and its
 // rows, each of as many cells as there are columns
@@ -22,6 +29,13 @@ data class NoteeTableUiState(
     // The background colour of each cell of the rows, and of each header, null for none
     val backgrounds: List<List<NoteeColor?>> = emptyList(),
     val headerBackgrounds: List<NoteeColor?> = emptyList(),
+    // Resolved image embeds and checkboxes for each body cell (empty when the table has none)
+    val cellImages: List<List<NoteeTableCellImage?>> = emptyList(),
+    val cellCheckboxes: List<List<Boolean?>> = emptyList(),
+    // All locally resolved images across the table in order, exposed to LocalNoteeLargeViewer
+    val allViewerFiles: List<NoteeAttachedFile> = emptyList(),
+    // Toggles a [ ] / [x] checkbox cell directly without entering raw cell editing; null when read-only
+    val onCheckboxToggle: ((row: Int, column: Int, checked: Boolean) -> Unit)? = null,
     // Writes what is typed into the cell at row and column, if the cell still holds expected in the
     // note, and says what it did. Null when the table is read-only
     val onCellChange: ((row: Int, column: Int, expected: String, text: String) -> NoteeCellWritten)? = null,

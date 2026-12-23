@@ -1,7 +1,9 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.noteeTableCellCheckboxOf
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.notee.withoutNoteeSettings
 
 /**
  * Converts a Noteelus note into clean UTF-8 HTML suitable for Google Drive's
@@ -112,8 +114,23 @@ fun noteToGoogleDocHtml(
                 for (row in rows) {
                     append("<tr>")
                     for (col in 0 until headers.size) {
-                        val cell = row.getOrElse(col) { "" }
-                        append("<td>").append(formatInlineHtml(cell)).append("</td>")
+                        val cell = row.getOrElse(col) { "" }.withoutNoteeSettings()
+                        val renderedCell = when (noteeTableCellCheckboxOf(cell)) {
+                            false -> "&#9744;"
+                            true -> "&#9745;"
+                            null -> {
+                                val embed = if ("![" in cell) readNoteeEmbeds(cell)?.firstOrNull() else null
+                                if (embed != null) {
+                                    val label = attachmentDisplayNames[embed.dest]
+                                        ?: embed.alt.takeIf { it.isNotBlank() }
+                                        ?: embed.dest
+                                    "<strong>&#128206; ${escapeHtml(label)}</strong>"
+                                } else {
+                                    formatInlineHtml(cell)
+                                }
+                            }
+                        }
+                        append("<td>").append(renderedCell).append("</td>")
                     }
                     append("</tr>")
                 }

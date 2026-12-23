@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeNumber
 import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
+import com.melanoxy.noteelus.notee.noteeTableCellCheckboxOf
 import com.melanoxy.noteelus.notee.noteeValuesOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeCallout
@@ -286,6 +287,9 @@ internal suspend fun renderTinyNoteeItems(
                                 sources = block.rows.map { row -> row.cells.map { it.text } },
                                 backgrounds = block.rows.map { row -> row.cells.map { it.background } },
                                 headerBackgrounds = block.columns.map { it.header.background },
+                                cellCheckboxes = block.rows.map { row ->
+                                    row.cells.map { cell -> if (cell.isFormula) null else noteeTableCellCheckboxOf(cell.text) }
+                                },
                                 rows = block.rows.mapIndexed { r, row ->
                                     row.cells.mapIndexed { c, cell ->
                                         when {

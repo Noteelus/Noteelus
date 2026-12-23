@@ -165,3 +165,41 @@ private fun dollarsInApisOf(text: String, blocks: List<NoteeBlock>): List<NoteeE
         hints
     }
 }
+
+// Whether a table cell writes a checkbox: [ ] is false, [x] or [X] is true, null otherwise
+fun noteeTableCellCheckboxOf(text: String): Boolean? = when (text.trimNoteeSpaces()) {
+    "[ ]" -> false
+    "[x]", "[X]" -> true
+    else -> null
+}
+
+// Extracts all embeds referenced inside table header or body cells (including tables inside
+// :::details sections) so Drive sync, Vault encryption, galleries, and exports track them.
+fun noteeTableEmbedsIn(content: String): List<NoteeEmbed> {
+    if ("![" !in content || '|' !in content) return emptyList()
+    val result = mutableListOf<NoteeEmbed>()
+    val stack = ArrayDeque<Iterator<NoteeBlock>>()
+    stack.addLast(parseNoteeBlocks(content).iterator())
+    while (stack.isNotEmpty()) {
+        val it = stack.last()
+        if (!it.hasNext()) {
+            stack.removeLast()
+            continue
+        }
+        when (val block = it.next()) {
+            is NoteeBlock.Container -> stack.addLast(block.blocks.iterator())
+            is NoteeBlock.Table -> {
+                block.columns.forEach { col ->
+                    if ("![" in col.header.text) readNoteeEmbeds(col.header.text)?.let { embeds -> result += embeds }
+                }
+                block.rows.forEach { row ->
+                    row.cells.forEach { cell ->
+                        if ("![" in cell.text) readNoteeEmbeds(cell.text)?.let { embeds -> result += embeds }
+                    }
+                }
+            }
+            else -> Unit
+        }
+    }
+    return result
+}

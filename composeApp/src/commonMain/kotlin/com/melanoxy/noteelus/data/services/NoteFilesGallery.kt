@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.data.vault.uuidsIn
 import com.melanoxy.noteelus.notee.noteeBoardAttachmentsWithLegendsOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import kotlinx.coroutines.Dispatchers
@@ -780,6 +781,13 @@ private fun usesIn(
                 }
             }
             noteeMapEmbedsIn(text).forEach { embed ->
+                val file = fileOf(embed.dest) ?: return@forEach
+                val use = uses.getOrPut(file) { Use() }
+                use.notes += index
+                use.occurrences += 1
+                if (embed.alt.isNotBlank()) use.legends += embed.alt
+            }
+            noteeTableEmbedsIn(text).forEach { embed ->
                 val file = fileOf(embed.dest) ?: return@forEach
                 val use = uses.getOrPut(file) { Use() }
                 use.notes += index

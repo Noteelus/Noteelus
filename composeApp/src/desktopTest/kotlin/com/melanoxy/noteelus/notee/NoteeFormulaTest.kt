@@ -214,4 +214,27 @@ class NoteeFormulaTest {
         val ratio = (1..5).minOf { timeFor(80_000).toDouble() / timeFor(20_000) }
         assertTrue(ratio < 8, "4 times as many rows take $ratio times as long")
     }
+
+    @Test
+    fun sumCountsBooleansAndTableCheckboxesWhileCountTalliesAll() {
+        assertEquals("2", shown("sum([true, false, true])"))
+        assertEquals("2", shown("count([true, false])"))
+        assertEquals("#TYPE NotANumber[true]", shown("avg([true, false])"))
+
+        val note = """
+            Table: arran
+            | Tome | Lu |
+            |---|:---:|
+            | T01 | [x] |
+            | T02 | [ ] |
+            | T03 | [X] |
+            | **Total** | =sum(arran.lu) |
+        """.trimIndent()
+        val blocks = parseNoteeBlocks(note)
+        val table = blocks.single() as NoteeBlock.Table
+        val values = noteeValuesOf(blocks)
+        assertEquals("2", noteeShownNumber(values.valueOfCell(table, 3, 1) as NoteeData.Number))
+        assertEquals("3", noteeShownNumber(values.valueOfFormula("count(arran.lu)") as NoteeData.Number))
+        assertEquals("2", noteeShownNumber(values.valueOfFormula("sum(arran.lu)") as NoteeData.Number))
+    }
 }

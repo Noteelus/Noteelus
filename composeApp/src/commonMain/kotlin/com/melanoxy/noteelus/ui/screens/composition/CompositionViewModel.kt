@@ -195,7 +195,9 @@ import com.melanoxy.noteelus.notee.noteeRowDeleted
 import com.melanoxy.noteelus.notee.noteeRowDuplicated
 import com.melanoxy.noteelus.notee.noteeRowInserted
 import com.melanoxy.noteelus.notee.noteeRowMoved
+import com.melanoxy.noteelus.notee.noteeTableCellCheckboxOf
 import com.melanoxy.noteelus.notee.noteeCellWrite
+import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.notee.tableOf
 import com.melanoxy.noteelus.notee.trimNoteeSpaces
 import com.melanoxy.noteelus.notee.NoteeField
@@ -312,6 +314,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableAction
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableCellImage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableWarning
@@ -2254,9 +2257,12 @@ class CompositionViewModel(
                             // The table as its own lines read: a key in a cell of these lines reads none
                             val read = tableOf(lines.text)
                             CompositionItem.Table(
-                                key = key, uiState = tableUiStateOf(block, shown, ::styled).copy(
+                                key = key, uiState = tableUiStateOf(block, shown, ::styled, sealedIn).copy(
                                     onCellChange = if (isTooNew) null else calls.of4(key, "cell") { row, column, expected, typed ->
                                         writeCell(bufferId, key, lines, block, row, column, expected, typed, read = read)
+                                    },
+                                    onCheckboxToggle = if (isTooNew) null else calls.of3(key, "checkbox") { row, column, checked ->
+                                        writeTableCheckbox(bufferId, key, lines, block, row, column, checked, read)
                                     },
                                     onAction = if (isTooNew) null else calls.of1(key, "action") { action -> writeTableAction(bufferId, key, lines, action) },
                                     toolbar = if (isTooNew) null else NoteeCellToolbar(
@@ -3217,10 +3223,74 @@ class CompositionViewModel(
     // rows. A cell that starts with = shows what its formula gives, a number as typed with a decimal
     // comma, and any other cell its text read for its marks. A footer, the row of the totals, shows
     // as any other row, computed after the column it totals
-    private fun tableUiStateOf(table: NoteeBlock.Table, shown: NoteeShownValues, styled: (String) -> AnnotatedString): NoteeTableUiState {
+    private suspend fun tableUiStateOf(
+        table: NoteeBlock.Table,
+        shown: NoteeShownValues,
+        styled: (String) -> AnnotatedString,
+        sealedIn: SealedNoteFiles? = null,
+    ): NoteeTableUiState {
         val caption = table.caption
         val headers = table.columns.map { it.header.text.withoutNoteeSettings() }
         val names = noteeColumnNamesOf(table.columns.map { it.header.text })
+        val viewerFiles = mutableListOf<NoteeAttachedFile>()
+        val cellImages = ArrayList<List<NoteeTableCellImage?>>(table.rows.size)
+        val cellCheckboxes = ArrayList<List<Boolean?>>(table.rows.size)
+        val renderedRows = ArrayList<List<AnnotatedString>>(table.rows.size)
+        var hasAnyImage = false
+        var hasAnyCheckbox = false
+
+        table.rows.forEachIndexed { row, rowBlock ->
+            val rowImgs = ArrayList<NoteeTableCellImage?>(rowBlock.cells.size)
+            val rowChecks = ArrayList<Boolean?>(rowBlock.cells.size)
+            val rowTexts = ArrayList<AnnotatedString>(rowBlock.cells.size)
+            rowBlock.cells.forEachIndexed { column, cell ->
+                val checkbox = if (cell.isFormula) null else noteeTableCellCheckboxOf(cell.text)
+                if (checkbox != null) hasAnyCheckbox = true
+                rowChecks += checkbox
+
+                val embed = if (cell.isFormula || checkbox != null || "![" !in cell.text) {
+                    null
+                } else {
+                    readNoteeEmbeds(cell.text)?.firstOrNull()
+                }
+                val isWeb = embed != null && (
+                    embed.dest.startsWith("https://", ignoreCase = true) ||
+                        embed.dest.startsWith("http://", ignoreCase = true)
+                    )
+                val img = if (embed != null && !isWeb && FileType.fromExtension(embed.dest.substringAfterLast('.', "")) == FileType.PICTURE) {
+                    hasAnyImage = true
+                    val resolvedPath = resolveTableImagePath(embed.dest, sealedIn)
+                    val attached = NoteeAttachedFile(
+                        alt = embed.alt,
+                        name = embed.dest,
+                        path = resolvedPath,
+                        hasIgnoredAttributes = embed.look.hasIgnoredKeys,
+                        look = embed.look,
+                        sealedContainerUuid = sealedIn?.containerUuid,
+                    )
+                    val rank = if (resolvedPath.isNotEmpty()) {
+                        viewerFiles.size.also { viewerFiles += attached }
+                    } else {
+                        -1
+                    }
+                    NoteeTableCellImage(file = attached, viewerIndex = rank)
+                } else {
+                    null
+                }
+                rowImgs += img
+
+                rowTexts += when {
+                    cell.isFormula -> shown.styledOf(shown.values.valueOfCell(table, row, column) ?: NoteeData.Empty)
+                    embed != null && isWeb -> styled("[${embed.alt.ifEmpty { embed.dest }.replace("]", "\\]")}](${embed.dest})")
+                    isNoteeNumber(cell.text) -> AnnotatedString(cell.text.replace('.', ','))
+                    else -> styled(cell.text)
+                }
+            }
+            cellImages += rowImgs
+            cellCheckboxes += rowChecks
+            renderedRows += rowTexts
+        }
+
         return NoteeTableUiState(
             caption = caption?.let { styled(it.text) },
             name = caption?.name,
@@ -3242,16 +3312,26 @@ class CompositionViewModel(
             sources = table.rows.map { row -> row.cells.map { it.text } },
             backgrounds = table.rows.map { row -> row.cells.map { it.background } },
             headerBackgrounds = table.columns.map { it.header.background },
-            rows = table.rows.mapIndexed { row, cells ->
-                cells.cells.mapIndexed { column, cell ->
-                    when {
-                        cell.isFormula -> shown.styledOf(shown.values.valueOfCell(table, row, column) ?: NoteeData.Empty)
-                        isNoteeNumber(cell.text) -> AnnotatedString(cell.text.replace('.', ','))
-                        else -> styled(cell.text)
-                    }
-                }
-            }
+            cellImages = if (hasAnyImage) cellImages else emptyList(),
+            cellCheckboxes = if (hasAnyCheckbox) cellCheckboxes else emptyList(),
+            allViewerFiles = viewerFiles,
+            rows = renderedRows,
         )
+    }
+
+    private suspend fun resolveTableImagePath(dest: String, sealedIn: SealedNoteFiles?): String {
+        val local = resolveMapPhotoPath(dest, sealedIn)
+        if (local.isNotEmpty()) return local
+        if (dest.isBlank() || '/' in dest || '\\' in dest || dest == "." || dest == "..") return ""
+        val tempPath = "${fileStorageManager.getTempStoragePath()}/$dest"
+        val tempExists = try {
+            fileStorageManager.tempFileExists(dest)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        return if (tempExists) tempPath else ""
     }
 
     // A directive that does not read yet, or an unclosed fence, is a directive or a code block being
@@ -3394,6 +3474,25 @@ class CompositionViewModel(
         noteEditorSession.writeIntoBlock(bufferId, block, box..box) { lines ->
             if (lines.getOrNull(box)?.isNoteeBoxMark() != true) null else listOf(NoteeEdit(box, box + 1, if (isChecked) "x" else " "))
         }
+    }
+
+    // A checkbox cell toggles between [ ] and [x] directly as one Undo step.
+    private fun writeTableCheckbox(
+        bufferId: Long,
+        key: String,
+        block: NoteePaneBlock,
+        table: NoteeBlock.Table,
+        row: Int,
+        column: Int,
+        checked: Boolean,
+        read: NoteeBlock.Table?,
+    ) {
+        val current = read?.let { noteeCellText(it, row, column) }
+            ?: table.rows.getOrNull(row)?.cells?.getOrNull(column)?.text
+            ?: return
+        if (noteeTableCellCheckboxOf(current) == null) return
+        val target = if (checked) "[x]" else "[ ]"
+        writeCell(bufferId, key, block, table, row, column, expected = current, typed = target, kind = EditKind.Step, read = read)
     }
 
     // A cell writes only its own range, and only while the note's cell still holds expected, the text

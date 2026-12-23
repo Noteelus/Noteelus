@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WrongSizeException
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -2260,6 +2261,11 @@ class SharedDriveService(
                 }
             }
             noteeMapEmbedsIn(note.content).forEach { embed ->
+                if (embed.dest in attachmentNames && embed.alt.isNotBlank() && embed.dest !in altByStored) {
+                    altByStored[embed.dest] = embed.alt
+                }
+            }
+            noteeTableEmbedsIn(note.content).forEach { embed ->
                 if (embed.dest in attachmentNames && embed.alt.isNotBlank() && embed.dest !in altByStored) {
                     altByStored[embed.dest] = embed.alt
                 }

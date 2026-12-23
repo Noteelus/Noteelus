@@ -608,7 +608,8 @@ private fun call(function: NoteeFunction, values: List<NoteeData>, names: NoteeN
     }
 }
 
-// sum, avg, min, max and count of these values: empty ones are left out
+// sum, avg, min, max and count of these values: empty ones are left out.
+// Booleans count as 1 (true) and 0 (false) inside sum so sum(table.lu) tallies checked rows.
 private fun ofItems(function: NoteeFunction, items: List<NoteeData>): NoteeData {
     val numbers = ArrayList<Double>(items.size)
     var count = 0
@@ -617,6 +618,11 @@ private fun ofItems(function: NoteeFunction, items: List<NoteeData>): NoteeData 
             NoteeData.Empty -> continue
             is NoteeData.Error, NoteeData.Waiting -> return item
             is NoteeData.Number -> numbers += item.value
+            is NoteeData.Bool -> when (function) {
+                NoteeFunction.Sum -> numbers += if (item.value) 1.0 else 0.0
+                NoteeFunction.Count -> Unit
+                else -> return notANumber(item)
+            }
             else -> if (function != NoteeFunction.Count) return notANumber(item)
         }
         count++

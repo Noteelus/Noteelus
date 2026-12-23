@@ -1319,6 +1319,10 @@ private fun attachmentsOf(items: List<CompositionItem>, into: MutableList<Pair<S
                 val files = item.uiState.allViewerFiles
                 if (files.isNotEmpty()) into += item.key to NoteeAttachmentUiState(kind = NoteeAttachmentKind.Gallery, files = files)
             }
+            is CompositionItem.Table -> {
+                val files = item.uiState.allViewerFiles
+                if (files.isNotEmpty()) into += item.key to NoteeAttachmentUiState(kind = NoteeAttachmentKind.Gallery, files = files)
+            }
             is CompositionItem.Details -> attachmentsOf(item.items, into)
             is CompositionItem.Frame -> attachmentsOf(item.items, into)
             is CompositionItem.WebClip -> attachmentsOf(item.items, into)
@@ -1363,6 +1367,7 @@ private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set
                 if (it.name.isNotEmpty()) into += it.name
             }
             is CompositionItem.Map -> item.uiState.allViewerFiles.mapTo(into) { it.path }
+            is CompositionItem.Table -> item.uiState.allViewerFiles.mapTo(into) { it.path }
             is CompositionItem.Details -> filesOf(item.items, into)
             is CompositionItem.Frame -> filesOf(item.items, into)
             is CompositionItem.WebClip -> filesOf(item.items, into)

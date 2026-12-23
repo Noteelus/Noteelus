@@ -356,11 +356,13 @@ private fun literalValueOf(field: NoteeField): NoteeData {
     }
 }
 
-// A cell as a value: empty, a number as typed when it is exactly one (1.20 and 1,20 both are), and
-// text otherwise
+// A cell as a value: empty, a checkbox ([ ] / [x]) as a boolean, a number as typed when it is
+// exactly one (1.20 and 1,20 both are), and text otherwise
 fun noteeCellValueOf(text: String): NoteeData = when {
     text.isEmpty() -> NoteeData.Empty
-    else -> numberOf(text) ?: NoteeData.Text(text)
+    else -> noteeTableCellCheckboxOf(text)?.let { NoteeData.Bool(it) }
+        ?: numberOf(text)
+        ?: NoteeData.Text(text)
 }
 
 private fun numberOf(text: String): NoteeData.Number? =

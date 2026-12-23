@@ -7,9 +7,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -17,8 +19,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.size.Dimension
+import coil3.size.Precision
+import coil3.size.Scale
+import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
+import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
+import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.ui.screens.composition.drawableInPdf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -670,8 +691,11 @@ private fun NoteeTableCells(
             }
 
             uiState.rows.forEachIndexed { row, cells ->
+                val rowHasMedia = uiState.cellImages.getOrNull(row)?.any { it != null } == true
                 cells.forEachIndexed { index, cell ->
                     val isSelected = selected?.rect?.contains(row to index) == true
+                    val cellImage = uiState.cellImages.getOrNull(row)?.getOrNull(index)
+                    val cellCheckbox = uiState.cellCheckboxes.getOrNull(row)?.getOrNull(index)
                     TableGridCell(
                         uiState = uiState, row = row, column = index, text = cell, isHeader = false,
                         source = uiState.sources.getOrNull(row)?.getOrNull(index), editing = editing, isInPane = isInPane,
@@ -693,6 +717,9 @@ private fun NoteeTableCells(
                         // The selection's menu has its own Copier and Coller: the anchor's text gives none
                         hasTextMenu = !isSelected || selected?.isOneCell != false,
                         background = uiState.backgrounds.getOrNull(row)?.getOrNull(index),
+                        cellImage = cellImage,
+                        cellCheckbox = cellCheckbox,
+                        centerVertically = rowHasMedia || cellCheckbox != null,
                     )
                 }
             }
@@ -749,9 +776,14 @@ private fun TableGridCell(
     onSelectCell: (Pair<Int, Int>) -> Unit, onMoveCell: (Pair<Int, Int>, NoteeCellMove) -> Unit, onLeaveCell: (Pair<Int, Int>) -> Unit,
     onExtend: (rows: Int, columns: Int) -> Boolean = { _, _ -> false }, hasTextMenu: Boolean = true,
     background: NoteeColor? = null,
+    cellImage: NoteeTableCellImage? = null,
+    cellCheckbox: Boolean? = null,
+    centerVertically: Boolean = false,
 ) {
     val here = row to column
     val onCellChange = uiState.onCellChange
+    val onCheckboxToggle = uiState.onCheckboxToggle
+    val viewer = LocalNoteeLargeViewer.current?.takeIf { LocalPictureLoads.current == null }
     // The grid is cut to rounded corners: the ring of a cell in a corner follows that corner, or the
     // cut would take a piece of it
     val isTop = row == NOTEE_HEADER_ROW
@@ -765,12 +797,28 @@ private fun TableGridCell(
         bottomEnd = if (isBottom && isEnd) CornerShapeInSize else 0.dp,
     )
     val canEdit = source != null && onCellChange != null
+    val isInteractiveCheckbox = cellCheckbox != null && onCheckboxToggle != null
+    val tapModifier = when {
+        isInteractiveCheckbox -> Modifier.pointerInput(here, cellCheckbox) {
+            detectTapGestures { onCheckboxToggle!!(row, column, !cellCheckbox) }
+        }
+        cellImage != null && viewer != null && cellImage.viewerIndex >= 0 -> Modifier
+        canEdit -> Modifier.pointerInput(here) { detectTapGestures { onSelectCell(here) } }
+        else -> Modifier
+    }
 
     @Composable
     fun cell(modifier: Modifier) = NoteeTableCell(
-        modifier = modifier.then(if (canEdit) Modifier.pointerInput(here) { detectTapGestures { onSelectCell(here) } } else Modifier),
+        modifier = modifier.then(tapModifier),
         text = text, alignment = uiState.columns[column].alignment, isHeader = isHeader, ringShape = ringShape,
         tint = cellTintOf(background),
+        cellImage = cellImage,
+        onOpenImage = if (cellImage != null && viewer != null && cellImage.viewerIndex >= 0) {
+            { viewer.open(uiState.menuKey, cellImage.viewerIndex) }
+        } else null,
+        cellCheckbox = cellCheckbox,
+        onCheckboxToggle = if (isInteractiveCheckbox) { next -> onCheckboxToggle!!(row, column, next) } else null,
+        centerVertically = centerVertically,
         field = if (!canEdit || editing != here) null else { style, onRefusedChange ->
             val ownTextMenus = remember { PaneTextMenus() }
             CompositionLocalProvider(LocalPaneTextMenus provides if (hasTextMenu) LocalPaneTextMenus.current else ownTextMenus) {
@@ -807,12 +855,17 @@ private fun NoteeTableCell(
     isHeader: Boolean,
     ringShape: Shape = RectangleShape,
     tint: Color? = null,
+    cellImage: NoteeTableCellImage? = null,
+    onOpenImage: (() -> Unit)? = null,
+    cellCheckbox: Boolean? = null,
+    onCheckboxToggle: ((Boolean) -> Unit)? = null,
+    centerVertically: Boolean = false,
     field: (@Composable (style: TextStyle, onRefusedChange: (Boolean) -> Unit) -> Unit)? = null,
 ) {
     val (boxAlignment, textAlign) = when (alignment) {
-        NoteeTableAlignment.Center -> Alignment.TopCenter to TextAlign.Center
-        NoteeTableAlignment.Right -> Alignment.TopEnd to TextAlign.End
-        NoteeTableAlignment.Left, NoteeTableAlignment.None -> Alignment.TopStart to TextAlign.Start
+        NoteeTableAlignment.Center -> (if (centerVertically) Alignment.Center else Alignment.TopCenter) to TextAlign.Center
+        NoteeTableAlignment.Right -> (if (centerVertically) Alignment.CenterEnd else Alignment.TopEnd) to TextAlign.End
+        NoteeTableAlignment.Left, NoteeTableAlignment.None -> (if (centerVertically) Alignment.CenterStart else Alignment.TopStart) to TextAlign.Start
     }
 
     // The cell with the focus has a ring in the accent, as a spreadsheet's cell. A text it refuses
@@ -839,13 +892,75 @@ private fun NoteeTableCell(
             fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
             textAlign = textAlign
         )
-        if (field != null) field(style) { isRefused = it } else NoteeInlineText(text = text, style = style)
+        when {
+            field != null -> field(style) { isRefused = it }
+            cellImage != null -> TableCellThumbnail(cellImage = cellImage, onOpen = onOpenImage)
+            cellCheckbox != null -> RoundedCornerCheckbox(
+                isChecked = cellCheckbox,
+                size = 18f,
+                onValueChange = { next -> onCheckboxToggle?.invoke(next) },
+            )
+            else -> NoteeInlineText(text = text, style = style)
+        }
+    }
+}
+
+// Fixed-size image thumbnail for table cells: avoids BoxWithConstraints/SubcomposeLayout so
+// NoteeTableCells intrinsic width/height measurement stays deterministic and O(1) across large tables.
+private val TableThumbWidth = 68.dp
+private val TableThumbHeight = 96.dp
+private val TableThumbShape = RoundedCornerShape(6.dp)
+
+@Composable
+private fun TableCellThumbnail(
+    cellImage: NoteeTableCellImage,
+    onOpen: (() -> Unit)?,
+) {
+    val path = cellImage.file.path
+    val clickModifier = if (onOpen != null) {
+        Modifier
+            .clickable(role = Role.Button, onClick = onOpen)
+            .pointerHoverIcon(PointerIcon.Hand)
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = Modifier
+            .size(width = TableThumbWidth, height = TableThumbHeight)
+            .clip(TableThumbShape)
+            .background(Notee.colors.insetBg)
+            .border(0.5.dp, Notee.colors.borderSoft, TableThumbShape)
+            .then(clickModifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (path.isNotEmpty()) {
+            val context = LocalPlatformContext.current
+            val forPdf = LocalDrawsPdf.current
+            val request = remember(path, forPdf) {
+                ImageRequest.Builder(context)
+                    .data(path)
+                    .size(coil3.size.Size(Dimension(160), Dimension(224)))
+                    .scale(Scale.FIT)
+                    .precision(Precision.INEXACT)
+                    .apply { if (forPdf) drawableInPdf() }
+                    .build()
+            }
+            val painter = rememberAsyncImagePainter(model = request)
+            val state by painter.state.collectAsState()
+            PictureLoad(isLoading = state is AsyncImagePainter.State.Empty || state is AsyncImagePainter.State.Loading)
+            Image(
+                painter = painter,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
 // What the cells hold, as typed, and their colours: an action that changed the table changed it
 private fun sourcesOf(table: NoteeTableUiState): List<Any> =
-    listOf(table.sources, table.headerSources, table.backgrounds, table.headerBackgrounds)
+    listOf(table.sources, table.headerSources, table.backgrounds, table.headerBackgrounds, table.cellImages, table.cellCheckboxes)
 
 // The cell under a point of the grid: its row (-1 is the header) and its column
 private fun GridLines.cellAt(point: Offset): Pair<Int, Int>? {

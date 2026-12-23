@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.notee.noteeBoardAttachmentNamesOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.utils.platformIsWeb
@@ -75,6 +76,9 @@ fun attachmentNamesOf(content: String): Set<String> {
             }
         }
         noteeMapEmbedsIn(content).forEach { embed ->
+            if (STORED_NAME.matches(embed.dest)) names += embed.dest
+        }
+        noteeTableEmbedsIn(content).forEach { embed ->
             if (STORED_NAME.matches(embed.dest)) names += embed.dest
         }
     }

@@ -1,8 +1,10 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 // How a table of a note is read for the rendered pane in M3: its Table: line, its header, the
@@ -291,5 +293,40 @@ class NoteeTableTest {
             listOf("RowAfterBlankLine '| b |'"),
             hintsOf(":::details[A]\n| a |\n|---|\n\n| b |\n:::")
         )
+    }
+
+    @Test
+    fun tableCellCheckboxParsingMatchesExactBoxSyntax() {
+        assertEquals(false, noteeTableCellCheckboxOf("[ ]"))
+        assertEquals(false, noteeTableCellCheckboxOf("  [ ]  "))
+        assertEquals(true, noteeTableCellCheckboxOf("[x]"))
+        assertEquals(true, noteeTableCellCheckboxOf("[X]"))
+        assertNull(noteeTableCellCheckboxOf("[ ] done"))
+        assertNull(noteeTableCellCheckboxOf("yes"))
+        assertNull(noteeTableCellCheckboxOf(""))
+    }
+
+    @Test
+    fun tableEmbedsAndAttachmentNamesAreExtractedFromTablesIncludingDetails() {
+        val coverA = "11111111-1111-4111-8111-111111111111.jpg"
+        val coverB = "22222222-2222-4222-8222-222222222222.png"
+        val note = """
+            Table: arran
+            | Cover | Title | Read |
+            |---|---|---|
+            | ![Elfes T01]($coverA) {bg=blue} | Le Crystal | [ ] {bg=blue} |
+            | ![Not local](https://example.com/a.jpg) | Web | [x] |
+
+            :::details[Suite]
+            | Cover |
+            |---|
+            | ![Nains T01]($coverB) |
+            :::
+        """.trimIndent()
+
+        val embeds = noteeTableEmbedsIn(note)
+        assertEquals(listOf(coverA, "https://example.com/a.jpg", coverB), embeds.map { it.dest })
+        assertEquals(listOf("Elfes T01", "Not local", "Nains T01"), embeds.map { it.alt })
+        assertEquals(setOf(coverA, coverB), attachmentNamesOf(note))
     }
 }
