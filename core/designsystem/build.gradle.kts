@@ -11,6 +11,8 @@ kotlin {
             implementation(projects.core.common)
             implementation(projects.core.resources)
             implementation(projects.core.database)
+            // The dialog box's state names a picked file
+            implementation(projects.core.filekit)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.navigationevent.compose)
             // The theme gives Material 2 its content colour too, for the widgets still made with it
