@@ -198,6 +198,7 @@ kotlin {
         commonMain.dependencies {
             // The app's own modules, from the lowest up
             implementation(projects.core.common)
+            implementation(projects.core.resources)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
