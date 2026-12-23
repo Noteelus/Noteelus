@@ -3,8 +3,8 @@ package com.melanoxy.noteelus
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.core.database.model.WindowBounds
-import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.lock.LOCK_STORE_SWITCH
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH

@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.PdfPageImage
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 
 /**
  * Wraps a platform [PdfDocumentRenderer] so files stored inside an encrypted [ContainerVault] are
@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
  * copy otherwise.
  */
 class SealedPdfDocumentRenderer(
-    internal val renderer: PdfDocumentRenderer,
+    val renderer: PdfDocumentRenderer,
     private val vault: () -> ContainerVault?,
 ) : PdfDocumentRenderer {
 

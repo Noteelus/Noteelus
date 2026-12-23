@@ -1,10 +1,11 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.core.database.buildNoteeDatabase
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.core.resources.file_name_untitled
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.common.getString
-import com.melanoxy.noteelus.data.services.AutoBackup
+import com.melanoxy.noteelus.data.notes.services.AutoBackup
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
@@ -12,15 +13,15 @@ import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import com.melanoxy.noteelus.core.database.NoteeDatabase
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
-import com.melanoxy.noteelus.data.services.CrashNet
+import com.melanoxy.noteelus.data.notes.services.CrashNet
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.core.filekit.FileKitPicker
 import com.melanoxy.noteelus.core.platform.FileKitSaver
@@ -28,7 +29,7 @@ import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.revokeWebSealedStreams
 import com.melanoxy.noteelus.core.platform.addRamPictures
 import com.melanoxy.noteelus.core.platform.addWebImageDecoder
@@ -36,9 +37,9 @@ import com.melanoxy.noteelus.core.platform.configureWebImageLoader
 import com.melanoxy.noteelus.core.common.platformIsWeb
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.platform.SoundPlayer
-import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import kotlinx.coroutines.CancellationException
-import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
+import com.melanoxy.noteelus.data.notes.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
@@ -52,19 +53,19 @@ import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.SystemUnlock
-import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlock
+import com.melanoxy.noteelus.data.notes.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.core.crypto.CipherAvailability
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.VideoPlayer
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.SealedFiles
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.SealedFiles
 import com.melanoxy.noteelus.core.platform.SystemClipboard
-import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
-import com.melanoxy.noteelus.data.vault.addSealedPictures
+import com.melanoxy.noteelus.data.notes.vault.VaultBiometricKeyStore
+import com.melanoxy.noteelus.data.notes.vault.addSealedPictures
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.core.platform.RecoveryKeyPrinter
 import coil3.ImageLoader
@@ -322,7 +323,7 @@ val repositoryModule = module {
             noteFiles = getOrNull(),
             versionHistory = get(),
             roomKeyStore = getOrNull<com.melanoxy.noteelus.data.lan.LanRoomKeyStore>()?.store
-                ?: com.melanoxy.noteelus.data.lock.InMemoryLockStore(),
+                ?: com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore(),
         )
     }
     single {

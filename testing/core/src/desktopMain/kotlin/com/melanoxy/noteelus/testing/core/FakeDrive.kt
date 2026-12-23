@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.testing.core
 
 import com.melanoxy.noteelus.core.crypto.md5Hex
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND

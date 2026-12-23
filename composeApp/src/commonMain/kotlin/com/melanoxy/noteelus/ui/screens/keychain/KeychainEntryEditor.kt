@@ -42,9 +42,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.keychain.KeychainCustomField
-import com.melanoxy.noteelus.data.keychain.KeychainEntry
-import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
+import com.melanoxy.noteelus.data.notes.keychain.KeychainCustomField
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.PasswordGenerator
 import com.melanoxy.noteelus.data.keychain.TotpGenerator
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack

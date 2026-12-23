@@ -8,9 +8,10 @@ import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.core.database.model.NoteIconCategory
 import com.melanoxy.noteelus.core.database.model.noteIconColorOf
 import com.melanoxy.noteelus.core.database.model.noteIconOf
-import com.melanoxy.noteelus.data.vault.Encryption
-import com.melanoxy.noteelus.data.vault.VaultAnswer
-import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn
+import com.melanoxy.noteelus.data.notes.vault.Encryption
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.rowsBreakingTheRuleIn
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Icons
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconCategoryLabelResource

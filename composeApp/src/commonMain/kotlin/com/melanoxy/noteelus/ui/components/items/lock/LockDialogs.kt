@@ -33,10 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.PasswordCheck
-import com.melanoxy.noteelus.data.lock.SystemAnswer
-import com.melanoxy.noteelus.data.lock.SystemUnlockKind
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
+import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.components.items.vault.NoteLine

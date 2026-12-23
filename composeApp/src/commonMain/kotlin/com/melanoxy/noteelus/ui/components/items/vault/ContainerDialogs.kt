@@ -7,28 +7,28 @@ import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
-import com.melanoxy.noteelus.data.lock.SystemAnswer
-import com.melanoxy.noteelus.data.services.AutoBackup
+import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
+import com.melanoxy.noteelus.data.notes.services.AutoBackup
 import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.localOffsetAt
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.Encryption
-import com.melanoxy.noteelus.data.vault.ExitPass
-import com.melanoxy.noteelus.data.vault.ExitScope
-import com.melanoxy.noteelus.data.vault.KeychainCreation
-import com.melanoxy.noteelus.data.vault.KeychainPreparation
-import com.melanoxy.noteelus.data.vault.MergeAnswer
-import com.melanoxy.noteelus.data.vault.PreparedKeychainCreation
-import com.melanoxy.noteelus.data.vault.SystemKeychainPreparation
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.Encryption
+import com.melanoxy.noteelus.data.notes.vault.ExitPass
+import com.melanoxy.noteelus.data.notes.vault.ExitScope
+import com.melanoxy.noteelus.data.notes.vault.KeychainCreation
+import com.melanoxy.noteelus.data.notes.vault.KeychainPreparation
+import com.melanoxy.noteelus.data.notes.vault.MergeAnswer
+import com.melanoxy.noteelus.data.notes.vault.PreparedKeychainCreation
+import com.melanoxy.noteelus.data.notes.vault.SystemKeychainPreparation
 import com.melanoxy.noteelus.core.resources.merge_done
-import com.melanoxy.noteelus.data.vault.Preparation
-import com.melanoxy.noteelus.data.vault.PreparedEncryption
+import com.melanoxy.noteelus.data.notes.vault.Preparation
+import com.melanoxy.noteelus.data.notes.vault.PreparedEncryption
 import com.melanoxy.noteelus.core.platform.SystemClipboard
-import com.melanoxy.noteelus.data.vault.SystemExitAnswer
-import com.melanoxy.noteelus.data.vault.SystemPreparation
-import com.melanoxy.noteelus.data.vault.SystemVaultAnswer
-import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.SystemExitAnswer
+import com.melanoxy.noteelus.data.notes.vault.SystemPreparation
+import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.core.common.NativeText
@@ -91,7 +91,7 @@ sealed interface ContainerDialog {
         // From the exit's question: the pass, once the key opened and the new password is set
         val atTheExit: (suspend (ExitPass) -> Unit)? = null,
         // What the exit's pass is bound to, as the question that led here asked
-        val exitScope: com.melanoxy.noteelus.data.vault.ExitScope? = null,
+        val exitScope: com.melanoxy.noteelus.data.notes.vault.ExitScope? = null,
     ) : ContainerDialog
 
     // « Sortir de « Coffre » ? » with the password of the container left, open or not (the owner's
@@ -222,7 +222,7 @@ class ContainerDialogs(
 
     fun useRecoveryKey(
         container: ContainerEntity, toChange: Boolean, then: (suspend () -> Unit)? = null, atTheExit: (suspend (ExitPass) -> Unit)? = null,
-        exitScope: com.melanoxy.noteelus.data.vault.ExitScope? = null,
+        exitScope: com.melanoxy.noteelus.data.notes.vault.ExitScope? = null,
     ) = show(ContainerDialog.Recovery(container, toChange, then, atTheExit, exitScope))
 
     // The exit's question: asked whether the container is open or not, as the owner decided

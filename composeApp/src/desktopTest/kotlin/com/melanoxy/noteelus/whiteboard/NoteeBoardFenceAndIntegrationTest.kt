@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.whiteboard
 
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -13,11 +13,11 @@ import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
 import com.melanoxy.noteelus.data.semantic.NotesMapEngine
 import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.WhiteboardStorageService
-import com.melanoxy.noteelus.data.services.rewriteNoteEmbedDestinations
+import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.notes.services.rewriteNoteEmbedDestinations
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.core.notee.NoteeFoldWords

@@ -9,6 +9,8 @@ import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.drive.DriveException
 import com.melanoxy.noteelus.core.drive.driveHttpClient
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

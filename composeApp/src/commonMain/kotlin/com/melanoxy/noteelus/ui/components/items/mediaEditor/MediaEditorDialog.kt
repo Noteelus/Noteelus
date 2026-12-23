@@ -97,7 +97,7 @@ import com.melanoxy.noteelus.core.platform.VideoSegment
 import com.melanoxy.noteelus.core.platform.editedFileNameFor
 import com.melanoxy.noteelus.core.platform.mapPreviewPositionToSourceMs
 import com.melanoxy.noteelus.core.platform.mapSourcePositionToPreviewMs
-import com.melanoxy.noteelus.data.vault.VaultState
+import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.filekit.core.extension
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip

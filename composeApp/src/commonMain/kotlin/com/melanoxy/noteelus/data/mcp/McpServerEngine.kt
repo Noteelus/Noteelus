@@ -23,9 +23,9 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.SpaceBranch
 import com.melanoxy.noteelus.core.database.model.SpacesTree
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.ContainerLockedException
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.DeepSearchResults
 import com.melanoxy.noteelus.data.search.DeepSearchScope
@@ -35,7 +35,7 @@ import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.core.notee.NOTEE_1_SYNTAX_REFERENCE
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardBackdrop

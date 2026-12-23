@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.di
 
-import com.melanoxy.noteelus.data.services.IosBackupFolder
-import com.melanoxy.noteelus.data.services.BackupFolder
+import com.melanoxy.noteelus.data.notes.services.IosBackupFolder
+import com.melanoxy.noteelus.data.notes.services.BackupFolder
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.FileStorageManagerImpl
 import com.melanoxy.noteelus.core.platform.KeychainNoteeKeyStore
@@ -22,10 +22,10 @@ import com.melanoxy.noteelus.core.platform.IosBrowserOpener
 import com.melanoxy.noteelus.core.platform.IosPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.QuickLookFileOpener
-import com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer
+import com.melanoxy.noteelus.data.notes.services.SealedPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.core.platform.VideoPlayer
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.IosMediaEditorEngine
 import com.melanoxy.noteelus.core.platform.OutsideVideoPlayer
@@ -34,10 +34,10 @@ import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.core.drive.driveHttpClient
 import org.koin.dsl.module
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.LOCK_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.core.common.DeviceSettings
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.IosDeviceSettings
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.IosDeviceSettings
 import com.melanoxy.noteelus.data.lan.LAN_ROOM_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport

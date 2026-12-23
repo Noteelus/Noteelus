@@ -7,7 +7,9 @@ import com.melanoxy.noteelus.core.database.entities.note.holdsItsText
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.SortMode
 import com.melanoxy.noteelus.core.database.model.allNotes
-import com.melanoxy.noteelus.data.vault.VaultFixture
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.openNoteSiblingMetasFlow
+import com.melanoxy.noteelus.testing.data.VaultFixture
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.CoroutineScope

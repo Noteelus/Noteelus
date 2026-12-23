@@ -8,7 +8,7 @@ import com.melanoxy.noteelus.core.platform.CRASH_LOG_FILE_NAME
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.core.platform.readCrashLog
-import com.melanoxy.noteelus.data.vault.VaultFixture
+import com.melanoxy.noteelus.testing.data.VaultFixture
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.runBlocking
 import java.io.File

@@ -14,9 +14,10 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FOLDER
 import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.zipOf
-import com.melanoxy.noteelus.data.vault.SealedImportOutcome
-import com.melanoxy.noteelus.data.vault.VaultAnswer
-import com.melanoxy.noteelus.data.vault.contents
+import com.melanoxy.noteelus.data.notes.vault.SealedImportOutcome
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.contents
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.AfterTest

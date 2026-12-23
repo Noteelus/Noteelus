@@ -6,7 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.NoteeEvent
@@ -83,7 +83,7 @@ internal class SelfTestApp(val folder: File, val dataFolder: File, private val c
         // The checks draw the whole window, explorer and pane: Avancé, since a new installation
         // opens on the rendered pane alone
         kotlinx.coroutines.runBlocking {
-            koin.get<com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository>()
+            koin.get<com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository>()
                 .setLayout(
                     com.melanoxy.noteelus.core.database.model.LayoutMode.Advanced,
                     com.melanoxy.noteelus.core.database.model.DesktopLayout(),

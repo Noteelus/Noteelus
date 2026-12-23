@@ -13,7 +13,7 @@ import com.melanoxy.noteelus.core.database.model.NotesTree
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node

@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.data.notes.repository.noteRepository
 
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.core.database.model.AccentColor

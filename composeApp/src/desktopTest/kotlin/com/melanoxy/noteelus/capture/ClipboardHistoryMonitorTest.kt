@@ -19,11 +19,11 @@ import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardPasteResult
 import com.melanoxy.noteelus.data.keychain.AutoTypePasteResult
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

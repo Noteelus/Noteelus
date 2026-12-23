@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
-import com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE
-import com.melanoxy.noteelus.data.services.SpacesZipManifest
+import com.melanoxy.noteelus.data.notes.services.SPACES_MANIFEST_FILE
+import com.melanoxy.noteelus.data.notes.services.SpacesZipManifest
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject

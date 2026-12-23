@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

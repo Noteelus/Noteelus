@@ -104,7 +104,7 @@ interface DriveSync {
     // The password typed here for what waits of this container (its pass, spent here): followed at
     // the sync this starts, as the question showed it (taken: the line the owner clicked; what
     // changed on Drive since asks again). false when the pass is not good, and nothing is followed
-    suspend fun followOut(taken: TakenOutElsewhere, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean = false
+    suspend fun followOut(taken: TakenOutElsewhere, pass: com.melanoxy.noteelus.data.notes.vault.ExitPass): Boolean = false
 
     // « Fusionner… » of a container kept out of Drive (keptOutOfDrive): this device's notes of it
     // sealed again under the key of the first device's key file, which Drive holds, then synced
@@ -115,7 +115,7 @@ interface DriveSync {
         thisPassword: CharArray?,
         otherPassword: CharArray?,
         otherRecovery: com.melanoxy.noteelus.core.crypto.RecoveryKey?,
-    ): com.melanoxy.noteelus.data.vault.MergeAnswer = com.melanoxy.noteelus.data.vault.MergeAnswer.Refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
+    ): com.melanoxy.noteelus.data.notes.vault.MergeAnswer = com.melanoxy.noteelus.data.notes.vault.MergeAnswer.Refused(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Unavailable)
 
     // The id of the « Noteelus » folder on Drive, once it exists
     val folderId: Flow<String?> get() = flowOf(null)

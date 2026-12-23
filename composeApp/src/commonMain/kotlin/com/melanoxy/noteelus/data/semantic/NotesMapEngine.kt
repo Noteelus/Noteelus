@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.search.DeepSearchAttachment
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.foldForDeepSearch
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.NoteeNoteLink
 import com.melanoxy.noteelus.core.notee.isNoteeNoteLink

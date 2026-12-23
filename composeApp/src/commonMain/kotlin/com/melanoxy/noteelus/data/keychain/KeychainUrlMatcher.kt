@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.keychain
 
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry
+
 /**
  * Matches Keychain entries against web domains, Android package names, and user search queries.
  */

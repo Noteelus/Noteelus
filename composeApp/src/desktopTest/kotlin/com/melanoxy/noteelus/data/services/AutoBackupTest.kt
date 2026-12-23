@@ -1,12 +1,17 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.notes.services.AutoBackup
+import com.melanoxy.noteelus.data.notes.services.BACKUP_FILE_NAME
+import com.melanoxy.noteelus.data.notes.services.DesktopBackupFolder
+import com.melanoxy.noteelus.data.notes.services.backupFileName
+import com.melanoxy.noteelus.data.notes.services.exportFileBaseName
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import java.util.zip.ZipInputStream
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -35,12 +35,12 @@ import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.semantic.buildAgendaPickerContextQuery
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.notee.format.StoredAttachment
 import com.melanoxy.noteelus.core.notee.format.embed

@@ -64,11 +64,11 @@ import com.melanoxy.noteelus.core.database.model.EditorFont
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.SortMode
 import com.melanoxy.noteelus.core.database.model.toShortcut
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.EditKind
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
 import com.melanoxy.noteelus.ui.components.fileTree.LocalExplorerDrag
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.LocalWhiteboardPeekHost
@@ -122,7 +122,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEncryption
 import com.melanoxy.noteelus.ui.components.fileTree.isLockedContainer
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs

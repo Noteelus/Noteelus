@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.core.drive.NOTE_SYNC_ID
 import com.melanoxy.noteelus.core.platform.MAX_SNAPSHOTS_PER_NOTE
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test

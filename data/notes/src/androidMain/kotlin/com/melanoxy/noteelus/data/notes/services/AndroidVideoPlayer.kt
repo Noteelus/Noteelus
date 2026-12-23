@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -43,7 +43,7 @@ import com.melanoxy.noteelus.core.platform.Video
 import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.drive.asThreadSafeSource
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

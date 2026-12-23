@@ -1,10 +1,11 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.testing.data
 
 import androidx.room3.useReaderConnection
 import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.storageFileName
+import com.melanoxy.noteelus.data.notes.vault.bytes
 import kotlin.test.assertTrue
 import com.melanoxy.noteelus.core.platform.ZipEntry
 import com.melanoxy.noteelus.core.platform.zipOf
@@ -29,7 +30,7 @@ private val EPOCH = Instant.fromEpochSeconds(1_700_000_000)
 internal val SEALED_FOLDER_SUFFIXES = listOf(" (chiffré)", " (encrypted)")
 
 // The zip's own sealed folder: its name, and what it holds by file name
-internal class SealedFolderOfZip(val dir: String, val files: MutableMap<String, ByteArray>) {
+class SealedFolderOfZip(val dir: String, val files: MutableMap<String, ByteArray>) {
     val index: JsonObject get() = Json.parseToJsonElement(files.getValue("index.json").decodeToString()).jsonObject
     val uuid: String get() = index.getValue("uuid").jsonPrimitive.content
     val keyName get() = "$uuid.nkey"
@@ -45,7 +46,7 @@ internal class SealedFolderOfZip(val dir: String, val files: MutableMap<String, 
 private fun uuidOfIndex(bytes: ByteArray) = Json.parseToJsonElement(bytes.decodeToString()).jsonObject.getValue("uuid").jsonPrimitive.content
 
 // The zip with only one container's folder in it
-internal fun zipOfContainer(zip: ByteArray, containerUuid: String): ByteArray {
+fun zipOfContainer(zip: ByteArray, containerUuid: String): ByteArray {
     val all = ZipArchive.of(zip).entries.filter { !it.isDirectory }.associate { it.path to it.bytes() }
     val dir = all.keys.filter { it.endsWith("/index.json") }.first { uuidOfIndex(all.getValue(it)) == containerUuid }.substringBeforeLast('/')
     return zipOf(all.filterKeys { it.startsWith("$dir/") }.map { (path, bytes) -> ZipEntry(path, bytes, EPOCH) })
@@ -53,7 +54,7 @@ internal fun zipOfContainer(zip: ByteArray, containerUuid: String): ByteArray {
 
 // Every entry of the zip, the files of its sealed folder (the first, or the container's whose uuid is
 // given) given to edit
-internal fun editedZip(zip: ByteArray, containerUuid: String? = null, edit: SealedFolderOfZip.() -> Unit): ByteArray {
+fun editedZip(zip: ByteArray, containerUuid: String? = null, edit: SealedFolderOfZip.() -> Unit): ByteArray {
     val all = ZipArchive.of(zip).entries.filter { !it.isDirectory }.associate { it.path to it.bytes() }
     val indexPath = all.keys.filter { it.endsWith("/index.json") }.first { containerUuid == null || uuidOfIndex(all.getValue(it)) == containerUuid }
     val dir = indexPath.substringBeforeLast('/')
@@ -66,7 +67,7 @@ internal fun editedZip(zip: ByteArray, containerUuid: String? = null, edit: Seal
 
 // A key file read as another version wrote it: its « v » changed and its sum made again, as only
 // someone who knows the format can
-internal fun keyFileOfVersion(keyFile: String, version: Int): String {
+fun keyFileOfVersion(keyFile: String, version: Int): String {
     val changed = keyFile.replace("\"v\":1", "\"v\":$version")
     val body = changed.substringBefore(",\"check\":\"")
     val check = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(body.encodeToByteArray()))
@@ -77,13 +78,13 @@ internal fun keyFileOfVersion(keyFile: String, version: Int): String {
 // (the check of K6: the first version counted ten tables), every file of the data folder by its sum
 // and every folder (an empty sealed/<uuid>/ left shows), the database's own files left out (a read
 // may touch them)
-internal class DeviceSnapshot(val rows: Map<String, List<String>>, val files: Map<String, String>, val folders: Set<String>) {
+class DeviceSnapshot(val rows: Map<String, List<String>>, val files: Map<String, String>, val folders: Set<String>) {
     override fun equals(other: Any?) = other is DeviceSnapshot && rows == other.rows && files == other.files && folders == other.folders
     override fun hashCode() = files.hashCode()
     override fun toString() = "rows ${rows.mapValues { it.value.size }.filterValues { it > 0 }} files ${files.keys.sorted()} folders ${folders.sorted()}"
 }
 
-internal suspend fun VaultFixture.snapshot(): DeviceSnapshot {
+suspend fun VaultFixture.snapshot(): DeviceSnapshot {
     val rows = mutableMapOf<String, List<String>>()
     database.useReaderConnection { connection ->
         val tables = connection.usePrepared("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") { statement ->
@@ -112,7 +113,7 @@ internal suspend fun VaultFixture.snapshot(): DeviceSnapshot {
 }
 
 // The names under sealed/ and the plain files: what the data folder holds of containers
-internal fun VaultFixture.dataFiles(): List<String> =
+fun VaultFixture.dataFiles(): List<String> =
     folder.walkTopDown().filter { it.isFile }.map { it.relativeTo(folder).path }.filter { !it.startsWith("database") }.sorted().toList()
 
 internal fun jsonArrayOf(values: List<String>) = JsonArray(values.map { JsonPrimitive(it) })
@@ -120,7 +121,7 @@ internal fun jsonArrayOf(values: List<String>) = JsonArray(values.map { JsonPrim
 internal fun JsonObject.strings(key: String) = getValue(key).jsonArray.map { it.jsonPrimitive.content }
 
 // An encrypted container exported and what it held, for the tests of the zip and of Importer
-internal class Exported(
+class Exported(
     val zip: ByteArray,
     val containerId: Long,
     val containerUuid: String,
@@ -132,7 +133,7 @@ internal class Exported(
 // On a device: « Travail » in clear, and the container encrypted with a folder, two notes in it (one
 // a favourite, each naming a picture), one directly in it and one in the Corbeille. The zip is
 // « Tout exporter »'s
-internal suspend fun exportedFrom(device: VaultFixture, marker: String, name: String = "Coffre"): Exported {
+suspend fun exportedFrom(device: VaultFixture, marker: String, name: String = "Coffre"): Exported {
     val plain = device.container("Travail")
     device.note(NotePlace.Container(plain), "Claire", "un texte clair")
     val containerId = device.container(name)

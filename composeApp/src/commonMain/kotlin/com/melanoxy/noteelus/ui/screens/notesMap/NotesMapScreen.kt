@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.semantic.NotesMapEngine
 import com.melanoxy.noteelus.data.semantic.NotesMapGraph
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

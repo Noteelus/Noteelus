@@ -20,11 +20,11 @@ import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.data.vault.ExitPass
-import com.melanoxy.noteelus.data.vault.ExitScope
+import com.melanoxy.noteelus.data.notes.vault.ExitPass
+import com.melanoxy.noteelus.data.notes.vault.ExitScope
 import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
-import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
@@ -84,7 +84,7 @@ class ExitPasswordFlowTest {
     @AfterTest
     fun asItWas() = runBlocking<Unit> {
         try {
-            assertEquals(emptyList(), com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn(app.database))
+            assertEquals(emptyList(), com.melanoxy.noteelus.testing.data.rowsBreakingTheRuleIn(app.database))
         } finally {
             Locale.setDefault(locale)
             app.close()
@@ -306,7 +306,7 @@ class ExitPasswordFlowTest {
     fun theRecoveryKeyGivesThePassAsThePasswordDoes() = runBlocking<Unit> {
         val travail = container("Travail", ContainerColor.Blue)
         val id = repository.createContainer("Coffre", ContainerColor.Violet)
-        val recovery = (vault.encrypt(id, password.toCharArray()) as com.melanoxy.noteelus.data.vault.Encryption.Encrypted).recoveryKey
+        val recovery = (vault.encrypt(id, password.toCharArray()) as com.melanoxy.noteelus.data.notes.vault.Encryption.Encrypted).recoveryKey
         val coffre = checkNotNull(repository.getContainerById(id).first())
         val codes = note(NotePlace.Container(coffre.id), "Codes")
         click(ActionBarAction.DropExplorerItems(listOf(element(codes)), ExplorerDrop.Into(element(travail))))

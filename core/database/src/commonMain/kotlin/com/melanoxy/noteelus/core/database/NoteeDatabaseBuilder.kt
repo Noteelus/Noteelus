@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.di
+package com.melanoxy.noteelus.core.database
 
 import androidx.room3.RoomDatabase
 import com.melanoxy.noteelus.core.database.configurePlatformDriver

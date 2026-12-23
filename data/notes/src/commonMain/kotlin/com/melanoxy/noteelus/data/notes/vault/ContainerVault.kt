@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import androidx.room3.PooledConnection
 import androidx.room3.useWriterConnection
@@ -44,26 +44,26 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import kotlin.uuid.Uuid
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.dao.copyTitleOf
-import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
-import com.melanoxy.noteelus.data.repository.noteRepository.Insertion
-import com.melanoxy.noteelus.data.repository.noteRepository.LeftNote
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteOpening
-import com.melanoxy.noteelus.data.repository.noteRepository.SealedNotes
-import com.melanoxy.noteelus.data.repository.noteRepository.Writing
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.ContainerLockedException
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.Insertion
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.LeftNote
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteOpening
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.SealedNotes
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.Writing
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.lock.SystemAnswer
-import com.melanoxy.noteelus.data.lock.SystemUnlock
-import com.melanoxy.noteelus.data.lock.SystemUnlockKind
-import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
+import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlock
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
+import com.melanoxy.noteelus.data.notes.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.platform.canKeepKeys
 import com.melanoxy.noteelus.core.platform.storageFileName
 import com.melanoxy.noteelus.core.notee.NoteeKey
-import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
+import com.melanoxy.noteelus.data.notes.services.apiAnswersFileName
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -158,9 +158,9 @@ sealed interface Encryption {
 // The key of an encryption made before anything is sealed, so that the dialog shows its recovery key
 // and « Annuler » there encrypts nothing (lot K3). Its owner either hands it to encrypt, which then
 // owns it, or discards it
-class PreparedEncryption internal constructor(
+class PreparedEncryption(
     val containerId: Long,
-    internal val made: NewContainerKey,
+    val made: NewContainerKey,
     internal val saveBiometric: Boolean = false,
 ) {
     val recoveryKey: RecoveryKey get() = made.recoveryKey
@@ -211,12 +211,12 @@ sealed interface SystemExitAnswer {
 
 // Prepared atomic creation of an always-encrypted Keychain container ("Trousseau"):
 // no ContainerEntity row exists in SQLite until commitKeychainCreation() runs.
-class PreparedKeychainCreation internal constructor(
+class PreparedKeychainCreation(
     val name: String,
     val color: ContainerColor,
     val spaceId: Long?,
     val uuid: String,
-    internal val made: NewContainerKey,
+    val made: NewContainerKey,
     internal val saveBiometric: Boolean = false,
 ) {
     val recoveryKey: RecoveryKey get() = made.recoveryKey
@@ -269,7 +269,7 @@ class ContainerVault(
     internal val cipher: ContainerCipher?,
     internal val database: NoteeDatabase,
     private val scope: CoroutineScope,
-    internal val files: SealedFiles? = null,
+    val files: SealedFiles? = null,
     private val settings: DeviceSettings = InMemoryDeviceSettings(),
     private val clipboard: SystemClipboard? = null,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
@@ -278,7 +278,7 @@ class ContainerVault(
     internal val versionHistory: NoteVersionHistoryStore? = null,
 ) : SealedNotes {
 
-    internal val dao = database.sealedDao()
+    val dao = database.sealedDao()
     private val noteDao = database.noteDao()
 
     // The session the lock saves and leaves the open note through, set by the repository
@@ -376,7 +376,7 @@ class ContainerVault(
     // Verifies a random-access sealed source (e.g. Drive Range stream) under the container's open
     // key without mutating damagedFilesFlow. Returns true if valid, false if cryptographically
     // damaged/wrong-key, or null if locked, newer format, or transient I/O failed. Always closes source.
-    internal suspend fun probeSealedSource(
+    suspend fun probeSealedSource(
         containerUuid: String,
         fileUuid: String,
         source: com.melanoxy.noteelus.core.crypto.RandomAccessByteSource,
@@ -646,7 +646,7 @@ class ContainerVault(
     // (waitsForTheFilesOf), said on the disk BEFORE the rows are written: until its next unlock,
     // whose files' job seals what its notes name, no plain copy it may need is deleted, by the
     // launch's clean-up either (docs/design/note-files.md, « What the review changed »)
-    internal suspend fun sealedNotesCome(containerUuid: String) {
+    suspend fun sealedNotesCome(containerUuid: String) {
         val files = files ?: return
         mutex.withLock {
             namedSince += containerUuid
@@ -661,7 +661,7 @@ class ContainerVault(
     // still waits for it. A container whose files' job has not sealed everything (its mark is on the
     // disk) and that has no sealed copy of this file may name it in a sealed note: only its key
     // could tell, and the plain copy would be the only one that note has
-    internal suspend fun plainCopyMayGo(storedName: String): Boolean {
+    suspend fun plainCopyMayGo(storedName: String): Boolean {
         if (files == null) return false
         if (dao.aPlainNoteNames(storedName)) return false
         val uuid = uuidPartOf(storedName)
@@ -689,7 +689,7 @@ class ContainerVault(
     // copy in an encrypted container here is the border's (deletePlainTwinsOfSealedFiles, by
     // plainCopyMayGo) and, on Drive, the sealed pass's, each under its own rules; one a container
     // still waits for (aContainerWaitsFor) may be the only copy a sealed note has
-    internal suspend fun plainFilesTheBorderKeeps(storedNames: Collection<String>): Set<String> {
+    suspend fun plainFilesTheBorderKeeps(storedNames: Collection<String>): Set<String> {
         val files = files ?: return storedNames.toSet()
         val containers = dao.encryptedContainers()
         if (containers.isEmpty() || storedNames.isEmpty()) return emptySet()
@@ -721,12 +721,12 @@ class ContainerVault(
     override suspend fun isKeychain(place: NotePlace): Boolean = containerOf(place)?.isKeychain == true
 
     // The open key of a container, during its lock too: what the lock saves is still sealed
-    internal suspend fun keyOf(containerUuid: String): ContainerKey? = mutex.withLock { keys[containerUuid] }
+    suspend fun keyOf(containerUuid: String): ContainerKey? = mutex.withLock { keys[containerUuid] }
 
     // Copies the open container key bytes for transient hand-off to Web's RAM-only stream-worker.js
     // (which derives a non-extractable file CryptoKey and immediately zeroes the transferred buffer).
     // Caller must wipe the returned ByteArray in a finally block.
-    internal suspend fun copyContainerKeyBytes(containerUuid: String): ByteArray? =
+    suspend fun copyContainerKeyBytes(containerUuid: String): ByteArray? =
         keyOf(containerUuid)?.withBytes { it.copyOf() }
 
     // The encrypted container of a place, null for a plain one
@@ -1253,7 +1253,7 @@ class ContainerVault(
 
     // What spends them, the border or Drive's pass: every pass given is spent, needed or not. The
     // containers they were given for, those still good
-    internal suspend fun spend(given: Collection<ExitPass>): Set<String> = spendEach(given).keys
+    suspend fun spend(given: Collection<ExitPass>): Set<String> = spendEach(given).keys
 
     // The same, each good pass by its container: the border reads what each was asked for
     internal suspend fun spendEach(given: Collection<ExitPass>): Map<String, ExitPass> = mutex.withLock {
@@ -1264,7 +1264,7 @@ class ContainerVault(
 
     // For the tests: called between two steps of a merge, so that a test can stop it there as a kill
     // would. Never set by the app
-    internal var mergeStep: suspend (String) -> Unit = {}
+    var mergeStep: suspend (String) -> Unit = {}
 
     // This device encrypted a container another device had encrypted first, and Drive keeps the
     // first's key file (SealedDrivePass.secondEncryption). The merge seals this device's notes,
@@ -2302,7 +2302,7 @@ class ContainerVault(
         return files.onlineOnlyUuidsOf(containerUuid).isNotEmpty()
     }
 
-    internal suspend fun missingSealedFileUuids(containerUuid: String): Set<String> {
+    suspend fun missingSealedFileUuids(containerUuid: String): Set<String> {
         val files = files ?: return emptySet()
         val missing = files.onlineOnlyUuidsOf(containerUuid).filterTo(linkedSetOf()) { uuid ->
             !files.exists(files.sealedFileOf(containerUuid, uuid))
@@ -2599,13 +2599,13 @@ class ContainerVault(
         runCatching { files.deleteOpenedCopies(containerUuid, fileUuid) }
     }
 
-    internal fun openedFilePathOf(shownPath: String): okio.Path? {
+    fun openedFilePathOf(shownPath: String): okio.Path? {
         val files = files ?: return null
         val (containerUuid, storedName) = files.sealedFileShownAt(shownPath) ?: return null
         return files.openFolder(containerUuid) / storedName
     }
 
-    internal suspend fun sealPlainStreamToSealedFile(
+    suspend fun sealPlainStreamToSealedFile(
         containerUuid: String,
         fileUuid: String,
         expectedSize: Long?,
@@ -2905,7 +2905,7 @@ class ContainerVault(
         return if (result.first != null && keyOf(containerUuid) != null) result else (null to if (result.first != null) "locked_during_open" else result.second)
     }
 
-    internal suspend fun openSealedBytesFromPath(
+    suspend fun openSealedBytesFromPath(
         containerUuid: String,
         sealedPath: okio.Path,
         storedName: String,
@@ -3162,7 +3162,7 @@ class ContainerVault(
     }
 
     // On the very connection the sealing transaction runs on
-    internal suspend fun PooledConnection.requireSecureDelete() {
+    suspend fun PooledConnection.requireSecureDelete() {
         val on = usePrepared("PRAGMA secure_delete") { statement -> statement.step() && statement.getLong(0) == 1L }
         check(on) { "secure_delete is off" }
     }
@@ -3217,7 +3217,7 @@ class ContainerVault(
     // For Google Drive's pass, before it takes from Drive a sealed file the unlock's clean-up
     // deleted here: what the container's texts name now, the editor's text and its Annuler steps
     // with them. null while it is locked (only its key can tell) or when a text does not open
-    internal suspend fun fileUuidsNamedNowIn(containerUuid: String): Set<String>? {
+    suspend fun fileUuidsNamedNowIn(containerUuid: String): Set<String>? {
         val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted } ?: return null
         val key = keyOf(containerUuid) ?: return null
         val named = fileUuidsNamedIn(container, key)?.toMutableSet() ?: return null
@@ -3336,7 +3336,7 @@ class ContainerVault(
     }
 
     // A sealed note opened whole, null when its head or its text does not open
-    internal fun fullCopy(key: ContainerKey, note: NoteEntity): NoteEntity? {
+    fun fullCopy(key: ContainerKey, note: NoteEntity): NoteEntity? {
         val head = openNoteHead(key, note) ?: return null
         val text = note.sealedBody?.let { open(key, PieceKind.NoteBody, note.uuid, it) }?.let(::textOf) ?: return null
         return note.copy(
@@ -3352,7 +3352,7 @@ class ContainerVault(
         )
     }
 
-    internal data class SealedNoteMediaEntry(
+    data class SealedNoteMediaEntry(
         val mode: com.melanoxy.noteelus.core.database.model.NoteMediaStorage,
         val names: Set<String>,
         val deleted: Boolean,
@@ -3360,7 +3360,7 @@ class ContainerVault(
 
     // For an open encrypted container: returns per-note storage mode and attachment names,
     // or null if locked or any note fails to open. Used by DriveAttachments to respect per-note storage.
-    internal suspend fun sealedMediaStorageEntries(containerUuid: String): List<SealedNoteMediaEntry>? {
+    suspend fun sealedMediaStorageEntries(containerUuid: String): List<SealedNoteMediaEntry>? {
         val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted } ?: return null
         val key = keyOf(container.uuid) ?: return null
         val notes = dao.notesOfContainer(container.id).filter { !it.waitsForSeal }
@@ -3400,7 +3400,7 @@ class ContainerVault(
     }
 
     // Fast head-only check used on unlock to see whether Drive file eviction/poster rules may apply.
-    internal suspend fun hasNonLocalMediaNotes(containerUuid: String): Boolean {
+    suspend fun hasNonLocalMediaNotes(containerUuid: String): Boolean {
         val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted } ?: return false
         val key = keyOf(container.uuid) ?: return false
         val notes = dao.notesOfContainer(container.id).filter { !it.waitsForSeal && it.deletedAt == null }
@@ -3432,7 +3432,7 @@ class ContainerVault(
         note.folderId?.let { NotePlace.Folder(it) } ?: NotePlace.Container(checkNotNull(note.containerId))
 
     // The whole of a container's rows, opened: for the tests' marker search and the self-test only
-    internal suspend fun openedRowsOf(containerId: Long): Pair<List<FolderEntity>, List<NoteEntity>>? {
+    suspend fun openedRowsOf(containerId: Long): Pair<List<FolderEntity>, List<NoteEntity>>? {
         val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return null
         val key = keyOf(container.uuid) ?: return null
         val folders = dao.foldersOfContainer(containerId)

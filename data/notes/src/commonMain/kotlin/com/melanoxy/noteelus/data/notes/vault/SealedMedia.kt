@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.common.uuidPartOf
@@ -57,7 +57,7 @@ sealed interface PaneFile {
 
 // « Ouvrir » in the system's app: a sealed file is opened into open/ first, for as long as its note
 // stays open (§1 says what that copy does not protect against)
-class SealedFileOpener(internal val opener: FileOpener, private val vault: () -> ContainerVault?) : FileOpener {
+class SealedFileOpener(val opener: FileOpener, private val vault: () -> ContainerVault?) : FileOpener {
     override suspend fun open(path: String) {
         val vault = vault() ?: return opener.open(path)
         opener.open(vault.openedCopyOf(path) ?: throw IllegalStateException("the file does not open"))
@@ -65,7 +65,7 @@ class SealedFileOpener(internal val opener: FileOpener, private val vault: () ->
 }
 
 // The desktop's video player: streams sealed videos chunk by chunk when supported, or opens into open/
-class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () -> ContainerVault?) : VideoPlayer {
+class SealedVideoPlayer(val player: VideoPlayer, private val vault: () -> ContainerVault?) : VideoPlayer {
     override fun playsItself(name: String) = player.playsItself(name)
 
     override val supportsStreaming: Boolean get() = player.supportsStreaming
@@ -140,7 +140,7 @@ class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () 
 }
 
 // Plays and analyzes sealed audio files: streams chunk-by-chunk when supported, or opens into open/
-class SealedSoundPlayer(internal val player: SoundPlayer, private val vault: () -> ContainerVault?) : SoundPlayer {
+class SealedSoundPlayer(val player: SoundPlayer, private val vault: () -> ContainerVault?) : SoundPlayer {
     override fun playsItself(name: String) = player.playsItself(name)
 
     override val supportsStreaming: Boolean get() = player.supportsStreaming

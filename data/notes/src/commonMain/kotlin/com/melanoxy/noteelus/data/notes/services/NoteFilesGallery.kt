@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.Sound
@@ -15,8 +15,8 @@ import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.common.uuidsIn

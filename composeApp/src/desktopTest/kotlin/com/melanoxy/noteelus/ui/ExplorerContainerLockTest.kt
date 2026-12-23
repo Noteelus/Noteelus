@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui
 
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.vault.Encryption
+import com.melanoxy.noteelus.data.notes.vault.Encryption
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction

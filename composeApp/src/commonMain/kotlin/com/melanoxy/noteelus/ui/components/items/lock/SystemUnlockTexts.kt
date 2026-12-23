@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.lock
 
-import com.melanoxy.noteelus.data.lock.SystemUnlockKind
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.container_system_reason_mac
 import com.melanoxy.noteelus.core.resources.container_system_reason_mac_confirm

@@ -11,13 +11,13 @@ import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.lan.FakeLanTransport
 import com.melanoxy.noteelus.data.lan.InMemoryLanNetwork
 import com.melanoxy.noteelus.data.lan.LanSpaceService
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.space.LAN_SPACE_ACCOUNT_SENTINEL
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.data.lock.InMemoryLockStore
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene

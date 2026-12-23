@@ -72,7 +72,7 @@
 -keep class com.melanoxy.noteelus.core.notee.whiteboard.** { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardUser32 { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardKernel32 { *; }
--keep class com.melanoxy.noteelus.data.services.StartupCrashGuard$WinMessageBoxUser32 { *; }
+-keep class com.melanoxy.noteelus.data.notes.services.StartupCrashGuard$WinMessageBoxUser32 { *; }
 
 # ONNX Runtime (EmbeddingGemma 2 local semantic search)
 -keep class ai.onnxruntime.** { *; }

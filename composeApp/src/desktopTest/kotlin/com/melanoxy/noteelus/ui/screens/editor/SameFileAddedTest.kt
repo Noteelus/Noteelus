@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
-import com.melanoxy.noteelus.data.services.goneFileNames
+import com.melanoxy.noteelus.data.notes.services.goneFileNames
 import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.filekit.drop.ClipboardPaste
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
@@ -254,7 +254,7 @@ class SameFileAddedTest {
         app.noteRepository.emptyTrash()
         app.waitUntil("the Corbeille is empty") { app.noteRepository.getTrashFlow().first().isEmpty() }
         // A new run: what this one stored is the next launch's to judge
-        val next = com.melanoxy.noteelus.data.services.NoteFiles(app.fileStorageManager, app.database, null, null, session = { app.noteRepository.noteEditorSession })
+        val next = com.melanoxy.noteelus.data.notes.services.NoteFiles(app.fileStorageManager, app.database, null, null, session = { app.noteRepository.noteEditorSession })
         assertEquals(setOf(name), next.cleanUpAtLaunch())
         assertEquals(emptyMap(), storedFiles())
         assertEquals(setOf(name), app.fileStorageManager.goneFileNames())
@@ -273,7 +273,7 @@ class SameFileAddedTest {
         app.waitForEditorText("Texte")
         app.noteRepository.noteEditorSession.flush()
 
-        val next = com.melanoxy.noteelus.data.services.NoteFiles(app.fileStorageManager, app.database, null, null, session = { app.noteRepository.noteEditorSession })
+        val next = com.melanoxy.noteelus.data.notes.services.NoteFiles(app.fileStorageManager, app.database, null, null, session = { app.noteRepository.noteEditorSession })
         assertEquals(emptySet(), next.cleanUpAtLaunch())
         app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
         app.waitForEditorText(withTheLine)

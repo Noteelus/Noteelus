@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.demo
 
-import com.melanoxy.noteelus.data.demo.DEMO_CONTAINERS
-import com.melanoxy.noteelus.data.demo.DEMO_ROOT_FOLDERS
-import com.melanoxy.noteelus.data.demo.DemoContent
+import com.melanoxy.noteelus.data.notes.demo.DEMO_CONTAINERS
+import com.melanoxy.noteelus.data.notes.demo.DEMO_ROOT_FOLDERS
+import com.melanoxy.noteelus.data.notes.demo.DemoContent
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.databaseFile
-import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
+import com.melanoxy.noteelus.data.notes.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH

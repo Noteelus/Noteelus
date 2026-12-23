@@ -84,8 +84,8 @@ import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.keysName
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock

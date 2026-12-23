@@ -10,7 +10,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.core.common.isStaleRemoteSelectionEvent
 import com.melanoxy.noteelus.core.common.mapCompositionAcrossDiff
 import com.melanoxy.noteelus.core.common.mapRangeAcrossDiff
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.core.notee.format.LinkEdit
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.format.linkEdit

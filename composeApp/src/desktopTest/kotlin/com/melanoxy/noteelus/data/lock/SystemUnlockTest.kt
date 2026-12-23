@@ -1,6 +1,14 @@
 package com.melanoxy.noteelus.data.lock
 
-import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
+import com.melanoxy.noteelus.data.notes.lock.ResetOutcome
+import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlock
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
+import com.melanoxy.noteelus.data.notes.lock.UnavailableSystemUnlock
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

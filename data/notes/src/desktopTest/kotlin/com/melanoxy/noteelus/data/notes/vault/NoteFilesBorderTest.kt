@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.common.uuidPartOf
@@ -8,11 +8,12 @@ import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.platform.storageFileName
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepositoryImp
+import com.melanoxy.noteelus.testing.data.VaultFixture
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.File

@@ -30,9 +30,9 @@ import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.core.drive.toDriveFile
 import com.melanoxy.noteelus.core.drive.toRemoteEntity
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
-import com.melanoxy.noteelus.data.demo.DEMO_NOTE_UUIDS
-import com.melanoxy.noteelus.data.demo.DEMO_PLACE_UUID_SET
-import com.melanoxy.noteelus.data.demo.DEMO_SEED_UPDATED_INSTANT_MS
+import com.melanoxy.noteelus.data.notes.demo.DEMO_NOTE_UUIDS
+import com.melanoxy.noteelus.data.notes.demo.DEMO_PLACE_UUID_SET
+import com.melanoxy.noteelus.data.notes.demo.DEMO_SEED_UPDATED_INSTANT_MS
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.dao.SyncedNoteRow
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
@@ -59,7 +59,7 @@ import com.melanoxy.noteelus.core.database.model.noteMediaStorageOf
 import com.melanoxy.noteelus.core.database.model.containerColorOf
 import com.melanoxy.noteelus.core.database.model.containerId
 import com.melanoxy.noteelus.core.database.model.folderId
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote

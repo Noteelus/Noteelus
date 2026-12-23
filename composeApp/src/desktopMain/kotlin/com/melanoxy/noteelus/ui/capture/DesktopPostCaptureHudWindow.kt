@@ -42,8 +42,8 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureWriteResult
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.VideoFrame

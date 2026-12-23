@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.data.notes.repository.noteRepository
 
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace

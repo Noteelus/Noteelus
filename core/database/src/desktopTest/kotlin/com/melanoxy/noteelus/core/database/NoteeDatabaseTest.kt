@@ -1,7 +1,8 @@
-package com.melanoxy.noteelus.data.local.database
+package com.melanoxy.noteelus.core.database
 
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest

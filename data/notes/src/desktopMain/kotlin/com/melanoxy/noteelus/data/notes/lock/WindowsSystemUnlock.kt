@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.data.notes.lock
 
 import com.melanoxy.noteelus.core.filekit.core.platform.windows.util.GuidFixed
 import com.sun.jna.Function

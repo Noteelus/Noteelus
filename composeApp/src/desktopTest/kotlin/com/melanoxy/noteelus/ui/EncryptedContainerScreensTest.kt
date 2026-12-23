@@ -163,7 +163,7 @@ class EncryptedContainerScreensTest {
             screen.pressKey(Key.Enter)
             app.waitUntil("Enter asks too", WAIT) { app.containerDialogs?.dialog?.value is ContainerDialog.Unlock }
             val then = (app.containerDialogs?.dialog?.value as ContainerDialog.Unlock).then
-            assertTrue(vault.unlock(locked.id, password.toCharArray()) == com.melanoxy.noteelus.data.vault.VaultAnswer.Done)
+            assertTrue(vault.unlock(locked.id, password.toCharArray()) == com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done)
             app.containerDialogs?.finish(checkNotNull(app.containerDialogs?.dialog?.value), then)
             app.waitUntil("the row opens to its note", WAIT) {
                 var isOpen = false
@@ -248,7 +248,7 @@ class EncryptedContainerScreensTest {
         app.ui { checkNotNull(chip.onOpen).invoke() }
         app.waitUntil("Déverrouiller is asked", WAIT) { app.containerDialogs?.dialog?.value is ContainerDialog.Unlock }
         val dialog = app.containerDialogs?.dialog?.value as ContainerDialog.Unlock
-        assertIs<com.melanoxy.noteelus.data.vault.VaultAnswer.Done>(vault.unlock(containerId, password.toCharArray()))
+        assertIs<com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done>(vault.unlock(containerId, password.toCharArray()))
         app.containerDialogs?.finish(dialog, dialog.then)
         app.waitUntil("the note opens", WAIT) { app.openNoteId == lockedNote }
     }
@@ -304,7 +304,7 @@ class EncryptedContainerScreensTest {
         }
         val dialog = app.containerDialogs?.dialog?.value as ContainerDialog.Unlock
         app.noteeManager.dialogs.clear()
-        assertIs<com.melanoxy.noteelus.data.vault.VaultAnswer.Done>(vault.unlock(locked.id, password.toCharArray()))
+        assertIs<com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done>(vault.unlock(locked.id, password.toCharArray()))
         app.containerDialogs?.finish(dialog, dialog.then)
         app.waitUntil("the picker again", WAIT) { app.noteeManager.dialogs.lastOrNull()?.dialogTitleResourceId == Res.string.note_link_picker_title }
         TestScene { NoteeTheme { app.noteeManager.dialogs.last().additionalContent!!() } }.use { screen ->

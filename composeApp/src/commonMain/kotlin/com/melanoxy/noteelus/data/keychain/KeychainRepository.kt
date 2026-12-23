@@ -1,8 +1,10 @@
 package com.melanoxy.noteelus.data.keychain
 
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.keychain.KeychainCodec
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Clock
 

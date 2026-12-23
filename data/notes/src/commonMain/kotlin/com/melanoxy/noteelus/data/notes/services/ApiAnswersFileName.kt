@@ -1,3 +1,3 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.data.notes.services
 
-internal fun apiAnswersFileName(noteId: Long): String = "api-answers-$noteId.json"
+fun apiAnswersFileName(noteId: Long): String = "api-answers-$noteId.json"

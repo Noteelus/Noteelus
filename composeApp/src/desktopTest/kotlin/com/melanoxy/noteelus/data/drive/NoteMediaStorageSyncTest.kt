@@ -14,11 +14,12 @@ import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_KEY_FP
 import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
 import com.melanoxy.noteelus.core.drive.driveAccountEmail
 import com.melanoxy.noteelus.core.drive.kind
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
-import com.melanoxy.noteelus.data.services.FILES_GONE_NAME
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepositoryImp
+import com.melanoxy.noteelus.data.notes.services.FILES_GONE_NAME
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -2,6 +2,14 @@ package com.melanoxy.noteelus.data.vault
 
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.platform.storageFileName
+import com.melanoxy.noteelus.data.notes.vault.Encryption
+import com.melanoxy.noteelus.data.notes.vault.Preparation
+import com.melanoxy.noteelus.data.notes.vault.PreparedEncryption
+import com.melanoxy.noteelus.data.notes.vault.VaultState
+import com.melanoxy.noteelus.data.notes.vault.bytes
+import com.melanoxy.noteelus.data.notes.vault.contents
+import com.melanoxy.noteelus.testing.data.PASSWORD
+import com.melanoxy.noteelus.testing.data.VaultFixture
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialog
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.ui.components.items.vault.EncryptStep

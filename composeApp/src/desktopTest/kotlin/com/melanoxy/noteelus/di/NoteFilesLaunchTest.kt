@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.FileStorageManagerImpl
 import com.melanoxy.noteelus.core.platform.storageFileName
 import kotlinx.coroutines.CoroutineScope

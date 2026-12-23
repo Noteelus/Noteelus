@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.data.notes.repository.noteRepository
 
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteNavigationHistory.Entry
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteNavigationHistory.Entry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

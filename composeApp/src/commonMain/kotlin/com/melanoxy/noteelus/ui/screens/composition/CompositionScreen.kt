@@ -164,7 +164,7 @@ import androidx.compose.runtime.collectAsState
 import com.melanoxy.noteelus.core.database.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.core.database.model.EditorFont
 import com.melanoxy.noteelus.core.database.model.PaneFont
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.designsystem.theme.LocalEditorFont
 import com.melanoxy.noteelus.core.designsystem.theme.LocalPaneFont
 import com.melanoxy.noteelus.core.designsystem.theme.LocalPaneLineSpacing

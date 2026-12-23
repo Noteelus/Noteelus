@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.keychain.KeychainCustomField
-import com.melanoxy.noteelus.data.keychain.KeychainEntry
-import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
+import com.melanoxy.noteelus.data.notes.keychain.KeychainCustomField
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.KeychainRecord
-import com.melanoxy.noteelus.data.keychain.PasswordHistoryItem
+import com.melanoxy.noteelus.data.notes.keychain.PasswordHistoryItem
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainEntryView

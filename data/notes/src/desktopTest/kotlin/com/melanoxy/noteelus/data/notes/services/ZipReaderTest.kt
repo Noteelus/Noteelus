@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.core.platform.ZipProblem
 import com.melanoxy.noteelus.core.platform.ZipProblemKind
 import com.melanoxy.noteelus.core.platform.inflate
 import com.melanoxy.noteelus.core.platform.zipOf
-import com.melanoxy.noteelus.data.vault.contents
+import com.melanoxy.noteelus.data.notes.vault.contents
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.testing.core.FILE_ATTRIBUTES
 import com.melanoxy.noteelus.testing.core.FROM_UNIX

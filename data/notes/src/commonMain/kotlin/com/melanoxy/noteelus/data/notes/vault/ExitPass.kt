@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 // The owner's decision of 14 November (docs/design/encrypted-containers.md, « Decided while building
 // the password at the exit and the merge »): « quand on sort une note chiffrée vers clair un mot de

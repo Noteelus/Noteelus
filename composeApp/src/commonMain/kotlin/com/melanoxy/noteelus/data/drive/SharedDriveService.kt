@@ -50,7 +50,7 @@ import com.melanoxy.noteelus.core.drive.itemUuid
 import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.core.notee.noteToGoogleDocHtml
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.platform.WrongSizeException
@@ -1011,8 +1011,9 @@ class SharedDriveService(
         val linkId = link.id
         val noteIdsToClose = collectLocalNoteIdsForLink(link)
         val openNote = noteRepository.noteEditorSession.editorStateFlow.value
-        if (openNote.noteId != null && openNote.noteId in noteIdsToClose) {
-            noteRepository.noteEditorSession.leaveOpenNote(openNote.noteId, openNote.textFieldValue.text)
+        val openNoteId = openNote.noteId
+        if (openNoteId != null && openNoteId in noteIdsToClose) {
+            noteRepository.noteEditorSession.leaveOpenNote(openNoteId, openNote.textFieldValue.text)
         }
         val noteUuids = noteIdsToClose.mapNotNull { sharedDao.noteById(it)?.uuid }
         noteUuids.forEach { uuid ->

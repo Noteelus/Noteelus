@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 // The previous handler is the one that shows that the app stopped and ends it
 actual fun chainUncaughtExceptionHandler(crashNet: CrashNet) {

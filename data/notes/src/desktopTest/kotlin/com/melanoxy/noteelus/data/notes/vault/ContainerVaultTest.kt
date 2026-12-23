@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import androidx.compose.ui.text.TextRange
 import androidx.room3.useWriterConnection
@@ -10,7 +10,9 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.favouritesOnly
 import com.melanoxy.noteelus.core.database.model.matching
-import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.EditKind
+import com.melanoxy.noteelus.testing.data.PASSWORD
+import com.melanoxy.noteelus.testing.data.VaultFixture
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random

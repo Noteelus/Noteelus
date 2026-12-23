@@ -21,15 +21,15 @@ import com.melanoxy.noteelus.data.capture.TrayAnchorRect
 import com.melanoxy.noteelus.data.capture.TrayEventAction
 import com.melanoxy.noteelus.data.capture.VideoRecordingOptions
 import com.melanoxy.noteelus.data.capture.shouldAbortLaunchForMissingScreenPermission
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
@@ -290,7 +290,7 @@ class NativeCaptureOverlayTest {
                 module {
                     single<DesktopCapturePlatform> { fakePlatform }
                     single<DeviceSettings> { deviceSettings }
-                    single<com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository> { repository }
+                    single<com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository> { repository }
                     single { noteWriter }
                     single { webClipService }
                     single<NoteeManager> { noteeManager }

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -108,7 +108,7 @@ private sealed interface CollectionZipItem {
  * Rewrites attachment destinations in [content] using [rewrites], preserving exact line endings,
  * `{attributes}`, and both plain embed lines and ```map / ```map-2d / ```map-3d widget blocks.
  */
-internal fun rewriteNoteEmbedDestinations(content: String, rewrites: Map<String, String>): String {
+fun rewriteNoteEmbedDestinations(content: String, rewrites: Map<String, String>): String {
     if (rewrites.isEmpty() || ("![" !in content && "```board" !in content.lowercase())) return content
     val out = StringBuilder(content.length + rewrites.size * 16)
     var inMapFence = false

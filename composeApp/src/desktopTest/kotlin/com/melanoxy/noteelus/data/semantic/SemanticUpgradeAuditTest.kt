@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -27,11 +27,11 @@ import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.DeepSearchResultKind
 import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
-import com.melanoxy.noteelus.data.services.GalleryFile
-import com.melanoxy.noteelus.data.services.GalleryKind
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.Encryption
-import com.melanoxy.noteelus.data.vault.VaultFixture
+import com.melanoxy.noteelus.data.notes.services.GalleryFile
+import com.melanoxy.noteelus.data.notes.services.GalleryKind
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.Encryption
+import com.melanoxy.noteelus.testing.data.VaultFixture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

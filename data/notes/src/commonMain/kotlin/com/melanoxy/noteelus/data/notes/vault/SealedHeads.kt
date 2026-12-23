@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
 import kotlinx.serialization.Serializable
@@ -10,7 +10,7 @@ import kotlinx.serialization.json.Json
 // that removing the encryption gives back the very rows that were sealed
 
 @Serializable
-internal data class NoteHead(
+data class NoteHead(
     val title: String,
     val created: Long,
     val edited: Long,
@@ -20,20 +20,20 @@ internal data class NoteHead(
 )
 
 @Serializable
-internal data class FolderHead(val name: String, val created: Long, val edited: Long)
+data class FolderHead(val name: String, val created: Long, val edited: Long)
 
 // A later version may add a field: this one reads what it knows
 private val headJson = Json { ignoreUnknownKeys = true }
 
-internal fun NoteHead.bytes(): ByteArray = headJson.encodeToString(NoteHead.serializer(), this).encodeToByteArray()
+fun NoteHead.bytes(): ByteArray = headJson.encodeToString(NoteHead.serializer(), this).encodeToByteArray()
 
-internal fun FolderHead.bytes(): ByteArray = headJson.encodeToString(FolderHead.serializer(), this).encodeToByteArray()
+fun FolderHead.bytes(): ByteArray = headJson.encodeToString(FolderHead.serializer(), this).encodeToByteArray()
 
 // null for bytes that open but do not read as a head: damaged as surely as a refused tag
-internal fun noteHeadOf(bytes: ByteArray): NoteHead? =
+fun noteHeadOf(bytes: ByteArray): NoteHead? =
     runCatching { headJson.decodeFromString(NoteHead.serializer(), bytes.decodeToString(throwOnInvalidSequence = true)) }.getOrNull()
 
-internal fun folderHeadOf(bytes: ByteArray): FolderHead? =
+fun folderHeadOf(bytes: ByteArray): FolderHead? =
     runCatching { headJson.decodeFromString(FolderHead.serializer(), bytes.decodeToString(throwOnInvalidSequence = true)) }.getOrNull()
 
 // A body is the note's text in UTF-8; one that is not UTF-8 is damaged

@@ -193,7 +193,7 @@ class ShareTest {
     @Test
     fun connectSharedLinkDialogOpensEvenWithoutGoogleDriveSignIn() = runBlocking {
         app.close()
-        val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
+        val fakeDrive = com.melanoxy.noteelus.testing.core.FakeDrive()
         val unauthenticatedAuth = com.melanoxy.noteelus.core.drive.UnavailableDriveAuth()
         val driveApp = EditorTestApp(
             driveAuth = unauthenticatedAuth,
@@ -225,8 +225,8 @@ class ShareTest {
     @Test
     fun publicDriveSharePublishesAndCopiesUrlAndRefusesEncryptedItems() = runBlocking {
         app.close()
-        val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
-        val authorAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth()
+        val fakeDrive = com.melanoxy.noteelus.testing.core.FakeDrive()
+        val authorAuth = com.melanoxy.noteelus.testing.core.FakeDriveAuth()
         val client = com.melanoxy.noteelus.core.drive.DriveClient(
             com.melanoxy.noteelus.core.drive.driveHttpClient(fakeDrive.engine()),
             authorAuth,
@@ -330,8 +330,8 @@ class ShareTest {
     @Test
     fun universalShareWithAttachmentReportsUploadProgressAndCopiesFolderUrl() = runBlocking {
         app.close()
-        val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
-        val authorAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth()
+        val fakeDrive = com.melanoxy.noteelus.testing.core.FakeDrive()
+        val authorAuth = com.melanoxy.noteelus.testing.core.FakeDriveAuth()
         val client = com.melanoxy.noteelus.core.drive.DriveClient(
             com.melanoxy.noteelus.core.drive.driveHttpClient(fakeDrive.engine()),
             authorAuth,

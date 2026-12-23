@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
@@ -7,9 +7,11 @@ import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
+import com.melanoxy.noteelus.data.notes.services.apiAnswersFileName
+import com.melanoxy.noteelus.testing.data.PASSWORD
+import com.melanoxy.noteelus.testing.data.VaultFixture
 import kotlinx.coroutines.flow.first
-import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.ContainerLockedException
 import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import androidx.room3.withReadTransaction

@@ -56,9 +56,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.database.model.SortMode
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingMetasFlow
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.openNoteSiblingMetasFlow
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu

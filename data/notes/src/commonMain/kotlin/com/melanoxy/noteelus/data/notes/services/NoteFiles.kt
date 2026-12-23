@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.crypto.ByteSource
 import com.melanoxy.noteelus.core.crypto.SuspendByteSource
@@ -14,9 +14,9 @@ import com.melanoxy.noteelus.core.platform.storageFileName
 import com.melanoxy.noteelus.core.platform.storedExtensionOf
 import com.melanoxy.noteelus.core.platform.unevictLocalFiles
 import com.melanoxy.noteelus.core.platform.unpinLocalFiles
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.common.uuidsIn
@@ -519,18 +519,18 @@ private const val COMPARED_PIECE = 1024 * 1024
 
 // The plain files the launch deleted, by stored name, until Drive's pass of the files has deleted
 // them there too: a file in the storage folder, beside them, written whole
-internal const val FILES_GONE_NAME = "files-gone.txt"
+const val FILES_GONE_NAME = "files-gone.txt"
 
 private val goneLock = Mutex()
 
-internal suspend fun FileStorageManager.goneFileNames(): Set<String> = goneLock.withLock { readGone() }
+suspend fun FileStorageManager.goneFileNames(): Set<String> = goneLock.withLock { readGone() }
 
-internal suspend fun FileStorageManager.markFilesGone(names: Collection<String>) {
+suspend fun FileStorageManager.markFilesGone(names: Collection<String>) {
     if (names.isEmpty()) return
     goneLock.withLock { writeGone(readGone() + names) }
 }
 
-internal suspend fun FileStorageManager.forgetFilesGone(names: Collection<String>) {
+suspend fun FileStorageManager.forgetFilesGone(names: Collection<String>) {
     if (names.isEmpty()) return
     goneLock.withLock { writeGone(readGone() - names.toSet()) }
 }

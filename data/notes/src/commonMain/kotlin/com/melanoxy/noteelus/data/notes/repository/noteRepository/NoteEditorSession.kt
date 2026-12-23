@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.data.notes.repository.noteRepository
 
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.NotePlace
@@ -639,7 +639,7 @@ class NoteEditorSession(
         return state
     }
 
-    internal fun editAndGetTextVersion(
+    fun editAndGetTextVersion(
         bufferId: Long,
         kind: EditKind = EditKind.Step,
         burst: Any? = null,
@@ -1038,9 +1038,9 @@ class NoteEditorSession(
                 open.noteId ?: -1L
             } else if (sealed.isKeychain(place)) {
                 val entryTitle = "Entry ${notesOf(place).size + 1}"
-                val initial = com.melanoxy.noteelus.data.keychain.KeychainCodec.encode(
-                    com.melanoxy.noteelus.data.keychain.KeychainEntry(
-                        kind = com.melanoxy.noteelus.data.keychain.KeychainEntryKind.LOGIN,
+                val initial = com.melanoxy.noteelus.data.notes.keychain.KeychainCodec.encode(
+                    com.melanoxy.noteelus.data.notes.keychain.KeychainEntry(
+                        kind = com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind.LOGIN,
                         title = entryTitle,
                     )
                 )

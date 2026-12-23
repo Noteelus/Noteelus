@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 
 actual fun saveOpenNote(noteEditorSession: NoteEditorSession): Boolean = false
 

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.mcp
 
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore

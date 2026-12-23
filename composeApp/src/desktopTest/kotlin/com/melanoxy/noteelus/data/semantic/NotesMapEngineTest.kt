@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -23,8 +23,8 @@ import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.search.DeepSearchAttachment
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchDocument
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.Encryption
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.Encryption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

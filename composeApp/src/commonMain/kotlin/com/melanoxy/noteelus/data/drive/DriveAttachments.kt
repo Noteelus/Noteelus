@@ -39,12 +39,12 @@ import com.melanoxy.noteelus.core.platform.platformLogMediaDiagnostic
 import com.melanoxy.noteelus.core.platform.WrongSizeException
 import com.melanoxy.noteelus.core.platform.evictLocalFiles
 import com.melanoxy.noteelus.core.platform.evictedLocalFiles
-import com.melanoxy.noteelus.data.services.forgetFilesGone
-import com.melanoxy.noteelus.data.services.goneFileNames
+import com.melanoxy.noteelus.data.notes.services.forgetFilesGone
+import com.melanoxy.noteelus.data.notes.services.goneFileNames
 import com.melanoxy.noteelus.core.platform.pinLocalFiles
 import com.melanoxy.noteelus.core.platform.pinnedLocalFiles
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.SealedFiles
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.SealedFiles
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.common.platformIsWeb

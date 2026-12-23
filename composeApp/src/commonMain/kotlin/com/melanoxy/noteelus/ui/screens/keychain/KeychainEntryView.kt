@@ -42,9 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.keychain.CardBrand
-import com.melanoxy.noteelus.data.keychain.KeychainCodec
-import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
+import com.melanoxy.noteelus.data.notes.keychain.CardBrand
+import com.melanoxy.noteelus.data.notes.keychain.KeychainCodec
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.keychain.PasswordGenerator

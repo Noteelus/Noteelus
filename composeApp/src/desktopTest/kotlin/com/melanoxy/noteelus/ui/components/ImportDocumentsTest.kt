@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.platform.PdfPage
 import com.melanoxy.noteelus.core.platform.noteTitleFor
 import com.melanoxy.noteelus.core.platform.pdfOf
-import com.melanoxy.noteelus.data.vault.Encryption
+import com.melanoxy.noteelus.data.notes.vault.Encryption
 import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile

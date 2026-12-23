@@ -6,9 +6,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
-import com.melanoxy.noteelus.data.drive.FakeDriveAuth
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction

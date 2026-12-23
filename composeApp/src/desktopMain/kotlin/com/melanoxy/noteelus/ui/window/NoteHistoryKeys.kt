@@ -4,8 +4,8 @@ import androidx.compose.ui.input.key.KeyEvent
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.toShortcut
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.core.common.getPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

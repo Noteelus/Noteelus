@@ -40,12 +40,12 @@ import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.GalleryFile
-import com.melanoxy.noteelus.data.services.GalleryNote
-import com.melanoxy.noteelus.data.services.GallerySide
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.services.GalleryFile
+import com.melanoxy.noteelus.data.notes.services.GalleryNote
+import com.melanoxy.noteelus.data.notes.services.GallerySide
 import com.melanoxy.noteelus.core.platform.VideoPoster
-import com.melanoxy.noteelus.data.services.galleryKindOf
+import com.melanoxy.noteelus.data.notes.services.galleryKindOf
 import com.melanoxy.noteelus.core.notee.NoteeMapStop
 import com.melanoxy.noteelus.core.notee.NoteeMapStyle
 import com.melanoxy.noteelus.core.notee.NoteeMapTimelineMode

@@ -28,7 +28,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.components.items.EditorLayout
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.data.repository.noteRepository.PaneCursorPlacement
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneCursorPlacement
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.cancellation.CancellationException

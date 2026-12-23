@@ -4,12 +4,12 @@ import androidx.room3.Room
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
+import com.melanoxy.noteelus.data.notes.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.core.platform.MemoryNoteeKeyStore
-import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
-import com.melanoxy.noteelus.di.buildNoteeDatabase
+import com.melanoxy.noteelus.core.database.buildNoteeDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.File

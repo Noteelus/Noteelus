@@ -8,10 +8,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.lan.FakeLanTransport
 import com.melanoxy.noteelus.data.lan.InMemoryLanNetwork
 import com.melanoxy.noteelus.data.lan.LanSpaceService
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.allNotes
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus

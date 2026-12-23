@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_CONTAINER
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_NOTE
 import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_NOTE_FOLDER
 import com.melanoxy.noteelus.core.drive.DRIVE_UUID
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -199,7 +200,7 @@ class SealedSyncReviewTest {
         b.type(b.noteIdOf(uuid), "jamais envoyé $marker")
         b.lock(onB)
         markerMayShow = true
-        assertEquals(com.melanoxy.noteelus.data.vault.VaultAnswer.Done, a.vaultHere().removeEncryption(box.id, CONTAINER_PASSWORD.toCharArray()))
+        assertEquals(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done, a.vaultHere().removeEncryption(box.id, CONTAINER_PASSWORD.toCharArray()))
         repeat(2) { a.synced() }
         b.synced()
         if (b.containerNamed("Coffre").isEncrypted) {

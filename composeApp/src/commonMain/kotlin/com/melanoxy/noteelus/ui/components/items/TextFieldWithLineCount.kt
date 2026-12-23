@@ -100,7 +100,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.notee.NoteeDefinedName
 import com.melanoxy.noteelus.core.notee.NoteeShownText
 import com.melanoxy.noteelus.core.notee.NoteeEditorResults

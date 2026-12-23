@@ -40,7 +40,7 @@ import com.melanoxy.noteelus.core.drive.NOTE_SYNC_ID
 import com.melanoxy.noteelus.core.drive.changedSinceTheListing
 import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.core.drive.toRemoteEntity
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.notee.isNoteeUuid

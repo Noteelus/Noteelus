@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.platform.zipOf
 import kotlin.time.Duration
 import com.melanoxy.noteelus.core.database.model.AUTO_BACKUP_KEPT
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -24,9 +24,9 @@ interface BackupFolder {
 // The name a backup goes by, « Noteelus-auto-2026-11-05.zip »: never the name of « Tout exporter »,
 // so a zip the user exported is never taken for a backup. Only files named so are ever deleted, the
 // oldest first: anything else in the folder is the user's
-internal val BACKUP_FILE_NAME = Regex("""^Noteelus-auto-\d{4}-\d{2}-\d{2}\.zip$""")
+val BACKUP_FILE_NAME = Regex("""^Noteelus-auto-\d{4}-\d{2}-\d{2}\.zip$""")
 
-internal fun backupFileName(at: Instant): String =
+fun backupFileName(at: Instant): String =
     exportFileBaseName(at).replaceFirst("Noteelus-", "Noteelus-auto-") + ".zip"
 
 // Réglages' auto backup: once a day at most, every note in a zip, the last AUTO_BACKUP_KEPT kept

@@ -11,8 +11,8 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.services.DesktopAutoStart
 import com.melanoxy.noteelus.core.platform.FileStorageManager
@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.common.appDataDirectory
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
 import com.melanoxy.noteelus.ui.capture.CapturedArtifact
@@ -1982,7 +1982,7 @@ class DesktopCaptureCoordinator(
         val recState by videoService.state.collectAsState()
         val settingsSnapshot by DesktopCaptureBridge.settingsFlow.collectAsState()
         val clipboardEntries by clipboardStore.entriesFlow.collectAsState()
-        val lockState by (appLock?.state ?: MutableStateFlow(com.melanoxy.noteelus.data.lock.AppLockState())).collectAsState()
+        val lockState by (appLock?.state ?: MutableStateFlow(com.melanoxy.noteelus.data.notes.lock.AppLockState())).collectAsState()
         val isLockedHidden = settingsSnapshot.clipboardHideWhenLocked && lockState.isLocked
 
         DesktopTrayPopoverWindow(

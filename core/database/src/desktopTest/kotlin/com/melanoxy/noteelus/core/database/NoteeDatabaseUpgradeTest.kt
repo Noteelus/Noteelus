@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.database
+package com.melanoxy.noteelus.core.database
 
 import androidx.room3.Room
 import androidx.sqlite.SQLiteConnection
@@ -12,7 +12,6 @@ import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
-import com.melanoxy.noteelus.di.buildNoteeDatabase
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.flow.first

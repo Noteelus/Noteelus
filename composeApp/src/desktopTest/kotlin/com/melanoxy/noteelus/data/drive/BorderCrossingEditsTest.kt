@@ -2,7 +2,8 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_NOTE
 import com.melanoxy.noteelus.core.drive.DRIVE_UUID
-import com.melanoxy.noteelus.data.vault.passesOut
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.passesOut
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import kotlinx.coroutines.runBlocking

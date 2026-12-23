@@ -34,9 +34,9 @@ import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.WhiteboardStorageService
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardPoint
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument

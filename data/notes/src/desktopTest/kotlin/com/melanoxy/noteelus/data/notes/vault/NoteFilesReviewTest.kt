@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.common.uuidPartOf
@@ -6,12 +6,14 @@ import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
-import com.melanoxy.noteelus.data.services.FILES_GONE_NAME
+import com.melanoxy.noteelus.data.notes.services.FILES_GONE_NAME
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.goneFileNames
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.goneFileNames
 import com.melanoxy.noteelus.core.platform.storageFileName
+import com.melanoxy.noteelus.testing.data.VaultFixture
+import com.melanoxy.noteelus.testing.data.passesOut
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.AfterTest

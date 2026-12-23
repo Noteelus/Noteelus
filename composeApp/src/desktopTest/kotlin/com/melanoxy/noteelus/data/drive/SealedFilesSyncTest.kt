@@ -10,7 +10,8 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_CONTAINER
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_POSTER
 import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
-import com.melanoxy.noteelus.data.vault.passesOut
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.passesOut
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.runBlocking
 import java.io.File

@@ -60,11 +60,11 @@ import com.melanoxy.noteelus.core.drive.itemUuid
 import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.core.drive.toDriveFile
 import com.melanoxy.noteelus.core.drive.toRemoteEntity
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.OpenContainer
-import com.melanoxy.noteelus.data.vault.OpenedFolder
-import com.melanoxy.noteelus.data.vault.OpenedNote
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.OpenContainer
+import com.melanoxy.noteelus.data.notes.vault.OpenedFolder
+import com.melanoxy.noteelus.data.notes.vault.OpenedNote
 import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
 import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.CancellationException
@@ -384,7 +384,7 @@ internal class SealedDrivePass(
         val leftOnDrive = tree.childrenOf(folder.id).filter { it.kind == DRIVE_KIND_SEALED_NOTE }
         val mineLeft = leftOnDrive.filter { file -> file.itemUuid?.let { rows[SEALED_NOTE to it] }?.revision == file.revision }
         if (vault.isOpen(container.uuid)) {
-            if (vault.openInPlaceForDrive(container.id) != com.melanoxy.noteelus.data.vault.VaultAnswer.Done) return
+            if (vault.openInPlaceForDrive(container.id) != com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done) return
             crossings.followed(container.uuid)
             // What this device had sent is in its rows, opened now
             mineLeft.forEach {
@@ -840,7 +840,7 @@ internal class SealedDrivePass(
 
     // The first device's key file of a container encrypted twice, as Drive holds it now: what the
     // merge adopts (ContainerVault.mergeInto). null when Drive holds none
-    suspend fun firstKeyFileOf(containerUuid: String): com.melanoxy.noteelus.data.vault.FirstKeyFile? {
+    suspend fun firstKeyFileOf(containerUuid: String): com.melanoxy.noteelus.data.notes.vault.FirstKeyFile? {
         val root = drive.findRoot() ?: return null
         val files = drive.listItems()
         val validRoots = setOf(root.id) + files.filter {
@@ -849,7 +849,7 @@ internal class SealedDrivePass(
         val tree = SealedTree(root.id, files, dao.sealedSyncRowsOfKind(SEALED_CONTAINER).associate { it.uuid to it.fileId }, validRoots)
         val folder = tree.sealedContainers[containerUuid] ?: return null
         val first = firstKeyFile(folder, tree) ?: return null
-        return com.melanoxy.noteelus.data.vault.FirstKeyFile(drive.download(first.id), first.id, first.revision)
+        return com.melanoxy.noteelus.data.notes.vault.FirstKeyFile(drive.download(first.id), first.id, first.revision)
     }
 
     private fun firstKeyFile(folder: DriveFile, tree: SealedTree): DriveFile? =

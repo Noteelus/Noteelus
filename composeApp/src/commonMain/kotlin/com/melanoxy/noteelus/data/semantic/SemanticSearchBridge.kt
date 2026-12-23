@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.semantic
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchScope
-import com.melanoxy.noteelus.data.services.GalleryFile
+import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

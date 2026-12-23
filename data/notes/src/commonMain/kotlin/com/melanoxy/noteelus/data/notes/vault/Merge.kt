@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 // Two devices encrypted the same container, each with its own key; Drive keeps the first's key file
 // and the second keeps its own container out of Drive. The owner's answer of 14 November,

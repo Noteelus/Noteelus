@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
-import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import androidx.compose.ui.input.key.Key
@@ -24,10 +24,10 @@ import com.melanoxy.noteelus.data.update.install.PhoneInstallOffer
 import com.melanoxy.noteelus.data.update.install.PhoneInstallSession
 import com.melanoxy.noteelus.data.update.install.PhoneInstaller
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.InMemoryLockStore
-import com.melanoxy.noteelus.data.lock.PasswordCheck
-import com.melanoxy.noteelus.data.lock.keepWindowSecure
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
+import com.melanoxy.noteelus.data.notes.lock.keepWindowSecure
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp

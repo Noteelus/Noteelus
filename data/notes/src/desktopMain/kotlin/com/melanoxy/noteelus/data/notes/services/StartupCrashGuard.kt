@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH

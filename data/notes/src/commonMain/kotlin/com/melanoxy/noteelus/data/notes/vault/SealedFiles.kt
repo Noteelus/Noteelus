@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import com.melanoxy.noteelus.core.common.STORED_EXTENSION
 import com.melanoxy.noteelus.core.common.uuidPartOf

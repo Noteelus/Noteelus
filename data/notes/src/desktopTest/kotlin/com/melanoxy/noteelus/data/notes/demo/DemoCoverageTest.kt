@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.demo
+package com.melanoxy.noteelus.data.notes.demo
 
 import com.melanoxy.noteelus.core.notee.NOTEE_BOARD_FENCES
 import com.melanoxy.noteelus.core.notee.NOTEE_FIELD_MODES

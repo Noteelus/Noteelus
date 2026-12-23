@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.data.notes.repository.noteRepository
 
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -12,18 +12,18 @@ import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.MoveDirection
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE
+import com.melanoxy.noteelus.data.notes.services.SPACES_MANIFEST_FILE
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.ZipEntry
-import com.melanoxy.noteelus.data.services.exportFileBaseName
+import com.melanoxy.noteelus.data.notes.services.exportFileBaseName
 import com.melanoxy.noteelus.core.platform.noteTextOf
 import com.melanoxy.noteelus.core.platform.noteTitleFor
 import com.melanoxy.noteelus.core.platform.zipOf
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.SealedFiles
-import com.melanoxy.noteelus.data.vault.SealedImportOutcome
-import com.melanoxy.noteelus.data.vault.VaultAnswer
-import com.melanoxy.noteelus.data.vault.contents
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.SealedFiles
+import com.melanoxy.noteelus.data.notes.vault.SealedImportOutcome
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.contents
 import kotlinx.coroutines.flow.first
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue

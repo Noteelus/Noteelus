@@ -15,6 +15,8 @@ kotlin {
             implementation(projects.core.crypto)
             implementation(projects.core.platform)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.okio)
             implementation(kotlin("test"))
         }
     }

@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.NoteeEdit
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks

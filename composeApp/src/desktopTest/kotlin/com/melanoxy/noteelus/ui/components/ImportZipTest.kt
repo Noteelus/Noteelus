@@ -11,12 +11,12 @@ import com.melanoxy.noteelus.testing.core.FROM_UNIX
 import com.melanoxy.noteelus.testing.core.SYMLINK_ATTRIBUTES
 import com.melanoxy.noteelus.testing.core.stored
 import com.melanoxy.noteelus.core.platform.zipOf
-import com.melanoxy.noteelus.data.vault.PASSWORD
-import com.melanoxy.noteelus.data.vault.VaultAnswer
-import com.melanoxy.noteelus.data.vault.VaultFixture
-import com.melanoxy.noteelus.data.vault.editedZip
-import com.melanoxy.noteelus.data.vault.exportedFrom
-import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn
+import com.melanoxy.noteelus.testing.data.PASSWORD
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
+import com.melanoxy.noteelus.testing.data.VaultFixture
+import com.melanoxy.noteelus.testing.data.editedZip
+import com.melanoxy.noteelus.testing.data.exportedFrom
+import com.melanoxy.noteelus.testing.data.rowsBreakingTheRuleIn
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -30,9 +30,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
-import com.melanoxy.noteelus.data.drive.FakeDriveAuth
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import java.util.Locale
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -282,31 +282,31 @@ class ImportZipTest {
 
     @Test
     fun aMultiSpaceBackupZipRestoresAllSpacesEvenWithNoFolderSelected() = runBlocking<Unit> {
-        val manifest = com.melanoxy.noteelus.data.services.SpacesZipManifest(
+        val manifest = com.melanoxy.noteelus.data.notes.services.SpacesZipManifest(
             spaces = listOf(
-                com.melanoxy.noteelus.data.services.SpaceZipEntryMeta(
+                com.melanoxy.noteelus.data.notes.services.SpaceZipEntryMeta(
                     folder = "Personnel",
                     uuid = "sp-1",
                     name = "Personnel",
                     position = 0,
                 ),
-                com.melanoxy.noteelus.data.services.SpaceZipEntryMeta(
+                com.melanoxy.noteelus.data.notes.services.SpaceZipEntryMeta(
                     folder = "Travail",
                     uuid = "sp-2",
                     name = "Travail",
                     accentColor = "Blue",
                     position = 1,
-                    containers = listOf(com.melanoxy.noteelus.data.services.SpaceContainerZipMeta("Projets", "Projets", "Blue")),
+                    containers = listOf(com.melanoxy.noteelus.data.notes.services.SpaceContainerZipMeta("Projets", "Projets", "Blue")),
                 ),
             )
         )
         val manifestBytes = kotlinx.serialization.json.Json.encodeToString(
-            com.melanoxy.noteelus.data.services.SpacesZipManifest.serializer(),
+            com.melanoxy.noteelus.data.notes.services.SpacesZipManifest.serializer(),
             manifest,
         ).encodeToByteArray()
         val multiZip = zipOf(
             listOf(
-                ZipEntry(com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE, manifestBytes, Instant.fromEpochSeconds(0)),
+                ZipEntry(com.melanoxy.noteelus.data.notes.services.SPACES_MANIFEST_FILE, manifestBytes, Instant.fromEpochSeconds(0)),
                 ZipEntry("Personnel/Inbox/PersoNote.md", "contenu perso".encodeToByteArray(), Instant.fromEpochSeconds(0)),
                 ZipEntry("Travail/Projets/WorkNote.md", "contenu pro".encodeToByteArray(), Instant.fromEpochSeconds(0)),
             )

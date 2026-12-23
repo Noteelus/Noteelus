@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import java.nio.file.StandardCopyOption
 import java.nio.file.Files

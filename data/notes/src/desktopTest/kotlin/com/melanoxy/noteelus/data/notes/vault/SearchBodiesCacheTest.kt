@@ -1,10 +1,13 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import com.melanoxy.noteelus.core.crypto.AesGcm
 import com.melanoxy.noteelus.core.crypto.CipherSuite
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.testing.data.PASSWORD
+import com.melanoxy.noteelus.testing.data.VAULT_TEST_ITERATIONS
+import com.melanoxy.noteelus.testing.data.VaultFixture
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest

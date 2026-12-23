@@ -51,20 +51,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
-import com.melanoxy.noteelus.data.keychain.KeychainEntry
-import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.data.keychain.TotpGenerator
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.PasswordCheck
-import com.melanoxy.noteelus.data.lock.SystemAnswer
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.SystemVaultAnswer
-import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
+import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.core.designsystem.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.screens.keychain.entryKindIcon
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -208,7 +208,7 @@ private fun AutofillSheet(
     onSaved: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val appLockState by (appLock?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(com.melanoxy.noteelus.data.lock.AppLockState()) }).collectAsState()
+    val appLockState by (appLock?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(com.melanoxy.noteelus.data.notes.lock.AppLockState()) }).collectAsState()
     val vaultState by vault.state.collectAsState()
     var keychains by remember { mutableStateOf<List<ContainerEntity>>(emptyList()) }
     var matches by remember { mutableStateOf<List<KeychainRecord>>(emptyList()) }

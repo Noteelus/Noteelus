@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.core.drive.PublicDownloadOutcome
 import com.melanoxy.noteelus.core.drive.PublicDriveDownloader
 import com.melanoxy.noteelus.core.drive.driveHttpClient
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond

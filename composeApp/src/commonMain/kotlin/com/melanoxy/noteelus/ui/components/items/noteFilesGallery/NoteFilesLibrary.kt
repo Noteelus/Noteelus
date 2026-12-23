@@ -74,13 +74,13 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.core.platform.AudioWaveform
-import com.melanoxy.noteelus.data.services.GalleryFile
-import com.melanoxy.noteelus.data.services.GalleryKind
-import com.melanoxy.noteelus.data.services.GalleryNote
+import com.melanoxy.noteelus.data.notes.services.GalleryFile
+import com.melanoxy.noteelus.data.notes.services.GalleryKind
+import com.melanoxy.noteelus.data.notes.services.GalleryNote
 import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
 import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.platform.VideoPoster
-import com.melanoxy.noteelus.data.vault.VaultState
+import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind

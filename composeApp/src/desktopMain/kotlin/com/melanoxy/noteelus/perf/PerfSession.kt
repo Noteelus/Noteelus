@@ -9,9 +9,9 @@ import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.data.demo.DEMO_NOTES
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.demo.DEMO_NOTES
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first

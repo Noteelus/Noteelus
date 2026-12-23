@@ -10,8 +10,9 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_POSTER
 import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_KEY_FP
 import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
 import com.melanoxy.noteelus.core.drive.DRIVE_UUID
-import com.melanoxy.noteelus.data.vault.MergeAnswer
-import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.MergeAnswer
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

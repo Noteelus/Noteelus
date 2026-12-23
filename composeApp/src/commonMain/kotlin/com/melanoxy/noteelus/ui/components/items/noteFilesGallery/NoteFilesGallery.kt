@@ -131,9 +131,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
-import com.melanoxy.noteelus.data.services.GalleryFile
-import com.melanoxy.noteelus.data.services.GalleryKind
-import com.melanoxy.noteelus.data.services.GallerySide
+import com.melanoxy.noteelus.data.notes.services.GalleryFile
+import com.melanoxy.noteelus.data.notes.services.GalleryKind
+import com.melanoxy.noteelus.data.notes.services.GallerySide
 import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook

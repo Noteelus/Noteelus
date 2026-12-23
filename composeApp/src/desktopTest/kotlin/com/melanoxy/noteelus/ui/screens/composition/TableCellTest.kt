@@ -6,7 +6,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.core.notee.NoteeEdit
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp

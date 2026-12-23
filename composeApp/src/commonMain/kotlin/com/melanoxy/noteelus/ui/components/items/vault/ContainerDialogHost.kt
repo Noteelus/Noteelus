@@ -33,11 +33,11 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.crypto.RecoveryKey
-import com.melanoxy.noteelus.data.lock.AppLockState
-import com.melanoxy.noteelus.data.vault.MergeAnswer
-import com.melanoxy.noteelus.data.vault.SystemExitAnswer
-import com.melanoxy.noteelus.data.vault.SystemVaultAnswer
-import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.lock.AppLockState
+import com.melanoxy.noteelus.data.notes.vault.MergeAnswer
+import com.melanoxy.noteelus.data.notes.vault.SystemExitAnswer
+import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
@@ -748,7 +748,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
         val enroll = rememberSystemEnrollState(dialogs, dialog.container.name, key = dialog.container.uuid)
         DisposableEffect(Unit) { onDispose { values.empty() } }
 
-        fun onVaultSuccess(given: com.melanoxy.noteelus.data.vault.ExitPass?) {
+        fun onVaultSuccess(given: com.melanoxy.noteelus.data.notes.vault.ExitPass?) {
             key.wipe()
             readKey = null
             val atTheExit = dialog.atTheExit
@@ -806,7 +806,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
                     return@launch
                 }
 
-                var pass: com.melanoxy.noteelus.data.vault.ExitPass? = null
+                var pass: com.melanoxy.noteelus.data.notes.vault.ExitPass? = null
                 val answer = try {
                     dialogs.withPasswords(values) { passwords ->
                         dialogs.inTheAppsScope {
@@ -1076,5 +1076,5 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
 }
 
 // The rows and the count a question at the border asked for: its pass moves nothing more
-private fun exitScopeOf(question: ExitQuestion): com.melanoxy.noteelus.data.vault.ExitScope? =
-    (question as? ExitQuestion.ByHand)?.rows?.let { com.melanoxy.noteelus.data.vault.ExitScope(it, question.notes) }
+private fun exitScopeOf(question: ExitQuestion): com.melanoxy.noteelus.data.notes.vault.ExitScope? =
+    (question as? ExitQuestion.ByHand)?.rows?.let { com.melanoxy.noteelus.data.notes.vault.ExitScope(it, question.notes) }

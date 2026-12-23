@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.di
 
-import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.core.database.NoteeDatabase
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.platform.CRASH_LOG_FILE_NAME
 import com.melanoxy.noteelus.core.platform.ClipboardSharer
 import com.melanoxy.noteelus.core.filekit.FileKitPicker
@@ -21,9 +21,9 @@ import com.melanoxy.noteelus.core.platform.MacAvVideoPlayer
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.core.platform.VideoPlayer
-import com.melanoxy.noteelus.data.vault.SealedFileOpener
-import com.melanoxy.noteelus.data.vault.SealedSoundPlayer
-import com.melanoxy.noteelus.data.vault.SealedVideoPlayer
+import com.melanoxy.noteelus.data.notes.vault.SealedFileOpener
+import com.melanoxy.noteelus.data.notes.vault.SealedSoundPlayer
+import com.melanoxy.noteelus.data.notes.vault.SealedVideoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import org.koin.core.context.stopKoin
@@ -44,7 +44,7 @@ import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.FileDeviceSettings
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
@@ -144,7 +144,7 @@ class InitKoinTest {
         assertTrue(soundInner is MacAvSoundPlayer || soundInner is JavaFxSoundPlayer)
         val videoInner = (KoinPlatform.getKoin().getOrNull<VideoPlayer>() as? SealedVideoPlayer)?.player
         assertTrue(videoInner is MacAvVideoPlayer || videoInner is JavaFxVideoPlayer)
-        val pdfInner = (KoinPlatform.getKoin().getOrNull<PdfDocumentRenderer>() as? com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer)?.renderer
+        val pdfInner = (KoinPlatform.getKoin().getOrNull<PdfDocumentRenderer>() as? com.melanoxy.noteelus.data.notes.services.SealedPdfDocumentRenderer)?.renderer
         assertTrue(pdfInner is DesktopPdfDocumentRenderer)
     }
 

@@ -10,7 +10,9 @@ import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.drive.GOOGLE_DOC_MIME_TYPE
 import com.melanoxy.noteelus.core.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.core.drive.driveHttpClient
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
@@ -24,8 +26,8 @@ import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_SPACE_UUID
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import kotlinx.coroutines.CompletableDeferred

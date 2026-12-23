@@ -2,11 +2,12 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
 import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
-import com.melanoxy.noteelus.data.vault.passesOut
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.passesOut
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
-import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.goneFileNames
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.goneFileNames
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.runBlocking
 import okio.IOException

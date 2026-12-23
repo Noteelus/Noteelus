@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.keychain
 
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.vault.FakeClipboard
+import com.melanoxy.noteelus.testing.data.FakeClipboard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

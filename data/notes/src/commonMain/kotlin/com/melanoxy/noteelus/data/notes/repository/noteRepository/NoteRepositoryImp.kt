@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.data.notes.repository.noteRepository
 
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -37,15 +37,15 @@ import com.melanoxy.noteelus.core.database.model.spacesTreeOf
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.markFilesGone
+import com.melanoxy.noteelus.data.notes.services.markFilesGone
 import com.melanoxy.noteelus.core.database.dao.TrashedNoteCleanup
 import com.melanoxy.noteelus.core.database.model.TrashedNote
 import com.melanoxy.noteelus.core.platform.ZipEntry
-import com.melanoxy.noteelus.data.services.zipEntriesOfTree
+import com.melanoxy.noteelus.data.notes.services.zipEntriesOfTree
 import com.melanoxy.noteelus.core.notee.code.theme.CodeTheme
 import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
+import com.melanoxy.noteelus.data.notes.services.apiAnswersFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,36 +58,36 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlin.uuid.Uuid
-import com.melanoxy.noteelus.data.vault.ExitPass
+import com.melanoxy.noteelus.data.notes.vault.ExitPass
 import com.melanoxy.noteelus.core.database.model.inExplorerOrder
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.SealedFolderSource
-import com.melanoxy.noteelus.data.vault.SealedImportOutcome
-import com.melanoxy.noteelus.data.vault.SealedImportRefusal
-import com.melanoxy.noteelus.data.vault.importSealedContainer
-import com.melanoxy.noteelus.data.vault.ContainerBorder
-import com.melanoxy.noteelus.data.vault.sealedExportEntries
-import com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE
-import com.melanoxy.noteelus.data.services.SpaceContainerZipMeta
-import com.melanoxy.noteelus.data.services.SpaceZipEntryMeta
-import com.melanoxy.noteelus.data.services.SpacesZipManifest
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.SealedFolderSource
+import com.melanoxy.noteelus.data.notes.vault.SealedImportOutcome
+import com.melanoxy.noteelus.data.notes.vault.SealedImportRefusal
+import com.melanoxy.noteelus.data.notes.vault.importSealedContainer
+import com.melanoxy.noteelus.data.notes.vault.ContainerBorder
+import com.melanoxy.noteelus.data.notes.vault.sealedExportEntries
+import com.melanoxy.noteelus.data.notes.services.SPACES_MANIFEST_FILE
+import com.melanoxy.noteelus.data.notes.services.SpaceContainerZipMeta
+import com.melanoxy.noteelus.data.notes.services.SpaceZipEntryMeta
+import com.melanoxy.noteelus.data.notes.services.SpacesZipManifest
 import com.melanoxy.noteelus.core.platform.UniqueFileNames
 import com.melanoxy.noteelus.core.platform.fileNameFor
-import com.melanoxy.noteelus.data.services.zipEntriesOfContainer
-import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
+import com.melanoxy.noteelus.data.notes.services.zipEntriesOfContainer
+import com.melanoxy.noteelus.data.notes.services.zipEntriesOfFolder
 import kotlinx.serialization.json.Json
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.sealed_export_folder
 import com.melanoxy.noteelus.core.resources.sealed_export_readme
 import com.melanoxy.noteelus.core.resources.sealed_export_readme_name
 import com.melanoxy.noteelus.core.common.getString
-import com.melanoxy.noteelus.data.vault.VaultState
+import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.core.database.model.BorderCrossing
 import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
 import kotlin.time.Clock
 
-internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
+const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
 
 class NoteRepositoryImp(
     private val folderDao: FolderDao,
@@ -455,7 +455,7 @@ class NoteRepositoryImp(
 
     // In the vault's turn then the session's order, never inside the session's order: a lock takes
     // them in that order
-    override suspend fun pasteAcross(paste: RowsPaste, copySuffix: String, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>): PasteOutcome {
+    override suspend fun pasteAcross(paste: RowsPaste, copySuffix: String, exits: List<com.melanoxy.noteelus.data.notes.vault.ExitPass>): PasteOutcome {
         val border = border ?: return PasteOutcome.Encrypted
         if (paste.beside != null) freezeTheOrderOfEncryptedContainers()
         return border.paste(paste, copySuffix, Clock.System.now(), exits)
@@ -472,7 +472,7 @@ class NoteRepositoryImp(
     }
 
     // One row that crosses the border goes through it, its questions asked by the explorer before
-    private suspend fun acrossOrNull(paste: RowsPaste, copySuffix: String, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>): PasteOutcome? {
+    private suspend fun acrossOrNull(paste: RowsPaste, copySuffix: String, exits: List<com.melanoxy.noteelus.data.notes.vault.ExitPass>): PasteOutcome? {
         val border = border ?: return null
         return when (val crossing = border.crossingOf(paste)) {
             BorderCrossing.None -> null
@@ -482,7 +482,7 @@ class NoteRepositoryImp(
     }
 
     override suspend fun pasteNote(
-        noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>,
+        noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?, exits: List<com.melanoxy.noteelus.data.notes.vault.ExitPass>,
     ): PasteOutcome {
         acrossOrNull(RowsPaste(listOf(PastedRow.Note(noteId)), isCut, target, null, beside), copySuffix, exits)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
@@ -513,7 +513,7 @@ class NoteRepositoryImp(
 
     // A folder moved keeps the open note open: the note still names the same folder
     override suspend fun pasteFolder(
-        folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>,
+        folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?, exits: List<com.melanoxy.noteelus.data.notes.vault.ExitPass>,
         targetSpaceId: Long?,
     ): PasteOutcome {
         val effectiveSpaceId = if (containerId == null) (targetSpaceId ?: resolvedLiveSpaceId()) else null

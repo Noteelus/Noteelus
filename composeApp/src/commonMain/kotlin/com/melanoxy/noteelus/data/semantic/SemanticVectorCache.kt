@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 

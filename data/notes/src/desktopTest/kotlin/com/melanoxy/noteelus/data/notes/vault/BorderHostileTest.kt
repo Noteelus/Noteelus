@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import com.melanoxy.noteelus.core.database.model.BorderCrossing
 import com.melanoxy.noteelus.core.database.model.BorderExit
@@ -7,6 +7,8 @@ import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.core.platform.storageFileName
+import com.melanoxy.noteelus.testing.data.VaultFixture
+import com.melanoxy.noteelus.testing.data.passesOut
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope

@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.data.repository.userPreferencesRepository
+package com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository
 
 import com.melanoxy.noteelus.core.common.FileDeviceSettings
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files

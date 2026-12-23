@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_CONTAINER
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test

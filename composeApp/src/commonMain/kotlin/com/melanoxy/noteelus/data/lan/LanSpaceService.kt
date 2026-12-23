@@ -18,12 +18,12 @@ import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.SpacesTree
-import com.melanoxy.noteelus.data.lock.InMemoryLockStore
-import com.melanoxy.noteelus.data.repository.noteRepository.LiveRemoteMergeResult
-import com.melanoxy.noteelus.data.repository.noteRepository.LocalCursorLocation
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.LiveRemoteMergeResult
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.LocalCursorLocation
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.platform.NoteeKeyStore

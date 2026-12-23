@@ -42,11 +42,11 @@ import com.melanoxy.noteelus.core.drive.changedSinceTheListing
 import com.melanoxy.noteelus.core.drive.itemUuid
 import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.core.drive.toRemoteEntity
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.OpenContainer
-import com.melanoxy.noteelus.data.vault.OpenedFolder
-import com.melanoxy.noteelus.data.vault.OpenedNote
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.OpenContainer
+import com.melanoxy.noteelus.data.notes.vault.OpenedFolder
+import com.melanoxy.noteelus.data.notes.vault.OpenedNote
 
 private val NoteEntity.here: NotePlace get() = folderId?.let { NotePlace.Folder(it) } ?: NotePlace.Container(checkNotNull(containerId))
 

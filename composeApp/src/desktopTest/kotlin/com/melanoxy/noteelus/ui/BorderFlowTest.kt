@@ -86,7 +86,7 @@ class BorderFlowTest {
     fun asItWas() = runBlocking<Unit> {
         try {
             // The rule of §3 after every test
-            assertEquals(emptyList(), com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn(app.database))
+            assertEquals(emptyList(), com.melanoxy.noteelus.testing.data.rowsBreakingTheRuleIn(app.database))
         } finally {
             Locale.setDefault(locale)
             app.close()
@@ -240,7 +240,7 @@ class BorderFlowTest {
         click(ActionBarAction.DropExplorerItems(listOf(element(claire)), ExplorerDrop.Into(element(coffre, isLocked = true))))
         app.waitUntil("its password is asked") { dialogs.dialog.value is ContainerDialog.Unlock }
         val unlock = assertIs<ContainerDialog.Unlock>(dialogs.dialog.value)
-        assertEquals(com.melanoxy.noteelus.data.vault.VaultAnswer.Done, vault.unlock(coffre.id, password.toCharArray()))
+        assertEquals(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done, vault.unlock(coffre.id, password.toCharArray()))
         dialogs.finish(unlock, unlock.then)
         app.waitUntil("it went in once open") { placeOf(claire) == coffre.id }
         assertNotNull(checkNotNull(app.database.sealedDao().note(claire.id)).sealedHead)

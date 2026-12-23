@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.selftest
 
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import java.io.File
 import java.util.UUID
 

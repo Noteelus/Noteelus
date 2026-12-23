@@ -23,14 +23,14 @@ import androidx.annotation.RequiresApi
 import com.melanoxy.noteelus.composeapp.R
 import com.melanoxy.noteelus.data.keychain.AutofillNodeSnapshot
 import com.melanoxy.noteelus.data.keychain.AutofillStructureParser
-import com.melanoxy.noteelus.data.keychain.KeychainEntry
-import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.KeychainUrlMatcher
 import com.melanoxy.noteelus.data.keychain.ParsedAutofillRequest
 import com.melanoxy.noteelus.data.keychain.TotpGenerator
-import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

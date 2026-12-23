@@ -15,7 +15,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.matching
-import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -60,7 +60,7 @@ import com.melanoxy.noteelus.core.resources.unlock_title
 import com.melanoxy.noteelus.core.resources.unlock_use_recovery
 import com.melanoxy.noteelus.core.resources.container_lock_refused
 import org.jetbrains.compose.resources.getString
-import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import kotlin.test.assertIs
 import com.melanoxy.noteelus.core.resources.container_try_again_in
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
@@ -464,7 +464,7 @@ class EncryptedContainerDialogsTest {
             app.waitUntil("open with the key", WAIT) { vault.isOpen(sealed.uuid) }
 
             assertTrue(vault.lock(sealed.id))
-            assertEquals(com.melanoxy.noteelus.data.vault.VaultAnswer.Done, vault.unlock(sealed.id, "encore-un-autre".toCharArray()))
+            assertEquals(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done, vault.unlock(sealed.id, "encore-un-autre".toCharArray()))
         }
     }
 

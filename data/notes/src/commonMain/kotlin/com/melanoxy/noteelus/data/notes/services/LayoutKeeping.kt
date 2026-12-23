@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.database.entities.userPreferences.keptDesktopLayout
 import com.melanoxy.noteelus.core.database.entities.userPreferences.keptLayoutMode
 import com.melanoxy.noteelus.core.database.model.DesktopLayout
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.core.platform.NoteeManager
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest

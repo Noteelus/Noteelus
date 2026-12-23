@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaWeekMetaEntity
 import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

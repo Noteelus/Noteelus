@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.data.notes.lock
 
 import android.app.Activity
 import android.app.Application

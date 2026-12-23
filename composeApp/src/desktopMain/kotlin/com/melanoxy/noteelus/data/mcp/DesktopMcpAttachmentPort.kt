@@ -3,10 +3,10 @@ package com.melanoxy.noteelus.data.mcp
 import com.melanoxy.noteelus.core.common.mimeTypeOf
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.core.platform.memoryForAnImport
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.notee.noteeEscapedAlt
 import kotlinx.coroutines.CancellationException

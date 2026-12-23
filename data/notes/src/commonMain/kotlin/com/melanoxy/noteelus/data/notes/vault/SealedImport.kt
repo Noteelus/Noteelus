@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import androidx.room3.withWriteTransaction
 import com.melanoxy.noteelus.core.crypto.ByteSink

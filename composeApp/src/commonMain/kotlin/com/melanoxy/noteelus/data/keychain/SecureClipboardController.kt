@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.data.keychain
 
 import com.melanoxy.noteelus.core.crypto.sha256Hex
-import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

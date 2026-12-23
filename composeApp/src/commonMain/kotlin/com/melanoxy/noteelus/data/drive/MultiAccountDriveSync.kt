@@ -12,14 +12,14 @@ import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.drive.SecondaryDriveAccount
 import com.melanoxy.noteelus.core.drive.driveAccountEmail
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.forgetFilesGone
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.ExitPass
-import com.melanoxy.noteelus.data.vault.MergeAnswer
+import com.melanoxy.noteelus.data.notes.services.forgetFilesGone
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ExitPass
+import com.melanoxy.noteelus.data.notes.vault.MergeAnswer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -544,7 +544,7 @@ class MultiAccountDriveSync(
     ): MergeAnswer {
         val spaceId = driveDao.container(containerUuid)?.spaceId
         return serviceForSpace(spaceId)?.merge(containerUuid, thisPassword, otherPassword, otherRecovery)
-            ?: MergeAnswer.Refused(com.melanoxy.noteelus.data.vault.VaultAnswer.NotThere)
+            ?: MergeAnswer.Refused(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.NotThere)
     }
 
     private suspend fun strictServiceForContainerUuid(containerUuid: String): DriveSyncService? =

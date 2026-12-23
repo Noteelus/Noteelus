@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import androidx.room3.withWriteTransaction
 import com.melanoxy.noteelus.core.common.uuidPartOf
@@ -38,7 +38,7 @@ import com.melanoxy.noteelus.core.database.model.containerId
 import com.melanoxy.noteelus.core.database.model.folderId
 import com.melanoxy.noteelus.core.database.model.inExplorerOrder
 import com.melanoxy.noteelus.core.database.model.place
-import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
+import com.melanoxy.noteelus.data.notes.services.apiAnswersFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable

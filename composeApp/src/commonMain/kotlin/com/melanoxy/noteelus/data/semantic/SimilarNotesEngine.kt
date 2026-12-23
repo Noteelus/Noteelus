@@ -10,8 +10,8 @@ import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEAL
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.SpacesTree
-import com.melanoxy.noteelus.data.services.GalleryFile
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.services.GalleryFile
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 
 /**
  * Pure commonMain engine for « Notes similaires » and « Fichiers similaires » (works identically on

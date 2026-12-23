@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import com.melanoxy.noteelus.core.crypto.ByteSink
 import com.melanoxy.noteelus.core.platform.InflateException
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.ZipProblem
 import com.melanoxy.noteelus.core.platform.inflate
-import com.melanoxy.noteelus.data.vault.contents
+import com.melanoxy.noteelus.data.notes.vault.contents
 import com.melanoxy.noteelus.testing.core.deflated
 import com.melanoxy.noteelus.testing.core.deflatedEntry
 import com.melanoxy.noteelus.testing.core.rawZip

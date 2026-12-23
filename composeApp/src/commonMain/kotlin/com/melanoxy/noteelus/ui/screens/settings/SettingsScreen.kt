@@ -115,7 +115,7 @@ import com.melanoxy.noteelus.core.resources.settings_lan_disk_folder_reset
 import com.melanoxy.noteelus.core.resources.settings_section_lan
 import com.melanoxy.noteelus.core.resources.settings_subtitle_lan
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
@@ -157,9 +157,9 @@ import com.melanoxy.noteelus.core.database.model.PaneFont
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.core.database.model.TrashedNote
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.services.BackupFolder
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.services.BackupFolder
 import com.melanoxy.noteelus.core.platform.CrashEventReporter
 import com.melanoxy.noteelus.core.platform.DesktopGraphicsBridge
 import com.melanoxy.noteelus.core.platform.DesktopRenderApiMode
@@ -197,7 +197,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import com.melanoxy.noteelus.data.demo.DemoContent
+import com.melanoxy.noteelus.data.notes.demo.DemoContent
 import com.melanoxy.noteelus.core.common.NativeText
 import com.melanoxy.noteelus.core.common.getString
 import com.melanoxy.noteelus.core.resources.semantic_badge_text
@@ -382,7 +382,7 @@ import com.melanoxy.noteelus.core.resources.space_default_name
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
-import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.AppLock
 
 private const val SUPPORT_EMAIL = "noteelus-support@googlegroups.com"
 private const val USER_GUIDE_URL = "https://noteelus.github.io/guide/"

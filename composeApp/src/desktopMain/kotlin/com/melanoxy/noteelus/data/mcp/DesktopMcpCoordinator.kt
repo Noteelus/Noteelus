@@ -11,8 +11,8 @@ import com.melanoxy.noteelus.core.database.dao.DocumentFileDao
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchScope
@@ -20,12 +20,12 @@ import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
 import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.platform.desktopNoteeKeyStore
 import com.melanoxy.noteelus.core.platform.MemoryNoteeKeyStore
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.ui.mcp.DesktopMcpToastWindow
@@ -153,13 +153,13 @@ class DesktopMcpCoordinator(
 
             override suspend fun searchGalleryFiles(
                 query: String,
-                files: List<com.melanoxy.noteelus.data.services.GalleryFile>,
+                files: List<com.melanoxy.noteelus.data.notes.services.GalleryFile>,
                 limit: Int,
             ) = SemanticSearchBridge.searchGalleryFiles(query, files, limit)
 
             override suspend fun findSimilarFiles(
                 targetStoredName: String,
-                files: List<com.melanoxy.noteelus.data.services.GalleryFile>,
+                files: List<com.melanoxy.noteelus.data.notes.services.GalleryFile>,
                 limit: Int,
             ) = SemanticSearchBridge.findSimilarFiles(targetStoredName, files, limit)
 

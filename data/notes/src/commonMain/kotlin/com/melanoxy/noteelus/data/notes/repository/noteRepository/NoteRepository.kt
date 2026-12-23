@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.data.notes.repository.noteRepository
 
 import kotlin.uuid.Uuid
 import kotlin.time.Clock
@@ -21,11 +21,11 @@ import com.melanoxy.noteelus.core.database.model.SpaceBranch
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.database.model.TrashedNote
 import com.melanoxy.noteelus.core.database.model.inExplorerOrder
-import com.melanoxy.noteelus.data.services.SpacesZipManifest
+import com.melanoxy.noteelus.data.notes.services.SpacesZipManifest
 import com.melanoxy.noteelus.core.platform.ZipEntry
-import com.melanoxy.noteelus.data.vault.ExitPass
-import com.melanoxy.noteelus.data.vault.SealedFolderSource
-import com.melanoxy.noteelus.data.vault.SealedImportOutcome
+import com.melanoxy.noteelus.data.notes.vault.ExitPass
+import com.melanoxy.noteelus.data.notes.vault.SealedFolderSource
+import com.melanoxy.noteelus.data.notes.vault.SealedImportOutcome
 import com.melanoxy.noteelus.core.notee.code.theme.CodeTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -134,13 +134,13 @@ interface NoteRepository {
     // decision of 14 November): a row that leaves one without its pass moves nothing (PasswordFirst)
     suspend fun pasteNote(
         noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null,
-        exits: List<com.melanoxy.noteelus.data.vault.ExitPass> = emptyList(),
+        exits: List<com.melanoxy.noteelus.data.notes.vault.ExitPass> = emptyList(),
     ): PasteOutcome
     suspend fun pasteNote(noteId: Long, folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome =
         pasteNote(noteId, NotePlace.Folder(folderId), isCut, copySuffix)
     suspend fun pasteFolder(
         folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null, beside: ExplorerNeighbour? = null,
-        exits: List<com.melanoxy.noteelus.data.vault.ExitPass> = emptyList(),
+        exits: List<com.melanoxy.noteelus.data.notes.vault.ExitPass> = emptyList(),
         targetSpaceId: Long? = null,
     ): PasteOutcome
     suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null, targetSpaceId: Long? = null): PasteOutcome
@@ -151,7 +151,7 @@ interface NoteRepository {
     // Rows of which some cross it: all of them in one transaction, all or nothing
     suspend fun pasteAcross(
         paste: com.melanoxy.noteelus.core.database.model.RowsPaste, copySuffix: String,
-        exits: List<com.melanoxy.noteelus.data.vault.ExitPass> = emptyList(),
+        exits: List<com.melanoxy.noteelus.data.notes.vault.ExitPass> = emptyList(),
     ): PasteOutcome = PasteOutcome.Encrypted
     // Whether a place is in an encrypted container: what is exported from it is not encrypted
     suspend fun isEncryptedPlace(place: NotePlace): Boolean = false

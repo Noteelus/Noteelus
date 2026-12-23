@@ -8,11 +8,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.drive.DriveAccount
-import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.InMemoryLockStore
-import com.melanoxy.noteelus.data.lock.PasswordCheck
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.isActive
@@ -257,7 +257,7 @@ class AppLockScreenTest {
             screen.pressKey(Key.Enter)
             app.waitUntil("the dialog closes", WAIT) { !screen.shows(button) }
             lock.lock()
-            assertEquals(com.melanoxy.noteelus.data.lock.PasswordCheck.Right, lock.unlock("neuf"))
+            assertEquals(com.melanoxy.noteelus.data.notes.lock.PasswordCheck.Right, lock.unlock("neuf"))
         }
     }
 

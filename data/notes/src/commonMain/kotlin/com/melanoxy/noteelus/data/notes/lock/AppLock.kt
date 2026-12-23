@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.data.notes.lock
 
 import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
 import com.melanoxy.noteelus.core.crypto.lock.PasswordHash

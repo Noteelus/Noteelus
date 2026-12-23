@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.testing.data
 
 import androidx.room3.Room
 import androidx.room3.useReaderConnection
@@ -10,9 +10,15 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.platform.SystemClipboard
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.di.buildNoteeDatabase
+import com.melanoxy.noteelus.core.database.buildNoteeDatabase
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.Encryption
+import com.melanoxy.noteelus.data.notes.vault.ExitPass
+import com.melanoxy.noteelus.data.notes.vault.SealedFiles
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.bytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,12 +33,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Small, so that the tests do not each wait half a second, as the cipher's own tests do
-internal const val VAULT_TEST_ITERATIONS = 1_000
+const val VAULT_TEST_ITERATIONS = 1_000
 
-internal const val PASSWORD = "pain-et-lait"
+const val PASSWORD = "pain-et-lait"
 
 // The clipboard of a test: what was copied, and whether the lock emptied it
-internal class FakeClipboard : SystemClipboard {
+class FakeClipboard : SystemClipboard {
     @Volatile var copied: String? = null
     override fun text(): String? = copied
     override fun clear() {
@@ -48,7 +54,7 @@ internal class FakeClipboard : SystemClipboard {
 // service, never the keychain
 // fileSystem: a test's own, to watch or to hold what the files' job writes. iterations: a larger
 // count for a test that needs a key to take a while to make
-internal class VaultFixture(
+class VaultFixture(
     val folder: File = createTempDirectory("vault").toFile(),
     fileSystem: okio.FileSystem = okio.FileSystem.SYSTEM,
     iterations: Int = VAULT_TEST_ITERATIONS,
@@ -117,14 +123,14 @@ internal class VaultFixture(
 // The owner typing the password of each open encrypted container at its exit, as he does for an
 // action that takes rows out of one (the owner's decision of 14 November): a pass for each, which
 // the border spends. A container locked stays locked: its rows wait for its unlock, as before
-internal suspend fun ContainerVault.passesOut(password: String = PASSWORD): List<ExitPass> =
+suspend fun ContainerVault.passesOut(password: String = PASSWORD): List<ExitPass> =
     state.value.open.mapNotNull { uuid ->
         dao.containerByUuid(uuid)?.let { container -> checkNotNull(passToLeave(container.id, password.toCharArray()).pass) { "the password did not open ${container.name}" } }
     }
 
 // Every row of an encrypted container that breaks the rule of §3: a title, a name, a text or a
 // date in clear, or a plain row there that Drive did not set aside
-internal suspend fun rowsBreakingTheRuleIn(database: NoteeDatabase): List<String> = database.useReaderConnection { connection ->
+suspend fun rowsBreakingTheRuleIn(database: NoteeDatabase): List<String> = database.useReaderConnection { connection ->
         val sql = listOf(
             "SELECT 'note ' || note.id FROM note LEFT JOIN folder ON folder.id = note.folderId " +
                 "JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) WHERE container.isEncrypted = 1 AND " +
@@ -141,7 +147,7 @@ internal suspend fun rowsBreakingTheRuleIn(database: NoteeDatabase): List<String
         }
     }
 
-internal fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
+fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
     outer@ for (i in 0..haystack.size - needle.size) {
         for (j in needle.indices) if (haystack[i + j] != needle[j]) continue@outer
         return i

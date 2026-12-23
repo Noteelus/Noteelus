@@ -13,9 +13,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
-import com.melanoxy.noteelus.data.demo.DEMO_FILES
-import com.melanoxy.noteelus.data.demo.DEMO_NOTES
-import com.melanoxy.noteelus.data.demo.DemoContent
+import com.melanoxy.noteelus.data.notes.demo.DEMO_FILES
+import com.melanoxy.noteelus.data.notes.demo.DEMO_NOTES
+import com.melanoxy.noteelus.data.notes.demo.DemoContent
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.core.database.model.AppLanguage
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.core.platform.SystemTrust
@@ -269,8 +269,8 @@ private fun deltaPatcher(): String {
 // user, without ever showing its prompt; Windows checks UserConsentVerifierAvailability without
 // prompting. Elsewhere the lock keeps the password alone
 private fun systemUnlockBridge(): String = when (PlatformUtil.current) {
-    Platform.MacOS -> com.melanoxy.noteelus.data.lock.MacSystemUnlock().selfCheck()
-    Platform.Windows -> runCatching { com.melanoxy.noteelus.data.lock.WindowsSystemUnlock().kind()?.name ?: "cannot verify" }
+    Platform.MacOS -> com.melanoxy.noteelus.data.notes.lock.MacSystemUnlock().selfCheck()
+    Platform.Windows -> runCatching { com.melanoxy.noteelus.data.notes.lock.WindowsSystemUnlock().kind()?.name ?: "cannot verify" }
         .getOrElse { "unavailable (${it::class.simpleName})" }
     else -> "the password only on ${PlatformUtil.current}"
 }
@@ -279,18 +279,18 @@ private fun systemUnlockBridge(): String = when (PlatformUtil.current) {
 // reach his keychain: the graph's lock keeps its password in memory and starts unlocked. The hash
 // itself is made and checked once, as the shrunk build's Java runtime does it
 private suspend fun lockKeptOut(): String {
-    val appLock = org.koin.mp.KoinPlatform.getKoin().get<com.melanoxy.noteelus.data.lock.AppLock>()
+    val appLock = org.koin.mp.KoinPlatform.getKoin().get<com.melanoxy.noteelus.data.notes.lock.AppLock>()
     check(appLock.keepsItsPasswordInMemoryOnly) { "the graph's lock reads the device's key store" }
     check(!appLock.state.value.isLocked) { "the app starts locked" }
-    val trial = com.melanoxy.noteelus.data.lock.AppLock(
-        com.melanoxy.noteelus.data.lock.InMemoryLockStore(), driveAuth = null,
+    val trial = com.melanoxy.noteelus.data.notes.lock.AppLock(
+        com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore(), driveAuth = null,
         scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default),
     )
     check(trial.setPassword("self-test", lockNow = true)) { "no password could be set" }
-    check(trial.unlock("wrong") != com.melanoxy.noteelus.data.lock.PasswordCheck.Right) { "a wrong password unlocks" }
+    check(trial.unlock("wrong") != com.melanoxy.noteelus.data.notes.lock.PasswordCheck.Right) { "a wrong password unlocks" }
     // A wrong password makes the next try wait
     kotlinx.coroutines.delay(trial.millisUntilRetry() + 50)
-    check(trial.unlock("self-test") == com.melanoxy.noteelus.data.lock.PasswordCheck.Right) { "the right password does not unlock" }
+    check(trial.unlock("self-test") == com.melanoxy.noteelus.data.notes.lock.PasswordCheck.Right) { "the right password does not unlock" }
     return "in memory, unlocked; PBKDF2-HMAC-SHA-256 works"
 }
 
@@ -326,7 +326,7 @@ private fun keyStoreKeptOut(): String {
     val koin = org.koin.mp.KoinPlatform.getKoin()
     val keys = koin.get<NoteeKeyStore>()
     check(keys is com.melanoxy.noteelus.core.platform.MemoryNoteeKeyStore) { "the graph's api keys are in ${keys::class.simpleName}" }
-    check(koin.get<com.melanoxy.noteelus.data.lock.AppLock>().keepsItsPasswordInMemoryOnly) { "the graph's lock reads the device's key store" }
+    check(koin.get<com.melanoxy.noteelus.data.notes.lock.AppLock>().keepsItsPasswordInMemoryOnly) { "the graph's lock reads the device's key store" }
     return "the api keys and the lock in memory: the graph reads no keychain item"
 }
 

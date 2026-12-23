@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.core.platform.FileStorageManagerImpl
-import com.melanoxy.noteelus.di.buildNoteeDatabase
+import com.melanoxy.noteelus.core.database.buildNoteeDatabase
 import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest

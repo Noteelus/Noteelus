@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.keychain
 
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry
+import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

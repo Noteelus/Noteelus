@@ -6,7 +6,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.core.database.model.ExplorerNeighbour
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
-import com.melanoxy.noteelus.data.services.AutoBackup
+import com.melanoxy.noteelus.data.notes.services.AutoBackup
 import com.melanoxy.noteelus.core.database.model.TRASH_AUTO_EMPTY_DAYS
 import kotlinx.coroutines.flow.filter
 import kotlin.time.Duration.Companion.days
@@ -56,8 +56,8 @@ import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEnt
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.note.mediaStorageMode
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.BrowserOpener
 import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.platform.FileSaver
@@ -80,7 +80,7 @@ import com.melanoxy.noteelus.core.platform.sanitizeEmailFileName
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.platform.NoteeManager
-import com.melanoxy.noteelus.data.services.WhiteboardStorageService
+import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.core.notee.formatNoteeBoardFence
@@ -119,11 +119,11 @@ import com.melanoxy.noteelus.core.database.model.DEFAULT_SPLIT_POSITION
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.core.platform.fileNameFor
 import com.melanoxy.noteelus.core.platform.noteTextOf
-import com.melanoxy.noteelus.data.services.exportFileBaseName
+import com.melanoxy.noteelus.data.notes.services.exportFileBaseName
 import com.melanoxy.noteelus.core.platform.noteTitleFor
-import com.melanoxy.noteelus.data.services.zipEntriesOfContainerWithMedia
-import com.melanoxy.noteelus.data.services.zipEntriesOfFolderWithMedia
-import com.melanoxy.noteelus.data.services.zipEntriesOfNoteWithMedia
+import com.melanoxy.noteelus.data.notes.services.zipEntriesOfContainerWithMedia
+import com.melanoxy.noteelus.data.notes.services.zipEntriesOfFolderWithMedia
+import com.melanoxy.noteelus.data.notes.services.zipEntriesOfNoteWithMedia
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.platform.zipOf
 import com.melanoxy.noteelus.core.platform.ZipEntry
@@ -146,7 +146,7 @@ import com.melanoxy.noteelus.ui.screens.composition.parsePageRange
 import com.melanoxy.noteelus.ui.screens.composition.toPdfPageSpec
 import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorState
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.core.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
@@ -158,12 +158,12 @@ import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerNameAndColorFields
 import com.melanoxy.noteelus.ui.components.fileTree.containerKey
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.SealedFolderSource
-import com.melanoxy.noteelus.data.vault.SealedImportOutcome
-import com.melanoxy.noteelus.data.vault.SealedImportRefusal
-import com.melanoxy.noteelus.data.vault.contents
-import com.melanoxy.noteelus.data.services.SpacesZipManifest
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.SealedFolderSource
+import com.melanoxy.noteelus.data.notes.vault.SealedImportOutcome
+import com.melanoxy.noteelus.data.notes.vault.SealedImportRefusal
+import com.melanoxy.noteelus.data.notes.vault.contents
+import com.melanoxy.noteelus.data.notes.services.SpacesZipManifest
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.ZipProblem
 import com.melanoxy.noteelus.core.platform.ZipProblemKind
@@ -182,8 +182,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsCountOf
 import com.melanoxy.noteelus.ui.components.fileTree.moveExplorerRows
 import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsPaste
 import com.melanoxy.noteelus.ui.components.items.vault.ExitQuestion
-import com.melanoxy.noteelus.data.vault.ExitPass
-import com.melanoxy.noteelus.data.vault.VaultState
+import com.melanoxy.noteelus.data.notes.vault.ExitPass
+import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainUiTrigger
 import com.melanoxy.noteelus.core.resources.keychain_export_blocked
 import com.melanoxy.noteelus.core.database.model.BorderCrossing
@@ -241,7 +241,7 @@ import com.melanoxy.noteelus.core.resources.action_item_notes_map_short
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.core.database.model.MoveDirection
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
@@ -441,7 +441,7 @@ import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.resources.space_name_hint
 import com.melanoxy.noteelus.core.database.model.allNotes
-import com.melanoxy.noteelus.data.services.zipEntriesOfTreeWithMedia
+import com.melanoxy.noteelus.data.notes.services.zipEntriesOfTreeWithMedia
 import com.melanoxy.noteelus.core.notee.noteeLinkedUuidsOf
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.space.CreateLanSpaceDialog
@@ -453,7 +453,7 @@ import com.melanoxy.noteelus.ui.components.space.SpaceNameAndColorFields
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderDown
 import org.jetbrains.compose.resources.StringResource
 import com.melanoxy.noteelus.core.common.getString
-import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.AppLock
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 

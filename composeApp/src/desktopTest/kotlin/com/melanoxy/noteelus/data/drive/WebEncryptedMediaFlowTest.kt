@@ -17,16 +17,18 @@ import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_KEY_FP
 import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
 import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.drive.driveHttpClient
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.InMemoryFileSystem
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.platform.addRamPictures
 import com.melanoxy.noteelus.core.platform.storageFileName
-import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.SealedFiles
-import com.melanoxy.noteelus.data.vault.addSealedPictures
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.SealedFiles
+import com.melanoxy.noteelus.data.notes.vault.addSealedPictures
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -182,7 +184,7 @@ class WebEncryptedMediaFlowTest {
 
         // 2. Unlock on Web
         val answer = webVault.unlock(webBox.id, CONTAINER_PASSWORD.toCharArray())
-        assertEquals(com.melanoxy.noteelus.data.vault.VaultAnswer.Done, answer)
+        assertEquals(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done, answer)
         webSync.syncFilesNow()
         assertTrue(webSealedFiles.sealedFileUuids(webBox.uuid).isEmpty())
 
@@ -313,7 +315,7 @@ class WebEncryptedMediaFlowTest {
 
         webSync.syncNow()
         val webBox = webDb.driveDao().allContainers().single { it.name == "Coffre" }
-        assertEquals(com.melanoxy.noteelus.data.vault.VaultAnswer.Done, webVault.unlock(webBox.id, CONTAINER_PASSWORD.toCharArray()))
+        assertEquals(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Done, webVault.unlock(webBox.id, CONTAINER_PASSWORD.toCharArray()))
         val webNote = webDb.driveDao().allNotes().single { it.deletedAt == null }
         webRepo.noteEditorSession.openNote(webNote.id)
         var openTries = 0

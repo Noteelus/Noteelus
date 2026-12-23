@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
-import com.melanoxy.noteelus.data.vault.CONTAINER_LOCK_MINUTES
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.CONTAINER_LOCK_MINUTES
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.resources.settings_containers
 import com.melanoxy.noteelus.core.resources.settings_containers_after
 import com.melanoxy.noteelus.core.resources.settings_containers_at_close
@@ -20,7 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.melanoxy.noteelus.data.lock.SystemAnswer
+import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.lock.reason
 import com.melanoxy.noteelus.ui.components.items.lock.switchLabel
@@ -42,10 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.LOCK_AWAY_MINUTES
-import com.melanoxy.noteelus.data.lock.LockSettingsDialog
-import com.melanoxy.noteelus.data.lock.PasswordCheck
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.LOCK_AWAY_MINUTES
+import com.melanoxy.noteelus.data.notes.lock.LockSettingsDialog
+import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.ui.components.items.lock.LockPasswordDialog
 import com.melanoxy.noteelus.ui.components.items.lock.SystemOrDivider
 import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton

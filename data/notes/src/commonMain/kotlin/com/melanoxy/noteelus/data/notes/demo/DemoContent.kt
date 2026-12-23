@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.demo
+package com.melanoxy.noteelus.data.notes.demo
 
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -6,9 +6,9 @@ import kotlin.time.Instant
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import kotlinx.coroutines.flow.first
 import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.sync.Mutex
@@ -137,7 +137,7 @@ object DemoContent {
 // never creates conflicts or resurrects deleted demo notes from an existing Drive account (never 0L,
 // which is reserved for sealed rows).
 internal val DEMO_SEED_UPDATED_INSTANT: Instant = Instant.parse("2020-01-01T00:00:00Z")
-internal val DEMO_SEED_UPDATED_INSTANT_MS: Long = DEMO_SEED_UPDATED_INSTANT.toEpochMilliseconds()
+val DEMO_SEED_UPDATED_INSTANT_MS: Long = DEMO_SEED_UPDATED_INSTANT.toEpochMilliseconds()
 
 internal const val DEMO_FOLDER = "files/demo"
 
@@ -151,23 +151,23 @@ private val DEMO_PLACE_UUIDS = mapOf(
     "Travail" to "103793bc-0b79-4494-9c00-b979877f3fdb",
 )
 
-internal val DEMO_PLACE_UUID_SET: Set<String> = DEMO_PLACE_UUIDS.values.toSet()
+val DEMO_PLACE_UUID_SET: Set<String> = DEMO_PLACE_UUIDS.values.toSet()
 
-internal fun demoPlaceUuid(name: String): String = DEMO_PLACE_UUIDS.getValue(name)
+fun demoPlaceUuid(name: String): String = DEMO_PLACE_UUIDS.getValue(name)
 
 // file is the note's text in DEMO_FOLDER; uuid is the one other demo notes link to
-internal data class DemoNote(val file: String, val title: String, val uuid: String, val isFavorite: Boolean = false)
+data class DemoNote(val file: String, val title: String, val uuid: String, val isFavorite: Boolean = false)
 
-internal data class DemoFolder(val name: String, val notes: List<DemoNote>)
+data class DemoFolder(val name: String, val notes: List<DemoNote>)
 
-internal data class DemoContainer(val name: String, val color: ContainerColor, val folders: List<DemoFolder>, val notes: List<DemoNote> = emptyList())
+data class DemoContainer(val name: String, val color: ContainerColor, val folders: List<DemoFolder>, val notes: List<DemoNote> = emptyList())
 
 // An attachment: its file in DEMO_FOLDER, and the name the notes give it in the app's storage
-internal data class DemoFile(val resource: String, val storageName: String)
+data class DemoFile(val resource: String, val storageName: String)
 
-internal val DEMO_WELCOME = DemoNote("bienvenue.md", "Bienvenue", "9d589599-f801-4186-9c2a-660621359295", isFavorite = true)
+val DEMO_WELCOME = DemoNote("bienvenue.md", "Bienvenue", "9d589599-f801-4186-9c2a-660621359295", isFavorite = true)
 
-internal val DEMO_CONTAINERS = listOf(
+val DEMO_CONTAINERS = listOf(
     DemoContainer(
         name = "Exemples", color = ContainerColor.Coral,
         folders = listOf(
@@ -199,16 +199,16 @@ internal val DEMO_CONTAINERS = listOf(
 )
 
 // Every demo note lives in the single « Exemples » container so the root of the explorer stays uncluttered
-internal val DEMO_ROOT_FOLDERS: List<DemoFolder> = emptyList()
+val DEMO_ROOT_FOLDERS: List<DemoFolder> = emptyList()
 
-internal val DEMO_NOTES: List<DemoNote> =
+val DEMO_NOTES: List<DemoNote> =
     DEMO_CONTAINERS.flatMap { container -> container.folders.flatMap { it.notes } + container.notes } +
         DEMO_ROOT_FOLDERS.flatMap { it.notes }
 
-internal val DEMO_NOTE_UUIDS: Set<String> = DEMO_NOTES.mapTo(HashSet()) { it.uuid }
+val DEMO_NOTE_UUIDS: Set<String> = DEMO_NOTES.mapTo(HashSet()) { it.uuid }
 
 // Named as the Média button names a file, a uuid and the extension
-internal val DEMO_FILES = listOf(
+val DEMO_FILES = listOf(
     DemoFile("lisbonne.png", "49920eb6-6357-4d78-baa9-cfd32945879a.png"),
     DemoFile("tarte.png", "93593688-7f1b-45eb-b03d-639ba4ec1cee.png"),
     DemoFile("tram.png", "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png"),

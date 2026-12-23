@@ -7,9 +7,9 @@ import com.melanoxy.noteelus.data.importing.ImportedDocument
 import com.melanoxy.noteelus.data.importing.ImportedNote
 import com.melanoxy.noteelus.data.importing.readImportedFile
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.memoryForAnImport
 import com.melanoxy.noteelus.core.platform.noteTitleFor

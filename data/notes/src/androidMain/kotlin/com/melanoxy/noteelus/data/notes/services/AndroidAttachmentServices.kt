@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import android.app.Activity
 import android.content.Intent
@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.core.platform.AudioWaveform
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.Sound
 import com.melanoxy.noteelus.core.platform.SoundPlayer
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.filekit.core.FileKit
 import com.melanoxy.noteelus.core.filekit.core.FileKitNotInitializedException
 import kotlinx.coroutines.Dispatchers

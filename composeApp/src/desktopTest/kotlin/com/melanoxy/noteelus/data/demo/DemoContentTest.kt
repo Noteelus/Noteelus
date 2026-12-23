@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.data.demo
 
+import com.melanoxy.noteelus.data.notes.demo.DEMO_CONTAINERS
+import com.melanoxy.noteelus.data.notes.demo.DEMO_FILES
+import com.melanoxy.noteelus.data.notes.demo.DEMO_NOTES
+import com.melanoxy.noteelus.data.notes.demo.DEMO_WELCOME
+import com.melanoxy.noteelus.data.notes.demo.DemoContent
+import com.melanoxy.noteelus.data.notes.demo.demoPlaceUuid
 import kotlin.test.assertFalse
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.core.database.model.ContainerColor

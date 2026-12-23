@@ -12,9 +12,10 @@ import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
 import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
 import com.melanoxy.noteelus.data.capture.DesktopWebClipService
 import com.melanoxy.noteelus.data.capture.NoOpDesktopCapturePlatform
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import kotlinx.coroutines.CoroutineScope

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.data.notes.lock
 
 // What the system can verify the user with, for the wording of Réglages and of the lock screen
 enum class SystemUnlockKind {

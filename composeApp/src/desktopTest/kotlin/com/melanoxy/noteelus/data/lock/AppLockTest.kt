@@ -4,8 +4,13 @@ import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
 import com.melanoxy.noteelus.core.crypto.lock.PasswordHash
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveSyncState
-import com.melanoxy.noteelus.data.drive.FakeDrive
-import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.notes.lock.LockSettingsDialog
+import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
+import com.melanoxy.noteelus.data.notes.lock.ResetOutcome
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import com.melanoxy.noteelus.data.drive.SyncDevice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout

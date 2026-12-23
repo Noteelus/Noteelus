@@ -71,6 +71,7 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.filekit)
     implementation(projects.core.platform)
+    implementation(projects.data.notes)
     implementation(libs.androidx.activity.compose)
     // MainActivity is a FragmentActivity: BiometricPrompt shows from one
     implementation(libs.androidx.fragment)

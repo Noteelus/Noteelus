@@ -5,10 +5,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.isAnEmptyLine
-import com.melanoxy.noteelus.data.drive.FakeDriveAuth
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.InMemoryLockStore
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.createFontFamilyResolver
@@ -601,7 +601,7 @@ class FilesDroppedTest {
         assertEquals("Premier", app.databaseText(notes[0].id))
 
         // 3. Note switch mid-import keeps both notes clean
-        assertEquals(com.melanoxy.noteelus.data.lock.PasswordCheck.Right, lock.unlock("bon"))
+        assertEquals(com.melanoxy.noteelus.data.notes.lock.PasswordCheck.Right, lock.unlock("bon"))
         val switchWriteStarted = CompletableDeferred<Unit>()
         val switchRelease = CompletableDeferred<Unit>()
         app.fileStorageManager.beforeWrite = {

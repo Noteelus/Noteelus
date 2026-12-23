@@ -11,14 +11,14 @@ import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.drive.DriveException
 import com.melanoxy.noteelus.core.drive.kind
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.flow.combine
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.platform.evictedLocalFiles
-import com.melanoxy.noteelus.data.services.forgetFilesGone
-import com.melanoxy.noteelus.data.services.goneFileNames
+import com.melanoxy.noteelus.data.notes.services.forgetFilesGone
+import com.melanoxy.noteelus.data.notes.services.goneFileNames
 import com.melanoxy.noteelus.core.platform.pinnedLocalFiles
 import com.melanoxy.noteelus.core.platform.unevictLocalFiles
 import com.melanoxy.noteelus.core.platform.unpinLocalFiles
@@ -187,7 +187,7 @@ class DriveSyncService(
         takenOutOpen.value = takenOutAll.filter { it.container.uuid in open }
     }
 
-    override suspend fun followOut(taken: TakenOutElsewhere, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean {
+    override suspend fun followOut(taken: TakenOutElsewhere, pass: com.melanoxy.noteelus.data.notes.vault.ExitPass): Boolean {
         val vault = vault ?: return false
         val crossings = sealed?.crossings ?: return false
         val containerUuid = taken.container.uuid
@@ -202,11 +202,11 @@ class DriveSyncService(
         thisPassword: CharArray?,
         otherPassword: CharArray?,
         otherRecovery: com.melanoxy.noteelus.core.crypto.RecoveryKey?,
-    ): com.melanoxy.noteelus.data.vault.MergeAnswer {
-        val refused = { answer: com.melanoxy.noteelus.data.vault.VaultAnswer -> com.melanoxy.noteelus.data.vault.MergeAnswer.Refused(answer) }
-        val vault = vault ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
-        val sealed = sealed ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
-        val container = accountDao.allContainers().firstOrNull { it.uuid == containerUuid && it.isEncrypted } ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.NotThere)
+    ): com.melanoxy.noteelus.data.notes.vault.MergeAnswer {
+        val refused = { answer: com.melanoxy.noteelus.data.notes.vault.VaultAnswer -> com.melanoxy.noteelus.data.notes.vault.MergeAnswer.Refused(answer) }
+        val vault = vault ?: return refused(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Unavailable)
+        val sealed = sealed ?: return refused(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.Unavailable)
+        val container = accountDao.allContainers().firstOrNull { it.uuid == containerUuid && it.isEncrypted } ?: return refused(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.NotThere)
         // Drive's key file read as Drive holds it now, and the merge made, in the sync's turn: no pass
         // reads the container while it changes key (the order of the sync: its turn, then the vault's)
         val answer = withContext(context) {
@@ -217,11 +217,11 @@ class DriveSyncService(
                     throw cancelled
                 } catch (_: Exception) {
                     null
-                } ?: return@withLock refused(com.melanoxy.noteelus.data.vault.VaultAnswer.KeyFileDamaged)
+                } ?: return@withLock refused(com.melanoxy.noteelus.data.notes.vault.VaultAnswer.KeyFileDamaged)
                 vault.mergeInto(container.id, first, thisPassword, otherPassword, otherRecovery)
             }
         }
-        if (answer == com.melanoxy.noteelus.data.vault.MergeAnswer.Done) syncNow()
+        if (answer == com.melanoxy.noteelus.data.notes.vault.MergeAnswer.Done) syncNow()
         return answer
     }
 

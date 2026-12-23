@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.keychain
+package com.melanoxy.noteelus.data.notes.keychain
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json

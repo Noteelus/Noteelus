@@ -5,9 +5,10 @@ import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_FILE
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_POSTER
 import com.melanoxy.noteelus.core.drive.DRIVE_STORED_NAME
-import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.evictLocalFiles
 import com.melanoxy.noteelus.core.common.uuidPartOf
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test

@@ -69,7 +69,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileSymli
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
-import com.melanoxy.noteelus.data.lock.SystemUnlockKind
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.core.resources.container_system_disable

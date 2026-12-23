@@ -22,6 +22,8 @@ import com.melanoxy.noteelus.core.drive.asThreadSafeSource
 import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.core.drive.toDriveFile
 import com.melanoxy.noteelus.core.platform.LocalVideoStreamServer
+import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayInputStream

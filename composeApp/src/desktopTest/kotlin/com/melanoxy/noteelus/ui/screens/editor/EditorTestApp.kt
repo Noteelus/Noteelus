@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
-import com.melanoxy.noteelus.data.services.BackupFolder
-import com.melanoxy.noteelus.data.services.AutoBackup
+import com.melanoxy.noteelus.data.notes.services.BackupFolder
+import com.melanoxy.noteelus.data.notes.services.AutoBackup
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -13,17 +13,17 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.useReaderConnection
 import com.melanoxy.noteelus.core.database.dao.FolderDao
 import com.melanoxy.noteelus.core.database.dao.NoteDao
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.LayoutMode
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
-import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
-import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.notes.repository.documentFileRepository.DocumentFileRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.testing.core.FakePdfDocumentRenderer
 import com.melanoxy.noteelus.testing.core.FakeSoundPlayer
 import com.melanoxy.noteelus.testing.core.FakeVideoPlayer
@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.testing.core.RecordingFileOpener
-import com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer
+import com.melanoxy.noteelus.data.notes.services.SealedPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.platform.FileSaver
@@ -297,7 +297,7 @@ class EditorTestApp(
     lanSpaceServiceFactory: ((com.melanoxy.noteelus.core.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.lan.LanSpaceService)? = null,
     // The vault of encrypted containers as the app has it, with a cipher of a small count
     withVault: Boolean = false,
-    systemUnlock: com.melanoxy.noteelus.data.lock.SystemUnlock = com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock,
+    systemUnlock: com.melanoxy.noteelus.data.notes.lock.SystemUnlock = com.melanoxy.noteelus.data.notes.lock.UnavailableSystemUnlock,
     biometricStore: com.melanoxy.noteelus.core.platform.NoteeKeyStore? = null,
     val fileStorageManager: InMemoryFileStorageManager = InMemoryFileStorageManager(),
     val mediaEditorEngine: com.melanoxy.noteelus.core.platform.MediaEditorEngine = com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine(),
@@ -311,10 +311,10 @@ class EditorTestApp(
     val folderDao = database.folderDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val sealedFolder = if (withVault) java.nio.file.Files.createTempDirectory("sealed").toFile() else null
-    val vault: com.melanoxy.noteelus.data.vault.ContainerVault? = sealedFolder?.let {
-        com.melanoxy.noteelus.data.vault.ContainerVault(
+    val vault: com.melanoxy.noteelus.data.notes.vault.ContainerVault? = sealedFolder?.let {
+        com.melanoxy.noteelus.data.notes.vault.ContainerVault(
             com.melanoxy.noteelus.core.crypto.ContainerCipher(checkNotNull(com.melanoxy.noteelus.core.crypto.platformCipherSuite()), 1_000),
-            database, applicationScope, com.melanoxy.noteelus.data.vault.SealedFiles(it.path),
+            database, applicationScope, com.melanoxy.noteelus.data.notes.vault.SealedFiles(it.path),
             systemUnlock = systemUnlock,
             biometricStore = biometricStore,
         )
@@ -345,18 +345,18 @@ class EditorTestApp(
     val noteSnapshotter = NoteSnapshotter() // drawn by a NoteSnapshotHost a test composes
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
     // The files of the notes as the app keeps them: once, and while a note names them
-    val noteFiles = com.melanoxy.noteelus.data.services.NoteFiles(
+    val noteFiles = com.melanoxy.noteelus.data.notes.services.NoteFiles(
         fileStorageManager, database, documentFileRepository, vault, session = { noteRepository.noteEditorSession },
     )
     val userPreferencesRepository: UserPreferencesRepository = userPreferences(UserPreferencesRepositoryImp(database.userPreferencesDao()))
     val versionHistory = com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore(fileStorageManager)
-    val whiteboardStorageService = com.melanoxy.noteelus.data.services.WhiteboardStorageService(
+    val whiteboardStorageService = com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService(
         fileStorageManager, noteFiles, vault, versionHistory,
     )
     val backupFolder = InMemoryBackupFolder()
     val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
     // The clipboard and the printer the recovery key's dialog reaches: never the real ones
-    internal val clipboard = com.melanoxy.noteelus.data.vault.FakeClipboard()
+    internal val clipboard = com.melanoxy.noteelus.testing.data.FakeClipboard()
     val printer = RecordingPrinter()
     val containerDialogs = vault?.let {
         com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs(
@@ -393,11 +393,11 @@ class EditorTestApp(
                 single<NoteSharer> { noteSharer }
                 single<com.melanoxy.noteelus.core.platform.EmailComposer> { emailComposer }
                 single<FileOpener> {
-                    if (vault != null) com.melanoxy.noteelus.data.vault.SealedFileOpener(fileOpener) { vault } else fileOpener
+                    if (vault != null) com.melanoxy.noteelus.data.notes.vault.SealedFileOpener(fileOpener) { vault } else fileOpener
                 }
                 single<SoundPlayer> { soundPlayer }
                 single<VideoPlayer> {
-                    if (vault != null) com.melanoxy.noteelus.data.vault.SealedVideoPlayer(videoPlayer) { vault } else videoPlayer
+                    if (vault != null) com.melanoxy.noteelus.data.notes.vault.SealedVideoPlayer(videoPlayer) { vault } else videoPlayer
                 }
                 single<PdfDocumentRenderer> {
                     if (vault != null) SealedPdfDocumentRenderer(pdfRenderer) { vault } else pdfRenderer
@@ -412,7 +412,7 @@ class EditorTestApp(
                 driveAuth?.let { auth -> single<com.melanoxy.noteelus.core.drive.DriveAuth> { auth } }
                 sharedDriveService?.let { service -> single { service } }
                 lanSpaceService?.let { service -> single { service } }
-                vault?.let { theVault -> single<com.melanoxy.noteelus.data.vault.ContainerVault> { theVault } }
+                vault?.let { theVault -> single<com.melanoxy.noteelus.data.notes.vault.ContainerVault> { theVault } }
                 containerDialogs?.let { dialogs -> single { dialogs } }
                 viewModel { editorViewModel }
                 viewModel { sharedComponentViewModel }

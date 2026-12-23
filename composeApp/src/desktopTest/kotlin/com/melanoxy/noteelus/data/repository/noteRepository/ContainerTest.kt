@@ -1,7 +1,8 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
 import androidx.room3.useReaderConnection
-import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
@@ -12,7 +13,7 @@ import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.SortMode
 import com.melanoxy.noteelus.core.database.model.favouritesOnly
 import com.melanoxy.noteelus.core.database.model.matching
-import com.melanoxy.noteelus.data.services.zipEntriesOfContainer
+import com.melanoxy.noteelus.data.notes.services.zipEntriesOfContainer
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
 import kotlinx.coroutines.CoroutineScope

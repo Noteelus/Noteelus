@@ -2,7 +2,7 @@ package com.melanoxy.noteelus
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
-import com.melanoxy.noteelus.data.demo.DemoContent
+import com.melanoxy.noteelus.data.notes.demo.DemoContent
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -18,7 +18,7 @@ import java.awt.Desktop
 import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.flow.map
 import com.melanoxy.noteelus.core.platform.NoteeManager
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
@@ -57,7 +57,7 @@ import com.melanoxy.noteelus.ui.tiny.TinyExternalSession
 import com.melanoxy.noteelus.ui.window.KeepTheWindow
 import com.melanoxy.noteelus.ui.window.setMinimumSizeKeepingTheSize
 import com.melanoxy.noteelus.ui.window.placeOnScreens
-import com.melanoxy.noteelus.data.services.restoreLayoutFrom
+import com.melanoxy.noteelus.data.notes.services.restoreLayoutFrom
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.window.WindowPosition
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
@@ -66,13 +66,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
 import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
-import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.lock.AppLockState
+import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.AppLockState
 import com.melanoxy.noteelus.ui.window.requestSettingsAtCaptureUnlessLocked
 import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import androidx.compose.runtime.DisposableEffect
 import java.awt.AWTEvent
 import java.awt.Toolkit
@@ -112,7 +112,7 @@ import com.melanoxy.noteelus.core.platform.DesktopSingleInstanceServer
 import com.melanoxy.noteelus.core.platform.DesktopGraphicsConfig
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.services.SaveOnExit
-import com.melanoxy.noteelus.data.services.StartupCrashGuard
+import com.melanoxy.noteelus.data.notes.services.StartupCrashGuard
 import com.melanoxy.noteelus.core.platform.SystemAccessibility
 import com.melanoxy.noteelus.core.platform.SystemTrust
 import com.melanoxy.noteelus.core.platform.extractFileArguments

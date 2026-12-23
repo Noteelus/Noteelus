@@ -13,11 +13,11 @@ import com.melanoxy.noteelus.core.platform.clearAllWebStreams
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.DesktopLayout
 import com.melanoxy.noteelus.core.database.model.LayoutMode
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.installWebAudioUnlockHook
 import com.melanoxy.noteelus.core.platform.installWebVideoUnlockHook
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.web.WebAuthGate
 import kotlinx.coroutines.CoroutineScope

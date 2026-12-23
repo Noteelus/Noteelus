@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.data.notes.services
 
 import android.media.MediaDataSource
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.crypto.SealedFileReader
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.drive.asThreadSafeSource
-import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import java.io.IOException
 
 // Streams any RandomAccessByteSource (Drive HTTP Range or decrypted stream) to Android MediaPlayer/MediaMetadataRetriever

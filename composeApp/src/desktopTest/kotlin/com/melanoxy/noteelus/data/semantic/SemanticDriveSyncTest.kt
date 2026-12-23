@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_SEMANTIC_INDEX
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEMANTIC_INDEX
 import com.melanoxy.noteelus.core.drive.DriveClient
-import com.melanoxy.noteelus.data.drive.FakeDrive
+import com.melanoxy.noteelus.testing.core.FakeDrive
 import com.melanoxy.noteelus.data.drive.SyncDevice
 import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
@@ -13,8 +13,8 @@ import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.vault.Encryption
-import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.data.notes.vault.Encryption
+import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
