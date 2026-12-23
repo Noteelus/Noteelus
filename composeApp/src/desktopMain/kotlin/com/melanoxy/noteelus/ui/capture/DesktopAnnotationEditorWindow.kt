@@ -142,7 +142,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private data class WorldBounds(
+internal data class WorldBounds(
     val minX: Float,
     val minY: Float,
     val maxX: Float,
@@ -456,6 +456,8 @@ internal fun DesktopAnnotationEditorWindow(
         state = imageWindowState,
         onPreviewKeyEvent = { ev ->
             if (ev.type != KeyEventType.KeyDown) return@Window false
+            // The crop dialog is on top: no shortcut may reach the editor hidden behind it
+            if (showCropRotate) return@Window false
             when {
                 ev.key == Key.Escape -> {
                     when {
@@ -725,9 +727,6 @@ internal fun DesktopAnnotationEditorWindow(
 
                                 fun normToScreen(nx: Float, ny: Float): Offset =
                                 Offset(originX + nx * baseW * scale, originY + ny * baseH * scale)
-
-                            fun screenToNorm(sx: Float, sy: Float): Offset =
-                                Offset((sx - originX) / (baseW * scale), (sy - originY) / (baseH * scale))
 
                             val handleHitPx = 14f * density
                             val strokeHitPadPx = 10f * density
@@ -2397,7 +2396,7 @@ internal fun AnnotationEditorFooter(
     }
 }
 
-private fun computeForegroundBounds(
+internal fun computeForegroundBounds(
     baseW: Float,
     baseH: Float,
     annotations: List<ScreenshotAnnotation>,
@@ -2428,7 +2427,7 @@ private fun computeForegroundBounds(
     return WorldBounds(minX, minY, maxX, maxY)
 }
 
-private fun computeMontageWorldBounds(
+internal fun computeMontageWorldBounds(
     baseW: Float,
     baseH: Float,
     annotations: List<ScreenshotAnnotation>,
@@ -2467,151 +2466,6 @@ private fun pickBackgroundImageBytes(parentFrame: java.awt.Frame?): ByteArray? =
     val file = File(dir, fileName)
     if (file.isFile) file.readBytes().takeIf { it.isNotEmpty() } else null
 }.getOrNull()
-
-@Composable
-internal fun AnnotationBackgroundEditorPreview(
-    cardPngBytes: ByteArray,
-    annotations: List<ScreenshotAnnotation>,
-    spec: AnnotationBackgroundSpec,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(14.dp)
-    val baseBmp = remember(cardPngBytes) {
-        runCatching { SkiaImage.makeFromEncoded(cardPngBytes).use { it.toComposeImageBitmap() } }.getOrNull()
-    }
-    val bgImg = remember(spec.preset, spec.customImageBytes) {
-        val bytes = when (spec.preset) {
-            AnnotationBackgroundPreset.CUSTOM -> spec.customImageBytes
-            else -> ScreenshotAnnotationRenderer.loadPresetBackgroundBytes(spec.preset)
-        }
-        bytes?.let { ScreenshotAnnotationRenderer.decodeSkiaImage(it, maxWidthPx = 640) }
-    }
-    DisposableEffect(bgImg) {
-        onDispose { bgImg?.close() }
-    }
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(Notee.colors.cardBg)
-            .border(1.dp, Notee.colors.borderSoft, shape)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        AnnotationEditorToolbar(
-            activeTool = AnnotationTool.ARROW,
-            onSelectTool = {},
-            activeStrokeSize = AnnotationStrokeSize.MEDIUM,
-            onSelectStrokeSize = {},
-            activeColorArgb = 0xFFFF2D6F.toInt(),
-            onSelectColor = {},
-            canUndo = true,
-            canRedo = false,
-            onAddScreenshot = {},
-            onUndo = {},
-            onRedo = {},
-            onCrop = {},
-            isBackgroundPanelOpen = true,
-            hasActiveBackground = spec.isEnabled,
-            onToggleBackgroundPanel = {},
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Notee.colors.insetBg)
-                    .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(10.dp)),
-            ) {
-                val bmp = baseBmp
-                if (bmp != null) {
-                    val density = LocalDensity.current.density
-                    val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-                    val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-                    val baseW = bmp.width.coerceAtLeast(1).toFloat()
-                    val baseH = bmp.height.coerceAtLeast(1).toFloat()
-                    val baseMinDim = min(baseW, baseH)
-                    val fg = computeForegroundBounds(baseW, baseH, annotations)
-                    val bgLayout = computeAnnotationBackgroundLayout(fg.width, fg.height, spec)
-                    val world = computeMontageWorldBounds(baseW, baseH, annotations, extraWorkspaceMargin = false, backgroundSpec = spec)
-                    val scale = min(boxW / world.width, boxH / world.height)
-                    val originX = (boxW - world.width * scale) * 0.5f - world.minX * scale
-                    val originY = (boxH - world.height * scale) * 0.5f - world.minY * scale
-                    fun normToScreen(nx: Float, ny: Float) = Offset(originX + nx * baseW * scale, originY + ny * baseH * scale)
-
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawIntoCanvas { canvas ->
-                            val sc = canvas.skiaCanvas
-                            ScreenshotAnnotationRenderer.drawBackgroundLayer(
-                                canvas = sc,
-                                rect = org.jetbrains.skia.Rect.makeXYWH(
-                                    originX + (fg.minX - bgLayout.contentLeft) * scale,
-                                    originY + (fg.minY - bgLayout.contentTop) * scale,
-                                    bgLayout.canvasW * scale,
-                                    bgLayout.canvasH * scale,
-                                ),
-                                spec = spec,
-                                sourceImage = bgImg,
-                                blurSigmaPx = bgLayout.blurSigmaPx * scale,
-                            )
-                            ScreenshotAnnotationRenderer.drawCardFrameAndShadow(
-                                canvas = sc,
-                                contentRect = org.jetbrains.skia.Rect.makeXYWH(
-                                    originX + fg.minX * scale,
-                                    originY + fg.minY * scale,
-                                    fg.width * scale,
-                                    fg.height * scale,
-                                ),
-                                cornerRadiusPx = bgLayout.cornerRadiusPx * scale,
-                                insetPx = bgLayout.insetPx * scale,
-                                shadowStrength = bgLayout.shadowStrength,
-                            )
-                        }
-                    }
-                    val baseTL = normToScreen(0f, 0f)
-                    val cornerDp = (bgLayout.cornerRadiusPx * scale / density).dp
-                    Image(
-                        bitmap = bmp,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier
-                            .offset { IntOffset(baseTL.x.roundToInt(), baseTL.y.roundToInt()) }
-                            .size((baseW * scale / density).dp, (baseH * scale / density).dp)
-                            .clip(RoundedCornerShape(cornerDp)),
-                    )
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        annotations.forEach { ann ->
-                            drawPreviewAnnotation(
-                                ann = ann,
-                                isSelected = true,
-                                density = density,
-                                baseW = baseW,
-                                baseH = baseH,
-                                baseMinDim = baseMinDim,
-                                scale = scale,
-                                originX = originX,
-                                originY = originY,
-                            )
-                        }
-                    }
-                    annotations.forEach { ann ->
-                        AnnotationSelectionHandlesOverlay(ann, density, ::normToScreen)
-                    }
-                }
-            }
-            AnnotationBackgroundPanel(
-                spec = spec,
-                onSpecChange = {},
-                onPickCustomImage = {},
-                onClose = {},
-                modifier = Modifier.fillMaxHeight(),
-            )
-        }
-    }
-}
 
 private fun readSystemClipboardImageAsPng(): ByteArray? = runCatching {
     val clipboard = Toolkit.getDefaultToolkit().systemClipboard
@@ -2684,7 +2538,7 @@ private fun updateAnnotationEnd(ann: ScreenshotAnnotation, ex: Float, ey: Float)
 }
 
 @Composable
-private fun AnnotationSelectionHandlesOverlay(
+internal fun AnnotationSelectionHandlesOverlay(
     ann: ScreenshotAnnotation,
     density: Float,
     normToScreen: (Float, Float) -> Offset,
@@ -2756,43 +2610,7 @@ private fun HandleDot(
     )
 }
 
-@Composable
-internal fun AnnotationLiveEditPreviewCanvas(
-    annotations: List<ScreenshotAnnotation>,
-    selectedIds: Set<Long>,
-    modifier: Modifier = Modifier,
-) {
-    BoxWithConstraints(modifier = modifier) {
-        val density = LocalDensity.current.density
-        val baseW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val baseH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        val baseMinDim = min(baseW, baseH)
-        fun normToScreen(nx: Float, ny: Float) = Offset(nx * baseW, ny * baseH)
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            for (ann in annotations) {
-                drawPreviewAnnotation(
-                    ann = ann,
-                    isSelected = ann.id in selectedIds,
-                    density = density,
-                    baseW = baseW,
-                    baseH = baseH,
-                    baseMinDim = baseMinDim,
-                    scale = 1f,
-                    originX = 0f,
-                    originY = 0f,
-                )
-            }
-        }
-        for (ann in annotations) {
-            if (ann.id in selectedIds) {
-                AnnotationSelectionHandlesOverlay(ann = ann, density = density, normToScreen = ::normToScreen)
-            }
-        }
-    }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPreviewAnnotation(
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPreviewAnnotation(
     ann: ScreenshotAnnotation,
     isSelected: Boolean,
     density: Float,

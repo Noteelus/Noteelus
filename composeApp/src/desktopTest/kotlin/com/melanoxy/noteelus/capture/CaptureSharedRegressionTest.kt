@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
 import com.melanoxy.noteelus.ui.capture.DesktopClipboardPaletteContent
-import com.melanoxy.noteelus.ui.capture.DesktopTrayPopoverContent
+import com.melanoxy.noteelus.ui.capture.TrayPopoverCardContent
 import com.melanoxy.noteelus.ui.capture.normalizeAndValidateWebClipUrl
 import com.melanoxy.noteelus.ui.capture.normalizeWebClipUrl
 import com.melanoxy.noteelus.ui.capture.rememberFilteredClipboardEntries
@@ -200,7 +200,7 @@ class CaptureSharedRegressionTest {
 
         TestScene(width = 328, height = 432) {
             NoteeTheme(themeMode = ThemeMode.Light) {
-                DesktopTrayPopoverContent(
+                TrayPopoverCardContent(
                     activeTab = 1,
                     onActiveTabChange = {},
                     isRecording = false,

@@ -59,9 +59,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.skia.Image as SkiaImage
@@ -121,6 +123,8 @@ internal fun shouldAbortLaunchForMissingScreenPermission(
 
 private const val DEFAULT_VIDEO_COUNTDOWN_SECONDS = 3
 private const val DEFAULT_VIDEO_COUNTDOWN_STEP_MS = 1_000L
+// Above the 8 s the Linux platform waits before it interrupts wf-recorder
+private const val VIDEO_EXIT_STOP_TIMEOUT_MS = 10_000L
 
 class DesktopCaptureCoordinator(
     private val koin: Koin,
@@ -240,14 +244,17 @@ class DesktopCaptureCoordinator(
         s.expandedClipboardEntry?.filePaths?.let(::addAll)
     }
 
-    private fun pruneCaptureTempDir(orphanGraceMs: Long = CaptureTempCleanup.DEFAULT_ORPHAN_GRACE_MS) {
+    private fun pruneCaptureTempDir(
+        orphanGraceMs: Long = CaptureTempCleanup.DEFAULT_ORPHAN_GRACE_MS,
+        keepPaths: Set<String> = emptySet(),
+    ) {
         if (!clipboardStore.isLoaded) return
         val entries = clipboardStore.entriesFlow.value
         val pinned = entries.filter { it.isPinned }.flatMapTo(HashSet()) { it.filePaths }
         val unpinned = entries.filterNot { it.isPinned }.flatMapTo(HashSet()) { it.filePaths }
         CaptureTempCleanup.pruneCaptureDir(
             captureDir = CaptureTempCleanup.defaultCaptureTempDir(),
-            activePaths = activeCapturePaths(),
+            activePaths = activeCapturePaths() + keepPaths,
             pinnedClipboardPaths = pinned,
             unpinnedClipboardPaths = unpinned,
             orphanGraceMs = orphanGraceMs,
@@ -582,12 +589,27 @@ class DesktopCaptureCoordinator(
         isNativeSelectorActive = false
         cancelVideoCountdown(endBgIfIdle = false)
         platform.cancelNativeRegionSelector()
+        val interruptedClip = stopVideoForExit()
         backgroundSession.end(restorePreviousApp = false)
         clipboardMonitor.stop()
-        runCatching { pruneCaptureTempDir(orphanGraceMs = 0L) }
+        runCatching { pruneCaptureTempDir(orphanGraceMs = 0L, keepPaths = setOfNotNull(interruptedClip)) }
         hotkeyRegistry.stopAll()
         trayController.dispose()
         DesktopCaptureBridge.detach()
+    }
+
+    // Quitting mid-recording must finalise the clip and end the recorder process before the JVM
+    // goes. The work runs on its own job so that a stuck recorder cannot hold the exit: a blocking
+    // stop cannot be cancelled, only left behind. Returns the clip that was being recorded
+    private fun stopVideoForExit(): String? {
+        val recording = videoService.state.value
+        if (!recording.isBusy) return null
+        val stopping = CoroutineScope(Dispatchers.IO).launch {
+            if (recording.isRecording) videoService.stop() else videoService.cancel()
+            videoService.state.first { !it.isBusy }
+        }
+        runBlocking { withTimeoutOrNull(VIDEO_EXIT_STOP_TIMEOUT_MS) { stopping.join() } }
+        return recording.outputPath
     }
 
     private fun syncTray() {
@@ -843,21 +865,7 @@ class DesktopCaptureCoordinator(
             selectorLaunchJob = null
             isPreparingSelector = false
             _uiState.update {
-                it.copy(
-                    popoverVisible = false,
-                    clipboardPaletteVisible = false,
-                    expandedClipboardEntry = null,
-                    quickTextVisible = hideQuickTextForOcr,
-                    quickTextHiddenForOcr = hideQuickTextForOcr,
-                    webClipVisible = false,
-                    scrollRegion = null,
-                    hudArtifact = null,
-                    editingArtifact = if (shouldDismissEditor) null else it.editingArtifact,
-                    editingHiddenForSubCapture = keepEditorForSubCapture,
-                    pendingEditorOverlay = if (shouldDismissEditor) null else it.pendingEditorOverlay,
-                    selectorPurpose = null,
-                    selectorScreens = emptyList(),
-                )
+                it.withOverlaysHidden(hideQuickTextForOcr, shouldDismissEditor, keepEditorForSubCapture)
             }
             deleteUnusedCapturedVideoAsync(displacedHudVideo)
             deleteUnusedCapturedVideoAsync(displacedEditorVideo)
@@ -903,21 +911,7 @@ class DesktopCaptureCoordinator(
 
         if (shouldWaitForDismiss) {
             _uiState.update {
-                it.copy(
-                    popoverVisible = false,
-                    clipboardPaletteVisible = false,
-                    expandedClipboardEntry = null,
-                    quickTextVisible = hideQuickTextForOcr,
-                    quickTextHiddenForOcr = hideQuickTextForOcr,
-                    webClipVisible = false,
-                    scrollRegion = null,
-                    hudArtifact = null,
-                    editingArtifact = if (shouldDismissEditor) null else it.editingArtifact,
-                    editingHiddenForSubCapture = keepEditorForSubCapture,
-                    pendingEditorOverlay = if (shouldDismissEditor) null else it.pendingEditorOverlay,
-                    selectorPurpose = null,
-                    selectorScreens = emptyList(),
-                )
+                it.withOverlaysHidden(hideQuickTextForOcr, shouldDismissEditor, keepEditorForSubCapture)
             }
             deleteUnusedCapturedVideoAsync(displacedHudVideo)
             deleteUnusedCapturedVideoAsync(displacedEditorVideo)
@@ -956,18 +950,7 @@ class DesktopCaptureCoordinator(
                     SelectorScreenEntry(bounds = bounds, frozen = frozenByIndex[idx])
                 }
                 _uiState.update {
-                    it.copy(
-                        popoverVisible = false,
-                        clipboardPaletteVisible = false,
-                        expandedClipboardEntry = null,
-                        quickTextVisible = hideQuickTextForOcr,
-                        quickTextHiddenForOcr = hideQuickTextForOcr,
-                        webClipVisible = false,
-                        scrollRegion = null,
-                        hudArtifact = null,
-                        editingArtifact = if (shouldDismissEditor) null else it.editingArtifact,
-                        editingHiddenForSubCapture = keepEditorForSubCapture,
-                        pendingEditorOverlay = if (shouldDismissEditor) null else it.pendingEditorOverlay,
+                    it.withOverlaysHidden(hideQuickTextForOcr, shouldDismissEditor, keepEditorForSubCapture).copy(
                         selectorPurpose = purpose,
                         selectorWindows = windows,
                         selectorScreens = screenEntries,
@@ -1020,6 +1003,47 @@ class DesktopCaptureCoordinator(
         )
     }
 
+    // Decoded screenshot bytes go to the delivery path; unreadable ones only raise a toast
+    private suspend fun deliverScreenshotPng(
+        pngBytes: ByteArray,
+        dims: Pair<Int, Int>?,
+        beforeDeliver: () -> Unit = {},
+    ) {
+        if (dims != null) {
+            val artifact = CapturedArtifact.Image(
+                pngBytes = pngBytes,
+                width = dims.first,
+                height = dims.second,
+                fileName = "screenshot-${System.currentTimeMillis()}.png",
+            )
+            beforeDeliver()
+            deliverCapturedScreenshot(artifact)
+        } else {
+            _uiState.update { it.copy(editingHiddenForSubCapture = false) }
+            showToast(-1L, "", "Capture d'écran impossible")
+        }
+    }
+
+    private fun DesktopCaptureUiState.withOverlaysHidden(
+        hideQuickTextForOcr: Boolean,
+        shouldDismissEditor: Boolean,
+        keepEditorForSubCapture: Boolean,
+    ) = copy(
+        popoverVisible = false,
+        clipboardPaletteVisible = false,
+        expandedClipboardEntry = null,
+        quickTextVisible = hideQuickTextForOcr,
+        quickTextHiddenForOcr = hideQuickTextForOcr,
+        webClipVisible = false,
+        scrollRegion = null,
+        hudArtifact = null,
+        editingArtifact = if (shouldDismissEditor) null else editingArtifact,
+        editingHiddenForSubCapture = keepEditorForSubCapture,
+        pendingEditorOverlay = if (shouldDismissEditor) null else pendingEditorOverlay,
+        selectorPurpose = null,
+        selectorScreens = emptyList(),
+    )
+
     private fun onRegionSelected(purpose: CaptureOverlayPurpose, sel: RegionSelectionResult) {
         val frozenSnapshot = findFrozenSnapshotForSelection(_uiState.value.selectorScreens, sel)
         _uiState.update { it.copy(selectorPurpose = null, selectorScreens = emptyList()) }
@@ -1030,19 +1054,7 @@ class DesktopCaptureCoordinator(
                 } else null
                 if (frozenPng != null) {
                     try {
-                        val dims = decodePngDimensions(frozenPng)
-                        if (dims != null) {
-                            val artifact = CapturedArtifact.Image(
-                                pngBytes = frozenPng,
-                                width = dims.first,
-                                height = dims.second,
-                                fileName = "screenshot-${System.currentTimeMillis()}.png",
-                            )
-                            deliverCapturedScreenshot(artifact)
-                        } else {
-                            _uiState.update { it.copy(editingHiddenForSubCapture = false) }
-                            showToast(-1L, "", "Capture d'écran impossible")
-                        }
+                        deliverScreenshotPng(frozenPng, decodePngDimensions(frozenPng))
                     } finally {
                         endBackgroundCaptureIfIdle()
                     }
@@ -1054,19 +1066,7 @@ class DesktopCaptureCoordinator(
                     val res = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
                     if (res.isSuccess && tmp.isFile && tmp.length() > 0L) {
                         val pngBytes = tmp.readBytes()
-                        val dims = decodePngDimensions(pngBytes)
-                        if (dims != null) {
-                            val artifact = CapturedArtifact.Image(
-                                pngBytes = pngBytes,
-                                width = dims.first,
-                                height = dims.second,
-                                fileName = "screenshot-${System.currentTimeMillis()}.png",
-                            )
-                            deliverCapturedScreenshot(artifact)
-                        } else {
-                            _uiState.update { it.copy(editingHiddenForSubCapture = false) }
-                            showToast(-1L, "", "Capture d'écran impossible")
-                        }
+                        deliverScreenshotPng(pngBytes, decodePngDimensions(pngBytes))
                     } else {
                         _uiState.update { it.copy(editingHiddenForSubCapture = false) }
                         noteeManager.triggerNoteeSnackBar(
@@ -1276,20 +1276,10 @@ class DesktopCaptureCoordinator(
                                 } else {
                                     decodePngDimensions(pngBytes)
                                 }
-                                if (dims != null) {
-                                    val artifact = CapturedArtifact.Image(
-                                        pngBytes = pngBytes,
-                                        width = dims.first,
-                                        height = dims.second,
-                                        fileName = "screenshot-${System.currentTimeMillis()}.png",
-                                    )
+                                deliverScreenshotPng(pngBytes, dims) {
                                     if (!isSubCapture && !settings.directSilentSave) {
                                         backgroundSession.onAuxiliaryOverlayOpening()
                                     }
-                                    deliverCapturedScreenshot(artifact)
-                                } else {
-                                    _uiState.update { it.copy(editingHiddenForSubCapture = false) }
-                                    showToast(-1L, "", "Capture d'écran impossible")
                                 }
                             } else {
                                 val tmp = File.createTempFile("noteelus-shot-", ".png")
@@ -1297,21 +1287,10 @@ class DesktopCaptureCoordinator(
                                     val res = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
                                     if (res.isSuccess && tmp.isFile && tmp.length() > 0L) {
                                         val fallbackBytes = tmp.readBytes()
-                                        val dims = decodePngDimensions(fallbackBytes)
-                                        if (dims != null) {
-                                            val artifact = CapturedArtifact.Image(
-                                                pngBytes = fallbackBytes,
-                                                width = dims.first,
-                                                height = dims.second,
-                                                fileName = "screenshot-${System.currentTimeMillis()}.png",
-                                            )
+                                        deliverScreenshotPng(fallbackBytes, decodePngDimensions(fallbackBytes)) {
                                             if (!isSubCapture && !settings.directSilentSave) {
                                                 backgroundSession.onAuxiliaryOverlayOpening()
                                             }
-                                            deliverCapturedScreenshot(artifact)
-                                        } else {
-                                            _uiState.update { it.copy(editingHiddenForSubCapture = false) }
-                                            showToast(-1L, "", "Capture d'écran impossible")
                                         }
                                     } else {
                                         _uiState.update { it.copy(editingHiddenForSubCapture = false) }
@@ -2215,8 +2194,7 @@ class DesktopCaptureCoordinator(
             onToggleCamera = videoService::toggleCameraHidden,
             onStop = ::stopActiveVideoRecording,
             onCancel = {
-                videoService.cancel()
-                endBackgroundCaptureIfIdle()
+                videoService.cancel { endBackgroundCaptureIfIdle() }
             },
             onConfigureWindow = { platform.configureOverlayWindow("Enregistrement Noteelus", isScreenOverlay = false) },
         )

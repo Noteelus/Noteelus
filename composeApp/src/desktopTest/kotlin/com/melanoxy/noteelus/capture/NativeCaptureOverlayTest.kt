@@ -943,6 +943,24 @@ class NativeCaptureOverlayTest {
     }
 
     @Test
+    fun coordinatorStopFinalisesAnInProgressRecordingBeforeReturning() {
+        val region = RegionSelectionResult(
+            x = 10.0,
+            y = 10.0,
+            width = 320.0,
+            height = 240.0,
+            videoFormat = CaptureVideoFormat.MP4,
+        )
+        assertTrue(coordinator.videoService.start(region, fps = 30) {})
+
+        coordinator.stop()
+
+        assertEquals(1, fakePlatform.videoStopCalls)
+        assertFalse(coordinator.videoService.state.value.isBusy)
+        assertTrue(File(fakePlatform.startedMp4Paths.single()).isFile, "The finalised clip must be kept")
+    }
+
+    @Test
     fun videoCaptureServiceCancelDuringInFlightStartStopsReturnedHandleAndDeletesTempFile() = runBlocking {
         val tray = DesktopTrayController(fakePlatform, isMacOs = true)
         val videoService = DesktopVideoCaptureService(fakePlatform, tray, scope)

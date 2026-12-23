@@ -297,7 +297,7 @@ object MacLoginItemNative {
         MacCaptureNativeLoader.lib?.ncap_was_launched_as_login_item() == 1
 }
 
-class MacCapturePlatform : DesktopCapturePlatform {
+class MacCapturePlatform : ForwardingVideoCapturePlatform {
     private val lib: NoteelusCaptureLib? get() = MacCaptureNativeLoader.lib
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -649,30 +649,6 @@ class MacCapturePlatform : DesktopCapturePlatform {
         return if (ok == 1) Result.success(cString(outBuf))
         else Result.failure(IllegalStateException(cString(errBuf).ifBlank { "OCR failed" }))
     }
-
-    override fun startVideoRecording(
-        outputMp4Path: String,
-        x: Double,
-        y: Double,
-        w: Double,
-        h: Double,
-        windowId: Long,
-        fps: Int,
-        captureMic: Boolean,
-        captureSystemAudio: Boolean,
-    ): Result<Long> = startVideoRecording(
-        outputMp4Path = outputMp4Path,
-        x = x,
-        y = y,
-        w = w,
-        h = h,
-        windowId = windowId,
-        options = VideoRecordingOptions(
-            fps = fps,
-            captureMic = captureMic,
-            captureSystemAudio = captureSystemAudio,
-        ),
-    )
 
     override fun startVideoRecording(
         outputMp4Path: String,
