@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest

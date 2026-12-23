@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.ShareSheetSharer
 import com.melanoxy.noteelus.core.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.services.KtorApiFetcher
-import com.melanoxy.noteelus.notee.NoteeApiFetcher
+import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import io.ktor.client.engine.darwin.Darwin
 import com.melanoxy.noteelus.data.services.noteeApiClient
 import com.melanoxy.noteelus.data.services.AvSoundPlayer

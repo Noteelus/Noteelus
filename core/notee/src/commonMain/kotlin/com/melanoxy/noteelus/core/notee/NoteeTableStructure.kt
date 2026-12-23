@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // What the rendered pane writes to add, remove, move or align the rows and columns of a table: pure
 // functions from the table's own text to the edits, in its offsets. A table is its text alone, from

@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.data.capture
 
 import com.melanoxy.noteelus.data.services.isWebUrl
-import com.melanoxy.noteelus.notee.NoteeWebClipCrop
-import com.melanoxy.noteelus.notee.NoteeWebClipMeta
-import com.melanoxy.noteelus.notee.NoteeWebClipMode
-import com.melanoxy.noteelus.notee.extractDomainFromUrl
+import com.melanoxy.noteelus.core.notee.NoteeWebClipCrop
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
+import com.melanoxy.noteelus.core.notee.extractDomainFromUrl
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.java.Java

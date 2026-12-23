@@ -5,8 +5,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
-import com.melanoxy.noteelus.notee.NoteeShownValue
-import com.melanoxy.noteelus.notee.noteeSharedBlocksOf
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.noteeSharedBlocksOf
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp

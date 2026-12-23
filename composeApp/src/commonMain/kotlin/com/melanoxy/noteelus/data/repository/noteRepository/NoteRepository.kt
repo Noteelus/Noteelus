@@ -26,7 +26,7 @@ import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.vault.SealedFolderSource
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome
-import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
+import com.melanoxy.noteelus.core.notee.code.theme.CodeTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

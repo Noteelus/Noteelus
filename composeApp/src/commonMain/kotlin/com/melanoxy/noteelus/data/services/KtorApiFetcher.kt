@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.notee.NoteeApiFetch
-import com.melanoxy.noteelus.notee.NoteeApiFetcher
-import com.melanoxy.noteelus.notee.NoteeApiRequest
+import com.melanoxy.noteelus.core.notee.NoteeApiFetch
+import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
+import com.melanoxy.noteelus.core.notee.NoteeApiRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine

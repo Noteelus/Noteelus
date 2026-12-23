@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.utils
+package com.melanoxy.noteelus.core.notee.code.utils
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -6,8 +6,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import com.melanoxy.noteelus.notee.NOTEE_MAP_YAML_KEYS
-import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
+import com.melanoxy.noteelus.core.notee.NOTEE_MAP_YAML_KEYS
+import com.melanoxy.noteelus.core.notee.code.theme.CodeTheme
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 
 // The colours of the raw editor, by what they tell. Calm on purpose: a few hues, each with one job.

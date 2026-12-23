@@ -3,9 +3,9 @@ package com.melanoxy.noteelus.data.capture
 import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.notee.NoteeWebClipMeta
-import com.melanoxy.noteelus.notee.NoteeWebClipMode
-import com.melanoxy.noteelus.notee.updateWebClipBlockInNote
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
+import com.melanoxy.noteelus.core.notee.updateWebClipBlockInNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

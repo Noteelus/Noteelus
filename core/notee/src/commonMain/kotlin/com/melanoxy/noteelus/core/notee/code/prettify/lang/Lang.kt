@@ -11,9 +11,9 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-package com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang
+package com.melanoxy.noteelus.core.notee.code.prettify.lang
 
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.StylePattern
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.StylePattern
 
 abstract class Lang {
     abstract val shortcutStylePatterns: List<StylePattern>

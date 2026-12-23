@@ -36,7 +36,7 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferen
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.notee.NoteeWebClipMode
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.launch

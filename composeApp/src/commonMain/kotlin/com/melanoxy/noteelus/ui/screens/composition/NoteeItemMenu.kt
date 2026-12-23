@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Blockquote
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.TextSize
-import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.core.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.nameResource
 import com.melanoxy.noteelus.core.resources.composition_menu_callout_type
 import com.melanoxy.noteelus.core.resources.composition_menu_delete

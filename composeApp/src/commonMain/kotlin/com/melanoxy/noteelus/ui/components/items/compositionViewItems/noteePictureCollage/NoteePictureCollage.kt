@@ -21,7 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.notee.NoteePictureLook
+import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import kotlinx.coroutines.CoroutineScope

@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.melanoxy.noteelus.ui.theme.codeThemeOf
+import com.melanoxy.noteelus.core.notee.code.theme.codeThemeOf
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import kotlin.time.Instant
 import com.melanoxy.noteelus.core.database.model.SortMode
@@ -42,8 +42,8 @@ import com.melanoxy.noteelus.core.database.dao.TrashedNoteCleanup
 import com.melanoxy.noteelus.core.database.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.zipEntriesOfTree
-import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
+import com.melanoxy.noteelus.core.notee.code.theme.CodeTheme
+import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.CancellationException

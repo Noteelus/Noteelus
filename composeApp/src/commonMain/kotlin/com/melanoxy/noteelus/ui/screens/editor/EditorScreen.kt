@@ -47,7 +47,7 @@ import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
 import com.melanoxy.noteelus.ui.components.items.EditorResultsWay
-import com.melanoxy.noteelus.notee.NoteeEditorResults
+import com.melanoxy.noteelus.core.notee.NoteeEditorResults
 import kotlinx.coroutines.flow.StateFlow
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionChips
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEditorSuggestions

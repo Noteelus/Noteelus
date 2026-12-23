@@ -17,8 +17,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.notee.NoteeShownText
-import com.melanoxy.noteelus.notee.NoteeWideTable
+import com.melanoxy.noteelus.core.notee.NoteeShownText
+import com.melanoxy.noteelus.core.notee.NoteeWideTable
 import kotlin.math.abs
 
 // A table wider than the editor is shown cut to its width and scrolls sideways by columns, as a line

@@ -32,9 +32,9 @@ import coil3.request.ImageRequest
 import coil3.size.Dimension
 import coil3.size.Precision
 import coil3.size.Scale
-import com.melanoxy.noteelus.notee.NoteePictureAlign
-import com.melanoxy.noteelus.notee.NoteePictureCrop
-import com.melanoxy.noteelus.notee.NoteePictureLook
+import com.melanoxy.noteelus.core.notee.NoteePictureAlign
+import com.melanoxy.noteelus.core.notee.NoteePictureCrop
+import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
 import com.melanoxy.noteelus.ui.screens.composition.drawableInPdf

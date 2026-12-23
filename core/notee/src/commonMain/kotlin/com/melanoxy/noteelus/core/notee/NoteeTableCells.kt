@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // What the pane writes for a rectangle of a table's cells, and how it reads and writes the
 // clipboard's tab-separated text: pure functions, as for the table's other edits

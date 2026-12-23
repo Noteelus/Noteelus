@@ -2,6 +2,11 @@ package com.melanoxy.noteelus.notee
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.core.notee.noteeEndBlankLines
+import com.melanoxy.noteelus.core.notee.noteeEndTrimmed
+import com.melanoxy.noteelus.core.notee.noteeLineEndCount
+import com.melanoxy.noteelus.core.notee.noteeShownEmptyLines
+import com.melanoxy.noteelus.core.notee.noteeShowsTheSame
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
 import kotlin.test.Test
 import kotlin.test.assertEquals

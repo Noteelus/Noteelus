@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.notee.NoteeWebClipMode
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
 import com.melanoxy.noteelus.ui.capture.CapturedArtifact
 import com.melanoxy.noteelus.ui.capture.DesktopAnnotationEditorWindow

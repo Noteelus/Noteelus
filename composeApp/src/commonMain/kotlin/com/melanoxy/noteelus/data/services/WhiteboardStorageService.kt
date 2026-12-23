@@ -5,10 +5,10 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.PaneFile
 import com.melanoxy.noteelus.data.vault.SealedNoteFiles
-import com.melanoxy.noteelus.data.whiteboard.BoardElement
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardJsonCodec
-import com.melanoxy.noteelus.data.whiteboard.decodeWhiteboardImageBitmap
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardJsonCodec
+import com.melanoxy.noteelus.core.notee.whiteboard.decodeWhiteboardImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex

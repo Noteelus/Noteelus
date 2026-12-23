@@ -50,8 +50,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.services.isWebUrl
-import com.melanoxy.noteelus.notee.NoteeWebClipMeta
-import com.melanoxy.noteelus.notee.NoteeWebClipMode
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.ui.components.fileTree.formatLocalDate
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox

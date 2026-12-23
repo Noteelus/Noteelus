@@ -1,6 +1,23 @@
 package com.melanoxy.noteelus.notee
 
 import androidx.compose.ui.graphics.isSpecified
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeCellRect
+import com.melanoxy.noteelus.core.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.core.notee.argOf
+import com.melanoxy.noteelus.core.notee.noteeBlockMoveEdits
+import com.melanoxy.noteelus.core.notee.noteePictureCropValue
+import com.melanoxy.noteelus.core.notee.noteePictureKeyEdit
+import com.melanoxy.noteelus.core.notee.noteePictureReset
+import com.melanoxy.noteelus.core.notee.noteePictureWidthValue
+import com.melanoxy.noteelus.core.notee.noteeValuesOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.withNoteeEdits
+import com.melanoxy.noteelus.core.notee.without
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphSettingsUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableAction
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState

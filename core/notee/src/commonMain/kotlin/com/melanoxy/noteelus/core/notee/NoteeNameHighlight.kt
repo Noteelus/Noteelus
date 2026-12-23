@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // A name token under or touching the caret in the raw editor, from start to end in the note's text.
 // table is the table's slug when the token is a column (either after table. or in a captioned table),
@@ -8,7 +8,7 @@ data class NoteeNameToken(
     val start: Int,
     val end: Int,
     val table: String? = null,
-    internal val tableBlockStart: Int = -1,
+    val tableBlockStart: Int = -1,
 )
 
 // One place where a defined name of the note is written, from start to end in the note's text

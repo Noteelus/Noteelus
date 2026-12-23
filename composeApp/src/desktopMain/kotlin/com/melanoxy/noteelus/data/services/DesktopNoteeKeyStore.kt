@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import java.io.File
 
 // The key store of this desktop: a private file on macOS (not the Keychain, see

@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.ASCII_PUNCTUATION
-import com.melanoxy.noteelus.notee.NoteeSpan
-import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap
+import com.melanoxy.noteelus.core.notee.ASCII_PUNCTUATION
+import com.melanoxy.noteelus.core.notee.NoteeSpan
+import com.melanoxy.noteelus.core.notee.parseNoteeInlineWithMap
 
 // The link button and Cmd+K: the selection becomes the text of a link whose address the link field
 // asks for, the same in the editor and in the pane. What is a link is what the pane's reader says,

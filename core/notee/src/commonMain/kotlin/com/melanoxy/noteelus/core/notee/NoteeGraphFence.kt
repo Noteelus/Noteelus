@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // A ```graph, ```graph-line, ```graph-bar or ```graph-pie fence: the title on its fence line, then
 // an x: line and a y: line per series, each holding a formula that gives a list: a literal list, as

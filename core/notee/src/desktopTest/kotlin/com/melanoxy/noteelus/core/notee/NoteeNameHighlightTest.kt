@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import kotlin.random.Random

@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.isNoteeBoxMark
-import com.melanoxy.noteelus.notee.isNoteeSpace
+import com.melanoxy.noteelus.core.notee.isNoteeBoxMark
+import com.melanoxy.noteelus.core.notee.isNoteeSpace
 
 // Sets or removes a heading mark on every line touched by the selection. Level 1, 2 or 3 writes
 // #, ## or ###; level 0 removes any heading mark. Repeating the same level returns to Normal.

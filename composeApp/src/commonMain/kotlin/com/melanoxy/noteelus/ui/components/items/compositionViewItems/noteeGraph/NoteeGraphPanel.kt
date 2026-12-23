@@ -72,9 +72,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.melanoxy.noteelus.notee.NOTEE_GRAPH_COLORS
-import com.melanoxy.noteelus.notee.NOTEE_GRAPH_HEIGHTS
-import com.melanoxy.noteelus.notee.NOTEE_GRAPH_KINDS
+import com.melanoxy.noteelus.core.notee.NOTEE_GRAPH_COLORS
+import com.melanoxy.noteelus.core.notee.NOTEE_GRAPH_HEIGHTS
+import com.melanoxy.noteelus.core.notee.NOTEE_GRAPH_KINDS
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAction
 import com.melanoxy.noteelus.ui.screens.settings.SettingsCard

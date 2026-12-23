@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.filekit.exif.isHeifContainer
 import kotlinx.coroutines.Dispatchers
@@ -6,7 +6,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-internal actual suspend fun normalizeMapPhotoForDisplay(fileName: String, bytes: ByteArray): Pair<String, ByteArray> {
+actual suspend fun normalizeMapPhotoForDisplay(fileName: String, bytes: ByteArray): Pair<String, ByteArray> {
     if (!isHeifContainer(bytes)) return fileName to bytes
     val osName = System.getProperty("os.name").orEmpty().lowercase()
     if (!osName.contains("mac")) return fileName to bytes

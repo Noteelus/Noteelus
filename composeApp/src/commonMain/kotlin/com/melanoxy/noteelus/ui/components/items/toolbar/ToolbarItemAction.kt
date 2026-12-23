@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.toolbar
 
-import com.melanoxy.noteelus.notee.format.TextColor
+import com.melanoxy.noteelus.core.notee.format.TextColor
 
 sealed class ToolbarItemAction {
     data class OnHeadingButtonClicked(val level: Int) : ToolbarItemAction() // 0 (normal),1,2,3

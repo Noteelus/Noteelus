@@ -53,7 +53,7 @@ import com.melanoxy.noteelus.data.vault.SealedFileOpener
 import com.melanoxy.noteelus.data.vault.SealedSoundPlayer
 import com.melanoxy.noteelus.data.vault.SealedVideoPlayer
 import com.melanoxy.noteelus.data.vault.SystemClipboard
-import com.melanoxy.noteelus.notee.NoteeApiFetcher
+import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import io.ktor.client.engine.js.Js
 import org.koin.dsl.module
 import kotlin.js.ExperimentalWasmJsInterop

@@ -1,5 +1,5 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.parser
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
+package com.melanoxy.noteelus.core.notee.code.parser
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.Prettify
 
 
 interface Parser {

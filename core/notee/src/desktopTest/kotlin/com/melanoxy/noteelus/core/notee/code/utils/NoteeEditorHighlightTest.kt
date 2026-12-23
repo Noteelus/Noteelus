@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.utils
+package com.melanoxy.noteelus.core.notee.code.utils
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import com.melanoxy.noteelus.ui.theme.codeThemeOf
+import com.melanoxy.noteelus.core.notee.code.theme.codeThemeOf
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlin.test.Test
 import kotlin.test.assertEquals

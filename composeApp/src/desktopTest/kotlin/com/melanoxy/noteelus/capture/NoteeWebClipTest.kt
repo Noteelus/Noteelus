@@ -1,16 +1,16 @@
 package com.melanoxy.noteelus.capture
 
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeWebClipCrop
-import com.melanoxy.noteelus.notee.NoteeWebClipMeta
-import com.melanoxy.noteelus.notee.NoteeWebClipMode
-import com.melanoxy.noteelus.notee.collectWebClipContainers
-import com.melanoxy.noteelus.notee.formatWebClipBlock
-import com.melanoxy.noteelus.notee.hasWebClipSnapshot
-import com.melanoxy.noteelus.notee.isWebClip
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.parseWebClipMeta
-import com.melanoxy.noteelus.notee.updateWebClipBlockInNote
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeWebClipCrop
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
+import com.melanoxy.noteelus.core.notee.collectWebClipContainers
+import com.melanoxy.noteelus.core.notee.formatWebClipBlock
+import com.melanoxy.noteelus.core.notee.hasWebClipSnapshot
+import com.melanoxy.noteelus.core.notee.isWebClip
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.parseWebClipMeta
+import com.melanoxy.noteelus.core.notee.updateWebClipBlockInNote
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.theme
+package com.melanoxy.noteelus.core.notee.code.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
+import com.melanoxy.noteelus.core.notee.code.parser.ParseResult
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.Prettify
 import com.melanoxy.noteelus.core.designsystem.theme.CanaryYellowColor
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor

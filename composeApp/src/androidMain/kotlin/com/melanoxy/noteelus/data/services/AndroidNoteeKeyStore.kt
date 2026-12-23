@@ -4,7 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.InvalidKeyException

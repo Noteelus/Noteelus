@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.importing
 
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

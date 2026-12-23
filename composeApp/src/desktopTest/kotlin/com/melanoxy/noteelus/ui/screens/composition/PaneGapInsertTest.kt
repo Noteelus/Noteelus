@@ -8,8 +8,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

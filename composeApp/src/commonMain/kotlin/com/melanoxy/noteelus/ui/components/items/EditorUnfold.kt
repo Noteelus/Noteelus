@@ -28,9 +28,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.melanoxy.noteelus.notee.NoteeFold
-import com.melanoxy.noteelus.notee.NoteeShownText
-import com.melanoxy.noteelus.notee.noteeUnfoldedCaret
+import com.melanoxy.noteelus.core.notee.NoteeFold
+import com.melanoxy.noteelus.core.notee.NoteeShownText
+import com.melanoxy.noteelus.core.notee.noteeUnfoldedCaret
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.editor_fold_click_hint

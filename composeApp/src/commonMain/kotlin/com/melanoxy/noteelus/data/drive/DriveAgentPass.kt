@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.core.database.model.folderId
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
-import com.melanoxy.noteelus.notee.isNoteeUuid
+import com.melanoxy.noteelus.core.notee.isNoteeUuid
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock

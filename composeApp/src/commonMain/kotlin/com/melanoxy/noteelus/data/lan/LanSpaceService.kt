@@ -24,8 +24,8 @@ import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
-import com.melanoxy.noteelus.notee.format.hasPendingImports
-import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
+import com.melanoxy.noteelus.core.notee.format.hasPendingImports
+import com.melanoxy.noteelus.core.notee.format.stripPendingImportEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

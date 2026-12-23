@@ -1,5 +1,24 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_RATIO
+import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_RATIO_ORIGINAL
+import com.melanoxy.noteelus.core.notee.NOTEE_VIDEO_POSTER
+import com.melanoxy.noteelus.core.notee.NoteeEdit
+import com.melanoxy.noteelus.core.notee.NoteePictureAlign
+import com.melanoxy.noteelus.core.notee.NoteePictureCrop
+import com.melanoxy.noteelus.core.notee.NoteePictureLook
+import com.melanoxy.noteelus.core.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.core.notee.noteeGalleryOrderEdits
+import com.melanoxy.noteelus.core.notee.noteePictureCropFrameValue
+import com.melanoxy.noteelus.core.notee.noteePictureCropValue
+import com.melanoxy.noteelus.core.notee.noteePictureKeyEdit
+import com.melanoxy.noteelus.core.notee.noteePictureKeyRemoval
+import com.melanoxy.noteelus.core.notee.noteePictureReset
+import com.melanoxy.noteelus.core.notee.noteePictureWidthValue
+import com.melanoxy.noteelus.core.notee.noteeVideoLookOf
+import com.melanoxy.noteelus.core.notee.noteeVideoPosterValue
+import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.core.notee.withNoteeEdits
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteePictureDecodeSize
 import kotlin.test.Test
 import kotlin.test.assertEquals

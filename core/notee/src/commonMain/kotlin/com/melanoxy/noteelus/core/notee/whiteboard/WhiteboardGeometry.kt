@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.whiteboard
+package com.melanoxy.noteelus.core.notee.whiteboard
 
 import kotlin.math.PI
 import kotlin.math.abs

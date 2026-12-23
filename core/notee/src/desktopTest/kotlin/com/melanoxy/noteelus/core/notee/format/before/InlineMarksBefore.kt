@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.notee.format.before
+package com.melanoxy.noteelus.core.notee.format.before
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.format.TextColor
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.TextColor
 
 // Test only. The toolbar's inline marks as main had them on 13 November 2026, before a mark asked
 // inside a span of that mark took it out of the part: what InlineMarksPropertyTest compares the

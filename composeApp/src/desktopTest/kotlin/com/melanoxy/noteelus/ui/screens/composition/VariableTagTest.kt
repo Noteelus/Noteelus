@@ -1,12 +1,12 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
-import com.melanoxy.noteelus.notee.NoteeField
-import com.melanoxy.noteelus.notee.NoteeFieldCard
-import com.melanoxy.noteelus.notee.noteeFieldValueOf
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.readNoteeField
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeDirectiveProblem
+import com.melanoxy.noteelus.core.notee.NoteeField
+import com.melanoxy.noteelus.core.notee.NoteeFieldCard
+import com.melanoxy.noteelus.core.notee.noteeFieldValueOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.readNoteeField
 import com.melanoxy.noteelus.ui.screens.editor.NASTY_VARIABLE_VALUES
 import kotlin.random.Random
 import kotlin.test.Test

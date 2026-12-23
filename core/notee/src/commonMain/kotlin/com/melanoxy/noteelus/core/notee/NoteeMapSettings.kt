@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.designsystem.theme.toNoteeColorCode
 import kotlin.math.abs

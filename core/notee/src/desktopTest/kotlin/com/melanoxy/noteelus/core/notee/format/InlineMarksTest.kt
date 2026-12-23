@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.NoteeColor
-import com.melanoxy.noteelus.notee.NoteeSpan
-import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeSpan
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

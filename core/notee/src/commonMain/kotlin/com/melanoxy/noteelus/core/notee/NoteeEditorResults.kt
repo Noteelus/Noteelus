@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // The results of a note's formulas, for the raw editor to show beside them: a cell's =formula, a
 // ${formula} or a $name of a text, a ::var line's computed value. They come from the values the pane

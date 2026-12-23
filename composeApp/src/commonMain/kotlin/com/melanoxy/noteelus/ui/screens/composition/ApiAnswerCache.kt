@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.notee.NoteeJsonResult
-import com.melanoxy.noteelus.notee.readNoteeJson
+import com.melanoxy.noteelus.core.notee.NoteeJsonResult
+import com.melanoxy.noteelus.core.notee.readNoteeJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

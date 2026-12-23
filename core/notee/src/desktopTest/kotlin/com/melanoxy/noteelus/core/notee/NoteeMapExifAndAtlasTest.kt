@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.filekit.exif.isHeifContainer
 import com.melanoxy.noteelus.core.filekit.exif.readMapPhotoExif

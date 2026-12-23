@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // The values of a note (4.7, 4.9, 4.11): its fields and its named tables, one namespace compared in
 // any case, where a name defined a second time names nothing and its definition gets a chip. Each

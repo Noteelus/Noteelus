@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.searchBar
+package com.melanoxy.noteelus.core.notee.code.utils
 
 import org.jetbrains.compose.resources.StringResource
 

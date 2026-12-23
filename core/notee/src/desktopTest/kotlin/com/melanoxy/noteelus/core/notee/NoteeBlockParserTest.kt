@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors

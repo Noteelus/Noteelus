@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 
-import com.melanoxy.noteelus.notee.readNoteeGraph
+import com.melanoxy.noteelus.core.notee.readNoteeGraph
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.nextUp

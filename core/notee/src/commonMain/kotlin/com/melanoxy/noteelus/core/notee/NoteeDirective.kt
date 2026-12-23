@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // A line directive: ::name[label]{attributes} alone on its line, from its start, as
 // ::var[Budget]{budget=80}. The label and the braces can each be left out, and a space can go
@@ -124,7 +124,7 @@ internal fun readNoteeAttributes(text: String, open: Int, end: Int): List<NoteeA
 // The text without the {settings} that may end it, read as the attributes of a directive: the
 // title of a graph, the text of a Table: line, a header of a table. A {…} that holds no settings, as
 // {2026}, is part of the text
-internal fun String.withoutNoteeSettings(): String {
+fun String.withoutNoteeSettings(): String {
     val open = lastIndexOf('{')
     val hasSettings = open >= 0 && isNoteeAttributes(this, open, length)
     return if (hasSettings) substring(0, open).trimNoteeSpaces() else this

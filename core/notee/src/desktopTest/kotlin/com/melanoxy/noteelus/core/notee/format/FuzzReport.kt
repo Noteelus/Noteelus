@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
 import kotlin.random.Random

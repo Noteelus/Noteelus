@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.parser
+package com.melanoxy.noteelus.core.notee.code.parser
 
 class ParseResult(
     /**

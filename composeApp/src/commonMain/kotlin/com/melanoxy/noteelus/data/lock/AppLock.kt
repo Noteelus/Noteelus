@@ -6,7 +6,7 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.canKeepKeys
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

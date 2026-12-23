@@ -2,10 +2,10 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTabl
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.NoteeCellRect
-import com.melanoxy.noteelus.notee.NoteeColor
-import com.melanoxy.noteelus.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.NoteeCellRect
+import com.melanoxy.noteelus.core.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import org.jetbrains.compose.resources.StringResource
 

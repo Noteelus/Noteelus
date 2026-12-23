@@ -37,9 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.LocalAppConfiguration
-import com.melanoxy.noteelus.notee.NoteeFieldSettings
-import com.melanoxy.noteelus.notee.isNoteeFieldName
-import com.melanoxy.noteelus.notee.noteeValueFitsType
+import com.melanoxy.noteelus.core.notee.NoteeFieldSettings
+import com.melanoxy.noteelus.core.notee.isNoteeFieldName
+import com.melanoxy.noteelus.core.notee.noteeValueFitsType
 import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox

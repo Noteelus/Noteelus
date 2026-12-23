@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
 
 import androidx.compose.runtime.Composable
-import com.melanoxy.noteelus.notee.NoteeColor
-import com.melanoxy.noteelus.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.core.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.ColorSwatch
 import com.melanoxy.noteelus.ui.screens.composition.tint

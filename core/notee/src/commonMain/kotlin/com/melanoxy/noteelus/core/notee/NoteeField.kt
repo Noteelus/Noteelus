@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // A field: ::var[label]{name=value settings}, as ::var-ro-num[Budget (€)]{budget=80}. Its levels
 // can go in any order and any case: edit, ro or hide for its mode, str, num, int, bool or choice for
@@ -26,8 +26,8 @@ data class NoteeField(
 data class NoteeFieldCard(val problem: NoteeDirectiveProblem, val args: List<String> = emptyList()) : NoteeFieldOrCard
 
 // The levels of a ::var line: its modes, then its types. The editor offers them as it is typed
-internal val NOTEE_FIELD_MODES = listOf("edit", "ro", "hide")
-internal val NOTEE_FIELD_TYPES = listOf("str", "num", "int", "bool", "choice")
+val NOTEE_FIELD_MODES = listOf("edit", "ro", "hide")
+val NOTEE_FIELD_TYPES = listOf("str", "num", "int", "bool", "choice")
 
 // The setting of a ::var that lists its choices, after its name=value
 const val NOTEE_FIELD_OPTIONS = "options"

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // A linked note (4.18): ::note[label]{name=<uuid>}. The first name=value is the link: its name joins
 // the note's names, and its value is the uuid of the other note. The attributes after it are

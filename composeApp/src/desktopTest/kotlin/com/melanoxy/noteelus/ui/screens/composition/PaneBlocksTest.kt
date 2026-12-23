@@ -243,7 +243,7 @@ class PaneBlocksTest {
         openNote()
         val session = app.noteRepository.noteEditorSession
         val older = note.replace("# Courses", "# Coursez")
-        val parts = com.melanoxy.noteelus.notee.parseNoteeBlocks(older).filter { it !is com.melanoxy.noteelus.notee.NoteeBlock.Blank }
+        val parts = com.melanoxy.noteelus.core.notee.parseNoteeBlocks(older).filter { it !is com.melanoxy.noteelus.core.notee.NoteeBlock.Blank }
         var written = true
         app.ui { written = session.writePaneMove(app.bufferId, older, parts[2].start until parts[2].end, parts[1].start until parts[1].end, after = false) }
         assertFalse(written)

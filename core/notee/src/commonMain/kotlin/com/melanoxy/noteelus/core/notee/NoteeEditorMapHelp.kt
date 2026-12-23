@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // Assisted editing for ```map / ```map-3d / ```map-2d blocks in the raw editor, mirroring
 // NoteeEditorTableHelp: smart Enter & Tab indentation, step targeting, right-click actions

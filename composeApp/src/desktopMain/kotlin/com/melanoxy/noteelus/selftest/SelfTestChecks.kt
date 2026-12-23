@@ -33,8 +33,8 @@ import com.melanoxy.noteelus.data.services.WindowsNoteeKeyStore
 import com.melanoxy.noteelus.data.services.canKeepKeys
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.data.services.letGoOfVideos
-import com.melanoxy.noteelus.notee.NoteeKey
-import com.melanoxy.noteelus.notee.NoteeTableAligner
+import com.melanoxy.noteelus.core.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeTableAligner
 import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
 import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
 import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform

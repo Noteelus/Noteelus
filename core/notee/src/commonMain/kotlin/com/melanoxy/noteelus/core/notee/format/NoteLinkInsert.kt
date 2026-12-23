@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.noteeNoteLinkLine
-import com.melanoxy.noteelus.notee.noteeNoteLinkName
+import com.melanoxy.noteelus.core.notee.noteeNoteLinkLine
+import com.melanoxy.noteelus.core.notee.noteeNoteLinkName
 
 // « Lier une note »: the line ::note[<title>]{<name>=<uuid>} for the note picked, with a blank line
 // around it (principle 8). It takes the place of the cursor's line when that line is empty, and goes

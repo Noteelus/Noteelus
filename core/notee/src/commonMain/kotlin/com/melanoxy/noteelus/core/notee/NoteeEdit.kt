@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // One change the rendered pane writes into a block of the note: its text from start until end
 // replaced by text, in the offsets of the block's own text

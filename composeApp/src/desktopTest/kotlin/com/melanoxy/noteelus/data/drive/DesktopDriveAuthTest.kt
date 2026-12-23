@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.data.services.NoteeKeyInfo
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.SecretToolNoteeKeyStore
 import com.melanoxy.noteelus.data.services.WindowsNoteeKeyStore
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond

@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
-internal actual suspend fun normalizeMapPhotoForDisplay(
+actual suspend fun normalizeMapPhotoForDisplay(
     fileName: String,
     bytes: ByteArray,
 ): Pair<String, ByteArray> = fileName to bytes

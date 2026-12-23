@@ -1,13 +1,13 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.NoteeColor
-import com.melanoxy.noteelus.notee.NoteeInline
-import com.melanoxy.noteelus.notee.NoteeShownMap
-import com.melanoxy.noteelus.notee.NoteeSpan
-import com.melanoxy.noteelus.notee.noteeShownStylesOf
-import com.melanoxy.noteelus.notee.parseNoteeInline
-import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap
+import com.melanoxy.noteelus.core.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeInline
+import com.melanoxy.noteelus.core.notee.NoteeShownMap
+import com.melanoxy.noteelus.core.notee.NoteeSpan
+import com.melanoxy.noteelus.core.notee.noteeShownStylesOf
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.parseNoteeInlineWithMap
 import com.melanoxy.noteelus.core.common.normalizeHexColor
 
 // The colours the toolbar offers for text coloring, written :red[text], :green[text], :blue[text], or :c-rrggbb[text].

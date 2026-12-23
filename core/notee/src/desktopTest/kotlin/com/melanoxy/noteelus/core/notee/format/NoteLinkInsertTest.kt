@@ -1,12 +1,12 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.NoteeLinkCard
-import com.melanoxy.noteelus.notee.NoteeLinkProblem
-import com.melanoxy.noteelus.notee.NoteeNoteLink
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.readNoteeNoteLink
+import com.melanoxy.noteelus.core.notee.NoteeLinkCard
+import com.melanoxy.noteelus.core.notee.NoteeLinkProblem
+import com.melanoxy.noteelus.core.notee.NoteeNoteLink
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.readNoteeNoteLink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

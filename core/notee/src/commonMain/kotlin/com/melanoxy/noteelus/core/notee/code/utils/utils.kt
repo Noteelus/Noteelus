@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.utils
+package com.melanoxy.noteelus.core.notee.code.utils
 
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.StylePattern
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.StylePattern
 
 internal fun MutableList<StylePattern>.new(
     tokenStyle: String,

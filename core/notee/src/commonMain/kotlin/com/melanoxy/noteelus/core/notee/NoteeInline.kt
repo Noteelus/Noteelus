@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.common.normalizeHexColor
 
@@ -51,7 +51,7 @@ sealed class NoteeSpan {
 // address of a link, the class of any other style. The pane and the toolbar's marks write nothing
 // that leaves them as they were. Each span is gone through once: a whole note selected is read in a
 // time that grows with its length
-internal fun noteeShownStylesOf(inline: NoteeInline): List<Set<Any>> {
+fun noteeShownStylesOf(inline: NoteeInline): List<Set<Any>> {
     val styles = arrayOfNulls<MutableSet<Any>>(inline.text.length)
     inline.spans.forEach { span ->
         val style: Any = when (span) {
@@ -124,7 +124,7 @@ fun findNoteeStyleMarks(text: String): List<NoteeMark> {
     return marks
 }
 
-internal fun mayHaveNoteeInlineMarkup(text: String): Boolean {
+fun mayHaveNoteeInlineMarkup(text: String): Boolean {
     val len = text.length
     if (len == 0) return false
     if (len == 3 && text[0] == '[' && text[2] == ']' && (text[1] == ' ' || text[1] == 'x' || text[1] == 'X')) return false

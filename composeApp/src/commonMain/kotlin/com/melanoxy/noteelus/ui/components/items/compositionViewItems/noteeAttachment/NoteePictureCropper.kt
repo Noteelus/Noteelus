@@ -5,7 +5,7 @@ import androidx.compose.foundation.Canvas
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuLook
 import com.melanoxy.noteelus.ui.components.items.menu.LocalNoteeMenuSizes
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
-import com.melanoxy.noteelus.notee.NoteePictureAlign
+import com.melanoxy.noteelus.core.notee.NoteePictureAlign
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
@@ -79,10 +79,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.notee.NOTEE_PICTURE_CROP
-import com.melanoxy.noteelus.notee.NoteePictureCrop
-import com.melanoxy.noteelus.notee.NoteePictureLook
-import com.melanoxy.noteelus.notee.noteePictureCropFrameValue
+import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_CROP
+import com.melanoxy.noteelus.core.notee.NoteePictureCrop
+import com.melanoxy.noteelus.core.notee.NoteePictureLook
+import com.melanoxy.noteelus.core.notee.noteePictureCropFrameValue
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding

@@ -29,22 +29,22 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.database.model.ContainerColor
-import com.melanoxy.noteelus.data.whiteboard.AlignmentGuide
-import com.melanoxy.noteelus.data.whiteboard.BoardArrowHead
-import com.melanoxy.noteelus.data.whiteboard.BoardBackdrop
-import com.melanoxy.noteelus.data.whiteboard.BoardBounds
-import com.melanoxy.noteelus.data.whiteboard.BoardCamera
-import com.melanoxy.noteelus.data.whiteboard.BoardColor
-import com.melanoxy.noteelus.data.whiteboard.BoardConnectorRouting
-import com.melanoxy.noteelus.data.whiteboard.BoardElement
-import com.melanoxy.noteelus.data.whiteboard.BoardFillStyle
-import com.melanoxy.noteelus.data.whiteboard.BoardFontStyle
-import com.melanoxy.noteelus.data.whiteboard.BoardPoint
-import com.melanoxy.noteelus.data.whiteboard.BoardShapeKind
-import com.melanoxy.noteelus.data.whiteboard.BoardStrokeStyle
-import com.melanoxy.noteelus.data.whiteboard.BoardTextAlign
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
+import com.melanoxy.noteelus.core.notee.whiteboard.AlignmentGuide
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardArrowHead
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardBackdrop
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardBounds
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardCamera
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardColor
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardConnectorRouting
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardFillStyle
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardFontStyle
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardPoint
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardShapeKind
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardStrokeStyle
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardTextAlign
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardGeometry
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.containerSwatchOf
 import kotlin.math.PI
@@ -905,8 +905,9 @@ private fun DrawScope.drawConnectorElement(
     val effect = strokePathEffect(connector.strokeStyle, width)
 
     val path = Path()
-    if (connector.routing == BoardConnectorRouting.CURVED && resolved.curvedControlPoint != null) {
-        val cp = resolved.curvedControlPoint
+    val curvedControlPoint = resolved.curvedControlPoint
+    if (connector.routing == BoardConnectorRouting.CURVED && curvedControlPoint != null) {
+        val cp = curvedControlPoint
         path.moveTo(pts.first().x, pts.first().y)
         path.quadraticTo(cp.x, cp.y, pts.last().x, pts.last().y)
     } else if (connector.routing == BoardConnectorRouting.ELBOW && pts.size > 2) {

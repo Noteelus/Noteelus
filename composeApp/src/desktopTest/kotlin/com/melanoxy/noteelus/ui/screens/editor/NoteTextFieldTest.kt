@@ -18,8 +18,8 @@ import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
+import com.melanoxy.noteelus.core.notee.code.parser.ParseResult
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.Prettify
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalSoftKeyboardInUse
 import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString

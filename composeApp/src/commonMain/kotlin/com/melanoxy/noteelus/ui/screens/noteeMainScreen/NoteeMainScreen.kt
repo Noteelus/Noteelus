@@ -69,7 +69,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
-import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
+import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
 import com.melanoxy.noteelus.ui.components.fileTree.LocalExplorerDrag
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.LocalWhiteboardPeekHost
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.WhiteboardPeekHost

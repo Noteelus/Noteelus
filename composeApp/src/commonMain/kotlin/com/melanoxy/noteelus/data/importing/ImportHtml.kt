@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.importing
 
-import com.melanoxy.noteelus.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeColor
 
 private const val MAX_HTML_DEPTH = 64
 

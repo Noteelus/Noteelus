@@ -2,6 +2,14 @@ package com.melanoxy.noteelus.notee
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteePiece
+import com.melanoxy.noteelus.core.notee.NoteePieceLanding
+import com.melanoxy.noteelus.core.notee.isNoteeSpace
+import com.melanoxy.noteelus.core.notee.noteePieceMoveEdits
+import com.melanoxy.noteelus.core.notee.noteePieceMoved
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.withNoteeEdits
 import com.melanoxy.noteelus.data.repository.noteRepository.FakeFolderDao
 import com.melanoxy.noteelus.data.repository.noteRepository.FakeNoteDao
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession

@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.notee.NoteePictureCrop
-import com.melanoxy.noteelus.notee.noteeEmbedReplacedEdit
-import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.core.notee.NoteePictureCrop
+import com.melanoxy.noteelus.core.notee.noteeEmbedReplacedEdit
+import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertEquals

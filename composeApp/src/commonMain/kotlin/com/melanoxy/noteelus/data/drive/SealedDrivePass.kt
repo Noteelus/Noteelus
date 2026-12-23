@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.OpenContainer
 import com.melanoxy.noteelus.data.vault.OpenedFolder
 import com.melanoxy.noteelus.data.vault.OpenedNote
-import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
+import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
 import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow

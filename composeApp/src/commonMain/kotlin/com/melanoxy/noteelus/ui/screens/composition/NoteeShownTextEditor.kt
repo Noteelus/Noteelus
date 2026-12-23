@@ -11,11 +11,11 @@ import com.melanoxy.noteelus.data.lan.isStaleRemoteSelectionEvent
 import com.melanoxy.noteelus.data.lan.mapCompositionAcrossDiff
 import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
-import com.melanoxy.noteelus.notee.format.LinkEdit
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.format.linkEdit
-import com.melanoxy.noteelus.notee.format.withLinkField
-import com.melanoxy.noteelus.notee.format.withoutLink
+import com.melanoxy.noteelus.core.notee.format.LinkEdit
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.linkEdit
+import com.melanoxy.noteelus.core.notee.format.withLinkField
+import com.melanoxy.noteelus.core.notee.format.withoutLink
 
 // The tag over each group of a shown text the caret steps over as one character: a value, a chip,
 // the → of ->, the label of a directive Notee 1 does not know

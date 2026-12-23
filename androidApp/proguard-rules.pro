@@ -17,7 +17,7 @@
 -keep class com.melanoxy.noteelus.data.keychain.autofill.AutofillAuthActivity { *; }
 -keep class com.melanoxy.noteelus.data.keychain.** { *; }
 -keep class com.melanoxy.noteelus.data.agenda.** { *; }
--keep class com.melanoxy.noteelus.data.whiteboard.** { *; }
+-keep class com.melanoxy.noteelus.core.notee.whiteboard.** { *; }
 
 # WorkManager background Drive sync & Agenda reminder workers
 -keep class com.melanoxy.noteelus.data.drive.DriveSyncWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }

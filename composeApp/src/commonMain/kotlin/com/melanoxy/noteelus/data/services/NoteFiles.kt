@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.data.vault.uuidsIn
-import com.melanoxy.noteelus.notee.format.StoredAttachment
+import com.melanoxy.noteelus.core.notee.format.StoredAttachment
 import com.melanoxy.noteelus.core.filekit.core.PlatformInputStream
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.close

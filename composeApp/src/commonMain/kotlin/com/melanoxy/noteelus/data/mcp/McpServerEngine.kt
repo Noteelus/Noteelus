@@ -37,26 +37,26 @@ import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.database.model.NoteIcon
-import com.melanoxy.noteelus.data.whiteboard.BoardBackdrop
-import com.melanoxy.noteelus.data.whiteboard.BoardElement
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardJsonCodec
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardOperations
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeLinked
-import com.melanoxy.noteelus.notee.NoteeNoteLink
-import com.melanoxy.noteelus.notee.formatNoteeBoardFence
-import com.melanoxy.noteelus.notee.isNoteeNoteLink
-import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
-import com.melanoxy.noteelus.notee.noteeBoardKindOf
-import com.melanoxy.noteelus.notee.noteeBoardRewriteBlock
-import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
-import com.melanoxy.noteelus.notee.noteeExportedSchemaOf
-import com.melanoxy.noteelus.notee.noteeLinkedValuesOf
-import com.melanoxy.noteelus.notee.parseNoteeBlocksUnprobed
-import com.melanoxy.noteelus.notee.parseNoteeBoardFence
-import com.melanoxy.noteelus.notee.readNoteeNoteLink
-import com.melanoxy.noteelus.notee.withNoteeEdits
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardBackdrop
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardJsonCodec
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardOperations
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeLinked
+import com.melanoxy.noteelus.core.notee.NoteeNoteLink
+import com.melanoxy.noteelus.core.notee.formatNoteeBoardFence
+import com.melanoxy.noteelus.core.notee.isNoteeNoteLink
+import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
+import com.melanoxy.noteelus.core.notee.noteeBoardKindOf
+import com.melanoxy.noteelus.core.notee.noteeBoardRewriteBlock
+import com.melanoxy.noteelus.core.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.core.notee.noteeExportedSchemaOf
+import com.melanoxy.noteelus.core.notee.noteeLinkedValuesOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocksUnprobed
+import com.melanoxy.noteelus.core.notee.parseNoteeBoardFence
+import com.melanoxy.noteelus.core.notee.readNoteeNoteLink
+import com.melanoxy.noteelus.core.notee.withNoteeEdits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
@@ -2073,8 +2073,9 @@ class McpServerEngine(
             return@withAccessibleNote McpToolCallResult.error("Target whiteboard block not found.", code = "WHITEBOARD_NOT_FOUND")
         }
         val targetSpec = parseNoteeBoardFence(targetBlock)
-        val baseDoc = if (targetSpec.storedFileName != null) {
-            storageSvc.loadBoard(targetResolved.note.id, targetSpec.storedFileName) ?: WhiteboardDocument()
+        val targetStoredFileName = targetSpec.storedFileName
+        val baseDoc = if (targetStoredFileName != null) {
+            storageSvc.loadBoard(targetResolved.note.id, targetStoredFileName) ?: WhiteboardDocument()
         } else {
             WhiteboardDocument()
         }

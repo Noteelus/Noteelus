@@ -116,7 +116,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.data.services.PdfDocumentInfo
 import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
-import com.melanoxy.noteelus.notee.NoteePictureLook
+import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
 import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton

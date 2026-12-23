@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.prettify
+package com.melanoxy.noteelus.core.notee.code.prettify
 
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.Parser
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Job
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
+import com.melanoxy.noteelus.core.notee.code.parser.ParseResult
+import com.melanoxy.noteelus.core.notee.code.parser.Parser
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.Job
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.Prettify
 
 class PrettifyParser(
 ) : Parser {

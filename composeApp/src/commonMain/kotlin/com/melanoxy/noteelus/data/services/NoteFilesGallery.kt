@@ -16,10 +16,10 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.data.vault.uuidsIn
-import com.melanoxy.noteelus.notee.noteeBoardAttachmentsWithLegendsOf
-import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
-import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
-import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.core.notee.noteeBoardAttachmentsWithLegendsOf
+import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.core.notee.noteeTableEmbedsIn
+import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.core.common.FileType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first

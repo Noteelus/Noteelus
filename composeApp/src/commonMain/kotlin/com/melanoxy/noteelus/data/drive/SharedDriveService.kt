@@ -25,9 +25,9 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WrongSizeException
-import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
-import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
-import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.core.notee.noteeTableEmbedsIn
+import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

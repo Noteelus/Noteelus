@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // What the settings dialog of a field shows and gives back: the parts of a ::var line it can change.
 // The label is the inline source as typed, empty when the line has none. The value is never part of

@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.importing
 
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.parseNoteeInline
-import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.CRC32

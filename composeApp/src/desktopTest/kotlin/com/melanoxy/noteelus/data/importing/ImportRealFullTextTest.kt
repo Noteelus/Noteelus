@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.importing
 
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeSpan
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeSpan
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.ui.components.importLostLine
 import kotlin.test.Test
 import kotlin.test.assertEquals

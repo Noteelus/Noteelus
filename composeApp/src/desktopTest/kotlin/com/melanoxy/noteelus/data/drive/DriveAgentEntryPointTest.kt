@@ -6,9 +6,9 @@ import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
-import com.melanoxy.noteelus.notee.isNoteeUuid
-import com.melanoxy.noteelus.notee.noteeExportedSchemaOf
-import com.melanoxy.noteelus.notee.noteeParseProbe
+import com.melanoxy.noteelus.core.notee.isNoteeUuid
+import com.melanoxy.noteelus.core.notee.noteeExportedSchemaOf
+import com.melanoxy.noteelus.core.notee.noteeParseProbe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

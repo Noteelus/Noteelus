@@ -28,9 +28,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.notee.NOTEE_PICTURE_CROP
-import com.melanoxy.noteelus.notee.NoteePictureCrop
-import com.melanoxy.noteelus.notee.noteeTileCropValue
+import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_CROP
+import com.melanoxy.noteelus.core.notee.NoteePictureCrop
+import com.melanoxy.noteelus.core.notee.noteeTileCropValue
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSlider
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize

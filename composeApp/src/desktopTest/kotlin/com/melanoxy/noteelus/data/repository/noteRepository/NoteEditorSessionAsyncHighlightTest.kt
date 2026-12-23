@@ -13,10 +13,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.EditorBandTag
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.patchHighlightedSpans
-import com.melanoxy.noteelus.ui.theme.codeThemeOf
+import com.melanoxy.noteelus.core.notee.code.utils.EditorBandTag
+import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
+import com.melanoxy.noteelus.core.notee.code.utils.patchHighlightedSpans
+import com.melanoxy.noteelus.core.notee.code.theme.codeThemeOf
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy

@@ -28,14 +28,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.notee.NoteeEditorTableAction
-import com.melanoxy.noteelus.notee.NoteeEditorTableTarget
-import com.melanoxy.noteelus.notee.NoteeShownText
-import com.melanoxy.noteelus.notee.NoteeWideTable
-import com.melanoxy.noteelus.notee.noteeEditorTableApply
-import com.melanoxy.noteelus.notee.noteeEditorTableEnter
-import com.melanoxy.noteelus.notee.noteeEditorTableTab
-import com.melanoxy.noteelus.notee.noteeEditorTableTargetAt
+import com.melanoxy.noteelus.core.notee.NoteeEditorTableAction
+import com.melanoxy.noteelus.core.notee.NoteeEditorTableTarget
+import com.melanoxy.noteelus.core.notee.NoteeShownText
+import com.melanoxy.noteelus.core.notee.NoteeWideTable
+import com.melanoxy.noteelus.core.notee.noteeEditorTableApply
+import com.melanoxy.noteelus.core.notee.noteeEditorTableEnter
+import com.melanoxy.noteelus.core.notee.noteeEditorTableTab
+import com.melanoxy.noteelus.core.notee.noteeEditorTableTargetAt
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import kotlinx.coroutines.withTimeoutOrNull
 

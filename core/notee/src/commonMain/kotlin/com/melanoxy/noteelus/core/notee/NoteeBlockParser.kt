@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -13,7 +13,7 @@ fun parseNoteeBlocks(text: String): List<NoteeBlock> {
 // Told of every reading of a whole note, with its length, for the test that measures the app's
 // work. Always null in the app
 @kotlin.concurrent.Volatile
-internal var noteeParseProbe: ((length: Int) -> Unit)? = null
+var noteeParseProbe: ((length: Int) -> Unit)? = null
 
 // The parts of the note, and what the editor says about the lines a table nearly holds, from one
 // reading of it. The pane and the editor's hints both ask for each text the editor holds, at the
@@ -30,7 +30,7 @@ internal fun noteeBlocksAndHintsOf(text: String): Pair<List<NoteeBlock>, List<No
 }
 
 // The parts of the note, from the reading the editor's hints share
-internal fun noteeSharedBlocksOf(text: String): List<NoteeBlock> = noteeBlocksAndHintsOf(text).first
+fun noteeSharedBlocksOf(text: String): List<NoteeBlock> = noteeBlocksAndHintsOf(text).first
 
 // A text and its reading, made once by the first that asks for it
 private class SharedReading(val text: String) {
@@ -159,7 +159,7 @@ internal fun parseNoteeTableSlice(slice: String): NoteeBlock.Table? =
     NoteeBlockParser(slice).parse().lastOrNull() as? NoteeBlock.Table
 
 // Reads blocks for background schema extraction (e.g. Drive INDEX.md) without triggering noteeParseProbe
-internal fun parseNoteeBlocksUnprobed(text: String): List<NoteeBlock> =
+fun parseNoteeBlocksUnprobed(text: String): List<NoteeBlock> =
     NoteeBlockParser(text).parse()
 
 // Whether a line of the note starts at offset. The first line starts after the BOM some editors
@@ -187,7 +187,7 @@ fun Char.isNoteeSpace() = this == ' ' || this == '\t' || this == '\u00A0' || thi
 // What a box holds between its [ ]: a space when it is not ticked, x or X when it is
 fun Char.isNoteeBoxMark() = isNoteeSpace() || this == 'x' || this == 'X'
 
-internal fun String.trimNoteeSpaces() = trim { it.isNoteeSpace() }
+fun String.trimNoteeSpaces() = trim { it.isNoteeSpace() }
 
 // Whether the language of a fence names a component of a newer version of Notee: a word under one of
 // the roots Notee keeps for its own fences, as data-csv, that names none of the graphs of Notee 1.
@@ -198,7 +198,7 @@ fun isUnknownNoteeComponent(language: String): Boolean =
 // So that a code block never becomes a component of Notee later
 private val NOTEE_FENCE_ROOTS = setOf("graph", "map", "api", "data", "form")
 
-internal val NOTEE_GRAPH_FENCES = setOf("graph", "graph-line", "graph-bar", "graph-pie")
+val NOTEE_GRAPH_FENCES = setOf("graph", "graph-line", "graph-bar", "graph-pie")
 
 // How many levels a list has at most: the reading of what is nested goes no deeper
 private const val MAX_LIST_LEVELS = 8
@@ -208,7 +208,7 @@ private const val MAX_LIST_LEVELS = 8
 const val MAX_NOTEE_CONTAINER_DEPTH = 8
 
 // What a \ escapes, as in markdown: a \| is a | in its cell
-internal const val ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+const val ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
 private class NoteeBlockParser(private val text: String) {
 

@@ -1,8 +1,13 @@
 package com.melanoxy.noteelus.notee
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.format.insertNoteLink
+import com.melanoxy.noteelus.core.notee.NoteeLinkedNote
+import com.melanoxy.noteelus.core.notee.NoteeSuggestionPlace
+import com.melanoxy.noteelus.core.notee.NoteeSuggestionTrigger
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.insertNoteLink
+import com.melanoxy.noteelus.core.notee.noteeNoteLinkSuggestionsOf
+import com.melanoxy.noteelus.core.notee.noteeSuggestionTriggerAt
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkPickerState
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkMatches

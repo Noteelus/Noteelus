@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.common.appDataDirectory
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import com.sun.jna.Memory
 import com.sun.jna.platform.win32.Crypt32
 import com.sun.jna.platform.win32.Kernel32

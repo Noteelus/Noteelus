@@ -68,17 +68,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.notee.MapPlaceIndex
-import com.melanoxy.noteelus.notee.NoteeMapPlaces
-import com.melanoxy.noteelus.notee.NoteeMapStop
-import com.melanoxy.noteelus.notee.NoteeMapTimelineMode
-import com.melanoxy.noteelus.notee.NoteeMapUnit
-import com.melanoxy.noteelus.notee.NoteeMapView
-import com.melanoxy.noteelus.notee.NoteeMapWorldData
-import com.melanoxy.noteelus.notee.WorldAtlas
-import com.melanoxy.noteelus.notee.formatMapDistance
-import com.melanoxy.noteelus.notee.haversineDistanceKm
-import com.melanoxy.noteelus.notee.normalizeNoteeMapView
+import com.melanoxy.noteelus.core.notee.MapPlaceIndex
+import com.melanoxy.noteelus.core.notee.NoteeMapPlaces
+import com.melanoxy.noteelus.core.notee.NoteeMapStop
+import com.melanoxy.noteelus.core.notee.NoteeMapTimelineMode
+import com.melanoxy.noteelus.core.notee.NoteeMapUnit
+import com.melanoxy.noteelus.core.notee.NoteeMapView
+import com.melanoxy.noteelus.core.notee.NoteeMapWorldData
+import com.melanoxy.noteelus.core.notee.WorldAtlas
+import com.melanoxy.noteelus.core.notee.formatMapDistance
+import com.melanoxy.noteelus.core.notee.haversineDistanceKm
+import com.melanoxy.noteelus.core.notee.normalizeNoteeMapView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
@@ -794,7 +794,7 @@ private fun NoteeMapSurface(
 @Composable
 private fun MapHeaderStrip(
     title: String,
-    stats: com.melanoxy.noteelus.notee.NoteeMapStats,
+    stats: com.melanoxy.noteelus.core.notee.NoteeMapStats,
     stopCount: Int,
     unit: NoteeMapUnit,
     atlas: WorldAtlas,

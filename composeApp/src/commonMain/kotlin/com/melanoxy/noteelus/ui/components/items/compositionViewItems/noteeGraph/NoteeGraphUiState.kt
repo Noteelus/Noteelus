@@ -3,8 +3,8 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGrap
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.core.database.model.AccentColor
-import com.melanoxy.noteelus.notee.NOTEE_GRAPH_COLORS
-import com.melanoxy.noteelus.notee.NOTEE_GRAPH_HEIGHT
+import com.melanoxy.noteelus.core.notee.NOTEE_GRAPH_COLORS
+import com.melanoxy.noteelus.core.notee.NOTEE_GRAPH_HEIGHT
 import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
 import com.melanoxy.noteelus.core.designsystem.theme.BlossomPinkColor
 import com.melanoxy.noteelus.core.designsystem.theme.CoralOrangeColor

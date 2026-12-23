@@ -16,9 +16,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.notee.NoteeShownValue
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.format.toggleBold
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.toggleBold
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration

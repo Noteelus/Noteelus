@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.theme
+package com.melanoxy.noteelus.core.notee.code.theme
 
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
@@ -13,7 +13,6 @@ import com.melanoxy.noteelus.core.designsystem.theme.RoyalPurpleColor
 import com.melanoxy.noteelus.core.designsystem.theme.SteelBlueColor
 import com.melanoxy.noteelus.core.designsystem.theme.StormGrayColor
 import com.melanoxy.noteelus.core.designsystem.theme.TwilightPurpleColor
-import com.melanoxy.noteelus.ui.theme.*
 
 class DefaultTheme : CodeTheme(
     colors = SyntaxColors(

@@ -19,7 +19,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.core.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField

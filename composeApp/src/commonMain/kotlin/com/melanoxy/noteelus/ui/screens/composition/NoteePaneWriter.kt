@@ -4,15 +4,15 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeEdit
-import com.melanoxy.noteelus.notee.NoteePaneText
-import com.melanoxy.noteelus.notee.areApartWithin
-import com.melanoxy.noteelus.notee.isNoteeLineEnd
-import com.melanoxy.noteelus.notee.isNoteeLineStart
-import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
-import com.melanoxy.noteelus.notee.noteeListOf
-import com.melanoxy.noteelus.notee.readNoteeCallout
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeEdit
+import com.melanoxy.noteelus.core.notee.NoteePaneText
+import com.melanoxy.noteelus.core.notee.areApartWithin
+import com.melanoxy.noteelus.core.notee.isNoteeLineEnd
+import com.melanoxy.noteelus.core.notee.isNoteeLineStart
+import com.melanoxy.noteelus.core.notee.isNoteeOfANewerVersion
+import com.melanoxy.noteelus.core.notee.noteeListOf
+import com.melanoxy.noteelus.core.notee.readNoteeCallout
 
 // The whole lines of the note that one item of the pane writes into: where they start, and their
 // text as the parse saw them

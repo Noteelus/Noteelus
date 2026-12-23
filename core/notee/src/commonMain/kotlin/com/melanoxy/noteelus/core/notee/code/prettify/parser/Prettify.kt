@@ -11,11 +11,11 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-package com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser
+package com.melanoxy.noteelus.core.notee.code.prettify.parser
 
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.new
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.Lang
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.LangCosmeticNotee
+import com.melanoxy.noteelus.core.notee.code.utils.new
+import com.melanoxy.noteelus.core.notee.code.prettify.lang.Lang
+import com.melanoxy.noteelus.core.notee.code.prettify.lang.LangCosmeticNotee
 
 open class StylePattern(
     val tokenStyle: String,

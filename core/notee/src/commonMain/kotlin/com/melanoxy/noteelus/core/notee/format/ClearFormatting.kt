@@ -1,13 +1,13 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeMark
-import com.melanoxy.noteelus.notee.findNoteeStyleMarks
-import com.melanoxy.noteelus.notee.isNoteeLineEnd
-import com.melanoxy.noteelus.notee.isNoteeSpace
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.readNoteeCallout
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeMark
+import com.melanoxy.noteelus.core.notee.findNoteeStyleMarks
+import com.melanoxy.noteelus.core.notee.isNoteeLineEnd
+import com.melanoxy.noteelus.core.notee.isNoteeSpace
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.readNoteeCallout
 
 // The Clear formatting button. On the lines the selection touches, or on the cursor's line, it takes
 // out the marks that change how the text looks and keeps what they hold: bold, italic, strike,

@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.importing
 import com.melanoxy.noteelus.data.services.ZipArchive
 import com.melanoxy.noteelus.data.services.ZipProblem
 import com.melanoxy.noteelus.data.services.ZipProblemKind
-import com.melanoxy.noteelus.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeColor
 import kotlin.math.abs
 
 internal const val OFFICE_XML_PART_MAX_BYTES = 32L * 1024L * 1024L

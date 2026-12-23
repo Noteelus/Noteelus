@@ -11,9 +11,9 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-package com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser
+package com.melanoxy.noteelus.core.notee.code.prettify.parser
 
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Util.join
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.Util.join
 import kotlin.Char.Companion.MIN_HIGH_SURROGATE
 import kotlin.Char.Companion.MIN_LOW_SURROGATE
 import kotlin.math.abs

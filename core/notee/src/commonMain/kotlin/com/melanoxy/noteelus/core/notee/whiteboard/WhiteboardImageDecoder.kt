@@ -1,5 +1,5 @@
-package com.melanoxy.noteelus.data.whiteboard
+package com.melanoxy.noteelus.core.notee.whiteboard
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-internal expect fun decodeWhiteboardImageBitmap(bytes: ByteArray): ImageBitmap?
+expect fun decodeWhiteboardImageBitmap(bytes: ByteArray): ImageBitmap?

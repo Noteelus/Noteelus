@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.services.memoryForAnImport
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.uuidPartOf
-import com.melanoxy.noteelus.notee.noteeEscapedAlt
+import com.melanoxy.noteelus.core.notee.noteeEscapedAlt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

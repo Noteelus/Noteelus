@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // What is typed is what is seen (4.2, « ligne pour ligne »): the empty lines a run of blank lines
 // shows, and what the pane's keys write on one. Reading the note never writes anything

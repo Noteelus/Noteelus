@@ -24,10 +24,10 @@ import com.melanoxy.noteelus.data.services.pinnedLocalFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.uuidPartOf
-import com.melanoxy.noteelus.notee.noteeBoardAttachmentNamesOf
-import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
-import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
-import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.core.notee.noteeBoardAttachmentNamesOf
+import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.core.notee.noteeTableEmbedsIn
+import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.common.platformIsWeb
 import io.ktor.utils.io.ByteReadChannel

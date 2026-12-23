@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // A part of a note, as the rendered pane shows it. start and end are offsets in the text of the note:
 // end is just after the last character of the part, the line break after it is left out

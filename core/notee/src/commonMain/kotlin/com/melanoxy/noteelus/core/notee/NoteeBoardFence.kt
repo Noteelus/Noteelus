@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.common.STORED_NAME
-import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP
-import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_MAX_HEIGHT_DP
-import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_MIN_HEIGHT_DP
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardJsonCodec
+import com.melanoxy.noteelus.core.notee.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP
+import com.melanoxy.noteelus.core.notee.whiteboard.WHITEBOARD_MAX_HEIGHT_DP
+import com.melanoxy.noteelus.core.notee.whiteboard.WHITEBOARD_MIN_HEIGHT_DP
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardJsonCodec
 import kotlin.math.roundToInt
 
 const val NOTEE_BOARD_INLINE_KIND = "board"

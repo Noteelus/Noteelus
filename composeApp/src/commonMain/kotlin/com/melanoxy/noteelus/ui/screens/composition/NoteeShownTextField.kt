@@ -59,10 +59,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.core.database.model.toShortcut
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.format.toggleBold
-import com.melanoxy.noteelus.notee.format.toggleItalic
-import com.melanoxy.noteelus.notee.format.toggleUnderline
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.toggleBold
+import com.melanoxy.noteelus.core.notee.format.toggleItalic
+import com.melanoxy.noteelus.core.notee.format.toggleUnderline
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.offset

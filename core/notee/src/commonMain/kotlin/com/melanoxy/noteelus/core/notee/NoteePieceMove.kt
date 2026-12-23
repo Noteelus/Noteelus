@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // Moving one line of a paragraph, or one item of a list with the items indented under it, as the
 // pane's handles do. Each keeps its kind: a line joins a paragraph, between two of its lines or at

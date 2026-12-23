@@ -1,8 +1,6 @@
-package com.melanoxy.noteelus.ui.theme
+package com.melanoxy.noteelus.core.notee.code.theme
 
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
-import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
-import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 
 // The syntax colours that go with a theme
 fun codeThemeOf(colors: NoteeColors): CodeTheme =

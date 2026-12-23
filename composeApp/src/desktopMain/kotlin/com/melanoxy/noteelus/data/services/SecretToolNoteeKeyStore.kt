@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 
 // The service of the api keys. The Drive sign-in keeps its token under a service of its own, so that
 // the list of keys never shows it and no note can ask for it

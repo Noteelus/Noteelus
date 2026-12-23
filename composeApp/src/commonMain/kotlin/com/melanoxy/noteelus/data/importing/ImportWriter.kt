@@ -1,14 +1,14 @@
 package com.melanoxy.noteelus.data.importing
 
-import com.melanoxy.noteelus.notee.ASCII_PUNCTUATION
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeColor
-import com.melanoxy.noteelus.notee.NoteeSpan
-import com.melanoxy.noteelus.notee.isNoteeSpace
-import com.melanoxy.noteelus.notee.noteeEscapedAlt
-import com.melanoxy.noteelus.notee.noteeShownStylesOf
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.ASCII_PUNCTUATION
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeSpan
+import com.melanoxy.noteelus.core.notee.isNoteeSpace
+import com.melanoxy.noteelus.core.notee.noteeEscapedAlt
+import com.melanoxy.noteelus.core.notee.noteeShownStylesOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
 
 internal data class WriteResult(val text: String, val losses: Map<ImportLoss, Int>)
 

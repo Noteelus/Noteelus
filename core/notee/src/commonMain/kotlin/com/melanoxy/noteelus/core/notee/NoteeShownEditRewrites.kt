@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // Rewrites of the source around the caret when the naive edit would break a construct: a literal
 // → for a converted -> that loses its surrounding space, ${name} for a $name that would swallow

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
 
@@ -191,12 +191,12 @@ fun TextAndSelection.insertMap(title: String): TextAndSelection {
 fun TextAndSelection.insertWhiteboard(title: String, storedFileName: String): TextAndSelection {
     val min = selection.min.coerceIn(0, text.length)
     val nl = detectNewline(text)
-    val block = com.melanoxy.noteelus.notee.formatNoteeBoardFence(
+    val block = com.melanoxy.noteelus.core.notee.formatNoteeBoardFence(
         isStandalone = false,
         title = title,
         storedFileName = storedFileName,
         linkedNoteUuid = null,
-        heightDp = com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP,
+        heightDp = com.melanoxy.noteelus.core.notee.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP,
         newline = nl,
     )
     val ins = insertBlockUnderCursor(text, min, block)
@@ -208,12 +208,12 @@ fun TextAndSelection.insertWhiteboard(title: String, storedFileName: String): Te
 fun TextAndSelection.insertLinkedWhiteboard(title: String, noteUuid: String): TextAndSelection {
     val min = selection.min.coerceIn(0, text.length)
     val nl = detectNewline(text)
-    val block = com.melanoxy.noteelus.notee.formatNoteeBoardFence(
+    val block = com.melanoxy.noteelus.core.notee.formatNoteeBoardFence(
         isStandalone = false,
         title = title,
         storedFileName = null,
         linkedNoteUuid = noteUuid,
-        heightDp = com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP,
+        heightDp = com.melanoxy.noteelus.core.notee.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP,
         newline = nl,
     )
     val ins = insertBlockUnderCursor(text, min, block)

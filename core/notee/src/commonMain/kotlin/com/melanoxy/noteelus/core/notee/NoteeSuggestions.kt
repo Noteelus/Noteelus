@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.format.insertNoteLink
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.insertNoteLink
 import com.melanoxy.noteelus.core.common.FileType
 
 // What the raw editor offers to type at its caret, while a formula or a construct of Notee 1 is
@@ -39,7 +39,7 @@ class NoteeSuggestionTrigger internal constructor(
     val caret: Int,
     val typed: String,
     internal val path: String? = null, // courses in courses.to: what the name typed is one level down of
-    internal val construct: NoteeConstruct? = null,
+    val construct: NoteeConstruct? = null,
     internal val rowColumns: List<String> = emptyList(), // in a cell: the columns of its table
     internal val keysWritten: Set<String> = emptySet(), // in {…}: the keys already there
     internal val hasAField: Boolean = false, // in the {…} of a ::var: its name=value is written

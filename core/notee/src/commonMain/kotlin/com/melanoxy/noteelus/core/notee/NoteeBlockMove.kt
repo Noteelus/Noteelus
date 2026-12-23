@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // Moving a block of the note up or down, and writing a new one after a block, as the rendered pane
 // does with its handle and its +. A block is any run of whole lines the parser reads as one part:
@@ -147,7 +147,7 @@ private fun partAt(blocks: List<NoteeBlock>, range: IntRange): NoteeBlock? =
 internal fun NoteeBlock.isAt(range: IntRange) = start == range.first && end == range.last + 1
 
 // The end of the line that holds offset
-internal fun lineEndAt(text: String, offset: Int): Int {
+fun lineEndAt(text: String, offset: Int): Int {
     var end = offset
     while (!isNoteeLineEnd(text, end)) end++
     return end

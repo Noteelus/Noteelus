@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.data.services.ZipArchive
 import com.melanoxy.noteelus.data.services.ZipProblem
 import com.melanoxy.noteelus.data.services.ZipProblemKind
 import com.melanoxy.noteelus.data.services.memoryForAnImport
-import com.melanoxy.noteelus.notee.noteeVersionOf
+import com.melanoxy.noteelus.core.notee.noteeVersionOf
 import kotlin.coroutines.cancellation.CancellationException
 
 private val OLD_WORD_MAGIC = byteArrayOf(

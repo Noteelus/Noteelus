@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.capture
 
-import com.melanoxy.noteelus.notee.NoteeWebClipMeta
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
 
 sealed interface WebClipRefreshResult {
     data class Success(

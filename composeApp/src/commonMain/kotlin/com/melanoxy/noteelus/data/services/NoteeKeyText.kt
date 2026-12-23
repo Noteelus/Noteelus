@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import kotlin.io.encoding.Base64
 
 // A key as one text, for a store that keeps one value per name: its host and its secret, each in

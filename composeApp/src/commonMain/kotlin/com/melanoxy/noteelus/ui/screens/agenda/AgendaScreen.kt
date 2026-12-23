@@ -42,8 +42,8 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.uuidPartOf
-import com.melanoxy.noteelus.notee.format.StoredAttachment
-import com.melanoxy.noteelus.notee.format.embed
+import com.melanoxy.noteelus.core.notee.format.StoredAttachment
+import com.melanoxy.noteelus.core.notee.format.embed
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

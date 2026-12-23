@@ -68,10 +68,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.melanoxy.noteelus.data.whiteboard.BoardBackdrop
-import com.melanoxy.noteelus.data.whiteboard.BoardBounds
-import com.melanoxy.noteelus.data.whiteboard.BoardCamera
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardBackdrop
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardBounds
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardCamera
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardGeometry
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry

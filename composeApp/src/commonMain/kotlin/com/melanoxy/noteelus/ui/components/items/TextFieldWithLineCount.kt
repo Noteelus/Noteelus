@@ -75,7 +75,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.EditorBandTag
+import com.melanoxy.noteelus.core.notee.code.utils.EditorBandTag
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionMenu
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestions
 import androidx.compose.ui.unit.IntOffset
@@ -101,11 +101,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.notee.NoteeDefinedName
-import com.melanoxy.noteelus.notee.NoteeShownText
-import com.melanoxy.noteelus.notee.NoteeEditorResults
-import com.melanoxy.noteelus.notee.NoteeFoldWords
-import com.melanoxy.noteelus.notee.NoteeUnfold
+import com.melanoxy.noteelus.core.notee.NoteeDefinedName
+import com.melanoxy.noteelus.core.notee.NoteeShownText
+import com.melanoxy.noteelus.core.notee.NoteeEditorResults
+import com.melanoxy.noteelus.core.notee.NoteeFoldWords
+import com.melanoxy.noteelus.core.notee.NoteeUnfold
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -132,7 +132,7 @@ import androidx.compose.ui.semantics.setText
 import androidx.compose.ui.semantics.textSelectionRange
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Constraints
-import com.melanoxy.noteelus.notee.NoteeTableAligner
+import com.melanoxy.noteelus.core.notee.NoteeTableAligner
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.MaxPadding
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
@@ -613,8 +613,8 @@ fun TextFieldWithLineCount(
                     EditorMapMenuLabelsHost(mapHelp)
                     val hasMapFence = remember(textFieldValue.text) { "```map" in textFieldValue.text }
                     LaunchedEffect(hasMapFence) {
-                        if (hasMapFence && com.melanoxy.noteelus.notee.NoteeMapPlaces.cachedOrNull() == null) {
-                            runCatching { com.melanoxy.noteelus.notee.NoteeMapPlaces.load() }
+                        if (hasMapFence && com.melanoxy.noteelus.core.notee.NoteeMapPlaces.cachedOrNull() == null) {
+                            runCatching { com.melanoxy.noteelus.core.notee.NoteeMapPlaces.load() }
                         }
                     }
                     val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()

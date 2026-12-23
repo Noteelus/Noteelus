@@ -15,9 +15,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.notee.format.LinkEdit
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.format.linkEdit
+import com.melanoxy.noteelus.core.notee.format.LinkEdit
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.linkEdit
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_X
@@ -340,7 +340,7 @@ class LinkFieldTest {
     fun eachCaseInThePane() = runBlocking {
         cases(inThePane = true).forEach { case ->
             openNote(case.note)
-            val shown = com.melanoxy.noteelus.notee.parseNoteeInline(case.note).text
+            val shown = com.melanoxy.noteelus.core.notee.parseNoteeInline(case.note).text
             focusThePaneText(shown)
             selectInThePane(case.selection.start, case.selection.end)
             pressWithCommand(Key.K)

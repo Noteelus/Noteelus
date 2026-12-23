@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import kotlin.concurrent.Volatile
 
@@ -605,7 +605,7 @@ fun noteeLineRemoved(note: String, lineStart: Int, lineEnd: Int): NoteeEdit {
 // ---- LISTS AND LINES ----
 
 // The list a block is, read alone: one list over the whole block, or null
-internal fun noteeListOf(block: String): NoteeBlock.ItemList? {
+fun noteeListOf(block: String): NoteeBlock.ItemList? {
     // Each item of a list reads the same list: it is read once for all of them
     lastList?.let { (text, list) -> if (text === block || text == block) return list }
     val list = (parseNoteeBlocks(block).singleOrNull() as? NoteeBlock.ItemList)?.takeIf { it.start == 0 && it.end == block.length }
@@ -671,11 +671,11 @@ private fun labelEndOf(text: String, open: Int): Int? {
 private fun String.withEdit(edit: NoteeEdit) = replaceRange(edit.start, edit.end, edit.text)
 
 // The typed line ends as the note writes its own
-internal fun String.withNoteeLineEnds(lineEnd: String): String =
+fun String.withNoteeLineEnds(lineEnd: String): String =
     if (none { it == '\n' || it == '\r' }) this else replace("\r\n", "\n").replace('\r', '\n').replace("\n", lineEnd)
 
 // The smallest change from old to new: what lies between what they start and end with
-internal fun noteeChangeOf(old: String, new: String): NoteeSourceEdit {
+fun noteeChangeOf(old: String, new: String): NoteeSourceEdit {
     var start = 0
     while (start < old.length && start < new.length && old[start] == new[start]) start++
     var end = 0

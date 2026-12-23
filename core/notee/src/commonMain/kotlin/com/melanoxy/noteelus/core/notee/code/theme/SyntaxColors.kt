@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.theme
+package com.melanoxy.noteelus.core.notee.code.theme
 
 import androidx.compose.ui.graphics.Color
 

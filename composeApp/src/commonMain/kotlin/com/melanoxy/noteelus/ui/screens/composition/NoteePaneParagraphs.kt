@@ -5,17 +5,17 @@ import androidx.compose.ui.text.buildAnnotatedString
 import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.notee.NoteeEdit
-import com.melanoxy.noteelus.notee.NoteeShownValue
-import com.melanoxy.noteelus.notee.isNoteeEmptyLineAt
-import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
-import com.melanoxy.noteelus.notee.noteeKeepsItsBlocks
-import com.melanoxy.noteelus.notee.noteeLineEndOf
-import com.melanoxy.noteelus.notee.noteeParagraphAtTheEndOf
-import com.melanoxy.noteelus.notee.noteeParagraphOnAnEmptyLine
-import com.melanoxy.noteelus.notee.noteeSourceEditOf
-import com.melanoxy.noteelus.notee.parseNoteeInline
-import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap
+import com.melanoxy.noteelus.core.notee.NoteeEdit
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.isNoteeEmptyLineAt
+import com.melanoxy.noteelus.core.notee.isNoteeOfANewerVersion
+import com.melanoxy.noteelus.core.notee.noteeKeepsItsBlocks
+import com.melanoxy.noteelus.core.notee.noteeLineEndOf
+import com.melanoxy.noteelus.core.notee.noteeParagraphAtTheEndOf
+import com.melanoxy.noteelus.core.notee.noteeParagraphOnAnEmptyLine
+import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.parseNoteeInlineWithMap
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 
 // A text of the pane that can be typed in, with its styles, and tagged where the caret steps over a

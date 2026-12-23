@@ -1,15 +1,15 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.format.TextColor
-import com.melanoxy.noteelus.notee.format.clearFormatting
-import com.melanoxy.noteelus.notee.format.toggleBold
-import com.melanoxy.noteelus.notee.format.toggleHighlight
-import com.melanoxy.noteelus.notee.format.toggleItalic
-import com.melanoxy.noteelus.notee.format.toggleStrikethrough
-import com.melanoxy.noteelus.notee.format.toggleTextColor
-import com.melanoxy.noteelus.notee.format.toggleUnderline
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.TextColor
+import com.melanoxy.noteelus.core.notee.format.clearFormatting
+import com.melanoxy.noteelus.core.notee.format.toggleBold
+import com.melanoxy.noteelus.core.notee.format.toggleHighlight
+import com.melanoxy.noteelus.core.notee.format.toggleItalic
+import com.melanoxy.noteelus.core.notee.format.toggleStrikethrough
+import com.melanoxy.noteelus.core.notee.format.toggleTextColor
+import com.melanoxy.noteelus.core.notee.format.toggleUnderline
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

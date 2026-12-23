@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.notee.NoteeApiFetch
-import com.melanoxy.noteelus.notee.NoteeApiRequest
+import com.melanoxy.noteelus.core.notee.NoteeApiFetch
+import com.melanoxy.noteelus.core.notee.NoteeApiRequest
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond

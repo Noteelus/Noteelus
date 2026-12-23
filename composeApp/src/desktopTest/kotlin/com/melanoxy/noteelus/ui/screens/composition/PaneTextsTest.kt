@@ -11,10 +11,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.notee.NoteePaneText
-import com.melanoxy.noteelus.notee.NoteeShownValue
-import com.melanoxy.noteelus.notee.noteePaneTextEditOf
-import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.core.notee.NoteePaneText
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
+import com.melanoxy.noteelus.core.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

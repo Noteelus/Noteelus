@@ -87,7 +87,7 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.IMPORTED_EXTENSIONS
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
+import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
@@ -110,7 +110,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.OceanTealColor
-import com.melanoxy.noteelus.ui.theme.codeThemeOf
+import com.melanoxy.noteelus.core.notee.code.theme.codeThemeOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.core.resources.Res

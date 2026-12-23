@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
-import com.melanoxy.noteelus.notee.format.PENDING_IMPORT_PREFIX
+import com.melanoxy.noteelus.core.notee.format.PENDING_IMPORT_PREFIX
 
 // The raw editor folds the identifiers the app writes into a note: the uuid of a ::note line and the
 // stored name of a file. The note keeps them byte for byte (they keep a link through a rename, a

@@ -39,7 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.notee.NoteeEditorTableAction
+import com.melanoxy.noteelus.core.notee.NoteeEditorTableAction
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Plus
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

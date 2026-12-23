@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // Whether a note, read as before, still reads the same once one region of it changed, the region
 // from start, which ended at oldEnd and now ends at newEnd. The region must read as paragraphs and

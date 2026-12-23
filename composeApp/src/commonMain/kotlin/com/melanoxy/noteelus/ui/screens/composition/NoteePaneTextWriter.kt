@@ -5,16 +5,16 @@ import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeEdit
-import com.melanoxy.noteelus.notee.NoteePaneText
-import com.melanoxy.noteelus.notee.NoteeShownValue
-import com.melanoxy.noteelus.notee.format.TextAndSelection
-import com.melanoxy.noteelus.notee.noteeChangeOf
-import com.melanoxy.noteelus.notee.noteePaneFormatEditOf
-import com.melanoxy.noteelus.notee.noteePaneTextEditOf
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeEdit
+import com.melanoxy.noteelus.core.notee.NoteePaneText
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.noteeChangeOf
+import com.melanoxy.noteelus.core.notee.noteePaneFormatEditOf
+import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
 
 // The notes last read for the kind check: a burst reads the same note before each key
 internal class PaneBlocksCache(private val maxEntries: Int = 3) {

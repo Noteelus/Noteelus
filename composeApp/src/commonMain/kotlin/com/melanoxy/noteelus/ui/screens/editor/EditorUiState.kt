@@ -4,10 +4,10 @@ import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.notee.format.LinkEdit
+import com.melanoxy.noteelus.core.notee.format.LinkEdit
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
-import com.melanoxy.noteelus.notee.NoteeDefinedName
+import com.melanoxy.noteelus.core.notee.NoteeDefinedName
 import com.melanoxy.noteelus.core.filekit.core.PlatformFiles
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState

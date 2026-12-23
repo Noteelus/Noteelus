@@ -16,7 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
+import com.melanoxy.noteelus.core.notee.code.utils.highlightSearchText
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.ui.geometry.Size
@@ -48,12 +48,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.notee.NoteeColor
-import com.melanoxy.noteelus.notee.NoteeInline
-import com.melanoxy.noteelus.notee.NoteeShownValue
-import com.melanoxy.noteelus.notee.NoteeSpan
-import com.melanoxy.noteelus.notee.mayHaveNoteeInlineMarkup
-import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.NoteeColor
+import com.melanoxy.noteelus.core.notee.NoteeInline
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.NoteeSpan
+import com.melanoxy.noteelus.core.notee.mayHaveNoteeInlineMarkup
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.designsystem.theme.CanaryYellowColor
 import com.melanoxy.noteelus.core.designsystem.theme.parseHexColor
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor

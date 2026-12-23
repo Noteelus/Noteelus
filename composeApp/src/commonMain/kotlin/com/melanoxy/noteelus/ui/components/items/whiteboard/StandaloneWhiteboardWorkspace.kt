@@ -37,14 +37,14 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.whiteboard.BoardElement
-import com.melanoxy.noteelus.data.whiteboard.BoardPoint
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.formatNoteeBoardFence
-import com.melanoxy.noteelus.notee.noteeBoardKindOf
-import com.melanoxy.noteelus.notee.parseNoteeBlocksUnprobed
-import com.melanoxy.noteelus.notee.parseNoteeBoardFence
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardPoint
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.formatNoteeBoardFence
+import com.melanoxy.noteelus.core.notee.noteeBoardKindOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocksUnprobed
+import com.melanoxy.noteelus.core.notee.parseNoteeBoardFence
 import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
@@ -402,4 +402,4 @@ fun StandaloneWhiteboardWorkspace(
 }
 
 private fun decodeWhiteboardImageBitmapOrNull(bytes: ByteArray): ImageBitmap? =
-    com.melanoxy.noteelus.data.whiteboard.decodeWhiteboardImageBitmap(bytes)
+    com.melanoxy.noteelus.core.notee.whiteboard.decodeWhiteboardImageBitmap(bytes)

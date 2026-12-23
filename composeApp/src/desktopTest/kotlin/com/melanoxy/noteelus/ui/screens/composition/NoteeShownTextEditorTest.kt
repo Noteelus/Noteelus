@@ -2,10 +2,10 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.notee.NoteePaneText
-import com.melanoxy.noteelus.notee.NoteeShownValue
-import com.melanoxy.noteelus.notee.noteePaneTextEditOf
-import com.melanoxy.noteelus.notee.noteeSourceEditOf
+import com.melanoxy.noteelus.core.notee.NoteePaneText
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
+import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking

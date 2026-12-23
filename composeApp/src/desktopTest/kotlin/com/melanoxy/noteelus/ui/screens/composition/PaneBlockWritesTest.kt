@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.noteeBlockInsertEdit
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.withNoteeEdits
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.noteeBlockInsertEdit
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.withNoteeEdits
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

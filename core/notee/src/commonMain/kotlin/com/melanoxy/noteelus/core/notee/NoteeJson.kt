@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // The JSON answer of an api (4.13), read into the values of a formula. Reading never calls itself:
 // a first scan counts the levels of [ and { in the text, then a loop with its own stack reads it,

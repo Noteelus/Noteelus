@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.whiteboard
+package com.melanoxy.noteelus.core.notee.whiteboard
 
 import com.melanoxy.noteelus.core.common.normalizeHexColor
 import kotlinx.serialization.KSerializer

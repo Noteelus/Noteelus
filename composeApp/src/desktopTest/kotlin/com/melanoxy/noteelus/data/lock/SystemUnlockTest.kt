@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.lock
 
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

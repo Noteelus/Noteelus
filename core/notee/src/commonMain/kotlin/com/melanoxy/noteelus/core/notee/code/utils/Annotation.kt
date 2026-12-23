@@ -1,14 +1,12 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.utils
+package com.melanoxy.noteelus.core.notee.code.utils
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
-import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
-import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOption
-import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
+import com.melanoxy.noteelus.core.notee.code.parser.ParseResult
+import com.melanoxy.noteelus.core.notee.code.prettify.PrettifyParser
+import com.melanoxy.noteelus.core.notee.code.theme.CodeTheme
 
 fun List<ParseResult>.toAnnotatedString(theme: CodeTheme, source: String): AnnotatedString =
     AnnotatedString(text = source, spanStyles = map {

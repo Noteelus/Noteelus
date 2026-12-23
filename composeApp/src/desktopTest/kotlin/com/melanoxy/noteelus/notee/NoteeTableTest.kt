@@ -1,5 +1,13 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.core.notee.noteeEditorHints
+import com.melanoxy.noteelus.core.notee.noteeSlugOf
+import com.melanoxy.noteelus.core.notee.noteeTableCellCheckboxOf
+import com.melanoxy.noteelus.core.notee.noteeTableEmbedsIn
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.tableOf
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import kotlin.test.Test
 import kotlin.test.assertEquals

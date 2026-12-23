@@ -25,20 +25,20 @@ import com.melanoxy.noteelus.core.common.getPlatform
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import com.melanoxy.noteelus.notee.NoteeEditorResults
-import com.melanoxy.noteelus.notee.NoteeEditorShown
-import com.melanoxy.noteelus.notee.NoteeFold
-import com.melanoxy.noteelus.notee.NoteeFoldWords
-import com.melanoxy.noteelus.notee.NoteeUnfold
-import com.melanoxy.noteelus.notee.noteeFoldsOf
-import com.melanoxy.noteelus.notee.without
-import com.melanoxy.noteelus.notee.noteeGuardedEdit
-import com.melanoxy.noteelus.notee.NoteeResultWay
-import com.melanoxy.noteelus.notee.NoteeShownResult
-import com.melanoxy.noteelus.notee.NoteeShownText
-import com.melanoxy.noteelus.notee.NoteeTableAligner
-import com.melanoxy.noteelus.notee.NoteeWideTable
-import com.melanoxy.noteelus.notee.noteeScrollToShow
+import com.melanoxy.noteelus.core.notee.NoteeEditorResults
+import com.melanoxy.noteelus.core.notee.NoteeEditorShown
+import com.melanoxy.noteelus.core.notee.NoteeFold
+import com.melanoxy.noteelus.core.notee.NoteeFoldWords
+import com.melanoxy.noteelus.core.notee.NoteeUnfold
+import com.melanoxy.noteelus.core.notee.noteeFoldsOf
+import com.melanoxy.noteelus.core.notee.without
+import com.melanoxy.noteelus.core.notee.noteeGuardedEdit
+import com.melanoxy.noteelus.core.notee.NoteeResultWay
+import com.melanoxy.noteelus.core.notee.NoteeShownResult
+import com.melanoxy.noteelus.core.notee.NoteeShownText
+import com.melanoxy.noteelus.core.notee.NoteeTableAligner
+import com.melanoxy.noteelus.core.notee.NoteeWideTable
+import com.melanoxy.noteelus.core.notee.noteeScrollToShow
 
 // The raw editor shows its note's tables with their columns lined up: spaces and dashes on the
 // screen that the note does not hold. The caret, the colours and all that is placed by the note's

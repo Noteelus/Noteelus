@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // The types of callout of Notee 1, the five of GitHub
 enum class NoteeCalloutType { Note, Tip, Important, Warning, Caution }

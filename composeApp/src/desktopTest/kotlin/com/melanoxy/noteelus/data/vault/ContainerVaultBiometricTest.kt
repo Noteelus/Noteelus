@@ -141,7 +141,7 @@ class ContainerVaultBiometricTest {
         val badBytes = ByteArray(32) { 7 }
         biometricStore.save(
             "vault_${uuid.lowercase()}",
-            com.melanoxy.noteelus.notee.NoteeKey(
+            com.melanoxy.noteelus.core.notee.NoteeKey(
                 host = uuid,
                 secret = "key=${kotlin.io.encoding.Base64.encode(badBytes)}\nsystemOnly=0",
             ),

@@ -4,7 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
+import com.melanoxy.noteelus.core.notee.code.theme.CodeTheme
+import com.melanoxy.noteelus.core.notee.code.utils.SearchOption
 import kotlinx.coroutines.flow.StateFlow
 
 data class ActiveNoteSearch(

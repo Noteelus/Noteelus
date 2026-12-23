@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable
 
 import androidx.compose.ui.text.AnnotatedString
-import com.melanoxy.noteelus.notee.NoteeFieldSettings
+import com.melanoxy.noteelus.core.notee.NoteeFieldSettings
 import org.jetbrains.compose.resources.StringResource
 
 data class NoteeVariableUiState (

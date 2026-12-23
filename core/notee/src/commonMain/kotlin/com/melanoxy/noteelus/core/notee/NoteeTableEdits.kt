@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // What the rendered pane writes into a table: pure functions from the table's text to the edits
 
@@ -18,7 +18,7 @@ fun noteeCellWrite(table: String, row: Int, column: Int, typed: String): NoteeCe
 // The same with read, the table this text is, already in hand. A text that cannot change how the
 // row reads is not read back, so that a key typed in a cell reads no table. checksAll reads every
 // write back, for the test that holds both ways to the same writes
-internal fun noteeCellWrite(table: String, read: NoteeBlock.Table, row: Int, column: Int, typed: String, checksAll: Boolean = false): NoteeCellWrite? {
+fun noteeCellWrite(table: String, read: NoteeBlock.Table, row: Int, column: Int, typed: String, checksAll: Boolean = false): NoteeCellWrite? {
     if (row == NOTEE_HEADER_ROW) return noteeHeaderWrite(table, read, column, typed)
     if (column !in read.rows.getOrNull(row)?.cells?.indices ?: return null) return null
     val cell = read.rows[row].cells[column]
@@ -95,7 +95,7 @@ private fun rowReadsBack(
 fun noteeCellText(table: String, row: Int, column: Int): String? = tableOf(table)?.let { read -> noteeCellText(read, row, column) }
 
 // The same with read, the table, already in hand
-internal fun noteeCellText(read: NoteeBlock.Table, row: Int, column: Int): String? {
+fun noteeCellText(read: NoteeBlock.Table, row: Int, column: Int): String? {
     return if (row == NOTEE_HEADER_ROW) read.columns.getOrNull(column)?.header?.text else read.rows.getOrNull(row)?.cells?.getOrNull(column)?.text
 }
 
@@ -152,13 +152,13 @@ fun noteeCaptionWrite(table: String, typed: String): NoteeCellWrite? {
 fun noteeCaptionText(table: String): String? = noteeCaptionText(table, tableOf(table))
 
 // The same with read, the table this text is, already in hand
-internal fun noteeCaptionText(table: String, read: NoteeBlock.Table?): String? =
+fun noteeCaptionText(table: String, read: NoteeBlock.Table?): String? =
     noteeCaptionRange(table, read)?.let { table.substring(it.first, it.last + 1) }
 
 // Where the text of the Table: line is, null when the table has no such line
 fun noteeCaptionRange(table: String): IntRange? = noteeCaptionRange(table, tableOf(table))
 
-internal fun noteeCaptionRange(table: String, read: NoteeBlock.Table?): IntRange? {
+fun noteeCaptionRange(table: String, read: NoteeBlock.Table?): IntRange? {
     if (read?.caption == null) return null
     var end = 0
     while (end < table.length && table[end] != '\n' && table[end] != '\r') end++
@@ -172,7 +172,7 @@ internal fun noteeCaptionRange(table: String, read: NoteeBlock.Table?): IntRange
 }
 
 // The table this text is, alone
-internal fun tableOf(text: String): NoteeBlock.Table? =
+fun tableOf(text: String): NoteeBlock.Table? =
     parseNoteeBlocks(text).filter { it !is NoteeBlock.Blank }.singleOrNull() as? NoteeBlock.Table
 
 // The cell's range replaced. A cell past the ones its line writes gets the missing cells first, at

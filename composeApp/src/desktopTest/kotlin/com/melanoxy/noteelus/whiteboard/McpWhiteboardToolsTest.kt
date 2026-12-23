@@ -22,11 +22,11 @@ import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
-import com.melanoxy.noteelus.data.whiteboard.BoardBackdrop
-import com.melanoxy.noteelus.data.whiteboard.BoardElement
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardJsonCodec
-import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardBackdrop
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardJsonCodec
+import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

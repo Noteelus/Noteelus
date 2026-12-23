@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.ui.components.items.whiteboard
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import com.melanoxy.noteelus.data.whiteboard.BoardColor
-import com.melanoxy.noteelus.data.whiteboard.BoardFillStyle
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardColor
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardFillStyle
 import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
 import com.melanoxy.noteelus.core.designsystem.theme.CoralOrangeColor
 import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor

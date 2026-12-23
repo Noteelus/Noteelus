@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // Where each character of a shown text comes from in the text read, as parseNoteeInlineWithMap gives
 // it. A copied character comes from one character of the text, or from a \ and the mark after it. An

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // Declared schema of a plain note for external discovery (e.g. Google Drive INDEX.md):
 // only the names of ::var fields and named Table: blocks (with their column slugs), never values.

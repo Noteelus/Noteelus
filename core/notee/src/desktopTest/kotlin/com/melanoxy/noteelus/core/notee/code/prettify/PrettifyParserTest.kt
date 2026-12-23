@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.prettify
+package com.melanoxy.noteelus.core.notee.code.prettify
 
-import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
+import com.melanoxy.noteelus.core.notee.code.model.CodeLang
+import com.melanoxy.noteelus.core.notee.code.parser.ParseResult
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.Prettify
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

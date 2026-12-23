@@ -59,7 +59,7 @@ import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.canKeepKeys
 import com.melanoxy.noteelus.data.services.storageFileName
-import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKey
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException

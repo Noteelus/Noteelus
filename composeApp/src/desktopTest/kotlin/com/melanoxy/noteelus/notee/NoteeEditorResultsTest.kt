@@ -1,5 +1,16 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.core.notee.NoteeData
+import com.melanoxy.noteelus.core.notee.NoteeEditorResult
+import com.melanoxy.noteelus.core.notee.NoteeEditorResults
+import com.melanoxy.noteelus.core.notee.NoteeResultWay
+import com.melanoxy.noteelus.core.notee.NoteeShownResult
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.NoteeTableAligner
+import com.melanoxy.noteelus.core.notee.noteeEditorResultsOf
+import com.melanoxy.noteelus.core.notee.noteeShownNumber
+import com.melanoxy.noteelus.core.notee.noteeValuesOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

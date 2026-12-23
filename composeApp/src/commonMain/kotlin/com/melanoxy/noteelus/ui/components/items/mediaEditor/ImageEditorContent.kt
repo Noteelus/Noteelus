@@ -82,7 +82,7 @@ import androidx.compose.ui.unit.toSize
 import com.melanoxy.noteelus.data.services.CropAspectPreset
 import com.melanoxy.noteelus.data.services.ImageEditSpec
 import com.melanoxy.noteelus.data.services.ImagePreviewData
-import com.melanoxy.noteelus.notee.NoteePictureCrop
+import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.words

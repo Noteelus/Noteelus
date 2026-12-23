@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 
 // Formatting on the text selected in the pane (docs/design/pane-editable.md, lot 6k): the toolbar's
 // own functions run on the text a block shows, and the pane writes what they change into the block

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // The names of a table and of its columns, the rows that hold its totals, and what the editor says
 // about a table typed nearly right. Formulas themselves come with M4
@@ -37,7 +37,7 @@ internal fun noteeTableNameOf(caption: String): String? = noteeSlugOf(caption).t
 // The name each column is read by, from its header without the {settings} that may end it. Two
 // headers that would have one name keep their (…) part: Prix (HT) and Prix (TTC) are prix_ht and
 // prix_ttc. A name still repeated has none after its first column, and an empty or reserved one none
-internal fun noteeColumnNamesOf(headers: List<String>): List<String?> {
+fun noteeColumnNamesOf(headers: List<String>): List<String?> {
     val texts = headers.map { it.withoutNoteeSettings() }
     val slugs = texts.map { noteeSlugOf(it) }
     val counts = slugs.groupingBy { it }.eachCount()

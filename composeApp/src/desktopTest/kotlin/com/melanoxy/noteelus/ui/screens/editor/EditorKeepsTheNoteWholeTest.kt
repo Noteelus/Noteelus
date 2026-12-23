@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
-import com.melanoxy.noteelus.notee.noteeEditorTablesOf
-import com.melanoxy.noteelus.notee.NoteeFold
-import com.melanoxy.noteelus.notee.NoteeFoldWords
-import com.melanoxy.noteelus.notee.noteeFoldsOf
+import com.melanoxy.noteelus.core.notee.noteeEditorTablesOf
+import com.melanoxy.noteelus.core.notee.NoteeFold
+import com.melanoxy.noteelus.core.notee.NoteeFoldWords
+import com.melanoxy.noteelus.core.notee.noteeFoldsOf
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.components.items.EditorFolds
 import kotlinx.coroutines.delay

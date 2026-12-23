@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang
+package com.melanoxy.noteelus.core.notee.code.prettify.lang
 
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.StylePattern
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.new
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.Prettify
+import com.melanoxy.noteelus.core.notee.code.prettify.parser.StylePattern
+import com.melanoxy.noteelus.core.notee.code.utils.new
 
 class LangCosmeticNotee : Lang() {
     companion object {

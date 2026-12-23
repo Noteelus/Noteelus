@@ -3,9 +3,9 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhit
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.core.database.model.AccentColor
-import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.notee.NoteePictureAlign
-import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP
+import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
+import com.melanoxy.noteelus.core.notee.NoteePictureAlign
+import com.melanoxy.noteelus.core.notee.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNoteCardDisplay
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPickableNote
 

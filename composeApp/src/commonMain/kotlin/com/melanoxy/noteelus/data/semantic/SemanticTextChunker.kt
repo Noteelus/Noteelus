@@ -1,25 +1,25 @@
 package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.core.common.STORED_NAME
-import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.NoteeNoteLink
-import com.melanoxy.noteelus.notee.NoteeShownValue
-import com.melanoxy.noteelus.notee.NoteeValueKind
-import com.melanoxy.noteelus.notee.cleanNoteeBoardBodyLineForSearch
-import com.melanoxy.noteelus.notee.isWebClip
-import com.melanoxy.noteelus.notee.noteeApiNameOf
-import com.melanoxy.noteelus.notee.noteeBoardKindOf
-import com.melanoxy.noteelus.notee.noteeBoardTitleOf
-import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
-import com.melanoxy.noteelus.notee.noteeGraphKindOf
-import com.melanoxy.noteelus.notee.noteeGraphTitleOf
-import com.melanoxy.noteelus.notee.noteeMapKindOf
-import com.melanoxy.noteelus.notee.noteeMapTitleOf
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.notee.parseNoteeInline
-import com.melanoxy.noteelus.notee.parseWebClipMeta
-import com.melanoxy.noteelus.notee.readNoteeNoteLink
-import com.melanoxy.noteelus.notee.withoutNoteeSettings
+import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.NoteeNoteLink
+import com.melanoxy.noteelus.core.notee.NoteeShownValue
+import com.melanoxy.noteelus.core.notee.NoteeValueKind
+import com.melanoxy.noteelus.core.notee.cleanNoteeBoardBodyLineForSearch
+import com.melanoxy.noteelus.core.notee.isWebClip
+import com.melanoxy.noteelus.core.notee.noteeApiNameOf
+import com.melanoxy.noteelus.core.notee.noteeBoardKindOf
+import com.melanoxy.noteelus.core.notee.noteeBoardTitleOf
+import com.melanoxy.noteelus.core.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.core.notee.noteeGraphKindOf
+import com.melanoxy.noteelus.core.notee.noteeGraphTitleOf
+import com.melanoxy.noteelus.core.notee.noteeMapKindOf
+import com.melanoxy.noteelus.core.notee.noteeMapTitleOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.core.notee.parseNoteeInline
+import com.melanoxy.noteelus.core.notee.parseWebClipMeta
+import com.melanoxy.noteelus.core.notee.readNoteeNoteLink
+import com.melanoxy.noteelus.core.notee.withoutNoteeSettings
 
 enum class SemanticQueryTask(val prefix: String) {
     SEARCH("task: search result | query: "),

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -527,7 +527,7 @@ private fun notANumber(value: NoteeData): NoteeData.Error {
 }
 
 // A value as a chip names it
-internal fun argOf(value: NoteeData): String = when (value) {
+fun argOf(value: NoteeData): String = when (value) {
     is NoteeData.Number -> noteeShownNumber(value)
     is NoteeData.Text -> value.text
     is NoteeData.Bool -> value.value.toString()

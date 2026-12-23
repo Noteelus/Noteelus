@@ -20,9 +20,9 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.notee.NoteeFold
-import com.melanoxy.noteelus.notee.NoteeFoldWords
-import com.melanoxy.noteelus.notee.noteeFoldsOf
+import com.melanoxy.noteelus.core.notee.NoteeFold
+import com.melanoxy.noteelus.core.notee.NoteeFoldWords
+import com.melanoxy.noteelus.core.notee.noteeFoldsOf
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.delay

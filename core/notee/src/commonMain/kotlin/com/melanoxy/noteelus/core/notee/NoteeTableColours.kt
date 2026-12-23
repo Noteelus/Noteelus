@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // The colours of a table's cells (4.11): a cell may end with a {bg=<colour>} group, after a space,
 // with the names of the text colours. What reads it, and the pure functions the pane writes with

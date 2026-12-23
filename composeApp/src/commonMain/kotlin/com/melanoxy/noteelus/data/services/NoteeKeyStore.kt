@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.notee.NoteeKey
-import com.melanoxy.noteelus.notee.NoteeKeyVault
+import com.melanoxy.noteelus.core.notee.NoteeKey
+import com.melanoxy.noteelus.core.notee.NoteeKeyVault
 
 // The keys of this device (M8): each a name, the one host it is sent to, and its secret, kept in the
 // store of the platform and never in a note. A secret is read only to fill in a request, and is never

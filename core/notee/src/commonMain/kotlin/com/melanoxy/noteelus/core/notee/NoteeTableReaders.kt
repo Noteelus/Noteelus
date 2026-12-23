@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // How many formulas of a note read a table or one of its columns, so that the pane can say what a
 // rename leaves unread. The formulas are the ones of the cells that start with =, of the computed

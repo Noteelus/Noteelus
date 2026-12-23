@@ -3,6 +3,17 @@ package com.melanoxy.noteelus.notee
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import com.melanoxy.noteelus.core.notee.NOTEE_SCROLL_MARGIN
+import com.melanoxy.noteelus.core.notee.NoteeEditorShown
+import com.melanoxy.noteelus.core.notee.NoteeShownPad
+import com.melanoxy.noteelus.core.notee.NoteeShownText
+import com.melanoxy.noteelus.core.notee.NoteeTableAligner
+import com.melanoxy.noteelus.core.notee.NoteeWideTable
+import com.melanoxy.noteelus.core.notee.noteeAlignedTableOf
+import com.melanoxy.noteelus.core.notee.noteeClusterLength
+import com.melanoxy.noteelus.core.notee.noteeDisplayWidth
+import com.melanoxy.noteelus.core.notee.noteeEditorTablesOf
+import com.melanoxy.noteelus.core.notee.noteeScrollToShow
 import com.melanoxy.noteelus.ui.components.items.shownAnnotated
 import kotlin.random.Random
 import kotlin.test.Test

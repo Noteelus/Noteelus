@@ -5,7 +5,7 @@ import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
-import com.melanoxy.noteelus.notee.noteeExportedSchemaOf
+import com.melanoxy.noteelus.core.notee.noteeExportedSchemaOf
 
 // Deterministic, read-only workspace map written to `Noteelus/INDEX.md` on Google Drive.
 // Sorted strictly by (name.lowercase(), uuid) with no volatile timestamps so every synced device

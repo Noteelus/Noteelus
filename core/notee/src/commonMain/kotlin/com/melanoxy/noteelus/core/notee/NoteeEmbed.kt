@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // One ![légende](nom.ext) of a line: the alt text without its escapes, the destination as typed, and
 // the {attributes} that follow it as typed, null when none do. A picture reads its size, alignment,

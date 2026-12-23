@@ -136,7 +136,7 @@ import com.melanoxy.noteelus.data.services.GalleryKind
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
-import com.melanoxy.noteelus.notee.NoteePictureLook
+import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntries
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile

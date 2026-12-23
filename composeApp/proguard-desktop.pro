@@ -69,7 +69,7 @@
 -keep class com.melanoxy.noteelus.data.capture.** { *; }
 -keep class com.melanoxy.noteelus.data.mcp.** { *; }
 -keep class com.melanoxy.noteelus.data.semantic.** { *; }
--keep class com.melanoxy.noteelus.data.whiteboard.** { *; }
+-keep class com.melanoxy.noteelus.core.notee.whiteboard.** { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardUser32 { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardKernel32 { *; }
 -keep class com.melanoxy.noteelus.data.services.StartupCrashGuard$WinMessageBoxUser32 { *; }

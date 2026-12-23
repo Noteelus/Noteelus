@@ -44,7 +44,7 @@ import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
-import com.melanoxy.noteelus.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.perf.SyntheticArranNote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
@@ -336,7 +336,7 @@ class TableVirtualizationAndOffsetBoundaryTest {
                 else listOf(AnnotatedString("$r"), AnnotatedString("row-$r"), AnnotatedString("Title $r"), AnnotatedString("T0$r"))
             },
             backgrounds = List(rowCount) { r ->
-                if (r == 0) listOf(null, com.melanoxy.noteelus.notee.NoteeColor.Blue, com.melanoxy.noteelus.notee.NoteeColor.Blue, com.melanoxy.noteelus.notee.NoteeColor.Blue)
+                if (r == 0) listOf(null, com.melanoxy.noteelus.core.notee.NoteeColor.Blue, com.melanoxy.noteelus.core.notee.NoteeColor.Blue, com.melanoxy.noteelus.core.notee.NoteeColor.Blue)
                 else List(4) { null }
             },
             cellImages = List(rowCount) { r ->

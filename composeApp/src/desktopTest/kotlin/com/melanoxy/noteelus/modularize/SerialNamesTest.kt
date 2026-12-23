@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.modularize
 
 import com.melanoxy.noteelus.data.lan.LanMessage
-import com.melanoxy.noteelus.data.whiteboard.BoardColor
-import com.melanoxy.noteelus.data.whiteboard.BoardColorSerializer
-import com.melanoxy.noteelus.data.whiteboard.BoardElement
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardColor
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardColorSerializer
+import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.elementNames

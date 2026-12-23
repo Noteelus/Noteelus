@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.notee.format
+package com.melanoxy.noteelus.core.notee.format
 
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.core.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.core.common.FileType
 
 const val PENDING_IMPORT_PREFIX = "~pending-import-"

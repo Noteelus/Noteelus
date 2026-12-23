@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.capture
 
-import com.melanoxy.noteelus.notee.extractDomainFromUrl
+import com.melanoxy.noteelus.core.notee.extractDomainFromUrl
 
 data class ExtractedWebArticle(
     val url: String,

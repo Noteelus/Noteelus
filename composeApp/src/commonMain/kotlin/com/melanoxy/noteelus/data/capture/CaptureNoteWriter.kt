@@ -8,8 +8,8 @@ import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedExcep
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.notee.NoteeWebClipMeta
-import com.melanoxy.noteelus.notee.formatWebClipBlock
+import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
+import com.melanoxy.noteelus.core.notee.formatWebClipBlock
 import com.melanoxy.noteelus.ui.components.fileTree.formatLocalDate
 import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.flow.first

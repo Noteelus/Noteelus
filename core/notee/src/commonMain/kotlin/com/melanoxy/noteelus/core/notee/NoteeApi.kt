@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // An api fence (4.13): ```api name, then GET https://host… and its headers. The host is read from the
 // typed text, before anything is filled in, so that no value and no key can choose where a key goes.

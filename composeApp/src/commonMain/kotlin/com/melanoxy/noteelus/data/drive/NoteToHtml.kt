@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
-import com.melanoxy.noteelus.notee.noteeTableCellCheckboxOf
-import com.melanoxy.noteelus.notee.readNoteeEmbeds
-import com.melanoxy.noteelus.notee.withoutNoteeSettings
+import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.core.notee.noteeTableCellCheckboxOf
+import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.core.notee.withoutNoteeSettings
 
 /**
  * Converts a Noteelus note into clean UTF-8 HTML suitable for Google Drive's

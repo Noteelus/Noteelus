@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // A table wider than the editor, cut to its width: every line of it shows the same columns of the
 // table lined up, as a terminal scrolls a line too long, so that its | stay above each other and the
@@ -69,7 +69,7 @@ private fun codeLengthAt(text: String, index: Int): Int =
 // How many characters of the text from index are drawn as one: a character, and after it what adds
 // no column to it (a combining mark, a joiner and what it joins, a skin tone, the second half of a
 // flag), never past end
-internal fun noteeClusterLength(text: String, index: Int, end: Int = text.length): Int {
+fun noteeClusterLength(text: String, index: Int, end: Int = text.length): Int {
     val ch = text[index].code
     if (ch in 0x20..0x7E) {
         val next = index + 1

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 // The raw editor shows a note's tables with their columns lined up: the same text, with spaces and
 // dashes on the screen that the note does not hold. Pure functions of the text: nothing here writes
@@ -1028,7 +1028,7 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
         private set
 
     // How many tables were lined up, for the tests: a key outside them lines up none again
-    internal var linedUp = 0
+    var linedUp = 0
         private set
 
     // The note as the editor shows it, null when nothing is padded, its wide tables at their start

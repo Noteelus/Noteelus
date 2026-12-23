@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import androidx.compose.ui.graphics.ImageBitmap
-import com.melanoxy.noteelus.notee.NoteePictureCrop
+import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
