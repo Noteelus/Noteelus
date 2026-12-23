@@ -86,9 +86,9 @@ import com.melanoxy.noteelus.notee.NoteePictureCrop
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.words
-import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.utils.notSystemGestures
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.a11y_media_editor_crop_frame
 import com.melanoxy.noteelus.core.resources.media_editor_flip_horizontal

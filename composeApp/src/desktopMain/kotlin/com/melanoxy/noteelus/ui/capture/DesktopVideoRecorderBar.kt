@@ -28,9 +28,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.VideoRecordingState
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 
 @Composable
 internal fun DesktopVideoRecorderBar(

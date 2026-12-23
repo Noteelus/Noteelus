@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.theme
+package com.melanoxy.noteelus.core.designsystem.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider

@@ -57,8 +57,8 @@ import com.melanoxy.noteelus.data.capture.AnnotationBackgroundSpec
 import com.melanoxy.noteelus.data.capture.BackgroundAspectRatio
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap

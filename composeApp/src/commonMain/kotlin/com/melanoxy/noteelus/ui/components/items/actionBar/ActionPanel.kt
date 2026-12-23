@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 
 internal sealed interface PanelCell {
     data class Direct(val item: ActionStateItem) : PanelCell

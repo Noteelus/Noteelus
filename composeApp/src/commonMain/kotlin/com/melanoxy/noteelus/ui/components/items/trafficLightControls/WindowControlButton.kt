@@ -27,11 +27,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.Dp
-import com.melanoxy.noteelus.ui.components.utils.clickable
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.DustyGrayColor
-import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.utils.clickable
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
+import com.melanoxy.noteelus.core.designsystem.theme.DustyGrayColor
+import com.melanoxy.noteelus.core.designsystem.theme.SmallIconSize
+import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 
 @Composable
 fun WindowControlButton(

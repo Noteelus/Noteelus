@@ -31,7 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 
 //because checkbox on material3 for now are not resizable (hardcoded to 20.dp)
 @Composable

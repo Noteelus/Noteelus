@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.theme
+package com.melanoxy.noteelus.core.designsystem.theme
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

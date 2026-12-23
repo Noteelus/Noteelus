@@ -10,12 +10,12 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.core.database.model.noteIconOf
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
-import com.melanoxy.noteelus.ui.icons.noteIconVector
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Paperclip
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.core.common.FileType
 
 private fun lineIcon(name: String, draw: PathBuilder.() -> Unit): ImageVector =

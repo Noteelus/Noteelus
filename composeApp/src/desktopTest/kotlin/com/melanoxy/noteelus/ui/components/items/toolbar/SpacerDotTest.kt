@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.ui.components.items.toolbar
 
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
-import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveDown
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Focus2
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

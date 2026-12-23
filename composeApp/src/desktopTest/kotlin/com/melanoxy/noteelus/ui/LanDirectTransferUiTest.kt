@@ -27,7 +27,7 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.lan_receive_accept

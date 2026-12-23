@@ -27,7 +27,7 @@ import com.melanoxy.noteelus.data.whiteboard.BoardElement
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardJsonCodec
 import com.melanoxy.noteelus.notee.isStandaloneWhiteboardNote
-import com.melanoxy.noteelus.ui.theme.AppearanceState
+import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

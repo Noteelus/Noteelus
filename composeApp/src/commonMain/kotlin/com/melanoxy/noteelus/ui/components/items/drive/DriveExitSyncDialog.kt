@@ -53,10 +53,10 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.drive.DriveSyncProgress
 import com.melanoxy.noteelus.data.drive.DriveSyncStage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeFullWindow
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.drive_exit_cancel
 import com.melanoxy.noteelus.core.resources.drive_exit_quit_now

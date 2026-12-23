@@ -8,7 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.melanoxy.noteelus.notee.NOTEE_MAP_YAML_KEYS
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
-import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 
 // The colours of the raw editor, by what they tell. Calm on purpose: a few hues, each with one job.
 // A fenced block's lines, as an annotation: the editor draws the band behind them, the whole width

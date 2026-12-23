@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
-import com.melanoxy.noteelus.ui.theme.AppearanceState
+import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import kotlin.time.Instant
 import com.melanoxy.noteelus.core.database.model.SortMode
 import com.melanoxy.noteelus.core.database.dao.ContainerDao

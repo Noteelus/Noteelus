@@ -6,7 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking

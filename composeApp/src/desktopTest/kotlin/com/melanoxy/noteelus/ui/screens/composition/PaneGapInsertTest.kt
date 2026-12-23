@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_menu_edit_in_editor

@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 
 // The part of the icon's width its drawing leaves empty on the left and on the right, from 0 to 1
 internal data class SideBlank(val left: Float, val right: Float)

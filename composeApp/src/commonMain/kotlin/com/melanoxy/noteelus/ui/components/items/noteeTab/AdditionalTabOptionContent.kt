@@ -25,22 +25,22 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.tab_bar_to_advanced
 import com.melanoxy.noteelus.core.resources.tab_bar_to_minimal
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronLeft
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronRight
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.core.resources.tab_bar_next_note
 import com.melanoxy.noteelus.core.resources.tab_bar_previous_note
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
-import com.melanoxy.noteelus.ui.theme.DefaultBarSize
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.IconSize
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.FilePlus2
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.SearchOff
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultBarSize
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
+import com.melanoxy.noteelus.core.designsystem.theme.IconSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 
 

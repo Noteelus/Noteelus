@@ -67,11 +67,11 @@ import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Key as KeyIcon
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.containerSwatchOf
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Key as KeyIcon
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.containerSwatchOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

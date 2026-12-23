@@ -56,8 +56,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.data.agenda.AgendaDate
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.agenda_today_pill
 import org.jetbrains.compose.resources.stringResource

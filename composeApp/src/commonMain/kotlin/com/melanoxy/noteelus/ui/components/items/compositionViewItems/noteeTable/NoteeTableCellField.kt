@@ -48,14 +48,14 @@ import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.noteeFormattedCellOf
-import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTouchCaretTracker
 import com.melanoxy.noteelus.ui.screens.composition.formatOf
 import com.melanoxy.noteelus.ui.screens.composition.paneTouchBringIntoViewMargin
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 
 // Where a key sends the focus from a cell: Tab to the next one, Shift+Tab to the one before, Enter

@@ -59,12 +59,12 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Logout
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Refresh
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ExternalLink
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Logout
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Refresh
 import com.melanoxy.noteelus.core.resources.a11y_drive_account_menu
 import com.melanoxy.noteelus.core.resources.drive_account_primary_badge
 import com.melanoxy.noteelus.core.resources.drive_secondary_add
@@ -76,7 +76,7 @@ import com.melanoxy.noteelus.core.resources.drive_secondary_disconnect_title
 import com.melanoxy.noteelus.core.resources.drive_secondary_keep_on_drive
 import com.melanoxy.noteelus.core.resources.drive_secondary_keep_on_drive_detail
 import com.melanoxy.noteelus.core.resources.drive_spaces_count
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.drive_merge_button
 import com.melanoxy.noteelus.core.resources.drive_quota_noteelus
 import com.melanoxy.noteelus.core.resources.drive_quota_other
@@ -96,7 +96,7 @@ import com.melanoxy.noteelus.core.resources.drive_unsealed_button
 import com.melanoxy.noteelus.core.resources.drive_unsealed_description
 import com.melanoxy.noteelus.core.resources.drive_unsealed_title
 import org.jetbrains.compose.resources.pluralStringResource
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.agenda_settings_add_calendar_account
 import com.melanoxy.noteelus.core.resources.agenda_settings_disconnect_calendar

@@ -84,10 +84,10 @@ import com.melanoxy.noteelus.notee.NoteePictureCrop
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.notee.noteePictureCropFrameValue
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_crop_apply
 import com.melanoxy.noteelus.core.resources.composition_crop_cancel
@@ -98,8 +98,8 @@ import androidx.compose.foundation.layout.absolutePadding
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
-import com.melanoxy.noteelus.ui.components.utils.rememberGestureClearance
+import com.melanoxy.noteelus.core.designsystem.utils.notSystemGestures
+import com.melanoxy.noteelus.core.designsystem.utils.rememberGestureClearance
 import kotlin.math.roundToInt
 
 // The smallest frame, as a share of a side of the picture, and in points on a small picture

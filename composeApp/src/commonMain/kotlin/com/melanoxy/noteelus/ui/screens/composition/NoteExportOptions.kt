@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.graphics.toArgb
 import com.melanoxy.noteelus.core.common.DeviceSettings
-import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import kotlin.math.roundToInt
 
 enum class NoteExportFormat(val extension: String) {

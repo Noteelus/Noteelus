@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.notee
 
-import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
+import com.melanoxy.noteelus.core.designsystem.theme.toNoteeColorCode
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

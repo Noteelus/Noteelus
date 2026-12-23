@@ -29,8 +29,8 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.CaptureSettingsSection
 import com.melanoxy.noteelus.ui.screens.settings.mapComposeKeyToJvm
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.capture_settings_audio_both

@@ -12,8 +12,8 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.lan_send_menu
 import org.jetbrains.compose.resources.StringResource

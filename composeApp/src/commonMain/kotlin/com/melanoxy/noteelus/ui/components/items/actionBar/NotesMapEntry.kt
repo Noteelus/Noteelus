@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 
 @Composable
 fun NotesMapEntryIcon(

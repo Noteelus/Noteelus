@@ -48,9 +48,9 @@ import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.vault.VaultAnswer
-import com.melanoxy.noteelus.ui.theme.EditorStyle
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)

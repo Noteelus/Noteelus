@@ -32,11 +32,11 @@ import com.melanoxy.noteelus.ui.components.items.menu.LocalNoteeMenuSizes
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuLook
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Box
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
 import com.melanoxy.noteelus.core.resources.explorer_selection_move

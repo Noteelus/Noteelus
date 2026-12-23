@@ -44,11 +44,11 @@ import com.melanoxy.noteelus.data.capture.CaptureWriteResult
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.VideoFrame
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.launch
 import java.awt.Insets
 import java.awt.Rectangle

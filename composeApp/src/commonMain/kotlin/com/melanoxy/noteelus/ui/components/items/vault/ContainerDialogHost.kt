@@ -42,16 +42,16 @@ import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.KeychainIcons
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Key as KeyIcon
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOff
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.containerSwatchOf
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.KeychainIcons
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Key as KeyIcon
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LockOff
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LockOpen
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.containerSwatchOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch

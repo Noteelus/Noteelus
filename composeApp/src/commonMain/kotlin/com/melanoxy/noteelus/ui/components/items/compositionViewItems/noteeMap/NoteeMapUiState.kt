@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.notee.NoteeMapUnit
 import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
-import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 
 @Immutable
 data class NoteeMapPhotoUiState(

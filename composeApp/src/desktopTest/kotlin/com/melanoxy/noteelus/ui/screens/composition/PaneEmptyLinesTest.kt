@@ -11,9 +11,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.DefaultTextSize
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_menu_move_down

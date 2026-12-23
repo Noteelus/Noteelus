@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.mcp.McpToastNotification
 import com.melanoxy.noteelus.ui.capture.DesktopCornerToastWindow
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.mcp_toast_badge
 import com.melanoxy.noteelus.core.resources.mcp_toast_open

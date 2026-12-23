@@ -40,10 +40,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NoteeEditorTableAction
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.Plus
-import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Plus
+import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.editor_table_add_column
 import com.melanoxy.noteelus.core.resources.editor_table_add_row

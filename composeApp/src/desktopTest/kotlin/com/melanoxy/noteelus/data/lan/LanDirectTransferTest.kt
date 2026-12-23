@@ -14,7 +14,7 @@ import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.ui.theme.AppearanceState
+import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

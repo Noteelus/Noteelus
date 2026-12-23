@@ -60,7 +60,7 @@ import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.WorldAtlas
 import com.melanoxy.noteelus.notee.haversineDistanceKm
 import com.melanoxy.noteelus.notee.normalizeNoteeMapView
-import com.melanoxy.noteelus.ui.theme.EditorFontFamily
+import com.melanoxy.noteelus.core.designsystem.theme.EditorFontFamily
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

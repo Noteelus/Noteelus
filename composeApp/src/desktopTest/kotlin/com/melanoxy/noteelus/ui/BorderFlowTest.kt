@@ -31,10 +31,10 @@ import com.melanoxy.noteelus.ui.components.items.vault.read
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.theme.darkNoteeColors
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -348,7 +348,7 @@ class BorderFlowTest {
             val scene = TestScene((size.first * scale).toInt(), (size.second * scale).toInt(), scale) {
                 Themed(mode, size.first, size.second) {
                     Column(
-                        Modifier.fillMaxSize().padding(horizontal = com.melanoxy.noteelus.ui.theme.MaxPadding, vertical = 12.dp),
+                        Modifier.fillMaxSize().padding(horizontal = com.melanoxy.noteelus.core.designsystem.theme.MaxPadding, vertical = 12.dp),
                         horizontalAlignment = androidx.compose.ui.Alignment.End,
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                     ) {

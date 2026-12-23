@@ -21,11 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectAll
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ClipboardPaste
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cut
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.SelectAll
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTextMenus
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.menu_text_copy

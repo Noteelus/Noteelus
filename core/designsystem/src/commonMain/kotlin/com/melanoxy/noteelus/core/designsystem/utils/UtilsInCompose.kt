@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.utils
+package com.melanoxy.noteelus.core.designsystem.utils
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable

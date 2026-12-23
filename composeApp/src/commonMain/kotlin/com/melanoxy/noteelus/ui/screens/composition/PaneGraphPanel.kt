@@ -28,10 +28,10 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphPanel
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.ChartDots
-import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.ChartDots
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultBorderSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_graph_settings
 import org.jetbrains.compose.resources.stringResource

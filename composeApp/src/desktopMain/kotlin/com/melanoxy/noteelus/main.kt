@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import java.awt.Desktop
 import org.koin.mp.KoinPlatform
@@ -40,7 +40,7 @@ import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.MacTitleBarHeight

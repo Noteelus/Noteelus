@@ -30,10 +30,10 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.keychain.PasswordGenerator
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.icons.KeychainIcons
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.icons.KeychainIcons
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
 import com.melanoxy.noteelus.core.resources.keychain_audit_all_good

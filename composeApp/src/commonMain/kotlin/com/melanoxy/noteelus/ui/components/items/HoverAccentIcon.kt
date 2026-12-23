@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.core.designsystem.utils.clickable
 
 @Composable
 fun HoverAccentIcon(

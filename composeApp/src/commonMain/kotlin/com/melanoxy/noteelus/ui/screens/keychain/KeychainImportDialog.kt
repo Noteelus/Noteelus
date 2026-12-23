@@ -25,10 +25,10 @@ import com.melanoxy.noteelus.data.keychain.CsvSourceFormat
 import com.melanoxy.noteelus.data.keychain.KeychainCsvCodec
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileSymlink
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button

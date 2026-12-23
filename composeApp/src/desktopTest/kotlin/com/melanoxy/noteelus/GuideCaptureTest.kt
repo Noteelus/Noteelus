@@ -173,12 +173,12 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
 import com.melanoxy.noteelus.ui.screens.settings.PhoneInstallDialog
-import com.melanoxy.noteelus.ui.theme.EditorStyle
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.theme.darkNoteeColors
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -1727,7 +1727,7 @@ class GuideCaptureTest {
                             ) {
                                 Text(
                                     text = "Settings  /  AI Connector (MCP)",
-                                    style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                    style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Notee.colors.text,
@@ -1742,7 +1742,7 @@ class GuideCaptureTest {
                                 ) {
                                     Text(
                                         text = "Local loopback only (127.0.0.1)",
-                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                        style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                             fontSize = 11.sp,
                                             color = Notee.colors.textMuted,
                                         ),
@@ -1870,7 +1870,7 @@ class GuideCaptureTest {
                             ) {
                                 Text(
                                     text = "Settings  /  Semantic search",
-                                    style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                    style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Notee.colors.text,
@@ -1885,7 +1885,7 @@ class GuideCaptureTest {
                                 ) {
                                     Text(
                                         text = "100% local (EmbeddingGemma 2 Q4)",
-                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                        style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                             fontSize = 11.sp,
                                             color = Notee.colors.textMuted,
                                         ),
@@ -1922,7 +1922,7 @@ class GuideCaptureTest {
                                         ) {
                                             Text(
                                                 text = "Hybrid Quick Search",
-                                                style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = Notee.colors.text,
@@ -1930,7 +1930,7 @@ class GuideCaptureTest {
                                             )
                                             Text(
                                                 text = "Cmd+P / Ctrl+P",
-                                                style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                     fontSize = 10.5.sp,
                                                     color = Notee.colors.textMuted,
                                                 ),
@@ -1946,7 +1946,7 @@ class GuideCaptureTest {
                                         ) {
                                             Text(
                                                 text = "mountain cabin lake view",
-                                                style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                     fontSize = 12.5.sp,
                                                     color = Notee.colors.text,
                                                 ),
@@ -1970,7 +1970,7 @@ class GuideCaptureTest {
                                                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                                     Text(
                                                         text = title,
-                                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                        style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                             fontSize = 12.sp,
                                                             fontWeight = FontWeight.Medium,
                                                             color = Notee.colors.text,
@@ -1978,7 +1978,7 @@ class GuideCaptureTest {
                                                     )
                                                     Text(
                                                         text = subtitle,
-                                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                        style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                             fontSize = 10.5.sp,
                                                             color = Notee.colors.textMuted,
                                                         ),
@@ -1992,7 +1992,7 @@ class GuideCaptureTest {
                                                 ) {
                                                     Text(
                                                         text = badge,
-                                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                        style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                             fontSize = 10.sp,
                                                             fontWeight = FontWeight.Medium,
                                                             color = Notee.colors.accent,
@@ -2029,7 +2029,7 @@ class GuideCaptureTest {
                                                 )
                                                 Text(
                                                     text = "Notes Map",
-                                                    style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                    style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                         fontSize = 12.5.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = Notee.colors.text,
@@ -2044,7 +2044,7 @@ class GuideCaptureTest {
                                             ) {
                                                 Text(
                                                     text = "142 / 150 indexed",
-                                                    style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                    style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = Notee.colors.accent,
@@ -2067,7 +2067,7 @@ class GuideCaptureTest {
                                                 ) {
                                                     Text(
                                                         text = label,
-                                                        style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                                        style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                             fontSize = 10.sp,
                                                             fontWeight = FontWeight.Medium,
                                                             color = tint,
@@ -2078,7 +2078,7 @@ class GuideCaptureTest {
                                         }
                                         Text(
                                             text = "Interactive 2D constellation from the side rail (Cmd+Shift+G / Ctrl+Shift+G), synced via Drive to phone.",
-                                            style = com.melanoxy.noteelus.ui.theme.NoteeStyle().copy(
+                                            style = com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle().copy(
                                                 fontSize = 11.sp,
                                                 color = Notee.colors.textMuted,
                                             ),

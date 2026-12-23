@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
 import java.io.File
@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import androidx.compose.ui.unit.Density
-import com.melanoxy.noteelus.ui.theme.DefaultTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.toolbar_table
 

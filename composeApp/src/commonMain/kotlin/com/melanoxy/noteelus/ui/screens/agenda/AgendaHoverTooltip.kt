@@ -52,11 +52,11 @@ import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.inclusiveDateSpan
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
-import com.melanoxy.noteelus.ui.icons.noteIconVector
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.agenda_all_day

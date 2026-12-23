@@ -29,9 +29,9 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.theme.BigIconSize
-import com.melanoxy.noteelus.ui.theme.LocalNoteeColors
-import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.BigIconSize
+import com.melanoxy.noteelus.core.designsystem.theme.LocalNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

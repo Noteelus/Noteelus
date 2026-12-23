@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
 import com.melanoxy.noteelus.ui.window.TitleBarExitFullScreenPretty

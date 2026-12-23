@@ -62,9 +62,9 @@ import com.melanoxy.noteelus.data.capture.CaptureVideoQuality
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
 import com.melanoxy.noteelus.data.capture.mapShortcutCharToJvm
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
-import com.melanoxy.noteelus.ui.theme.EditorStyle
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.capture_settings_audio_both

@@ -4,13 +4,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.melanoxy.noteelus.data.whiteboard.BoardColor
 import com.melanoxy.noteelus.data.whiteboard.BoardFillStyle
-import com.melanoxy.noteelus.ui.theme.AmberGoldColor
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
-import com.melanoxy.noteelus.ui.theme.ForestGreenColor
-import com.melanoxy.noteelus.ui.theme.NoteeColors
-import com.melanoxy.noteelus.ui.theme.OceanTealColor
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
-import com.melanoxy.noteelus.ui.theme.parseHexColor
+import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
+import com.melanoxy.noteelus.core.designsystem.theme.CoralOrangeColor
+import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.OceanTealColor
+import com.melanoxy.noteelus.core.designsystem.theme.SteelBlueColor
+import com.melanoxy.noteelus.core.designsystem.theme.parseHexColor
 
 /**
  * Adaptive semantic palette for Noteelus Whiteboard across Light, Dark (Graphite / Ink / Moka),

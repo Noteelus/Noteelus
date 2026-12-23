@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.utils
+package com.melanoxy.noteelus.core.designsystem.utils
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemGestures
@@ -34,16 +34,16 @@ internal fun gestureClearMargins(
 
 // The margins of gestureClearMargins for what measuredBy is put on, in pixels, while isOn; nothing
 // else. Its place is read once laid out, and does not move with the margins put inside it
-internal class GestureClearance {
+class GestureClearance {
     var left by mutableFloatStateOf(0f)
         internal set
     var right by mutableFloatStateOf(0f)
         internal set
-    internal var measure: Modifier = Modifier
+    var measure: Modifier = Modifier
 }
 
 @Composable
-internal fun rememberGestureClearance(isOn: Boolean, reach: Dp): GestureClearance {
+fun rememberGestureClearance(isOn: Boolean, reach: Dp): GestureClearance {
     val clearance = remember { GestureClearance() }
     if (!isOn) {
         clearance.left = 0f

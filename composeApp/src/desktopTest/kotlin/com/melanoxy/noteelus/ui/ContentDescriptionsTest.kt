@@ -15,12 +15,12 @@ import com.melanoxy.noteelus.ui.components.items.CustomSnackbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Bookmark
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
 import kotlin.test.AfterTest

@@ -7,8 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.World
+import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.World
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_map_settings
 import org.jetbrains.compose.resources.stringResource

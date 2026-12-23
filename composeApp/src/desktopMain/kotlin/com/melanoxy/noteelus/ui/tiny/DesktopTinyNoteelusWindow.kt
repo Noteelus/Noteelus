@@ -28,8 +28,8 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
-import com.melanoxy.noteelus.ui.theme.AppLanguageEnvironment
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.AppLanguageEnvironment
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
 import kotlinx.coroutines.launch

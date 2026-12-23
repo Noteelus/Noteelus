@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.screens.editor
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.services.AutoBackup
-import com.melanoxy.noteelus.ui.theme.AppearanceState
+import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModelProvider

@@ -51,8 +51,8 @@ import com.melanoxy.noteelus.data.semantic.NotesMapEdgeKind
 import com.melanoxy.noteelus.data.semantic.NotesMapGraph
 import com.melanoxy.noteelus.data.semantic.NotesMapNode
 import com.melanoxy.noteelus.data.semantic.NotesMapNodeKind
-import com.melanoxy.noteelus.ui.theme.accentColorOf
-import com.melanoxy.noteelus.ui.theme.containerSwatchOf
+import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
+import com.melanoxy.noteelus.core.designsystem.theme.containerSwatchOf
 import kotlinx.coroutines.launch
 import kotlin.math.exp
 import kotlin.math.hypot

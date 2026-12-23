@@ -63,12 +63,12 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeAddColorDot
 import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeCustomColorPickerCard
-import com.melanoxy.noteelus.ui.theme.LocalCustomColorPalette
-import com.melanoxy.noteelus.ui.theme.colorToHex
-import com.melanoxy.noteelus.ui.theme.hexToArgb
+import com.melanoxy.noteelus.core.designsystem.theme.LocalCustomColorPalette
+import com.melanoxy.noteelus.core.designsystem.theme.colorToHex
+import com.melanoxy.noteelus.core.designsystem.theme.hexToArgb
 import com.melanoxy.noteelus.core.common.normalizeHexColor
-import com.melanoxy.noteelus.ui.theme.parseHexColor
-import com.melanoxy.noteelus.ui.theme.swatchBorderColor
+import com.melanoxy.noteelus.core.designsystem.theme.parseHexColor
+import com.melanoxy.noteelus.core.designsystem.theme.swatchBorderColor
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -91,8 +91,8 @@ import com.melanoxy.noteelus.core.common.PlatformCategory
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 

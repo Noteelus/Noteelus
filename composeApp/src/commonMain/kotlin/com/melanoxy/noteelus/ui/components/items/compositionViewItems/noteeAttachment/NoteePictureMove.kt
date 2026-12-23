@@ -28,10 +28,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.MosaicGap
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeMosaicArrangement
-import com.melanoxy.noteelus.ui.components.utils.awaitMoveBeyondTheSlop
-import com.melanoxy.noteelus.ui.components.utils.follow
+import com.melanoxy.noteelus.core.designsystem.utils.awaitMoveBeyondTheSlop
+import com.melanoxy.noteelus.core.designsystem.utils.follow
 import com.melanoxy.noteelus.ui.screens.composition.PaneGalleryTarget
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 
 // How far past the mosaic's top or bottom edge a picture dragged out of it goes alone
 private val OutOfTheMosaic = 16.dp

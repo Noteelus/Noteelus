@@ -37,10 +37,10 @@ import com.melanoxy.noteelus.ui.components.items.vault.exitLinesOf
 import com.melanoxy.noteelus.ui.components.items.vault.read
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.theme.darkNoteeColors
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.awt.RenderingHints

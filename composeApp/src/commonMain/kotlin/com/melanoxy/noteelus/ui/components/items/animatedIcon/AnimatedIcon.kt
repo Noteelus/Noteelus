@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import com.melanoxy.noteelus.ui.components.utils.clickable
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
+import com.melanoxy.noteelus.core.designsystem.utils.clickable
+import com.melanoxy.noteelus.core.designsystem.theme.RavenBlackColor
 import io.github.alexzhirkevich.compottie.Compottie
 import io.github.alexzhirkevich.compottie.LottieCancellationBehavior
 import io.github.alexzhirkevich.compottie.LottieCompositionSpec

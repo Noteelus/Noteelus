@@ -4,8 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
-import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
+import com.melanoxy.noteelus.core.designsystem.utils.LocalDragKeys
+import com.melanoxy.noteelus.core.designsystem.utils.RegisterDragEsc
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -54,9 +54,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
-import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.utils.notSystemGestures
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeMinSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_move_block
 import com.melanoxy.noteelus.core.resources.composition_move_item

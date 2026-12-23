@@ -3,12 +3,12 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitl
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.TextUnit
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
-import com.melanoxy.noteelus.ui.theme.BigTextSize
-import com.melanoxy.noteelus.ui.theme.BigTitleTextSize
-import com.melanoxy.noteelus.ui.theme.DefaultTextSize
-import com.melanoxy.noteelus.ui.theme.MediumTextSize
-import com.melanoxy.noteelus.ui.theme.DefaultTitleTextSize
-import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.BigTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.BigTitleTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.MediumTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultTitleTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.MediumTitleTextSize
 
 data class NoteeTitleUiState(
     val title: AnnotatedString,

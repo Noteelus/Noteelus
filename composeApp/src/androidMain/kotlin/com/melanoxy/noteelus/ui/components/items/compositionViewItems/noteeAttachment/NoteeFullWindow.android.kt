@@ -23,7 +23,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 
 // A window of its own over the whole screen, under the system's bars, which the content keeps its
 // controls clear of. Kept secure while the app's window is, so that a picture of an open container

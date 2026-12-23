@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.utils
+package com.melanoxy.noteelus.core.designsystem.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue

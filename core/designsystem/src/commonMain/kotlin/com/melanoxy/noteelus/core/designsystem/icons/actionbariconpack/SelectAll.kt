@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.icons.actionbariconpack
+package com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType.Companion.NonZero
@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.ImageVector.Builder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 
 // Tout sélectionner: a square inside a dotted frame, drawn as the pack's other icons are
 public val ActionbarIconPack.SelectAll: ImageVector

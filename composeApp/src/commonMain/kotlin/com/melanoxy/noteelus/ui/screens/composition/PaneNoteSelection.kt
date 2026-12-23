@@ -37,11 +37,11 @@ import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.MODIFIER_KEYS
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ClipboardPaste
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cut
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_menu_delete

@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitl
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
@@ -13,9 +13,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
-import com.melanoxy.noteelus.ui.theme.CompactPaneWidth
-import com.melanoxy.noteelus.ui.theme.LocalPaneLineSpacing
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.CompactPaneWidth
+import com.melanoxy.noteelus.core.designsystem.theme.LocalPaneLineSpacing
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 
 @Composable
 fun NoteeTitle(

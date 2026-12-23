@@ -43,7 +43,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.extension.ExpandableTree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.extension.SelectableTree
-import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 
 typealias OnNodeClick<T> = ((Node<T>) -> Unit)?
 typealias NodeIcon<T> = @Composable (Node<T>) -> Painter?

@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.notee.noteeParagraphOnAnEmptyLine
 import com.melanoxy.noteelus.notee.noteeSourceEditOf
 import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap
-import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 
 // A text of the pane that can be typed in, with its styles, and tagged where the caret steps over a
 // value as one character

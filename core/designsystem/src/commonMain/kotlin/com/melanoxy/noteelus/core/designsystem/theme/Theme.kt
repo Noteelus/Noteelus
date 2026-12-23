@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.theme
+package com.melanoxy.noteelus.core.designsystem.theme
 
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.core.database.model.DarkBackground

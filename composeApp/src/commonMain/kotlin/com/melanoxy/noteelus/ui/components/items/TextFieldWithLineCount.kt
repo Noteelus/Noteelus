@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.components.items
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
 
-import com.melanoxy.noteelus.ui.components.utils.NoSuggestions
+import com.melanoxy.noteelus.core.designsystem.utils.NoSuggestions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -81,7 +81,7 @@ import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggest
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -94,8 +94,8 @@ import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyl
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberAutoHideScrollbarAlpha
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
-import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
-import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
+import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.designsystem.utils.LocalSoftKeyboardInUse
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
@@ -133,10 +133,10 @@ import androidx.compose.ui.semantics.textSelectionRange
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Constraints
 import com.melanoxy.noteelus.notee.NoteeTableAligner
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.MaxPadding
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.EditorStyle
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.MaxPadding
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
+import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.core.common.platformIsDesktop

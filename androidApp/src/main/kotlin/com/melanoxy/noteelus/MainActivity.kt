@@ -51,9 +51,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
-import com.melanoxy.noteelus.ui.components.utils.ProvideSoftKeyboard
-import com.melanoxy.noteelus.ui.theme.LocalNavigationBarBackdrop
-import com.melanoxy.noteelus.ui.theme.NavigationBarBackdrop
+import com.melanoxy.noteelus.core.designsystem.utils.ProvideSoftKeyboard
+import com.melanoxy.noteelus.core.designsystem.theme.LocalNavigationBarBackdrop
+import com.melanoxy.noteelus.core.designsystem.theme.NavigationBarBackdrop
 
 // A FragmentActivity, which BiometricPrompt needs to show the lock's system prompt
 class MainActivity : FragmentActivity() {

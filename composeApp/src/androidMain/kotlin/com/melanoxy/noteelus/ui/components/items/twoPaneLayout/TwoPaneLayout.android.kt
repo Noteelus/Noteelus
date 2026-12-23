@@ -12,11 +12,11 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
 import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
-import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
-import com.melanoxy.noteelus.ui.theme.BehindTheStatusBar
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.core.designsystem.theme.BehindTheNavigationBar
+import com.melanoxy.noteelus.core.designsystem.theme.BehindTheStatusBar
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.lock_padlock
 import org.koin.compose.currentKoinScope

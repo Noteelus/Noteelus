@@ -1,6 +1,18 @@
 package com.melanoxy.noteelus.ui.components.codeDetector.theme
 
 import androidx.compose.ui.graphics.Color
+import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
+import com.melanoxy.noteelus.core.designsystem.theme.AquaGreenColor
+import com.melanoxy.noteelus.core.designsystem.theme.BlossomPinkColor
+import com.melanoxy.noteelus.core.designsystem.theme.CoralOrangeColor
+import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
+import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
+import com.melanoxy.noteelus.core.designsystem.theme.OceanTealColor
+import com.melanoxy.noteelus.core.designsystem.theme.RavenBlackColor
+import com.melanoxy.noteelus.core.designsystem.theme.RoyalPurpleColor
+import com.melanoxy.noteelus.core.designsystem.theme.SteelBlueColor
+import com.melanoxy.noteelus.core.designsystem.theme.StormGrayColor
+import com.melanoxy.noteelus.core.designsystem.theme.TwilightPurpleColor
 import com.melanoxy.noteelus.ui.theme.*
 
 class DefaultTheme : CodeTheme(

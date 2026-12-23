@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.icons.noteeiconpack
+package com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.ImageVector.Builder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 
 // Four corners, as Material draws full screen: its icons-core has none
 public val NoteeIconPack.FullWindow: ImageVector

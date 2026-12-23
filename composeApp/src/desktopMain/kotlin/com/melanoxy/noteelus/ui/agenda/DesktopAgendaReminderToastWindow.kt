@@ -32,11 +32,11 @@ import com.melanoxy.noteelus.data.agenda.AgendaReminderStage
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.ui.capture.DesktopCornerToastWindow
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteIconVector
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.agenda_reminder_batch_title
 import com.melanoxy.noteelus.core.resources.agenda_reminder_dismiss_a11y

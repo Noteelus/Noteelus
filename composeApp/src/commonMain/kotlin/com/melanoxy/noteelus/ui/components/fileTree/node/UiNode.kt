@@ -70,8 +70,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.BonsaiScope
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltipLook
 import com.melanoxy.noteelus.ui.components.items.TooltipCard
 import com.melanoxy.noteelus.ui.components.items.TooltipPlacement
-import com.melanoxy.noteelus.ui.components.utils.clickable
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.utils.clickable
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 

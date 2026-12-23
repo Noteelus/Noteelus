@@ -7,9 +7,9 @@ import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.data.services.LinkBrowserChoice
 import com.melanoxy.noteelus.data.services.LinkBrowserPreferences
 import com.melanoxy.noteelus.data.services.LinkBrowserScope
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Browser
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Browser
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.link_browser_inherit
 import com.melanoxy.noteelus.core.resources.link_browser_menu

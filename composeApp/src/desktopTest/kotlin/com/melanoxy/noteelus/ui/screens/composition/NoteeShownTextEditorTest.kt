@@ -7,7 +7,7 @@ import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.notee.noteeSourceEditOf
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

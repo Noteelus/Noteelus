@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.theme
+package com.melanoxy.noteelus.core.designsystem.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.icons.toolbariconpack
+package com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType.Companion.NonZero
@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.ImageVector.Builder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 
 public val ToolbarIconPack.Variable: ImageVector
     get() {

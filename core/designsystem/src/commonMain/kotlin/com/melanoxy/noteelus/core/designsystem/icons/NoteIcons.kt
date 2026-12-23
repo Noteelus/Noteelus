@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.ui.icons
+package com.melanoxy.noteelus.core.designsystem.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.core.database.model.NoteIconCategory
 import com.melanoxy.noteelus.core.database.model.noteIconOf
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.tablerOutline
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.tablerOutline
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.whiteboard_label
 import com.melanoxy.noteelus.core.resources.note_icon_alert

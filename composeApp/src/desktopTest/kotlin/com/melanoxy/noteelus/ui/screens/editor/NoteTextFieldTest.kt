@@ -20,8 +20,8 @@ import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
-import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
-import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
+import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.designsystem.utils.LocalSoftKeyboardInUse
 import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString
 import com.melanoxy.noteelus.ui.screens.composition.kotlinCodeWithAnUnclosedString
 import kotlinx.coroutines.runBlocking

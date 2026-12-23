@@ -1,16 +1,16 @@
-package com.melanoxy.noteelus.ui.icons
+package com.melanoxy.noteelus.core.designsystem.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.ExpandTraffic
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.HardDrive
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.ManageSearch
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.MinimizeTraffic
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretLeft
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.ExpandTraffic
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.FilePlus2
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.HardDrive
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.ManageSearch
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.MinimizeTraffic
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.SearchOff
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import kotlin.collections.List as ____KtList
 
 public object NoteeIconPack

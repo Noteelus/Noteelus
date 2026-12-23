@@ -6,7 +6,7 @@ import com.melanoxy.noteelus.ui.screens.composition.PaneInsertKind
 import com.melanoxy.noteelus.ui.screens.editor.EditorEvent
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

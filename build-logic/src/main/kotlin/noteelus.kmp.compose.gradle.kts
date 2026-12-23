@@ -17,5 +17,9 @@ kotlin {
             implementation(catalog.lib("compose-components-resources"))
             implementation(catalog.lib("compose-ui-tooling-preview"))
         }
+        // A test that draws needs Skia's native library for the machine it runs on
+        getByName("desktopTest").dependencies {
+            implementation(compose.desktop.currentOs)
+        }
     }
 }

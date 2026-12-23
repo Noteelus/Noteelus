@@ -36,7 +36,7 @@ import com.melanoxy.noteelus.ui.components.items.drive.DriveExitSyncDialog
 import androidx.compose.material3.MaterialTheme
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.core.common.getString
 import androidx.compose.ui.Modifier
 import java.awt.image.BufferedImage

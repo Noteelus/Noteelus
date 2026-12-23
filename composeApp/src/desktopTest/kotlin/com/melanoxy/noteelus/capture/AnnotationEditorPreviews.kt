@@ -37,7 +37,7 @@ import com.melanoxy.noteelus.data.capture.AnnotationTool
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.data.capture.computeAnnotationBackgroundLayout
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import org.jetbrains.skia.Image as SkiaImage
 import kotlin.math.min
 import kotlin.math.roundToInt

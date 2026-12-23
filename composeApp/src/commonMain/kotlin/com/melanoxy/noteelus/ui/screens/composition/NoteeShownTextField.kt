@@ -63,7 +63,7 @@ import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.toggleBold
 import com.melanoxy.noteelus.notee.format.toggleItalic
 import com.melanoxy.noteelus.notee.format.toggleUnderline
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -78,11 +78,11 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloati
 import com.melanoxy.noteelus.ui.components.items.linkField.NoteeFormulaField
 import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
+import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Eraser
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Link
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_menu_edit_link
 import com.melanoxy.noteelus.core.resources.composition_menu_remove_link

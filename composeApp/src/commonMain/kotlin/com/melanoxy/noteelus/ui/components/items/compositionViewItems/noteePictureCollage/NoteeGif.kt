@@ -39,10 +39,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeRoundControl
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeTouchTarget
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
-import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable

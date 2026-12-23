@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.data.drive.DriveSyncService
-import com.melanoxy.noteelus.ui.theme.AppearanceState
+import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import com.melanoxy.noteelus.core.database.configurePlatformDriver
 import com.melanoxy.noteelus.core.database.MIGRATION_10_11
@@ -385,7 +385,7 @@ val repositoryModule = module {
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     // The platform's module gives the store of the settings kept out of the database
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get(), getOrNull() ?: InMemoryDeviceSettings()) }
-    single { com.melanoxy.noteelus.ui.theme.CustomColorPaletteStore(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
+    single { com.melanoxy.noteelus.core.designsystem.theme.CustomColorPaletteStore(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
     single { com.melanoxy.noteelus.data.services.LinkBrowserPreferences(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
     single { PaneNoteHeaderController(get(), getOrNull(), get(), get()) }
     single { com.melanoxy.noteelus.data.keychain.KeychainRepository(get(), get()) }

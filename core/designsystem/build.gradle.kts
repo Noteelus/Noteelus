@@ -13,6 +13,10 @@ kotlin {
             implementation(projects.core.database)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.navigationevent.compose)
+            // The theme gives Material 2 its content colour too, for the widgets still made with it
+            implementation(libs.compose.material)
+            // The store of the owner's custom colours is asked to Koin
+            implementation(libs.koin.core)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)

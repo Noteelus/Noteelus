@@ -27,11 +27,11 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.SettingsCard
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSectionHeader
 import com.melanoxy.noteelus.ui.screens.settings.driveSettingsRows
-import com.melanoxy.noteelus.ui.theme.MaxPadding
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.theme.darkNoteeColors
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.MaxPadding
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res

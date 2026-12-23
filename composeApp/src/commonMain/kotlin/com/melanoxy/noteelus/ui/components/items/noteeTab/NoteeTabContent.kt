@@ -60,13 +60,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
-import com.melanoxy.noteelus.ui.theme.DefaultBarSize
-import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultBarSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
-import com.melanoxy.noteelus.ui.icons.noteIconVector
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 
 @Composable
 fun NoteeTabContent(

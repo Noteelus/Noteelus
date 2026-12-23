@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.ui.components.codeDetector.utils.EditorBandTag
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.patchHighlightedSpans
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent

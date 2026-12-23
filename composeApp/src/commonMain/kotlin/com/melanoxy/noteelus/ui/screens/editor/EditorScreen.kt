@@ -1,14 +1,14 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.utils.keyboardLeavesNoRoom
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptScrollState
@@ -56,11 +56,11 @@ import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabMenuAction
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 

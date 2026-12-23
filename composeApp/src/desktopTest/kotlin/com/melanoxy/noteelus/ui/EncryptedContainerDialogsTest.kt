@@ -64,8 +64,8 @@ import com.melanoxy.noteelus.data.vault.VaultAnswer
 import kotlin.test.assertIs
 import com.melanoxy.noteelus.core.resources.container_try_again_in
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.resources.dialog_box_confirm_delete
 import com.melanoxy.noteelus.core.resources.dialog_box_title_delete_note
 import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_note

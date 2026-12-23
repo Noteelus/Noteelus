@@ -29,9 +29,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteL
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
-import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
-import com.melanoxy.noteelus.ui.theme.ForestGreenColor
-import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
+import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
+import com.melanoxy.noteelus.core.designsystem.theme.PhoenixRedColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

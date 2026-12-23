@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.icons
+package com.melanoxy.noteelus.core.designsystem.icons
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType

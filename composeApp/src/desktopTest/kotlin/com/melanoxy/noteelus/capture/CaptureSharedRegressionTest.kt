@@ -28,7 +28,7 @@ import com.melanoxy.noteelus.ui.capture.normalizeWebClipUrl
 import com.melanoxy.noteelus.ui.capture.rememberFilteredClipboardEntries
 import com.melanoxy.noteelus.ui.capture.rememberSkiaImageBitmap
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface

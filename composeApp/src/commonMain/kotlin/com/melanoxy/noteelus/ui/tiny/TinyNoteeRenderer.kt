@@ -48,7 +48,7 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteeShownValues
 import com.melanoxy.noteelus.ui.screens.composition.noteeStyledText
 import com.melanoxy.noteelus.ui.screens.composition.noteeValueWords
 import com.melanoxy.noteelus.core.common.FileType
-import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

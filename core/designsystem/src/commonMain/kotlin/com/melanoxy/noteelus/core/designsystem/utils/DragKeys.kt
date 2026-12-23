@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.utils
+package com.melanoxy.noteelus.core.designsystem.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,7 +17,7 @@ import androidx.compose.ui.input.key.type
 // where they were, in the editor or in a paragraph typed in, so that they are still there once it
 // ends: Esc reaches it here, before whatever has them. Only when nothing has the keys does a drag
 // take them, since a key then reaches nothing
-internal class DragKeys {
+class DragKeys {
     // Whether anything of the screen has the keys
     var hasFocus = false
     var isFallbackFocus = false
@@ -42,16 +42,16 @@ internal class DragKeys {
     }
 }
 
-internal val LocalDragKeys = staticCompositionLocalOf<DragKeys?> { null }
+val LocalDragKeys = staticCompositionLocalOf<DragKeys?> { null }
 
 // Around everything a drag may start from and every place the keys may be
-internal fun Modifier.dragKeysHome(keys: DragKeys): Modifier = this
+fun Modifier.dragKeysHome(keys: DragKeys): Modifier = this
     .onFocusChanged { keys.hasFocus = it.hasFocus }
     .onPreviewKeyEvent { event -> keys.onPreviewKey(event.key == Key.Escape, event.type == KeyEventType.KeyDown) }
 
 // A drag that Esc cancels while it goes on, wherever the keys are
 @Composable
-internal fun RegisterDragEsc(keys: DragKeys?, isGoing: () -> Boolean, cancel: () -> Unit) {
+fun RegisterDragEsc(keys: DragKeys?, isGoing: () -> Boolean, cancel: () -> Unit) {
     if (keys == null) return
     val going by rememberUpdatedState(isGoing)
     val cancelling by rememberUpdatedState(cancel)

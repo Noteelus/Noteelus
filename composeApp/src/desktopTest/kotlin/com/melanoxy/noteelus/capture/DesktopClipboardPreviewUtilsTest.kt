@@ -24,8 +24,8 @@ import com.melanoxy.noteelus.ui.capture.extractUrlSpans
 import com.melanoxy.noteelus.ui.capture.normalizePreviewUrl
 import com.melanoxy.noteelus.ui.capture.shouldOfferExpandInHover
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface

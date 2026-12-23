@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.icons.actionbariconpack
+package com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.ImageVector.Builder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 
 // The pin with its head filled: the Mac window is kept above the others
 public val ActionbarIconPack.PinFilled: ImageVector

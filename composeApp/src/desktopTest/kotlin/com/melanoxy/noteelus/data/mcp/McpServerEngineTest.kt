@@ -37,7 +37,7 @@ import com.melanoxy.noteelus.data.vault.KeychainCreation
 import com.melanoxy.noteelus.data.vault.KeychainPreparation
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.VaultAnswer
-import com.melanoxy.noteelus.ui.theme.AppearanceState
+import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

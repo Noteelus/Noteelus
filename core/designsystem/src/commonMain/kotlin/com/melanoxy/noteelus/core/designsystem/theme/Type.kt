@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.theme
+package com.melanoxy.noteelus.core.designsystem.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.database.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.core.database.model.EditorFont
 import com.melanoxy.noteelus.core.database.model.PaneFont
-import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.cascadia_code_regular
 import com.melanoxy.noteelus.core.resources.inter_bold

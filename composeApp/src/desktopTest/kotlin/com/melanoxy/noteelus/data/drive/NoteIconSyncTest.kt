@@ -11,11 +11,11 @@ import com.melanoxy.noteelus.core.database.model.noteIconOf
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Icons
-import com.melanoxy.noteelus.ui.icons.noteIconCategoryLabelResource
-import com.melanoxy.noteelus.ui.icons.noteIconLabelResource
-import com.melanoxy.noteelus.ui.icons.noteIconVector
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Icons
+import com.melanoxy.noteelus.core.designsystem.icons.noteIconCategoryLabelResource
+import com.melanoxy.noteelus.core.designsystem.icons.noteIconLabelResource
+import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

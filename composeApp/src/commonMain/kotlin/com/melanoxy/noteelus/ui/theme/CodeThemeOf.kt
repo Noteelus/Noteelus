@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.theme
 
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 

@@ -45,8 +45,8 @@ import com.melanoxy.noteelus.data.whiteboard.BoardStrokeStyle
 import com.melanoxy.noteelus.data.whiteboard.BoardTextAlign
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
-import com.melanoxy.noteelus.ui.theme.NoteeColors
-import com.melanoxy.noteelus.ui.theme.containerSwatchOf
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.containerSwatchOf
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil

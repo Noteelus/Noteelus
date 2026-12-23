@@ -77,20 +77,20 @@ import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Maximize
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.CloudDownload
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
-import com.melanoxy.noteelus.ui.theme.BigIconSize
-import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.core.designsystem.theme.BigIconSize
+import com.melanoxy.noteelus.core.designsystem.theme.IconSize
 import com.melanoxy.noteelus.core.resources.composition_attachment_open
 import com.melanoxy.noteelus.core.resources.composition_attachment_play
 import com.melanoxy.noteelus.core.resources.composition_attachment_retry
@@ -105,14 +105,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureFrame
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Pause
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
+import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_attachment_missing
 import com.melanoxy.noteelus.core.resources.composition_audio_pause
@@ -121,7 +121,7 @@ import com.melanoxy.noteelus.core.resources.composition_large_fullscreen
 import com.melanoxy.noteelus.core.resources.composition_warning_attributes_ignored
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.utils.rememberGestureClearance
+import com.melanoxy.noteelus.core.designsystem.utils.rememberGestureClearance
 
 // What a framed tile keeps between it and a gesture zone at a side of a phone's screen
 private val FramingReach = 8.dp

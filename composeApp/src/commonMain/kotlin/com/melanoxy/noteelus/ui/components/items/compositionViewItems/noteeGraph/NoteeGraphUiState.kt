@@ -5,15 +5,15 @@ import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.notee.NOTEE_GRAPH_COLORS
 import com.melanoxy.noteelus.notee.NOTEE_GRAPH_HEIGHT
-import com.melanoxy.noteelus.ui.theme.AmberGoldColor
-import com.melanoxy.noteelus.ui.theme.BlossomPinkColor
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
-import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
-import com.melanoxy.noteelus.ui.theme.ForestGreenColor
-import com.melanoxy.noteelus.ui.theme.OceanTealColor
-import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
-import com.melanoxy.noteelus.ui.theme.accentColorOf
-import com.melanoxy.noteelus.ui.theme.parseHexColor
+import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
+import com.melanoxy.noteelus.core.designsystem.theme.BlossomPinkColor
+import com.melanoxy.noteelus.core.designsystem.theme.CoralOrangeColor
+import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
+import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
+import com.melanoxy.noteelus.core.designsystem.theme.OceanTealColor
+import com.melanoxy.noteelus.core.designsystem.theme.PhoenixRedColor
+import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
+import com.melanoxy.noteelus.core.designsystem.theme.parseHexColor
 import com.melanoxy.noteelus.core.common.generateDistinctMaterialColors
 import org.jetbrains.compose.resources.StringResource
 

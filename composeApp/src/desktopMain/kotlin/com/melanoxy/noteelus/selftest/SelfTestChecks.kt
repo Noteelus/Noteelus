@@ -46,10 +46,10 @@ import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
-import com.melanoxy.noteelus.ui.theme.AppLanguageEnvironment
-import com.melanoxy.noteelus.ui.theme.AppearanceState
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.AppLanguageEnvironment
+import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.Ole32
 import com.sun.jna.platform.win32.WinCrypt

@@ -15,9 +15,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
-import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
-import com.melanoxy.noteelus.ui.theme.OceanTealColor
-import com.melanoxy.noteelus.ui.theme.RoyalPurpleColor
+import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
+import com.melanoxy.noteelus.core.designsystem.theme.OceanTealColor
+import com.melanoxy.noteelus.core.designsystem.theme.RoyalPurpleColor
 
 private val LAN_PEER_COLORS = listOf(
     ElectricBlueColor,

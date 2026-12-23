@@ -5,8 +5,8 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.DefaultTextSize
-import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.roundToInt

@@ -40,15 +40,15 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.BigTextSize
-import com.melanoxy.noteelus.ui.theme.CompactPaneWidth
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.MediumTextSize
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.NoteeVariableTextFieldDefaults
-import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
+import com.melanoxy.noteelus.core.designsystem.theme.BigTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.CompactPaneWidth
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.MediumTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeVariableTextFieldDefaults
+import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
 import com.melanoxy.noteelus.core.resources.Res
 import org.jetbrains.compose.resources.stringResource
 

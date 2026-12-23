@@ -38,9 +38,9 @@ import com.melanoxy.noteelus.data.semantic.SemanticPackKind
 import com.melanoxy.noteelus.data.semantic.SemanticPackState
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
-import com.melanoxy.noteelus.ui.theme.EditorStyle
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.semantic_pack_audio_desc
 import com.melanoxy.noteelus.core.resources.semantic_pack_audio_title

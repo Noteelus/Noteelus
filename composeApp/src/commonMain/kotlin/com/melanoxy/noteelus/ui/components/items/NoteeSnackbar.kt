@@ -40,17 +40,17 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
-import com.melanoxy.noteelus.ui.components.utils.brighten
-import com.melanoxy.noteelus.ui.theme.BigElevation
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.CornerShapeOutSize
-import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.DefaultTextSize
-import com.melanoxy.noteelus.ui.theme.MaxPadding
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.MediumTextSize
+import com.melanoxy.noteelus.core.designsystem.utils.brighten
+import com.melanoxy.noteelus.core.designsystem.theme.BigElevation
+import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeOutSize
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultBorderSize
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.MaxPadding
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.MediumTextSize
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 
 private const val LONG_MESSAGE_DURATION_THRESHOLD = 80

@@ -12,9 +12,9 @@ import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.utils.ProvideSoftKeyboard
-import com.melanoxy.noteelus.ui.theme.LocalNavigationBarBackdrop
-import com.melanoxy.noteelus.ui.theme.NavigationBarBackdrop
+import com.melanoxy.noteelus.core.designsystem.utils.ProvideSoftKeyboard
+import com.melanoxy.noteelus.core.designsystem.theme.LocalNavigationBarBackdrop
+import com.melanoxy.noteelus.core.designsystem.theme.NavigationBarBackdrop
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSApplicationSupportDirectory

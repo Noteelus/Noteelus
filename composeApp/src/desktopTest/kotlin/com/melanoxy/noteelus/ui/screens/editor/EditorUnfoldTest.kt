@@ -23,8 +23,8 @@ import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.notee.NoteeFold
 import com.melanoxy.noteelus.notee.NoteeFoldWords
 import com.melanoxy.noteelus.notee.noteeFoldsOf
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking

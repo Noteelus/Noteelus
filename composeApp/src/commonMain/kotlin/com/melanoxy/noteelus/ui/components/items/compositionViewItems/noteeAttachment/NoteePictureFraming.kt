@@ -33,7 +33,7 @@ import com.melanoxy.noteelus.notee.NoteePictureCrop
 import com.melanoxy.noteelus.notee.noteeTileCropValue
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSlider
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_crop_apply
 import com.melanoxy.noteelus.core.resources.composition_crop_cancel
@@ -45,8 +45,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.melanoxy.noteelus.ui.components.utils.GestureClearance
-import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
+import com.melanoxy.noteelus.core.designsystem.utils.GestureClearance
+import com.melanoxy.noteelus.core.designsystem.utils.notSystemGestures
 import kotlin.math.abs
 import kotlin.math.exp
 

@@ -31,8 +31,8 @@ import com.melanoxy.noteelus.notee.readNoteeCallout
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.notee.tableOf
 import com.melanoxy.noteelus.notee.withNoteeLineEnds
-import com.melanoxy.noteelus.ui.theme.NoteeColors
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 
 internal enum class BenchKind(val label: String) {
     Paragraph("Paragraph"),

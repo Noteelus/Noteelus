@@ -25,8 +25,8 @@ import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.lock.reason
 import com.melanoxy.noteelus.ui.components.items.lock.switchLabel
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
 import com.melanoxy.noteelus.core.resources.lock_remove_system_text
@@ -50,8 +50,8 @@ import com.melanoxy.noteelus.ui.components.items.lock.LockPasswordDialog
 import com.melanoxy.noteelus.ui.components.items.lock.SystemOrDivider
 import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton
 import com.melanoxy.noteelus.ui.components.items.lock.lockCheckMessage
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.lock_change_title
 import com.melanoxy.noteelus.core.resources.lock_change_button

@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.ui.screens.composition.pdfOfNote
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
-import com.melanoxy.noteelus.ui.theme.darkNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage

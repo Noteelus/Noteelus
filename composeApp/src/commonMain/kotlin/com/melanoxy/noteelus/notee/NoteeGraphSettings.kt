@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.notee
 
 import com.melanoxy.noteelus.core.common.normalizeHexColor
-import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
+import com.melanoxy.noteelus.core.designsystem.theme.toNoteeColorCode
 import kotlin.math.roundToInt
 
 // The settings of a graph, at the end of its fence line, read as the attributes of a directive:

@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.notee
 
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

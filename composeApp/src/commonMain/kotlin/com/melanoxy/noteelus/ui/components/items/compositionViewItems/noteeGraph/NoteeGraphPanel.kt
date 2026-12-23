@@ -82,11 +82,11 @@ import com.melanoxy.noteelus.ui.screens.settings.SettingsRow
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSectionHeader
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSlider
-import com.melanoxy.noteelus.ui.theme.BigElevation
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.BigElevation
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.common.normalizeHexColor
-import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
+import com.melanoxy.noteelus.core.designsystem.theme.toNoteeColorCode
 import kotlin.math.roundToInt
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_graph_color_blue

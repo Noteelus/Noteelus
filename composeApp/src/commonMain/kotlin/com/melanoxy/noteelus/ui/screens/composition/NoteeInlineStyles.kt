@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
-import com.melanoxy.noteelus.ui.theme.lightNoteeColors
-import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -54,14 +54,14 @@ import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.NoteeSpan
 import com.melanoxy.noteelus.notee.mayHaveNoteeInlineMarkup
 import com.melanoxy.noteelus.notee.parseNoteeInline
-import com.melanoxy.noteelus.ui.theme.CanaryYellowColor
-import com.melanoxy.noteelus.ui.theme.parseHexColor
-import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
-import com.melanoxy.noteelus.ui.theme.ForestGreenColor
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
-import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.CanaryYellowColor
+import com.melanoxy.noteelus.core.designsystem.theme.parseHexColor
+import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
+import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.PhoenixRedColor
+import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_hint_unknown_inline_directive
 import org.jetbrains.compose.resources.stringResource

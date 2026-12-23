@@ -24,9 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import androidx.compose.runtime.key
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowRight
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowRight
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.screens.composition.PaneItemPartMenuArea
@@ -34,10 +34,10 @@ import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_menu_indent
 import com.melanoxy.noteelus.core.resources.composition_menu_outdent
 import org.jetbrains.compose.resources.stringResource
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
+import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
+import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 
 // The lines of a list, each with its bullet, its number or its box. A box ticked here is
 // written into the note by the view model
