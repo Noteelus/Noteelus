@@ -17,6 +17,10 @@
 -keep class com.melanoxy.noteelus.data.keychain.autofill.AutofillAuthActivity { *; }
 -keep class com.melanoxy.noteelus.data.keychain.** { *; }
 -keep class com.melanoxy.noteelus.data.agenda.** { *; }
+# The same classes where the split into modules put them (tools/modularize/proguard_check.py)
+-keep class com.melanoxy.noteelus.data.notes.keychain.** { *; }
+-keep class com.melanoxy.noteelus.core.drive.GoogleScopesKt { *; }
+-keep class com.melanoxy.noteelus.core.drive.GoogleScopesKt$* { *; }
 -keep class com.melanoxy.noteelus.core.notee.whiteboard.** { *; }
 
 # WorkManager background Drive sync & Agenda reminder workers

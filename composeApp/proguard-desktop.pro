@@ -69,6 +69,36 @@
 -keep class com.melanoxy.noteelus.data.capture.** { *; }
 -keep class com.melanoxy.noteelus.data.mcp.** { *; }
 -keep class com.melanoxy.noteelus.data.semantic.** { *; }
+# The same classes where the split into modules put them: a pattern for a package that came
+# whole from one kept above, a rule by class for a file that joined a package kept only in part.
+# tools/modularize/proguard_check.py checks that nothing those patterns kept has fallen out
+-keep class com.melanoxy.noteelus.data.search.semantic.** { *; }
+-keep class com.melanoxy.noteelus.data.notes.keychain.** { *; }
+-keep class com.melanoxy.noteelus.core.platform.clipboard.** { *; }
+-keep class com.melanoxy.noteelus.core.platform.NoteelusCaptureLib { *; }
+-keep class com.melanoxy.noteelus.core.platform.NoteelusCaptureLib$* { *; }
+-keep class com.melanoxy.noteelus.core.platform.MacCaptureNativeLoader { *; }
+-keep class com.melanoxy.noteelus.core.platform.MacCaptureNativeLoader$* { *; }
+-keep class com.melanoxy.noteelus.core.platform.MacLoginItemNative { *; }
+-keep class com.melanoxy.noteelus.core.platform.MacLoginItemNative$* { *; }
+-keep class com.melanoxy.noteelus.core.platform.MacNativeLibraryKt { *; }
+-keep class com.melanoxy.noteelus.core.platform.MacNativeLibraryKt$* { *; }
+-keep class com.melanoxy.noteelus.core.platform.LinuxX11Hotkeys { *; }
+-keep class com.melanoxy.noteelus.core.platform.LinuxX11Hotkeys$* { *; }
+-keep class com.melanoxy.noteelus.core.platform.LinuxX11HotkeySpec { *; }
+-keep class com.melanoxy.noteelus.core.platform.LinuxX11HotkeySpec$* { *; }
+-keep class com.melanoxy.noteelus.core.platform.CaptureShortcutAction { *; }
+-keep class com.melanoxy.noteelus.core.platform.CaptureShortcutAction$* { *; }
+-keep class com.melanoxy.noteelus.core.platform.CaptureShortcutActionKt { *; }
+-keep class com.melanoxy.noteelus.core.platform.CaptureShortcutActionKt$* { *; }
+-keep class com.melanoxy.noteelus.core.platform.CaptureTempCleanup { *; }
+-keep class com.melanoxy.noteelus.core.platform.CaptureTempCleanup$* { *; }
+-keep class com.melanoxy.noteelus.core.drive.GoogleScopesKt { *; }
+-keep class com.melanoxy.noteelus.core.drive.GoogleScopesKt$* { *; }
+-keep class com.melanoxy.noteelus.core.notee.NoteeAgentSpecKt { *; }
+-keep class com.melanoxy.noteelus.core.notee.NoteeAgentSpecKt$* { *; }
+-keep class com.melanoxy.noteelus.data.search.AttachmentTextKt { *; }
+-keep class com.melanoxy.noteelus.data.search.AttachmentTextKt$* { *; }
 -keep class com.melanoxy.noteelus.core.notee.whiteboard.** { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardUser32 { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardKernel32 { *; }
