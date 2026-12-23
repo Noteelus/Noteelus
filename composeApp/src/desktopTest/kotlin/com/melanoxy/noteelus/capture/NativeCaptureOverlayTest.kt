@@ -857,6 +857,14 @@ class NativeCaptureOverlayTest {
         native.ncap_configure_overlay_window("Enregistrement Noteelus", 0)
         native.ncap_configure_overlay_window("Noteelus Compte à rebours", 0)
 
+        // Repeated OCR followed by cancel must stay safe and never leave stray state
+        val ocrFile = File(tempDir, "ocr-teardown-smoke.png").apply {
+            writeBytes(makeSamplePngBytes("OCR Teardown Test"))
+        }
+        val ocrRes = mac.ocrPng(ocrFile.absolutePath)
+        assertTrue(ocrRes.isSuccess, "Expected OCR smoke to succeed, got: ${ocrRes.exceptionOrNull()?.message}")
+        mac.cancelNativeRegionSelector()
+
         // Blank PNG OCR succeeds cleanly; invalid path returns 0 with error message
         val blankPng = makeSamplePngBytes(text = null)
         val blankFile = File(tempDir, "blank-ocr.png").apply { writeBytes(blankPng) }

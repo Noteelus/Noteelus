@@ -1786,6 +1786,23 @@ static EventHandlerRef gSelectorEscEventHandlerRef = NULL;
 static __weak NSPanel *gActiveOcrProgressHud = nil;
 static _Atomic uint64_t gOcrHudGen = 0;
 
+static void ncap_post_appkit_wakeup_on_main(void) {
+    if (!NSApp) return;
+    [NSApp updateWindows];
+    NSEvent *wakeup = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                                         location:NSZeroPoint
+                                    modifierFlags:0
+                                        timestamp:0.0
+                                     windowNumber:0
+                                          context:nil
+                                          subtype:0
+                                            data1:0
+                                            data2:0];
+    if (wakeup) {
+        [NSApp postEvent:wakeup atStart:NO];
+    }
+}
+
 static void ncap_dismiss_ocr_progress_hud_on_main(void) {
     atomic_fetch_add(&gOcrHudGen, 1);
     NSPanel *hud = gActiveOcrProgressHud;
@@ -1793,9 +1810,13 @@ static void ncap_dismiss_ocr_progress_hud_on_main(void) {
     if (hud) {
         hud.ignoresMouseEvents = YES;
         hud.alphaValue = 0.0;
+        hud.floatingPanel = NO;
+        hud.level = NSNormalWindowLevel;
         [hud orderOut:nil];
+        hud.contentView = nil;
         [hud close];
         [CATransaction flush];
+        ncap_post_appkit_wakeup_on_main();
     }
 }
 
@@ -2411,6 +2432,7 @@ static void ncap_capture_screens_async(
 
 - (void)updateOverlayLayers {
     NcapSelectorSession *sess = self.session;
+    if (!sess || sess.finished) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
 
@@ -2539,6 +2561,7 @@ static void ncap_capture_screens_async(
 }
 
 - (void)cursorUpdate:(NSEvent *)event {
+    if (!self.session || self.session.finished) return;
     NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
     [[self desiredCursorForLocalPoint:local] set];
 }
@@ -2552,6 +2575,7 @@ static void ncap_capture_screens_async(
 
 - (void)mouseExited:(NSEvent *)event {
     (void)event;
+    if (!self.session || self.session.finished) return;
     self.hasPointer = NO;
     self.hasHoveredWindow = NO;
     self.session.hasLastHoverMouse = NO;
@@ -2668,6 +2692,119 @@ static void ncap_capture_screens_async(
 
 @end
 
+static void ncap_clear_selector_view_on_main(NcapSelectorView *v) {
+    if (!v) return;
+    v.isDragging = NO;
+    v.hasPointer = NO;
+    v.hasHoveredWindow = NO;
+    if (v.trackingArea) {
+        [v removeTrackingArea:v.trackingArea];
+        v.trackingArea = nil;
+    }
+    [v.layer removeAllAnimations];
+    [v.backdropLayer removeAllAnimations];
+    [v.scrimLayer removeAllAnimations];
+    [v.guidesLayer removeAllAnimations];
+    [v.selectionOuterLayer removeAllAnimations];
+    [v.selectionInnerLayer removeAllAnimations];
+
+    v.backdropLayer.contents = nil;
+    v.backdropLayer.hidden = YES;
+    v.scrimLayer.path = NULL;
+    v.scrimLayer.fillColor = nil;
+    v.scrimLayer.opacity = 0.0f;
+    v.scrimLayer.hidden = YES;
+    v.guidesLayer.path = NULL;
+    v.guidesLayer.hidden = YES;
+    v.selectionOuterLayer.path = NULL;
+    v.selectionOuterLayer.hidden = YES;
+    v.selectionInnerLayer.path = NULL;
+    v.selectionInnerLayer.hidden = YES;
+    v.sizePillView.hidden = YES;
+    v.layer.hidden = YES;
+    v.hidden = YES;
+}
+
+static void ncap_force_dismiss_selector_panels_on_main(
+    NSArray<NcapSelectorPanel *> *extraPanels,
+    NSArray<NcapSelectorView *> *extraViews,
+    BOOL deferClose
+) {
+    NSMutableArray<NcapSelectorPanel *> *panelsToClose = [NSMutableArray array];
+    for (NcapSelectorPanel *p in extraPanels) {
+        if (p && ![panelsToClose containsObject:p]) {
+            [panelsToClose addObject:p];
+        }
+    }
+    for (NSWindow *win in [NSApp windows]) {
+        if ([win isKindOfClass:[NcapSelectorPanel class]]) {
+            NcapSelectorPanel *sp = (NcapSelectorPanel *)win;
+            if (![panelsToClose containsObject:sp]) {
+                [panelsToClose addObject:sp];
+            }
+        }
+    }
+
+    NSMutableArray<NcapSelectorView *> *viewsToClear = [NSMutableArray array];
+    for (NcapSelectorView *v in extraViews) {
+        if (v && ![viewsToClear containsObject:v]) {
+            [viewsToClear addObject:v];
+        }
+    }
+    for (NcapSelectorPanel *p in panelsToClose) {
+        if ([p.contentView isKindOfClass:[NcapSelectorView class]]) {
+            NcapSelectorView *cv = (NcapSelectorView *)p.contentView;
+            if (![viewsToClear containsObject:cv]) {
+                [viewsToClear addObject:cv];
+            }
+        }
+    }
+
+    if (panelsToClose.count == 0 && viewsToClear.count == 0) {
+        return;
+    }
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (NcapSelectorView *v in viewsToClear) {
+        ncap_clear_selector_view_on_main(v);
+    }
+    for (NcapSelectorPanel *p in panelsToClose) {
+        p.ignoresMouseEvents = YES;
+        p.alphaValue = 0.0;
+        p.floatingPanel = NO;
+        p.hidesOnDeactivate = YES;
+        p.level = NSNormalWindowLevel;
+        p.collectionBehavior = NSWindowCollectionBehaviorTransient;
+        [p setFrame:NSMakeRect(-10000.0, -10000.0, 1.0, 1.0) display:NO];
+        [p orderOut:nil];
+    }
+    [CATransaction commit];
+    [CATransaction flush];
+
+    if (deferClose) {
+        ncap_post_appkit_wakeup_on_main();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            for (NcapSelectorPanel *p in panelsToClose) {
+                p.ignoresMouseEvents = YES;
+                p.alphaValue = 0.0;
+                [p orderOut:nil];
+                p.contentView = nil;
+                [p close];
+            }
+            [CATransaction flush];
+            ncap_post_appkit_wakeup_on_main();
+        });
+    } else {
+        for (NcapSelectorPanel *p in panelsToClose) {
+            p.contentView = nil;
+            [p close];
+        }
+        [CATransaction flush];
+        ncap_post_appkit_wakeup_on_main();
+    }
+}
+
 @implementation NcapSelectorSession
 
 - (instancetype)init {
@@ -2724,52 +2861,12 @@ static void ncap_capture_screens_async(
         [self.toolbarView removeFromSuperview];
         self.toolbarView = nil;
     }
-    NSMutableArray<NcapSelectorPanel *> *panelsToClose = [NSMutableArray arrayWithArray:self.panels];
-    for (NSWindow *win in [NSApp windows]) {
-        if ([win isKindOfClass:[NcapSelectorPanel class]] && (win.isVisible || win.alphaValue > 0.0)) {
-            NcapSelectorPanel *sp = (NcapSelectorPanel *)win;
-            if (![panelsToClose containsObject:sp]) {
-                [panelsToClose addObject:sp];
-            }
-        }
-    }
-    NSArray<NcapSelectorView *> *viewsToClear = [self.views copy];
+    NSArray<NcapSelectorPanel *> *panelsCopy = [self.panels copy];
+    NSArray<NcapSelectorView *> *viewsCopy = [self.views copy];
     [self.panels removeAllObjects];
     [self.views removeAllObjects];
 
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    for (NcapSelectorView *v in viewsToClear) {
-        v.isDragging = NO;
-        v.hasPointer = NO;
-        v.hasHoveredWindow = NO;
-        v.backdropLayer.contents = nil;
-        v.scrimLayer.path = NULL;
-        v.guidesLayer.path = NULL;
-        v.selectionOuterLayer.path = NULL;
-        v.selectionInnerLayer.path = NULL;
-        v.sizePillView.hidden = YES;
-        v.hidden = YES;
-    }
-    for (NcapSelectorPanel *p in panelsToClose) {
-        p.ignoresMouseEvents = YES;
-        p.alphaValue = 0.0;
-        [p orderOut:nil];
-    }
-    [CATransaction commit];
-    [CATransaction flush];
-
-    // Defer contentView clearing and close past -[NSWindow sendEvent:] unwinding.
-    dispatch_async(dispatch_get_main_queue(), ^{
-        for (NcapSelectorPanel *p in panelsToClose) {
-            p.ignoresMouseEvents = YES;
-            p.alphaValue = 0.0;
-            [p orderOut:nil];
-            p.contentView = nil;
-            [p close];
-        }
-        [CATransaction flush];
-    });
+    ncap_force_dismiss_selector_panels_on_main(panelsCopy, viewsCopy, YES);
 
     [[NSCursor arrowCursor] set];
     if (gActiveSelectorSession == self) {
@@ -3216,11 +3313,18 @@ static void ncap_capture_screens_async(
                         }
                         progressPanel.ignoresMouseEvents = YES;
                         progressPanel.alphaValue = 0.0;
+                        progressPanel.floatingPanel = NO;
+                        progressPanel.level = NSNormalWindowLevel;
                         [progressPanel orderOut:nil];
+                        progressPanel.contentView = nil;
                         [progressPanel close];
                         progressPanel = nil;
-                        [CATransaction flush];
                     }
+                    if (gActiveSelectorSession == nil) {
+                        ncap_force_dismiss_selector_panels_on_main(nil, nil, NO);
+                    }
+                    [CATransaction flush];
+                    ncap_post_appkit_wakeup_on_main();
                 });
 
                 if (cb) {
@@ -3638,20 +3742,7 @@ void ncap_selector_cancel(void) {
         if (gActiveSelectorSession) {
             [gActiveSelectorSession cancel];
         } else {
-            BOOL hidStray = NO;
-            for (NSWindow *win in [NSApp windows]) {
-                if ([win isKindOfClass:[NcapSelectorPanel class]] && (win.isVisible || win.alphaValue > 0.0)) {
-                    win.ignoresMouseEvents = YES;
-                    win.alphaValue = 0.0;
-                    [win orderOut:nil];
-                    win.contentView = nil;
-                    [win close];
-                    hidStray = YES;
-                }
-            }
-            if (hidStray) {
-                [CATransaction flush];
-            }
+            ncap_force_dismiss_selector_panels_on_main(nil, nil, NO);
         }
     });
 }
