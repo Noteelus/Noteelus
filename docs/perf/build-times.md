@@ -7,3 +7,4 @@ time make a row slower, so compare rows taken under a similar load.
 | When | Label | Modules | Load | Nothing changed | Private body, agenda screen | Public function, parser + tests | Parser edit + one test |
 |---|---|---|---|---|---|---|---|
 | 2026-12-23 20:48 | monolith (before the split) | 2 | 3.48 | 1.6 | 49.5 | 53.9 | 53.9 |
+| 2026-12-23 22:18 | stage 1: foundations (8 modules out) | 10 | 4.73 | 1.9 | 35.2 | 9.7 | 7.0 |

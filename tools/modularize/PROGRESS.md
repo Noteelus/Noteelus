@@ -48,7 +48,7 @@ Ce que le compilateur demande en plus, à chaque module :
 | Étape | État |
 |---|---|
 | 0 Préparation | faite (reste : fusion sur `main`, avec l'étape 1) |
-| 1 Fondations | en cours |
+| 1 Fondations | modules sortis ; suite complète et self-test de fin d'étape en cours |
 | 2 Données | à faire |
 | 3 Widgets et whiteboard | à faire |
 | 4 Noyau éditeur | à faire |
@@ -61,7 +61,7 @@ Ce que le compilateur demande en plus, à chaque module :
 - [x] `RepoPaths` : plus aucun test ne lit le dépôt par un chemin relatif à `composeApp` ; `ContentDescriptionsTest`, `StringResourcesTest`, `AndroidIcuRegexSafetyTest`, `ContainerKeyFileTest` parcourent tous les modules
 - [x] `build-logic` (`noteelus.kmp.library`, `noteelus.kmp.compose`, `noteelus.room`), `composeApp` et `androidApp` convertis ; forme du build identique à celle de `main` (261 + 117 configurations résolues à l'identique)
 - [x] Les 5 cibles compilent
-- [x] Mesures de référence (`docs/perf/build-times.md`) : 3,5 s sans changement, 1,6 s écran d'agenda, 49,5 s parser + tests, 53,9 s parser + un test
+- [x] Mesures de référence (`docs/perf/build-times.md`) : 1,6 s sans changement, 49,5 s écran d'agenda, 53,9 s parser + tests, 53,9 s parser + un test
 - [x] Captures de référence : 754 images, 704 identiques d'un passage à l'autre (les 48 images d'animation du showcase et 2 du guide trousseau varient)
 - [x] Suite desktop complète sur le monolithe converti (`ad603e214`) : 421 classes, 4178 tests, 2 échecs. `StoredNamesTest` (un libellé de ma liste, corrigé depuis) et `PaneEmptyNoteTest.spaceThenEnterThenTypingOnEmptyNoteKeepsFocusAndNeverDuplicates` (instable : vert deux fois de suite seul)
 - [x] `tools/self-test.sh` : 40 contrôles OK, `Drive sign-in parts: set up in this build`
@@ -83,11 +83,12 @@ Faits (compilés sur les 5 cibles, tests du module et garde-fous verts) :
 | `:core:crypto` | `data.cipher` → `core.crypto`, `LockHash*` → `core.crypto.lock`, `ByteArrayRandomAccessSource` | `tools/cipher/AndroidCheck.java` ne compilait déjà plus avant (5e paramètre de `CipherSuite`) : à signaler |
 | `:testing:fixtures` | `RepoPaths` (dans `desktopMain`) | ne dépend d'aucun module ; les doublures qui connaissent les données iront dans un autre module |
 | `:core:designsystem` | `ui.theme` → `.theme`, `ui.icons` → `.icons`, `ui.components.utils` → `.utils`, `LocalDrawsPdf` | `BackGoesToThePreviousNote` (désactivée, jamais appelée) supprimée |
-| `:core:filekit` | `ui.components.fileKit`, `fileDrop` → `.drop`, `FilePicker`, `AppConfiguration`, lecteur EXIF → `.exif` | en cours de vérification |
+| `:core:filekit` | `ui.components.fileKit`, `fileDrop` → `.drop`, `FilePicker`, `AppConfiguration`, lecteur EXIF → `.exif` | |
+| `:core:notee` | `notee` → `core.notee`, `data.whiteboard` → `.whiteboard`, `ui.components.codeDetector` → `.code`, `SearchOption`, `codeThemeOf` | 943 tests dans le module ; règles ProGuard suivies |
 
-À faire, dans l'ordre : `core:notee`, `core:platform`, `data:notes`, `data:drive`, `data:lan`, `data:importing`, `data:search`, `data:agenda`, `data:keychain`, `data:mcp`, `data:update`, widgets vers `core:designsystem`, `feature:whiteboard`, `feature:pane`, `feature:shell`, `feature:editor`, `feature:explorer`, `feature:agenda`, `feature:settings`, `feature:keychain`, `feature:notesmap`, `feature:capture`, `feature:tiny`.
+Mesure après l'étape 1 (8 modules) : écran d'agenda 35,2 s, parser + tests 9,7 s, parser + un test 7,0 s.
 
-En attente dans l'app, déjà envoyé par une règle `files` : `ui/theme/CodeThemeOf.kt` → `:core:notee` (`code.theme`).
+À faire, dans l'ordre : `core:platform`, `data:notes`, `data:drive`, `data:lan`, `data:importing`, `data:search`, `data:agenda`, `data:keychain`, `data:mcp`, `data:update`, widgets vers `core:designsystem`, `feature:whiteboard`, `feature:pane`, `feature:shell`, `feature:editor`, `feature:explorer`, `feature:agenda`, `feature:settings`, `feature:keychain`, `feature:notesmap`, `feature:capture`, `feature:tiny`.
 
 `modules.json` contient pour la suite la carte grossière de la planification (`data:core` et `feature:editor` pas encore scindés). Elle s'affine module par module ; `modtool.py check` donne les liens qui vont encore dans le mauvais sens.
 
