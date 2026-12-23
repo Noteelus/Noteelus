@@ -210,6 +210,19 @@
     </plurals>
     <string name="media_editor_video_export_unavailable">O corte de vídeo não está disponível neste sistema (instale o ffmpeg para ativá-lo). Você ainda pode importar o vídeo original.</string>
     <string name="media_editor_video_export_failed">Não foi possível exportar o vídeo editado.</string>
+    <string name="media_editor_video_add_effect">Adicionar efeito</string>
+    <string name="media_editor_video_effect_zoom">Zoom</string>
+    <string name="media_editor_video_effect_spotlight">Destaque</string>
+    <string name="media_editor_video_effect_blur">Desfoque</string>
+    <string name="media_editor_video_effect_speed">Velocidade</string>
+    <string name="media_editor_video_effect_delete">Remover efeito</string>
+    <string name="media_editor_video_effect_zoom_hint">Clique ou arraste no vídeo para focar o zoom</string>
+    <string name="media_editor_video_effect_region_hint">Arraste ou redimensione a caixa no vídeo</string>
+    <string name="media_editor_video_effect_strength_soft">Suave</string>
+    <string name="media_editor_video_effect_strength_medium">Médio</string>
+    <string name="media_editor_video_effect_strength_strong">Forte</string>
+    <string name="media_editor_video_effects_track_hint">Duplo clique na faixa para adicionar Zoom</string>
+    <string name="a11y_media_editor_effects_track">Faixa de efeitos de vídeo</string>
     <string name="media_editor_image_export_failed">Não foi possível processar a imagem editada.</string>
     <string name="snackbar_media_editor_unsupported">Somente imagens e vídeos podem ser editados antes da importação.</string>
     <string name="a11y_media_editor_crop_frame">Moldura de recorte da imagem</string>

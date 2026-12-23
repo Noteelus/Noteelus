@@ -3,6 +3,7 @@
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <CoreImage/CoreImage.h>
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
 #include <stdint.h>
@@ -173,6 +174,7 @@ static uint8_t *nav_render_cgimage_bgra(
 @property (nonatomic, assign) BOOL released;
 @property (nonatomic, assign) BOOL ended;
 @property (nonatomic, assign) BOOL desiredPlaying;
+@property (nonatomic, assign) float desiredRate;
 @property (nonatomic, assign) BOOL seeking;
 @property (nonatomic, assign) int64_t seekTargetMs;
 @property (nonatomic, assign) int64_t seekGen;
@@ -650,6 +652,7 @@ void nav_play(int64_t handle) {
         obj.desiredPlaying = YES;
         AVPlayer *p = obj.player;
         int64_t gen = 0;
+        float rate = obj.desiredRate > 0.01f ? obj.desiredRate : 1.0f;
         if (wasEnded) {
             obj.seeking = YES;
             obj.seekTargetMs = 0;
@@ -669,20 +672,40 @@ void nav_play(int64_t handle) {
                 [strong.lock lock];
                 BOOL shouldStart = NO;
                 AVPlayer *player = nil;
+                float r = 1.0f;
                 if (!strong.released && strong.seekGen == gen) {
                     strong.seeking = NO;
                     if (strong.desiredPlaying) {
                         shouldStart = YES;
                         player = strong.player;
+                        r = strong.desiredRate > 0.01f ? strong.desiredRate : 1.0f;
                     }
                 }
                 [strong.lock unlock];
                 if (shouldStart && player) {
-                    [player play];
+                    player.rate = r;
                 }
             }];
         } else if (!alreadySeeking) {
-            [p play];
+            p.rate = rate;
+        }
+    }
+}
+
+void nav_set_rate(int64_t handle, float rate) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_borrow(handle);
+        if (!obj) return;
+        float clamped = rate;
+        if (!isfinite(clamped) || clamped < 0.25f) clamped = 0.25f;
+        if (clamped > 4.0f) clamped = 4.0f;
+        [obj.lock lock];
+        obj.desiredRate = clamped;
+        BOOL shouldApply = (!obj.released && obj.desiredPlaying && !obj.seeking);
+        AVPlayer *p = shouldApply ? obj.player : nil;
+        [obj.lock unlock];
+        if (p) {
+            p.rate = clamped;
         }
     }
 }
@@ -732,16 +755,18 @@ void nav_seek(int64_t handle, int64_t positionMs) {
             [strong.lock lock];
             BOOL shouldStart = NO;
             AVPlayer *player = nil;
+            float r = 1.0f;
             if (!strong.released && strong.seekGen == gen) {
                 strong.seeking = NO;
                 if (finished && strong.desiredPlaying) {
                     shouldStart = YES;
                     player = strong.player;
+                    r = strong.desiredRate > 0.01f ? strong.desiredRate : 1.0f;
                 }
             }
             [strong.lock unlock];
             if (shouldStart && player) {
-                [player play];
+                player.rate = r;
             }
         }];
     }
@@ -1141,6 +1166,356 @@ int32_t nav_export_segments(
             [fm removeItemAtPath:outStr error:nil];
         }
         nav_write_err(lastErr, "Video export failed", errBuf, errBufLen);
+        return -1;
+    }
+}
+
+typedef struct {
+    int32_t type; // 0=ZOOM, 1=SPOTLIGHT, 2=BLUR
+    int64_t startMs;
+    int64_t endMs;
+    float intensity;
+    float focusX;
+    float focusY;
+    float regionW;
+    float regionH;
+    int64_t transitionMs;
+} NavVideoEffect;
+
+static double nav_effect_progress(const NavVideoEffect *eff, double posMs) {
+    if (!eff || posMs < (double)eff->startMs || posMs > (double)eff->endMs) return 0.0;
+    double dur = (double)(eff->endMs - eff->startMs);
+    if (dur <= 0.0) return 0.0;
+    if (eff->transitionMs <= 0) return 1.0;
+    double tr = fmin((double)eff->transitionMs, dur * 0.5);
+    if (tr < 1.0) tr = 1.0;
+    double raw = 1.0;
+    if (posMs < (double)eff->startMs + tr) {
+        raw = (posMs - (double)eff->startMs) / tr;
+    } else if (posMs > (double)eff->endMs - tr) {
+        raw = ((double)eff->endMs - posMs) / tr;
+    }
+    if (raw < 0.0) raw = 0.0;
+    if (raw > 1.0) raw = 1.0;
+    return raw * raw * (3.0 - 2.0 * raw);
+}
+
+int32_t nav_export_with_effects(
+    const char *inputPathUtf8,
+    const char *outputPathUtf8,
+    const int64_t *clipStartsMs,
+    const int64_t *clipEndsMs,
+    const float *clipSpeeds,
+    int32_t clipCount,
+    const int32_t *effTypes,
+    const int64_t *effStartsMs,
+    const int64_t *effEndsMs,
+    const float *effIntensities,
+    const float *effFocusX,
+    const float *effFocusY,
+    const float *effRegionW,
+    const float *effRegionH,
+    const int64_t *effTransitionMs,
+    int32_t effectCount,
+    int32_t audioTrackIndex,
+    char *errBuf,
+    int32_t errBufLen
+) {
+    @autoreleasepool {
+        if (!inputPathUtf8 || !outputPathUtf8 || !clipStartsMs || !clipEndsMs || !clipSpeeds || clipCount <= 0) {
+            nav_write_err(nil, "Invalid effects export arguments", errBuf, errBufLen);
+            return -1;
+        }
+        NSString *outStr = [NSString stringWithUTF8String:outputPathUtf8];
+        NSURL *inUrl = nav_url_from_utf8(inputPathUtf8);
+        if (!outStr || outStr.length == 0 || !inUrl) {
+            nav_write_err(nil, "Invalid export paths", errBuf, errBufLen);
+            return -1;
+        }
+
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:inUrl options:nil];
+        NSError *loadErr = nil;
+        if (!nav_wait_asset_keys(asset, @[@"tracks", @"duration"], 15.0, &loadErr)) {
+            nav_write_err(loadErr, "Failed to load media asset", errBuf, errBufLen);
+            return -1;
+        }
+
+        AVAssetTrack *srcVideo = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
+        NSArray<AVAssetTrack *> *audioTracks = [asset tracksWithMediaType:AVMediaTypeAudio];
+        AVAssetTrack *srcAudio = nil;
+        if (audioTracks.count > 0 && audioTrackIndex != -1) {
+            int32_t idx = audioTrackIndex < 0 ? 0 : audioTrackIndex;
+            if (idx >= (int32_t)audioTracks.count) idx = (int32_t)audioTracks.count - 1;
+            srcAudio = audioTracks[(NSUInteger)idx];
+        }
+        if (!srcVideo) {
+            nav_write_err(nil, "No video track found", errBuf, errBufLen);
+            return -1;
+        }
+
+        CMTime assetDur = asset.duration;
+        int64_t assetDurMs = CMTIME_IS_NUMERIC(assetDur) ? (int64_t)llround(CMTimeGetSeconds(assetDur) * 1000.0) : 0;
+        if (assetDurMs <= 0) {
+            nav_write_err(nil, "Asset duration is zero", errBuf, errBufLen);
+            return -1;
+        }
+
+        AVMutableComposition *composition = [AVMutableComposition composition];
+        AVMutableCompositionTrack *compVideo = [composition addMutableTrackWithMediaType:AVMediaTypeVideo
+                                                                        preferredTrackID:kCMPersistentTrackID_Invalid];
+        compVideo.preferredTransform = srcVideo.preferredTransform;
+        AVMutableCompositionTrack *compAudio = nil;
+        if (srcAudio) {
+            compAudio = [composition addMutableTrackWithMediaType:AVMediaTypeAudio
+                                                 preferredTrackID:kCMPersistentTrackID_Invalid];
+        }
+
+        CMTime cursor = kCMTimeZero;
+        BOOL insertedAny = NO;
+        BOOL hasSpeedChange = NO;
+        for (int32_t i = 0; i < clipCount; i++) {
+            int64_t sMs = clipStartsMs[i];
+            int64_t eMs = clipEndsMs[i];
+            if (sMs < 0) sMs = 0;
+            if (eMs > assetDurMs) eMs = assetDurMs;
+            if (eMs <= sMs) continue;
+
+            float speed = clipSpeeds[i];
+            if (!isfinite(speed) || speed < 0.25f) speed = 0.25f;
+            if (speed > 4.0f) speed = 4.0f;
+
+            CMTime start = CMTimeMake(sMs, 1000);
+            CMTime dur = CMTimeMake(eMs - sMs, 1000);
+            CMTimeRange range = CMTimeRangeMake(start, dur);
+
+            NSError *vErr = nil;
+            if (![compVideo insertTimeRange:range ofTrack:srcVideo atTime:cursor error:&vErr]) {
+                nav_write_err(vErr, "Failed to insert video clip", errBuf, errBufLen);
+                return -1;
+            }
+            if (compAudio && srcAudio) {
+                CMTime audioEnd = CMTimeRangeGetEnd(srcAudio.timeRange);
+                if (CMTimeCompare(start, audioEnd) < 0) {
+                    CMTime segEnd = CMTimeAdd(start, dur);
+                    CMTime clampedAudioEnd = CMTimeMinimum(segEnd, audioEnd);
+                    if (CMTimeCompare(clampedAudioEnd, start) > 0) {
+                        CMTimeRange audioRange = CMTimeRangeMake(start, CMTimeSubtract(clampedAudioEnd, start));
+                        NSError *aErr = nil;
+                        [compAudio insertTimeRange:audioRange ofTrack:srcAudio atTime:cursor error:&aErr];
+                    }
+                }
+            }
+
+            if (fabsf(speed - 1.0f) > 0.01f) {
+                hasSpeedChange = YES;
+                int64_t scaledMs = (int64_t)llround((double)(eMs - sMs) / (double)speed);
+                if (scaledMs < 1) scaledMs = 1;
+                CMTime scaledDur = CMTimeMake(scaledMs, 1000);
+                CMTimeRange insertedRange = CMTimeRangeMake(cursor, dur);
+                [compVideo scaleTimeRange:insertedRange toDuration:scaledDur];
+                if (compAudio && CMTimeCompare(cursor, compAudio.timeRange.duration) < 0) {
+                    CMTime aAvail = CMTimeSubtract(CMTimeRangeGetEnd(compAudio.timeRange), cursor);
+                    CMTime aRangeDur = CMTimeMinimum(dur, aAvail);
+                    if (CMTimeCompare(aRangeDur, kCMTimeZero) > 0) {
+                        CMTime aScaled = CMTimeMake((int64_t)llround(CMTimeGetSeconds(aRangeDur) * 1000.0 / (double)speed), 1000);
+                        if (CMTimeCompare(aScaled, kCMTimeZero) > 0) {
+                            [compAudio scaleTimeRange:CMTimeRangeMake(cursor, aRangeDur) toDuration:aScaled];
+                        }
+                    }
+                }
+                cursor = CMTimeAdd(cursor, scaledDur);
+            } else {
+                cursor = CMTimeAdd(cursor, dur);
+            }
+            insertedAny = YES;
+        }
+
+        if (!insertedAny) {
+            nav_write_err(nil, "No valid clips to export", errBuf, errBufLen);
+            return -1;
+        }
+
+        NSData *effectsData = nil;
+        int32_t validEffectCount = 0;
+        if (effectCount > 0 && effTypes && effStartsMs && effEndsMs && effIntensities &&
+            effFocusX && effFocusY && effRegionW && effRegionH && effTransitionMs) {
+            NSMutableData *buf = [NSMutableData dataWithLength:(NSUInteger)effectCount * sizeof(NavVideoEffect)];
+            NavVideoEffect *arr = (NavVideoEffect *)buf.mutableBytes;
+            for (int32_t i = 0; i < effectCount; i++) {
+                arr[i].type = effTypes[i];
+                arr[i].startMs = effStartsMs[i];
+                arr[i].endMs = effEndsMs[i];
+                arr[i].intensity = effIntensities[i];
+                arr[i].focusX = effFocusX[i];
+                arr[i].focusY = effFocusY[i];
+                arr[i].regionW = effRegionW[i];
+                arr[i].regionH = effRegionH[i];
+                arr[i].transitionMs = effTransitionMs[i];
+            }
+            effectsData = [buf copy];
+            validEffectCount = effectCount;
+        }
+
+        NSFileManager *fm = [NSFileManager defaultManager];
+        [fm createDirectoryAtPath:[outStr stringByDeletingLastPathComponent]
+      withIntermediateDirectories:YES
+                       attributes:nil
+                            error:nil];
+        if ([fm fileExistsAtPath:outStr]) {
+            [fm removeItemAtPath:outStr error:nil];
+        }
+
+        AVAssetExportSession *exporter = [AVAssetExportSession exportSessionWithAsset:composition
+                                                                           presetName:AVAssetExportPresetHighestQuality];
+        if (!exporter || ![exporter.supportedFileTypes containsObject:AVFileTypeMPEG4]) {
+            nav_write_err(nil, "Could not create AVAssetExportSession", errBuf, errBufLen);
+            return -1;
+        }
+        exporter.outputURL = [NSURL fileURLWithPath:outStr];
+        exporter.outputFileType = AVFileTypeMPEG4;
+        exporter.shouldOptimizeForNetworkUse = YES;
+
+        if (validEffectCount > 0 && effectsData) {
+            AVVideoComposition *videoComp = [AVVideoComposition videoCompositionWithAsset:composition
+                                                             applyingCIFiltersWithHandler:^(AVAsynchronousCIImageFilteringRequest *request) {
+                CIImage *img = request.sourceImage;
+                CGRect extent = img.extent;
+                CGFloat ox = extent.origin.x;
+                CGFloat oy = extent.origin.y;
+                CGFloat W = extent.size.width;
+                CGFloat H = extent.size.height;
+                if (W <= 1.0 || H <= 1.0) {
+                    [request finishWithImage:img context:nil];
+                    return;
+                }
+                double tMs = CMTimeGetSeconds(request.compositionTime) * 1000.0;
+                const NavVideoEffect *effs = (const NavVideoEffect *)effectsData.bytes;
+
+                // Pass 1: BLUR (type == 2)
+                for (int32_t i = 0; i < validEffectCount; i++) {
+                    if (effs[i].type != 2) continue;
+                    double p = nav_effect_progress(&effs[i], tMs);
+                    if (p <= 0.001) continue;
+                    double strength = fmax(0.1, fmin(1.0, (double)effs[i].intensity));
+                    double radius = (6.0 + 26.0 * strength) * p;
+                    CGFloat rw = fmax(4.0, (CGFloat)effs[i].regionW * W);
+                    CGFloat rh = fmax(4.0, (CGFloat)effs[i].regionH * H);
+                    CGFloat cx = ox + (CGFloat)effs[i].focusX * W;
+                    CGFloat cy = oy + (1.0 - (CGFloat)effs[i].focusY) * H;
+                    CGRect box = CGRectIntersection(extent, CGRectMake(cx - rw * 0.5, cy - rh * 0.5, rw, rh));
+                    if (CGRectIsEmpty(box)) continue;
+                    CIImage *clamped = [img imageByClampingToExtent];
+                    CIFilter *blur = [CIFilter filterWithName:@"CIGaussianBlur"
+                                          withInputParameters:@{
+                                              kCIInputImageKey: clamped,
+                                              kCIInputRadiusKey: @(radius),
+                                          }];
+                    CIImage *blurredRegion = [blur.outputImage imageByCroppingToRect:box];
+                    if (blurredRegion) {
+                        img = [[blurredRegion imageByCompositingOverImage:img] imageByCroppingToRect:extent];
+                    }
+                }
+
+                // Pass 2: SPOTLIGHT (type == 1)
+                for (int32_t i = 0; i < validEffectCount; i++) {
+                    if (effs[i].type != 1) continue;
+                    double p = nav_effect_progress(&effs[i], tMs);
+                    if (p <= 0.001) continue;
+                    double alpha = fmax(0.05, fmin(0.92, (double)effs[i].intensity * p));
+                    CGFloat rw = fmax(4.0, (CGFloat)effs[i].regionW * W);
+                    CGFloat rh = fmax(4.0, (CGFloat)effs[i].regionH * H);
+                    CGFloat cx = ox + (CGFloat)effs[i].focusX * W;
+                    CGFloat cy = oy + (1.0 - (CGFloat)effs[i].focusY) * H;
+                    CGRect box = CGRectIntersection(extent, CGRectMake(cx - rw * 0.5, cy - rh * 0.5, rw, rh));
+                    if (CGRectIsEmpty(box)) continue;
+
+                    CIImage *dimOverlay = [[CIImage imageWithColor:[CIColor colorWithRed:0 green:0 blue:0 alpha:alpha]]
+                                           imageByCroppingToRect:extent];
+                    CIImage *dimmed = [[dimOverlay imageByCompositingOverImage:img] imageByCroppingToRect:extent];
+
+                    CIImage *blackBg = [[CIImage imageWithColor:[CIColor blackColor]] imageByCroppingToRect:extent];
+                    CIImage *whiteBox = [[CIImage imageWithColor:[CIColor whiteColor]] imageByCroppingToRect:box];
+                    CIImage *rawMask = [[whiteBox imageByCompositingOverImage:blackBg] imageByClampingToExtent];
+                    double feather = fmax(6.0, fmin((double)W, (double)H) * 0.014);
+                    CIFilter *maskBlur = [CIFilter filterWithName:@"CIGaussianBlur"
+                                              withInputParameters:@{
+                                                  kCIInputImageKey: rawMask,
+                                                  kCIInputRadiusKey: @(feather),
+                                              }];
+                    CIImage *softMask = [maskBlur.outputImage imageByCroppingToRect:extent];
+                    CIFilter *blend = [CIFilter filterWithName:@"CIBlendWithMask"
+                                           withInputParameters:@{
+                                               kCIInputImageKey: img,
+                                               kCIInputBackgroundImageKey: dimmed,
+                                               kCIInputMaskImageKey: softMask,
+                                           }];
+                    if (blend.outputImage) {
+                        img = [blend.outputImage imageByCroppingToRect:extent];
+                    }
+                }
+
+                // Pass 3: ZOOM (type == 0) — pick strongest active zoom
+                double bestZ = 1.0;
+                double bestFx = 0.5;
+                double bestFy = 0.5;
+                for (int32_t i = 0; i < validEffectCount; i++) {
+                    if (effs[i].type != 0) continue;
+                    double p = nav_effect_progress(&effs[i], tMs);
+                    if (p <= 0.001) continue;
+                    double targetZ = fmax(1.0, fmin(4.0, (double)effs[i].intensity));
+                    double z = 1.0 + (targetZ - 1.0) * p;
+                    if (z > bestZ) {
+                        bestZ = z;
+                        bestFx = fmax(0.0, fmin(1.0, (double)effs[i].focusX));
+                        bestFy = fmax(0.0, fmin(1.0, (double)effs[i].focusY));
+                    }
+                }
+                if (bestZ > 1.001) {
+                    CGFloat viewW = W / (CGFloat)bestZ;
+                    CGFloat viewH = H / (CGFloat)bestZ;
+                    CGFloat cx = ox + (CGFloat)bestFx * W;
+                    CGFloat cy = oy + (1.0 - (CGFloat)bestFy) * H;
+                    CGFloat vx = cx - viewW * 0.5;
+                    CGFloat vy = cy - viewH * 0.5;
+                    if (vx < ox) vx = ox;
+                    if (vy < oy) vy = oy;
+                    if (vx + viewW > ox + W) vx = ox + W - viewW;
+                    if (vy + viewH > oy + H) vy = oy + H - viewH;
+                    CGAffineTransform tf = CGAffineTransformIdentity;
+                    tf = CGAffineTransformTranslate(tf, ox, oy);
+                    tf = CGAffineTransformScale(tf, (CGFloat)bestZ, (CGFloat)bestZ);
+                    tf = CGAffineTransformTranslate(tf, -vx, -vy);
+                    img = [[img imageByApplyingTransform:tf] imageByCroppingToRect:extent];
+                }
+
+                [request finishWithImage:img context:nil];
+            }];
+            if (videoComp) {
+                exporter.videoComposition = videoComp;
+            }
+        }
+        (void)hasSpeedChange;
+
+        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+        [exporter exportAsynchronouslyWithCompletionHandler:^{
+            dispatch_semaphore_signal(sem);
+        }];
+        dispatch_time_t timeout = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300.0 * NSEC_PER_SEC));
+        if (dispatch_semaphore_wait(sem, timeout) != 0) {
+            [exporter cancelExport];
+            [fm removeItemAtPath:outStr error:nil];
+            nav_write_err(nil, "Video effects export timed out", errBuf, errBufLen);
+            return -1;
+        }
+        if (exporter.status == AVAssetExportSessionStatusCompleted) {
+            NSDictionary *attrs = [fm attributesOfItemAtPath:outStr error:nil];
+            if ([attrs fileSize] > 0) {
+                return 0;
+            }
+        }
+        NSError *lastErr = exporter.error;
+        [fm removeItemAtPath:outStr error:nil];
+        nav_write_err(lastErr, "Video effects export failed", errBuf, errBufLen);
         return -1;
     }
 }

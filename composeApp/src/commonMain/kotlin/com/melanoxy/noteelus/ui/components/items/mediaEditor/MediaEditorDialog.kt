@@ -90,6 +90,7 @@ import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoAudioTrack
 import com.melanoxy.noteelus.data.services.VideoCutTimeline
+import com.melanoxy.noteelus.data.services.VideoEffectTimeline
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.services.VideoSegment
@@ -266,6 +267,8 @@ fun MediaEditorDialog(
     var videoDurationMs by remember(source) { mutableStateOf(0L) }
     var videoThumbnails by remember(source) { mutableStateOf<List<ImageBitmap?>>(emptyList()) }
     var videoTimeline by remember(source) { mutableStateOf(initialVideoTimeline ?: VideoCutTimeline.full(0L)) }
+    var videoEffects by remember(source) { mutableStateOf(VideoEffectTimeline()) }
+    var selectedEffectId by remember(source) { mutableStateOf<Long?>(null) }
     var selectedSegmentId by remember(source) {
         mutableStateOf(
             initialVideoTimeline?.segments?.firstOrNull { !it.kept }?.id
@@ -505,6 +508,7 @@ fun MediaEditorDialog(
                 videoPositionMs = pos
                 val target = videoTimeline.playbackTargetFor(pos)
                 if (target == -1L) {
+                    nativePlayer.setPlaybackRate(1f)
                     nativePlayer.pause()
                     isVideoPlaying = false
                     val startKept = videoTimeline.keptRanges().firstOrNull()?.first ?: 0L
@@ -514,10 +518,14 @@ fun MediaEditorDialog(
                     nativePlayer.seekTo(target)
                     videoPositionMs = target
                 } else if (!nativePlayer.isPlaying) {
+                    nativePlayer.setPlaybackRate(1f)
                     isVideoPlaying = false
+                } else {
+                    nativePlayer.setPlaybackRate(videoEffects.speedAt(pos))
                 }
                 delay(25L)
             }
+            nativePlayer.setPlaybackRate(1f)
         } else if (clipPlayer != null) {
             val totalPreviewDur = previewVideoRanges.sumOf { (it.last - it.first).coerceAtLeast(0L) }
             while (isVideoPlaying) {
@@ -535,7 +543,7 @@ fun MediaEditorDialog(
     }
 
     val audioChanged = selectedAudioTrackIndex != null && selectedAudioTrackIndex != defaultAudioTrackIndex
-    val isModified = if (!isVideo) !imageSpec.isIdentity else (!videoTimeline.isUnmodified() || audioChanged)
+    val isModified = if (!isVideo) !imageSpec.isIdentity else (!videoTimeline.isUnmodified() || !videoEffects.isEmpty || audioChanged)
     val hasAnyEdit = isModified || currentLegend != initialLegend
     val canPlayPreview = loadedVideo != null ||
         (videoPlayer != null && videoPlayer.playsItself("preview.mp4") && supportsExportForFile && videoDurationMs > 0L)
@@ -686,7 +694,7 @@ fun MediaEditorDialog(
     val canConfirm = !isLoading && !isExporting && (!requireChangesToConfirm || hasAnyEdit) && (if (!isVideo) {
         rawImageBytes != null && imagePreview != null
     } else {
-        localVideoPath != null && ((videoTimeline.isUnmodified() && !audioChanged) || supportsExportForFile)
+        localVideoPath != null && ((videoTimeline.isUnmodified() && videoEffects.isEmpty && !audioChanged) || supportsExportForFile)
     })
 
     Dialog(
@@ -748,6 +756,11 @@ fun MediaEditorDialog(
                                 applyVideoSplit(videoTimeline, videoPositionMs, ::updateTimeline) { selectedSegmentId = it }
                                 true
                             } else false
+                            Key.Delete, Key.Backspace -> if (event.type == KeyEventType.KeyDown && selectedEffectId != null) {
+                                videoEffects = videoEffects.removeEffect(selectedEffectId!!)
+                                selectedEffectId = null
+                                true
+                            } else false
                             else -> false
                         }
                     },
@@ -778,7 +791,10 @@ fun MediaEditorDialog(
                             } else {
                                 releasePreviewVideo()
                                 videoTimeline = VideoCutTimeline.full(videoDurationMs)
+                                videoEffects = VideoEffectTimeline()
+                                selectedEffectId = null
                                 selectedSegmentId = videoTimeline.segments.firstOrNull()?.id ?: 1L
+                                loadedVideo?.setPlaybackRate(1f)
                                 loadedVideo?.seekTo(0L)
                                 videoPositionMs = 0L
                                 selectedAudioTrackIndex = defaultAudioTrackIndex
@@ -813,6 +829,9 @@ fun MediaEditorDialog(
                                 durationMs = videoDurationMs,
                                 thumbnails = videoThumbnails,
                                 timeline = videoTimeline,
+                                effects = videoEffects,
+                                selectedEffectId = selectedEffectId,
+                                supportsEffects = engine.supportsVideoEffects && supportsExportForFile,
                                 selectedSegmentId = selectedSegmentId,
                                 positionMs = videoPositionMs,
                                 isPlaying = isVideoPlaying,
@@ -829,6 +848,13 @@ fun MediaEditorDialog(
                                     }
                                 },
                                 onTimelineChange = ::updateTimeline,
+                                onEffectsChange = { updated ->
+                                    videoEffects = updated
+                                    if (selectedEffectId != null && updated.effectById(selectedEffectId) == null) {
+                                        selectedEffectId = null
+                                    }
+                                },
+                                onSelectEffect = { selectedEffectId = it },
                                 onSelectSegment = { selectedSegmentId = it },
                                 onSeek = ::seekToMs,
                                 onStepSeek = ::stepSeek,
@@ -886,7 +912,7 @@ fun MediaEditorDialog(
                                         val bytes = rawImageBytes ?: return@launch
                                         val edited = engine.applyImageEdit(bytes, source.displayName, imageSpec)
                                         onConfirmImage(edited)
-                                    } else if (videoTimeline.isUnmodified() && !audioChanged) {
+                                    } else if (videoTimeline.isUnmodified() && videoEffects.isEmpty && !audioChanged) {
                                         releasePreviewVideo()
                                         loadedVideo?.pause()
                                         isVideoPlaying = false
@@ -910,13 +936,24 @@ fun MediaEditorDialog(
                                             }
                                             val outPath = (tempDir / outTempName).toString()
                                             exportedOutPath = outPath
-                                            val res = engine.exportVideoSegments(
-                                                sourcePath = srcPath,
-                                                keptRanges = videoTimeline.keptRanges(),
-                                                outputPath = outPath,
-                                                selectedAudioTrackIndex = selectedAudioTrackIndex,
-                                                onProgress = { exportProgress = it },
-                                            )
+                                            val res = if (!videoEffects.isEmpty) {
+                                                engine.exportVideoWithEffects(
+                                                    sourcePath = srcPath,
+                                                    keptRanges = videoTimeline.keptRanges(),
+                                                    effects = videoEffects,
+                                                    outputPath = outPath,
+                                                    selectedAudioTrackIndex = selectedAudioTrackIndex,
+                                                    onProgress = { exportProgress = it },
+                                                )
+                                            } else {
+                                                engine.exportVideoSegments(
+                                                    sourcePath = srcPath,
+                                                    keptRanges = videoTimeline.keptRanges(),
+                                                    outputPath = outPath,
+                                                    selectedAudioTrackIndex = selectedAudioTrackIndex,
+                                                    onProgress = { exportProgress = it },
+                                                )
+                                            }
                                             if (res.isSuccess) {
                                                 val (editedName, _) = editedFileNameFor(source.displayName, "mp4")
                                                 exportedOutPath = null

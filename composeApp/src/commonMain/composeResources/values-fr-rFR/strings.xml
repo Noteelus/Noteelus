@@ -199,6 +199,19 @@
     <plurals name="media_editor_video_segments"><item quantity="one">%1$d passage</item><item quantity="other">%1$d passages</item></plurals>
     <string name="media_editor_video_export_unavailable">La découpe vidéo n'est pas disponible sur ce système (installez ffmpeg pour l'activer). Vous pouvez tout de même importer la vidéo d'origine.</string>
     <string name="media_editor_video_export_failed">Impossible d'exporter la vidéo modifiée.</string>
+    <string name="media_editor_video_add_effect">Ajouter un effet</string>
+    <string name="media_editor_video_effect_zoom">Zoom</string>
+    <string name="media_editor_video_effect_spotlight">Projecteur</string>
+    <string name="media_editor_video_effect_blur">Flou</string>
+    <string name="media_editor_video_effect_speed">Vitesse</string>
+    <string name="media_editor_video_effect_delete">Supprimer l’effet</string>
+    <string name="media_editor_video_effect_zoom_hint">Cliquez ou glissez sur la vidéo pour cibler le zoom</string>
+    <string name="media_editor_video_effect_region_hint">Déplacez ou redimensionnez la zone sur la vidéo</string>
+    <string name="media_editor_video_effect_strength_soft">Doux</string>
+    <string name="media_editor_video_effect_strength_medium">Moyen</string>
+    <string name="media_editor_video_effect_strength_strong">Fort</string>
+    <string name="media_editor_video_effects_track_hint">Double-cliquez sur la piste pour ajouter un Zoom</string>
+    <string name="a11y_media_editor_effects_track">Piste d’effets vidéo</string>
     <string name="media_editor_image_export_failed">Impossible de traiter l'image modifiée.</string>
     <string name="snackbar_media_editor_unsupported">Seules les images et vidéos peuvent être éditées avant import.</string>
     <string name="a11y_media_editor_crop_frame">Cadre de recadrage de l'image</string>

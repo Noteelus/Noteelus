@@ -203,6 +203,19 @@
     <plurals name="media_editor_video_segments"><item quantity="one">%1$d passage</item><item quantity="other">%1$d passages</item></plurals>
     <string name="media_editor_video_export_unavailable">Video cutting is unavailable on this system (install ffmpeg to enable it). You can still import the original video.</string>
     <string name="media_editor_video_export_failed">Could not export the edited video.</string>
+    <string name="media_editor_video_add_effect">Add effect</string>
+    <string name="media_editor_video_effect_zoom">Zoom</string>
+    <string name="media_editor_video_effect_spotlight">Spotlight</string>
+    <string name="media_editor_video_effect_blur">Blur</string>
+    <string name="media_editor_video_effect_speed">Speed</string>
+    <string name="media_editor_video_effect_delete">Remove effect</string>
+    <string name="media_editor_video_effect_zoom_hint">Click or drag on video to aim zoom</string>
+    <string name="media_editor_video_effect_region_hint">Drag or resize the box on the video</string>
+    <string name="media_editor_video_effect_strength_soft">Soft</string>
+    <string name="media_editor_video_effect_strength_medium">Medium</string>
+    <string name="media_editor_video_effect_strength_strong">Strong</string>
+    <string name="media_editor_video_effects_track_hint">Double-click track to add Zoom</string>
+    <string name="a11y_media_editor_effects_track">Video effects track</string>
     <string name="media_editor_image_export_failed">Could not process the edited image.</string>
     <string name="snackbar_media_editor_unsupported">Only images and videos can be edited before import.</string>
     <string name="a11y_media_editor_crop_frame">Image crop frame</string>

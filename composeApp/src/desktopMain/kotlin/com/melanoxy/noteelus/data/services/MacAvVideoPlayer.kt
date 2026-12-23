@@ -89,6 +89,8 @@ internal interface NoteelusAvPlayerLib : Library {
 
     fun nav_play(handle: Long)
 
+    fun nav_set_rate(handle: Long, rate: Float)
+
     fun nav_pause(handle: Long)
 
     fun nav_seek(handle: Long, positionMs: Long)
@@ -124,6 +126,28 @@ internal interface NoteelusAvPlayerLib : Library {
         startsMs: LongArray,
         endsMs: LongArray,
         segmentCount: Int,
+        audioTrackIndex: Int,
+        errBuf: ByteArray,
+        errBufLen: Int,
+    ): Int
+
+    fun nav_export_with_effects(
+        inputPathUtf8: String,
+        outputPathUtf8: String,
+        clipStartsMs: LongArray,
+        clipEndsMs: LongArray,
+        clipSpeeds: FloatArray,
+        clipCount: Int,
+        effTypes: IntArray,
+        effStartsMs: LongArray,
+        effEndsMs: LongArray,
+        effIntensities: FloatArray,
+        effFocusX: FloatArray,
+        effFocusY: FloatArray,
+        effRegionW: FloatArray,
+        effRegionH: FloatArray,
+        effTransitionMs: LongArray,
+        effectCount: Int,
         audioTrackIndex: Int,
         errBuf: ByteArray,
         errBufLen: Int,
@@ -223,6 +247,66 @@ class MacAvVideoPlayer : VideoPlayer {
             } else {
                 val nul = errBuf.indexOf(0.toByte()).let { if (it < 0) errBuf.size else it }
                 val msg = errBuf.copyOf(nul).decodeToString().ifBlank { "AVAssetExportSession failed ($rc)" }
+                Result.failure(IllegalStateException(msg))
+            }
+        }
+
+        internal suspend fun exportVideoWithEffects(
+            sourcePath: String,
+            plan: VideoExportPlan,
+            outputPath: String,
+            selectedAudioTrackIndex: Int? = null,
+        ): Result<Unit> = withContext(Dispatchers.IO) {
+            val lib = MacAvNativeLoader.lib ?: return@withContext Result.failure(
+                IllegalStateException("AVFoundation native library unavailable")
+            )
+            if (plan.clips.isEmpty()) {
+                return@withContext Result.failure(IllegalArgumentException("No video clips to keep"))
+            }
+            val cCount = plan.clips.size
+            val cStarts = LongArray(cCount) { plan.clips[it].startMs }
+            val cEnds = LongArray(cCount) { plan.clips[it].endMs }
+            val cSpeeds = FloatArray(cCount) { plan.clips[it].speed }
+
+            val effs = plan.visualEffects
+            val eCount = effs.size
+            val eTypes = IntArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].type.code else 0 }
+            val eStarts = LongArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].startMs else 0L }
+            val eEnds = LongArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].endMs else 0L }
+            val eInt = FloatArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].intensity else 1f }
+            val eFx = FloatArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].focusX else 0.5f }
+            val eFy = FloatArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].focusY else 0.5f }
+            val eRw = FloatArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].regionWidth else 0.3f }
+            val eRh = FloatArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].regionHeight else 0.2f }
+            val eTr = LongArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].transitionMs else 0L }
+
+            val errBuf = ByteArray(512)
+            val rc = lib.nav_export_with_effects(
+                inputPathUtf8 = File(sourcePath).absolutePath,
+                outputPathUtf8 = File(outputPath).absolutePath,
+                clipStartsMs = cStarts,
+                clipEndsMs = cEnds,
+                clipSpeeds = cSpeeds,
+                clipCount = cCount,
+                effTypes = eTypes,
+                effStartsMs = eStarts,
+                effEndsMs = eEnds,
+                effIntensities = eInt,
+                effFocusX = eFx,
+                effFocusY = eFy,
+                effRegionW = eRw,
+                effRegionH = eRh,
+                effTransitionMs = eTr,
+                effectCount = eCount,
+                audioTrackIndex = selectedAudioTrackIndex ?: 0,
+                errBuf = errBuf,
+                errBufLen = errBuf.size,
+            )
+            if (rc == 0) {
+                Result.success(Unit)
+            } else {
+                val nul = errBuf.indexOf(0.toByte()).let { if (it < 0) errBuf.size else it }
+                val msg = errBuf.copyOf(nul).decodeToString().ifBlank { "AVAssetExportSession effects failed ($rc)" }
                 Result.failure(IllegalStateException(msg))
             }
         }
@@ -616,6 +700,14 @@ private class MacAvVideo(
             playingFlag.set(true)
         }
         refreshUntilNanos.set(System.nanoTime() + 400_000_000L)
+    }
+
+    override fun setPlaybackRate(rate: Float) {
+        if (released.get()) return
+        synchronized(stateLock) {
+            if (released.get()) return
+            lib.nav_set_rate(handle, rate.coerceIn(0.25f, 4.0f))
+        }
     }
 
     override fun pause() {

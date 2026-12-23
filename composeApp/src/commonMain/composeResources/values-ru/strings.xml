@@ -230,6 +230,19 @@
     </plurals>
     <string name="media_editor_video_export_unavailable">Обрезка видео недоступна в этой системе (установите ffmpeg, чтобы включить её). Вы по-прежнему можете импортировать исходное видео.</string>
     <string name="media_editor_video_export_failed">Не удалось экспортировать изменённое видео.</string>
+    <string name="media_editor_video_add_effect">Добавить эффект</string>
+    <string name="media_editor_video_effect_zoom">Зум</string>
+    <string name="media_editor_video_effect_spotlight">Прожектор</string>
+    <string name="media_editor_video_effect_blur">Размытие</string>
+    <string name="media_editor_video_effect_speed">Скорость</string>
+    <string name="media_editor_video_effect_delete">Удалить эффект</string>
+    <string name="media_editor_video_effect_zoom_hint">Нажмите или перетащите на видео, чтобы нацелить зум</string>
+    <string name="media_editor_video_effect_region_hint">Перетащите или измените размер рамки на видео</string>
+    <string name="media_editor_video_effect_strength_soft">Слабо</string>
+    <string name="media_editor_video_effect_strength_medium">Средне</string>
+    <string name="media_editor_video_effect_strength_strong">Сильно</string>
+    <string name="media_editor_video_effects_track_hint">Двойной клик по дорожке для добавления Зума</string>
+    <string name="a11y_media_editor_effects_track">Дорожка видеоэффектов</string>
     <string name="media_editor_image_export_failed">Не удалось обработать изменённое изображение.</string>
     <string name="snackbar_media_editor_unsupported">Перед импортом можно редактировать только изображения и видео.</string>
     <string name="a11y_media_editor_crop_frame">Рамка обрезки изображения</string>

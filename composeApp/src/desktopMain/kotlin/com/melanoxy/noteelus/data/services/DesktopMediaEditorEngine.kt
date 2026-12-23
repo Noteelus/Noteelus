@@ -42,6 +42,9 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
     override val supportsVideoExport: Boolean
         get() = (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) || ffmpegPath != null
 
+    override val supportsVideoEffects: Boolean
+        get() = (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) || ffmpegPath != null
+
     override fun supportsVideoExportFor(fileName: String): Boolean =
         (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable && isMacNativeContainer(fileName)) ||
             ffmpegPath != null
@@ -421,6 +424,283 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         val ffmpeg = ffmpegPath
             ?: return Result.failure(IllegalStateException("ffmpeg is not available on this system"))
         return exportWithFfmpeg(ffmpeg, sourcePath, keptRanges, outputPath, selectedAudioTrackIndex, onProgress)
+    }
+
+    override suspend fun exportVideoWithEffects(
+        sourcePath: String,
+        keptRanges: List<LongRange>,
+        effects: VideoEffectTimeline,
+        outputPath: String,
+        selectedAudioTrackIndex: Int?,
+        onProgress: (Float) -> Unit,
+    ): Result<Unit> {
+        if (effects.isEmpty) {
+            return exportVideoSegments(sourcePath, keptRanges, outputPath, selectedAudioTrackIndex, onProgress)
+        }
+        val plan = buildVideoExportPlan(keptRanges, effects)
+        if (plan.clips.isEmpty()) {
+            return Result.failure(IllegalArgumentException("No segments to export"))
+        }
+        if (PlatformUtil.current == Platform.MacOS &&
+            MacAvVideoPlayer.isAvailable &&
+            isMacNativeContainer(sourcePath)
+        ) {
+            onProgress(0.1f)
+            val res = MacAvVideoPlayer.exportVideoWithEffects(
+                sourcePath = sourcePath,
+                plan = plan,
+                outputPath = outputPath,
+                selectedAudioTrackIndex = selectedAudioTrackIndex,
+            )
+            if (res.isSuccess) {
+                onProgress(1f)
+                return res
+            }
+            if (ffmpegPath == null) return res
+        }
+        val ffmpeg = ffmpegPath
+            ?: return Result.failure(IllegalStateException("ffmpeg is not available on this system"))
+        return exportWithEffectsFfmpeg(ffmpeg, sourcePath, plan, outputPath, selectedAudioTrackIndex, onProgress)
+    }
+
+    private fun buildAtempoFilterChain(speed: Float): String {
+        val parts = mutableListOf<String>()
+        var remaining = speed.toDouble().coerceIn(0.25, 4.0)
+        while (remaining > 2.0) {
+            parts += "atempo=2.0"
+            remaining /= 2.0
+        }
+        while (remaining < 0.5) {
+            parts += "atempo=0.5"
+            remaining /= 0.5
+        }
+        parts += String.format(Locale.US, "atempo=%.4f", remaining)
+        return parts.joinToString(",")
+    }
+
+    private suspend fun exportWithEffectsFfmpeg(
+        ffmpeg: String,
+        sourcePath: String,
+        plan: VideoExportPlan,
+        outputPath: String,
+        selectedAudioTrackIndex: Int?,
+        onProgress: (Float) -> Unit,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        onProgress(0.05f)
+        File(outputPath).parentFile?.mkdirs()
+        val audioTracks = probeVideoAudioTracks(sourcePath)
+        val includeAudio = selectedAudioTrackIndex != -1 && (audioTracks.isNotEmpty() || selectedAudioTrackIndex == null)
+        val selectedAudioTrack = if (includeAudio && audioTracks.isNotEmpty()) {
+            val defaultIdx = audioTracks.indexOfFirst { it.isDefault }.takeIf { it >= 0 } ?: 0
+            val targetIdx = (selectedAudioTrackIndex ?: defaultIdx).coerceIn(0, audioTracks.lastIndex)
+            audioTracks[targetIdx]
+        } else null
+
+        val formatSec: (Long) -> String = { ms -> String.format(Locale.US, "%.3f", ms / 1000.0) }
+        val workDir = try {
+            val attrs = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
+            Files.createTempDirectory("noteelus-fx-", attrs).toFile()
+        } catch (_: UnsupportedOperationException) {
+            Files.createTempDirectory("noteelus-fx-").toFile()
+        }
+        try {
+            val clipFiles = mutableListOf<File>()
+            plan.clips.forEachIndexed { idx, clip ->
+                val clipFile = if (plan.clips.size == 1 && !plan.hasVisualEffects) {
+                    File(outputPath)
+                } else {
+                    File(workDir, "clip_$idx.mp4")
+                }
+                val startMs = clip.startMs.coerceAtLeast(0L)
+                val durMs = clip.sourceDurationMs.coerceAtLeast(1L)
+                val preSeekMs = (startMs - 2_000L).coerceAtLeast(0L)
+                val fineSeekMs = startMs - preSeekMs
+                val spd = clip.speed.coerceIn(0.25f, 4f)
+                val fineSec = formatSec(fineSeekMs)
+                val durSec = formatSec(durMs)
+                val vf = buildString {
+                    append("trim=start=$fineSec:duration=$durSec")
+                    append(String.format(Locale.US, ",setpts=(PTS-STARTPTS)/%.4f", spd))
+                    append(",scale=trunc(iw/2)*2:trunc(ih/2)*2")
+                    if (plan.hasSpeedChanges) {
+                        append(",fps=30")
+                    }
+                }
+                val audioArgs = if (!includeAudio) {
+                    listOf("-an")
+                } else {
+                    val mapSpec = if (selectedAudioTrack != null) "0:a:${selectedAudioTrack.index}" else "0:a:0?"
+                    val af = buildString {
+                        append("atrim=start=$fineSec:duration=$durSec,asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0")
+                        if (abs(spd - 1f) > 0.01f) {
+                            append(",${buildAtempoFilterChain(spd)}")
+                        }
+                    }
+                    listOf("-map", mapSpec, "-af", af, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2")
+                }
+                val encoderCandidates = if (PlatformUtil.current == Platform.MacOS) {
+                    listOf(
+                        listOf("-c:v", "h264_videotoolbox", "-q:v", "80"),
+                        listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "17"),
+                    )
+                } else {
+                    listOf(listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "17"))
+                }
+                var lastRes: Result<Unit>? = null
+                for (vcArgs in encoderCandidates) {
+                    val cmd = mutableListOf(ffmpeg, "-y", "-v", "error")
+                    if (preSeekMs > 0L) cmd += listOf("-ss", formatSec(preSeekMs))
+                    cmd += listOf("-i", sourcePath)
+                    cmd += listOf(
+                        "-map", "0:v:0",
+                        "-sn", "-dn",
+                        "-vf", vf,
+                        "-pix_fmt", "yuv420p",
+                        "-video_track_timescale", "90000",
+                        "-avoid_negative_ts", "make_zero",
+                    )
+                    cmd += vcArgs
+                    cmd += audioArgs
+                    if (!plan.hasVisualEffects && plan.clips.size == 1) {
+                        cmd += listOf("-movflags", "+faststart")
+                    }
+                    cmd += clipFile.absolutePath
+                    lastRes = runFfmpegCommand(cmd, clipFile)
+                    if (lastRes.isSuccess) break
+                }
+                if (lastRes?.isSuccess != true) {
+                    runCatching { File(outputPath).delete() }
+                    return@withContext lastRes ?: Result.failure(IllegalStateException("ffmpeg clip encode failed"))
+                }
+                clipFiles += clipFile
+                onProgress(0.05f + 0.55f * ((idx + 1).toFloat() / plan.clips.size.toFloat()))
+            }
+
+            if (!plan.hasVisualEffects) {
+                if (plan.clips.size == 1) {
+                    onProgress(1f)
+                    return@withContext Result.success(Unit)
+                }
+                val concatFile = File(workDir, "concat.txt")
+                concatFile.writeText(clipFiles.joinToString("\n") { "file '${it.absolutePath.replace("'", "'\\''")}'" })
+                val res = runFfmpegCommand(
+                    listOf(ffmpeg, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", concatFile.absolutePath, "-c", "copy", "-movflags", "+faststart", outputPath),
+                    File(outputPath),
+                )
+                if (res.isSuccess) onProgress(1f)
+                return@withContext res
+            }
+
+            val baseVideo = if (clipFiles.size == 1) {
+                clipFiles.first()
+            } else {
+                val concatFile = File(workDir, "concat.txt")
+                concatFile.writeText(clipFiles.joinToString("\n") { "file '${it.absolutePath.replace("'", "'\\''")}'" })
+                val joined = File(workDir, "joined.mp4")
+                val joinRes = runFfmpegCommand(
+                    listOf(ffmpeg, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", concatFile.absolutePath, "-c", "copy", joined.absolutePath),
+                    joined,
+                )
+                if (joinRes.isFailure) return@withContext joinRes
+                joined
+            }
+
+            val baseMeta = probeVideoMetadata(baseVideo.absolutePath)
+            val w = (baseMeta?.width ?: 1280).let { if (it % 2 == 0) it else it - 1 }.coerceAtLeast(2)
+            val h = (baseMeta?.height ?: 720).let { if (it % 2 == 0) it else it - 1 }.coerceAtLeast(2)
+
+            // Build filter_complex chain: BLUR -> SPOTLIGHT -> ZOOM
+            val chains = mutableListOf<String>()
+            var cur = "[0:v]"
+            var stage = 0
+            val blurs = plan.visualEffects.filter { it.type == VideoEffectType.BLUR }
+            for (eff in blurs) {
+                val s = formatSec(eff.startMs)
+                val e = formatSec(eff.endMs)
+                val rw = (eff.regionWidth * w).roundToInt().coerceIn(8, w).let { if (it % 2 == 0) it else it - 1 }.coerceAtLeast(2)
+                val rh = (eff.regionHeight * h).roundToInt().coerceIn(8, h).let { if (it % 2 == 0) it else it - 1 }.coerceAtLeast(2)
+                val rx = (eff.focusX * w - rw * 0.5f).roundToInt().coerceIn(0, (w - rw).coerceAtLeast(0))
+                val ry = (eff.focusY * h - rh * 0.5f).roundToInt().coerceIn(0, (h - rh).coerceAtLeast(0))
+                // In yuv420p chroma planes are half-resolution, so boxblur requires radius < min(rw, rh) / 4.
+                val maxRadius = (minOf(rw, rh) / 4 - 1).coerceAtLeast(1)
+                val rad = (4f + 16f * eff.intensity.coerceIn(0.1f, 1f)).roundToInt().coerceIn(1, maxRadius)
+                val a = "b${stage}a"
+                val b = "b${stage}b"
+                val bl = "b${stage}l"
+                val out = "v${stage}"
+                chains += "${cur}split=2[$a][$b]"
+                chains += "[$b]crop=$rw:$rh:$rx:$ry,boxblur=luma_radius=$rad:luma_power=2:chroma_radius=$rad:chroma_power=2[$bl]"
+                chains += "[$a][$bl]overlay=$rx:$ry:enable='between(t,$s,$e)'[$out]"
+                cur = "[$out]"
+                stage++
+            }
+            val spots = plan.visualEffects.filter { it.type == VideoEffectType.SPOTLIGHT }
+            for (eff in spots) {
+                val s = formatSec(eff.startMs)
+                val e = formatSec(eff.endMs)
+                val rw = (eff.regionWidth * w).roundToInt().coerceIn(8, w).let { if (it % 2 == 0) it else it - 1 }.coerceAtLeast(2)
+                val rh = (eff.regionHeight * h).roundToInt().coerceIn(8, h).let { if (it % 2 == 0) it else it - 1 }.coerceAtLeast(2)
+                val rx = (eff.focusX * w - rw * 0.5f).roundToInt().coerceIn(0, (w - rw).coerceAtLeast(0))
+                val ry = (eff.focusY * h - rh * 0.5f).roundToInt().coerceIn(0, (h - rh).coerceAtLeast(0))
+                val alpha = String.format(Locale.US, "%.2f", eff.intensity.coerceIn(0.1f, 0.9f))
+                val a = "s${stage}a"
+                val b = "s${stage}b"
+                val dm = "s${stage}d"
+                val lt = "s${stage}l"
+                val out = "v${stage}"
+                chains += "${cur}split=2[$a][$b]"
+                chains += "[$a]drawbox=x=0:y=0:w=iw:h=ih:color=black@$alpha:t=fill:enable='between(t,$s,$e)'[$dm]"
+                chains += "[$b]crop=$rw:$rh:$rx:$ry[$lt]"
+                chains += "[$dm][$lt]overlay=$rx:$ry:enable='between(t,$s,$e)'[$out]"
+                cur = "[$out]"
+                stage++
+            }
+            val zooms = plan.visualEffects.filter { it.type == VideoEffectType.ZOOM }
+            for (eff in zooms) {
+                val sSec = eff.startMs.toDouble() / 1000.0
+                val eSec = eff.endMs.toDouble() / 1000.0
+                val durSec = (eSec - sSec).coerceAtLeast(0.05)
+                val trSec = minOf(eff.transitionMs.toDouble() / 1000.0, durSec * 0.5).coerceAtLeast(0.01)
+                val z = eff.intensity.coerceIn(1.05f, 4.0f)
+                val fx = eff.focusX.coerceIn(0f, 1f)
+                val fy = eff.focusY.coerceIn(0f, 1f)
+                val pExpr = String.format(
+                    Locale.US,
+                    "between(t,%.3f,%.3f)*min(clip((t-%.3f)/%.3f,0,1),clip((%.3f-t)/%.3f,0,1))",
+                    sSec, eSec, sSec, trSec, eSec, trSec,
+                )
+                val scaleExpr = String.format(Locale.US, "1+(%.4f)*%s", z - 1f, pExpr)
+                val out = "v${stage}"
+                chains += "${cur}scale=eval=frame:w='trunc((iw*($scaleExpr))/2)*2':h='trunc((ih*($scaleExpr))/2)*2',crop=$w:$h:x='max(0,min(iw-$w,(iw-$w)*%.4f))':y='max(0,min(ih-$h,(ih-$h)*%.4f))'[$out]".format(Locale.US, fx, fy)
+                cur = "[$out]"
+                stage++
+            }
+            val filterComplex = chains.joinToString(";")
+            val finalVideoPad = cur
+            val vcCandidates = if (PlatformUtil.current == Platform.MacOS) {
+                listOf(
+                    listOf("-c:v", "h264_videotoolbox", "-q:v", "80"),
+                    listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "17"),
+                )
+            } else {
+                listOf(listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "17"))
+            }
+            var finalRes: Result<Unit>? = null
+            for (vc in vcCandidates) {
+                val cmd = buildList {
+                    addAll(listOf(ffmpeg, "-y", "-v", "error", "-i", baseVideo.absolutePath))
+                    addAll(listOf("-filter_complex", filterComplex, "-map", finalVideoPad, "-map", "0:a?"))
+                    addAll(vc)
+                    addAll(listOf("-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", outputPath))
+                }
+                finalRes = runFfmpegCommand(cmd, File(outputPath))
+                if (finalRes.isSuccess) break
+            }
+            if (finalRes?.isSuccess == true) onProgress(1f)
+            finalRes ?: Result.failure(IllegalStateException("ffmpeg effects pass failed"))
+        } finally {
+            runCatching { workDir.deleteRecursively() }
+        }
     }
 
     private fun isMp4CopyableVideoCodec(codec: String?): Boolean =

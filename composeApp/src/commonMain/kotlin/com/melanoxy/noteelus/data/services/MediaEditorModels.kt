@@ -3,10 +3,313 @@ package com.melanoxy.noteelus.data.services
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.notee.NoteePictureCrop
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 val FULL_IMAGE_CROP = NoteePictureCrop(0f, 0f, 1f, 1f)
 
 const val MIN_VIDEO_SEGMENT_MS = 250L
+const val MIN_VIDEO_EFFECT_MS = 300L
+
+enum class VideoEffectType(val code: Int) {
+    ZOOM(0),
+    SPOTLIGHT(1),
+    BLUR(2),
+    SPEED(3);
+}
+
+data class VideoEffectSpan(
+    val id: Long,
+    val type: VideoEffectType,
+    val startMs: Long,
+    val endMs: Long,
+    val intensity: Float = 1.5f,
+    val focusX: Float = 0.5f,
+    val focusY: Float = 0.5f,
+    val regionWidth: Float = 0.34f,
+    val regionHeight: Float = 0.24f,
+    val transitionMs: Long = 300L,
+) {
+    val durationMs: Long get() = (endMs - startMs).coerceAtLeast(0L)
+}
+
+fun evaluateVideoEffectProgress(span: VideoEffectSpan, positionMs: Long): Float {
+    if (positionMs < span.startMs || positionMs > span.endMs) return 0f
+    val dur = span.durationMs
+    if (dur <= 0L) return 0f
+    if (span.transitionMs <= 0L) return 1f
+    val effTrans = minOf(span.transitionMs, dur / 2L).coerceAtLeast(1L)
+    val raw = when {
+        positionMs < span.startMs + effTrans -> (positionMs - span.startMs).toFloat() / effTrans.toFloat()
+        positionMs > span.endMs - effTrans -> (span.endMs - positionMs).toFloat() / effTrans.toFloat()
+        else -> 1f
+    }.coerceIn(0f, 1f)
+    return raw * raw * (3f - 2f * raw)
+}
+
+data class VideoEffectTimeline(
+    val effects: List<VideoEffectSpan> = emptyList(),
+    val nextId: Long = 1L,
+) {
+    val isEmpty: Boolean get() = effects.isEmpty()
+
+    fun effectById(id: Long?): VideoEffectSpan? =
+        if (id == null) null else effects.firstOrNull { it.id == id }
+
+    fun addEffect(
+        type: VideoEffectType,
+        atMs: Long,
+        totalDurationMs: Long,
+        defaultSpanMs: Long = 2_500L,
+    ): Pair<VideoEffectTimeline, Long?> {
+        if (totalDurationMs < MIN_VIDEO_EFFECT_MS) return this to null
+        val sameType = effects.filter { it.type == type }.sortedBy { it.startMs }
+        val desiredLen = minOf(defaultSpanMs.coerceAtLeast(MIN_VIDEO_EFFECT_MS), totalDurationMs)
+        val anchor = atMs.coerceIn(0L, totalDurationMs)
+
+        // Collect all free gaps on this effect type's lane
+        val gaps = mutableListOf<Pair<Long, Long>>()
+        var cursor = 0L
+        for (s in sameType) {
+            if (s.startMs - cursor >= MIN_VIDEO_EFFECT_MS) {
+                gaps += cursor to s.startMs
+            }
+            if (s.endMs > cursor) cursor = s.endMs
+        }
+        if (totalDurationMs - cursor >= MIN_VIDEO_EFFECT_MS) {
+            gaps += cursor to totalDurationMs
+        }
+        if (gaps.isEmpty()) return this to null
+
+        // Pick gap containing anchor, otherwise closest gap to anchor
+        val chosenGap = gaps.firstOrNull { (gs, ge) -> anchor in gs..ge }
+            ?: gaps.minByOrNull { (gs, ge) ->
+                when {
+                    anchor < gs -> gs - anchor
+                    anchor > ge -> anchor - ge
+                    else -> 0L
+                }
+            }
+            ?: return this to null
+
+        val (gapStart, gapEnd) = chosenGap
+        val gapLen = gapEnd - gapStart
+        val spanLen = minOf(desiredLen, gapLen)
+        val start = anchor.coerceIn(gapStart, gapEnd - spanLen)
+        val end = start + spanLen
+
+        val newId = nextId
+        val span = when (type) {
+            VideoEffectType.ZOOM -> VideoEffectSpan(
+                id = newId,
+                type = type,
+                startMs = start,
+                endMs = end,
+                intensity = 1.5f,
+                focusX = 0.5f,
+                focusY = 0.5f,
+                transitionMs = 350L,
+            )
+            VideoEffectType.SPOTLIGHT -> VideoEffectSpan(
+                id = newId,
+                type = type,
+                startMs = start,
+                endMs = end,
+                intensity = 0.65f,
+                focusX = 0.5f,
+                focusY = 0.5f,
+                regionWidth = 0.36f,
+                regionHeight = 0.28f,
+                transitionMs = 250L,
+            )
+            VideoEffectType.BLUR -> VideoEffectSpan(
+                id = newId,
+                type = type,
+                startMs = start,
+                endMs = end,
+                intensity = 0.7f,
+                focusX = 0.5f,
+                focusY = 0.5f,
+                regionWidth = 0.30f,
+                regionHeight = 0.18f,
+                transitionMs = 150L,
+            )
+            VideoEffectType.SPEED -> VideoEffectSpan(
+                id = newId,
+                type = type,
+                startMs = start,
+                endMs = end,
+                intensity = 2.0f,
+                transitionMs = 0L,
+            )
+        }
+        val updated = (effects + span).sortedWith(compareBy({ it.startMs }, { it.type.code }, { it.id }))
+        return copy(effects = updated, nextId = nextId + 1L) to newId
+    }
+
+    fun updateEffect(id: Long, transform: (VideoEffectSpan) -> VideoEffectSpan): VideoEffectTimeline {
+        val idx = effects.indexOfFirst { it.id == id }
+        if (idx < 0) return this
+        val next = effects.toMutableList()
+        next[idx] = transform(next[idx])
+        return copy(effects = next)
+    }
+
+    fun moveEffect(id: Long, newStartMs: Long, totalDurationMs: Long): VideoEffectTimeline {
+        val target = effects.firstOrNull { it.id == id } ?: return this
+        val dur = target.durationMs
+        if (dur <= 0L || totalDurationMs < dur) return this
+        val sameType = effects.filter { it.type == target.type && it.id != id }.sortedBy { it.startMs }
+        val prevEnd = sameType.lastOrNull { it.endMs <= target.startMs }?.endMs ?: 0L
+        val nextStart = sameType.firstOrNull { it.startMs >= target.endMs }?.startMs ?: totalDurationMs
+        val maxStart = (nextStart - dur).coerceAtLeast(prevEnd)
+        val clampedStart = newStartMs.coerceIn(prevEnd, maxStart)
+        if (clampedStart == target.startMs) return this
+        val updated = effects.map {
+            if (it.id == id) it.copy(startMs = clampedStart, endMs = clampedStart + dur) else it
+        }.sortedWith(compareBy({ it.startMs }, { it.type.code }, { it.id }))
+        return copy(effects = updated)
+    }
+
+    fun resizeEffectStart(id: Long, newStartMs: Long): VideoEffectTimeline {
+        val target = effects.firstOrNull { it.id == id } ?: return this
+        val prevEnd = effects
+            .filter { it.type == target.type && it.id != id && it.endMs <= target.startMs }
+            .maxOfOrNull { it.endMs } ?: 0L
+        val maxStart = (target.endMs - MIN_VIDEO_EFFECT_MS).coerceAtLeast(prevEnd)
+        val clamped = newStartMs.coerceIn(prevEnd, maxStart)
+        if (clamped == target.startMs) return this
+        return copy(
+            effects = effects.map { if (it.id == id) it.copy(startMs = clamped) else it }
+                .sortedWith(compareBy({ it.startMs }, { it.type.code }, { it.id }))
+        )
+    }
+
+    fun resizeEffectEnd(id: Long, newEndMs: Long, totalDurationMs: Long): VideoEffectTimeline {
+        val target = effects.firstOrNull { it.id == id } ?: return this
+        val nextStart = effects
+            .filter { it.type == target.type && it.id != id && it.startMs >= target.endMs }
+            .minOfOrNull { it.startMs } ?: totalDurationMs
+        val minEnd = (target.startMs + MIN_VIDEO_EFFECT_MS).coerceAtMost(nextStart)
+        val clamped = newEndMs.coerceIn(minEnd, nextStart.coerceAtLeast(minEnd))
+        if (clamped == target.endMs) return this
+        return copy(
+            effects = effects.map { if (it.id == id) it.copy(endMs = clamped) else it }
+                .sortedWith(compareBy({ it.startMs }, { it.type.code }, { it.id }))
+        )
+    }
+
+    fun removeEffect(id: Long): VideoEffectTimeline =
+        if (effects.none { it.id == id }) this else copy(effects = effects.filterNot { it.id == id })
+
+    fun activeAt(positionMs: Long): List<Pair<VideoEffectSpan, Float>> =
+        effects.mapNotNull { span ->
+            val p = evaluateVideoEffectProgress(span, positionMs)
+            if (p > 0.001f) span to p else null
+        }
+
+    fun speedAt(positionMs: Long): Float =
+        effects.firstOrNull { it.type == VideoEffectType.SPEED && positionMs in it.startMs..it.endMs }
+            ?.intensity
+            ?.coerceIn(0.25f, 4f)
+            ?: 1f
+}
+
+data class VideoExportClip(
+    val startMs: Long,
+    val endMs: Long,
+    val speed: Float = 1f,
+) {
+    val sourceDurationMs: Long get() = (endMs - startMs).coerceAtLeast(0L)
+    val outputDurationMs: Long
+        get() = (sourceDurationMs.toDouble() / speed.toDouble().coerceAtLeast(0.1)).roundToLong().coerceAtLeast(1L)
+}
+
+data class VideoExportPlan(
+    val clips: List<VideoExportClip>,
+    val visualEffects: List<VideoEffectSpan>,
+) {
+    val hasSpeedChanges: Boolean get() = clips.any { kotlin.math.abs(it.speed - 1f) > 0.01f }
+    val hasVisualEffects: Boolean get() = visualEffects.isNotEmpty()
+    val totalOutputDurationMs: Long get() = clips.sumOf { it.outputDurationMs }
+}
+
+fun buildVideoExportPlan(
+    keptRanges: List<LongRange>,
+    effects: VideoEffectTimeline,
+): VideoExportPlan {
+    val speedSpans = effects.effects
+        .filter { it.type == VideoEffectType.SPEED && it.durationMs > 0L }
+        .sortedBy { it.startMs }
+    val clips = mutableListOf<VideoExportClip>()
+    for (range in keptRanges) {
+        val rs = range.first
+        val re = range.last
+        if (re <= rs) continue
+        val splits = sortedSetOf(rs, re)
+        for (sp in speedSpans) {
+            if (sp.startMs in (rs + 1)..(re - 1)) splits += sp.startMs
+            if (sp.endMs in (rs + 1)..(re - 1)) splits += sp.endMs
+        }
+        val pts = splits.toList()
+        for (i in 0 until pts.lastIndex) {
+            val s = pts[i]
+            val e = pts[i + 1]
+            if (e <= s) continue
+            val mid = s + (e - s) / 2L
+            val speed = speedSpans.firstOrNull { mid >= it.startMs && mid < it.endMs }
+                ?.intensity
+                ?.coerceIn(0.25f, 4f)
+                ?: 1f
+            clips += VideoExportClip(startMs = s, endMs = e, speed = speed)
+        }
+    }
+
+    data class MappedClip(val clip: VideoExportClip, val outStartMs: Long, val outEndMs: Long)
+    var outCursor = 0L
+    val mapped = clips.map { c ->
+        val dur = c.outputDurationMs
+        val entry = MappedClip(c, outCursor, outCursor + dur)
+        outCursor += dur
+        entry
+    }
+
+    val visualSources = effects.effects.filter { it.type != VideoEffectType.SPEED && it.durationMs > 0L }
+    val projected = mutableListOf<VideoEffectSpan>()
+    var nextProjId = 1L
+    for (eff in visualSources) {
+        val pieces = mutableListOf<VideoEffectSpan>()
+        for (mc in mapped) {
+            val ovS = maxOf(eff.startMs, mc.clip.startMs)
+            val ovE = minOf(eff.endMs, mc.clip.endMs)
+            if (ovE <= ovS) continue
+            val spd = mc.clip.speed.toDouble().coerceAtLeast(0.1)
+            val outS = mc.outStartMs + ((ovS - mc.clip.startMs).toDouble() / spd).roundToLong()
+            val outE = mc.outStartMs + ((ovE - mc.clip.startMs).toDouble() / spd).roundToLong()
+            if (outE <= outS) continue
+            val scaledTrans = (eff.transitionMs.toDouble() / spd).roundToLong().coerceAtLeast(0L)
+            val prev = pieces.lastOrNull()
+            if (prev != null && kotlin.math.abs(prev.endMs - outS) <= 2L) {
+                pieces[pieces.lastIndex] = prev.copy(
+                    endMs = outE,
+                    transitionMs = minOf(prev.transitionMs, scaledTrans),
+                )
+            } else {
+                pieces += eff.copy(
+                    id = nextProjId++,
+                    startMs = outS,
+                    endMs = outE,
+                    transitionMs = scaledTrans,
+                )
+            }
+        }
+        projected += pieces
+    }
+
+    return VideoExportPlan(
+        clips = clips,
+        visualEffects = projected.sortedWith(compareBy({ it.startMs }, { it.type.code })),
+    )
+}
 
 enum class CropAspectPreset {
     Free,
@@ -506,6 +809,7 @@ data class VideoAudioTrack(
 
 interface MediaEditorEngine {
     val supportsVideoExport: Boolean
+    val supportsVideoEffects: Boolean get() = false
     fun supportsVideoExportFor(fileName: String): Boolean = supportsVideoExport
     suspend fun probeImageSize(bytes: ByteArray): Pair<Int, Int>?
     suspend fun decodeImagePreview(bytes: ByteArray, maxDimensionPx: Int = 1600): ImagePreviewData?
@@ -525,6 +829,20 @@ interface MediaEditorEngine {
         selectedAudioTrackIndex: Int? = null,
         onProgress: (Float) -> Unit = {},
     ): Result<Unit>
+    suspend fun exportVideoWithEffects(
+        sourcePath: String,
+        keptRanges: List<LongRange>,
+        effects: VideoEffectTimeline,
+        outputPath: String,
+        selectedAudioTrackIndex: Int? = null,
+        onProgress: (Float) -> Unit = {},
+    ): Result<Unit> = exportVideoSegments(
+        sourcePath = sourcePath,
+        keptRanges = keptRanges,
+        outputPath = outputPath,
+        selectedAudioTrackIndex = selectedAudioTrackIndex,
+        onProgress = onProgress,
+    )
     suspend fun exportVideoPreview(
         sourcePath: String,
         keptRanges: List<LongRange>,

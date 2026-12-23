@@ -136,6 +136,9 @@ interface Video : Sound {
     // Captures a snapshot of the currently decoded frame for poster caching, or null if unavailable
     suspend fun captureCurrentFrame(): ImageBitmap? = null
 
+    // Adjusts playback rate (1.0f = normal speed) where supported
+    fun setPlaybackRate(rate: Float) {}
+
     // Its picture of now, filling the place it is given, which has the video's proportions
     @Composable
     fun Picture(modifier: Modifier)

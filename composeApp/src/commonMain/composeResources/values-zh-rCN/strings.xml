@@ -200,6 +200,19 @@
     </plurals>
     <string name="media_editor_video_export_unavailable">当前系统不支持视频剪辑（请安装 ffmpeg 以启用）。你仍可导入原视频。</string>
     <string name="media_editor_video_export_failed">无法导出编辑后的视频。</string>
+    <string name="media_editor_video_add_effect">添加效果</string>
+    <string name="media_editor_video_effect_zoom">缩放</string>
+    <string name="media_editor_video_effect_spotlight">聚光灯</string>
+    <string name="media_editor_video_effect_blur">模糊</string>
+    <string name="media_editor_video_effect_speed">速度</string>
+    <string name="media_editor_video_effect_delete">删除效果</string>
+    <string name="media_editor_video_effect_zoom_hint">在视频上点击或拖动以定位缩放</string>
+    <string name="media_editor_video_effect_region_hint">在视频上拖动或调整框大小</string>
+    <string name="media_editor_video_effect_strength_soft">轻度</string>
+    <string name="media_editor_video_effect_strength_medium">中度</string>
+    <string name="media_editor_video_effect_strength_strong">强度</string>
+    <string name="media_editor_video_effects_track_hint">双击轨道添加缩放</string>
+    <string name="a11y_media_editor_effects_track">视频效果轨道</string>
     <string name="media_editor_image_export_failed">无法处理编辑后的图片。</string>
     <string name="snackbar_media_editor_unsupported">仅图片和视频支持在导入前编辑。</string>
     <string name="a11y_media_editor_crop_frame">图片裁剪框</string>

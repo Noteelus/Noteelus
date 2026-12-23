@@ -210,6 +210,19 @@
     </plurals>
     <string name="media_editor_video_export_unavailable">Bu sistemde video kesme kullanılamıyor (etkinleştirmek için ffmpeg kurun). Yine de orijinal videoyu içe aktarabilirsiniz.</string>
     <string name="media_editor_video_export_failed">Düzenlenen video dışa aktarılamadı.</string>
+    <string name="media_editor_video_add_effect">Efekt ekle</string>
+    <string name="media_editor_video_effect_zoom">Yakınlaştır</string>
+    <string name="media_editor_video_effect_spotlight">Spot ışığı</string>
+    <string name="media_editor_video_effect_blur">Bulanıklaştır</string>
+    <string name="media_editor_video_effect_speed">Hız</string>
+    <string name="media_editor_video_effect_delete">Efekti kaldır</string>
+    <string name="media_editor_video_effect_zoom_hint">Yakınlaştırmayı hedeflemek için videoda tıklayın veya sürükleyin</string>
+    <string name="media_editor_video_effect_region_hint">Videodaki kutuyu sürükleyin veya yeniden boyutlandırın</string>
+    <string name="media_editor_video_effect_strength_soft">Hafif</string>
+    <string name="media_editor_video_effect_strength_medium">Orta</string>
+    <string name="media_editor_video_effect_strength_strong">Güçlü</string>
+    <string name="media_editor_video_effects_track_hint">Yakınlaştırma eklemek için parçaya çift tıklayın</string>
+    <string name="a11y_media_editor_effects_track">Video efektleri parçası</string>
     <string name="media_editor_image_export_failed">Düzenlenen resim işlenemedi.</string>
     <string name="snackbar_media_editor_unsupported">İçe aktarmadan önce yalnızca resimler ve videolar düzenlenebilir.</string>
     <string name="a11y_media_editor_crop_frame">Resim kırpma çerçevesi</string>
