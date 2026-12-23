@@ -37,3 +37,4 @@ include(":androidApp")
 // What they are made of, from the lowest up: a module may use only the ones above it in this list
 include(":core:common")
 include(":core:resources")
+include(":core:database")

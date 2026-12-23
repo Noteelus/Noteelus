@@ -13,7 +13,8 @@ room3 {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(catalog.lib("room-runtime"))
+            // api: the database class is a RoomDatabase, and who uses it sees Room's types
+            api(catalog.lib("room-runtime"))
         }
         // SQLite itself: bundled with the app where there is a file system, the browser's elsewhere
         getByName("nonWebMain").dependencies {

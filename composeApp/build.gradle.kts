@@ -7,7 +7,6 @@ import java.util.Properties
 // app's own: its dependencies, what the build generates, and the packaging
 plugins {
     id("noteelus.kmp.compose")
-    id("noteelus.room")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
@@ -199,6 +198,7 @@ kotlin {
             // The app's own modules, from the lowest up
             implementation(projects.core.common)
             implementation(projects.core.resources)
+            implementation(projects.core.database)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
@@ -275,6 +275,8 @@ kotlin {
         }
 
         desktopTest.dependencies {
+            // The tests open databases of their own, in memory or in a temporary folder
+            implementation(libs.sqlite.bundled)
             implementation(libs.ktor.client.mock)
         }
 
