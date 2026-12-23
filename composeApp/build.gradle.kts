@@ -199,6 +199,7 @@ kotlin {
             implementation(projects.core.common)
             implementation(projects.core.resources)
             implementation(projects.core.database)
+            implementation(projects.core.crypto)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)

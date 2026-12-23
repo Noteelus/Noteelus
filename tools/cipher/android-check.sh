@@ -5,7 +5,7 @@
 # The emulator is started read-only on its own port and stopped at the end; a real device is never
 # used. Prints one line per check and ends with the check's exit code.
 #
-#   ./gradlew :composeApp:compileKotlinDesktop --max-workers=3
+#   ./gradlew :core:crypto:compileKotlinDesktop --max-workers=3
 #   tools/cipher/android-check.sh Small_Phone_API_35 [port]       (emulator -list-avds names them)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -14,8 +14,8 @@ port="${2:-5586}"
 serial="emulator-$port"
 sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 adb="$sdk/platform-tools/adb"
-classes=composeApp/build/classes/kotlin/desktop/main
-[ -d "$classes/com/melanoxy/noteelus/data/cipher" ] || { echo "Compile the desktop target first"; exit 1; }
+classes=core/crypto/build/classes/kotlin/desktop/main
+[ -d "$classes/com/melanoxy/noteelus/core/crypto" ] || { echo "Compile the desktop target first"; exit 1; }
 jar_of() { find "$HOME/.gradle/caches/modules-2" -name "$1" | sort | tail -1; }
 stdlib=$(jar_of 'kotlin-stdlib-[0-9]*.jar')
 json=$(jar_of 'kotlinx-serialization-json-jvm-*.jar')
@@ -25,9 +25,8 @@ platform=$(ls -d "$sdk"/platforms/android-*/ | sort -V | tail -1)android.jar
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/classes/com/melanoxy/noteelus/data/lock" "$work/dex"
-cp -R "$classes/com/melanoxy/noteelus/data/cipher" "$work/classes/com/melanoxy/noteelus/data/"
-cp "$classes"/com/melanoxy/noteelus/data/lock/LockHash*.class "$work/classes/com/melanoxy/noteelus/data/lock/"
+mkdir -p "$work/classes" "$work/dex"
+cp -R "$classes/com" "$work/classes/"
 javac -nowarn -source 8 -target 8 -cp "$work/classes:$stdlib" -d "$work/classes" tools/cipher/AndroidCheck.java 2> /dev/null
 (cd "$work/classes" && jar cf ../app.jar .)
 "$d8" --min-api 24 --lib "$platform" --output "$work/dex" "$work/app.jar" "$stdlib" "$json" "$core" > "$work/d8.log" 2>&1 || { cat "$work/d8.log"; exit 1; }
