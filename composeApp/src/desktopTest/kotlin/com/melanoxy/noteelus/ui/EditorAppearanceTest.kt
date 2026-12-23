@@ -168,23 +168,23 @@ class EditorAppearanceTest {
             assertEquals(PaneFont.Inter, preferences.paneFontFlow.value)
             assertEquals(EDITOR_LINE_SPACING_DEFAULT, preferences.userPreferencesFlow.first().editorLineSpacing)
 
-            // Choosing IBM Plex / PT Mono in the editor font picker stores the corresponding EditorFont
-            val ibmPlex: (SemanticsNode) -> Boolean = { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "IBM Plex" } == true
+            // Choosing Space Mono / Cascadia Code in the editor font picker stores the corresponding EditorFont
+            val spaceMono: (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Space Mono" } == true
             }
-            scene.scrollIntoView(ibmPlex)
-            scene.clickOn(ibmPlex)
-            app.waitUntil("EditorFont.IbmPlexMono is stored") {
-                preferences.userPreferencesFlow.first().editorFont == EditorFont.IbmPlexMono
+            scene.scrollIntoView(spaceMono)
+            scene.clickOn(spaceMono)
+            app.waitUntil("EditorFont.SpaceMono is stored") {
+                preferences.userPreferencesFlow.first().editorFont == EditorFont.SpaceMono
             }
 
-            val ptMono: (SemanticsNode) -> Boolean = { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "PT Mono" } == true
+            val cascadiaCode: (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Cascadia" } == true
             }
-            scene.scrollIntoView(ptMono)
-            scene.clickOn(ptMono)
-            app.waitUntil("EditorFont.PtMono is stored") {
-                preferences.userPreferencesFlow.first().editorFont == EditorFont.PtMono
+            scene.scrollIntoView(cascadiaCode)
+            scene.clickOn(cascadiaCode)
+            app.waitUntil("EditorFont.CascadiaCode is stored") {
+                preferences.userPreferencesFlow.first().editorFont == EditorFont.CascadiaCode
             }
 
             // Moving the editor line spacing slider stores an editor spacing within the range while leaving pretty view spacing at 1.0

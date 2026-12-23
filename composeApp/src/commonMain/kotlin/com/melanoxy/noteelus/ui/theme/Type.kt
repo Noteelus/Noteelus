@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.ibm_plex_mono_regular
+import noteelus.composeapp.generated.resources.cascadia_code_regular
 import noteelus.composeapp.generated.resources.inter_bold
 import noteelus.composeapp.generated.resources.inter_light
 import noteelus.composeapp.generated.resources.inter_medium
@@ -27,7 +27,7 @@ import noteelus.composeapp.generated.resources.nunito_bold
 import noteelus.composeapp.generated.resources.nunito_light
 import noteelus.composeapp.generated.resources.nunito_regular
 import noteelus.composeapp.generated.resources.nunito_semi_bold
-import noteelus.composeapp.generated.resources.pt_mono_regular
+import noteelus.composeapp.generated.resources.space_mono_regular
 import org.jetbrains.compose.resources.Font
 
 /*
@@ -54,8 +54,8 @@ fun EditorFontFamily(font: EditorFont = EditorFont.Mono) = FontFamily(
     Font(
         resource = when (font) {
             EditorFont.Mono -> Res.font.jetbrains_mono_regular
-            EditorFont.IbmPlexMono -> Res.font.ibm_plex_mono_regular
-            EditorFont.PtMono -> Res.font.pt_mono_regular
+            EditorFont.SpaceMono -> Res.font.space_mono_regular
+            EditorFont.CascadiaCode -> Res.font.cascadia_code_regular
         },
         weight = FontWeight.Normal,
     ),

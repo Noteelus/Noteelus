@@ -44,14 +44,14 @@ enum class AppLanguage { System, French, English, Spanish, Portuguese, Russian, 
 // Three distinct, readable monospace fonts for the raw editor
 enum class EditorFont(val wireValue: String, val displayName: String, val shortLabel: String) {
     Mono("Mono", "JetBrains Mono", "JetBrains"),
-    IbmPlexMono("IbmPlexMono", "IBM Plex Mono", "IBM Plex"),
-    PtMono("PtMono", "PT Mono", "PT Mono");
+    SpaceMono("SpaceMono", "Space Mono", "Space Mono"),
+    CascadiaCode("CascadiaCode", "Cascadia Code", "Cascadia");
 
     companion object {
         fun fromWire(raw: String?): EditorFont = when (raw) {
-            "IbmPlexMono" -> IbmPlexMono
-            "PtMono" -> PtMono
-            else -> Mono // "Mono", legacy "Inter", null, or unknown safely fall back to JetBrains Mono
+            "SpaceMono" -> SpaceMono
+            "CascadiaCode" -> CascadiaCode
+            else -> Mono // "Mono", legacy "Inter" / "IbmPlexMono" / "PtMono", null, or unknown safely fall back to JetBrains Mono
         }
     }
 }
