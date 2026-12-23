@@ -196,6 +196,9 @@ kotlin {
         wasmJsMain.resources.srcDir(downloadWebVendorAssets.map { it.outputDir })
 
         commonMain.dependencies {
+            // The app's own modules, from the lowest up
+            implementation(projects.core.common)
+
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
             implementation(libs.androidx.lifecycle.viewmodel)
@@ -276,6 +279,9 @@ kotlin {
 
     }
 }
+
+// Until the split of this module is over, its files are still in the packages they had
+tasks.named("verifyModulePackages") { enabled = false }
 
 // How the desktop tests run (a JVM for each class, nothing of the owner's within reach) is in
 // build-logic, for every module. The app's own tests also read the resources the build generates

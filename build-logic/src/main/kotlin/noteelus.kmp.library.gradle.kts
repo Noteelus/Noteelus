@@ -64,6 +64,18 @@ tasks.withType<Jar>().configureEach {
     archiveBaseName.set(moduleArchiveName)
 }
 
+// A file's package is its folder, and starts with its module's package: checked with the tests
+val verifyModulePackages = tasks.register<VerifyModulePackages>("verifyModulePackages") {
+    group = "verification"
+    description = "Checks that each Kotlin file's package is its folder and starts with the module's package"
+    sources.from(fileTree("src") { include("*/kotlin/**/*.kt") })
+    sourceFolder.set(layout.projectDirectory.dir("src"))
+    modulePackage.convention(moduleNamespace)
+    keptPackages.convention(emptyList())
+    report.set(layout.buildDirectory.file("reports/modulePackages.txt"))
+}
+tasks.named("check") { dependsOn(verifyModulePackages) }
+
 // Each test class in a JVM of its own: what a class leaves behind, like the uncaught coroutine
 // exceptions kotlinx-coroutines-test keeps for the next runTest, cannot fail or hide the next one.
 // Cap at 6 parallel JVMs (half of CPU cores, overridable via -PtestForks=N) so Skia/Swing UI tests
