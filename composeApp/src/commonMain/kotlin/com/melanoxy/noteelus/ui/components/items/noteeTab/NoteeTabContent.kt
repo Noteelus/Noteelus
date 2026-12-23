@@ -16,8 +16,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.action_item_new_note
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.action_item_new_note
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer

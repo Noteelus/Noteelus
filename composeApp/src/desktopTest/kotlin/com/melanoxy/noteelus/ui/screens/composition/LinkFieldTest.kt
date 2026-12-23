@@ -27,10 +27,10 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_menu_edit_link
-import noteelus.composeapp.generated.resources.composition_menu_remove_link
-import noteelus.composeapp.generated.resources.toolbar_link
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_menu_edit_link
+import com.melanoxy.noteelus.core.resources.composition_menu_remove_link
+import com.melanoxy.noteelus.core.resources.toolbar_link
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest

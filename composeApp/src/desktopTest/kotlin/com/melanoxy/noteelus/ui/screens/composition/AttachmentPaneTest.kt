@@ -6,9 +6,9 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_attachment_missing
-import noteelus.composeapp.generated.resources.composition_warning_attributes_ignored
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_attachment_missing
+import com.melanoxy.noteelus.core.resources.composition_warning_attributes_ignored
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.util.Locale

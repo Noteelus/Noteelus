@@ -32,8 +32,8 @@ import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ChartDots
 import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
 import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_graph_settings
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_graph_settings
 import org.jetbrains.compose.resources.stringResource
 
 // Which graph of the pane has its settings panel open: one at a time, by the item's key

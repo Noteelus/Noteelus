@@ -56,16 +56,16 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.about_app_name
-import noteelus.composeapp.generated.resources.about_crash_log
-import noteelus.composeapp.generated.resources.about_crash_log_clear
-import noteelus.composeapp.generated.resources.about_crash_log_copy
-import noteelus.composeapp.generated.resources.about_crash_log_report
-import noteelus.composeapp.generated.resources.about_graphics_engine
-import noteelus.composeapp.generated.resources.about_licences
-import noteelus.composeapp.generated.resources.about_no_crash
-import noteelus.composeapp.generated.resources.about_support_kofi
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.about_app_name
+import com.melanoxy.noteelus.core.resources.about_crash_log
+import com.melanoxy.noteelus.core.resources.about_crash_log_clear
+import com.melanoxy.noteelus.core.resources.about_crash_log_copy
+import com.melanoxy.noteelus.core.resources.about_crash_log_report
+import com.melanoxy.noteelus.core.resources.about_graphics_engine
+import com.melanoxy.noteelus.core.resources.about_licences
+import com.melanoxy.noteelus.core.resources.about_no_crash
+import com.melanoxy.noteelus.core.resources.about_support_kofi
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

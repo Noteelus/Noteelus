@@ -9,8 +9,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.N
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.World
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_map_settings
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_map_settings
 import org.jetbrains.compose.resources.stringResource
 
 // Which map of the pane has its settings panel open: one at a time, by the item's key

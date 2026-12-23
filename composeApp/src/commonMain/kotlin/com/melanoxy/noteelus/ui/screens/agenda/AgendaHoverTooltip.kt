@@ -58,9 +58,9 @@ import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.delay
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_all_day
-import noteelus.composeapp.generated.resources.agenda_event_days_count
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.agenda_all_day
+import com.melanoxy.noteelus.core.resources.agenda_event_days_count
 import org.jetbrains.compose.resources.stringResource
 
 internal object AgendaHoverInfoLook {

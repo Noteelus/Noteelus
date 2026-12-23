@@ -33,8 +33,8 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.lock_wrong_password
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.lock_wrong_password
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.Koin
 import kotlin.time.Clock

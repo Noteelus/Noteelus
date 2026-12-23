@@ -62,17 +62,17 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.webclip_auto_resync_label
-import noteelus.composeapp.generated.resources.webclip_auto_resync_off
-import noteelus.composeapp.generated.resources.webclip_auto_resync_on
-import noteelus.composeapp.generated.resources.webclip_mode_article
-import noteelus.composeapp.generated.resources.webclip_mode_bookmark
-import noteelus.composeapp.generated.resources.webclip_mode_easel
-import noteelus.composeapp.generated.resources.webclip_open_url
-import noteelus.composeapp.generated.resources.webclip_refresh
-import noteelus.composeapp.generated.resources.webclip_refreshing
-import noteelus.composeapp.generated.resources.webclip_updated_at
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.webclip_auto_resync_label
+import com.melanoxy.noteelus.core.resources.webclip_auto_resync_off
+import com.melanoxy.noteelus.core.resources.webclip_auto_resync_on
+import com.melanoxy.noteelus.core.resources.webclip_mode_article
+import com.melanoxy.noteelus.core.resources.webclip_mode_bookmark
+import com.melanoxy.noteelus.core.resources.webclip_mode_easel
+import com.melanoxy.noteelus.core.resources.webclip_open_url
+import com.melanoxy.noteelus.core.resources.webclip_refresh
+import com.melanoxy.noteelus.core.resources.webclip_refreshing
+import com.melanoxy.noteelus.core.resources.webclip_updated_at
 import org.jetbrains.compose.resources.stringResource
 
 data class NoteeWebClipUiState(

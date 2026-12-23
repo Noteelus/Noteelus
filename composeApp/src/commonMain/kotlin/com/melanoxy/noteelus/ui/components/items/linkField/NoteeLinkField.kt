@@ -62,10 +62,10 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.formula_field_hint
-import noteelus.composeapp.generated.resources.link_field_address_hint
-import noteelus.composeapp.generated.resources.link_field_text_hint
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.formula_field_hint
+import com.melanoxy.noteelus.core.resources.link_field_address_hint
+import com.melanoxy.noteelus.core.resources.link_field_text_hint
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

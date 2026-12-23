@@ -9,10 +9,10 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.export_not_encrypted
-import noteelus.composeapp.generated.resources.snackbar_folder_downloaded
-import noteelus.composeapp.generated.resources.snackbar_note_downloaded
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.export_not_encrypted
+import com.melanoxy.noteelus.core.resources.snackbar_folder_downloaded
+import com.melanoxy.noteelus.core.resources.snackbar_note_downloaded
 import org.jetbrains.compose.resources.getString
 import java.io.IOException
 import kotlin.uuid.ExperimentalUuidApi

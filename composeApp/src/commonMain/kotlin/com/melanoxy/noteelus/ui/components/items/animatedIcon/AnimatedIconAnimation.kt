@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.ui.components.items.animatedIcon
 
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_icon_alert
-import noteelus.composeapp.generated.resources.a11y_icon_maximize_minimize
-import noteelus.composeapp.generated.resources.a11y_icon_menu
-import noteelus.composeapp.generated.resources.a11y_icon_settings
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_icon_alert
+import com.melanoxy.noteelus.core.resources.a11y_icon_maximize_minimize
+import com.melanoxy.noteelus.core.resources.a11y_icon_menu
+import com.melanoxy.noteelus.core.resources.a11y_icon_settings
 import org.jetbrains.compose.resources.StringResource
 
 private const val animationFileRootFolder = "files/jsonAnimations/"

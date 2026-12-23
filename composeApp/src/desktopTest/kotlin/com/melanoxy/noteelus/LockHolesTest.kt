@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus
 
-import noteelus.composeapp.generated.resources.settings_section_notes_and_data
+import com.melanoxy.noteelus.core.resources.settings_section_notes_and_data
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,13 +54,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folder
-import noteelus.composeapp.generated.resources.lock_padlock
-import noteelus.composeapp.generated.resources.composition_attachment_coming
-import noteelus.composeapp.generated.resources.lock_title
-import noteelus.composeapp.generated.resources.settings_phone_install_action
-import noteelus.composeapp.generated.resources.window_always_on_top
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.dialog_box_title_create_new_folder
+import com.melanoxy.noteelus.core.resources.lock_padlock
+import com.melanoxy.noteelus.core.resources.composition_attachment_coming
+import com.melanoxy.noteelus.core.resources.lock_title
+import com.melanoxy.noteelus.core.resources.settings_phone_install_action
+import com.melanoxy.noteelus.core.resources.window_always_on_top
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module

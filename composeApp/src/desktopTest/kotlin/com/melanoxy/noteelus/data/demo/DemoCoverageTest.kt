@@ -26,7 +26,7 @@ import com.melanoxy.noteelus.notee.readNoteeNoteLink
 import com.melanoxy.noteelus.notee.NoteeNoteLink
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
+import com.melanoxy.noteelus.core.resources.Res
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

@@ -30,9 +30,9 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowRight
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.screens.composition.PaneItemPartMenuArea
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_menu_indent
-import noteelus.composeapp.generated.resources.composition_menu_outdent
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_menu_indent
+import com.melanoxy.noteelus.core.resources.composition_menu_outdent
 import org.jetbrains.compose.resources.stringResource
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding

@@ -1,13 +1,13 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
 import androidx.compose.runtime.collectAsState
-import noteelus.composeapp.generated.resources.footer_lines
-import noteelus.composeapp.generated.resources.footer_media
-import noteelus.composeapp.generated.resources.footer_characters
-import noteelus.composeapp.generated.resources.footer_words
-import noteelus.composeapp.generated.resources.two_pane_unfold_composition
-import noteelus.composeapp.generated.resources.two_pane_unfold_editor
-import noteelus.composeapp.generated.resources.Res
+import com.melanoxy.noteelus.core.resources.footer_lines
+import com.melanoxy.noteelus.core.resources.footer_media
+import com.melanoxy.noteelus.core.resources.footer_characters
+import com.melanoxy.noteelus.core.resources.footer_words
+import com.melanoxy.noteelus.core.resources.two_pane_unfold_composition
+import com.melanoxy.noteelus.core.resources.two_pane_unfold_editor
+import com.melanoxy.noteelus.core.resources.Res
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility

@@ -17,11 +17,11 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.explorer_rows_containers
-import noteelus.composeapp.generated.resources.explorer_rows_folders
-import noteelus.composeapp.generated.resources.explorer_rows_items
-import noteelus.composeapp.generated.resources.explorer_rows_notes
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.explorer_rows_containers
+import com.melanoxy.noteelus.core.resources.explorer_rows_folders
+import com.melanoxy.noteelus.core.resources.explorer_rows_items
+import com.melanoxy.noteelus.core.resources.explorer_rows_notes
 import org.jetbrains.compose.resources.PluralStringResource
 import com.melanoxy.noteelus.core.common.getPluralString
 import org.jetbrains.compose.resources.pluralStringResource

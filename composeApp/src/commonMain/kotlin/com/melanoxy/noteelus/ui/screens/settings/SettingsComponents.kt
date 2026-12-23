@@ -95,8 +95,8 @@ import com.melanoxy.noteelus.data.local.domain.model.PaneFont
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.settings_search_clear_a11y
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.settings_search_clear_a11y
 
 // Réglages drawn as grouped cards: small grey headings, cards with a hairline between their rows,
 // and compact controls in the accent. Narrow enough for the Mac's left panel

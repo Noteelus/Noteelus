@@ -66,18 +66,18 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.launch
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_map_add_photo
-import noteelus.composeapp.generated.resources.composition_map_delete_step
-import noteelus.composeapp.generated.resources.composition_map_departure
-import noteelus.composeapp.generated.resources.composition_map_edit
-import noteelus.composeapp.generated.resources.composition_map_empty_hint
-import noteelus.composeapp.generated.resources.composition_map_move_down
-import noteelus.composeapp.generated.resources.composition_map_move_up
-import noteelus.composeapp.generated.resources.composition_map_transport_boat
-import noteelus.composeapp.generated.resources.composition_map_transport_flight
-import noteelus.composeapp.generated.resources.composition_map_transport_land
-import noteelus.composeapp.generated.resources.composition_map_transport_walk
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_map_add_photo
+import com.melanoxy.noteelus.core.resources.composition_map_delete_step
+import com.melanoxy.noteelus.core.resources.composition_map_departure
+import com.melanoxy.noteelus.core.resources.composition_map_edit
+import com.melanoxy.noteelus.core.resources.composition_map_empty_hint
+import com.melanoxy.noteelus.core.resources.composition_map_move_down
+import com.melanoxy.noteelus.core.resources.composition_map_move_up
+import com.melanoxy.noteelus.core.resources.composition_map_transport_boat
+import com.melanoxy.noteelus.core.resources.composition_map_transport_flight
+import com.melanoxy.noteelus.core.resources.composition_map_transport_land
+import com.melanoxy.noteelus.core.resources.composition_map_transport_walk
 import org.jetbrains.compose.resources.stringResource
 
 // Neat Premium alternating centered itinerary timeline:

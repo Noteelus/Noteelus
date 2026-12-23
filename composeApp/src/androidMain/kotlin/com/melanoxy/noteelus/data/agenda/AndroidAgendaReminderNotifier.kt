@@ -18,9 +18,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.melanoxy.noteelus.composeapp.R
 import com.melanoxy.noteelus.core.common.getString
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_reminder_channel_desc
-import noteelus.composeapp.generated.resources.agenda_reminder_channel_name
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.agenda_reminder_channel_desc
+import com.melanoxy.noteelus.core.resources.agenda_reminder_channel_name
 import java.util.concurrent.TimeUnit
 
 const val AGENDA_REMINDER_CHANNEL_ID = "noteelus_agenda_reminders"

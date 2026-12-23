@@ -25,8 +25,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.snackbar_attachment_open_failed
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.snackbar_attachment_open_failed
 import org.jetbrains.compose.resources.StringResource
 import kotlin.test.Test
 import kotlin.test.assertEquals

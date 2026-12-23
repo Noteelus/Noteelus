@@ -96,9 +96,9 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import kotlinx.coroutines.withTimeoutOrNull
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_insert_block
-import noteelus.composeapp.generated.resources.composition_move_block
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_insert_block
+import com.melanoxy.noteelus.core.resources.composition_move_block
 import org.jetbrains.compose.resources.stringResource
 
 // The width of the pane's margin, where a block's handle and its + show

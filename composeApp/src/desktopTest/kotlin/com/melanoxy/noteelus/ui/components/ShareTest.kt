@@ -8,8 +8,8 @@ import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.share_connect_dialog_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.share_connect_dialog_title
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable

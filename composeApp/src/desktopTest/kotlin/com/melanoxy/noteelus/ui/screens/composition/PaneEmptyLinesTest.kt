@@ -15,8 +15,8 @@ import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_menu_move_down
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_menu_move_down
 import org.jetbrains.compose.resources.getString
 import kotlin.math.roundToInt
 import kotlin.test.AfterTest

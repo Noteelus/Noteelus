@@ -17,11 +17,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.drive_conflict_apply_to_all
-import noteelus.composeapp.generated.resources.drive_conflict_keep_most_recent
-import noteelus.composeapp.generated.resources.drive_conflict_later
-import noteelus.composeapp.generated.resources.drive_conflict_merge_by_hand
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.drive_conflict_apply_to_all
+import com.melanoxy.noteelus.core.resources.drive_conflict_keep_most_recent
+import com.melanoxy.noteelus.core.resources.drive_conflict_later
+import com.melanoxy.noteelus.core.resources.drive_conflict_merge_by_hand
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals

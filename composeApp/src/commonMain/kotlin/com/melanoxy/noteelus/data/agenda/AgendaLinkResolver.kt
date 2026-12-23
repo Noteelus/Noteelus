@@ -17,8 +17,8 @@ import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.core.common.getString
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_encrypted_note_placeholder
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.agenda_encrypted_note_placeholder
 
 internal class ResolvedNote(
     val noteId: Long?,

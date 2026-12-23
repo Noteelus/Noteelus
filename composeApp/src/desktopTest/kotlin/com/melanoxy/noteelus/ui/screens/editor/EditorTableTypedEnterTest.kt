@@ -14,8 +14,8 @@ import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.toolbar_undo
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.toolbar_undo
 import javax.swing.SwingUtilities
 import kotlin.test.AfterTest
 import kotlin.test.Test

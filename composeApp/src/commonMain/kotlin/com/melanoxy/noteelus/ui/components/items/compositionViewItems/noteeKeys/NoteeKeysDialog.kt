@@ -36,19 +36,19 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_keys_close
-import noteelus.composeapp.generated.resources.composition_keys_delete
-import noteelus.composeapp.generated.resources.composition_keys_host
-import noteelus.composeapp.generated.resources.composition_keys_key
-import noteelus.composeapp.generated.resources.composition_keys_name
-import noteelus.composeapp.generated.resources.composition_keys_none
-import noteelus.composeapp.generated.resources.composition_keys_only_to
-import noteelus.composeapp.generated.resources.composition_keys_save
-import noteelus.composeapp.generated.resources.composition_keys_save_failed
-import noteelus.composeapp.generated.resources.composition_keys_sent_to
-import noteelus.composeapp.generated.resources.composition_keys_title
-import noteelus.composeapp.generated.resources.composition_keys_unavailable
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_keys_close
+import com.melanoxy.noteelus.core.resources.composition_keys_delete
+import com.melanoxy.noteelus.core.resources.composition_keys_host
+import com.melanoxy.noteelus.core.resources.composition_keys_key
+import com.melanoxy.noteelus.core.resources.composition_keys_name
+import com.melanoxy.noteelus.core.resources.composition_keys_none
+import com.melanoxy.noteelus.core.resources.composition_keys_only_to
+import com.melanoxy.noteelus.core.resources.composition_keys_save
+import com.melanoxy.noteelus.core.resources.composition_keys_save_failed
+import com.melanoxy.noteelus.core.resources.composition_keys_sent_to
+import com.melanoxy.noteelus.core.resources.composition_keys_title
+import com.melanoxy.noteelus.core.resources.composition_keys_unavailable
 import org.jetbrains.compose.resources.stringResource
 
 // The keys of this device: each name and the host it is sent to, which a tap deletes, then a form

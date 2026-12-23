@@ -13,10 +13,10 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_move_block
-import noteelus.composeapp.generated.resources.composition_move_item
-import noteelus.composeapp.generated.resources.composition_move_line
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_move_block
+import com.melanoxy.noteelus.core.resources.composition_move_item
+import com.melanoxy.noteelus.core.resources.composition_move_line
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test

@@ -43,11 +43,11 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_menu_delete
-import noteelus.composeapp.generated.resources.menu_text_copy
-import noteelus.composeapp.generated.resources.menu_text_cut
-import noteelus.composeapp.generated.resources.menu_text_paste
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_menu_delete
+import com.melanoxy.noteelus.core.resources.menu_text_copy
+import com.melanoxy.noteelus.core.resources.menu_text_cut
+import com.melanoxy.noteelus.core.resources.menu_text_paste
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 

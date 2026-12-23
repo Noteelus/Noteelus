@@ -11,9 +11,9 @@ import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.toolbar_redo
-import noteelus.composeapp.generated.resources.toolbar_undo
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.toolbar_redo
+import com.melanoxy.noteelus.core.resources.toolbar_undo
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest

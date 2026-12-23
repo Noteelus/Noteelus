@@ -42,14 +42,14 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_attachment_coming
-import noteelus.composeapp.generated.resources.composition_attachment_coming_lan
-import noteelus.composeapp.generated.resources.composition_attachment_failed
-import noteelus.composeapp.generated.resources.composition_attachment_failed_lan
-import noteelus.composeapp.generated.resources.composition_attachment_importing
-import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
-import noteelus.composeapp.generated.resources.composition_attachment_retry
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_attachment_coming
+import com.melanoxy.noteelus.core.resources.composition_attachment_coming_lan
+import com.melanoxy.noteelus.core.resources.composition_attachment_failed
+import com.melanoxy.noteelus.core.resources.composition_attachment_failed_lan
+import com.melanoxy.noteelus.core.resources.composition_attachment_importing
+import com.melanoxy.noteelus.core.resources.composition_attachment_not_on_drive
+import com.melanoxy.noteelus.core.resources.composition_attachment_retry
 import org.jetbrains.compose.resources.stringResource
 
 // A file of the note that Drive is bringing, or failed to bring: a quiet panel set into the pane

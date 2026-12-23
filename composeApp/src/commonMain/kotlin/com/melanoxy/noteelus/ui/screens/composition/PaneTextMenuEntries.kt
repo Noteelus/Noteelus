@@ -36,14 +36,14 @@ import com.melanoxy.noteelus.ui.theme.parseHexColor
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.toolbar_bold
-import noteelus.composeapp.generated.resources.toolbar_code
-import noteelus.composeapp.generated.resources.toolbar_highlight
-import noteelus.composeapp.generated.resources.toolbar_italic
-import noteelus.composeapp.generated.resources.toolbar_remove_syntax
-import noteelus.composeapp.generated.resources.toolbar_strikethrough
-import noteelus.composeapp.generated.resources.toolbar_underline
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.toolbar_bold
+import com.melanoxy.noteelus.core.resources.toolbar_code
+import com.melanoxy.noteelus.core.resources.toolbar_highlight
+import com.melanoxy.noteelus.core.resources.toolbar_italic
+import com.melanoxy.noteelus.core.resources.toolbar_remove_syntax
+import com.melanoxy.noteelus.core.resources.toolbar_strikethrough
+import com.melanoxy.noteelus.core.resources.toolbar_underline
 import org.jetbrains.compose.resources.StringResource
 
 // What a text of the pane being typed in offers at the top of its menu (the backlog's row R): with

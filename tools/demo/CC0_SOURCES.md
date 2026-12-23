@@ -2,7 +2,7 @@
 
 Every photograph, GIF, and video used in Noteelus's built-in demo notes and showcase gallery comes from Wikimedia Commons under **CC0 1.0 Universal (Public Domain Dedication)**.
 
-## Built-in Demo Media (`composeApp/src/commonMain/composeResources/files/demo/`)
+## Built-in Demo Media (`core/resources/src/commonMain/composeResources/files/demo/`)
 
 - **`lisbonne.png`** (`960x600`)
   - Source: [File:Sunset in Lisbon (36542861635).jpg](https://commons.wikimedia.org/wiki/File:Sunset_in_Lisbon_(36542861635).jpg)

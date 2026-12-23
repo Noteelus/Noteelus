@@ -20,10 +20,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_graph_color_red
-import noteelus.composeapp.generated.resources.composition_table_colour
-import noteelus.composeapp.generated.resources.lock_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_graph_color_red
+import com.melanoxy.noteelus.core.resources.composition_table_colour
+import com.melanoxy.noteelus.core.resources.lock_title
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module

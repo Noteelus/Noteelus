@@ -5,10 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
 import kotlinx.coroutines.delay
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.time_hours_ago
-import noteelus.composeapp.generated.resources.time_just_now
-import noteelus.composeapp.generated.resources.time_minutes_ago
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.time_hours_ago
+import com.melanoxy.noteelus.core.resources.time_just_now
+import com.melanoxy.noteelus.core.resources.time_minutes_ago
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Instant

@@ -30,13 +30,13 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.launch
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
-import noteelus.composeapp.generated.resources.keychain_import_button
-import noteelus.composeapp.generated.resources.keychain_import_choose_file
-import noteelus.composeapp.generated.resources.keychain_import_csv_hint
-import noteelus.composeapp.generated.resources.keychain_import_detected
-import noteelus.composeapp.generated.resources.keychain_import_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
+import com.melanoxy.noteelus.core.resources.keychain_import_button
+import com.melanoxy.noteelus.core.resources.keychain_import_choose_file
+import com.melanoxy.noteelus.core.resources.keychain_import_csv_hint
+import com.melanoxy.noteelus.core.resources.keychain_import_detected
+import com.melanoxy.noteelus.core.resources.keychain_import_title
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 

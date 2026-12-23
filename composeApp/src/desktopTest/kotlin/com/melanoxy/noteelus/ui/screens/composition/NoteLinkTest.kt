@@ -7,8 +7,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteL
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.toolbar_note_link
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.toolbar_note_link
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest

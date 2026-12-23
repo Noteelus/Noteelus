@@ -53,9 +53,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_audio_pause
-import noteelus.composeapp.generated.resources.composition_audio_play
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_audio_pause
+import com.melanoxy.noteelus.core.resources.composition_audio_play
 import org.jetbrains.compose.resources.stringResource
 import kotlin.concurrent.Volatile
 

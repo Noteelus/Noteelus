@@ -1,26 +1,26 @@
 package com.melanoxy.noteelus.ui.components.items.lock
 
 import com.melanoxy.noteelus.data.lock.SystemUnlockKind
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.container_system_reason_mac
-import noteelus.composeapp.generated.resources.container_system_reason_mac_confirm
-import noteelus.composeapp.generated.resources.container_system_reason_other
-import noteelus.composeapp.generated.resources.container_system_reason_other_confirm
-import noteelus.composeapp.generated.resources.lock_system_name_mac_password
-import noteelus.composeapp.generated.resources.lock_system_name_phone
-import noteelus.composeapp.generated.resources.lock_system_name_touch_id
-import noteelus.composeapp.generated.resources.lock_system_name_windows_hello
-import noteelus.composeapp.generated.resources.lock_system_reason_mac
-import noteelus.composeapp.generated.resources.lock_system_reason_phone
-import noteelus.composeapp.generated.resources.lock_system_reason_windows
-import noteelus.composeapp.generated.resources.lock_system_switch_mac_password
-import noteelus.composeapp.generated.resources.lock_system_switch_phone
-import noteelus.composeapp.generated.resources.lock_system_switch_touch_id
-import noteelus.composeapp.generated.resources.lock_system_switch_windows_hello
-import noteelus.composeapp.generated.resources.lock_system_use_mac_password
-import noteelus.composeapp.generated.resources.lock_system_use_phone
-import noteelus.composeapp.generated.resources.lock_system_use_touch_id
-import noteelus.composeapp.generated.resources.lock_system_use_windows_hello
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.container_system_reason_mac
+import com.melanoxy.noteelus.core.resources.container_system_reason_mac_confirm
+import com.melanoxy.noteelus.core.resources.container_system_reason_other
+import com.melanoxy.noteelus.core.resources.container_system_reason_other_confirm
+import com.melanoxy.noteelus.core.resources.lock_system_name_mac_password
+import com.melanoxy.noteelus.core.resources.lock_system_name_phone
+import com.melanoxy.noteelus.core.resources.lock_system_name_touch_id
+import com.melanoxy.noteelus.core.resources.lock_system_name_windows_hello
+import com.melanoxy.noteelus.core.resources.lock_system_reason_mac
+import com.melanoxy.noteelus.core.resources.lock_system_reason_phone
+import com.melanoxy.noteelus.core.resources.lock_system_reason_windows
+import com.melanoxy.noteelus.core.resources.lock_system_switch_mac_password
+import com.melanoxy.noteelus.core.resources.lock_system_switch_phone
+import com.melanoxy.noteelus.core.resources.lock_system_switch_touch_id
+import com.melanoxy.noteelus.core.resources.lock_system_switch_windows_hello
+import com.melanoxy.noteelus.core.resources.lock_system_use_mac_password
+import com.melanoxy.noteelus.core.resources.lock_system_use_phone
+import com.melanoxy.noteelus.core.resources.lock_system_use_touch_id
+import com.melanoxy.noteelus.core.resources.lock_system_use_windows_hello
 import org.jetbrains.compose.resources.StringResource
 
 // The words of each system: the Mac says « Touch ID » only where it has it

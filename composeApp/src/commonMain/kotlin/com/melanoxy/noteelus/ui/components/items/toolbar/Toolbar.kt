@@ -58,8 +58,8 @@ import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_toolbar_more
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_toolbar_more
 import org.jetbrains.compose.resources.stringResource
 
 private const val DISABLED_ICON_ALPHA = 0.38f // what Material gives a disabled icon

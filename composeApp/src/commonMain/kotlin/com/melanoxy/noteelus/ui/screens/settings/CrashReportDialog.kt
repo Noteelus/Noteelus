@@ -26,14 +26,14 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.crash_dialog_auto_sent_notice
-import noteelus.composeapp.generated.resources.crash_dialog_body
-import noteelus.composeapp.generated.resources.crash_dialog_copied
-import noteelus.composeapp.generated.resources.crash_dialog_copy
-import noteelus.composeapp.generated.resources.crash_dialog_dismiss
-import noteelus.composeapp.generated.resources.crash_dialog_report_github
-import noteelus.composeapp.generated.resources.crash_dialog_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.crash_dialog_auto_sent_notice
+import com.melanoxy.noteelus.core.resources.crash_dialog_body
+import com.melanoxy.noteelus.core.resources.crash_dialog_copied
+import com.melanoxy.noteelus.core.resources.crash_dialog_copy
+import com.melanoxy.noteelus.core.resources.crash_dialog_dismiss
+import com.melanoxy.noteelus.core.resources.crash_dialog_report_github
+import com.melanoxy.noteelus.core.resources.crash_dialog_title
 import org.jetbrains.compose.resources.stringResource
 
 private const val MAX_DIALOG_PREVIEW_CHARS = 4_000

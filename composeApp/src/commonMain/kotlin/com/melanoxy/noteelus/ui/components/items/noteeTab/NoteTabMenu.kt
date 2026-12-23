@@ -24,14 +24,14 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Icons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.explorer_menu_duplicate
-import noteelus.composeapp.generated.resources.explorer_menu_icon
-import noteelus.composeapp.generated.resources.explorer_tool_delete
-import noteelus.composeapp.generated.resources.explorer_tool_rename
-import noteelus.composeapp.generated.resources.tab_menu_add_favourite
-import noteelus.composeapp.generated.resources.tab_menu_remove_favourite
-import noteelus.composeapp.generated.resources.tab_menu_reveal
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.explorer_menu_duplicate
+import com.melanoxy.noteelus.core.resources.explorer_menu_icon
+import com.melanoxy.noteelus.core.resources.explorer_tool_delete
+import com.melanoxy.noteelus.core.resources.explorer_tool_rename
+import com.melanoxy.noteelus.core.resources.tab_menu_add_favourite
+import com.melanoxy.noteelus.core.resources.tab_menu_remove_favourite
+import com.melanoxy.noteelus.core.resources.tab_menu_reveal
 import org.jetbrains.compose.resources.stringResource
 
 // What a tab's menu does to its note: the explorer's rename, duplicate and delete, its favourite,

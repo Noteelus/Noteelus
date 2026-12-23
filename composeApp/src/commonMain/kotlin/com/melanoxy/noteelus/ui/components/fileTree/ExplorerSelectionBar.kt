@@ -37,11 +37,11 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
-import noteelus.composeapp.generated.resources.explorer_selection_move
-import noteelus.composeapp.generated.resources.explorer_selection_move_to_root
-import noteelus.composeapp.generated.resources.explorer_tool_delete
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
+import com.melanoxy.noteelus.core.resources.explorer_selection_move
+import com.melanoxy.noteelus.core.resources.explorer_selection_move_to_root
+import com.melanoxy.noteelus.core.resources.explorer_tool_delete
 import org.jetbrains.compose.resources.stringResource
 
 // The selection follows the rows: a row deleted leaves it, and so do the rows of a folder or a

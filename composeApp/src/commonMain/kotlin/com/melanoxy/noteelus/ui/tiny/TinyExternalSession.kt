@@ -33,17 +33,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.space_default_name
-import noteelus.composeapp.generated.resources.external_import_unsupported
-import noteelus.composeapp.generated.resources.file_name_untitled
-import noteelus.composeapp.generated.resources.import_file_too_big_here
-import noteelus.composeapp.generated.resources.import_lost_line
-import noteelus.composeapp.generated.resources.import_old_word
-import noteelus.composeapp.generated.resources.import_pdf_encrypted
-import noteelus.composeapp.generated.resources.import_pdf_nothing
-import noteelus.composeapp.generated.resources.tiny_external_save_failed
-import noteelus.composeapp.generated.resources.tiny_external_saved
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.space_default_name
+import com.melanoxy.noteelus.core.resources.external_import_unsupported
+import com.melanoxy.noteelus.core.resources.file_name_untitled
+import com.melanoxy.noteelus.core.resources.import_file_too_big_here
+import com.melanoxy.noteelus.core.resources.import_lost_line
+import com.melanoxy.noteelus.core.resources.import_old_word
+import com.melanoxy.noteelus.core.resources.import_pdf_encrypted
+import com.melanoxy.noteelus.core.resources.import_pdf_nothing
+import com.melanoxy.noteelus.core.resources.tiny_external_save_failed
+import com.melanoxy.noteelus.core.resources.tiny_external_saved
 import com.melanoxy.noteelus.data.importing.ImportLoss
 
 enum class TinyViewMode {

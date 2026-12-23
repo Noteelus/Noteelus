@@ -52,13 +52,13 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.core.common.horizontalResizePointerIcon
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_side_note_close
-import noteelus.composeapp.generated.resources.agenda_side_note_editor
-import noteelus.composeapp.generated.resources.agenda_side_note_preview
-import noteelus.composeapp.generated.resources.agenda_side_note_toggle_tooltip
-import noteelus.composeapp.generated.resources.tab_bar_to_advanced
-import noteelus.composeapp.generated.resources.tab_bar_to_minimal
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.agenda_side_note_close
+import com.melanoxy.noteelus.core.resources.agenda_side_note_editor
+import com.melanoxy.noteelus.core.resources.agenda_side_note_preview
+import com.melanoxy.noteelus.core.resources.agenda_side_note_toggle_tooltip
+import com.melanoxy.noteelus.core.resources.tab_bar_to_advanced
+import com.melanoxy.noteelus.core.resources.tab_bar_to_minimal
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

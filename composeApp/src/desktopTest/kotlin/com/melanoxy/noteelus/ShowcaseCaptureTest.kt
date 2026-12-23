@@ -82,8 +82,8 @@ import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
 import com.melanoxy.noteelus.ui.window.MacUnifiedTitleBarHeight
 import com.melanoxy.noteelus.ui.window.TitleBarExitFullScreenPretty
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first

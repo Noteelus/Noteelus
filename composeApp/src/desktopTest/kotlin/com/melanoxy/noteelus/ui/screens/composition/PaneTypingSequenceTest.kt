@@ -10,10 +10,10 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_menu_move_up
-import noteelus.composeapp.generated.resources.composition_table_row
-import noteelus.composeapp.generated.resources.composition_table_row_insert_below
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_menu_move_up
+import com.melanoxy.noteelus.core.resources.composition_table_row
+import com.melanoxy.noteelus.core.resources.composition_table_row_insert_below
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test

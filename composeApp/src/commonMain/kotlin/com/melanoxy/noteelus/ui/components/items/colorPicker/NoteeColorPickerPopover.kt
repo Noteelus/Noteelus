@@ -60,10 +60,10 @@ import com.melanoxy.noteelus.ui.theme.hsvToArgb
 import com.melanoxy.noteelus.ui.theme.normalizeHexColor
 import com.melanoxy.noteelus.ui.theme.parseHexColor
 import com.melanoxy.noteelus.ui.theme.swatchBorderColor
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.color_add_custom
-import noteelus.composeapp.generated.resources.color_custom_confirm
-import noteelus.composeapp.generated.resources.color_custom_remove
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.color_add_custom
+import com.melanoxy.noteelus.core.resources.color_custom_confirm
+import com.melanoxy.noteelus.core.resources.color_custom_remove
 import org.jetbrains.compose.resources.stringResource
 
 /**

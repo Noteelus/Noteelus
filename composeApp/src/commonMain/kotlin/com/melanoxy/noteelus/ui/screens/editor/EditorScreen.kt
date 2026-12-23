@@ -41,8 +41,8 @@ import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_edit_before_import
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.dialog_box_edit_before_import
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount

@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.notee
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import noteelus.composeapp.generated.resources.Res
+import com.melanoxy.noteelus.core.resources.Res
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot

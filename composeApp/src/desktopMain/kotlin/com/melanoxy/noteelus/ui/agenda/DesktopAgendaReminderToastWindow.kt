@@ -37,15 +37,15 @@ import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_reminder_batch_title
-import noteelus.composeapp.generated.resources.agenda_reminder_dismiss_a11y
-import noteelus.composeapp.generated.resources.agenda_reminder_more_count
-import noteelus.composeapp.generated.resources.agenda_reminder_open_action
-import noteelus.composeapp.generated.resources.agenda_reminder_stage_today
-import noteelus.composeapp.generated.resources.agenda_reminder_stage_tomorrow
-import noteelus.composeapp.generated.resources.agenda_reminder_title_today
-import noteelus.composeapp.generated.resources.agenda_reminder_title_tomorrow
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.agenda_reminder_batch_title
+import com.melanoxy.noteelus.core.resources.agenda_reminder_dismiss_a11y
+import com.melanoxy.noteelus.core.resources.agenda_reminder_more_count
+import com.melanoxy.noteelus.core.resources.agenda_reminder_open_action
+import com.melanoxy.noteelus.core.resources.agenda_reminder_stage_today
+import com.melanoxy.noteelus.core.resources.agenda_reminder_stage_tomorrow
+import com.melanoxy.noteelus.core.resources.agenda_reminder_title_today
+import com.melanoxy.noteelus.core.resources.agenda_reminder_title_tomorrow
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

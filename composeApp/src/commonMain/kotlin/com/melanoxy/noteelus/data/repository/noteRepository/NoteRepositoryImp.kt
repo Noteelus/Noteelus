@@ -76,10 +76,10 @@ import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.zipEntriesOfContainer
 import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
 import kotlinx.serialization.json.Json
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.sealed_export_folder
-import noteelus.composeapp.generated.resources.sealed_export_readme
-import noteelus.composeapp.generated.resources.sealed_export_readme_name
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.sealed_export_folder
+import com.melanoxy.noteelus.core.resources.sealed_export_readme
+import com.melanoxy.noteelus.core.resources.sealed_export_readme_name
 import com.melanoxy.noteelus.core.common.getString
 import com.melanoxy.noteelus.data.vault.VaultState
 import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing

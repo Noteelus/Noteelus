@@ -9,12 +9,12 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.toolbar_undo
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.toolbar_undo
 import org.jetbrains.compose.resources.StringResource
 import kotlin.test.AfterTest
-import noteelus.composeapp.generated.resources.composition_field_yes
-import noteelus.composeapp.generated.resources.composition_field_no
+import com.melanoxy.noteelus.core.resources.composition_field_yes
+import com.melanoxy.noteelus.core.resources.composition_field_no
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals

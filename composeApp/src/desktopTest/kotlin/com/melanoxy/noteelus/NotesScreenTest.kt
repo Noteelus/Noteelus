@@ -17,9 +17,9 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
-import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.window_control_button_collapse_composition_screen
+import com.melanoxy.noteelus.core.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest

@@ -14,8 +14,8 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.lan_send_menu
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.lan_send_menu
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

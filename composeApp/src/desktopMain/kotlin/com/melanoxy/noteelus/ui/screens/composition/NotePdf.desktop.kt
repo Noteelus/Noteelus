@@ -12,7 +12,7 @@ import coil3.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import noteelus.composeapp.generated.resources.Res
+import com.melanoxy.noteelus.core.resources.Res
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.OutputWStream

@@ -61,9 +61,9 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Eye
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.EyeOff
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_hide_password
-import noteelus.composeapp.generated.resources.a11y_show_password
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_hide_password
+import com.melanoxy.noteelus.core.resources.a11y_show_password
 import org.jetbrains.compose.resources.stringResource
 
 /**

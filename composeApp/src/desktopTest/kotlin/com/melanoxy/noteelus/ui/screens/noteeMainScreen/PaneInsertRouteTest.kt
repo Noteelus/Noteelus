@@ -11,9 +11,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.note_link_picker_title
-import noteelus.composeapp.generated.resources.toolbar_word_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.note_link_picker_title
+import com.melanoxy.noteelus.core.resources.toolbar_word_title
 import org.jetbrains.compose.resources.getString
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger

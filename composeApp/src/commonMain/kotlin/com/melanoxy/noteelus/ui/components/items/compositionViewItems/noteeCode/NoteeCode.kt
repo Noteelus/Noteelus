@@ -67,9 +67,9 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import kotlinx.coroutines.delay
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_code_copied
-import noteelus.composeapp.generated.resources.composition_code_copy
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_code_copied
+import com.melanoxy.noteelus.core.resources.composition_code_copy
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

@@ -37,9 +37,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.keychain_autofill_open_picker
-import noteelus.composeapp.generated.resources.keychain_autofill_unlock_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.keychain_autofill_open_picker
+import com.melanoxy.noteelus.core.resources.keychain_autofill_unlock_title
 import org.koin.mp.KoinPlatform
 import kotlin.time.Clock
 

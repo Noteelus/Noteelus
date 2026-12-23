@@ -9,7 +9,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import noteelus.composeapp.generated.resources.Res
+import com.melanoxy.noteelus.core.resources.Res
 
 // Hybrid city & country search engine for NoteeMap:
 // 1) Local embedded index (places_index.bin: ~7 460 Natural Earth cities & countries, 0 ms offline).

@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
-import noteelus.composeapp.generated.resources.file_name_untitled
-import noteelus.composeapp.generated.resources.Res
+import com.melanoxy.noteelus.core.resources.file_name_untitled
+import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.common.getString
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.drive.DriveSync

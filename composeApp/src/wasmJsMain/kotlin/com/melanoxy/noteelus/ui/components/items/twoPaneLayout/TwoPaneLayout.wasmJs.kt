@@ -60,13 +60,13 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.core.common.horizontalResizePointerIcon
 import kotlinx.coroutines.flow.MutableStateFlow
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.footer_characters
-import noteelus.composeapp.generated.resources.footer_lines
-import noteelus.composeapp.generated.resources.footer_media
-import noteelus.composeapp.generated.resources.footer_words
-import noteelus.composeapp.generated.resources.two_pane_unfold_composition
-import noteelus.composeapp.generated.resources.two_pane_unfold_editor
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.footer_characters
+import com.melanoxy.noteelus.core.resources.footer_lines
+import com.melanoxy.noteelus.core.resources.footer_media
+import com.melanoxy.noteelus.core.resources.footer_words
+import com.melanoxy.noteelus.core.resources.two_pane_unfold_composition
+import com.melanoxy.noteelus.core.resources.two_pane_unfold_editor
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 

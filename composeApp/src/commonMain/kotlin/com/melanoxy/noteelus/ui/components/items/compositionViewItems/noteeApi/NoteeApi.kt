@@ -23,10 +23,10 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_api_answered
-import noteelus.composeapp.generated.resources.composition_api_refresh
-import noteelus.composeapp.generated.resources.composition_keys_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_api_answered
+import com.melanoxy.noteelus.core.resources.composition_api_refresh
+import com.melanoxy.noteelus.core.resources.composition_keys_title
 import org.jetbrains.compose.resources.stringResource
 
 // An api of the note: its name, the host it asks and how its last answer went, in a thin frame,

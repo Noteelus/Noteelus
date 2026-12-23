@@ -27,11 +27,11 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectAll
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTextMenus
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.menu_text_copy
-import noteelus.composeapp.generated.resources.menu_text_cut
-import noteelus.composeapp.generated.resources.menu_text_paste
-import noteelus.composeapp.generated.resources.menu_text_select_all
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.menu_text_copy
+import com.melanoxy.noteelus.core.resources.menu_text_cut
+import com.melanoxy.noteelus.core.resources.menu_text_paste
+import com.melanoxy.noteelus.core.resources.menu_text_select_all
 import org.jetbrains.compose.resources.stringResource
 
 // Compose's own menus on the desktop take the app's look and language: the editor's, the fields',

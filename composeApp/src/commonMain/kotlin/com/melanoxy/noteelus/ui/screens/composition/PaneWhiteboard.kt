@@ -8,8 +8,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.NoteeWhiteboardPreview
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.WhiteboardIcons
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.whiteboard_settings
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.whiteboard_settings
 import org.jetbrains.compose.resources.stringResource
 
 internal class PaneWhiteboardPanels {

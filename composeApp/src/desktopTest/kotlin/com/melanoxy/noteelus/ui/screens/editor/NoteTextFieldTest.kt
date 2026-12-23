@@ -25,8 +25,8 @@ import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
 import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString
 import com.melanoxy.noteelus.ui.screens.composition.kotlinCodeWithAnUnclosedString
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.searchbar_replace_hint
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.searchbar_replace_hint
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest

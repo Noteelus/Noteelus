@@ -25,7 +25,7 @@
 ## 3. Data Safety & Codebase Invariants
 - **Never wipe user notes (schema v10+):** Preserve existing notes, containers, and files across updates via explicit forward Room `Migration`s in `buildNoteeDatabase` — never add v10+ to `fallbackToDestructiveMigrationFrom`. Use `DeviceSettings` for device-local UI preferences that do not need a DB schema change.
 - **Strings & accessibility (`StringResourcesTest` / `ContentDescriptionsTest`):**
-  - Every key in `composeApp/src/commonMain/composeResources/values/strings.xml` must exist identically across all 7 locales checked by `StringResourcesTest`: `values`, `values-fr-rFR`, `values-es`, `values-pt`, `values-ru`, `values-tr`, and `values-zh-rCN`.
+  - Every key in `core/resources/src/commonMain/composeResources/values/strings.xml` must exist identically across all 7 locales checked by `StringResourcesTest`: `values`, `values-fr-rFR`, `values-es`, `values-pt`, `values-ru`, `values-tr`, and `values-zh-rCN`.
   - Outside `@Composable` functions, always query strings via `com.melanoxy.noteelus.utils.getString` (`AppStrings.kt`), never `org.jetbrains.compose.resources.getString` directly (which can deadlock the UI thread).
   - Never pass string literals to `contentDescription` in `commonMain`; use `stringResource(...)` or `null`.
 - **UI & Icons:**

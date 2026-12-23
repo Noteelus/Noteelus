@@ -45,19 +45,19 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.launch
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.desktop_install_copied
-import noteelus.composeapp.generated.resources.desktop_install_copy
-import noteelus.composeapp.generated.resources.desktop_install_highlights
-import noteelus.composeapp.generated.resources.desktop_install_open_page
-import noteelus.composeapp.generated.resources.desktop_install_platforms
-import noteelus.composeapp.generated.resources.desktop_install_share
-import noteelus.composeapp.generated.resources.desktop_install_share_subject
-import noteelus.composeapp.generated.resources.desktop_install_step_drive
-import noteelus.composeapp.generated.resources.desktop_install_step_install
-import noteelus.composeapp.generated.resources.desktop_install_step_open
-import noteelus.composeapp.generated.resources.desktop_install_title
-import noteelus.composeapp.generated.resources.settings_close
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.desktop_install_copied
+import com.melanoxy.noteelus.core.resources.desktop_install_copy
+import com.melanoxy.noteelus.core.resources.desktop_install_highlights
+import com.melanoxy.noteelus.core.resources.desktop_install_open_page
+import com.melanoxy.noteelus.core.resources.desktop_install_platforms
+import com.melanoxy.noteelus.core.resources.desktop_install_share
+import com.melanoxy.noteelus.core.resources.desktop_install_share_subject
+import com.melanoxy.noteelus.core.resources.desktop_install_step_drive
+import com.melanoxy.noteelus.core.resources.desktop_install_step_install
+import com.melanoxy.noteelus.core.resources.desktop_install_step_open
+import com.melanoxy.noteelus.core.resources.desktop_install_title
+import com.melanoxy.noteelus.core.resources.settings_close
 import org.jetbrains.compose.resources.stringResource
 
 // The guide of Settings > Install on my computer: mobile/web counterpart to PhoneInstallDialog.

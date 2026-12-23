@@ -32,8 +32,8 @@ import com.melanoxy.noteelus.notee.NoteeFold
 import com.melanoxy.noteelus.notee.NoteeShownText
 import com.melanoxy.noteelus.notee.noteeUnfoldedCaret
 import kotlinx.coroutines.delay
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.editor_fold_click_hint
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.editor_fold_click_hint
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 

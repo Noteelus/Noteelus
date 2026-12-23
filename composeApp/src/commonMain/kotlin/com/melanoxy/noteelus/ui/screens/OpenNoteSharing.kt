@@ -19,8 +19,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.shared_with_me_copied_to_space
 
 // What the editor and the pane each need to know of the open note when it is shared
 

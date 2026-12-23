@@ -92,8 +92,8 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.flow.filterNotNull
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.space_default_name
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.space_default_name
 import com.melanoxy.noteelus.data.drive.DriveSyncProgress
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeEvent

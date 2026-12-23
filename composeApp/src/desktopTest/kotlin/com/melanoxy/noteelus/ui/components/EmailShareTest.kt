@@ -12,9 +12,9 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.snackbar_email_no_client
-import noteelus.composeapp.generated.resources.snackbar_note_empty
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.snackbar_email_no_client
+import com.melanoxy.noteelus.core.resources.snackbar_note_empty
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest

@@ -60,10 +60,10 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_details_close
-import noteelus.composeapp.generated.resources.composition_details_open
-import noteelus.composeapp.generated.resources.composition_details_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_details_close
+import com.melanoxy.noteelus.core.resources.composition_details_open
+import com.melanoxy.noteelus.core.resources.composition_details_title
 import org.jetbrains.compose.resources.stringResource
 
 // How deep a section is in other sections: a section inside another is drawn a little quieter

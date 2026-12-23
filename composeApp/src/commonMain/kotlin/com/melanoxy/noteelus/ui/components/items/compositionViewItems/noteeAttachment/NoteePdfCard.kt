@@ -56,11 +56,11 @@ import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_large_fullscreen
-import noteelus.composeapp.generated.resources.composition_pdf_open_external
-import noteelus.composeapp.generated.resources.composition_pdf_pages
-import noteelus.composeapp.generated.resources.note_details_action_save_copy
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_large_fullscreen
+import com.melanoxy.noteelus.core.resources.composition_pdf_open_external
+import com.melanoxy.noteelus.core.resources.composition_pdf_pages
+import com.melanoxy.noteelus.core.resources.note_details_action_save_copy
 import org.jetbrains.compose.resources.pluralStringResource
 
 private val PDF_CARD_CORNER = 12.dp

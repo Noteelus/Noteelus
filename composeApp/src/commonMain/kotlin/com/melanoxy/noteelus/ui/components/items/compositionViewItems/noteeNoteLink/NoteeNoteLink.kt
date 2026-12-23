@@ -37,11 +37,11 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_link_absent
-import noteelus.composeapp.generated.resources.composition_link_open
-import noteelus.composeapp.generated.resources.composition_link_trashed
-import noteelus.composeapp.generated.resources.note_link_locked_state
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_link_absent
+import com.melanoxy.noteelus.core.resources.composition_link_open
+import com.melanoxy.noteelus.core.resources.composition_link_trashed
+import com.melanoxy.noteelus.core.resources.note_link_locked_state
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

@@ -28,8 +28,8 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.editor_fold_click_hint
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.editor_fold_click_hint
 import org.jetbrains.compose.resources.getString
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable

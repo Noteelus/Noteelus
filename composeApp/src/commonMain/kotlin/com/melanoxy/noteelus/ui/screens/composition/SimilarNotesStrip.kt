@@ -51,9 +51,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_similar_notes_toggle
-import noteelus.composeapp.generated.resources.similar_notes_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_similar_notes_toggle
+import com.melanoxy.noteelus.core.resources.similar_notes_title
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 

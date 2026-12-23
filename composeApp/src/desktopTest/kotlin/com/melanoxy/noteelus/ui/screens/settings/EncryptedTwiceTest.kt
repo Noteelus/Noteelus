@@ -20,10 +20,10 @@ import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.drive_encrypted_twice_description
-import noteelus.composeapp.generated.resources.drive_encrypted_twice_title
-import noteelus.composeapp.generated.resources.drive_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.drive_encrypted_twice_description
+import com.melanoxy.noteelus.core.resources.drive_encrypted_twice_title
+import com.melanoxy.noteelus.core.resources.drive_title
 import org.jetbrains.compose.resources.getString
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage

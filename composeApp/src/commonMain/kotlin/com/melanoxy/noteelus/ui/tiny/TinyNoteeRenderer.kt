@@ -52,20 +52,20 @@ import com.melanoxy.noteelus.ui.theme.NoteeColors
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_error_unclosed_fence
-import noteelus.composeapp.generated.resources.composition_graph_chip_decimal_comma
-import noteelus.composeapp.generated.resources.composition_graph_chip_different_lengths
-import noteelus.composeapp.generated.resources.composition_graph_chip_formula
-import noteelus.composeapp.generated.resources.composition_graph_chip_list_expected
-import noteelus.composeapp.generated.resources.composition_graph_chip_negative_slice
-import noteelus.composeapp.generated.resources.composition_graph_chip_no_slice
-import noteelus.composeapp.generated.resources.composition_graph_chip_no_x_line
-import noteelus.composeapp.generated.resources.composition_graph_chip_no_y_line
-import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_number
-import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
-import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
-import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_error_unclosed_fence
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_decimal_comma
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_different_lengths
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_formula
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_list_expected
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_negative_slice
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_no_slice
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_no_x_line
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_no_y_line
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_not_a_number
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_other_line
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_second_x_line
+import com.melanoxy.noteelus.core.resources.composition_graph_chip_unclosed_list
 
 private val tinyCodeParser = PrettifyParser()
 

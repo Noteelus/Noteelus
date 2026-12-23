@@ -28,8 +28,8 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.Dispatchers
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.dialog_box_title_delete_note
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext

@@ -65,17 +65,17 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
-import noteelus.composeapp.generated.resources.file_name_untitled
-import noteelus.composeapp.generated.resources.note_icon_picker_apply
-import noteelus.composeapp.generated.resources.note_icon_picker_clear_search
-import noteelus.composeapp.generated.resources.note_icon_picker_empty
-import noteelus.composeapp.generated.resources.note_icon_picker_notes_count
-import noteelus.composeapp.generated.resources.note_icon_picker_reset
-import noteelus.composeapp.generated.resources.note_icon_picker_search
-import noteelus.composeapp.generated.resources.note_icon_picker_title
-import noteelus.composeapp.generated.resources.note_icon_picker_title_multiple
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
+import com.melanoxy.noteelus.core.resources.file_name_untitled
+import com.melanoxy.noteelus.core.resources.note_icon_picker_apply
+import com.melanoxy.noteelus.core.resources.note_icon_picker_clear_search
+import com.melanoxy.noteelus.core.resources.note_icon_picker_empty
+import com.melanoxy.noteelus.core.resources.note_icon_picker_notes_count
+import com.melanoxy.noteelus.core.resources.note_icon_picker_reset
+import com.melanoxy.noteelus.core.resources.note_icon_picker_search
+import com.melanoxy.noteelus.core.resources.note_icon_picker_title
+import com.melanoxy.noteelus.core.resources.note_icon_picker_title_multiple
 import org.jetbrains.compose.resources.stringResource
 
 data class NoteIconPickerUiState(

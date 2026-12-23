@@ -36,9 +36,9 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_table_column_grip
-import noteelus.composeapp.generated.resources.composition_table_row_grip
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_table_column_grip
+import com.melanoxy.noteelus.core.resources.composition_table_row_grip
 import org.jetbrains.compose.resources.stringResource
 
 // The grip of a row, on the table's left border, and of a column, on its top border: a click opens

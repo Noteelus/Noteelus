@@ -44,9 +44,9 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.editor_table_add_column
-import noteelus.composeapp.generated.resources.editor_table_add_row
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.editor_table_add_column
+import com.melanoxy.noteelus.core.resources.editor_table_add_row
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt

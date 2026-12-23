@@ -43,7 +43,7 @@ import androidx.compose.runtime.setValue
 import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
 import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.ui.components.space.onLanSecondaryPress
-import noteelus.composeapp.generated.resources.lan_send_disk_file_menu
+import com.melanoxy.noteelus.core.resources.lan_send_disk_file_menu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.KeychainIcons
@@ -96,11 +96,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_icon_settings
-import noteelus.composeapp.generated.resources.keychain_container_type_keychain
-import noteelus.composeapp.generated.resources.lock_padlock
-import noteelus.composeapp.generated.resources.window_always_on_top
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_icon_settings
+import com.melanoxy.noteelus.core.resources.keychain_container_type_keychain
+import com.melanoxy.noteelus.core.resources.lock_padlock
+import com.melanoxy.noteelus.core.resources.window_always_on_top
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.data.update.advertisedUpdate
 import com.melanoxy.noteelus.ui.components.space.CollapsedRailSpaceCard

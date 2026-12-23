@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.first
 import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import noteelus.composeapp.generated.resources.Res
+import com.melanoxy.noteelus.core.resources.Res
 
 // The notes that show what the app can do, in French: Réglages > Notes de démonstration, and
 // Noteelus --demo on the desktop. Their texts and attachments are files of files/demo, written

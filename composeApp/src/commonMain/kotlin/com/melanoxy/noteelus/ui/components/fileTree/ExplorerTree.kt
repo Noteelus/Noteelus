@@ -73,13 +73,13 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_item_shared_badge
-import noteelus.composeapp.generated.resources.a11y_node_actions
-import noteelus.composeapp.generated.resources.a11y_node_collapse
-import noteelus.composeapp.generated.resources.a11y_node_expand
-import noteelus.composeapp.generated.resources.a11y_node_favourite
-import noteelus.composeapp.generated.resources.explorer_menu_new_note
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_item_shared_badge
+import com.melanoxy.noteelus.core.resources.a11y_node_actions
+import com.melanoxy.noteelus.core.resources.a11y_node_collapse
+import com.melanoxy.noteelus.core.resources.a11y_node_expand
+import com.melanoxy.noteelus.core.resources.a11y_node_favourite
+import com.melanoxy.noteelus.core.resources.explorer_menu_new_note
 import org.jetbrains.compose.resources.stringResource
 
 // Studio C flat tree with direct large container icons, vertical container bars, clear 3-tier

@@ -39,13 +39,13 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
 import kotlinx.coroutines.withTimeoutOrNull
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_table_clear
-import noteelus.composeapp.generated.resources.composition_table_clear_keys
-import noteelus.composeapp.generated.resources.composition_table_fill_down
-import noteelus.composeapp.generated.resources.menu_text_copy
-import noteelus.composeapp.generated.resources.menu_text_cut
-import noteelus.composeapp.generated.resources.menu_text_paste
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_table_clear
+import com.melanoxy.noteelus.core.resources.composition_table_clear_keys
+import com.melanoxy.noteelus.core.resources.composition_table_fill_down
+import com.melanoxy.noteelus.core.resources.menu_text_copy
+import com.melanoxy.noteelus.core.resources.menu_text_cut
+import com.melanoxy.noteelus.core.resources.menu_text_paste
 import org.jetbrains.compose.resources.stringResource
 
 // Where the grid's columns and rows start, as it last laid them out, in its own pixels, each list

@@ -88,11 +88,11 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_crop_apply
-import noteelus.composeapp.generated.resources.composition_crop_cancel
-import noteelus.composeapp.generated.resources.composition_crop_frame
-import noteelus.composeapp.generated.resources.composition_crop_reset
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_crop_apply
+import com.melanoxy.noteelus.core.resources.composition_crop_cancel
+import com.melanoxy.noteelus.core.resources.composition_crop_frame
+import com.melanoxy.noteelus.core.resources.composition_crop_reset
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.navigationevent.NavigationEventInfo

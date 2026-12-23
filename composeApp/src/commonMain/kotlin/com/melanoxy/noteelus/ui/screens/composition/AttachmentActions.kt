@@ -38,9 +38,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.snackbar_attachment_missing
-import noteelus.composeapp.generated.resources.snackbar_attachment_open_failed
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.snackbar_attachment_missing
+import com.melanoxy.noteelus.core.resources.snackbar_attachment_open_failed
 import org.jetbrains.compose.resources.StringResource
 
 // How often a playing sound's position is shown again

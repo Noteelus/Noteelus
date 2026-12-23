@@ -45,8 +45,8 @@ import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_back_to_previous_note
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_back_to_previous_note
 import org.jetbrains.compose.resources.stringResource
 
 // The note a ::note chip was followed from, while the note it led to is the open one: its title as

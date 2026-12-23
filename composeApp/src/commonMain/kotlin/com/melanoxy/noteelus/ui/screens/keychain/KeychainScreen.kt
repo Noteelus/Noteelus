@@ -68,21 +68,21 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.launch
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.container_lock
-import noteelus.composeapp.generated.resources.container_unlock
-import noteelus.composeapp.generated.resources.keychain_empty_entries
-import noteelus.composeapp.generated.resources.keychain_filter_all
-import noteelus.composeapp.generated.resources.keychain_import_csv
-import noteelus.composeapp.generated.resources.keychain_kind_card
-import noteelus.composeapp.generated.resources.keychain_kind_login
-import noteelus.composeapp.generated.resources.keychain_kind_secret
-import noteelus.composeapp.generated.resources.keychain_locked_subtitle
-import noteelus.composeapp.generated.resources.keychain_locked_title
-import noteelus.composeapp.generated.resources.keychain_new_entry
-import noteelus.composeapp.generated.resources.keychain_search_placeholder
-import noteelus.composeapp.generated.resources.keychain_security_audit
-import noteelus.composeapp.generated.resources.keychain_select_entry_hint
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.container_lock
+import com.melanoxy.noteelus.core.resources.container_unlock
+import com.melanoxy.noteelus.core.resources.keychain_empty_entries
+import com.melanoxy.noteelus.core.resources.keychain_filter_all
+import com.melanoxy.noteelus.core.resources.keychain_import_csv
+import com.melanoxy.noteelus.core.resources.keychain_kind_card
+import com.melanoxy.noteelus.core.resources.keychain_kind_login
+import com.melanoxy.noteelus.core.resources.keychain_kind_secret
+import com.melanoxy.noteelus.core.resources.keychain_locked_subtitle
+import com.melanoxy.noteelus.core.resources.keychain_locked_title
+import com.melanoxy.noteelus.core.resources.keychain_new_entry
+import com.melanoxy.noteelus.core.resources.keychain_search_placeholder
+import com.melanoxy.noteelus.core.resources.keychain_security_audit
+import com.melanoxy.noteelus.core.resources.keychain_select_entry_hint
 import org.jetbrains.compose.resources.stringResource
 
 sealed interface KeychainUiTrigger {

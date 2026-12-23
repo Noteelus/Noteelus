@@ -5,8 +5,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.snackbar_editor_replace_failed
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

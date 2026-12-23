@@ -40,15 +40,15 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_attachment_coming
-import noteelus.composeapp.generated.resources.composition_attachment_failed
-import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
-import noteelus.composeapp.generated.resources.composition_attachment_online_only
-import noteelus.composeapp.generated.resources.composition_attachment_online_only_sized
-import noteelus.composeapp.generated.resources.composition_video_mute
-import noteelus.composeapp.generated.resources.composition_video_unmute
-import noteelus.composeapp.generated.resources.composition_video_volume
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_attachment_coming
+import com.melanoxy.noteelus.core.resources.composition_attachment_failed
+import com.melanoxy.noteelus.core.resources.composition_attachment_not_on_drive
+import com.melanoxy.noteelus.core.resources.composition_attachment_online_only
+import com.melanoxy.noteelus.core.resources.composition_attachment_online_only_sized
+import com.melanoxy.noteelus.core.resources.composition_video_mute
+import com.melanoxy.noteelus.core.resources.composition_video_unmute
+import com.melanoxy.noteelus.core.resources.composition_video_volume
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToLong
 

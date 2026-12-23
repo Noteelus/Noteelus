@@ -62,8 +62,8 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_hint_unknown_inline_directive
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_hint_unknown_inline_directive
 import org.jetbrains.compose.resources.stringResource
 
 // A link of the note: underlined, so that it is seen as one, in the theme's link colour

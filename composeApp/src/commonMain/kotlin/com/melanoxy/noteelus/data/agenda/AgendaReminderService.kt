@@ -17,13 +17,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.agenda_reminder_batch_title
-import noteelus.composeapp.generated.resources.agenda_reminder_more_count
-import noteelus.composeapp.generated.resources.agenda_reminder_stage_today
-import noteelus.composeapp.generated.resources.agenda_reminder_stage_tomorrow
-import noteelus.composeapp.generated.resources.agenda_reminder_title_today
-import noteelus.composeapp.generated.resources.agenda_reminder_title_tomorrow
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.agenda_reminder_batch_title
+import com.melanoxy.noteelus.core.resources.agenda_reminder_more_count
+import com.melanoxy.noteelus.core.resources.agenda_reminder_stage_today
+import com.melanoxy.noteelus.core.resources.agenda_reminder_stage_tomorrow
+import com.melanoxy.noteelus.core.resources.agenda_reminder_title_today
+import com.melanoxy.noteelus.core.resources.agenda_reminder_title_tomorrow
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 

@@ -33,24 +33,24 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.nameResource
-import noteelus.composeapp.generated.resources.composition_menu_callout_type
-import noteelus.composeapp.generated.resources.composition_menu_delete
-import noteelus.composeapp.generated.resources.composition_menu_download
-import noteelus.composeapp.generated.resources.composition_menu_edit_caption
+import com.melanoxy.noteelus.core.resources.composition_menu_callout_type
+import com.melanoxy.noteelus.core.resources.composition_menu_delete
+import com.melanoxy.noteelus.core.resources.composition_menu_download
+import com.melanoxy.noteelus.core.resources.composition_menu_edit_caption
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.hasOnlineVideo
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
-import noteelus.composeapp.generated.resources.composition_menu_title_level
-import noteelus.composeapp.generated.resources.toolbar_heading_1
-import noteelus.composeapp.generated.resources.toolbar_heading_2
-import noteelus.composeapp.generated.resources.toolbar_heading_3
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
-import noteelus.composeapp.generated.resources.composition_menu_move_down
-import noteelus.composeapp.generated.resources.composition_menu_move_up
+import com.melanoxy.noteelus.core.resources.composition_menu_title_level
+import com.melanoxy.noteelus.core.resources.toolbar_heading_1
+import com.melanoxy.noteelus.core.resources.toolbar_heading_2
+import com.melanoxy.noteelus.core.resources.toolbar_heading_3
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_menu_edit_in_editor
+import com.melanoxy.noteelus.core.resources.composition_menu_move_down
+import com.melanoxy.noteelus.core.resources.composition_menu_move_up
 import org.jetbrains.compose.resources.stringResource
 
 // The area of the rendered pane whose menu is open, where the pointer was, and the entries the text

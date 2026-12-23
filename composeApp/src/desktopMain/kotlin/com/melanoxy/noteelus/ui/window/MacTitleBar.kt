@@ -33,12 +33,12 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.MinimizeTraffic
-import noteelus.composeapp.generated.resources.lock_padlock
+import com.melanoxy.noteelus.core.resources.lock_padlock
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.window_always_on_top
-import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.window_always_on_top
+import com.melanoxy.noteelus.core.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.stringResource
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.services.NoteeManager

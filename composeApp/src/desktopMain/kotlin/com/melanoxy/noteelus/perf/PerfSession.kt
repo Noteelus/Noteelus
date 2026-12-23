@@ -17,9 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_icon_menu
-import noteelus.composeapp.generated.resources.a11y_icon_settings
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_icon_menu
+import com.melanoxy.noteelus.core.resources.a11y_icon_settings
 import kotlinx.coroutines.CoroutineScope
 import org.koin.mp.KoinPlatform
 import java.awt.AWTEvent

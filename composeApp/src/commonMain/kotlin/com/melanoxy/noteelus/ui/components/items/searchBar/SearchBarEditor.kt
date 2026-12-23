@@ -30,9 +30,9 @@ import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.searchbar_replace_all_hint
-import noteelus.composeapp.generated.resources.searchbar_replace_hint
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.searchbar_replace_all_hint
+import com.melanoxy.noteelus.core.resources.searchbar_replace_hint
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

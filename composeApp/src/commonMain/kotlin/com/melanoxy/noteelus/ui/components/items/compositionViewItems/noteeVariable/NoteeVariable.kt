@@ -22,8 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import noteelus.composeapp.generated.resources.composition_field_no
-import noteelus.composeapp.generated.resources.composition_field_yes
+import com.melanoxy.noteelus.core.resources.composition_field_no
+import com.melanoxy.noteelus.core.resources.composition_field_yes
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusProperties
@@ -49,7 +49,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeVariableTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import noteelus.composeapp.generated.resources.Res
+import com.melanoxy.noteelus.core.resources.Res
 import org.jetbrains.compose.resources.stringResource
 
 // Touch panes stack a field's name above its input across portrait phone widths (up to 460 dp),

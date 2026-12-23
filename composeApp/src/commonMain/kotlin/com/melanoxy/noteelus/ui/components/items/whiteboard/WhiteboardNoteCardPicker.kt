@@ -68,14 +68,14 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_dialog_close
-import noteelus.composeapp.generated.resources.file_name_untitled
-import noteelus.composeapp.generated.resources.whiteboard_embed_picker_title
-import noteelus.composeapp.generated.resources.whiteboard_note_card_picker_title
-import noteelus.composeapp.generated.resources.whiteboard_picker_empty
-import noteelus.composeapp.generated.resources.whiteboard_picker_empty_boards
-import noteelus.composeapp.generated.resources.whiteboard_picker_search
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_dialog_close
+import com.melanoxy.noteelus.core.resources.file_name_untitled
+import com.melanoxy.noteelus.core.resources.whiteboard_embed_picker_title
+import com.melanoxy.noteelus.core.resources.whiteboard_note_card_picker_title
+import com.melanoxy.noteelus.core.resources.whiteboard_picker_empty
+import com.melanoxy.noteelus.core.resources.whiteboard_picker_empty_boards
+import com.melanoxy.noteelus.core.resources.whiteboard_picker_search
 import org.jetbrains.compose.resources.stringResource
 
 data class WhiteboardPickableNote(

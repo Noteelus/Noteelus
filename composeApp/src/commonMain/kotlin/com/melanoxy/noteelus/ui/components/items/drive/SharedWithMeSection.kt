@@ -68,20 +68,20 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_shared_item_menu
-import noteelus.composeapp.generated.resources.a11y_shared_with_me_add
-import noteelus.composeapp.generated.resources.a11y_shared_with_me_badge
-import noteelus.composeapp.generated.resources.a11y_shared_with_me_refresh
-import noteelus.composeapp.generated.resources.share_contrib_return_link_menu
-import noteelus.composeapp.generated.resources.share_drive_copy_link
-import noteelus.composeapp.generated.resources.shared_note_read_only_banner
-import noteelus.composeapp.generated.resources.shared_with_me_copy_to_space
-import noteelus.composeapp.generated.resources.shared_with_me_disconnect
-import noteelus.composeapp.generated.resources.shared_with_me_empty
-import noteelus.composeapp.generated.resources.shared_with_me_refresh
-import noteelus.composeapp.generated.resources.shared_with_me_sync_error
-import noteelus.composeapp.generated.resources.shared_with_me_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_shared_item_menu
+import com.melanoxy.noteelus.core.resources.a11y_shared_with_me_add
+import com.melanoxy.noteelus.core.resources.a11y_shared_with_me_badge
+import com.melanoxy.noteelus.core.resources.a11y_shared_with_me_refresh
+import com.melanoxy.noteelus.core.resources.share_contrib_return_link_menu
+import com.melanoxy.noteelus.core.resources.share_drive_copy_link
+import com.melanoxy.noteelus.core.resources.shared_note_read_only_banner
+import com.melanoxy.noteelus.core.resources.shared_with_me_copy_to_space
+import com.melanoxy.noteelus.core.resources.shared_with_me_disconnect
+import com.melanoxy.noteelus.core.resources.shared_with_me_empty
+import com.melanoxy.noteelus.core.resources.shared_with_me_refresh
+import com.melanoxy.noteelus.core.resources.shared_with_me_sync_error
+import com.melanoxy.noteelus.core.resources.shared_with_me_title
 import org.jetbrains.compose.resources.stringResource
 
 /**

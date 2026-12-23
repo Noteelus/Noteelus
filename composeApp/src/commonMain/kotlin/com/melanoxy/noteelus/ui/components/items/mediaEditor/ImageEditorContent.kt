@@ -89,15 +89,15 @@ import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.words
 import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_media_editor_crop_frame
-import noteelus.composeapp.generated.resources.media_editor_flip_horizontal
-import noteelus.composeapp.generated.resources.media_editor_flip_vertical
-import noteelus.composeapp.generated.resources.media_editor_gif_static_note
-import noteelus.composeapp.generated.resources.media_editor_ratio_free
-import noteelus.composeapp.generated.resources.media_editor_ratio_original
-import noteelus.composeapp.generated.resources.media_editor_rotate_left
-import noteelus.composeapp.generated.resources.media_editor_rotate_right
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_media_editor_crop_frame
+import com.melanoxy.noteelus.core.resources.media_editor_flip_horizontal
+import com.melanoxy.noteelus.core.resources.media_editor_flip_vertical
+import com.melanoxy.noteelus.core.resources.media_editor_gif_static_note
+import com.melanoxy.noteelus.core.resources.media_editor_ratio_free
+import com.melanoxy.noteelus.core.resources.media_editor_ratio_original
+import com.melanoxy.noteelus.core.resources.media_editor_rotate_left
+import com.melanoxy.noteelus.core.resources.media_editor_rotate_right
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 

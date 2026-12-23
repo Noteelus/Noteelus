@@ -33,8 +33,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_icon_menu
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_icon_menu
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest

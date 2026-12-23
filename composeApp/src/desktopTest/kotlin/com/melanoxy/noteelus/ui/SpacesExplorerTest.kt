@@ -42,9 +42,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_space_menu
-import noteelus.composeapp.generated.resources.a11y_space_switcher
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_space_menu
+import com.melanoxy.noteelus.core.resources.a11y_space_switcher
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.math.abs

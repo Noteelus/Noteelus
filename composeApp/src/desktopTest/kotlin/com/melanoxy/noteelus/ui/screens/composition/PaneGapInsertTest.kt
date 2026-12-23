@@ -14,11 +14,11 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
-import noteelus.composeapp.generated.resources.composition_menu_insert
-import noteelus.composeapp.generated.resources.composition_table_column_delete
-import noteelus.composeapp.generated.resources.toolbar_word_title
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_menu_edit_in_editor
+import com.melanoxy.noteelus.core.resources.composition_menu_insert
+import com.melanoxy.noteelus.core.resources.composition_table_column_delete
+import com.melanoxy.noteelus.core.resources.toolbar_word_title
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test

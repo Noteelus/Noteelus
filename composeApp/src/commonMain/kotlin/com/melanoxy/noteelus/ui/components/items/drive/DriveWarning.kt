@@ -16,13 +16,13 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.drive_warning_conflict
-import noteelus.composeapp.generated.resources.drive_warning_encrypted_twice
-import noteelus.composeapp.generated.resources.drive_warning_failed
-import noteelus.composeapp.generated.resources.drive_warning_offline
-import noteelus.composeapp.generated.resources.drive_warning_reconnect
-import noteelus.composeapp.generated.resources.drive_warning_taken_out
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.drive_warning_conflict
+import com.melanoxy.noteelus.core.resources.drive_warning_encrypted_twice
+import com.melanoxy.noteelus.core.resources.drive_warning_failed
+import com.melanoxy.noteelus.core.resources.drive_warning_offline
+import com.melanoxy.noteelus.core.resources.drive_warning_reconnect
+import com.melanoxy.noteelus.core.resources.drive_warning_taken_out
 import org.jetbrains.compose.resources.StringResource
 import org.koin.compose.currentKoinScope
 

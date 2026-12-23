@@ -333,19 +333,19 @@ SOFTWARE.
 
 ## 6. Bundled Fonts (SIL OFL 1.1)
 
-- **Space Mono** (`composeApp/src/commonMain/composeResources/font/space_mono_regular.ttf`)
+- **Space Mono** (`core/resources/src/commonMain/composeResources/font/space_mono_regular.ttf`)
   - **Upstream URL**: https://github.com/google/fonts/tree/main/ofl/spacemono
   - **Licence (SPDX)**: OFL-1.1
   - **Copyright**: `Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)`
-- **Cascadia Code** (`composeApp/src/commonMain/composeResources/font/cascadia_code_regular.ttf`)
+- **Cascadia Code** (`core/resources/src/commonMain/composeResources/font/cascadia_code_regular.ttf`)
   - **Upstream URL**: https://github.com/microsoft/cascadia-code
   - **Licence (SPDX)**: OFL-1.1
   - **Copyright**: `Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.`
-- **Literata** (`composeApp/src/commonMain/composeResources/font/literata_{regular,medium,semi_bold,bold}.ttf`)
+- **Literata** (`core/resources/src/commonMain/composeResources/font/literata_{regular,medium,semi_bold,bold}.ttf`)
   - **Upstream URL**: https://github.com/googlefonts/literata
   - **Licence (SPDX)**: OFL-1.1
   - **Copyright**: `Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)`
-- **Nunito** (`composeApp/src/commonMain/composeResources/font/nunito_{light,regular,semi_bold,bold}.ttf`)
+- **Nunito** (`core/resources/src/commonMain/composeResources/font/nunito_{light,regular,semi_bold,bold}.ttf`)
   - **Upstream URL**: https://github.com/google/fonts/tree/57661967c8617c151bfbb804945cf64b21d5dad6/ofl/nunito
   - **Licence (SPDX)**: OFL-1.1
   - **Copyright**: `Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)`

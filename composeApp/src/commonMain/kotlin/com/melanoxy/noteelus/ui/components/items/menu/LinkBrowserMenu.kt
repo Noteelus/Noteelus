@@ -10,11 +10,11 @@ import com.melanoxy.noteelus.data.services.LinkBrowserScope
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Browser
 import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.link_browser_inherit
-import noteelus.composeapp.generated.resources.link_browser_menu
-import noteelus.composeapp.generated.resources.link_browser_system_default
-import noteelus.composeapp.generated.resources.link_browser_unavailable
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.link_browser_inherit
+import com.melanoxy.noteelus.core.resources.link_browser_menu
+import com.melanoxy.noteelus.core.resources.link_browser_system_default
+import com.melanoxy.noteelus.core.resources.link_browser_unavailable
 import org.jetbrains.compose.resources.stringResource
 
 // Shared "Link browser" submenu for Spaces, Containers, Folders, and Notes.

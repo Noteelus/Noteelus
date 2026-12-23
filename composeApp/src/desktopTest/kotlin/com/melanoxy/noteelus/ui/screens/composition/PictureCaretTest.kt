@@ -20,8 +20,8 @@ import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.toolbar_table
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.toolbar_table
 
 // A caret before and after a picture (docs/design/pane-pictures.md): a click in the gap above or
 // under it, or the arrows from the paragraph next to it, open a line of its own there, written with

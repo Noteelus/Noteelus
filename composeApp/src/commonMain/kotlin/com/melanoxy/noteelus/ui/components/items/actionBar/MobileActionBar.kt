@@ -31,9 +31,9 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Transfer
 import com.melanoxy.noteelus.ui.theme.ActionBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.action_bar_drawer
-import noteelus.composeapp.generated.resources.action_bar_switch_view
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.action_bar_drawer
+import com.melanoxy.noteelus.core.resources.action_bar_switch_view
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

@@ -80,8 +80,8 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.delay
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_dialog_close
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_dialog_close
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

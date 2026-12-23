@@ -34,14 +34,14 @@ import com.melanoxy.noteelus.ui.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
-import noteelus.composeapp.generated.resources.keychain_audit_all_good
-import noteelus.composeapp.generated.resources.keychain_audit_missing_totp
-import noteelus.composeapp.generated.resources.keychain_audit_reused
-import noteelus.composeapp.generated.resources.keychain_audit_summary
-import noteelus.composeapp.generated.resources.keychain_audit_title
-import noteelus.composeapp.generated.resources.keychain_audit_weak
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
+import com.melanoxy.noteelus.core.resources.keychain_audit_all_good
+import com.melanoxy.noteelus.core.resources.keychain_audit_missing_totp
+import com.melanoxy.noteelus.core.resources.keychain_audit_reused
+import com.melanoxy.noteelus.core.resources.keychain_audit_summary
+import com.melanoxy.noteelus.core.resources.keychain_audit_title
+import com.melanoxy.noteelus.core.resources.keychain_audit_weak
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

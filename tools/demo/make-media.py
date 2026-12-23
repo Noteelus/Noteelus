@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Draws the attachments of the demonstration notes (Réglages > Notes de démonstration, Noteelus --demo)
-# into composeApp/src/commonMain/composeResources/files/demo/: three pictures, an animated gif, a
+# into core/resources/src/commonMain/composeResources/files/demo/: three pictures, an animated gif, a
 # sound, a video and a PDF, all small, since they ship in every installer. Python's standard library
 # only, and ffmpeg for the video. Run it again only to change one of them: the files are in git.
 import math
@@ -12,7 +12,7 @@ import wave
 import zlib
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
-                   "composeApp", "src", "commonMain", "composeResources", "files", "demo")
+                   "core", "resources", "src", "commonMain", "composeResources", "files", "demo")
 
 
 def hex_rgb(code):

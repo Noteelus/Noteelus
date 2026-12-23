@@ -5,7 +5,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
-import noteelus.composeapp.generated.resources.trash_locked_line
+import com.melanoxy.noteelus.core.resources.trash_locked_line
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
@@ -50,10 +50,10 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import kotlinx.coroutines.flow.MutableStateFlow
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.file_name_untitled
-import noteelus.composeapp.generated.resources.note_link_picker_none
-import noteelus.composeapp.generated.resources.note_link_picker_search
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.file_name_untitled
+import com.melanoxy.noteelus.core.resources.note_link_picker_none
+import com.melanoxy.noteelus.core.resources.note_link_picker_search
 import org.jetbrains.compose.resources.stringResource
 
 // A note « Lier une note » can link to: its folder, as the explorer names it, and its title

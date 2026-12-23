@@ -94,16 +94,16 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.common.platformIsWeb
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_audio_pause
-import noteelus.composeapp.generated.resources.composition_audio_play
-import noteelus.composeapp.generated.resources.composition_audio_plays_outside
-import noteelus.composeapp.generated.resources.composition_large_fullscreen
-import noteelus.composeapp.generated.resources.composition_video_full_window
-import noteelus.composeapp.generated.resources.composition_video_mute
-import noteelus.composeapp.generated.resources.composition_video_seek
-import noteelus.composeapp.generated.resources.composition_video_unmute
-import noteelus.composeapp.generated.resources.composition_video_volume
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_audio_pause
+import com.melanoxy.noteelus.core.resources.composition_audio_play
+import com.melanoxy.noteelus.core.resources.composition_audio_plays_outside
+import com.melanoxy.noteelus.core.resources.composition_large_fullscreen
+import com.melanoxy.noteelus.core.resources.composition_video_full_window
+import com.melanoxy.noteelus.core.resources.composition_video_mute
+import com.melanoxy.noteelus.core.resources.composition_video_seek
+import com.melanoxy.noteelus.core.resources.composition_video_unmute
+import com.melanoxy.noteelus.core.resources.composition_video_volume
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToLong
 

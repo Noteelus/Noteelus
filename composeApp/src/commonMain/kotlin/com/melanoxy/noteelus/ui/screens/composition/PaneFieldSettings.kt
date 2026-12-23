@@ -10,8 +10,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVaria
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_field_settings
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_field_settings
 import org.jetbrains.compose.resources.stringResource
 
 // The settings dialog of the field that is open, if one is: one at a time. It is drawn by the screen,

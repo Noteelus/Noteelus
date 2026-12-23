@@ -17,8 +17,8 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
 import com.melanoxy.noteelus.ui.theme.BehindTheStatusBar
 import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.lock_padlock
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.lock_padlock
 import org.koin.compose.currentKoinScope
 
 @Composable

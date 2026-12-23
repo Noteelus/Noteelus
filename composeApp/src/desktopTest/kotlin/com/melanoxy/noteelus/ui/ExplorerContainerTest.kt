@@ -35,8 +35,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.action_item_new_note
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.action_item_new_note
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.test.AfterTest

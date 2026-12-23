@@ -27,9 +27,9 @@ import com.melanoxy.noteelus.data.mcp.McpToastNotification
 import com.melanoxy.noteelus.ui.capture.DesktopCornerToastWindow
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.mcp_toast_badge
-import noteelus.composeapp.generated.resources.mcp_toast_open
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.mcp_toast_badge
+import com.melanoxy.noteelus.core.resources.mcp_toast_open
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

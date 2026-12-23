@@ -55,13 +55,13 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.file_name_untitled
-import noteelus.composeapp.generated.resources.whiteboard_edit
-import noteelus.composeapp.generated.resources.whiteboard_note_card_locked
-import noteelus.composeapp.generated.resources.whiteboard_side_peek
-import noteelus.composeapp.generated.resources.whiteboard_side_peek_close
-import noteelus.composeapp.generated.resources.whiteboard_side_peek_open_full
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.file_name_untitled
+import com.melanoxy.noteelus.core.resources.whiteboard_edit
+import com.melanoxy.noteelus.core.resources.whiteboard_note_card_locked
+import com.melanoxy.noteelus.core.resources.whiteboard_side_peek
+import com.melanoxy.noteelus.core.resources.whiteboard_side_peek_close
+import com.melanoxy.noteelus.core.resources.whiteboard_side_peek_open_full
 import org.jetbrains.compose.resources.stringResource
 
 data class WhiteboardPeekNote(

@@ -57,10 +57,10 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_move_block
-import noteelus.composeapp.generated.resources.composition_move_item
-import noteelus.composeapp.generated.resources.composition_move_line
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_move_block
+import com.melanoxy.noteelus.core.resources.composition_move_item
+import com.melanoxy.noteelus.core.resources.composition_move_line
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 

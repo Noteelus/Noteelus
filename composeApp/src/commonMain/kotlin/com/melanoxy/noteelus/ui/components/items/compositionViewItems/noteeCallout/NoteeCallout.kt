@@ -32,12 +32,12 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.RoyalPurpleColor
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_callout_caution
-import noteelus.composeapp.generated.resources.composition_callout_important
-import noteelus.composeapp.generated.resources.composition_callout_note
-import noteelus.composeapp.generated.resources.composition_callout_tip
-import noteelus.composeapp.generated.resources.composition_callout_warning
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_callout_caution
+import com.melanoxy.noteelus.core.resources.composition_callout_important
+import com.melanoxy.noteelus.core.resources.composition_callout_note
+import com.melanoxy.noteelus.core.resources.composition_callout_tip
+import com.melanoxy.noteelus.core.resources.composition_callout_warning
 import org.jetbrains.compose.resources.stringResource
 
 // A quote whose first line is [!tip], drawn as a quote with a bar of the colour of its type, and its

@@ -42,10 +42,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.snackbar_drop_failed
-import noteelus.composeapp.generated.resources.toolbar_join_file
-import noteelus.composeapp.generated.resources.toolbar_undo
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.snackbar_drop_failed
+import com.melanoxy.noteelus.core.resources.toolbar_join_file
+import com.melanoxy.noteelus.core.resources.toolbar_undo
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 import java.io.File

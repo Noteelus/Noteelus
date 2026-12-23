@@ -48,9 +48,9 @@ import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_search_clear
-import noteelus.composeapp.generated.resources.searchbar_search_hint
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_search_clear
+import com.melanoxy.noteelus.core.resources.searchbar_search_hint
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
