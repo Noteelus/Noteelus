@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.crypto
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 
 // Wraps an in-memory ByteArray as a RandomAccessByteSource.
-internal class ByteArrayRandomAccessSource(private val bytes: ByteArray) : RandomAccessByteSource {
+class ByteArrayRandomAccessSource(private val bytes: ByteArray) : RandomAccessByteSource {
     override val size: Long = bytes.size.toLong()
 
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {

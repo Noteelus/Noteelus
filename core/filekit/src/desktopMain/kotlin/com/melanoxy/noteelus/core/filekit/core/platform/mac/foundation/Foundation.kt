@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation
+package com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation
 
 import com.sun.jna.Callback
 import com.sun.jna.Function
@@ -21,7 +21,7 @@ import java.util.UUID
  * see [Documentation](http://developer.apple.com/documentation/Cocoa/Reference/ObjCRuntimeRef/Reference/reference.html)
  */
 @NonNls
-internal object Foundation {
+object Foundation {
 	private val myFoundationLibrary: FoundationLibrary = Native.load(
 		"Foundation",
 		FoundationLibrary::class.java, Collections.singletonMap("jna.encoding", "UTF8")

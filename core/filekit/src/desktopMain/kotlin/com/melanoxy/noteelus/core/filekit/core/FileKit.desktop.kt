@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core
+package com.melanoxy.noteelus.core.filekit.core
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

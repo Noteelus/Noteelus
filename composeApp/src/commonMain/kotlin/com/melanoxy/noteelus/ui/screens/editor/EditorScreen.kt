@@ -38,9 +38,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
-import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
+import com.melanoxy.noteelus.core.filekit.core.PickerMode
+import com.melanoxy.noteelus.core.filekit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.dialog_box_edit_before_import
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor

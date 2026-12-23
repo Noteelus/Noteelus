@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.awt
+package com.melanoxy.noteelus.core.filekit.core.platform.awt
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.awt.Dialog
 import java.awt.FileDialog

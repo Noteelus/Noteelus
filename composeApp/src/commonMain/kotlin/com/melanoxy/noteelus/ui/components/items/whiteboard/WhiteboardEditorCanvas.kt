@@ -73,8 +73,8 @@ import com.melanoxy.noteelus.data.whiteboard.ResizeHandle
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardOperations
-import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.LocalExplorerDrag
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement

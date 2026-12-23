@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.data.vault.uuidsIn
 import com.melanoxy.noteelus.notee.format.StoredAttachment
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
+import com.melanoxy.noteelus.core.filekit.core.PlatformInputStream
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.close
 import io.ktor.utils.io.writeFully

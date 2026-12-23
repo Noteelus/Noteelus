@@ -6,7 +6,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

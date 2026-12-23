@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.data.agenda
 
 import com.melanoxy.noteelus.di.NOTIFICATIONS_SWITCH
 import com.melanoxy.noteelus.di.UPDATE_SWITCH
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
+import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString

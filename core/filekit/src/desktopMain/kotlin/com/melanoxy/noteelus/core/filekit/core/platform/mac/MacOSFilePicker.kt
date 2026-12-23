@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac
+package com.melanoxy.noteelus.core.filekit.core.platform.mac
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitMacOSSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.Foundation
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.ID
+import com.melanoxy.noteelus.core.filekit.core.FileKitMacOSSettings
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
+import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.ID
 import java.io.File
 
 internal class MacOSFilePicker : PlatformFilePicker {

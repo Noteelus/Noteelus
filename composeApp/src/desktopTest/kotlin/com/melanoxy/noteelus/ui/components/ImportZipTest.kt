@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.data.vault.VaultFixture
 import com.melanoxy.noteelus.data.vault.editedZip
 import com.melanoxy.noteelus.data.vault.exportedFrom
 import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.CompletableDeferred

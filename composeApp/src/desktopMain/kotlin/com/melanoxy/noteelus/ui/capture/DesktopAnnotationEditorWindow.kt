@@ -113,13 +113,13 @@ import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.data.capture.computeAnnotationBackgroundLayout
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.vault.VaultState
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource

@@ -7,13 +7,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel

@@ -7,11 +7,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.di.initKoin
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformDirectory
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.designsystem.utils.ProvideSoftKeyboard
 import com.melanoxy.noteelus.core.designsystem.theme.LocalNavigationBarBackdrop
 import com.melanoxy.noteelus.core.designsystem.theme.NavigationBarBackdrop

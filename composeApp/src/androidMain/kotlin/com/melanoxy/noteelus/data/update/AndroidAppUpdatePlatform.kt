@@ -7,7 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKit
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel

@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.swing
+package com.melanoxy.noteelus.core.filekit.core.platform.swing
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import javax.swing.JFileChooser

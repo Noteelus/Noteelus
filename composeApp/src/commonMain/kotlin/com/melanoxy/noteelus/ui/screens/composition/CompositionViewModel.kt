@@ -309,7 +309,7 @@ import com.melanoxy.noteelus.notee.noteeMapTitleWrite
 import com.melanoxy.noteelus.notee.noteeMapUnitWrite
 import com.melanoxy.noteelus.notee.noteeMapUpdateStopWrite
 import com.melanoxy.noteelus.notee.normalizeMapPhotoForDisplay
-import com.melanoxy.noteelus.notee.readMapPhotoExif
+import com.melanoxy.noteelus.core.filekit.exif.readMapPhotoExif
 import com.melanoxy.noteelus.notee.readNoteeMap
 import com.melanoxy.noteelus.notee.readNoteeMapSettings
 import com.melanoxy.noteelus.notee.searchOnlinePlaces

@@ -1,12 +1,11 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core
+package com.melanoxy.noteelus.core.filekit.core
 
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
-import com.melanoxy.noteelus.data.services.ByteArrayRandomAccessSource
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
+import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream

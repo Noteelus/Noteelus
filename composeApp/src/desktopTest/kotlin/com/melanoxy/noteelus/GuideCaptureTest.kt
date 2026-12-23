@@ -106,7 +106,7 @@ import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.AppLanguage
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.DarkBackground
@@ -137,7 +137,7 @@ import com.melanoxy.noteelus.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
 import com.melanoxy.noteelus.ui.capture.SmallActionChip
 import com.melanoxy.noteelus.ui.capture.TrayPopoverCardContent
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapPhotoUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna
+package com.melanoxy.noteelus.core.filekit.core.platform.windows.jna
 
 import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.COM.IUnknown
@@ -6,9 +6,9 @@ import com.sun.jna.platform.win32.Guid
 import com.sun.jna.platform.win32.WinNT
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.PointerByReference
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna.ShTypes.GETPROPERTYSTOREFLAGS
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna.ShTypes.PROPERTYKEY
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.util.GuidFixed
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.jna.ShTypes.GETPROPERTYSTOREFLAGS
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.jna.ShTypes.PROPERTYKEY
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.util.GuidFixed
 
 internal interface IShellItemArray : IUnknown {
     fun BindToHandler(

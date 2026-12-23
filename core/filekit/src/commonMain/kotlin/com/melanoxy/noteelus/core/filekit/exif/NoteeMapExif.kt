@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.filekit.exif
 
 // Pure commonMain EXIF & XMP metadata reader extracting GPS coordinates (latitude/longitude) and
 // capture date (YYYY-MM-DD) from JPEG, HEIC/HEIF/AVIF, PNG, WebP, and TIFF photos. Works
@@ -35,7 +35,7 @@ private val EXIF_PREFIX = byteArrayOf(
     'E'.code.toByte(), 'x'.code.toByte(), 'i'.code.toByte(), 'f'.code.toByte(), 0x00, 0x00,
 )
 
-internal fun isHeifContainer(bytes: ByteArray): Boolean {
+fun isHeifContainer(bytes: ByteArray): Boolean {
     if (bytes.size < 12) return false
     if (!matchesAscii(bytes, 4, "ftyp")) return false
     val major = asciiFourCc(bytes, 8)

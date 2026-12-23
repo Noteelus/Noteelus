@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.lock
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.Foundation
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.ID
+import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
+import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.ID
 import com.sun.jna.Callback
 import com.sun.jna.CallbackReference
 import com.sun.jna.Function

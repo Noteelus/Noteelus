@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.util
+package com.melanoxy.noteelus.core.filekit.core.util
 
 import platform.PhotosUI.PHPickerResult
 import platform.PhotosUI.PHPickerViewController

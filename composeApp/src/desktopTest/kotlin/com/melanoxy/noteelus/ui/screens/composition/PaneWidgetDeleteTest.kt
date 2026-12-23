@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus

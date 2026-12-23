@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core
+package com.melanoxy.noteelus.core.filekit.core
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.util.DocumentPickerDelegate
-import com.melanoxy.noteelus.ui.components.fileKit.core.util.PhPickerDelegate
-import com.melanoxy.noteelus.ui.components.fileKit.core.util.PhPickerDismissDelegate
+import com.melanoxy.noteelus.core.filekit.core.util.DocumentPickerDelegate
+import com.melanoxy.noteelus.core.filekit.core.util.PhPickerDelegate
+import com.melanoxy.noteelus.core.filekit.core.util.PhPickerDismissDelegate
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO

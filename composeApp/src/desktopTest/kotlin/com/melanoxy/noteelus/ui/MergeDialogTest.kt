@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode

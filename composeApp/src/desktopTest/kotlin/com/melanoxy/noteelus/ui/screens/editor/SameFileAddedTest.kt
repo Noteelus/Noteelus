@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import com.melanoxy.noteelus.data.services.goneFileNames
 import com.melanoxy.noteelus.data.vault.isAStoredName
-import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.drop.ClipboardPaste
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

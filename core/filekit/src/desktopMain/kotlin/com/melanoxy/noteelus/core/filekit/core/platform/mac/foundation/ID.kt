@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation
+package com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation
 
 import com.sun.jna.NativeLong
 
 /**
  * Could be an address in memory (if pointer to a class or method) or a value (like 0 or 1)
  */
-internal class ID : NativeLong {
+class ID : NativeLong {
 	constructor()
 
 	constructor(peer: Long) : super(peer)

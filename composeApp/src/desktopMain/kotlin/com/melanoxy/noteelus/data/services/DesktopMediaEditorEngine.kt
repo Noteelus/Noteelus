@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.data.services
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
+import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

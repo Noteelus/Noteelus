@@ -30,8 +30,8 @@ import com.melanoxy.noteelus.notee.noteeFoldsOf
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import kotlinx.coroutines.CompletableDeferred
 import java.util.concurrent.atomic.AtomicInteger
-import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.drop.ClipboardPaste
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

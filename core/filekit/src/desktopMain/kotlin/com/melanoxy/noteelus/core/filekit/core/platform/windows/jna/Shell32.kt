@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna
+package com.melanoxy.noteelus.core.filekit.core.platform.windows.jna
 
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -9,7 +9,7 @@ import com.sun.jna.ptr.PointerByReference
 import com.sun.jna.win32.W32APIOptions
 
 
-internal interface Shell32 : com.sun.jna.platform.win32.Shell32 {
+interface Shell32 : com.sun.jna.platform.win32.Shell32 {
     fun SHCreateItemFromParsingName(
         pszPath: WString?,
         pbc: Pointer?,

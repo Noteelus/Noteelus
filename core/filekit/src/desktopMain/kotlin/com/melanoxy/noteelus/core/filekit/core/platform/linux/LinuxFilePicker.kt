@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.linux
+package com.melanoxy.noteelus.core.filekit.core.platform.linux
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.awt.AwtFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.swing.SwingFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.xdg.XdgFilePickerPortal
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.awt.AwtFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.swing.SwingFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.xdg.XdgFilePickerPortal
 import java.io.File
 
 /**

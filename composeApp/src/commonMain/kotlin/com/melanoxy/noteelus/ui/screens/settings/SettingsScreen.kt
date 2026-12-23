@@ -163,7 +163,7 @@ import com.melanoxy.noteelus.data.services.CrashEventReporter
 import com.melanoxy.noteelus.data.services.DesktopGraphicsBridge
 import com.melanoxy.noteelus.data.services.DesktopRenderApiMode
 import com.melanoxy.noteelus.data.services.DesktopVsyncMode
-import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.buildGitHubCrashIssueUrl

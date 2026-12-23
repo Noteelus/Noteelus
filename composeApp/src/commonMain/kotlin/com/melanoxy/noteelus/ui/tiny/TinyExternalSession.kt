@@ -15,7 +15,7 @@ import com.melanoxy.noteelus.data.services.memoryForAnImport
 import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.ui.components.DocumentImportSummary
 import com.melanoxy.noteelus.ui.components.IMPORTED_EXTENSIONS
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.importLostLine
 import com.melanoxy.noteelus.ui.components.normalizeImportTitle
 import com.melanoxy.noteelus.ui.components.saveAndSummarizeImportedNotes

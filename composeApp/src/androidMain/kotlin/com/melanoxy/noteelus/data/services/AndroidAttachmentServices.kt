@@ -13,8 +13,8 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitNotInitializedException
+import com.melanoxy.noteelus.core.filekit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKitNotInitializedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

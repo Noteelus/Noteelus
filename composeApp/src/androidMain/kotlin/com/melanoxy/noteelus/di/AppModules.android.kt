@@ -41,8 +41,8 @@ import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.AndroidDriveAuth
 import com.melanoxy.noteelus.data.drive.AndroidDriveBackgroundSync
 import com.melanoxy.noteelus.data.drive.driveHttpClient
-import com.melanoxy.noteelus.ui.components.fileDrop.AndroidClipboardAttachments
-import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
+import com.melanoxy.noteelus.core.filekit.drop.AndroidClipboardAttachments
+import com.melanoxy.noteelus.core.filekit.drop.ClipboardAttachments
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AndroidSystemUnlock

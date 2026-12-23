@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
 import com.melanoxy.noteelus.core.crypto.ByteSink
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 

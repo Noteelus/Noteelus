@@ -102,12 +102,12 @@ import com.melanoxy.noteelus.data.semantic.buildCrossTabSuggestions
 import com.melanoxy.noteelus.data.semantic.orderAgendaPickerItems
 import com.melanoxy.noteelus.core.common.PlatformCategory
 import com.melanoxy.noteelus.core.common.getPlatform
-import com.melanoxy.noteelus.data.services.FilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.FilePicker
+import com.melanoxy.noteelus.core.filekit.core.FileKit
 import org.koin.mp.KoinPlatform
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PickerMode
+import com.melanoxy.noteelus.core.filekit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.containerSwatches
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton

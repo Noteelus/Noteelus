@@ -3,8 +3,8 @@ package com.melanoxy.noteelus.data.services
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
+import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.computeDroppedEffectStartMs
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.mapRootPointerToTimelineMs
 import kotlinx.coroutines.runBlocking

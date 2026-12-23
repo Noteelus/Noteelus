@@ -1,15 +1,14 @@
-package com.melanoxy.noteelus.ui.components.fileKit
+package com.melanoxy.noteelus.core.filekit
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import com.melanoxy.noteelus.data.services.FilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.PickerMode
+import com.melanoxy.noteelus.core.filekit.core.PickerType
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform
 
@@ -67,4 +66,4 @@ fun <Out> rememberFilePickerLauncher(
 }
 
 @Composable
-internal expect fun InitFileKit()
+expect fun InitFileKit()

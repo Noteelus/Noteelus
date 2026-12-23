@@ -107,7 +107,7 @@ import com.melanoxy.noteelus.core.resources.top_bar_search_page_badge
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
-import com.melanoxy.noteelus.ui.components.fileKit.InitFileKit
+import com.melanoxy.noteelus.core.filekit.InitFileKit
 import com.melanoxy.noteelus.ui.components.fileTree.Bonsai
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement

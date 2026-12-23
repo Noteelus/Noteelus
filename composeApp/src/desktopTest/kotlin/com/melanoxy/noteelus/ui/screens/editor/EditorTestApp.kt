@@ -28,7 +28,7 @@ import com.melanoxy.noteelus.data.services.FakePdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.FakeSoundPlayer
 import com.melanoxy.noteelus.data.services.FakeVideoPlayer
 import com.melanoxy.noteelus.data.services.FileOpener
-import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.RecordingFileOpener
 import com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer
@@ -45,7 +45,7 @@ import com.melanoxy.noteelus.notee.noteeSharedBlocksOf
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction

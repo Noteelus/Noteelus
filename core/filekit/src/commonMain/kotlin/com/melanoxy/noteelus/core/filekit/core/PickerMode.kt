@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core
+package com.melanoxy.noteelus.core.filekit.core
 
 public sealed class PickerMode<Out> {
     public abstract fun parseResult(value: PlatformFiles?): Out?

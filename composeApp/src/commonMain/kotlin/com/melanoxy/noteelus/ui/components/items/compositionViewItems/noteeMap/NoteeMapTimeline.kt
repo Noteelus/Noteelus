@@ -59,9 +59,9 @@ import com.melanoxy.noteelus.notee.NoteeMapTransport
 import com.melanoxy.noteelus.notee.NoteeMapUnit
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.notee.formatMapDistance
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
-import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
+import com.melanoxy.noteelus.core.filekit.core.PickerMode
+import com.melanoxy.noteelus.core.filekit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

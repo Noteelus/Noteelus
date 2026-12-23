@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.util
+package com.melanoxy.noteelus.core.filekit.core.platform.util
 
-internal object PlatformUtil {
+object PlatformUtil {
 	val current: Platform
 		get() {
 			val system = System.getProperty("os.name").lowercase()
@@ -20,7 +20,7 @@ internal object PlatformUtil {
 		}
 }
 
-internal enum class Platform {
+enum class Platform {
 	Linux,
 	MacOS,
 	Windows

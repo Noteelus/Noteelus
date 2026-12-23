@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import com.melanoxy.noteelus.data.services.FakeSoundPlayer
 import com.melanoxy.noteelus.data.services.FakeVideoPlayer
 import com.melanoxy.noteelus.data.services.FileOpener
-import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl

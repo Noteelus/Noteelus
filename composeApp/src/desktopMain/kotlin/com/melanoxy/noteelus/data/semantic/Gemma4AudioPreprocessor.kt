@@ -3,8 +3,8 @@ package com.melanoxy.noteelus.data.semantic
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.services.LocalVideoStreamServer
 import com.melanoxy.noteelus.data.services.resolveDesktopBinary
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
+import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
 import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

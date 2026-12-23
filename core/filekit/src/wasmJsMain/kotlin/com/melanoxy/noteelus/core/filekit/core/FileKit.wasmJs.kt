@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core
+package com.melanoxy.noteelus.core.filekit.core
 
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -104,7 +104,7 @@ private fun jsTriggerDownload(bytes: JsAny, fileName: String): Unit = js(
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal fun triggerBrowserDownload(fileName: String, bytes: ByteArray) {
+fun triggerBrowserDownload(fileName: String, bytes: ByteArray) {
     val arr = jsCreateUint8Array(bytes.size)
     for (i in bytes.indices) {
         jsSetUint8(arr, i, bytes[i].toInt() and 0xFF)

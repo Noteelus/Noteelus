@@ -87,10 +87,10 @@ import com.melanoxy.noteelus.notee.NoteeMapTimelineMode
 import com.melanoxy.noteelus.notee.NoteeMapUnit
 import com.melanoxy.noteelus.notee.WorldAtlas
 import com.melanoxy.noteelus.notee.haversineDistanceKm
-import com.melanoxy.noteelus.notee.readMapPhotoExif
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
-import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
+import com.melanoxy.noteelus.core.filekit.exif.readMapPhotoExif
+import com.melanoxy.noteelus.core.filekit.core.PickerMode
+import com.melanoxy.noteelus.core.filekit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack

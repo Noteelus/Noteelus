@@ -7,10 +7,10 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
 import com.melanoxy.noteelus.data.lan.LanPeer
-import com.melanoxy.noteelus.data.services.FilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.FilePicker
+import com.melanoxy.noteelus.core.filekit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.PickerMode
+import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi

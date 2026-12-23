@@ -1,14 +1,14 @@
-package com.melanoxy.noteelus.ui.components.fileKit
+package com.melanoxy.noteelus.core.filekit
 
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKit
 
 @Composable
-internal actual fun InitFileKit() {
+actual fun InitFileKit() {
     if (!LocalInspectionMode.current) {
         val context = LocalContext.current
         val registry = LocalActivityResultRegistryOwner.current?.activityResultRegistry

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.lock
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.util.GuidFixed
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.util.GuidFixed
 import com.sun.jna.Function
 import com.sun.jna.Native
 import com.sun.jna.Pointer

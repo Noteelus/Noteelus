@@ -25,7 +25,7 @@ import com.melanoxy.noteelus.data.drive.DriveSyncStage
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.noteRepository.FakeFolderDao

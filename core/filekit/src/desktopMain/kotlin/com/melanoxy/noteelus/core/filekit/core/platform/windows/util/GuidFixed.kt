@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.util
+package com.melanoxy.noteelus.core.filekit.core.platform.windows.util
 
 import com.sun.jna.platform.win32.Guid
 
@@ -10,7 +10,7 @@ import com.sun.jna.platform.win32.Guid
  * This is a workaround to use the fixed CLSID and IID.
  * Declaring getFieldOrder() in the class works as expected.
  */
-internal object GuidFixed {
+object GuidFixed {
     class CLSID(guid: String) : Guid.CLSID(guid) {
         override fun getFieldOrder(): List<String> =
             listOf("Data1", "Data2", "Data3", "Data4")

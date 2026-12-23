@@ -23,7 +23,7 @@ import androidx.compose.ui.input.key.Key
 import com.melanoxy.noteelus.data.install.PhoneInstallOffer
 import com.melanoxy.noteelus.data.install.PhoneInstallSession
 import com.melanoxy.noteelus.data.install.PhoneInstaller
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.lock.PasswordCheck
@@ -39,7 +39,7 @@ import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.NativeText
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

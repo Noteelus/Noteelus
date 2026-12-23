@@ -40,7 +40,7 @@ import com.melanoxy.noteelus.core.resources.drive_sign_out_confirm_title
 import com.melanoxy.noteelus.core.resources.drive_sync_now
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 import org.jetbrains.compose.resources.getString

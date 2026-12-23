@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.filekit.exif
 
 import android.media.ExifInterface
 import java.io.ByteArrayInputStream

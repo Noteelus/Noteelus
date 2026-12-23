@@ -33,7 +33,7 @@ import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.core.database.entities.userPreferences.keptDesktopLayout
 import com.melanoxy.noteelus.core.database.entities.userPreferences.keptLayoutMode
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.DEFAULT_SPLIT_POSITION
 import com.melanoxy.noteelus.core.database.model.DesktopLayout
 import com.melanoxy.noteelus.core.database.model.LayoutMode

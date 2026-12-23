@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.keychain
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.Foundation
+import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary

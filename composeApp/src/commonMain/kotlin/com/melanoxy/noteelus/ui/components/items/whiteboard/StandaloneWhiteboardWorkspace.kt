@@ -45,9 +45,9 @@ import com.melanoxy.noteelus.notee.formatNoteeBoardFence
 import com.melanoxy.noteelus.notee.noteeBoardKindOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocksUnprobed
 import com.melanoxy.noteelus.notee.parseNoteeBoardFence
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
-import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
+import com.melanoxy.noteelus.core.filekit.core.PickerMode
+import com.melanoxy.noteelus.core.filekit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.WhiteboardPeekHost
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.rememberWhiteboardRenderAssets
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabMenuAction

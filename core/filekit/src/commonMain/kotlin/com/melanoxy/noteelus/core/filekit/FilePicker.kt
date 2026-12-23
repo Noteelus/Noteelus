@@ -1,13 +1,13 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.filekit
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
-import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.fileKit.core.imageExtensions
-import com.melanoxy.noteelus.ui.components.fileKit.core.imageWithMetadataExtensions
-import com.melanoxy.noteelus.ui.components.fileKit.core.videoExtensions
+import com.melanoxy.noteelus.core.filekit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.PickerMode
+import com.melanoxy.noteelus.core.filekit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.imageExtensions
+import com.melanoxy.noteelus.core.filekit.core.imageWithMetadataExtensions
+import com.melanoxy.noteelus.core.filekit.core.videoExtensions
 
 // Where Importer gets its files: the system's open dialog in the app, a fake in the tests
 interface FilePicker {

@@ -51,8 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import com.melanoxy.noteelus.core.database.model.isPasteKey
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
-import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.screens.composition.landingLine
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.LayoutCoordinates

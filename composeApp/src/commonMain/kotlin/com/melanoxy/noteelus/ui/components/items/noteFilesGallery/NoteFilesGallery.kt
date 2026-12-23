@@ -137,9 +137,9 @@ import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.PdfPageImage
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
-import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
+import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.items.drive.attachmentShareMenuEntries
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLongPress

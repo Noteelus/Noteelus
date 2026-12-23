@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.services
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.melanoxy.noteelus.data.agenda.AgendaReminderBatch
 import com.melanoxy.noteelus.data.agenda.AgendaReminderNotifier
-import com.melanoxy.noteelus.ui.components.fileKit.core.triggerBrowserDownload
+import com.melanoxy.noteelus.core.filekit.core.triggerBrowserDownload
 import io.ktor.http.encodeURLQueryComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

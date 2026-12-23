@@ -1,14 +1,12 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna
+package com.melanoxy.noteelus.core.filekit.core.platform.windows.jna
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna.IFileDialog
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna.ModalWindow
 import com.sun.jna.Pointer
 import com.sun.jna.WString
 import com.sun.jna.platform.win32.Guid
 import com.sun.jna.platform.win32.WinNT
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.PointerByReference
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna.ShTypes.COMDLG_FILTERSPEC
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.jna.ShTypes.COMDLG_FILTERSPEC
 
 internal open class FileDialog : ModalWindow, IFileDialog {
     constructor()

@@ -98,8 +98,8 @@ import com.melanoxy.noteelus.data.services.editedFileNameFor
 import com.melanoxy.noteelus.data.services.mapPreviewPositionToSourceMs
 import com.melanoxy.noteelus.data.services.mapSourcePositionToPreviewMs
 import com.melanoxy.noteelus.data.vault.VaultState
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.fileKit.core.extension
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.extension
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTimeOf
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.CONTROL

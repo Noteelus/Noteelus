@@ -91,7 +91,7 @@ import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
 import com.melanoxy.noteelus.core.database.model.isPasteKey
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.core.database.model.toShortcut
-import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
+import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.LocalIsDrawerOpen

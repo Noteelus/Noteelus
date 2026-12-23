@@ -1,18 +1,18 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform
+package com.melanoxy.noteelus.core.filekit.core.platform
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.awt.AwtFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.awt.AwtFileSaver
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.linux.LinuxFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.MacOSFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.swing.SwingFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.WindowsFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.xdg.XdgFilePickerPortal
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.platform.awt.AwtFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.awt.AwtFileSaver
+import com.melanoxy.noteelus.core.filekit.core.platform.linux.LinuxFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.mac.MacOSFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.swing.SwingFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
+import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.WindowsFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.xdg.XdgFilePickerPortal
 import java.io.File
 
-internal interface PlatformFilePicker {
+interface PlatformFilePicker {
     suspend fun pickFile(
         initialDirectory: String?,
         fileExtensions: List<String>?,

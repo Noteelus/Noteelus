@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core
+package com.melanoxy.noteelus.core.filekit.core
 
 import android.Manifest
 import android.content.ContentUris
@@ -22,7 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly
 import androidx.annotation.RequiresApi
-import com.melanoxy.noteelus.notee.readMapPhotoExif
+import com.melanoxy.noteelus.core.filekit.exif.readMapPhotoExif
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
@@ -47,7 +47,7 @@ actual object FileKit {
     }
 
     // The activity InitFileKit was given, which Partager opens the share sheet from
-    internal val currentContext: Context?
+    val currentContext: Context?
         get() = context.get()
 
     actual suspend fun <Out> pickFile(

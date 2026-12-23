@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileDrop
+package com.melanoxy.noteelus.core.filekit.drop
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
@@ -17,7 +17,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import java.awt.dnd.DropTargetDragEvent
 import java.awt.dnd.DropTargetDropEvent
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import java.awt.Image
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor

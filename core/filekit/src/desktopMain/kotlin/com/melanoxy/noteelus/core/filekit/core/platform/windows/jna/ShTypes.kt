@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna
+package com.melanoxy.noteelus.core.filekit.core.platform.windows.jna
 
 import com.sun.jna.Structure
 import com.sun.jna.Structure.FieldOrder

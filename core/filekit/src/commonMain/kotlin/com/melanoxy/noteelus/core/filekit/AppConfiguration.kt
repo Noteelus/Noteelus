@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.data.local.domain.model
+package com.melanoxy.noteelus.core.filekit
 
 import androidx.compose.ui.unit.Dp
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.PlatformDirectory
 
 data class AppConfiguration(
     val screenWidthInDp: Dp,

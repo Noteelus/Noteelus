@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna
+package com.melanoxy.noteelus.core.filekit.core.platform.windows.jna
 
 import com.sun.jna.platform.win32.WinNT
 import com.sun.jna.ptr.PointerByReference
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.util.GuidFixed
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.util.GuidFixed
 
 
 internal interface IFileOpenDialog : IFileDialog {

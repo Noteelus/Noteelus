@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.fileDrop
+package com.melanoxy.noteelus.core.filekit.drop
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 
 // Files dragged from the system onto this element: the Finder's or the Explorer's. canDrop is asked
 // when a drag of files comes in, and a false leaves the system's « not here » cursor. onMove and

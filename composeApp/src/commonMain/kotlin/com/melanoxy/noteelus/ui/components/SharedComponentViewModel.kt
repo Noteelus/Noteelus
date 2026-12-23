@@ -59,7 +59,7 @@ import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.BrowserOpener
-import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InstalledBrowser
@@ -149,7 +149,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.core.resources.snackbar_all_notes_exported
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement

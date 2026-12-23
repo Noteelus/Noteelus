@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna
+package com.melanoxy.noteelus.core.filekit.core.platform.windows.jna
 
 import com.sun.jna.platform.win32.COM.IUnknown
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinNT
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.util.GuidFixed
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.util.GuidFixed
 
 
 internal interface IModalWindow : IUnknown {

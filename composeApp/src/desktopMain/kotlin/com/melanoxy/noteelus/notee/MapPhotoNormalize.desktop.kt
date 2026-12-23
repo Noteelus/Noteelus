@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.core.filekit.exif.isHeifContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

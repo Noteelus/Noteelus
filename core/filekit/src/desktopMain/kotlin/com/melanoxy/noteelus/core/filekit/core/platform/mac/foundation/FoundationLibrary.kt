@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation
+package com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation
 
 import com.sun.jna.Callback
 import com.sun.jna.Library

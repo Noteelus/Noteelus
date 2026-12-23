@@ -44,9 +44,9 @@ import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.CrashNet
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
-import com.melanoxy.noteelus.data.services.FileKitPicker
+import com.melanoxy.noteelus.core.filekit.FileKitPicker
 import com.melanoxy.noteelus.data.services.FileKitSaver
-import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl

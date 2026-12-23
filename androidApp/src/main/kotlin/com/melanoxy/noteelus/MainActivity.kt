@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.keepWindowSecure
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -49,8 +49,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.core.PlatformDirectory
 import com.melanoxy.noteelus.core.designsystem.utils.ProvideSoftKeyboard
 import com.melanoxy.noteelus.core.designsystem.theme.LocalNavigationBarBackdrop
 import com.melanoxy.noteelus.core.designsystem.theme.NavigationBarBackdrop

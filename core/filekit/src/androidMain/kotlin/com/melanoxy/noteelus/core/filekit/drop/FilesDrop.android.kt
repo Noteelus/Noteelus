@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileDrop
+package com.melanoxy.noteelus.core.filekit.drop
 
 import android.content.ClipboardManager
 import android.content.Context
@@ -6,7 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date

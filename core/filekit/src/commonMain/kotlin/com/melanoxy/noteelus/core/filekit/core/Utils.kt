@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core
+package com.melanoxy.noteelus.core.filekit.core
 
 internal val imageExtensions = listOf("png", "jpg", "jpeg", "gif", "bmp", "webp")
 internal val imageWithMetadataExtensions = listOf("jpg", "jpeg", "png", "webp", "heic", "heif", "tif", "tiff")

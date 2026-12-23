@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core
+package com.melanoxy.noteelus.core.filekit.core
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 

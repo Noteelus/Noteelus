@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileDrop
+package com.melanoxy.noteelus.core.filekit.drop
 
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable

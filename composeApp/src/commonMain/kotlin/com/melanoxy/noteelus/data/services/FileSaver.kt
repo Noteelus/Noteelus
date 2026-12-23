@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKit
 
 // Where Télécharger puts a file: the system's save dialog in the app, a fake in the tests
 interface FileSaver {

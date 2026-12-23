@@ -42,8 +42,8 @@ import com.melanoxy.noteelus.ui.capture.normalizePreviewUrl
 import com.melanoxy.noteelus.ui.capture.openClipboardExternalUrl
 import com.melanoxy.noteelus.ui.capture.resolveOverlayScreens
 import com.melanoxy.noteelus.ui.capture.revealFileInFileManager
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.core.common.NativeText
 import androidx.compose.runtime.Composable

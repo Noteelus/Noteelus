@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.notee.format.toggleBold
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_X
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_Y
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen

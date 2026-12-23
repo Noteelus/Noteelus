@@ -18,7 +18,7 @@ import com.melanoxy.noteelus.data.demo.DEMO_NOTES
 import com.melanoxy.noteelus.data.demo.DemoContent
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.AppLanguage
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
@@ -35,11 +35,11 @@ import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.data.services.letGoOfVideos
 import com.melanoxy.noteelus.notee.NoteeKey
 import com.melanoxy.noteelus.notee.NoteeTableAligner
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.Foundation
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna.Shell32
+import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
+import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
+import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
+import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.core.filekit.core.platform.windows.jna.Shell32
 import com.melanoxy.noteelus.ui.components.fileTree.formatLocalDate
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem

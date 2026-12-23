@@ -69,6 +69,7 @@ dependencies {
     // The modules MainApplication and MainActivity name themselves
     implementation(projects.core.common)
     implementation(projects.core.designsystem)
+    implementation(projects.core.filekit)
     implementation(libs.androidx.activity.compose)
     // MainActivity is a FragmentActivity: BiometricPrompt shows from one
     implementation(libs.androidx.fragment)

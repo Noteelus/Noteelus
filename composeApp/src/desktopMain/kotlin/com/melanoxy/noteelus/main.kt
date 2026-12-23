@@ -107,7 +107,7 @@ import com.melanoxy.noteelus.data.keychain.DesktopGlobalHotkey
 import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.core.database.databaseFile
-import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.services.DesktopSingleInstanceServer
 import com.melanoxy.noteelus.data.services.DesktopGraphicsConfig
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
@@ -120,9 +120,9 @@ import com.melanoxy.noteelus.data.services.tryForwardToRunningInstance
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.di.initKoin
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.PlatformDirectory
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.selftest.SELF_TEST_ARGUMENT
 import com.melanoxy.noteelus.selftest.runSelfTest
 import com.melanoxy.noteelus.demo.DEMO_ARGUMENT

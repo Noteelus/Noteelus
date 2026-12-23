@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.data.services
 
 import android.app.Activity
 import android.content.Intent
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitNotInitializedException
+import com.melanoxy.noteelus.core.filekit.core.FileKit
+import com.melanoxy.noteelus.core.filekit.core.FileKitNotInitializedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

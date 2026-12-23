@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.core.filekit.exif.isHeifContainer
+import com.melanoxy.noteelus.core.filekit.exif.readMapPhotoExif
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.test.Test

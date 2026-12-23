@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.fileKit.core.platform.xdg
+package com.melanoxy.noteelus.core.filekit.core.platform.xdg
 
 import com.sun.jna.Native
-import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
-import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
+import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
 import kotlinx.coroutines.CompletableDeferred
 import org.freedesktop.dbus.DBusMatchRule
 import org.freedesktop.dbus.DBusPath

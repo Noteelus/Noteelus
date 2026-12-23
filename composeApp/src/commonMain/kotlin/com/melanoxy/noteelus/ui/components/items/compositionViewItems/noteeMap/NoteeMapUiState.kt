@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import com.melanoxy.noteelus.notee.MapPhotoExif
+import com.melanoxy.noteelus.core.filekit.exif.MapPhotoExif
 import com.melanoxy.noteelus.notee.MapPlace
 import com.melanoxy.noteelus.notee.NoteeMapStats
 import com.melanoxy.noteelus.notee.NoteeMapStop
