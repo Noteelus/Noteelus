@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.mcp
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
-import com.melanoxy.noteelus.data.drive.STORED_NAME
+import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.data.drive.md5Hex
 import com.melanoxy.noteelus.data.drive.mimeTypeOf
 import com.melanoxy.noteelus.core.database.dao.ContainerDao

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.drive.STORED_NAME
+import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeNoteLink
 import com.melanoxy.noteelus.notee.NoteeShownValue

@@ -310,6 +310,19 @@ def plan(graph, layout, module):
             if other in inside:
                 inner.update(n for n in names if graph.sources[other].names.get(n) == "internal")
     print(f"internal names used from outside: {len(inner)} {sorted(inner)[:12]}")
+    # A test's helper is seen by the tests of its own module only: the tests that stay behind
+    # and use one that leaves have to get it another way
+    left = collections.defaultdict(lambda: (set(), set()))
+    for user, used in graph.uses.items():
+        if user in inside or not graph.sources[user].is_test:
+            continue
+        for other, names in used.items():
+            if other in inside and graph.sources[other].is_test:
+                left[other][0].update(names)
+                left[other][1].add(short(user))
+    print(f"TEST HELPERS that leave, used by tests that stay: {len(left)}")
+    for other, (names, users) in sorted(left.items(), key=lambda item: -len(item[1][1])):
+        print(f"   {short(other)} {sorted(names)[:8]} <- {len(users)}: {sorted(users)[:6]}")
     return chosen, blockers
 
 

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.search
 
-import com.melanoxy.noteelus.data.drive.STORED_NAME
+import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.note.holdsItsText

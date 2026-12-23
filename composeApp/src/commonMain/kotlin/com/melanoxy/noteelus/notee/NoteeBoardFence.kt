@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.notee
 
-import com.melanoxy.noteelus.data.drive.STORED_NAME
+import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_DEFAULT_HEIGHT_DP
 import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_MAX_HEIGHT_DP
 import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_MIN_HEIGHT_DP

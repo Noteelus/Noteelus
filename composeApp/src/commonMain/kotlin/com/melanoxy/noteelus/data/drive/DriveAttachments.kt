@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
 import com.melanoxy.noteelus.core.database.dao.SealedDao
@@ -48,11 +49,6 @@ const val DRIVE_ATTACHMENTS_NAME = "Attachments"
 
 // So many files go across at once: a large video never holds back the others for long
 private const val FILES_AT_ONCE = 3
-
-// The names the app gives the files it keeps (storageFileName): a random uuid and a plain
-// extension. Nothing else of the data folder, as its crash log or its key files, is ever sent or
-// written by a note that names it
-internal val STORED_NAME = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(\\.[A-Za-z0-9]{1,16})?")
 
 // Where a file a note uses and this device lacks stands with Drive. A file in no state is not
 // looked for on Drive, as without an account: the pane says it is not on this device

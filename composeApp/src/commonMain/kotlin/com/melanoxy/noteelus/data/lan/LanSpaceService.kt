@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.lan
 
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
-import com.melanoxy.noteelus.data.drive.STORED_NAME
+import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.data.drive.md5Hex
 import com.melanoxy.noteelus.core.database.NoteeDatabase
