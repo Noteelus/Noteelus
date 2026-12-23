@@ -190,6 +190,9 @@ class MediaEditorDialogTest {
             // Enabling "Edit before import" then clicking "Add new files" keeps Join dialog open and waits for picker
             screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
             screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
+            app.waitUntil("Media picker requested via FilePicker") { app.filePicker.requests.isNotEmpty() }
+            val requestedExtensions = app.filePicker.requests.last()
+            assertTrue("png" in requestedExtensions && "mp4" in requestedExtensions, "Expected image/video extensions, got $requestedExtensions")
             app.settle()
             assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_edit_before_import))))
 

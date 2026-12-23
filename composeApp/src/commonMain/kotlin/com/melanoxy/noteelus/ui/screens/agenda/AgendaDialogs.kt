@@ -102,7 +102,9 @@ import com.melanoxy.noteelus.data.semantic.buildCrossTabSuggestions
 import com.melanoxy.noteelus.data.semantic.orderAgendaPickerItems
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
+import org.koin.mp.KoinPlatform
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
@@ -2563,7 +2565,13 @@ fun AgendaNotePickerDialog(
     onImportAttachment: ((file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Unit)? = null,
     onCreateEvent: ((initialTitle: String) -> Unit)? = null,
     onPickLocalFile: (suspend () -> AgendaPickedLocalFile?) = {
-        FileKit.pickFile(type = PickerType.File(), mode = PickerMode.Single)?.let { pf ->
+        val picker = KoinPlatform.getKoinOrNull()?.getOrNull<FilePicker>()
+        val picked = if (picker != null) {
+            picker.pick(type = PickerType.File(), mode = PickerMode.Single)
+        } else {
+            FileKit.pickFile(type = PickerType.File(), mode = PickerMode.Single)
+        }
+        picked?.let { pf ->
             AgendaPickedLocalFile(
                 name = pf.name,
                 extension = pf.name.substringAfterLast('.', "").takeIf { '.' in pf.name }.orEmpty(),
