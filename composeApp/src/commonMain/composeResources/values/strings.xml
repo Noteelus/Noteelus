@@ -2711,4 +2711,7 @@
     <string name="gallery_confirm_delete_standalone_message">This file is stored only in Media and will be permanently removed.</string>
     <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 file imported to Media</item><item quantity="other">%1$d files imported to Media</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 file deleted</item><item quantity="other">%1$d files deleted</item></plurals>
+    <string name="color_add_custom">Add custom color</string>
+    <string name="color_custom_remove">Remove custom color</string>
+    <string name="color_custom_confirm">OK</string>
 </resources>

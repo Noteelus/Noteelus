@@ -2706,4 +2706,7 @@
     <string name="gallery_confirm_delete_standalone_message">Ce fichier n’est stocké que dans Médias et sera définitivement supprimé.</string>
     <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 fichier importé dans Médias</item><item quantity="other">%1$d fichiers importés dans Médias</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 fichier supprimé</item><item quantity="other">%1$d fichiers supprimés</item></plurals>
+    <string name="color_add_custom">Ajouter une couleur</string>
+    <string name="color_custom_remove">Supprimer la couleur</string>
+    <string name="color_custom_confirm">OK</string>
 </resources>

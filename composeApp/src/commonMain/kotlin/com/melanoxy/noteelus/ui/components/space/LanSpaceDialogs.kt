@@ -178,12 +178,23 @@ fun CreateLanSpaceDialog(
                             ),
                         )
                     }
-                    SettingsAccentDots(swatches, selectedIndex) { idx ->
-                        if (!working) {
-                            val clicked = AccentColor.entries[idx]
-                            chosenColor = if (chosenColor == clicked) null else clicked
-                        }
-                    }
+                    SettingsAccentDots(
+                        swatches = swatches,
+                        selectedIndex = selectedIndex,
+                        onSelect = { idx ->
+                            if (!working) {
+                                val clicked = AccentColor.entries[idx]
+                                chosenColor = if (chosenColor == clicked) null else clicked
+                            }
+                        },
+                        selectedCustomHex = (chosenColor as? AccentColor.Custom)?.hex,
+                        onSelectCustomHex = { hex ->
+                            if (!working) {
+                                val clicked = AccentColor.Custom(hex)
+                                chosenColor = if (chosenColor == clicked) null else clicked
+                            }
+                        },
+                    )
                 }
 
                 NoteeDialogTextField(

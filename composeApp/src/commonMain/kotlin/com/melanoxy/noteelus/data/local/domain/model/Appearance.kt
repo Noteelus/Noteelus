@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.local.domain.model
 
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+
 // The settings of Réglages version 2, kept on this device. Each default is how the app looked and
 // behaved before them, so nothing changes until the user picks something
 
@@ -8,8 +10,33 @@ enum class ThemeMode { System, Light, Dark }
 // The dark theme's background, from the owner's three: a neutral grey, a blue-black, a warm brown-black
 enum class DarkBackground { Graphite, Ink, Moka }
 
-// Coral is the app's colour until now
-enum class AccentColor { Coral, Blue, Green, Violet, Gold }
+// Coral is the app's colour until now; Custom stores a canonical #RRGGBB hex string.
+sealed class AccentColor(val name: String) {
+    data object Coral : AccentColor("Coral")
+    data object Blue : AccentColor("Blue")
+    data object Green : AccentColor("Green")
+    data object Violet : AccentColor("Violet")
+    data object Gold : AccentColor("Gold")
+    data class Custom(val hex: String) : AccentColor(normalizeHexColor(hex) ?: "#FF876F") {
+        override fun equals(other: Any?): Boolean =
+            other is Custom && name.equals(other.name, ignoreCase = true)
+
+        override fun hashCode(): Int = name.uppercase().hashCode()
+    }
+
+    companion object {
+        val entries: List<AccentColor> by lazy { listOf(Coral, Blue, Green, Violet, Gold) }
+
+        fun fromWire(raw: String?): AccentColor? {
+            if (raw.isNullOrBlank()) return null
+            val trimmed = raw.trim()
+            entries.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }?.let { return it }
+            return normalizeHexColor(trimmed)?.let(::Custom)
+        }
+
+        fun fromWireOrDefault(raw: String?): AccentColor = fromWire(raw) ?: Coral
+    }
+}
 
 // System follows the device's language
 enum class AppLanguage { System, French, English, Spanish, Portuguese, Russian, Turkish, Chinese }

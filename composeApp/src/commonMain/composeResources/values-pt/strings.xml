@@ -2711,4 +2711,7 @@
     <string name="gallery_confirm_delete_standalone_message">Este ficheiro está guardado apenas em Mídia e será removido permanentemente.</string>
     <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 ficheiro importado para Mídia</item><item quantity="other">%1$d ficheiros importados para Mídia</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 ficheiro excluído</item><item quantity="other">%1$d ficheiros excluídos</item></plurals>
+    <string name="color_add_custom">Adicionar cor personalizada</string>
+    <string name="color_custom_remove">Remover cor</string>
+    <string name="color_custom_confirm">OK</string>
 </resources>

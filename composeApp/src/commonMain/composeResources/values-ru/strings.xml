@@ -2775,4 +2775,7 @@
     <string name="gallery_confirm_delete_standalone_message">Этот файл хранится только в Медиа и будет удалён безвозвратно.</string>
     <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 файл импортирован в Медиа</item><item quantity="few">%1$d файла импортированы в Медиа</item><item quantity="many">%1$d файлов импортировано в Медиа</item><item quantity="other">%1$d файлов импортировано в Медиа</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 файл удалён</item><item quantity="few">%1$d файла удалены</item><item quantity="many">%1$d файлов удалено</item><item quantity="other">%1$d файлов удалено</item></plurals>
+    <string name="color_add_custom">Добавить свой цвет</string>
+    <string name="color_custom_remove">Удалить цвет</string>
+    <string name="color_custom_confirm">OK</string>
 </resources>

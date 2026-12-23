@@ -5,6 +5,9 @@ import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
@@ -66,9 +69,22 @@ fun NoteeTheme(
             else -> LightColors.copy(primary = colors.accent, outline = colors.accent)
         }
     }
+    val koinStore = remember {
+        runCatching { org.koin.mp.KoinPlatform.getKoin().getOrNull<CustomColorPaletteStore>() }.getOrNull()
+    }
+    val paletteStore = koinStore ?: remember { CustomColorPaletteStore(InMemoryDeviceSettings()) }
+    val savedCustomColors by paletteStore.colors.collectAsState()
+    val paletteController = remember(savedCustomColors, paletteStore) {
+        CustomColorPaletteController(
+            colors = savedCustomColors,
+            addColor = paletteStore::addColor,
+            removeColor = paletteStore::removeColor,
+        )
+    }
     // Text and icons with no colour of their own inherit textDefault: black in light, as before
     CompositionLocalProvider(
         LocalNoteeColors provides colors,
+        LocalCustomColorPalette provides paletteController,
         androidx.compose.material3.LocalContentColor provides colors.textDefault,
         androidx.compose.material.LocalContentColor provides colors.textDefault,
     ) {

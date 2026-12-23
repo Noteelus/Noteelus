@@ -55,8 +55,19 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeAddColorDot
+import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeCustomColorPickerCard
+import com.melanoxy.noteelus.ui.theme.LocalCustomColorPalette
+import com.melanoxy.noteelus.ui.theme.colorToHex
+import com.melanoxy.noteelus.ui.theme.hexToArgb
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.ui.theme.parseHexColor
+import com.melanoxy.noteelus.ui.theme.swatchBorderColor
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -129,6 +140,8 @@ sealed interface NoteeMenuEntry {
         val swatches: List<Pair<Color, String>>, // each colour and its name, for a screen reader
         val selectedIndex: Int?,
         val onSelect: (Int) -> Unit,
+        val selectedCustomHex: String? = null,
+        val onSelectCustomHex: ((String) -> Unit)? = null,
     ) : NoteeMenuEntry
 
     // A row of icon buttons, as the toolbar's marks at the top of a selection's menu: each one names
@@ -437,11 +450,21 @@ private fun NoteeMenuPopup(
                     }
                 }
 
-                is NoteeMenuEntry.Swatches -> NoteeMenuSwatches(entry, reservesIcon, onHover) { index ->
-                    openSubMenu = null
-                    onChosen()
-                    entry.onSelect(index)
-                }
+                is NoteeMenuEntry.Swatches -> NoteeMenuSwatches(
+                    entry = entry,
+                    reservesIcon = reservesIcon,
+                    onHover = onHover,
+                    onSelect = { index ->
+                        openSubMenu = null
+                        onChosen()
+                        entry.onSelect(index)
+                    },
+                    onSelectCustom = { hex ->
+                        openSubMenu = null
+                        onChosen()
+                        entry.onSelectCustomHex?.invoke(hex)
+                    },
+                )
 
                 is NoteeMenuEntry.Buttons -> NoteeMenuButtons(entry, onHover) { button ->
                     openSubMenu = null
@@ -464,50 +487,85 @@ private fun NoteeMenuSwatches(
     reservesIcon: Boolean,
     onHover: (Boolean) -> Unit,
     onSelect: (Int) -> Unit,
+    onSelectCustom: (String) -> Unit,
 ) {
     val sizes = LocalNoteeMenuSizes.current
+    val palette = LocalCustomColorPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    var showCustomPicker by remember { mutableStateOf(false) }
     LaunchedEffect(isHovered) { onHover(isHovered) }
     val label = entry.label
-    if (sizes.entryHeight >= NoteeMenuLook.TouchTarget) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = NoteeMenuLook.Inset)) {
-            if (label != null) Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().height(sizes.entryHeight).padding(horizontal = NoteeMenuLook.EntryPadding),
-            ) {
-                MenuIconSlot(entry.icon, Notee.colors.textMuted, reservesIcon)
-                Text(text = label, style = menuText(sizes.labelSize, Notee.colors.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.padding(start = if (label == null && reservesIcon) sizes.iconSize + NoteeMenuLook.IconGap else 0.dp)) {
-                NoteeMenuSwatchDots(entry, onSelect)
-            }
-        }
-        return
+    val onOpenCustomPicker: (() -> Unit)? = if (entry.onSelectCustomHex != null) {
+        { showCustomPicker = !showCustomPicker }
+    } else {
+        null
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(sizes.entryHeight)
-            .hoverable(interactionSource)
-            .padding(horizontal = NoteeMenuLook.Inset)
-            // The dot's ring is 3.5 dp out from its colour: the colour lines up with the words
-            .padding(start = if (label == null) NoteeMenuLook.EntryPadding - 3.5.dp else NoteeMenuLook.EntryPadding, end = NoteeMenuLook.EntryPadding - 3.5.dp),
-    ) {
-        if (label != null) {
-            MenuIconSlot(entry.icon, Notee.colors.textMuted, reservesIcon)
-            Text(
-                text = label,
-                style = menuText(sizes.labelSize, Notee.colors.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 16.dp),
-            )
-        } else if (reservesIcon) {
-            Spacer(Modifier.width(sizes.iconSize + NoteeMenuLook.IconGap))
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (sizes.entryHeight >= NoteeMenuLook.TouchTarget) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = NoteeMenuLook.Inset)) {
+                if (label != null) Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().height(sizes.entryHeight).padding(horizontal = NoteeMenuLook.EntryPadding),
+                ) {
+                    MenuIconSlot(entry.icon, Notee.colors.textMuted, reservesIcon)
+                    Text(text = label, style = menuText(sizes.labelSize, Notee.colors.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box(Modifier.padding(start = if (label == null && reservesIcon) sizes.iconSize + NoteeMenuLook.IconGap else 0.dp)) {
+                    NoteeMenuSwatchDots(entry, onSelect, onSelectCustom, onOpenCustomPicker)
+                }
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = sizes.entryHeight)
+                    .hoverable(interactionSource)
+                    .padding(horizontal = NoteeMenuLook.Inset)
+                    // The dot's ring is 3.5 dp out from its colour: the colour lines up with the words
+                    .padding(start = if (label == null) NoteeMenuLook.EntryPadding - 3.5.dp else NoteeMenuLook.EntryPadding, end = NoteeMenuLook.EntryPadding - 3.5.dp, top = 2.dp, bottom = 2.dp),
+            ) {
+                if (label != null) {
+                    MenuIconSlot(entry.icon, Notee.colors.textMuted, reservesIcon)
+                    Text(
+                        text = label,
+                        style = menuText(sizes.labelSize, Notee.colors.text),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 16.dp),
+                    )
+                } else if (reservesIcon) {
+                    Spacer(Modifier.width(sizes.iconSize + NoteeMenuLook.IconGap))
+                }
+                NoteeMenuSwatchDots(entry, onSelect, onSelectCustom, onOpenCustomPicker)
+            }
         }
-        NoteeMenuSwatchDots(entry, onSelect)
+        if (showCustomPicker && entry.onSelectCustomHex != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NoteeMenuLook.Inset + 4.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                NoteeCustomColorPickerCard(
+                    initialHex = normalizeHexColor(entry.selectedCustomHex),
+                    savedColors = palette.colors,
+                    onSelectSaved = { hex ->
+                        showCustomPicker = false
+                        onSelectCustom(hex)
+                    },
+                    onRemoveSaved = palette.removeColor,
+                    onConfirm = { hex ->
+                        val saved = palette.addColor(hex) ?: hex
+                        showCustomPicker = false
+                        onSelectCustom(saved)
+                    },
+                    onCancel = { showCustomPicker = false },
+                )
+            }
+        }
     }
 }
 
@@ -516,15 +574,33 @@ private fun NoteeMenuSwatches(
 // 44 dp around it, and the dots wrap
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
+private fun NoteeMenuSwatchDots(
+    entry: NoteeMenuEntry.Swatches,
+    onSelect: (Int) -> Unit,
+    onSelectCustom: (String) -> Unit,
+    onOpenCustomPicker: (() -> Unit)?,
+) {
     val sizes = LocalNoteeMenuSizes.current
+    val palette = LocalCustomColorPalette.current
     val isTouch = sizes.entryHeight >= NoteeMenuLook.TouchTarget
+    val normalizedSelected = remember(entry.selectedCustomHex) { normalizeHexColor(entry.selectedCustomHex) }
+    val builtInHexes = remember(entry.swatches) { entry.swatches.map { colorToHex(it.first) }.toSet() }
+    val extraHexes = if (onOpenCustomPicker == null) {
+        emptyList()
+    } else {
+        buildList {
+            palette.colors.forEach { if (it !in builtInHexes) add(it) }
+            if (normalizedSelected != null && normalizedSelected !in builtInHexes && normalizedSelected !in this) {
+                add(normalizedSelected)
+            }
+        }
+    }
     val dots: @Composable () -> Unit = {
         entry.swatches.forEachIndexed { index, (color, name) ->
             val interactionSource = remember { MutableInteractionSource() }
             val isHovered by interactionSource.collectIsHoveredAsState()
             val isFocused by interactionSource.collectIsFocusedAsState()
-            val isLit = index == entry.selectedIndex
+            val isLit = normalizedSelected == null && index == entry.selectedIndex
             val ring = when {
                 isLit -> color
                 isHovered || isFocused -> color.copy(alpha = 0.45f)
@@ -549,8 +625,68 @@ private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) 
                     .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) { onSelect(index) }
             )
         }
+        if (onOpenCustomPicker != null) {
+            extraHexes.forEach { hex ->
+                val color = parseHexColor(hex) ?: return@forEach
+                val argb = hexToArgb(hex) ?: return@forEach
+                val interactionSource = remember { MutableInteractionSource() }
+                val isHovered by interactionSource.collectIsHoveredAsState()
+                val isFocused by interactionSource.collectIsFocusedAsState()
+                val isLit = normalizedSelected == hex
+                val ring = when {
+                    isLit -> color
+                    isHovered || isFocused -> color.copy(alpha = 0.45f)
+                    else -> Color.Transparent
+                }
+                val dot = Modifier.size(sizes.dotSize)
+                    .border(1.5.dp, ring, CircleShape)
+                    .padding(3.5.dp)
+                    .clip(CircleShape)
+                    .background(color)
+                    .border(0.75.dp, swatchBorderColor(argb), CircleShape)
+                if (isTouch) Box(
+                    Modifier.size(NoteeMenuLook.TouchTarget)
+                        .hoverable(interactionSource)
+                        .semantics { selected = isLit; contentDescription = hex }
+                        .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) { onSelectCustom(hex) },
+                    contentAlignment = Alignment.Center,
+                ) { Box(dot) } else Box(
+                    dot
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .hoverable(interactionSource)
+                        .pointerInput(hex) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                        event.changes.forEach { it.consume() }
+                                        palette.removeColor(hex)
+                                    }
+                                }
+                            }
+                        }
+                        .semantics { selected = isLit; contentDescription = hex }
+                        .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) { onSelectCustom(hex) }
+                )
+            }
+            if (isTouch) Box(
+                Modifier.size(NoteeMenuLook.TouchTarget),
+                contentAlignment = Alignment.Center,
+            ) {
+                NoteeAddColorDot(size = sizes.dotSize, onClick = onOpenCustomPicker)
+            } else {
+                NoteeAddColorDot(size = sizes.dotSize, onClick = onOpenCustomPicker)
+            }
+        }
     }
-    if (isTouch) FlowRow { dots() } else Row(
+    if (isTouch || extraHexes.isNotEmpty() || onOpenCustomPicker != null) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(if (isTouch) 0.dp else 2.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isTouch) 0.dp else 2.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+            modifier = if (isTouch) Modifier else Modifier.widthIn(max = sizes.maxWidth - 40.dp),
+        ) { dots() }
+    } else Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { dots() }

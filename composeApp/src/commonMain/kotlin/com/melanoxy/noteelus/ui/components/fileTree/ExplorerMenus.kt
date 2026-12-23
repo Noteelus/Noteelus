@@ -189,6 +189,7 @@ fun containerSwatches(): List<Pair<Color, String>> = ContainerColor.entries.map 
             ContainerColor.Violet -> Res.string.settings_accent_violet
             ContainerColor.Gold -> Res.string.settings_accent_gold
             ContainerColor.Grey -> Res.string.container_color_grey
+            is ContainerColor.Custom -> Res.string.container_color_grey
         }
     )
 }
@@ -241,7 +242,13 @@ fun ContainerNameAndColorFields(
             labelResourceId = Res.string.dialog_box_hint_container_name,
         )
         Column(Modifier.padding(top = MediumPadding)) {
-            SettingsAccentDots(containerSwatches(), ContainerColor.entries.indexOf(chosen)) { color.value = ContainerColor.entries[it] }
+            SettingsAccentDots(
+                swatches = containerSwatches(),
+                selectedIndex = ContainerColor.entries.indexOf(chosen),
+                onSelect = { color.value = ContainerColor.entries[it] },
+                selectedCustomHex = (chosen as? ContainerColor.Custom)?.hex,
+                onSelectCustomHex = { color.value = ContainerColor.Custom(it) },
+            )
         }
     }
 }
@@ -410,6 +417,8 @@ fun explorerMenuEntries(
                 swatches = containerSwatches(),
                 selectedIndex = ContainerColor.entries.indexOf(element.containerEntity.color),
                 onSelect = { onAction(ActionBarAction.SetContainerColor(element.id, ContainerColor.entries[it])) },
+                selectedCustomHex = (element.containerEntity.color as? ContainerColor.Custom)?.hex,
+                onSelectCustomHex = { onAction(ActionBarAction.SetContainerColor(element.id, ContainerColor.Custom(it))) },
             ),
             linkBrowserEntry,
             NoteeMenuEntry.Divider,
@@ -538,6 +547,8 @@ private fun encryptedContainerMenuEntries(
         swatches = containerSwatches(),
         selectedIndex = ContainerColor.entries.indexOf(element.containerEntity.color),
         onSelect = { onAction(ActionBarAction.SetContainerColor(element.id, ContainerColor.entries[it])) },
+        selectedCustomHex = (element.containerEntity.color as? ContainerColor.Custom)?.hex,
+        onSelectCustomHex = { onAction(ActionBarAction.SetContainerColor(element.id, ContainerColor.Custom(it))) },
     )
     val changePassword = NoteeMenuEntry.Action(stringResource(Res.string.container_change_password), ActionbarIconPack.Key, onClick = encryption(EncryptionAction.ChangePassword))
     val removeEncryption = NoteeMenuEntry.Action(stringResource(Res.string.container_remove_encryption), ActionbarIconPack.LockOff, onClick = encryption(EncryptionAction.RemoveEncryption))
