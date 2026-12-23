@@ -59,6 +59,17 @@ enum class CaptureVideoFormat(val wireValue: String) {
     }
 }
 
+enum class CaptureVideoQuality(val wireValue: String) {
+    LOW("low"),
+    MEDIUM("medium"),
+    HIGH("high");
+
+    companion object {
+        fun fromWire(raw: String?): CaptureVideoQuality =
+            entries.firstOrNull { it.wireValue.equals(raw, ignoreCase = true) } ?: HIGH
+    }
+}
+
 enum class CaptureAudioSource(val wireValue: String) {
     NONE("none"),
     MICROPHONE("mic"),
@@ -93,9 +104,14 @@ data class DesktopCaptureSettingsSnapshot(
     val defaultDestinationKind: CaptureDestinationKind = CaptureDestinationKind.CLIPBOARD,
     val defaultDestinationNoteId: Long? = null,
     val directSilentSave: Boolean = false,
+    val showCrosshair: Boolean = false,
     val videoFormat: CaptureVideoFormat = CaptureVideoFormat.MP4,
+    val videoQuality: CaptureVideoQuality = CaptureVideoQuality.HIGH,
     val videoFps: Int = 30,
     val videoAudioSource: CaptureAudioSource = CaptureAudioSource.MICROPHONE,
+    val captureClicks: Boolean = false,
+    val captureKeystrokes: Boolean = false,
+    val recordCamera: Boolean = false,
     val clipboardEnabled: Boolean = true,
     val clipboardPaused: Boolean = false,
     val clipboardMaxItems: Int = 200,
@@ -118,9 +134,15 @@ interface DesktopCaptureController {
     fun setLaunchAtStartup(enabled: Boolean) {}
     fun setDefaultDestination(kind: CaptureDestinationKind, noteId: Long?)
     fun setDirectSilentSave(enabled: Boolean)
+    fun setShowCrosshair(enabled: Boolean) {}
     fun setVideoFormat(format: CaptureVideoFormat)
+    fun setVideoQuality(quality: CaptureVideoQuality) {}
     fun setVideoFps(fps: Int)
     fun setVideoAudioSource(source: CaptureAudioSource)
+    fun setCaptureClicks(enabled: Boolean) {}
+    fun setCaptureKeystrokes(enabled: Boolean) {}
+    fun setRecordCamera(enabled: Boolean) {}
+    fun requestCameraPermissionIfNeeded() {}
     fun setClipboardEnabled(enabled: Boolean)
     fun setClipboardPaused(paused: Boolean)
     fun setClipboardMaxItems(maxItems: Int)

@@ -67,6 +67,9 @@ internal fun DesktopQuickTextCaptureWindow(
     onSave: suspend (title: String, body: String, destKind: CaptureDestinationKind) -> CaptureWriteResult,
     onDismiss: () -> Unit,
     onConfigureWindow: () -> Unit = {},
+    hiddenForOcr: Boolean = false,
+    pendingOcrText: String? = null,
+    onConsumePendingOcrText: () -> Unit = {},
 ) {
     if (!visible) return
 
@@ -84,6 +87,15 @@ internal fun DesktopQuickTextCaptureWindow(
 
     val scope = rememberCoroutineScope()
     val bodyFocus = remember { FocusRequester() }
+
+    LaunchedEffect(pendingOcrText) {
+        val ocr = pendingOcrText ?: return@LaunchedEffect
+        if (ocr.isNotBlank()) {
+            body = if (body.isBlank()) ocr else "$body\n\n$ocr"
+            statusError = null
+        }
+        onConsumePendingOcrText()
+    }
 
     fun submitSave() {
         if (isSaving || body.isBlank()) return
@@ -106,11 +118,15 @@ internal fun DesktopQuickTextCaptureWindow(
         state = windowState,
         appearance = appearance,
         onCloseRequest = onDismiss,
+        visible = !hiddenForOcr,
         resizable = true,
+        configureKey = !hiddenForOcr,
         onConfigureWindow = onConfigureWindow,
     ) {
-        LaunchedEffect(visible) {
-            runCatching { bodyFocus.requestFocus() }
+        LaunchedEffect(visible, hiddenForOcr) {
+            if (!hiddenForOcr) {
+                runCatching { bodyFocus.requestFocus() }
+            }
         }
         DesktopQuickTextCaptureContent(
             title = title,

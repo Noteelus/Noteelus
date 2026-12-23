@@ -11,10 +11,16 @@ import noteelus.composeapp.generated.resources.capture_settings_clipboard_enable
 import noteelus.composeapp.generated.resources.capture_settings_clipboard_hide_locked
 import noteelus.composeapp.generated.resources.capture_settings_close_to_tray
 import noteelus.composeapp.generated.resources.capture_settings_destination
+import noteelus.composeapp.generated.resources.capture_settings_show_crosshair
 import noteelus.composeapp.generated.resources.capture_settings_silent_save
 import noteelus.composeapp.generated.resources.capture_settings_tray_enabled
 import noteelus.composeapp.generated.resources.capture_settings_video_audio
+import noteelus.composeapp.generated.resources.capture_settings_video_capture_clicks
+import noteelus.composeapp.generated.resources.capture_settings_video_capture_keystrokes
 import noteelus.composeapp.generated.resources.capture_settings_video_format
+import noteelus.composeapp.generated.resources.capture_settings_video_fps
+import noteelus.composeapp.generated.resources.capture_settings_video_quality
+import noteelus.composeapp.generated.resources.capture_settings_video_record_camera
 import noteelus.composeapp.generated.resources.keychain_settings_android_autofill_title
 import noteelus.composeapp.generated.resources.keychain_settings_clipboard_clear_title
 import noteelus.composeapp.generated.resources.keychain_settings_desktop_hotkey_title
@@ -463,7 +469,13 @@ fun rememberSettingsSearchEntries(
     val tCaptureCloseTray = stringResource(Res.string.capture_settings_close_to_tray)
     val tCaptureDest = stringResource(Res.string.capture_settings_destination)
     val tCapturePreview = stringResource(Res.string.capture_settings_silent_save)
+    val tCaptureCrosshair = stringResource(Res.string.capture_settings_show_crosshair)
     val tCaptureVideo = stringResource(Res.string.capture_settings_video_format)
+    val tCaptureVideoQuality = stringResource(Res.string.capture_settings_video_quality)
+    val tCaptureVideoFps = stringResource(Res.string.capture_settings_video_fps)
+    val tCaptureClicks = stringResource(Res.string.capture_settings_video_capture_clicks)
+    val tCaptureKeystrokes = stringResource(Res.string.capture_settings_video_capture_keystrokes)
+    val tCaptureCamera = stringResource(Res.string.capture_settings_video_record_camera)
     val tCaptureAudio = stringResource(Res.string.capture_settings_video_audio)
     val tCaptureClip = stringResource(Res.string.capture_settings_clipboard_enabled)
     val tCaptureClipDesc = stringResource(Res.string.capture_settings_clipboard_enabled_desc)
@@ -594,7 +606,12 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("cap_close_tray", SettingsSection.CAPTURE, tCaptureCloseTray, "", secCapture, "hide window background minimize cacher fenêtre fermer", isAvailable = showCaptureSection))
             add(SettingsSearchEntry("cap_dest", SettingsSection.CAPTURE, tCaptureDest, "", secCapture, "screenshot ocr webclip inbox target destination captures écran", isAvailable = showCaptureSection))
             add(SettingsSearchEntry("cap_preview", SettingsSection.CAPTURE, tCapturePreview, "", secCapture, "screenshot hud preview aperçu après capture", isAvailable = showCaptureSection))
+            add(SettingsSearchEntry("cap_crosshair", SettingsSection.CAPTURE, tCaptureCrosshair, "", secCapture, "crosshair réticule guides alignment lines lignes alignement sélection écran", isAvailable = showCaptureSection))
             add(SettingsSearchEntry("cap_video_audio", SettingsSection.CAPTURE, "$tCaptureVideo · $tCaptureAudio", "", secCapture, "mp4 webm mic microphone system audio record screen enregistrement vidéo son", isAvailable = showCaptureSection))
+            add(SettingsSearchEntry("cap_video_quality", SettingsSection.CAPTURE, "$tCaptureVideoQuality · $tCaptureVideoFps", "", secCapture, "quality resolution fps 15fps 24fps 30fps 60fps 720p retina bitrate qualité résolution images seconde", isAvailable = showCaptureSection))
+            add(SettingsSearchEntry("cap_video_clicks", SettingsSection.CAPTURE, tCaptureClicks, "", secCapture, "clicks mouse ripple highlight clics souris onde enregistrement vidéo", isAvailable = showCaptureSection))
+            add(SettingsSearchEntry("cap_video_keystrokes", SettingsSection.CAPTURE, tCaptureKeystrokes, "", secCapture, "keystrokes keyboard keys shortcuts hud touches clavier raccourcis enregistrement vidéo", isAvailable = showCaptureSection))
+            add(SettingsSearchEntry("cap_video_camera", SettingsSection.CAPTURE, tCaptureCamera, "", secCapture, "camera webcam pip face video bubble visage caméra bulle enregistrement vidéo", isAvailable = showCaptureSection))
             add(SettingsSearchEntry("cap_clipboard", SettingsSection.CAPTURE, tCaptureClip, tCaptureClipDesc, secCapture, "maccy clipboard history paste excluded apps clear presse papiers historique", isAvailable = showCaptureSection))
             add(SettingsSearchEntry("cap_clip_hide", SettingsSection.CAPTURE, tCaptureClipHide, "", secCapture, "privacy lock hide clipboard history masquer verrouillé", isAvailable = showCaptureSection))
 

@@ -38,13 +38,14 @@ internal fun DesktopVideoRecorderBar(
     appearance: UserPreferencesEntity,
     onTogglePause: () -> Unit,
     onToggleMicMute: () -> Unit,
+    onToggleCamera: () -> Unit = {},
     onStop: () -> Unit,
     onCancel: () -> Unit,
     onConfigureWindow: () -> Unit = {},
 ) {
     if (!state.isRecording) return
 
-    val width = if (state.hasMic) 430 else 360
+    val width = 360 + (if (state.hasMic) 70 else 0) + (if (state.hasCamera) 90 else 0)
     val pos = remember(width) {
         val bounds = activeScreenConfiguration()?.bounds ?: java.awt.Rectangle(0, 0, 1440, 900)
         val x = bounds.x + (bounds.width - width) / 2
@@ -112,6 +113,13 @@ internal fun DesktopVideoRecorderBar(
                             label = if (state.isMicMuted) "Micro coupé" else "Micro",
                             isActive = state.isMicMuted,
                             onClick = onToggleMicMute,
+                        )
+                    }
+                    if (state.hasCamera) {
+                        SmallActionChip(
+                            label = if (state.isCameraHidden) "Caméra coupée" else "Caméra",
+                            isActive = state.isCameraHidden,
+                            onClick = onToggleCamera,
                         )
                     }
                     SmallActionChip(label = "Annuler", isActive = false, onClick = onCancel)

@@ -177,6 +177,17 @@ class BackgroundCaptureSessionControllerTest {
     }
 
     @Test
+    fun openMainWindowAlwaysNotifiesPlatformEndBgFalseEvenWhenInactive() {
+        val platform = RecordingCapturePlatform(appFrontmost = false)
+        val session = BackgroundCaptureSessionController(platform)
+
+        assertFalse(session.hasActiveSession)
+        session.onOpenMainWindow()
+        assertFalse(session.hasActiveSession)
+        assertEquals(listOf("endBg:false"), platform.events)
+    }
+
+    @Test
     fun hotkeyCaptureFromBackgroundStartsSessionReactivatesAndRestoresOnEsc() {
         val platform = RecordingCapturePlatform(appFrontmost = false)
         val session = BackgroundCaptureSessionController(platform)

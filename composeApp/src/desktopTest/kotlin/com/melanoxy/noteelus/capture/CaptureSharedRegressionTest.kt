@@ -23,6 +23,8 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryD
 import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
 import com.melanoxy.noteelus.ui.capture.DesktopClipboardPaletteContent
 import com.melanoxy.noteelus.ui.capture.DesktopTrayPopoverContent
+import com.melanoxy.noteelus.ui.capture.normalizeAndValidateWebClipUrl
+import com.melanoxy.noteelus.ui.capture.normalizeWebClipUrl
 import com.melanoxy.noteelus.ui.capture.rememberFilteredClipboardEntries
 import com.melanoxy.noteelus.ui.capture.rememberSkiaImageBitmap
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -350,6 +352,41 @@ class CaptureSharedRegressionTest {
                 trayOverlay.dispose()
                 mainWithLayer.dispose()
             }
+        }
+    }
+
+    @Test
+    fun webClipUrlNormalizationAndValidationRejectsBlankAndUnsafeSchemes() {
+        assertEquals("", normalizeWebClipUrl("   "))
+        assertEquals("https://example.com", normalizeWebClipUrl("example.com"))
+        assertEquals("http://example.com/a", normalizeWebClipUrl("  http://example.com/a  "))
+
+        val validCases = listOf(
+            "example.com" to "https://example.com",
+            "noteelus.github.io/guide/?q=1" to "https://noteelus.github.io/guide/?q=1",
+            "  https://sub.domain.org:8443/path  " to "https://sub.domain.org:8443/path",
+            "http://localhost:8080/app" to "http://localhost:8080/app",
+        )
+        validCases.forEach { (raw, expected) ->
+            assertEquals(expected, normalizeAndValidateWebClipUrl(raw), "Expected valid URL for '$raw'")
+        }
+
+        val invalidCases = listOf(
+            "",
+            "   ",
+            "-flag-injection.com",
+            "https://example.com/\nnewline",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "ftp://example.com/file",
+            "data:text/html,<b>hi</b>",
+            "https://",
+            "https://.example.com",
+            "https://example.com.",
+            "https://bad..example.com",
+        )
+        invalidCases.forEach { raw ->
+            assertNull(normalizeAndValidateWebClipUrl(raw), "Expected invalid URL to be rejected: '$raw'")
         }
     }
 }

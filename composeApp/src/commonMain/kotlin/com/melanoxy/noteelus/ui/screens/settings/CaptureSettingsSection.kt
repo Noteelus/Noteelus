@@ -58,6 +58,7 @@ import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureNoteSummary
 import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
 import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
+import com.melanoxy.noteelus.data.capture.CaptureVideoQuality
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
 import com.melanoxy.noteelus.data.capture.mapShortcutCharToJvm
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
@@ -97,12 +98,28 @@ import noteelus.composeapp.generated.resources.capture_settings_linked_note_top
 import noteelus.composeapp.generated.resources.capture_settings_shortcut_recording
 import noteelus.composeapp.generated.resources.capture_settings_shortcuts_reset
 import noteelus.composeapp.generated.resources.capture_settings_shortcuts_title
+import noteelus.composeapp.generated.resources.capture_settings_show_crosshair
+import noteelus.composeapp.generated.resources.capture_settings_show_crosshair_desc
 import noteelus.composeapp.generated.resources.capture_settings_silent_save
 import noteelus.composeapp.generated.resources.capture_settings_silent_save_desc
 import noteelus.composeapp.generated.resources.capture_settings_tray_enabled
 import noteelus.composeapp.generated.resources.capture_settings_tray_enabled_desc
 import noteelus.composeapp.generated.resources.capture_settings_video_audio
+import noteelus.composeapp.generated.resources.capture_settings_video_capture_clicks
+import noteelus.composeapp.generated.resources.capture_settings_video_capture_clicks_desc
+import noteelus.composeapp.generated.resources.capture_settings_video_capture_keystrokes
+import noteelus.composeapp.generated.resources.capture_settings_video_capture_keystrokes_access
+import noteelus.composeapp.generated.resources.capture_settings_video_capture_keystrokes_desc
 import noteelus.composeapp.generated.resources.capture_settings_video_format
+import noteelus.composeapp.generated.resources.capture_settings_video_fps
+import noteelus.composeapp.generated.resources.capture_settings_video_quality
+import noteelus.composeapp.generated.resources.capture_settings_video_quality_desc
+import noteelus.composeapp.generated.resources.capture_settings_video_quality_high
+import noteelus.composeapp.generated.resources.capture_settings_video_quality_low
+import noteelus.composeapp.generated.resources.capture_settings_video_quality_medium
+import noteelus.composeapp.generated.resources.capture_settings_video_record_camera
+import noteelus.composeapp.generated.resources.capture_settings_video_record_camera_desc
+import noteelus.composeapp.generated.resources.keychain_settings_mac_accessibility_allow
 import noteelus.composeapp.generated.resources.capture_shortcut_clipboard
 import noteelus.composeapp.generated.resources.capture_shortcut_ocr
 import noteelus.composeapp.generated.resources.capture_shortcut_screenshot
@@ -114,6 +131,7 @@ import noteelus.composeapp.generated.resources.settings_section_capture
 import org.jetbrains.compose.resources.stringResource
 
 private val CLIPBOARD_LIMIT_OPTIONS = listOf(50, 200, 500, 1000)
+private val VIDEO_FPS_OPTIONS = listOf(15, 24, 30, 60)
 
 @Composable
 internal fun CaptureSettingsSection(showHeader: Boolean = true) {
@@ -154,6 +172,16 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
         stringResource(Res.string.capture_settings_audio_system),
         stringResource(Res.string.capture_settings_audio_both),
     )
+
+    val qualityOptions = CaptureVideoQuality.entries
+    val qualityLabels = listOf(
+        stringResource(Res.string.capture_settings_video_quality_low),
+        stringResource(Res.string.capture_settings_video_quality_medium),
+        stringResource(Res.string.capture_settings_video_quality_high),
+    )
+    var macAccessibilityGranted by remember(state.captureKeystrokes) {
+        mutableStateOf(!KeychainPlatformActions.isMacOs || KeychainPlatformActions.isMacAccessibilityGranted())
+    }
 
     SettingsCard(
         {
@@ -206,6 +234,14 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
             )
         },
         {
+            SettingsSwitchRow(
+                label = stringResource(Res.string.capture_settings_show_crosshair),
+                description = stringResource(Res.string.capture_settings_show_crosshair_desc),
+                checked = state.showCrosshair,
+                onCheckedChange = controller::setShowCrosshair,
+            )
+        },
+        {
             SettingsRow(
                 label = stringResource(Res.string.capture_settings_video_format),
                 below = {
@@ -218,11 +254,86 @@ internal fun CaptureSettingsSection(showHeader: Boolean = true) {
             )
         },
         {
+            SettingsRow(
+                label = stringResource(Res.string.capture_settings_video_quality),
+                description = stringResource(Res.string.capture_settings_video_quality_desc),
+                below = {
+                    SettingsSegmented(
+                        options = qualityLabels,
+                        selectedIndex = qualityOptions.indexOf(state.videoQuality).coerceAtLeast(qualityOptions.lastIndex),
+                        onSelect = { idx -> controller.setVideoQuality(qualityOptions[idx]) },
+                    )
+                },
+            )
+        },
+        {
+            SettingsRow(
+                label = stringResource(Res.string.capture_settings_video_fps),
+                below = {
+                    val fpsSelectedIdx = VIDEO_FPS_OPTIONS.indices.minByOrNull { idx ->
+                        kotlin.math.abs(VIDEO_FPS_OPTIONS[idx] - state.videoFps)
+                    } ?: 2
+                    SettingsSegmented(
+                        options = VIDEO_FPS_OPTIONS.map { "$it fps" },
+                        selectedIndex = fpsSelectedIdx,
+                        onSelect = { idx -> controller.setVideoFps(VIDEO_FPS_OPTIONS[idx]) },
+                    )
+                },
+            )
+        },
+        {
             SettingsDropdownRow(
                 label = stringResource(Res.string.capture_settings_video_audio),
                 options = audioLabels,
                 selectedIndex = audioSources.indexOf(state.videoAudioSource).coerceAtLeast(0),
                 onSelect = { idx -> controller.setVideoAudioSource(audioSources[idx]) },
+            )
+        },
+        {
+            SettingsSwitchRow(
+                label = stringResource(Res.string.capture_settings_video_capture_clicks),
+                description = stringResource(Res.string.capture_settings_video_capture_clicks_desc),
+                checked = state.captureClicks,
+                onCheckedChange = controller::setCaptureClicks,
+            )
+        },
+        {
+            SettingsSwitchRow(
+                label = stringResource(Res.string.capture_settings_video_capture_keystrokes),
+                description = stringResource(Res.string.capture_settings_video_capture_keystrokes_desc),
+                checked = state.captureKeystrokes,
+                onCheckedChange = { enabled ->
+                    controller.setCaptureKeystrokes(enabled)
+                    if (KeychainPlatformActions.isMacOs) {
+                        macAccessibilityGranted = KeychainPlatformActions.isMacAccessibilityGranted()
+                    }
+                },
+            )
+        },
+        if (state.captureKeystrokes && KeychainPlatformActions.isMacOs && !macAccessibilityGranted) {
+            {
+                SettingsRow(
+                    label = stringResource(Res.string.capture_settings_video_capture_keystrokes_access),
+                    trailingGoesUnderWhenNarrow = true,
+                    trailing = {
+                        SettingsAction(
+                            text = stringResource(Res.string.keychain_settings_mac_accessibility_allow),
+                            color = Notee.colors.accent,
+                            onClick = {
+                                KeychainPlatformActions.requestMacAccessibilityPermission()
+                                macAccessibilityGranted = KeychainPlatformActions.isMacAccessibilityGranted()
+                            },
+                        )
+                    },
+                )
+            }
+        } else null,
+        {
+            SettingsSwitchRow(
+                label = stringResource(Res.string.capture_settings_video_record_camera),
+                description = stringResource(Res.string.capture_settings_video_record_camera_desc),
+                checked = state.recordCamera,
+                onCheckedChange = controller::setRecordCamera,
             )
         },
         // Local Clipboard History

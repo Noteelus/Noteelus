@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.data.capture.computeWindowsScrollBorderExStyle
 import com.melanoxy.noteelus.data.capture.computeWindowsToolWindowExStyle
 import com.melanoxy.noteelus.data.capture.isWindowsTrayPopoverTrigger
 import com.melanoxy.noteelus.data.capture.physicalRectToLogical
+import com.melanoxy.noteelus.data.capture.shouldExcludeWindowsOverlayFromCapture
 import com.melanoxy.noteelus.data.capture.shouldSuppressTrayReopenAfterFocusDismiss
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
@@ -488,5 +489,16 @@ class DesktopTrayPositionTest {
         assertTrue((style and 0x00000080) != 0)
         assertTrue((style and 0x00000020) != 0)
         assertEquals(0, style and 0x00040000)
+    }
+
+    @Test
+    fun windowsRecordingBarAndScrollOverlaysAreExcludedFromCapture() {
+        assertTrue(shouldExcludeWindowsOverlayFromCapture("Enregistrement Noteelus"))
+        assertTrue(shouldExcludeWindowsOverlayFromCapture("Noteelus Scroll Border"))
+        assertTrue(shouldExcludeWindowsOverlayFromCapture("Noteelus Scroll Capture"))
+
+        assertFalse(shouldExcludeWindowsOverlayFromCapture("Noteelus"))
+        assertFalse(shouldExcludeWindowsOverlayFromCapture("Noteelus Tray"))
+        assertFalse(shouldExcludeWindowsOverlayFromCapture("Aperçu capture"))
     }
 }

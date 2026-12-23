@@ -20,12 +20,15 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.capture.CapturedArtifact
 import com.melanoxy.noteelus.ui.capture.SilentCaptureToast
 import com.melanoxy.noteelus.ui.capture.SilentCaptureToastCard
+import com.melanoxy.noteelus.ui.capture.computeSilentToastPosition
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
+import java.awt.Insets
+import java.awt.Rectangle
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -146,5 +149,53 @@ class DesktopSilentToastTest {
                 File(outPath).apply { parentFile?.mkdirs() }.writeBytes(bytes)
             }
         }
+    }
+
+    @Test
+    fun computeSilentToastPositionHonorsBottomInsetsAndMarginsAcrossDisplays() {
+        val primary = Rectangle(0, 0, 1440, 900)
+        // Null insets -> falls back to default margin = 20 and right = 4
+        assertEquals(
+            (1440 - 364 - 4) to (900 - 88 - 20),
+            computeSilentToastPosition(primary, insets = null, windowWidth = 364, windowHeight = 88),
+        )
+
+        // Dock / Taskbar bottom inset larger than margin -> honors insets.bottom
+        assertEquals(
+            (1440 - 436 - 4) to (900 - 88 - 54),
+            computeSilentToastPosition(
+                primary,
+                insets = Insets(25, 0, 54, 0),
+                windowWidth = 436,
+                windowHeight = 88,
+                margin = 20,
+            ),
+        )
+
+        // Bottom inset smaller than margin -> keeps margin; honors larger right inset on negative-origin display
+        val leftDisplay = Rectangle(-1920, -1080, 1920, 1080)
+        assertEquals(
+            (-1920 + 1920 - 396 - 12) to (-1080 + 1080 - 88 - 20),
+            computeSilentToastPosition(
+                leftDisplay,
+                insets = Insets(32, 0, 8, 12),
+                windowWidth = 396,
+                windowHeight = 88,
+                margin = 20,
+            ),
+        )
+
+        // Tiny display clamps to safe leftMin / topMin
+        val tiny = Rectangle(100, 200, 200, 100)
+        assertEquals(
+            (100 + 10 + 8) to (200 + 40),
+            computeSilentToastPosition(
+                tiny,
+                insets = Insets(40, 10, 48, 8),
+                windowWidth = 396,
+                windowHeight = 88,
+                margin = 20,
+            ),
+        )
     }
 }

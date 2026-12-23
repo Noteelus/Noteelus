@@ -182,11 +182,15 @@ internal fun DesktopAnnotationEditorWindow(
     )
 
     if (artifact is CapturedArtifact.Video) {
+        val videoWindowState = rememberWindowState(
+            position = WindowPosition(Alignment.Center),
+            size = DpSize(940.dp, 700.dp),
+        )
         Window(
             onCloseRequest = onDismiss,
             visible = true,
             title = "Éditer la vidéo",
-            state = windowState,
+            state = videoWindowState,
             alwaysOnTop = true,
         ) {
             LaunchedEffect(window) {
@@ -203,8 +207,8 @@ internal fun DesktopAnnotationEditorWindow(
             ) {
                 CompositionLocalProvider(
                     LocalAppConfiguration provides AppConfiguration(
-                        screenWidthInDp = 860.dp,
-                        screenHeightInDp = 620.dp,
+                        screenWidthInDp = 940.dp,
+                        screenHeightInDp = 700.dp,
                         platformSettings = FileKitPlatformSettings(this.window),
                     )
                 ) {
@@ -324,6 +328,7 @@ internal fun DesktopAnnotationEditorWindow(
                     justSavedToFile = true
                 }
                 runCatching {
+                    onConfigureWindow("Annoter la capture")
                     parentWin?.toFront()
                     parentWin?.requestFocus()
                 }
@@ -340,13 +345,16 @@ internal fun DesktopAnnotationEditorWindow(
         val snapshotAnns = annotations.toList()
         val snapshotBg = backgroundSpec
         editorScope.launch {
-            val result = withContext(Dispatchers.Default) {
-                val baked = ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns, snapshotBg)
-                val dims = runCatching { SkiaImage.makeFromEncoded(baked).use { it.width to it.height } }.getOrNull()
-                Triple(baked, dims?.first ?: imageArtifact.width, dims?.second ?: imageArtifact.height)
+            try {
+                val result = withContext(Dispatchers.Default) {
+                    val baked = ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns, snapshotBg)
+                    val dims = runCatching { SkiaImage.makeFromEncoded(baked).use { it.width to it.height } }.getOrNull()
+                    Triple(baked, dims?.first ?: imageArtifact.width, dims?.second ?: imageArtifact.height)
+                }
+                onApplyImage(result.first, result.second, result.third)
+            } finally {
+                isApplying = false
             }
-            isApplying = false
-            onApplyImage(result.first, result.second, result.third)
         }
     }
 
@@ -620,12 +628,15 @@ internal fun DesktopAnnotationEditorWindow(
                                 val snapshotAnns = annotations.toList()
                                 val snapshotBg = backgroundSpec
                                 editorScope.launch {
-                                    val baked = withContext(Dispatchers.Default) {
-                                        ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns, snapshotBg)
+                                    try {
+                                        val baked = withContext(Dispatchers.Default) {
+                                            ScreenshotAnnotationRenderer.renderToPng(snapshotPng, snapshotAnns, snapshotBg)
+                                        }
+                                        cropInputBytes = baked
+                                        showCropRotate = true
+                                    } finally {
+                                        isApplying = false
                                     }
-                                    isApplying = false
-                                    cropInputBytes = baked
-                                    showCropRotate = true
                                 }
                             }
                         },
@@ -1219,6 +1230,11 @@ internal fun DesktopAnnotationEditorWindow(
                                                 preset = AnnotationBackgroundPreset.CUSTOM,
                                                 customImageBytes = pickedBytes,
                                             )
+                                        }
+                                        runCatching {
+                                            onConfigureWindow("Annoter la capture")
+                                            parentFrame?.toFront()
+                                            parentFrame?.requestFocus()
                                         }
                                     }
                                 },

@@ -289,6 +289,28 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
         fps: Int,
         captureMic: Boolean,
         captureSystemAudio: Boolean,
+    ): Result<Long> = startVideoRecording(
+        outputMp4Path = outputMp4Path,
+        x = x,
+        y = y,
+        w = w,
+        h = h,
+        windowId = windowId,
+        options = VideoRecordingOptions(
+            fps = fps,
+            captureMic = captureMic,
+            captureSystemAudio = captureSystemAudio,
+        ),
+    )
+
+    override fun startVideoRecording(
+        outputMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        options: VideoRecordingOptions,
     ): Result<Long> = runCatching {
         val targetRect = if (windowId > 0L) {
             listWindows().firstOrNull { it.id == windowId }?.rect
@@ -298,7 +320,9 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
         }
         val ew = targetRect.width.coerceAtLeast(64).let { if (it % 2 == 0) it else it + 1 }
         val eh = targetRect.height.coerceAtLeast(64).let { if (it % 2 == 0) it else it + 1 }
-        val safeFps = fps.coerceIn(5, 60)
+        val safeFps = options.fps.coerceIn(5, 60)
+        val captureMic = options.captureMic
+        val captureSystemAudio = options.captureSystemAudio
         val systemMonitor = if (captureSystemAudio) resolveDefaultAudioMonitor() else null
 
         if (isWaylandSession && isOnThePath("wf-recorder")) {
@@ -311,7 +335,10 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
                     add("--audio=${systemMonitor ?: "default"}")
                 }
             }
-            val proc = ProcessBuilder(args).redirectErrorStream(true).start()
+            val proc = ProcessBuilder(args)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
             val id = nextRecId.getAndIncrement()
             activeRecordings[id] = proc
             return@runCatching id
@@ -336,14 +363,30 @@ class LinuxCapturePlatform : DesktopCapturePlatform {
                 add("-filter_complex"); add("[1:a][2:a]amix=inputs=2:duration=shortest[aout]")
                 add("-map"); add("0:v"); add("-map"); add("[aout]")
             }
-            add("-c:v"); add("libx264"); add("-preset"); add("veryfast"); add("-pix_fmt"); add("yuv420p")
+            val crf = when (options.quality) {
+                CaptureVideoQuality.LOW -> "28"
+                CaptureVideoQuality.MEDIUM -> "23"
+                CaptureVideoQuality.HIGH -> "18"
+            }
+            val scaleFilter = when (options.quality) {
+                CaptureVideoQuality.LOW -> "scale='min(1280,iw)':-2"
+                CaptureVideoQuality.MEDIUM -> "scale='min(1920,iw)':-2"
+                CaptureVideoQuality.HIGH -> null
+            }
+            if (scaleFilter != null) {
+                add("-vf"); add(scaleFilter)
+            }
+            add("-c:v"); add("libx264"); add("-preset"); add("veryfast"); add("-crf"); add(crf); add("-pix_fmt"); add("yuv420p")
             if (audioInputs > 0) {
                 add("-c:a"); add("aac"); add("-b:a"); add("128k")
             }
             add("-movflags"); add("+faststart")
             add(outputMp4Path)
         }
-        val proc = ProcessBuilder(args).redirectErrorStream(true).start()
+        val proc = ProcessBuilder(args)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
         val id = nextRecId.getAndIncrement()
         activeRecordings[id] = proc
         id

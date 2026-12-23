@@ -43,8 +43,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -154,6 +156,7 @@ internal fun DesktopRegionSelectorOverlay(
     initialActiveScreenIndex: Int = 0,
     initialVideoFormat: CaptureVideoFormat,
     initialAudioSource: CaptureAudioSource,
+    showCrosshair: Boolean = false,
     appearance: UserPreferencesEntity,
     onConfigureScreenWindow: (windowTitle: String, bounds: java.awt.Rectangle) -> Unit = { _, _ -> },
     onSelected: (RegionSelectionResult) -> Unit,
@@ -352,6 +355,8 @@ internal fun DesktopRegionSelectorOverlay(
                     }
                 }
 
+                val latestHoveredWindow by rememberUpdatedState(hoveredWindow)
+
                 NoteeTheme(
                     themeMode = appearance.themeMode,
                     darkBackground = appearance.darkBackground,
@@ -396,7 +401,12 @@ internal fun DesktopRegionSelectorOverlay(
                             .pointerInput(screenIndex, subMode, screenBounds, density) {
                                 awaitPointerEventScope {
                                     while (true) {
-                                        val event = awaitPointerEvent()
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                            event.changes.forEach { it.consume() }
+                                            currentOnCancel()
+                                            continue
+                                        }
                                         if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
                                             if (dragScreenIndex == null) {
                                                 activeScreenIndex = screenIndex
@@ -463,12 +473,12 @@ internal fun DesktopRegionSelectorOverlay(
                                     },
                                 )
                             }
-                            .pointerInput(screenIndex, subMode, hoveredWindow, videoFormat, audioSource, screenBounds) {
+                            .pointerInput(screenIndex, subMode, videoFormat, audioSource, screenBounds) {
                                 detectTapGestures {
                                     activeScreenIndex = screenIndex
                                     when (subMode) {
                                         SelectionSubMode.WINDOW -> {
-                                            val w = hoveredWindow ?: return@detectTapGestures
+                                            val w = latestHoveredWindow ?: return@detectTapGestures
                                             onSelected(
                                                 RegionSelectionResult(
                                                     x = w.x.toDouble(),
@@ -508,6 +518,8 @@ internal fun DesktopRegionSelectorOverlay(
                             windowOriginY = windowOrigin.second,
                             density = density,
                             activeRectPx = activeRectPx,
+                            showCrosshair = showCrosshair,
+                            hoverPosPx = if (hoverScreenIndex == screenIndex) hoverPos else null,
                             modifier = Modifier.fillMaxSize(),
                         )
 
@@ -611,6 +623,8 @@ internal fun RegionSelectorCanvas(
     windowOriginY: Double,
     density: Float,
     activeRectPx: Rect?,
+    showCrosshair: Boolean = false,
+    hoverPosPx: Offset? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -661,6 +675,22 @@ internal fun RegionSelectorCanvas(
                     topLeft = activeRectPx.topLeft,
                     size = Size(activeRectPx.width, activeRectPx.height),
                     style = Stroke(width = 2.5f),
+                )
+            } else if (showCrosshair && hoverPosPx != null) {
+                val guideColor = Color.White.copy(alpha = 0.55f)
+                val cx = hoverPosPx.x
+                val cy = hoverPosPx.y
+                drawLine(
+                    color = guideColor,
+                    start = Offset(0f, cy),
+                    end = Offset(size.width, cy),
+                    strokeWidth = 1f,
+                )
+                drawLine(
+                    color = guideColor,
+                    start = Offset(cx, 0f),
+                    end = Offset(cx, size.height),
+                    strokeWidth = 1f,
                 )
             }
         }

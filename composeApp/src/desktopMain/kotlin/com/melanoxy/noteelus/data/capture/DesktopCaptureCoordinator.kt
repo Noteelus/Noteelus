@@ -81,6 +81,8 @@ data class DesktopCaptureUiState(
     val expandedClipboardEntry: ClipboardEntry? = null,
     val quickTextVisible: Boolean = false,
     val quickTextInitial: String = "",
+    val quickTextHiddenForOcr: Boolean = false,
+    val pendingQuickTextOcr: String? = null,
     val selectorPurpose: CaptureOverlayPurpose? = null,
     val selectorWindows: List<CaptureWindowInfo> = emptyList(),
     val selectorScreens: List<SelectorScreenEntry> = emptyList(),
@@ -186,6 +188,8 @@ class DesktopCaptureCoordinator(
     @Volatile
     private var isNativeSelectorActive: Boolean = false
     @Volatile
+    private var videoPendingStart: Boolean = false
+    @Volatile
     private var toastHovered: Boolean = false
     @Volatile
     private var lastPopoverFocusDismissAtMs: Long = 0L
@@ -204,10 +208,12 @@ class DesktopCaptureCoordinator(
             s.selectorPurpose != null ||
             isPreparingSelector ||
             isNativeSelectorActive ||
+            videoPendingStart ||
             s.scrollRegion != null ||
             s.hudArtifact != null ||
             s.editingArtifact != null ||
-            videoService.state.value.isRecording
+            s.silentToast != null ||
+            videoService.state.value.isBusy
     }
 
     private fun activeCapturePaths(): Set<String> = buildSet {
@@ -282,12 +288,14 @@ class DesktopCaptureCoordinator(
         selectorLaunchJob = null
         isPreparingSelector = false
         isNativeSelectorActive = false
+        videoPendingStart = false
         platform.cancelNativeRegionSelector()
         _uiState.update {
             it.copy(
                 selectorPurpose = null,
                 selectorScreens = emptyList(),
                 editingHiddenForSubCapture = false,
+                quickTextHiddenForOcr = false,
             )
         }
         endBackgroundCaptureIfIdle()
@@ -366,6 +374,7 @@ class DesktopCaptureCoordinator(
         selectorLaunchJob = null
         isPreparingSelector = false
         isNativeSelectorActive = false
+        videoPendingStart = false
         platform.cancelNativeRegionSelector()
         backgroundSession.end(restorePreviousApp = false)
         clipboardMonitor.stop()
@@ -450,12 +459,26 @@ class DesktopCaptureCoordinator(
     private fun hasActiveCaptureOverlay(state: DesktopCaptureUiState): Boolean =
         state.popoverVisible || state.clipboardPaletteVisible || state.expandedClipboardEntry != null || state.quickTextVisible
 
+    private fun cancelActiveSelectorIfNeeded() {
+        val cur = _uiState.value
+        if (isNativeSelectorActive ||
+            isPreparingSelector ||
+            selectorLaunchJob != null ||
+            cur.selectorPurpose != null ||
+            cur.editingHiddenForSubCapture ||
+            cur.quickTextHiddenForOcr
+        ) {
+            cancelSelector()
+        }
+    }
+
     override fun openClipboardPalette() {
         val cur = _uiState.value
         val opening = !cur.clipboardPaletteVisible
         if (opening) {
+            cancelActiveSelectorIfNeeded()
             backgroundSession.onAuxiliaryOverlayOpening()
-            if (!hasActiveCaptureOverlay(cur)) {
+            if (!hasActiveCaptureOverlay(_uiState.value)) {
                 DesktopAutoType.capturePreviousTarget()
             }
         }
@@ -482,9 +505,10 @@ class DesktopCaptureCoordinator(
             CaptureShortcutAction.SCREENSHOT_AREA -> launchSelector(CaptureOverlayPurpose.SCREENSHOT)
             CaptureShortcutAction.SCROLL_SCREENSHOT -> launchSelector(CaptureOverlayPurpose.SCROLL_MANUAL)
             CaptureShortcutAction.VIDEO_CAPTURE -> {
-                if (videoService.state.value.isRecording) {
+                val recState = videoService.state.value
+                if (recState.isRecording) {
                     stopActiveVideoRecording()
-                } else {
+                } else if (!recState.isStopping) {
                     launchSelector(CaptureOverlayPurpose.VIDEO)
                 }
             }
@@ -493,11 +517,17 @@ class DesktopCaptureCoordinator(
         }
     }
 
-    fun triggerOcrCapture() {
-        launchSelector(CaptureOverlayPurpose.OCR)
+    fun triggerOcrCapture(fromQuickText: Boolean = false) {
+        val dismissTitle = if (fromQuickText && _uiState.value.quickTextVisible) "Capture texte Noteelus" else null
+        launchSelector(
+            purpose = CaptureOverlayPurpose.OCR,
+            explicitDismissTitle = dismissTitle,
+            preserveQuickTextForOcr = fromQuickText,
+        )
     }
 
     private fun openQuickTextCapture() {
+        cancelActiveSelectorIfNeeded()
         val cur = _uiState.value
         backgroundSession.onAuxiliaryOverlayOpening()
         if (!hasActiveCaptureOverlay(cur)) {
@@ -507,6 +537,8 @@ class DesktopCaptureCoordinator(
             it.copy(
                 quickTextVisible = true,
                 quickTextInitial = "",
+                quickTextHiddenForOcr = false,
+                pendingQuickTextOcr = null,
                 popoverVisible = false,
                 clipboardPaletteVisible = false,
             )
@@ -514,6 +546,7 @@ class DesktopCaptureCoordinator(
     }
 
     private fun openWebClipDialog() {
+        cancelActiveSelectorIfNeeded()
         backgroundSession.onAuxiliaryOverlayOpening()
         val ctx = webClipService.detectInitialWebContext()
         _uiState.update {
@@ -531,6 +564,8 @@ class DesktopCaptureCoordinator(
         purpose: CaptureOverlayPurpose,
         waitForWindowDismiss: Boolean = false,
         explicitDismissTitle: String? = null,
+        preserveQuickTextForOcr: Boolean = false,
+        preserveEditorForSubCapture: Boolean = false,
     ) {
         toastDismissJob?.cancel()
         toastHovered = false
@@ -544,12 +579,17 @@ class DesktopCaptureCoordinator(
             true
         }
         if (shouldAbortLaunchForMissingScreenPermission(isMacOs = isMacOs, hasScreenPermission = hasPermission)) {
+            val preserveQuickText = preserveQuickTextForOcr &&
+                purpose == CaptureOverlayPurpose.OCR &&
+                _uiState.value.quickTextVisible
             _uiState.update {
                 it.copy(
                     popoverVisible = false,
                     clipboardPaletteVisible = false,
                     expandedClipboardEntry = null,
-                    quickTextVisible = false,
+                    quickTextVisible = preserveQuickText,
+                    quickTextHiddenForOcr = false,
+                    pendingQuickTextOcr = if (preserveQuickText) it.pendingQuickTextOcr else null,
                     webClipVisible = false,
                     editingHiddenForSubCapture = false,
                 )
@@ -559,18 +599,32 @@ class DesktopCaptureCoordinator(
             return
         }
         val cur = _uiState.value
+        val keepEditorForSubCapture = preserveEditorForSubCapture &&
+            purpose == CaptureOverlayPurpose.SCREENSHOT &&
+            cur.editingArtifact is CapturedArtifact.Image &&
+            cur.editingHiddenForSubCapture
+        val hideQuickTextForOcr = preserveQuickTextForOcr &&
+            purpose == CaptureOverlayPurpose.OCR &&
+            cur.quickTextVisible
+        val shouldDismissEditor = cur.editingArtifact != null && !keepEditorForSubCapture
+        val displacedHudVideo = cur.hudArtifact as? CapturedArtifact.Video
+        val displacedEditorVideo = if (shouldDismissEditor) cur.editingArtifact as? CapturedArtifact.Video else null
+
         if (platform.supportsNativeRegionSelector) {
             val dismissWindowTitle = explicitDismissTitle ?: when {
-                cur.editingHiddenForSubCapture -> "Annoter la capture"
+                keepEditorForSubCapture -> "Annoter la capture"
                 cur.popoverVisible -> "Noteelus Tray"
                 cur.clipboardPaletteVisible -> "Noteelus Presse-papiers"
                 cur.expandedClipboardEntry != null -> "Aperçu presse-papiers étendu"
                 cur.quickTextVisible -> "Capture texte Noteelus"
                 cur.webClipVisible -> "Noteelus Webclip"
+                cur.hudArtifact != null -> "Aperçu capture"
+                shouldDismissEditor -> if (cur.editingArtifact is CapturedArtifact.Video) "Éditer la vidéo" else "Annoter la capture"
+                cur.scrollRegion != null -> "Noteelus Scroll Capture"
                 else -> null
             }
             val dismissDelayMs = when {
-                cur.editingHiddenForSubCapture -> 60
+                keepEditorForSubCapture -> 60
                 waitForWindowDismiss || dismissWindowTitle != null -> 24
                 else -> 0
             }
@@ -583,12 +637,20 @@ class DesktopCaptureCoordinator(
                     popoverVisible = false,
                     clipboardPaletteVisible = false,
                     expandedClipboardEntry = null,
-                    quickTextVisible = false,
+                    quickTextVisible = hideQuickTextForOcr,
+                    quickTextHiddenForOcr = hideQuickTextForOcr,
                     webClipVisible = false,
+                    scrollRegion = null,
+                    hudArtifact = null,
+                    editingArtifact = if (shouldDismissEditor) null else it.editingArtifact,
+                    editingHiddenForSubCapture = keepEditorForSubCapture,
+                    pendingEditorOverlay = if (shouldDismissEditor) null else it.pendingEditorOverlay,
                     selectorPurpose = null,
                     selectorScreens = emptyList(),
                 )
             }
+            deleteUnusedCapturedVideoAsync(displacedHudVideo)
+            deleteUnusedCapturedVideoAsync(displacedEditorVideo)
             if (backgroundSession.hasActiveSession) {
                 backgroundSession.onCaptureOverlayLaunching()
             }
@@ -598,6 +660,7 @@ class DesktopCaptureCoordinator(
                 NativeSelectorRequest(
                     purpose = purpose,
                     freezeScreen = freeze,
+                    showCrosshair = settings.showCrosshair,
                     initialVideoFormat = settings.videoFormat,
                     initialAudioSource = settings.videoAudioSource,
                     dismissWindowTitle = dismissWindowTitle,
@@ -620,6 +683,9 @@ class DesktopCaptureCoordinator(
             cur.expandedClipboardEntry != null ||
             cur.quickTextVisible ||
             cur.webClipVisible ||
+            cur.scrollRegion != null ||
+            cur.hudArtifact != null ||
+            shouldDismissEditor ||
             cur.selectorPurpose != null
         val token = selectorLaunchToken.incrementAndGet()
         selectorLaunchJob?.cancel()
@@ -631,12 +697,20 @@ class DesktopCaptureCoordinator(
                     popoverVisible = false,
                     clipboardPaletteVisible = false,
                     expandedClipboardEntry = null,
-                    quickTextVisible = false,
+                    quickTextVisible = hideQuickTextForOcr,
+                    quickTextHiddenForOcr = hideQuickTextForOcr,
                     webClipVisible = false,
+                    scrollRegion = null,
+                    hudArtifact = null,
+                    editingArtifact = if (shouldDismissEditor) null else it.editingArtifact,
+                    editingHiddenForSubCapture = keepEditorForSubCapture,
+                    pendingEditorOverlay = if (shouldDismissEditor) null else it.pendingEditorOverlay,
                     selectorPurpose = null,
                     selectorScreens = emptyList(),
                 )
             }
+            deleteUnusedCapturedVideoAsync(displacedHudVideo)
+            deleteUnusedCapturedVideoAsync(displacedEditorVideo)
             backgroundSession.onCaptureOverlayLaunching()
         }
 
@@ -676,8 +750,14 @@ class DesktopCaptureCoordinator(
                         popoverVisible = false,
                         clipboardPaletteVisible = false,
                         expandedClipboardEntry = null,
-                        quickTextVisible = false,
+                        quickTextVisible = hideQuickTextForOcr,
+                        quickTextHiddenForOcr = hideQuickTextForOcr,
                         webClipVisible = false,
+                        scrollRegion = null,
+                        hudArtifact = null,
+                        editingArtifact = if (shouldDismissEditor) null else it.editingArtifact,
+                        editingHiddenForSubCapture = keepEditorForSubCapture,
+                        pendingEditorOverlay = if (shouldDismissEditor) null else it.pendingEditorOverlay,
                         selectorPurpose = purpose,
                         selectorWindows = windows,
                         selectorScreens = screenEntries,
@@ -689,6 +769,12 @@ class DesktopCaptureCoordinator(
                 if (selectorLaunchToken.get() == token) {
                     isPreparingSelector = false
                     if (!openedOverlay) {
+                        _uiState.update {
+                            it.copy(
+                                editingHiddenForSubCapture = false,
+                                quickTextHiddenForOcr = false,
+                            )
+                        }
                         endBackgroundCaptureIfIdle()
                     }
                 }
@@ -717,7 +803,11 @@ class DesktopCaptureCoordinator(
     private fun launchEditorOverlaySubCapture() {
         if (_uiState.value.editingArtifact !is CapturedArtifact.Image) return
         _uiState.update { it.copy(editingHiddenForSubCapture = true) }
-        launchSelector(CaptureOverlayPurpose.SCREENSHOT, waitForWindowDismiss = true)
+        launchSelector(
+            CaptureOverlayPurpose.SCREENSHOT,
+            waitForWindowDismiss = true,
+            preserveEditorForSubCapture = true,
+        )
     }
 
     private fun onRegionSelected(purpose: CaptureOverlayPurpose, sel: RegionSelectionResult) {
@@ -780,6 +870,7 @@ class DesktopCaptureCoordinator(
             }
             CaptureOverlayPurpose.OCR -> scope.launch(Dispatchers.IO) {
                 val tmp = File.createTempFile("noteelus-ocr-", ".png")
+                val wasHiddenForQuickText = _uiState.value.quickTextVisible && _uiState.value.quickTextHiddenForOcr
                 try {
                     val frozenPng = if (sel.windowId == 0L && frozenSnapshot != null) {
                         cropFrozenSnapshotToPng(frozenSnapshot, sel)
@@ -790,13 +881,34 @@ class DesktopCaptureCoordinator(
                         delay(120L)
                         val cap = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
                         if (cap.isFailure) {
+                            if (wasHiddenForQuickText) {
+                                _uiState.update { it.copy(quickTextHiddenForOcr = false) }
+                            }
                             noteeManager.triggerNoteeSnackBar(NativeText.StringText(cap.exceptionOrNull()?.message ?: "Capture OCR impossible"))
                             return@launch
                         }
                     }
                     val ocrRes = platform.ocrPng(tmp.absolutePath)
                     val text = ocrRes.getOrElse {
+                        if (wasHiddenForQuickText) {
+                            _uiState.update { it.copy(quickTextHiddenForOcr = false) }
+                        }
                         noteeManager.triggerNoteeSnackBar(NativeText.StringText(it.message ?: "OCR indisponible"))
+                        return@launch
+                    }
+                    if (wasHiddenForQuickText) {
+                        if (text.isBlank()) {
+                            _uiState.update { it.copy(quickTextHiddenForOcr = false) }
+                            showToast(-1L, "", "Aucun texte détecté")
+                        } else {
+                            _uiState.update {
+                                it.copy(
+                                    quickTextVisible = true,
+                                    quickTextHiddenForOcr = false,
+                                    pendingQuickTextOcr = text,
+                                )
+                            }
+                        }
                         return@launch
                     }
                     if (settings.directSilentSave) {
@@ -824,9 +936,14 @@ class DesktopCaptureCoordinator(
                         it.copy(
                             quickTextVisible = true,
                             quickTextInitial = text,
+                            quickTextHiddenForOcr = false,
+                            pendingQuickTextOcr = null,
                         )
                     }
                 } finally {
+                    if (wasHiddenForQuickText && _uiState.value.quickTextHiddenForOcr) {
+                        _uiState.update { it.copy(quickTextHiddenForOcr = false) }
+                    }
                     runCatching { tmp.delete() }
                     endBackgroundCaptureIfIdle()
                 }
@@ -835,11 +952,26 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(scrollRegion = sel) }
             }
             CaptureOverlayPurpose.VIDEO -> {
+                videoPendingStart = true
                 scope.launch {
-                    delay(120L)
-                    videoService.start(sel, settings.videoFps) { err ->
-                        endBackgroundCaptureIfIdle()
-                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(err))
+                    var started = false
+                    try {
+                        delay(120L)
+                        started = videoService.start(
+                            selection = sel,
+                            fps = settings.videoFps,
+                            quality = settings.videoQuality,
+                            captureClicks = settings.captureClicks,
+                            captureKeystrokes = settings.captureKeystrokes,
+                            recordCamera = settings.recordCamera,
+                        ) { err ->
+                            noteeManager.triggerNoteeSnackBar(NativeText.StringText(err))
+                        }
+                    } finally {
+                        videoPendingStart = false
+                        if (!started) {
+                            endBackgroundCaptureIfIdle()
+                        }
                     }
                 }
             }
@@ -923,11 +1055,21 @@ class DesktopCaptureCoordinator(
 
         when (outcome) {
             is NativeSelectorOutcome.Cancelled -> {
-                _uiState.update { it.copy(editingHiddenForSubCapture = false) }
+                _uiState.update {
+                    it.copy(
+                        editingHiddenForSubCapture = false,
+                        quickTextHiddenForOcr = false,
+                    )
+                }
                 endBackgroundCaptureIfIdle()
             }
             is NativeSelectorOutcome.Error -> {
-                _uiState.update { it.copy(editingHiddenForSubCapture = false) }
+                _uiState.update {
+                    it.copy(
+                        editingHiddenForSubCapture = false,
+                        quickTextHiddenForOcr = false,
+                    )
+                }
                 showToast(-1L, "", outcome.message)
                 endBackgroundCaptureIfIdle()
             }
@@ -995,8 +1137,24 @@ class DesktopCaptureCoordinator(
                         }
                     }
                     CaptureOverlayPurpose.OCR -> {
+                        val wasHiddenForQuickText = _uiState.value.quickTextVisible && _uiState.value.quickTextHiddenForOcr
                         try {
                             val text = outcome.ocrText.orEmpty()
+                            if (wasHiddenForQuickText) {
+                                if (text.isBlank()) {
+                                    _uiState.update { it.copy(quickTextHiddenForOcr = false) }
+                                    showToast(-1L, "", "Aucun texte détecté")
+                                } else {
+                                    _uiState.update {
+                                        it.copy(
+                                            quickTextVisible = true,
+                                            quickTextHiddenForOcr = false,
+                                            pendingQuickTextOcr = text,
+                                        )
+                                    }
+                                }
+                                return
+                            }
                             if (text.isBlank()) {
                                 showToast(-1L, "", "Aucun texte détecté")
                                 return
@@ -1023,9 +1181,14 @@ class DesktopCaptureCoordinator(
                                 it.copy(
                                     quickTextVisible = true,
                                     quickTextInitial = text,
+                                    quickTextHiddenForOcr = false,
+                                    pendingQuickTextOcr = null,
                                 )
                             }
                         } finally {
+                            if (wasHiddenForQuickText && _uiState.value.quickTextHiddenForOcr) {
+                                _uiState.update { it.copy(quickTextHiddenForOcr = false) }
+                            }
                             endBackgroundCaptureIfIdle()
                         }
                     }
@@ -1095,9 +1258,18 @@ class DesktopCaptureCoordinator(
                     }
                     CaptureOverlayPurpose.VIDEO -> {
                         backgroundSession.onAuxiliaryOverlayOpening()
-                        videoService.start(sel, settings.videoFps) { err ->
-                            endBackgroundCaptureIfIdle()
+                        val started = videoService.start(
+                            selection = sel,
+                            fps = settings.videoFps,
+                            quality = settings.videoQuality,
+                            captureClicks = settings.captureClicks,
+                            captureKeystrokes = settings.captureKeystrokes,
+                            recordCamera = settings.recordCamera,
+                        ) { err ->
                             showToast(-1L, "", err)
+                        }
+                        if (!started) {
+                            endBackgroundCaptureIfIdle()
                         }
                     }
                 }
@@ -1120,10 +1292,16 @@ class DesktopCaptureCoordinator(
             }
         }
         backgroundSession.onAuxiliaryOverlayOpening()
+        val displacedHudVideo = _uiState.value.hudArtifact as? CapturedArtifact.Video
         _uiState.update { it.copy(hudArtifact = artifact) }
+        if (displacedHudVideo != null && displacedHudVideo.localPath != (artifact as? CapturedArtifact.Video)?.localPath) {
+            deleteUnusedCapturedVideoAsync(displacedHudVideo)
+        }
     }
 
     private fun stopActiveVideoRecording() {
+        val recState = videoService.state.value
+        if (!recState.isRecording || recState.isStopping) return
         _uiState.update { it.copy(popoverVisible = false) }
         scope.launch {
             try {
@@ -1435,6 +1613,7 @@ class DesktopCaptureCoordinator(
     ) {
         toastDismissJob?.cancel()
         toastHovered = false
+        backgroundSession.onAuxiliaryOverlayOpening()
         _uiState.update { it.copy(silentToast = SilentCaptureToast(noteId, noteTitle, summary, editableArtifact)) }
         toastDismissJob = scope.launch {
             delay(if (editableArtifact != null) 5_000L else 4_000L)
@@ -1443,7 +1622,22 @@ class DesktopCaptureCoordinator(
                 if (!toastHovered) delay(1_000L)
             }
             _uiState.update { it.copy(silentToast = null) }
+            endBackgroundCaptureIfIdle()
         }
+    }
+
+    internal fun dismissSilentToast() {
+        toastDismissJob?.cancel()
+        toastHovered = false
+        _uiState.update { it.copy(silentToast = null) }
+        endBackgroundCaptureIfIdle()
+    }
+
+    internal fun editFromSilentToast(artifact: CapturedArtifact) {
+        toastDismissJob?.cancel()
+        toastHovered = false
+        backgroundSession.onAuxiliaryOverlayOpening()
+        _uiState.update { it.copy(silentToast = null, editingArtifact = artifact) }
     }
 
     private fun destinationForKind(kind: CaptureDestinationKind): CaptureDestination = when (kind) {
@@ -1492,8 +1686,18 @@ class DesktopCaptureCoordinator(
         publishSettingsSnapshot()
     }
 
+    override fun setShowCrosshair(enabled: Boolean) {
+        settings.showCrosshair = enabled
+        publishSettingsSnapshot()
+    }
+
     override fun setVideoFormat(format: CaptureVideoFormat) {
         settings.videoFormat = format
+        publishSettingsSnapshot()
+    }
+
+    override fun setVideoQuality(quality: CaptureVideoQuality) {
+        settings.videoQuality = quality
         publishSettingsSnapshot()
     }
 
@@ -1505,6 +1709,30 @@ class DesktopCaptureCoordinator(
     override fun setVideoAudioSource(source: CaptureAudioSource) {
         settings.videoAudioSource = source
         publishSettingsSnapshot()
+    }
+
+    override fun setCaptureClicks(enabled: Boolean) {
+        settings.captureClicks = enabled
+        publishSettingsSnapshot()
+    }
+
+    override fun setCaptureKeystrokes(enabled: Boolean) {
+        settings.captureKeystrokes = enabled
+        publishSettingsSnapshot()
+    }
+
+    override fun setRecordCamera(enabled: Boolean) {
+        settings.recordCamera = enabled
+        if (enabled && isMacOs) {
+            platform.requestCameraPermission()
+        }
+        publishSettingsSnapshot()
+    }
+
+    override fun requestCameraPermissionIfNeeded() {
+        if (isMacOs) {
+            platform.requestCameraPermission()
+        }
     }
 
     override fun setClipboardEnabled(enabled: Boolean) {
@@ -1623,7 +1851,7 @@ class DesktopCaptureCoordinator(
             onSelectDestination = { kind -> setDefaultDestination(kind, null) },
             onTogglePostCapturePreview = { show -> setDirectSilentSave(!show) },
             onTriggerAction = ::triggerCapture,
-            onTriggerOcr = ::triggerOcrCapture,
+            onTriggerOcr = { triggerOcrCapture() },
             onStopRecording = ::stopActiveVideoRecording,
             onCopyClipboard = ::copyClipboardEntryOnly,
             onInsertClipboardAtCursor = ::insertClipboardEntryAtCursor,
@@ -1695,7 +1923,12 @@ class DesktopCaptureCoordinator(
 
         DesktopQuickTextCaptureWindow(
             visible = state.quickTextVisible,
+            hiddenForOcr = state.quickTextHiddenForOcr,
             initialText = state.quickTextInitial,
+            pendingOcrText = state.pendingQuickTextOcr,
+            onConsumePendingOcrText = {
+                _uiState.update { it.copy(pendingQuickTextOcr = null) }
+            },
             initialDestKind = settingsSnapshot.defaultDestinationKind,
             appearance = appearance,
             appLock = appLock,
@@ -1703,7 +1936,7 @@ class DesktopCaptureCoordinator(
             onPrefillSelection = {
                 withContext(Dispatchers.IO) { DesktopAutoType.copySelectionFromPreviousTarget() }
             },
-            onPickOcrRegion = ::triggerOcrCapture,
+            onPickOcrRegion = { triggerOcrCapture(fromQuickText = true) },
             onSave = { title, body, destKind ->
                 if (destKind == CaptureDestinationKind.CLIPBOARD) {
                     val content = if (title.isNotBlank()) "$title\n$body" else body
@@ -1720,7 +1953,13 @@ class DesktopCaptureCoordinator(
                 }
             },
             onDismiss = {
-                _uiState.update { it.copy(quickTextVisible = false) }
+                _uiState.update {
+                    it.copy(
+                        quickTextVisible = false,
+                        quickTextHiddenForOcr = false,
+                        pendingQuickTextOcr = null,
+                    )
+                }
                 endBackgroundCaptureIfIdle()
             },
             onConfigureWindow = { platform.configureOverlayWindow("Capture texte Noteelus", isScreenOverlay = false) },
@@ -1735,6 +1974,7 @@ class DesktopCaptureCoordinator(
             initialActiveScreenIndex = state.selectorInitialActiveScreen,
             initialVideoFormat = settingsSnapshot.videoFormat,
             initialAudioSource = settingsSnapshot.videoAudioSource,
+            showCrosshair = settingsSnapshot.showCrosshair,
             appearance = appearance,
             onConfigureScreenWindow = { title, bounds ->
                 platform.configureScreenOverlayWindow(
@@ -1788,6 +2028,7 @@ class DesktopCaptureCoordinator(
             appearance = appearance,
             onTogglePause = videoService::togglePause,
             onToggleMicMute = videoService::toggleMicMute,
+            onToggleCamera = videoService::toggleCameraHidden,
             onStop = ::stopActiveVideoRecording,
             onCancel = {
                 videoService.cancel()
@@ -1817,6 +2058,7 @@ class DesktopCaptureCoordinator(
                 scope.launch(Dispatchers.IO) { copyArtifactToClipboard(artifact) }
             },
             onEdit = { artifact ->
+                backgroundSession.onAuxiliaryOverlayOpening()
                 _uiState.update { it.copy(hudArtifact = null, editingArtifact = artifact) }
             },
             onDismiss = {
@@ -1954,20 +2196,11 @@ class DesktopCaptureCoordinator(
                 openMainWindowCleanly()
                 scope.launch { noteRepository.openNoteAcrossSpaces(noteId) }
             },
-            onEdit = { artifact ->
-                toastDismissJob?.cancel()
-                toastHovered = false
-                backgroundSession.onAuxiliaryOverlayOpening()
-                _uiState.update { it.copy(silentToast = null, editingArtifact = artifact) }
-            },
+            onEdit = ::editFromSilentToast,
             onHoverChanged = { hovered ->
                 toastHovered = hovered
             },
-            onDismiss = {
-                toastDismissJob?.cancel()
-                toastHovered = false
-                _uiState.update { it.copy(silentToast = null) }
-            },
+            onDismiss = ::dismissSilentToast,
             onConfigureWindow = { platform.configureOverlayWindow("Noteelus Toast", isScreenOverlay = false) },
         )
     }

@@ -34,11 +34,45 @@ import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureWriteResult
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.launch
+import java.net.URI
+
+private val NON_HTTP_SCHEME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d).*")
+
+internal fun normalizeWebClipUrl(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return ""
+    return if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+        trimmed
+    } else {
+        "https://$trimmed"
+    }
+}
+
+internal fun normalizeAndValidateWebClipUrl(raw: String): String? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed.startsWith('-')) return null
+    if (trimmed.any { it.code <= 0x20 || it.code == 0x7F }) return null
+    val hasHttpScheme = trimmed.startsWith("http://", ignoreCase = true) ||
+        trimmed.startsWith("https://", ignoreCase = true)
+    if (!hasHttpScheme && ("://" in trimmed || NON_HTTP_SCHEME_REGEX.matches(trimmed))) {
+        return null
+    }
+    val candidate = normalizeWebClipUrl(trimmed)
+    if (!isWebUrl(candidate)) return null
+    val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
+    val scheme = uri.scheme?.lowercase() ?: return null
+    if (scheme != "http" && scheme != "https") return null
+    val host = uri.host?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (host.startsWith('.') || host.endsWith('.') || host.startsWith('-') || ".." in host) return null
+    if (!host.any { it.isLetterOrDigit() }) return null
+    return candidate
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -73,14 +107,20 @@ internal fun DesktopWebClipDialog(
 
     fun submit() {
         if (isWorking) return
+        val cleanUrl = normalizeAndValidateWebClipUrl(url)
+        if (cleanUrl == null) {
+            errorMsg = "URL invalide"
+            return
+        }
+        url = cleanUrl
+        errorMsg = null
         if (mode == NoteeWebClipMode.EASEL) {
-            onSelectEaselRegion(url.trim(), title.trim(), destKind)
+            onSelectEaselRegion(cleanUrl, title.trim(), destKind)
             return
         }
         isWorking = true
-        errorMsg = null
         scope.launch {
-            val res = onClipArticleOrBookmark(url, title, mode, destKind)
+            val res = onClipArticleOrBookmark(cleanUrl, title, mode, destKind)
             isWorking = false
             when (res) {
                 is CaptureWriteResult.Saved -> onDismiss()
@@ -104,7 +144,7 @@ internal fun DesktopWebClipDialog(
             title = title,
             onTitleChange = { title = it },
             mode = mode,
-            onModeChange = { mode = it },
+            onModeChange = { mode = it; errorMsg = null },
             destKind = destKind,
             onDestKindChange = { destKind = it },
             isWorking = isWorking,

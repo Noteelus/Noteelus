@@ -25,6 +25,73 @@ data class HotkeyBinding(
     val onTrigger: () -> Unit,
 )
 
+internal class SingleKeyHotkeyStack(
+    private val registerOsHotkey: (onTrigger: () -> Unit) -> (() -> Unit)?,
+) {
+    private data class Entry(val id: Long, val onTrigger: () -> Unit)
+
+    private val lock = Any()
+    private val listeners = mutableListOf<Entry>()
+    private val suspensionTokens = mutableSetOf<Long>()
+    private var nextListenerId = 1L
+    private var nextTokenId = 1L
+    private var stopOs: (() -> Unit)? = null
+
+    fun register(onTrigger: () -> Unit): () -> Unit {
+        val id: Long
+        synchronized(lock) {
+            id = nextListenerId++
+            listeners += Entry(id, onTrigger)
+            syncLocked()
+        }
+        val removed = AtomicBoolean(false)
+        return {
+            if (removed.compareAndSet(false, true)) {
+                synchronized(lock) {
+                    listeners.removeAll { it.id == id }
+                    syncLocked()
+                }
+            }
+        }
+    }
+
+    fun acquireSuspensionToken(): Long = synchronized(lock) {
+        val token = nextTokenId++
+        suspensionTokens += token
+        syncLocked()
+        token
+    }
+
+    fun releaseSuspensionToken(token: Long) {
+        synchronized(lock) {
+            if (suspensionTokens.remove(token)) {
+                syncLocked()
+            }
+        }
+    }
+
+    fun dispatchTop() {
+        val top = synchronized(lock) {
+            if (suspensionTokens.isNotEmpty()) null else listeners.lastOrNull()?.onTrigger
+        }
+        top?.invoke()
+    }
+
+    internal fun activeListenerCount(): Int = synchronized(lock) { listeners.size }
+    internal fun isSuspended(): Boolean = synchronized(lock) { suspensionTokens.isNotEmpty() }
+
+    private fun syncLocked() {
+        val shouldRegister = listeners.isNotEmpty() && suspensionTokens.isEmpty()
+        if (shouldRegister && stopOs == null) {
+            stopOs = runCatching { registerOsHotkey(::dispatchTop) }.getOrNull()
+        } else if (!shouldRegister && stopOs != null) {
+            val stop = stopOs
+            stopOs = null
+            runCatching { stop?.invoke() }
+        }
+    }
+}
+
 class DesktopGlobalHotkeyRegistry(
     private val macVkResolver: ((Int) -> Int?)? = null,
 ) {
@@ -269,7 +336,7 @@ class DesktopGlobalHotkeyRegistry(
         private const val MOD_SHIFT = 0x0004
         private const val MOD_NOREPEAT = 0x4000
 
-        fun registerEscapeKeyListener(onEscape: () -> Unit): () -> Unit =
+        private val escapeStack = SingleKeyHotkeyStack { onTrigger ->
             registerSingleKeyListener(
                 macKeyCode = 0x35,
                 macSignature = SIGNATURE_NTLE,
@@ -277,10 +344,11 @@ class DesktopGlobalHotkeyRegistry(
                 winKeyCode = KeyEvent.VK_ESCAPE,
                 winId = 9001,
                 threadName = "Noteelus-EscHotkey",
-                onTrigger = onEscape,
+                onTrigger = onTrigger,
             )
+        }
 
-        fun registerSpaceKeyListener(onSpace: () -> Unit): () -> Unit =
+        private val spaceStack = SingleKeyHotkeyStack { onTrigger ->
             registerSingleKeyListener(
                 macKeyCode = 0x31,
                 macSignature = SIGNATURE_NTLS,
@@ -288,8 +356,21 @@ class DesktopGlobalHotkeyRegistry(
                 winKeyCode = KeyEvent.VK_SPACE,
                 winId = 9002,
                 threadName = "Noteelus-SpaceHotkey",
-                onTrigger = onSpace,
+                onTrigger = onTrigger,
             )
+        }
+
+        fun registerEscapeKeyListener(onEscape: () -> Unit): () -> Unit =
+            escapeStack.register(onEscape)
+
+        fun registerSpaceKeyListener(onSpace: () -> Unit): () -> Unit =
+            spaceStack.register(onSpace)
+
+        fun acquireEscapeSuspensionToken(): Long =
+            escapeStack.acquireSuspensionToken()
+
+        fun releaseEscapeSuspensionToken(token: Long) =
+            escapeStack.releaseSuspensionToken(token)
 
         private fun registerSingleKeyListener(
             macKeyCode: Int,
@@ -299,9 +380,9 @@ class DesktopGlobalHotkeyRegistry(
             winId: Int,
             threadName: String,
             onTrigger: () -> Unit,
-        ): () -> Unit {
+        ): (() -> Unit)? {
             if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") {
-                return {}
+                return null
             }
             val os = System.getProperty("os.name").orEmpty().lowercase()
             return when {
@@ -316,8 +397,8 @@ class DesktopGlobalHotkeyRegistry(
                         ),
                     ),
                     threadName = "$threadName-X11",
-                ) ?: ({})
-                else -> ({})
+                )
+                else -> null
             }
         }
 
@@ -326,7 +407,7 @@ class DesktopGlobalHotkeyRegistry(
             signature: Int,
             hotkeyId: Int,
             onTrigger: () -> Unit,
-        ): () -> Unit = runCatching {
+        ): (() -> Unit)? = runCatching<(() -> Unit)?> {
             val carbon = CarbonLib.INSTANCE
             val spec = EventTypeSpec().apply {
                 eventClass = K_EVENT_CLASS_KEYBOARD
@@ -356,9 +437,9 @@ class DesktopGlobalHotkeyRegistry(
                 if (handled) 0 else EVENT_NOT_HANDLED_ERR
             }
             val handlerRef = PointerByReference()
-            val target = carbon.GetApplicationEventTarget() ?: return@runCatching ({})
+            val target = carbon.GetApplicationEventTarget() ?: return@runCatching null
             if (carbon.InstallEventHandler(target, handlerProc, 1, spec, null, handlerRef) != 0) {
-                return@runCatching ({})
+                return@runCatching null
             }
             val idStruct = EventHotKeyID().apply {
                 this.signature = signature
@@ -368,18 +449,18 @@ class DesktopGlobalHotkeyRegistry(
             val err = carbon.RegisterEventHotKey(keyCode, 0, idStruct, target, 0, hkRef)
             if (err != 0) {
                 handlerRef.value?.let { runCatching { carbon.RemoveEventHandler(it) } }
-                return@runCatching ({})
+                return@runCatching null
             }
             val keepHandler = handlerProc
             val keepSpec = spec
-            return@runCatching {
+            val stop: () -> Unit = {
                 hkRef.value?.let { runCatching { carbon.UnregisterEventHotKey(it) } }
                 handlerRef.value?.let { runCatching { carbon.RemoveEventHandler(it) } }
                 keepHandler.hashCode()
                 keepSpec.hashCode()
-                Unit
             }
-        }.getOrElse { ({}) }
+            stop
+        }.getOrNull()
 
         private fun registerWinSingleKeyListener(
             winKeyCode: Int,
@@ -393,6 +474,7 @@ class DesktopGlobalHotkeyRegistry(
                 runCatching {
                     val user32 = User32.INSTANCE
                     winThreadId.set(Kernel32.INSTANCE.GetCurrentThreadId())
+                    if (!active.get()) return@Thread
                     if (!user32.RegisterHotKey(null, winId, MOD_NOREPEAT, winKeyCode)) {
                         return@Thread
                     }

@@ -38,7 +38,7 @@ import kotlin.math.sin
 
 object ScreenshotAnnotationRenderer {
 
-    private const val MAX_OUTPUT_DIM = 16_000
+    private const val MAX_OUTPUT_DIM = 32_000
     private val presetBytesCache = ConcurrentHashMap<AnnotationBackgroundPreset, ByteArray>()
 
     internal fun loadPresetBackgroundBytes(preset: AnnotationBackgroundPreset): ByteArray? {

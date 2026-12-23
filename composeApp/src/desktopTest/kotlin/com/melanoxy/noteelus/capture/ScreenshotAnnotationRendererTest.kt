@@ -1376,4 +1376,31 @@ class ScreenshotAnnotationRendererTest {
         outFile.writeBytes(pngBytes)
         assertTrue(outFile.exists() && outFile.length() > 0)
     }
+
+    @Test
+    fun rendersTallScrollCaptureExceeding16000PxWithoutTruncation() {
+        val width = 16
+        val height = 18_500
+        val basePng = makeSolidPng(width, height, 0xFF1E222A.toInt())
+        val annotations = listOf(
+            ScreenshotAnnotation.Highlight(
+                left = 0.0f,
+                top = 0.94f,
+                right = 1.0f,
+                bottom = 0.98f,
+                colorArgb = 0xFFFFD60A.toInt(),
+            ),
+        )
+
+        val outPng = ScreenshotAnnotationRenderer.renderToPng(basePng, annotations)
+        Image.makeFromEncoded(outPng).use { decoded ->
+            assertEquals(width, decoded.width)
+            assertEquals(height, decoded.height, "Tall scroll render must preserve full >16,000px height")
+            org.jetbrains.skia.Bitmap.makeFromImage(decoded).use { bmp ->
+                val nearBottom = bmp.getColor(8, (height * 0.96).toInt())
+                val untouchedTop = bmp.getColor(8, 20)
+                assertFalse(nearBottom == untouchedTop, "Expected bottom highlight beyond 16,000px to render")
+            }
+        }
+    }
 }

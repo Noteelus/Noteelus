@@ -9,6 +9,7 @@
 #import <WebKit/WebKit.h>
 #import <Carbon/Carbon.h>
 #import <QuartzCore/QuartzCore.h>
+#import <CoreText/CoreText.h>
 #import <ImageIO/ImageIO.h>
 #import <UserNotifications/UserNotifications.h>
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
@@ -139,6 +140,19 @@ int32_t ncap_request_screen_permission(void) {
     return 1;
 }
 
+void ncap_request_camera_permission(void) {
+    if (@available(macOS 10.14, *)) {
+        AVAuthorizationStatus auth = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
+        if (auth == AVAuthorizationStatusNotDetermined) {
+            [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) {
+                (void)granted;
+            }];
+        }
+    }
+}
+
+static void ncap_install_overlay_activation_guard_on_main(void);
+
 int32_t ncap_tray_create(
     const char *iconPngPath,
     const char *recIconPngPath,
@@ -189,6 +203,7 @@ int32_t ncap_tray_create(
         }
         gTrayItem = item;
         gTrayTarget = target;
+        ncap_install_overlay_activation_guard_on_main();
         ok = 1;
     });
     return ok;
@@ -401,6 +416,9 @@ int32_t ncap_frontmost_app_info(char *outName, int32_t nameLen, char *outBundleI
 static NSMutableArray<NSWindow *> *gHiddenMainWindows = nil;
 static pid_t gPrevFrontAppPid = 0;
 static uint64_t gBgSessionGen = 0;
+static BOOL gBgSessionActive = NO;
+static BOOL gAutoSuppressedMainOnOverlayClick = NO;
+static CFAbsoluteTime gExplicitMainOpenUntil = 0.0;
 
 static BOOL ncap_is_capture_window_title(NSString *title) {
     if (title.length == 0) return NO;
@@ -411,6 +429,7 @@ static BOOL ncap_is_capture_window_title(NSString *title) {
         captureTitles = [NSSet setWithObjects:
             @"Noteelus Tray",
             @"Noteelus Sélection",
+            @"Noteelus OCR Progress",
             @"Aperçu capture",
             @"Noteelus Toast",
             @"Enregistrement Noteelus",
@@ -426,6 +445,7 @@ static BOOL ncap_is_capture_window_title(NSString *title) {
             @"Noteelus Agenda Reminder",
             @"Noteelus MCP Activity",
             @"Noteelus Quick-Fill",
+            @"Noteelus Camera Preview",
             nil
         ];
     });
@@ -458,23 +478,124 @@ void ncap_remember_prev_front_app(void) {
     }
 }
 
+static BOOL ncap_is_capture_overlay_window(NSWindow *win) {
+    if (!win) return NO;
+    if (ncap_is_capture_window_title(win.title)) return YES;
+    if (win.parentWindow != nil && ncap_is_capture_window_title(win.parentWindow.title)) return YES;
+    if (win.sheetParent != nil && ncap_is_capture_window_title(win.sheetParent.title)) return YES;
+    return NO;
+}
+
+static void ncap_hide_visible_main_windows_on_main(void) {
+    if (!gHiddenMainWindows) {
+        gHiddenMainWindows = [NSMutableArray array];
+    }
+    for (NSWindow *win in [NSApp windows]) {
+        if (!win.isVisible || win.isMiniaturized) continue;
+        NSString *cls = NSStringFromClass([win class]);
+        if (![cls containsString:@"AWTWindow"]) continue;
+        if (ncap_is_capture_overlay_window(win)) continue;
+        if (win.title.length == 0 && win.level > NSNormalWindowLevel) continue;
+        if (![gHiddenMainWindows containsObject:win]) {
+            [gHiddenMainWindows addObject:win];
+        }
+        [win orderOut:nil];
+    }
+}
+
+static void ncap_restore_hidden_main_windows_on_main(void) {
+    if (!gHiddenMainWindows) return;
+    NSArray<NSWindow *> *toRestore = [gHiddenMainWindows copy];
+    [gHiddenMainWindows removeAllObjects];
+    for (NSWindow *win in toRestore) {
+        if (!win.isVisible && !win.isMiniaturized) {
+            [win orderBack:nil];
+        }
+    }
+}
+
+static void ncap_install_overlay_activation_guard_on_main(void) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+        [nc addObserverForName:NSApplicationWillBecomeActiveNotification
+                        object:NSApp
+                         queue:[NSOperationQueue mainQueue]
+                    usingBlock:^(__unused NSNotification *note) {
+            if (CFAbsoluteTimeGetCurrent() < gExplicitMainOpenUntil) {
+                return;
+            }
+            if (gBgSessionActive) {
+                ncap_hide_visible_main_windows_on_main();
+                return;
+            }
+            BOOL isClickOnOverlay = NO;
+            NSEvent *curEv = [NSApp currentEvent];
+            if (curEv != nil) {
+                NSEventType t = curEv.type;
+                if ((t == NSEventTypeLeftMouseDown ||
+                     t == NSEventTypeRightMouseDown ||
+                     t == NSEventTypeOtherMouseDown ||
+                     t == NSEventTypeLeftMouseUp) &&
+                    curEv.window != nil &&
+                    ncap_is_capture_overlay_window(curEv.window)) {
+                    isClickOnOverlay = YES;
+                }
+            } else if ([NSEvent pressedMouseButtons] != 0) {
+                NSPoint mouse = [NSEvent mouseLocation];
+                for (NSWindow *win in [NSApp windows]) {
+                    if (win.isVisible &&
+                        ncap_is_capture_overlay_window(win) &&
+                        NSPointInRect(mouse, win.frame)) {
+                        isClickOnOverlay = YES;
+                        break;
+                    }
+                }
+            }
+            if (isClickOnOverlay) {
+                ncap_remember_prev_front_app();
+                ncap_hide_visible_main_windows_on_main();
+                if (gHiddenMainWindows.count > 0) {
+                    gAutoSuppressedMainOnOverlayClick = YES;
+                }
+            } else if (gAutoSuppressedMainOnOverlayClick) {
+                gAutoSuppressedMainOnOverlayClick = NO;
+                ncap_restore_hidden_main_windows_on_main();
+            }
+        }];
+
+        [nc addObserverForName:NSApplicationDidResignActiveNotification
+                        object:NSApp
+                         queue:[NSOperationQueue mainQueue]
+                    usingBlock:^(__unused NSNotification *note) {
+            if (!gBgSessionActive && gAutoSuppressedMainOnOverlayClick) {
+                gAutoSuppressedMainOnOverlayClick = NO;
+                ncap_restore_hidden_main_windows_on_main();
+            }
+        }];
+    });
+}
+
 void ncap_begin_background_capture(void) {
     ncap_run_on_main_async(^{
+        ncap_install_overlay_activation_guard_on_main();
         gBgSessionGen++;
-        if (!gHiddenMainWindows) {
-            gHiddenMainWindows = [NSMutableArray array];
-        }
-        for (NSWindow *win in [NSApp windows]) {
-            if (!win.isVisible || win.isMiniaturized) continue;
-            NSString *cls = NSStringFromClass([win class]);
-            if (![cls containsString:@"AWTWindow"]) continue;
-            if (ncap_is_capture_window_title(win.title)) continue;
-            if (![gHiddenMainWindows containsObject:win]) {
-                [gHiddenMainWindows addObject:win];
-            }
-            [win orderOut:nil];
-        }
+        gBgSessionActive = YES;
+        gAutoSuppressedMainOnOverlayClick = NO;
+        ncap_hide_visible_main_windows_on_main();
     });
+}
+
+static void ncap_activate_prev_app_on_main(NSRunningApplication *prevApp) {
+    if (!prevApp) return;
+    if (@available(macOS 14.0, *)) {
+#if defined(MAC_OS_VERSION_14_0) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_VERSION_14_0
+        [NSApp yieldActivationToApplication:prevApp];
+#endif
+        [prevApp activateWithOptions:0];
+    } else {
+        [prevApp activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+    }
 }
 
 void ncap_reactivate_prev_front_app(void) {
@@ -483,7 +604,7 @@ void ncap_reactivate_prev_front_app(void) {
             NSRunningApplication *curFront = [NSWorkspace sharedWorkspace].frontmostApplication;
             if (curFront && curFront.processIdentifier == getpid()) {
                 NSRunningApplication *prevApp = [NSRunningApplication runningApplicationWithProcessIdentifier:gPrevFrontAppPid];
-                [prevApp activateWithOptions:0];
+                ncap_activate_prev_app_on_main(prevApp);
             }
         }
     });
@@ -492,30 +613,27 @@ void ncap_reactivate_prev_front_app(void) {
 void ncap_end_background_capture(int32_t restorePrevApp) {
     ncap_run_on_main_async(^{
         uint64_t gen = ++gBgSessionGen;
-        void (^restoreNow)(void) = ^{
-            if (!gHiddenMainWindows) return;
-            NSArray<NSWindow *> *toRestore = [gHiddenMainWindows copy];
-            [gHiddenMainWindows removeAllObjects];
-            for (NSWindow *win in toRestore) {
-                if (!win.isVisible && !win.isMiniaturized) {
-                    [win orderBack:nil];
-                }
-            }
-        };
-        if (restorePrevApp != 0 && gPrevFrontAppPid > 0 && gPrevFrontAppPid != getpid()) {
+        gBgSessionActive = NO;
+        gAutoSuppressedMainOnOverlayClick = NO;
+        if (restorePrevApp == 0) {
+            gExplicitMainOpenUntil = CFAbsoluteTimeGetCurrent() + 0.6;
+            ncap_restore_hidden_main_windows_on_main();
+            return;
+        }
+        if (gPrevFrontAppPid > 0 && gPrevFrontAppPid != getpid()) {
             NSRunningApplication *curFront = [NSWorkspace sharedWorkspace].frontmostApplication;
             if (curFront && curFront.processIdentifier == getpid()) {
                 NSRunningApplication *prevApp = [NSRunningApplication runningApplicationWithProcessIdentifier:gPrevFrontAppPid];
-                [prevApp activateWithOptions:0];
+                ncap_activate_prev_app_on_main(prevApp);
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(80 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
-                    if (gBgSessionGen == gen) {
-                        restoreNow();
+                    if (gBgSessionGen == gen && !gBgSessionActive && !gAutoSuppressedMainOnOverlayClick) {
+                        ncap_restore_hidden_main_windows_on_main();
                     }
                 });
                 return;
             }
         }
-        restoreNow();
+        ncap_restore_hidden_main_windows_on_main();
     });
 }
 
@@ -615,6 +733,37 @@ static NSObject *ncap_sc_cache_lock(void) {
 static NSMutableSet<NSNumber *> *gScrollOverlayWinNums = nil;
 static void ncap_sc_invalidate_display_cache(void);
 static BOOL ncap_has_active_or_pending_selector_on_main(void);
+static void ncap_refresh_active_recorders_for_overlay_on_main(void);
+
+static void ncap_ensure_scroll_overlay_close_observer_on_main(void) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        [[NSNotificationCenter defaultCenter]
+            addObserverForName:NSWindowWillCloseNotification
+                        object:nil
+                         queue:[NSOperationQueue mainQueue]
+                    usingBlock:^(NSNotification *note) {
+            NSWindow *win = [note.object isKindOfClass:[NSWindow class]] ? (NSWindow *)note.object : nil;
+            if (!win) return;
+            if (![win.title isEqualToString:@"Noteelus Scroll Border"] &&
+                ![win.title isEqualToString:@"Noteelus Scroll Capture"]) {
+                return;
+            }
+            NSInteger wn = win.windowNumber;
+            if (wn <= 0) return;
+            BOOL removed = NO;
+            @synchronized(ncap_sc_cache_lock()) {
+                if (gScrollOverlayWinNums && [gScrollOverlayWinNums containsObject:@((uint32_t)wn)]) {
+                    [gScrollOverlayWinNums removeObject:@((uint32_t)wn)];
+                    removed = YES;
+                }
+            }
+            if (removed) {
+                ncap_sc_invalidate_display_cache();
+            }
+        }];
+    });
+}
 
 static NSInteger ncap_screen_overlay_window_level(void) {
     return (NSInteger)CGWindowLevelForKey(kCGAssistiveTechHighWindowLevelKey);
@@ -625,6 +774,7 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
     NSString *target = [NSString stringWithUTF8String:windowTitleUtf8];
     if (target.length == 0) return;
     ncap_run_on_main_async(^{
+        ncap_install_overlay_activation_guard_on_main();
         BOOL isModalChild = (levelKind == 2);
         NSInteger targetLevel = isModalChild
             ? NSNormalWindowLevel
@@ -636,9 +786,14 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
         BOOL isScrollBorder = [target isEqualToString:@"Noteelus Scroll Border"];
         BOOL isScrollCapture = [target isEqualToString:@"Noteelus Scroll Capture"];
         BOOL isScrollOverlay = isScrollBorder || isScrollCapture;
+        BOOL isRecorderBar = [target isEqualToString:@"Enregistrement Noteelus"];
         BOOL selectorActive = ncap_has_active_or_pending_selector_on_main();
         BOOL addedScrollWin = NO;
         NSMutableSet<NSNumber *> *visibleScrollNums = [NSMutableSet set];
+
+        if (isScrollOverlay) {
+            ncap_ensure_scroll_overlay_close_observer_on_main();
+        }
 
         for (NSWindow *win in [NSApp windows]) {
             BOOL match = [win.title isEqualToString:target];
@@ -660,7 +815,7 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
                 win.hasShadow = NO;
                 win.ignoresMouseEvents = YES;
                 win.sharingType = NSWindowSharingNone;
-            } else if (isScrollCapture) {
+            } else if (isScrollCapture || isRecorderBar) {
                 win.sharingType = NSWindowSharingNone;
             }
             if (isScrollOverlay && win.windowNumber > 0) {
@@ -688,6 +843,10 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
                 ncap_sc_invalidate_display_cache();
             }
         }
+
+        if (isRecorderBar) {
+            ncap_refresh_active_recorders_for_overlay_on_main();
+        }
     });
 }
 
@@ -696,6 +855,7 @@ void ncap_configure_screen_overlay_window(const char *windowTitleUtf8, double x,
     NSString *target = [NSString stringWithUTF8String:windowTitleUtf8];
     if (target.length == 0) return;
     ncap_run_on_main_async(^{
+        ncap_install_overlay_activation_guard_on_main();
         NSWindowCollectionBehavior behavior =
             NSWindowCollectionBehaviorCanJoinAllSpaces |
             NSWindowCollectionBehaviorFullScreenAuxiliary |
@@ -728,9 +888,12 @@ int32_t ncap_list_windows(char *outJson, int32_t outCap) {
         strlcpy(outJson, "[]", (size_t)outCap);
         return 1;
     }
-    NSMutableArray *items = [NSMutableArray array];
     pid_t selfPid = [NSProcessInfo processInfo].processIdentifier;
     NSArray *arr = (__bridge_transfer NSArray *)list;
+    size_t maxPayload = (size_t)outCap - 1;
+    size_t pos = 0;
+    size_t count = 0;
+    outJson[pos++] = '[';
     for (NSDictionary *info in arr) {
         NSInteger layer = [info[(id)kCGWindowLayer] integerValue];
         if (layer != 0) continue;
@@ -743,7 +906,7 @@ int32_t ncap_list_windows(char *outJson, int32_t outCap) {
         NSNumber *wid = info[(id)kCGWindowNumber];
         NSString *owner = info[(id)kCGWindowOwnerName] ?: @"";
         NSString *name = info[(id)kCGWindowName] ?: @"";
-        [items addObject:@{
+        NSDictionary *entry = @{
             @"id": wid ?: @0,
             @"owner": owner,
             @"title": name,
@@ -751,19 +914,22 @@ int32_t ncap_list_windows(char *outJson, int32_t outCap) {
             @"y": @((int)llround(rect.origin.y)),
             @"w": @((int)llround(rect.size.width)),
             @"h": @((int)llround(rect.size.height)),
-        }];
+        };
+        NSData *entryData = [NSJSONSerialization dataWithJSONObject:entry options:0 error:nil];
+        if (!entryData || entryData.length == 0) continue;
+        size_t sepLen = (count > 0) ? 1 : 0;
+        if (pos + sepLen + entryData.length + 1 > maxPayload) {
+            break;
+        }
+        if (sepLen > 0) {
+            outJson[pos++] = ',';
+        }
+        memcpy(outJson + pos, entryData.bytes, entryData.length);
+        pos += entryData.length;
+        count++;
     }
-    NSData *json = [NSJSONSerialization dataWithJSONObject:items options:0 error:nil];
-    if (!json) {
-        strlcpy(outJson, "[]", (size_t)outCap);
-        return 1;
-    }
-    NSString *str = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
-    if (!str || !str.UTF8String) {
-        strlcpy(outJson, "[]", (size_t)outCap);
-        return 1;
-    }
-    strlcpy(outJson, str.UTF8String, (size_t)outCap);
+    outJson[pos++] = ']';
+    outJson[pos] = '\0';
     return 1;
 }
 
@@ -1525,6 +1691,7 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 
 @interface NcapSelectorToolbarView : NSVisualEffectView
 @property (nonatomic, weak) NcapSelectorSession *session;
+@property (nonatomic, strong) NSTrackingArea *toolbarTrackingArea;
 - (instancetype)initWithSession:(NcapSelectorSession *)session;
 - (void)rebuild;
 @end
@@ -1570,6 +1737,7 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 @property (nonatomic, assign) uint64_t token;
 @property (nonatomic, assign) int32_t purpose;
 @property (nonatomic, assign) int32_t subMode;
+@property (nonatomic, assign) BOOL showCrosshair;
 @property (nonatomic, assign) int32_t videoFormat;
 @property (nonatomic, assign) int32_t audioSource;
 @property (nonatomic, assign) ncap_selector_result_cb callback;
@@ -1586,6 +1754,7 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 @property (nonatomic, strong) id keyUpMonitor;
 @property (nonatomic, strong) id mouseMovedGlobalMonitor;
 @property (nonatomic, strong) id mouseMovedLocalMonitor;
+@property (nonatomic, strong) id screenParamsObserver;
 @property (nonatomic, strong) NSTimer *hoverTimer;
 @property (nonatomic, assign) BOOL hasLastHoverMouse;
 @property (nonatomic, assign) NSPoint lastHoverMouse;
@@ -1612,6 +1781,21 @@ static uint64_t gNextSelectorToken = 1;
 static ncap_selector_result_cb gPendingSelectorCb = NULL;
 static EventHotKeyRef gSelectorEscHotKeyRef = NULL;
 static EventHandlerRef gSelectorEscEventHandlerRef = NULL;
+static __weak NSPanel *gActiveOcrProgressHud = nil;
+static _Atomic uint64_t gOcrHudGen = 0;
+
+static void ncap_dismiss_ocr_progress_hud_on_main(void) {
+    atomic_fetch_add(&gOcrHudGen, 1);
+    NSPanel *hud = gActiveOcrProgressHud;
+    gActiveOcrProgressHud = nil;
+    if (hud) {
+        hud.ignoresMouseEvents = YES;
+        hud.alphaValue = 0.0;
+        [hud orderOut:nil];
+        [hud close];
+        [CATransaction flush];
+    }
+}
 
 static BOOL ncap_has_active_or_pending_selector_on_main(void) {
     return (gActiveSelectorSession != nil || gPendingSelectorCb != NULL);
@@ -1721,6 +1905,10 @@ static OSStatus ncap_selector_space_hotkey_handler(EventHandlerCallRef nextHandl
 
 static void ncap_install_selector_escape_hotkey_on_main(void) {
     if (gSelectorEscHotKeyRef != NULL) return;
+    if (gSelectorEscEventHandlerRef != NULL) {
+        RemoveEventHandler(gSelectorEscEventHandlerRef);
+        gSelectorEscEventHandlerRef = NULL;
+    }
     EventTargetRef appTarget = GetApplicationEventTarget();
     if (!appTarget) return;
     EventTypeSpec escSpecs[1] = {
@@ -1730,10 +1918,13 @@ static void ncap_install_selector_escape_hotkey_on_main(void) {
     if (InstallEventHandler(appTarget, ncap_selector_space_hotkey_handler, 1, escSpecs, NULL, &handlerRef) == noErr) {
         EventHotKeyID hkId = { 'NTLS', 3 };
         EventHotKeyRef hkRef = NULL;
-        if (RegisterEventHotKey(kVK_Escape, 0, hkId, appTarget, 0, &hkRef) == noErr) {
+        if (RegisterEventHotKey(kVK_Escape, 0, hkId, appTarget, 0, &hkRef) == noErr && hkRef != NULL) {
             gSelectorEscEventHandlerRef = handlerRef;
             gSelectorEscHotKeyRef = hkRef;
         } else {
+            if (hkRef != NULL) {
+                UnregisterEventHotKey(hkRef);
+            }
             RemoveEventHandler(handlerRef);
         }
     }
@@ -1926,6 +2117,27 @@ static void ncap_capture_screens_async(
 }
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+
+- (void)resetCursorRects {
+    [self addCursorRect:self.bounds cursor:[NSCursor arrowCursor]];
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (self.toolbarTrackingArea) {
+        [self removeTrackingArea:self.toolbarTrackingArea];
+    }
+    self.toolbarTrackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
+                                                            options:(NSTrackingCursorUpdate | NSTrackingActiveAlways | NSTrackingInVisibleRect)
+                                                              owner:self
+                                                           userInfo:nil];
+    [self addTrackingArea:self.toolbarTrackingArea];
+}
+
+- (void)cursorUpdate:(NSEvent *)event {
+    (void)event;
+    [[NSCursor arrowCursor] set];
+}
 
 - (void)mouseDown:(NSEvent *)event {}
 - (void)mouseDragged:(NSEvent *)event {}
@@ -2121,7 +2333,33 @@ static void ncap_capture_screens_async(
     NSCursor *cursor = (self.session.subMode == NCAP_SUBMODE_WINDOW)
         ? ncap_window_capture_cursor()
         : [NSCursor crosshairCursor];
-    [self addCursorRect:self.bounds cursor:cursor];
+    NSRect bounds = self.bounds;
+    NcapSelectorToolbarView *tb = self.session.toolbarView;
+    if (!tb || tb.superview != self || tb.hidden || NSIsEmptyRect(tb.frame)) {
+        [self addCursorRect:bounds cursor:cursor];
+        return;
+    }
+    NSRect tbRect = NSIntersectionRect(bounds, tb.frame);
+    if (NSIsEmptyRect(tbRect)) {
+        [self addCursorRect:bounds cursor:cursor];
+        return;
+    }
+    CGFloat bMinX = NSMinX(bounds), bMaxX = NSMaxX(bounds);
+    CGFloat bMinY = NSMinY(bounds), bMaxY = NSMaxY(bounds);
+    CGFloat tMinX = NSMinX(tbRect), tMaxX = NSMaxX(tbRect);
+    CGFloat tMinY = NSMinY(tbRect), tMaxY = NSMaxY(tbRect);
+    if (bMaxY > tMaxY) {
+        [self addCursorRect:NSMakeRect(bMinX, tMaxY, bMaxX - bMinX, bMaxY - tMaxY) cursor:cursor];
+    }
+    if (tMinY > bMinY) {
+        [self addCursorRect:NSMakeRect(bMinX, bMinY, bMaxX - bMinX, tMinY - bMinY) cursor:cursor];
+    }
+    if (tMinX > bMinX) {
+        [self addCursorRect:NSMakeRect(bMinX, tMinY, tMinX - bMinX, tMaxY - tMinY) cursor:cursor];
+    }
+    if (bMaxX > tMaxX) {
+        [self addCursorRect:NSMakeRect(tMaxX, tMinY, bMaxX - tMaxX, tMaxY - tMinY) cursor:cursor];
+    }
 }
 
 - (void)updateTrackingAreas {
@@ -2270,7 +2508,7 @@ static void ncap_capture_screens_async(
         self.selectionInnerLayer.path = NULL;
         self.sizePillView.hidden = YES;
 
-        if (sess.subMode == NCAP_SUBMODE_AREA && self.hasPointer && ![self isPointOverToolbar:self.pointerLocal]) {
+        if (sess.showCrosshair && sess.subMode == NCAP_SUBMODE_AREA && self.hasPointer && ![self isPointOverToolbar:self.pointerLocal]) {
             CGMutablePathRef gp = CGPathCreateMutable();
             CGFloat cx = floor(self.pointerLocal.x) + 0.5;
             CGFloat cy = floor(self.pointerLocal.y) + 0.5;
@@ -2399,7 +2637,9 @@ static void ncap_capture_screens_async(
     if (sel.size.width >= 12.0 && sel.size.height >= 12.0) {
         [self.session commitSelectionInView:self localRect:sel windowId:0];
     } else {
-        [self updateOverlayLayers];
+        self.pointerLocal = [self clampLocalPoint:raw];
+        self.hasPointer = YES;
+        [self.session refreshPointerHoverOnMain];
     }
 }
 
@@ -2438,7 +2678,18 @@ static void ncap_capture_screens_async(
     return self;
 }
 
+- (void)dealloc {
+    if (_screenParamsObserver) {
+        [[NSNotificationCenter defaultCenter] removeObserver:_screenParamsObserver];
+        _screenParamsObserver = nil;
+    }
+}
+
 - (void)teardownUiOnMain {
+    if (self.screenParamsObserver) {
+        [[NSNotificationCenter defaultCenter] removeObserver:self.screenParamsObserver];
+        self.screenParamsObserver = nil;
+    }
     if (self.hoverTimer) {
         [self.hoverTimer invalidate];
         self.hoverTimer = nil;
@@ -2522,7 +2773,7 @@ static void ncap_capture_screens_async(
     if (gActiveSelectorSession == self) {
         gActiveSelectorSession = nil;
     }
-    if (gPendingSelectorCb == NULL) {
+    if (gActiveSelectorSession == nil && gPendingSelectorCb == NULL) {
         ncap_remove_selector_escape_hotkey_on_main();
     }
 }
@@ -2606,6 +2857,9 @@ static void ncap_capture_screens_async(
     for (NSUInteger i = 0; i < self.panels.count && i < self.views.count; i++) {
         [self.panels[i] invalidateCursorRectsForView:self.views[i]];
     }
+    if (self.toolbarView && self.toolbarView.window) {
+        [self.toolbarView.window invalidateCursorRectsForView:self.toolbarView];
+    }
 }
 
 - (void)setSubModeAndRefresh:(int32_t)newSubMode {
@@ -2633,12 +2887,22 @@ static void ncap_capture_screens_async(
     self.activeScreenIndex = index;
     NcapSelectorView *targetView = self.views[index];
     NcapSelectorToolbarView *tb = self.toolbarView;
+    NcapSelectorView *oldView = (tb && [tb.superview isKindOfClass:[NcapSelectorView class]])
+        ? (NcapSelectorView *)tb.superview
+        : nil;
     if (tb && targetView) {
         [tb removeFromSuperview];
         [targetView addSubview:tb];
         CGFloat x = floor((targetView.bounds.size.width - tb.frame.size.width) * 0.5);
         CGFloat y = targetView.bounds.size.height - targetView.topBarInset - tb.frame.size.height;
         tb.frame = NSMakeRect(x, fmax(16.0, y), tb.frame.size.width, tb.frame.size.height);
+        if (oldView && oldView != targetView && oldView.window) {
+            [oldView.window invalidateCursorRectsForView:oldView];
+        }
+        if (targetView.window) {
+            [targetView.window invalidateCursorRectsForView:targetView];
+            [targetView.window invalidateCursorRectsForView:tb];
+        }
     }
     if (ncap_is_app_frontmost() != 0 && index < self.panels.count && targetView) {
         NcapSelectorPanel *targetPanel = self.panels[index];
@@ -2655,10 +2919,15 @@ static void ncap_capture_screens_async(
     );
     NSMutableArray<NSDictionary *> *filtered = [NSMutableArray array];
     if (list) {
+        pid_t selfPid = [NSProcessInfo processInfo].processIdentifier;
+        NSSet<NSNumber *> *captureOverlayNums = ncap_collect_capture_overlay_window_numbers_on_main(nil);
         NSArray *arr = (__bridge_transfer NSArray *)list;
         for (NSDictionary *info in arr) {
             NSNumber *wid = info[(id)kCGWindowNumber];
-            if (!wid || [self.excludedWindowNumbers containsObject:wid]) continue;
+            if (!wid || [self.excludedWindowNumbers containsObject:wid] || [captureOverlayNums containsObject:wid]) continue;
+            pid_t ownerPid = [info[(id)kCGWindowOwnerPID] intValue];
+            NSString *winName = info[(id)kCGWindowName] ?: @"";
+            if (ownerPid == selfPid && ncap_is_capture_window_title(winName)) continue;
             NSInteger layer = [info[(id)kCGWindowLayer] integerValue];
             if (layer != 0 && layer != 3 && layer != 8) continue;
             NSNumber *sharingNum = info[(id)kCGWindowSharingState];
@@ -2667,10 +2936,7 @@ static void ncap_capture_screens_async(
             if (alphaNum && alphaNum.doubleValue <= 0.01) continue;
             NSString *owner = info[(id)kCGWindowOwnerName] ?: @"";
             if ([owner isEqualToString:@"Window Server"]) continue;
-            if (layer != 0) {
-                NSString *winName = info[(id)kCGWindowName] ?: @"";
-                if (winName.length == 0) continue;
-            }
+            if (layer != 0 && winName.length == 0) continue;
             NSDictionary *boundsDict = info[(id)kCGWindowBounds];
             CGRect rect = CGRectZero;
             if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)boundsDict, &rect)) continue;
@@ -2858,6 +3124,9 @@ static void ncap_capture_screens_async(
                     cropped = CGImageCreateWithImageInRect(retainedFrozen, pxRect);
                 }
             } else if (!cropped) {
+                if (!ncap_sck_screenshot_available()) {
+                    [NSThread sleepForTimeInterval:0.05];
+                }
                 cropped = ncap_capture_rect_cgimage_sync(globalCgRect, YES, excludedWinNums, NO, &capErr);
             }
 
@@ -2882,8 +3151,9 @@ static void ncap_capture_screens_async(
             if (purpose == NCAP_PURPOSE_OCR) {
                 __block atomic_int ocrFinished = 0;
                 __block NSPanel *progressPanel = nil;
+                uint64_t hudGen = atomic_load(&gOcrHudGen);
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(180 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
-                    if (atomic_load(&ocrFinished) != 0) return;
+                    if (atomic_load(&ocrFinished) != 0 || atomic_load(&gOcrHudGen) != hudGen) return;
                     CGFloat pw = 216.0;
                     CGFloat ph = 34.0;
                     CGFloat cx = screenCgFrame.origin.x + (screenCgFrame.size.width - pw) * 0.5;
@@ -2896,6 +3166,7 @@ static void ncap_capture_screens_async(
                                                               styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                 backing:NSBackingStoreBuffered
                                                                   defer:NO];
+                    hud.title = @"Noteelus OCR Progress";
                     hud.releasedWhenClosed = NO;
                     hud.floatingPanel = YES;
                     // Set level AFTER floatingPanel = YES because AppKit resets level to NSFloatingWindowLevel.
@@ -2928,6 +3199,7 @@ static void ncap_capture_screens_async(
                     hud.contentView = vev;
                     [hud orderFrontRegardless];
                     progressPanel = hud;
+                    gActiveOcrProgressHud = hud;
                 });
 
                 NSError *ocrErr = nil;
@@ -2937,6 +3209,9 @@ static void ncap_capture_screens_async(
 
                 dispatch_async(dispatch_get_main_queue(), ^{
                     if (progressPanel) {
+                        if (gActiveOcrProgressHud == progressPanel) {
+                            gActiveOcrProgressHud = nil;
+                        }
                         progressPanel.ignoresMouseEvents = YES;
                         progressPanel.alphaValue = 0.0;
                         [progressPanel orderOut:nil];
@@ -2997,6 +3272,7 @@ static void ncap_capture_screens_async(
 static void ncap_show_selector_panels_on_main(
     uint64_t token,
     int32_t purpose,
+    int32_t showCrosshair,
     int32_t initialVideoFormat,
     int32_t initialAudioSource,
     ncap_selector_result_cb cb,
@@ -3011,6 +3287,7 @@ static void ncap_show_selector_panels_on_main(
     if (gActiveSelectorSession) {
         [gActiveSelectorSession cancel];
     }
+    ncap_install_selector_escape_hotkey_on_main();
 
     NSArray<NSScreen *> *screens = [NSScreen screens];
     if (screens.count == 0) {
@@ -3036,6 +3313,7 @@ static void ncap_show_selector_panels_on_main(
     sess.token = token;
     sess.purpose = purpose;
     sess.subMode = NCAP_SUBMODE_AREA;
+    sess.showCrosshair = (showCrosshair != 0);
     sess.videoFormat = initialVideoFormat;
     sess.audioSource = initialAudioSource;
     sess.callback = cb;
@@ -3182,12 +3460,25 @@ static void ncap_show_selector_panels_on_main(
         }
         return ev;
     }];
+
+    sess.screenParamsObserver = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSApplicationDidChangeScreenParametersNotification
+                    object:nil
+                     queue:[NSOperationQueue mainQueue]
+                usingBlock:^(__unused NSNotification *note) {
+        ncap_sc_invalidate_display_cache();
+        NcapSelectorSession *s = weakSess;
+        if (s && !s.finished) {
+            [s cancel];
+        }
+    }];
 }
 
 static void ncap_present_selector_on_main(
     uint64_t token,
     int32_t purpose,
     int32_t freezeScreen,
+    int32_t showCrosshair,
     int32_t initialVideoFormat,
     int32_t initialAudioSource,
     NSSet<NSNumber *> *excludedWindowNumbers,
@@ -3212,7 +3503,7 @@ static void ncap_present_selector_on_main(
     }
 
     if (!freezeScreen) {
-        ncap_show_selector_panels_on_main(token, purpose, initialVideoFormat, initialAudioSource, cb, @{});
+        ncap_show_selector_panels_on_main(token, purpose, showCrosshair, initialVideoFormat, initialAudioSource, cb, @{});
         return;
     }
 
@@ -3253,6 +3544,7 @@ static void ncap_present_selector_on_main(
         ncap_show_selector_panels_on_main(
             token,
             purpose,
+            showCrosshair,
             initialVideoFormat,
             initialAudioSource,
             cb,
@@ -3264,6 +3556,7 @@ static void ncap_present_selector_on_main(
 int32_t ncap_selector_start(
     int32_t purpose,
     int32_t freezeScreen,
+    int32_t showCrosshair,
     int32_t initialVideoFormat,
     int32_t initialAudioSource,
     const char *dismissTitleUtf8,
@@ -3276,6 +3569,7 @@ int32_t ncap_selector_start(
         : nil;
 
     ncap_run_on_main_async(^{
+        ncap_dismiss_ocr_progress_hud_on_main();
         BOOL hadActiveSession = (gActiveSelectorSession != nil);
         NSMutableSet<NSNumber *> *excludedForFreeze = [NSMutableSet set];
         if (gActiveSelectorSession) {
@@ -3318,10 +3612,10 @@ int32_t ncap_selector_start(
         if (effectiveDelayMs > 0) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)effectiveDelayMs * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
                 if (gNextSelectorToken != token) return;
-                ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, excludedCopy, cb);
+                ncap_present_selector_on_main(token, purpose, freezeScreen, showCrosshair, initialVideoFormat, initialAudioSource, excludedCopy, cb);
             });
         } else {
-            ncap_present_selector_on_main(token, purpose, freezeScreen, initialVideoFormat, initialAudioSource, excludedCopy, cb);
+            ncap_present_selector_on_main(token, purpose, freezeScreen, showCrosshair, initialVideoFormat, initialAudioSource, excludedCopy, cb);
         }
     });
     return 1;
@@ -3330,6 +3624,7 @@ int32_t ncap_selector_start(
 void ncap_selector_cancel(void) {
     ncap_run_on_main_async(^{
         ++gNextSelectorToken;
+        ncap_dismiss_ocr_progress_hud_on_main();
         ncap_remove_selector_escape_hotkey_on_main();
         if (gPendingSelectorCb) {
             ncap_selector_result_cb pendingCb = gPendingSelectorCb;
@@ -3361,7 +3656,29 @@ void ncap_selector_cancel(void) {
 
 // ---- VIDEO + AUDIO RECORDING ----
 
-@interface NcapRecorder : NSObject <AVCaptureAudioDataOutputSampleBufferDelegate, AVCaptureVideoDataOutputSampleBufferDelegate>
+#define NCAP_MAX_CLICK_RIPPLES 16
+
+typedef struct {
+    CFAbsoluteTime timestamp;
+    double normX;
+    double normY;
+    BOOL isRight;
+} NcapClickRipple;
+
+@class NcapRecorder;
+
+@interface NcapCameraPreviewPanel : NSPanel
+@property (nonatomic, weak) NcapRecorder *recorder;
+@property (nonatomic, assign) NSPoint dragStartMouse;
+@property (nonatomic, assign) NSPoint dragStartOrigin;
+@end
+
+@interface NcapRecorder : NSObject <AVCaptureAudioDataOutputSampleBufferDelegate, AVCaptureVideoDataOutputSampleBufferDelegate> {
+@public
+    NcapClickRipple _clickRipples[NCAP_MAX_CLICK_RIPPLES];
+    int _clickRippleHead;
+    int _clickRippleCount;
+}
 @property (nonatomic, strong) AVAssetWriter *writer;
 @property (nonatomic, strong) AVAssetWriterInput *videoInput;
 @property (nonatomic, strong) AVAssetWriterInputPixelBufferAdaptor *videoAdaptor;
@@ -3370,11 +3687,17 @@ void ncap_selector_cancel(void) {
 @property (nonatomic, strong) dispatch_queue_t writeQueue;
 @property (nonatomic, strong) AVCaptureSession *micSession;
 @property (nonatomic, strong) AVCaptureSession *legacyScreenSession;
+@property (nonatomic, strong) AVCaptureSession *cameraSession;
+@property (nonatomic, strong) AVCaptureVideoDataOutput *cameraVideoOutput;
+@property (nonatomic, strong) NcapCameraPreviewPanel *cameraPreviewPanel;
 @property (nonatomic, strong) id scStream; // SCStream on macOS 13+
 @property (nonatomic, strong) id scOutputDelegate;
+@property (nonatomic, strong) NSLock *overlayLock;
+@property (nonatomic, assign) CVPixelBufferRef latestCameraBuffer;
 @property (nonatomic, assign) BOOL started;
 @property (nonatomic, assign) BOOL paused;
 @property (nonatomic, assign) BOOL micMuted;
+@property (nonatomic, assign) BOOL cameraHidden;
 @property (nonatomic, assign) BOOL stopping;
 @property (nonatomic, assign) CMTime sessionStartTime;
 @property (nonatomic, assign) CMTime pauseOffset;
@@ -3390,8 +3713,205 @@ void ncap_selector_cancel(void) {
 @property (nonatomic, strong) NSError *streamError;
 @property (nonatomic, assign) BOOL hasMic;
 @property (nonatomic, assign) BOOL hasSysAudio;
+@property (nonatomic, assign) BOOL hasCamera;
+@property (nonatomic, assign) BOOL captureClicks;
+@property (nonatomic, assign) BOOL captureKeystrokes;
+@property (nonatomic, assign) CGRect captureRectCg;
+@property (nonatomic, assign) int32_t videoWidth;
+@property (nonatomic, assign) int32_t videoHeight;
+@property (nonatomic, assign) double cameraNormX;
+@property (nonatomic, assign) double cameraNormY;
+@property (nonatomic, copy) NSString *keystrokeText;
+@property (nonatomic, assign) CFAbsoluteTime keystrokeUpdatedAt;
+@property (nonatomic, assign) BOOL keystrokeLastWasShortcut;
+@property (nonatomic, strong) id clickGlobalMonitor;
+@property (nonatomic, strong) id clickLocalMonitor;
+@property (nonatomic, strong) id keyGlobalMonitor;
+@property (nonatomic, strong) id keyLocalMonitor;
+@property (nonatomic, assign) uint32_t targetWindowId;
+@property (nonatomic, assign) CGDirectDisplayID targetDisplayId;
 @property (nonatomic, copy) NSString *outputPath;
 @end
+
+@implementation NcapCameraPreviewPanel
+- (BOOL)canBecomeKeyWindow { return NO; }
+- (BOOL)canBecomeMainWindow { return NO; }
+- (void)sendEvent:(NSEvent *)event {
+    if (event.type == NSEventTypeLeftMouseDown) {
+        self.dragStartMouse = [NSEvent mouseLocation];
+        self.dragStartOrigin = self.frame.origin;
+        return;
+    } else if (event.type == NSEventTypeLeftMouseDragged) {
+        NSPoint cur = [NSEvent mouseLocation];
+        NSPoint newOrigin = NSMakePoint(
+            self.dragStartOrigin.x + (cur.x - self.dragStartMouse.x),
+            self.dragStartOrigin.y + (cur.y - self.dragStartMouse.y)
+        );
+        [self setFrameOrigin:newOrigin];
+        NcapRecorder *rec = self.recorder;
+        if (rec && rec.captureRectCg.size.width > 1.0 && rec.captureRectCg.size.height > 1.0) {
+            NSScreen *primary = [NSScreen screens].firstObject;
+            CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+            NSRect f = self.frame;
+            CGFloat centerAppKitX = f.origin.x + f.size.width * 0.5;
+            CGFloat centerAppKitY = f.origin.y + f.size.height * 0.5;
+            CGFloat centerCgX = centerAppKitX;
+            CGFloat centerCgY = primaryH - centerAppKitY;
+            double nx = (centerCgX - rec.captureRectCg.origin.x) / rec.captureRectCg.size.width;
+            double ny = (centerCgY - rec.captureRectCg.origin.y) / rec.captureRectCg.size.height;
+            nx = fmax(0.06, fmin(0.94, nx));
+            ny = fmax(0.08, fmin(0.92, ny));
+            [rec.overlayLock lock];
+            rec.cameraNormX = nx;
+            rec.cameraNormY = ny;
+            [rec.overlayLock unlock];
+        }
+        return;
+    }
+    [super sendEvent:event];
+}
+@end
+
+static NSString *ncap_format_keystroke_event(NSEvent *ev, BOOL *outIsShortcut) {
+    if (!ev) return nil;
+    NSEventModifierFlags flags = ev.modifierFlags & (NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift | NSEventModifierFlagCommand);
+    BOOL hasShortcutMod = (flags & (NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand)) != 0;
+    NSMutableString *mods = [NSMutableString string];
+    if (flags & NSEventModifierFlagControl) [mods appendString:@"⌃"];
+    if (flags & NSEventModifierFlagOption) [mods appendString:@"⌥"];
+    if (flags & NSEventModifierFlagShift) [mods appendString:@"⇧"];
+    if (flags & NSEventModifierFlagCommand) [mods appendString:@"⌘"];
+
+    NSString *special = nil;
+    switch (ev.keyCode) {
+        case 36: case 76: special = @"↩"; break;
+        case 51: special = @"⌫"; break;
+        case 117: special = @"⌦"; break;
+        case 48: special = @"⇥"; break;
+        case 53: special = @"⎋"; break;
+        case 49: special = @"␣"; break;
+        case 123: special = @"←"; break;
+        case 124: special = @"→"; break;
+        case 125: special = @"↓"; break;
+        case 126: special = @"↑"; break;
+        case 122: special = @"F1"; break;
+        case 120: special = @"F2"; break;
+        case 99:  special = @"F3"; break;
+        case 118: special = @"F4"; break;
+        case 96:  special = @"F5"; break;
+        case 97:  special = @"F6"; break;
+        case 98:  special = @"F7"; break;
+        case 100: special = @"F8"; break;
+        case 101: special = @"F9"; break;
+        case 109: special = @"F10"; break;
+        case 103: special = @"F11"; break;
+        case 111: special = @"F12"; break;
+        default: break;
+    }
+
+    if (special) {
+        if (outIsShortcut) *outIsShortcut = YES;
+        if (hasShortcutMod || (flags & NSEventModifierFlagShift)) {
+            return [mods stringByAppendingString:special];
+        }
+        return special;
+    }
+
+    if (hasShortcutMod) {
+        if (outIsShortcut) *outIsShortcut = YES;
+        NSString *key = ev.charactersIgnoringModifiers;
+        if (key.length == 0) return nil;
+        return [mods stringByAppendingString:[key uppercaseString]];
+    }
+
+    if (outIsShortcut) *outIsShortcut = NO;
+    NSString *chars = ev.characters;
+    if (chars.length == 0) return nil;
+    unichar ch = [chars characterAtIndex:0];
+    if (ch < 0x20 || ch == 0x7F || (ch >= 0xF700 && ch <= 0xF8FF)) return nil;
+    return [chars substringWithRange:NSMakeRange(0, 1)];
+}
+
+static void ncap_record_click_event(NcapRecorder *rec, NSEvent *ev) {
+    if (!rec || rec.stopping || rec.paused || !rec.captureClicks || !ev) return;
+    if (rec.captureRectCg.size.width < 1.0 || rec.captureRectCg.size.height < 1.0) return;
+    NSPoint appKitPt = [NSEvent mouseLocation];
+    NSScreen *primary = [NSScreen screens].firstObject;
+    CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+    CGFloat cgX = appKitPt.x;
+    CGFloat cgY = primaryH - appKitPt.y;
+    if (!CGRectContainsPoint(rec.captureRectCg, CGPointMake(cgX, cgY))) return;
+    double nx = (cgX - rec.captureRectCg.origin.x) / rec.captureRectCg.size.width;
+    double ny = (cgY - rec.captureRectCg.origin.y) / rec.captureRectCg.size.height;
+    BOOL isRight = (ev.type == NSEventTypeRightMouseDown || ((ev.modifierFlags & NSEventModifierFlagControl) != 0));
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    [rec.overlayLock lock];
+    rec->_clickRipples[rec->_clickRippleHead].timestamp = now;
+    rec->_clickRipples[rec->_clickRippleHead].normX = nx;
+    rec->_clickRipples[rec->_clickRippleHead].normY = ny;
+    rec->_clickRipples[rec->_clickRippleHead].isRight = isRight;
+    rec->_clickRippleHead = (rec->_clickRippleHead + 1) % NCAP_MAX_CLICK_RIPPLES;
+    if (rec->_clickRippleCount < NCAP_MAX_CLICK_RIPPLES) rec->_clickRippleCount += 1;
+    [rec.overlayLock unlock];
+}
+
+static void ncap_record_key_event(NcapRecorder *rec, NSEvent *ev) {
+    if (!rec || rec.stopping || rec.paused || !rec.captureKeystrokes || !ev) return;
+    // Never capture keystrokes while macOS Secure Event Input is active (password fields).
+    if (IsSecureEventInputEnabled()) return;
+    BOOL isShortcut = NO;
+    NSString *token = ncap_format_keystroke_event(ev, &isShortcut);
+    if (token.length == 0) return;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    [rec.overlayLock lock];
+    BOOL reset = isShortcut ||
+        rec.keystrokeLastWasShortcut ||
+        rec.keystrokeText.length == 0 ||
+        (now - rec.keystrokeUpdatedAt) > 1.1;
+    if (reset) {
+        rec.keystrokeText = token;
+    } else {
+        NSString *joined = [rec.keystrokeText stringByAppendingString:token];
+        if (joined.length > 18) {
+            joined = [joined substringFromIndex:(joined.length - 18)];
+        }
+        rec.keystrokeText = joined;
+    }
+    rec.keystrokeLastWasShortcut = isShortcut;
+    rec.keystrokeUpdatedAt = now;
+    [rec.overlayLock unlock];
+}
+
+static CGImageRef ncap_create_cgimage_from_bgra_buffer(CVPixelBufferRef pixelBuffer) {
+    if (!pixelBuffer) return NULL;
+    if (CVPixelBufferLockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) return NULL;
+    size_t w = CVPixelBufferGetWidth(pixelBuffer);
+    size_t h = CVPixelBufferGetHeight(pixelBuffer);
+    size_t bpr = CVPixelBufferGetBytesPerRow(pixelBuffer);
+    void *base = CVPixelBufferGetBaseAddress(pixelBuffer);
+    if (!base || w == 0 || h == 0) {
+        CVPixelBufferUnlockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
+        return NULL;
+    }
+    NSData *copy = [NSData dataWithBytes:base length:(bpr * h)];
+    CVPixelBufferUnlockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)copy);
+    CGImageRef img = CGImageCreate(
+        w, h, 8, 32, bpr, cs,
+        (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst),
+        provider, NULL, false, kCGRenderingIntentDefault
+    );
+    CGDataProviderRelease(provider);
+    CGColorSpaceRelease(cs);
+    return img;
+}
+
+static void ncap_draw_rounded_rect(CGContextRef ctx, CGRect rect, CGFloat radius) {
+    CGPathRef path = CGPathCreateWithRoundedRect(rect, radius, radius, NULL);
+    CGContextAddPath(ctx, path);
+    CGPathRelease(path);
+}
 
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
 API_AVAILABLE(macos(13.0))
@@ -3402,6 +3922,234 @@ API_AVAILABLE(macos(13.0))
 
 @implementation NcapRecorder
 
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _overlayLock = [NSLock new];
+        _cameraNormX = 0.12;
+        _cameraNormY = 0.84;
+    }
+    return self;
+}
+
+- (void)dealloc {
+    if (_latestCameraBuffer) {
+        CVBufferRelease(_latestCameraBuffer);
+        _latestCameraBuffer = NULL;
+    }
+}
+
+- (CVPixelBufferRef)createCompositedBufferFrom:(CVPixelBufferRef)srcBuf
+                                       ripples:(const NcapClickRipple *)ripples
+                                   rippleCount:(int)rippleCount
+                                           now:(CFAbsoluteTime)now
+                                  keystrokeStr:(NSString *)keystrokeStr
+                                keystrokeAlpha:(CGFloat)keystrokeAlpha
+                                  cameraBuffer:(CVPixelBufferRef)cameraBuffer
+                                   cameraNormX:(double)camNX
+                                   cameraNormY:(double)camNY {
+    size_t dstW = self.videoWidth > 0 ? (size_t)self.videoWidth : CVPixelBufferGetWidth(srcBuf);
+    size_t dstH = self.videoHeight > 0 ? (size_t)self.videoHeight : CVPixelBufferGetHeight(srcBuf);
+    if (dstW == 0 || dstH == 0) return NULL;
+
+    CVPixelBufferRef dstBuf = NULL;
+    CVReturn cr = kCVReturnError;
+    if (self.videoAdaptor && self.videoAdaptor.pixelBufferPool) {
+        cr = CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, self.videoAdaptor.pixelBufferPool, &dstBuf);
+    }
+    if (cr != kCVReturnSuccess || !dstBuf) {
+        NSDictionary *attrs = @{
+            (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+            (id)kCVPixelBufferWidthKey: @(dstW),
+            (id)kCVPixelBufferHeightKey: @(dstH),
+            (id)kCVPixelBufferCGImageCompatibilityKey: @YES,
+            (id)kCVPixelBufferCGBitmapContextCompatibilityKey: @YES,
+        };
+        cr = CVPixelBufferCreate(kCFAllocatorDefault, dstW, dstH, kCVPixelFormatType_32BGRA, (__bridge CFDictionaryRef)attrs, &dstBuf);
+        if (cr != kCVReturnSuccess || !dstBuf) return NULL;
+    }
+
+    size_t srcW = CVPixelBufferGetWidth(srcBuf);
+    size_t srcH = CVPixelBufferGetHeight(srcBuf);
+    BOOL copiedRaw = NO;
+    if (srcW == dstW && srcH == dstH) {
+        if (CVPixelBufferLockBaseAddress(srcBuf, kCVPixelBufferLock_ReadOnly) == kCVReturnSuccess) {
+            if (CVPixelBufferLockBaseAddress(dstBuf, 0) == kCVReturnSuccess) {
+                uint8_t *srcBase = (uint8_t *)CVPixelBufferGetBaseAddress(srcBuf);
+                uint8_t *dstBase = (uint8_t *)CVPixelBufferGetBaseAddress(dstBuf);
+                size_t srcBpr = CVPixelBufferGetBytesPerRow(srcBuf);
+                size_t dstBpr = CVPixelBufferGetBytesPerRow(dstBuf);
+                size_t copyBytes = srcBpr < dstBpr ? srcBpr : dstBpr;
+                if (srcBase && dstBase && copyBytes > 0) {
+                    for (size_t row = 0; row < dstH; row++) {
+                        memcpy(dstBase + row * dstBpr, srcBase + row * srcBpr, copyBytes);
+                    }
+                    copiedRaw = YES;
+                }
+                CVPixelBufferUnlockBaseAddress(dstBuf, 0);
+            }
+            CVPixelBufferUnlockBaseAddress(srcBuf, kCVPixelBufferLock_ReadOnly);
+        }
+    }
+
+    if (CVPixelBufferLockBaseAddress(dstBuf, 0) != kCVReturnSuccess) {
+        CVBufferRelease(dstBuf);
+        return NULL;
+    }
+    void *dstBase = CVPixelBufferGetBaseAddress(dstBuf);
+    size_t dstBpr = CVPixelBufferGetBytesPerRow(dstBuf);
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(
+        dstBase, dstW, dstH, 8, dstBpr, cs,
+        (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst)
+    );
+    CGColorSpaceRelease(cs);
+
+    if (!ctx) {
+        CVPixelBufferUnlockBaseAddress(dstBuf, 0);
+        CVBufferRelease(dstBuf);
+        return NULL;
+    }
+
+    if (!copiedRaw) {
+        CGImageRef srcImg = ncap_create_cgimage_from_bgra_buffer(srcBuf);
+        if (srcImg) {
+            CGContextDrawImage(ctx, CGRectMake(0, 0, dstW, dstH), srcImg);
+            CGImageRelease(srcImg);
+        }
+    }
+
+    double minDim = (double)(dstW < dstH ? dstW : dstH);
+
+    // 1. Click ripples (expanding eased-out ring + soft center flash)
+    for (int i = 0; i < rippleCount; i++) {
+        double age = now - ripples[i].timestamp;
+        if (age < 0.0 || age > 0.45) continue;
+        double t = age / 0.45;
+        double eased = 1.0 - pow(1.0 - t, 3.0);
+        double alpha = 1.0 - t;
+        CGFloat cx = (CGFloat)(ripples[i].normX * (double)dstW);
+        CGFloat cy = (CGFloat)((1.0 - ripples[i].normY) * (double)dstH);
+        CGFloat baseScale = fmax(0.75, fmin(2.0, minDim / 720.0));
+        CGFloat maxR = 34.0 * baseScale;
+        CGFloat r = (CGFloat)(6.0 * baseScale + (maxR - 6.0 * baseScale) * eased);
+        CGRect ringRect = CGRectMake(cx - r, cy - r, r * 2.0, r * 2.0);
+        CGContextSaveGState(ctx);
+        if (ripples[i].isRight) {
+            CGContextSetRGBStrokeColor(ctx, 1.0, 0.72, 0.22, alpha * 0.9);
+            CGContextSetRGBFillColor(ctx, 1.0, 0.72, 0.22, alpha * 0.22);
+        } else {
+            CGContextSetRGBStrokeColor(ctx, 0.29, 0.64, 1.0, alpha * 0.92);
+            CGContextSetRGBFillColor(ctx, 0.29, 0.64, 1.0, alpha * 0.20);
+        }
+        CGContextFillEllipseInRect(ctx, ringRect);
+        CGContextSetLineWidth(ctx, 3.0 * baseScale);
+        CGContextStrokeEllipseInRect(ctx, ringRect);
+        CGContextRestoreGState(ctx);
+    }
+
+    // 2. Camera PiP circle (center-cropped & mirrored horizontally)
+    if (cameraBuffer) {
+        CGImageRef camImg = ncap_create_cgimage_from_bgra_buffer(cameraBuffer);
+        if (camImg) {
+            CGFloat diam = (CGFloat)fmax(96.0, fmin(280.0, minDim * 0.22));
+            CGFloat cx = (CGFloat)(camNX * (double)dstW);
+            CGFloat cy = (CGFloat)((1.0 - camNY) * (double)dstH);
+            CGFloat half = diam * 0.5;
+            if (cx < half + 8.0) cx = half + 8.0;
+            if (cx > (CGFloat)dstW - half - 8.0) cx = (CGFloat)dstW - half - 8.0;
+            if (cy < half + 8.0) cy = half + 8.0;
+            if (cy > (CGFloat)dstH - half - 8.0) cy = (CGFloat)dstH - half - 8.0;
+            CGRect pipRect = CGRectMake(cx - half, cy - half, diam, diam);
+
+            size_t cw = CGImageGetWidth(camImg);
+            size_t ch = CGImageGetHeight(camImg);
+            CGImageRef croppedCam = NULL;
+            if (cw > 0 && ch > 0) {
+                size_t side = cw < ch ? cw : ch;
+                CGRect sq = CGRectMake((CGFloat)(cw - side) * 0.5, (CGFloat)(ch - side) * 0.5, (CGFloat)side, (CGFloat)side);
+                croppedCam = CGImageCreateWithImageInRect(camImg, sq);
+            }
+            CGImageRef drawCam = croppedCam ? croppedCam : camImg;
+
+            CGContextSaveGState(ctx);
+            CGContextSetShadowWithColor(ctx, CGSizeMake(0, -3), 10.0, [NSColor colorWithWhite:0.0 alpha:0.38].CGColor);
+            CGContextSetRGBFillColor(ctx, 0.08, 0.08, 0.1, 1.0);
+            CGContextFillEllipseInRect(ctx, pipRect);
+            CGContextRestoreGState(ctx);
+
+            CGContextSaveGState(ctx);
+            CGContextAddEllipseInRect(ctx, pipRect);
+            CGContextClip(ctx);
+            CGContextTranslateCTM(ctx, pipRect.origin.x + pipRect.size.width, pipRect.origin.y);
+            CGContextScaleCTM(ctx, -1.0, 1.0);
+            CGContextDrawImage(ctx, CGRectMake(0, 0, pipRect.size.width, pipRect.size.height), drawCam);
+            CGContextRestoreGState(ctx);
+
+            CGContextSaveGState(ctx);
+            CGContextSetRGBStrokeColor(ctx, 1.0, 1.0, 1.0, 0.92);
+            CGContextSetLineWidth(ctx, fmax(2.0, diam * 0.02));
+            CGContextStrokeEllipseInRect(ctx, CGRectInset(pipRect, 1.0, 1.0));
+            CGContextRestoreGState(ctx);
+
+            if (croppedCam) CGImageRelease(croppedCam);
+            CGImageRelease(camImg);
+        }
+    }
+
+    // 3. Keystroke HUD pill (bottom-center, drawn thread-safely via CoreText)
+    if (keystrokeStr.length > 0 && keystrokeAlpha > 0.01) {
+        CGFloat scale = (CGFloat)fmax(0.85, fmin(2.2, minDim / 720.0));
+        CGFloat fontSize = 20.0 * scale;
+        CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, fontSize, NULL);
+        if (!font) {
+            font = CTFontCreateWithName(CFSTR("HelveticaNeue-Medium"), fontSize, NULL);
+        }
+        CGColorSpaceRef txtCs = CGColorSpaceCreateDeviceRGB();
+        CGFloat whiteComps[4] = {1.0, 1.0, 1.0, keystrokeAlpha};
+        CGColorRef txtColor = CGColorCreate(txtCs, whiteComps);
+        NSDictionary *attrs = @{
+            (id)kCTFontAttributeName: (__bridge id)font,
+            (id)kCTForegroundColorAttributeName: (__bridge id)txtColor,
+        };
+        NSAttributedString *attrStr = [[NSAttributedString alloc] initWithString:keystrokeStr attributes:attrs];
+        CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attrStr);
+        CGFloat ascent = 0, descent = 0, leading = 0;
+        double textW = CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
+        CGFloat padX = 16.0 * scale;
+        CGFloat padY = 9.0 * scale;
+        CGFloat pillW = (CGFloat)textW + padX * 2.0;
+        CGFloat pillH = ascent + descent + padY * 2.0;
+        CGFloat pillX = ((CGFloat)dstW - pillW) * 0.5;
+        CGFloat pillY = fmax(24.0, (CGFloat)dstH * 0.06);
+        CGRect pillRect = CGRectMake(pillX, pillY, pillW, pillH);
+
+        CGContextSaveGState(ctx);
+        ncap_draw_rounded_rect(ctx, pillRect, 11.0 * scale);
+        CGContextSetRGBFillColor(ctx, 0.08, 0.09, 0.11, 0.80 * keystrokeAlpha);
+        CGContextFillPath(ctx);
+
+        ncap_draw_rounded_rect(ctx, CGRectInset(pillRect, 0.5, 0.5), 11.0 * scale);
+        CGContextSetRGBStrokeColor(ctx, 1.0, 1.0, 1.0, 0.22 * keystrokeAlpha);
+        CGContextSetLineWidth(ctx, 1.2 * scale);
+        CGContextStrokePath(ctx);
+
+        CGContextSetTextMatrix(ctx, CGAffineTransformIdentity);
+        CGContextSetTextPosition(ctx, pillX + padX, pillY + padY + descent);
+        CTLineDraw(line, ctx);
+        CGContextRestoreGState(ctx);
+
+        CFRelease(line);
+        CGColorRelease(txtColor);
+        CGColorSpaceRelease(txtCs);
+        if (font) CFRelease(font);
+    }
+
+    CGContextRelease(ctx);
+    CVPixelBufferUnlockBaseAddress(dstBuf, 0);
+    return dstBuf;
+}
+
 - (void)appendVideoSample:(CMSampleBufferRef)sampleBuffer {
     if (!sampleBuffer || !CMSampleBufferDataIsReady(sampleBuffer)) return;
     CVImageBufferRef imgBuf = CMSampleBufferGetImageBuffer(sampleBuffer);
@@ -3411,6 +4159,8 @@ API_AVAILABLE(macos(13.0))
 
     CVBufferRetain(imgBuf);
     dispatch_async(self.writeQueue, ^{
+        CVPixelBufferRef composited = NULL;
+        CVPixelBufferRef camSnapshot = NULL;
         @try {
             if (self.stopping || self.paused) return;
             CMTime pts = CMTimeSubtract(rawPts, self.pauseOffset);
@@ -3431,9 +4181,61 @@ API_AVAILABLE(macos(13.0))
             if (!self.videoInput.isReadyForMoreMediaData) return;
             if (self.hasLastVideoPts && CMTimeCompare(pts, self.lastVideoPts) <= 0) return;
 
+            // Gather active overlay state
+            CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+            NcapClickRipple activeRipples[NCAP_MAX_CLICK_RIPPLES];
+            int activeRippleCount = 0;
+            NSString *ksText = nil;
+            CGFloat ksAlpha = 0.0;
+            double camNX = 0.12;
+            double camNY = 0.84;
+
+            if (self.captureClicks || self.captureKeystrokes || (self.hasCamera && !self.cameraHidden)) {
+                [self.overlayLock lock];
+                if (self.captureClicks) {
+                    for (int i = 0; i < self->_clickRippleCount; i++) {
+                        double age = now - self->_clickRipples[i].timestamp;
+                        if (age >= 0.0 && age <= 0.45 && activeRippleCount < NCAP_MAX_CLICK_RIPPLES) {
+                            activeRipples[activeRippleCount++] = self->_clickRipples[i];
+                        }
+                    }
+                }
+                if (self.captureKeystrokes && self.keystrokeText.length > 0) {
+                    double age = now - self.keystrokeUpdatedAt;
+                    if (age >= 0.0 && age <= 1.9) {
+                        ksText = [self.keystrokeText copy];
+                        ksAlpha = (age <= 1.6) ? 1.0 : (CGFloat)((1.9 - age) / 0.3);
+                    }
+                }
+                if (self.hasCamera && !self.cameraHidden && self.latestCameraBuffer) {
+                    camSnapshot = self.latestCameraBuffer;
+                    CVBufferRetain(camSnapshot);
+                    camNX = self.cameraNormX;
+                    camNY = self.cameraNormY;
+                }
+                [self.overlayLock unlock];
+            }
+
+            BOOL needsComposite = (activeRippleCount > 0) || (ksText.length > 0 && ksAlpha > 0.01) || (camSnapshot != NULL);
+            CVPixelBufferRef bufToAppend = (CVPixelBufferRef)imgBuf;
+            if (needsComposite) {
+                composited = [self createCompositedBufferFrom:(CVPixelBufferRef)imgBuf
+                                                      ripples:activeRipples
+                                                  rippleCount:activeRippleCount
+                                                          now:now
+                                                 keystrokeStr:ksText
+                                               keystrokeAlpha:ksAlpha
+                                                 cameraBuffer:camSnapshot
+                                                  cameraNormX:camNX
+                                                  cameraNormY:camNY];
+                if (composited) {
+                    bufToAppend = composited;
+                }
+            }
+
             BOOL ok = NO;
             if (self.videoAdaptor) {
-                ok = [self.videoAdaptor appendPixelBuffer:(CVPixelBufferRef)imgBuf withPresentationTime:pts];
+                ok = [self.videoAdaptor appendPixelBuffer:bufToAppend withPresentationTime:pts];
             } else {
                 ok = [self.videoInput appendSampleBuffer:sampleBuffer];
             }
@@ -3449,6 +4251,8 @@ API_AVAILABLE(macos(13.0))
                                                   userInfo:@{NSLocalizedDescriptionKey: ex.reason ?: @"Video sample append exception"}];
             }
         } @finally {
+            if (composited) CVBufferRelease(composited);
+            if (camSnapshot) CVBufferRelease(camSnapshot);
             CVBufferRelease(imgBuf);
         }
     });
@@ -3544,7 +4348,16 @@ API_AVAILABLE(macos(13.0))
 - (void)captureOutput:(AVCaptureOutput *)output
 didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
        fromConnection:(AVCaptureConnection *)connection {
-    if ([output isKindOfClass:[AVCaptureVideoDataOutput class]]) {
+    if (output == self.cameraVideoOutput) {
+        CVImageBufferRef camBuf = CMSampleBufferGetImageBuffer(sampleBuffer);
+        if (!camBuf) return;
+        CVBufferRetain(camBuf);
+        [self.overlayLock lock];
+        CVPixelBufferRef prev = self.latestCameraBuffer;
+        self.latestCameraBuffer = (CVPixelBufferRef)camBuf;
+        [self.overlayLock unlock];
+        if (prev) CVBufferRelease(prev);
+    } else if ([output isKindOfClass:[AVCaptureVideoDataOutput class]]) {
         [self appendVideoSample:sampleBuffer];
     } else if ([output isKindOfClass:[AVCaptureAudioDataOutput class]]) {
         [self appendAudioSample:sampleBuffer isMic:YES];
@@ -3587,11 +4400,125 @@ didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
 static NSMutableDictionary<NSNumber *, NcapRecorder *> *gRecorders = nil;
 static int64_t gNextRecHandle = 1;
 
+static NSObject *ncap_recorders_lock(void) {
+    static NSObject *lock = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        lock = [NSObject new];
+    });
+    return lock;
+}
+
+static void ncap_refresh_active_recorders_for_overlay_on_main(void) {
+    NSMutableArray<NcapRecorder *> *toUpdate = [NSMutableArray array];
+    @synchronized(ncap_recorders_lock()) {
+        for (NcapRecorder *rec in gRecorders.allValues) {
+            if (!rec.stopping && rec.scStream != nil && rec.targetWindowId == 0) {
+                [toUpdate addObject:rec];
+            }
+        }
+    }
+    if (toUpdate.count == 0) return;
+
+#if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+    if (@available(macOS 13.0, *)) {
+        NSSet<NSNumber *> *excludedNums = ncap_collect_capture_overlay_window_numbers_on_main(nil);
+        pid_t selfPid = [NSProcessInfo processInfo].processIdentifier;
+        [SCShareableContent getShareableContentExcludingDesktopWindows:NO
+                                                   onScreenWindowsOnly:YES
+                                                     completionHandler:^(SCShareableContent *sc, NSError *err) {
+            if (err || !sc || sc.displays.count == 0) return;
+            for (NcapRecorder *rec in toUpdate) {
+                if (rec.stopping || !rec.scStream) continue;
+                SCDisplay *pickedDisplay = nil;
+                for (SCDisplay *disp in sc.displays) {
+                    if (disp.displayID == rec.targetDisplayId) {
+                        pickedDisplay = disp;
+                        break;
+                    }
+                }
+                if (!pickedDisplay) pickedDisplay = sc.displays.firstObject;
+                if (!pickedDisplay) continue;
+                NSMutableArray<SCWindow *> *excludedWins = [NSMutableArray array];
+                for (SCWindow *win in sc.windows) {
+                    if ([excludedNums containsObject:@(win.windowID)]) {
+                        [excludedWins addObject:win];
+                        continue;
+                    }
+                    if (win.owningApplication.processID == selfPid &&
+                        ncap_is_capture_window_title(win.title)) {
+                        [excludedWins addObject:win];
+                    }
+                }
+                SCContentFilter *newFilter = [[SCContentFilter alloc] initWithDisplay:pickedDisplay excludingWindows:excludedWins];
+                if (newFilter) {
+                    [(SCStream *)rec.scStream updateContentFilter:newFilter completionHandler:^(NSError *updateErr) {
+                        (void)updateErr;
+                    }];
+                }
+            }
+        }];
+    }
+#endif
+}
+
 static int32_t ncap_even_int(double v, int32_t minVal) {
     int32_t i = (int32_t)llround(v);
     if (i < minVal) i = minVal;
     if ((i % 2) != 0) i += 1;
     return i;
+}
+
+static BOOL ncap_rec_configure_writer(
+    NcapRecorder *rec,
+    NSURL *outUrl,
+    NSDictionary *videoSettings,
+    NSDictionary *srcAttr,
+    NSDictionary *audioSettings,
+    BOOL includeSysAudio,
+    BOOL includeMicAudio,
+    NSError **outErr
+) {
+    NSError *writerErr = nil;
+    AVAssetWriter *writer = [AVAssetWriter assetWriterWithURL:outUrl fileType:AVFileTypeMPEG4 error:&writerErr];
+    if (!writer || writerErr) {
+        if (outErr) *outErr = writerErr;
+        return NO;
+    }
+    AVAssetWriterInput *vIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:videoSettings];
+    vIn.expectsMediaDataInRealTime = YES;
+    AVAssetWriterInputPixelBufferAdaptor *vAdaptor = [AVAssetWriterInputPixelBufferAdaptor
+        assetWriterInputPixelBufferAdaptorWithAssetWriterInput:vIn
+                                   sourcePixelBufferAttributes:srcAttr];
+    if ([writer canAddInput:vIn]) [writer addInput:vIn];
+
+    rec.writer = writer;
+    rec.videoInput = vIn;
+    rec.videoAdaptor = vAdaptor;
+    rec.sysAudioInput = nil;
+    rec.hasSysAudio = NO;
+    rec.micAudioInput = nil;
+    rec.hasMic = NO;
+
+    if (includeSysAudio) {
+        AVAssetWriterInput *sysIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:audioSettings];
+        sysIn.expectsMediaDataInRealTime = YES;
+        if ([writer canAddInput:sysIn]) {
+            [writer addInput:sysIn];
+            rec.sysAudioInput = sysIn;
+            rec.hasSysAudio = YES;
+        }
+    }
+    if (includeMicAudio) {
+        AVAssetWriterInput *micIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:audioSettings];
+        micIn.expectsMediaDataInRealTime = YES;
+        if ([writer canAddInput:micIn]) {
+            [writer addInput:micIn];
+            rec.micAudioInput = micIn;
+            rec.hasMic = YES;
+        }
+    }
+    return YES;
 }
 
 int64_t ncap_rec_start(
@@ -3604,6 +4531,10 @@ int64_t ncap_rec_start(
     int32_t fps,
     int32_t captureMic,
     int32_t captureSystemAudio,
+    int32_t videoQuality,
+    int32_t captureClicks,
+    int32_t captureKeystrokes,
+    int32_t recordCamera,
     char *errBuf,
     int32_t errLen
 ) {
@@ -3612,19 +4543,50 @@ int64_t ncap_rec_start(
     [[NSFileManager defaultManager] removeItemAtPath:outPath error:nil];
     NSURL *outUrl = [NSURL fileURLWithPath:outPath];
 
-    NSError *writerErr = nil;
-    AVAssetWriter *writer = [AVAssetWriter assetWriterWithURL:outUrl fileType:AVFileTypeMPEG4 error:&writerErr];
-    if (!writer || writerErr) {
-        ncap_write_err(writerErr, "Failed to create AVAssetWriter", errBuf, errLen);
-        return 0;
-    }
+    __block double backingScale = 1.0;
+    ncap_run_on_main_sync(^{
+        NSScreen *primary = [NSScreen screens].firstObject;
+        CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+        NSRect targetAppKit = NSMakeRect(x, primaryH - (y + h), fmax(1.0, w), fmax(1.0, h));
+        for (NSScreen *scr in [NSScreen screens]) {
+            if (NSIntersectsRect(scr.frame, targetAppKit)) {
+                if (scr.backingScaleFactor > backingScale) backingScale = scr.backingScaleFactor;
+            }
+        }
+    });
 
-    int32_t targetW = ncap_even_int(w, 64);
-    int32_t targetH = ncap_even_int(h, 64);
+    double scale = 1.0;
+    double maxLongSide = 1920.0;
+    int64_t bpp = 5LL;
+    int64_t minBitrate = 1200000LL;
+    int64_t maxBitrate = 12000000LL;
+    if (videoQuality == 0) { // LOW
+        scale = 1.0;
+        maxLongSide = 1280.0;
+        bpp = 2LL;
+        minBitrate = 500000LL;
+        maxBitrate = 3500000LL;
+    } else if (videoQuality == 2) { // HIGH
+        scale = fmin(backingScale, 2.0);
+        maxLongSide = 3840.0;
+        bpp = 7LL;
+        minBitrate = 2500000LL;
+        maxBitrate = 30000000LL;
+    }
+    double scaledW = fmax(64.0, w * scale);
+    double scaledH = fmax(64.0, h * scale);
+    double longSide = fmax(scaledW, scaledH);
+    if (longSide > maxLongSide) {
+        double ratio = maxLongSide / longSide;
+        scaledW *= ratio;
+        scaledH *= ratio;
+    }
+    int32_t targetW = ncap_even_int(scaledW, 64);
+    int32_t targetH = ncap_even_int(scaledH, 64);
     int32_t clampedFps = fps > 0 ? fps : 30;
-    int64_t bitrate = (int64_t)targetW * (int64_t)targetH * 6LL;
-    if (bitrate < 1000000LL) bitrate = 1000000LL;
-    if (bitrate > 25000000LL) bitrate = 25000000LL;
+    int64_t bitrate = (int64_t)targetW * (int64_t)targetH * bpp;
+    if (bitrate < minBitrate) bitrate = minBitrate;
+    if (bitrate > maxBitrate) bitrate = maxBitrate;
 
     NSDictionary *videoSettings = @{
         AVVideoCodecKey: AVVideoCodecTypeH264,
@@ -3636,17 +4598,11 @@ int64_t ncap_rec_start(
             AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
         },
     };
-    AVAssetWriterInput *vIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:videoSettings];
-    vIn.expectsMediaDataInRealTime = YES;
     NSDictionary *srcAttr = @{
         (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
         (id)kCVPixelBufferWidthKey: @(targetW),
         (id)kCVPixelBufferHeightKey: @(targetH),
     };
-    AVAssetWriterInputPixelBufferAdaptor *vAdaptor = [AVAssetWriterInputPixelBufferAdaptor
-        assetWriterInputPixelBufferAdaptorWithAssetWriterInput:vIn
-                                   sourcePixelBufferAttributes:srcAttr];
-    if ([writer canAddInput:vIn]) [writer addInput:vIn];
 
     AudioChannelLayout stereoLayout = {0};
     stereoLayout.mChannelLayoutTag = kAudioChannelLayoutTag_Stereo;
@@ -3661,10 +4617,13 @@ int64_t ncap_rec_start(
     };
 
     NcapRecorder *rec = [NcapRecorder new];
-    rec.writer = writer;
-    rec.videoInput = vIn;
-    rec.videoAdaptor = vAdaptor;
     rec.outputPath = outPath;
+    rec.targetWindowId = windowId;
+    rec.captureRectCg = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
+    rec.videoWidth = targetW;
+    rec.videoHeight = targetH;
+    rec.captureClicks = (captureClicks != 0);
+    rec.captureKeystrokes = (captureKeystrokes != 0);
     rec.writeQueue = dispatch_queue_create("com.melanoxy.noteelus.capture.write", DISPATCH_QUEUE_SERIAL);
     rec.pauseOffset = kCMTimeZero;
 
@@ -3674,16 +4633,8 @@ int64_t ncap_rec_start(
         canSystemAudio = (captureSystemAudio != 0);
     }
 #endif
-    if (canSystemAudio) {
-        AVAssetWriterInput *sysIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:audioSettings];
-        sysIn.expectsMediaDataInRealTime = YES;
-        if ([writer canAddInput:sysIn]) {
-            [writer addInput:sysIn];
-            rec.sysAudioInput = sysIn;
-            rec.hasSysAudio = YES;
-        }
-    }
 
+    AVCaptureDeviceInput *micDevIn = nil;
     if (captureMic) {
         AVAuthorizationStatus micAuth = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
         if (micAuth == AVAuthorizationStatusNotDetermined) {
@@ -3693,40 +4644,49 @@ int64_t ncap_rec_start(
             AVCaptureDevice *micDev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeAudio];
             if (micDev) {
                 NSError *micErr = nil;
-                AVCaptureDeviceInput *micDevIn = [AVCaptureDeviceInput deviceInputWithDevice:micDev error:&micErr];
-                if (micDevIn && !micErr) {
-                    AVAssetWriterInput *micIn = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:audioSettings];
-                    micIn.expectsMediaDataInRealTime = YES;
-                    if ([writer canAddInput:micIn]) {
-                        [writer addInput:micIn];
-                        rec.micAudioInput = micIn;
-                        rec.hasMic = YES;
-                        AVCaptureSession *micSession = [AVCaptureSession new];
-                        if ([micSession canAddInput:micDevIn]) [micSession addInput:micDevIn];
-                        AVCaptureAudioDataOutput *micOut = [AVCaptureAudioDataOutput new];
-                        micOut.audioSettings = @{
-                            AVFormatIDKey: @(kAudioFormatLinearPCM),
-                            AVSampleRateKey: @(48000),
-                            AVNumberOfChannelsKey: @(2),
-                            AVChannelLayoutKey: stereoLayoutData,
-                            AVLinearPCMBitDepthKey: @(32),
-                            AVLinearPCMIsFloatKey: @YES,
-                            AVLinearPCMIsBigEndianKey: @NO,
-                            AVLinearPCMIsNonInterleaved: @NO,
-                        };
-                        dispatch_queue_t micQ = dispatch_queue_create("com.melanoxy.noteelus.capture.mic", DISPATCH_QUEUE_SERIAL);
-                        [micOut setSampleBufferDelegate:rec queue:micQ];
-                        if ([micSession canAddOutput:micOut]) [micSession addOutput:micOut];
-                        rec.micSession = micSession;
-                    }
+                AVCaptureDeviceInput *devIn = [AVCaptureDeviceInput deviceInputWithDevice:micDev error:&micErr];
+                if (devIn && !micErr) {
+                    micDevIn = devIn;
                 }
             }
         }
     }
 
+    NSError *writerErr = nil;
+    if (!ncap_rec_configure_writer(rec, outUrl, videoSettings, srcAttr, audioSettings, canSystemAudio, (micDevIn != nil), &writerErr)) {
+        ncap_write_err(writerErr, "Failed to create AVAssetWriter", errBuf, errLen);
+        return 0;
+    }
+
+    if (rec.hasMic && micDevIn) {
+        AVCaptureSession *micSession = [AVCaptureSession new];
+        if ([micSession canAddInput:micDevIn]) [micSession addInput:micDevIn];
+        AVCaptureAudioDataOutput *micOut = [AVCaptureAudioDataOutput new];
+        micOut.audioSettings = @{
+            AVFormatIDKey: @(kAudioFormatLinearPCM),
+            AVSampleRateKey: @(48000),
+            AVNumberOfChannelsKey: @(2),
+            AVChannelLayoutKey: stereoLayoutData,
+            AVLinearPCMBitDepthKey: @(32),
+            AVLinearPCMIsFloatKey: @YES,
+            AVLinearPCMIsBigEndianKey: @NO,
+            AVLinearPCMIsNonInterleaved: @NO,
+        };
+        dispatch_queue_t micQ = dispatch_queue_create("com.melanoxy.noteelus.capture.mic", DISPATCH_QUEUE_SERIAL);
+        [micOut setSampleBufferDelegate:rec queue:micQ];
+        if ([micSession canAddOutput:micOut]) [micSession addOutput:micOut];
+        rec.micSession = micSession;
+    }
+
     BOOL startedStream = NO;
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
     if (@available(macOS 13.0, *)) {
+        __block NSSet<NSNumber *> *overlayNums = nil;
+        ncap_run_on_main_sync(^{
+            overlayNums = ncap_collect_capture_overlay_window_numbers_on_main(nil);
+        });
+        pid_t selfPid = [NSProcessInfo processInfo].processIdentifier;
+
         dispatch_semaphore_t sem = dispatch_semaphore_create(0);
         __block NSError *scErr = nil;
         __block SCShareableContent *content = nil;
@@ -3748,16 +4708,33 @@ int64_t ncap_rec_start(
                 }
             }
             if (!filter) {
-                CGRect targetRect = CGRectMake(x, y, w, h);
-                pickedDisplay = content.displays.firstObject;
+                CGRect targetRect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
+                double bestArea = -1.0;
                 for (SCDisplay *disp in content.displays) {
-                    if (CGRectIntersectsRect(disp.frame, targetRect)) {
-                        pickedDisplay = disp;
-                        break;
+                    CGRect inter = CGRectIntersection(disp.frame, targetRect);
+                    if (!CGRectIsEmpty(inter)) {
+                        double area = (double)inter.size.width * (double)inter.size.height;
+                        if (area > bestArea) {
+                            bestArea = area;
+                            pickedDisplay = disp;
+                        }
                     }
                 }
+                if (!pickedDisplay) pickedDisplay = content.displays.firstObject;
                 if (pickedDisplay) {
-                    filter = [[SCContentFilter alloc] initWithDisplay:pickedDisplay excludingWindows:@[]];
+                    rec.targetDisplayId = pickedDisplay.displayID;
+                    NSMutableArray<SCWindow *> *excludedWins = [NSMutableArray array];
+                    for (SCWindow *win in content.windows) {
+                        if ([overlayNums containsObject:@(win.windowID)]) {
+                            [excludedWins addObject:win];
+                            continue;
+                        }
+                        if (win.owningApplication.processID == selfPid &&
+                            ncap_is_capture_window_title(win.title)) {
+                            [excludedWins addObject:win];
+                        }
+                    }
+                    filter = [[SCContentFilter alloc] initWithDisplay:pickedDisplay excludingWindows:excludedWins];
                 }
             }
             if (filter) {
@@ -3822,13 +4799,52 @@ int64_t ncap_rec_start(
 
     // macOS 11-12 fallback via AVCaptureScreenInput
     if (!startedStream) {
+        if (rec.hasSysAudio) {
+            [[NSFileManager defaultManager] removeItemAtPath:outPath error:nil];
+            NSError *fallbackWriterErr = nil;
+            if (!ncap_rec_configure_writer(rec, outUrl, videoSettings, srcAttr, audioSettings, NO, (micDevIn != nil), &fallbackWriterErr)) {
+                ncap_write_err(fallbackWriterErr, "Failed to configure AVAssetWriter fallback", errBuf, errLen);
+                return 0;
+            }
+        }
+        CGDirectDisplayID pickedDispId = CGMainDisplayID();
+        CGRect targetRect = CGRectMake(x, y, fmax(1.0, w), fmax(1.0, h));
+        uint32_t dispCount = 0;
+        if (CGGetActiveDisplayList(0, NULL, &dispCount) == kCGErrorSuccess && dispCount > 0) {
+            CGDirectDisplayID *dispIds = (CGDirectDisplayID *)calloc(dispCount, sizeof(CGDirectDisplayID));
+            if (dispIds) {
+                if (CGGetActiveDisplayList(dispCount, dispIds, &dispCount) == kCGErrorSuccess) {
+                    double bestArea = -1.0;
+                    for (uint32_t i = 0; i < dispCount; i++) {
+                        CGRect db = CGDisplayBounds(dispIds[i]);
+                        CGRect inter = CGRectIntersection(db, targetRect);
+                        if (!CGRectIsEmpty(inter)) {
+                            double area = (double)inter.size.width * (double)inter.size.height;
+                            if (area > bestArea) {
+                                bestArea = area;
+                                pickedDispId = dispIds[i];
+                            }
+                        }
+                    }
+                }
+                free(dispIds);
+            }
+        }
+
         AVCaptureSession *session = [AVCaptureSession new];
-        AVCaptureScreenInput *screenIn = [[AVCaptureScreenInput alloc] initWithDisplayID:CGMainDisplayID()];
+        AVCaptureScreenInput *screenIn = [[AVCaptureScreenInput alloc] initWithDisplayID:pickedDispId];
         if (screenIn) {
             screenIn.minFrameDuration = CMTimeMake(1, clampedFps);
-            screenIn.capturesMouseClicks = YES;
-            CGFloat mainH = CGDisplayBounds(CGMainDisplayID()).size.height;
-            screenIn.cropRect = CGRectMake(x, mainH - (y + h), w, h);
+            screenIn.capturesMouseClicks = (captureClicks != 0);
+            CGRect dispBounds = CGDisplayBounds(pickedDispId);
+            CGFloat relX = x - dispBounds.origin.x;
+            CGFloat relTop = y - dispBounds.origin.y;
+            CGRect localCrop = CGRectMake(relX, dispBounds.size.height - (relTop + h), w, h);
+            CGRect dispLocalBounds = CGRectMake(0.0, 0.0, dispBounds.size.width, dispBounds.size.height);
+            CGRect clampedCrop = CGRectIntersection(localCrop, dispLocalBounds);
+            if (!CGRectIsEmpty(clampedCrop)) {
+                screenIn.cropRect = clampedCrop;
+            }
             if ([session canAddInput:screenIn]) [session addInput:screenIn];
             AVCaptureVideoDataOutput *vOut = [AVCaptureVideoDataOutput new];
             vOut.videoSettings = @{ (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA) };
@@ -3845,14 +4861,125 @@ int64_t ncap_rec_start(
     }
     if (rec.micSession) [rec.micSession startRunning];
 
-    if (!gRecorders) gRecorders = [NSMutableDictionary dictionary];
-    int64_t handle = gNextRecHandle++;
-    gRecorders[@(handle)] = rec;
+    // Optional click / keystroke monitors + webcam PiP session (never fail recording if denied/missing)
+    if (rec.captureClicks || rec.captureKeystrokes || recordCamera) {
+        ncap_run_on_main_async(^{
+            __weak NcapRecorder *weakRec = rec;
+            if (rec.captureClicks) {
+                NSEventMask clickMask = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown;
+                rec.clickGlobalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:clickMask handler:^(NSEvent *ev) {
+                    ncap_record_click_event(weakRec, ev);
+                }];
+                rec.clickLocalMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:clickMask handler:^NSEvent *(NSEvent *ev) {
+                    ncap_record_click_event(weakRec, ev);
+                    return ev;
+                }];
+            }
+            if (rec.captureKeystrokes) {
+                rec.keyGlobalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^(NSEvent *ev) {
+                    ncap_record_key_event(weakRec, ev);
+                }];
+                rec.keyLocalMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *ev) {
+                    ncap_record_key_event(weakRec, ev);
+                    return ev;
+                }];
+            }
+            if (recordCamera) {
+                BOOL camAllowed = YES;
+                if (@available(macOS 10.14, *)) {
+                    AVAuthorizationStatus auth = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
+                    if (auth == AVAuthorizationStatusNotDetermined) {
+                        [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) {
+                            (void)granted;
+                        }];
+                        camAllowed = NO;
+                    } else {
+                        camAllowed = (auth == AVAuthorizationStatusAuthorized);
+                    }
+                }
+                if (camAllowed) {
+                    AVCaptureDevice *camDev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
+                    NSError *camErr = nil;
+                    AVCaptureDeviceInput *camIn = camDev ? [AVCaptureDeviceInput deviceInputWithDevice:camDev error:&camErr] : nil;
+                    if (camIn && !camErr) {
+                        AVCaptureSession *camSession = [AVCaptureSession new];
+                        camSession.sessionPreset = AVCaptureSessionPreset640x480;
+                        if ([camSession canAddInput:camIn]) [camSession addInput:camIn];
+                        AVCaptureVideoDataOutput *camOut = [AVCaptureVideoDataOutput new];
+                        camOut.alwaysDiscardsLateVideoFrames = YES;
+                        camOut.videoSettings = @{ (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA) };
+                        dispatch_queue_t camQ = dispatch_queue_create("com.melanoxy.noteelus.capture.camera", DISPATCH_QUEUE_SERIAL);
+                        [camOut setSampleBufferDelegate:rec queue:camQ];
+                        if ([camSession canAddOutput:camOut]) [camSession addOutput:camOut];
+                        rec.cameraVideoOutput = camOut;
+                        rec.cameraSession = camSession;
+                        rec.hasCamera = YES;
+
+                        CGFloat pipSize = 148.0;
+                        NSScreen *primary = [NSScreen screens].firstObject;
+                        CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+                        CGFloat initCgX = rec.captureRectCg.origin.x + rec.captureRectCg.size.width * rec.cameraNormX;
+                        CGFloat initCgY = rec.captureRectCg.origin.y + rec.captureRectCg.size.height * rec.cameraNormY;
+                        CGFloat px = initCgX - pipSize * 0.5;
+                        CGFloat py = (primaryH - initCgY) - pipSize * 0.5;
+                        NcapCameraPreviewPanel *panel = [[NcapCameraPreviewPanel alloc] initWithContentRect:NSMakeRect(px, py, pipSize, pipSize)
+                                                                                                  styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
+                                                                                                    backing:NSBackingStoreBuffered
+                                                                                                      defer:NO];
+                        panel.title = @"Noteelus Camera Preview";
+                        panel.recorder = rec;
+                        panel.releasedWhenClosed = NO;
+                        panel.floatingPanel = YES;
+                        panel.level = NSFloatingWindowLevel + 2;
+                        panel.opaque = NO;
+                        panel.backgroundColor = [NSColor clearColor];
+                        panel.hasShadow = YES;
+                        panel.hidesOnDeactivate = NO;
+                        panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorTransient;
+                        NSView *cv = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, pipSize, pipSize)];
+                        cv.wantsLayer = YES;
+                        cv.layer.cornerRadius = pipSize * 0.5;
+                        cv.layer.masksToBounds = YES;
+                        cv.layer.borderWidth = 2.0;
+                        cv.layer.borderColor = [NSColor colorWithWhite:1.0 alpha:0.92].CGColor;
+                        cv.layer.backgroundColor = [NSColor colorWithWhite:0.08 alpha:1.0].CGColor;
+                        AVCaptureVideoPreviewLayer *preview = [AVCaptureVideoPreviewLayer layerWithSession:camSession];
+                        preview.frame = cv.bounds;
+                        preview.videoGravity = AVLayerVideoGravityResizeAspectFill;
+                        if (preview.connection && preview.connection.isVideoMirroringSupported) {
+                            preview.connection.automaticallyAdjustsVideoMirroring = NO;
+                            preview.connection.videoMirrored = YES;
+                        }
+                        [cv.layer addSublayer:preview];
+                        panel.contentView = cv;
+                        rec.cameraPreviewPanel = panel;
+                        if (!rec.cameraHidden) {
+                            [panel orderFrontRegardless];
+                        }
+                        ncap_refresh_active_recorders_for_overlay_on_main();
+                        dispatch_async(camQ, ^{
+                            [camSession startRunning];
+                        });
+                    }
+                }
+            }
+        });
+    }
+
+    int64_t handle = 0;
+    @synchronized(ncap_recorders_lock()) {
+        if (!gRecorders) gRecorders = [NSMutableDictionary dictionary];
+        handle = gNextRecHandle++;
+        gRecorders[@(handle)] = rec;
+    }
     return handle;
 }
 
 void ncap_rec_pause(int64_t handle) {
-    NcapRecorder *rec = gRecorders[@(handle)];
+    NcapRecorder *rec = nil;
+    @synchronized(ncap_recorders_lock()) {
+        rec = gRecorders[@(handle)];
+    }
     if (!rec) return;
     dispatch_async(rec.writeQueue, ^{
         if (!rec.paused && !rec.stopping) {
@@ -3864,7 +4991,10 @@ void ncap_rec_pause(int64_t handle) {
 }
 
 void ncap_rec_resume(int64_t handle) {
-    NcapRecorder *rec = gRecorders[@(handle)];
+    NcapRecorder *rec = nil;
+    @synchronized(ncap_recorders_lock()) {
+        rec = gRecorders[@(handle)];
+    }
     if (!rec) return;
     dispatch_async(rec.writeQueue, ^{
         if (rec.paused && !rec.stopping) {
@@ -3881,14 +5011,41 @@ void ncap_rec_resume(int64_t handle) {
 }
 
 void ncap_rec_set_mic_muted(int64_t handle, int32_t muted) {
-    NcapRecorder *rec = gRecorders[@(handle)];
+    NcapRecorder *rec = nil;
+    @synchronized(ncap_recorders_lock()) {
+        rec = gRecorders[@(handle)];
+    }
     if (rec) rec.micMuted = (muted != 0);
 }
 
+void ncap_rec_set_camera_hidden(int64_t handle, int32_t hidden) {
+    NcapRecorder *rec = nil;
+    @synchronized(ncap_recorders_lock()) {
+        rec = gRecorders[@(handle)];
+    }
+    if (!rec) return;
+    BOOL hide = (hidden != 0);
+    rec.cameraHidden = hide;
+    ncap_run_on_main_async(^{
+        if (rec.cameraPreviewPanel) {
+            if (hide) {
+                [rec.cameraPreviewPanel orderOut:nil];
+            } else if (!rec.stopping) {
+                [rec.cameraPreviewPanel orderFrontRegardless];
+            }
+        }
+    });
+}
+
 int32_t ncap_rec_stop(int64_t handle, char *errBuf, int32_t errLen) {
-    NcapRecorder *rec = gRecorders[@(handle)];
+    NcapRecorder *rec = nil;
+    @synchronized(ncap_recorders_lock()) {
+        rec = gRecorders[@(handle)];
+        if (rec) {
+            [gRecorders removeObjectForKey:@(handle)];
+        }
+    }
     if (!rec) return 0;
-    [gRecorders removeObjectForKey:@(handle)];
     rec.stopping = YES;
 
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
@@ -3911,6 +5068,40 @@ int32_t ncap_rec_stop(int64_t handle, char *errBuf, int32_t errLen) {
         [rec.micSession stopRunning];
         rec.micSession = nil;
     }
+    if (rec.cameraSession) {
+        [rec.cameraSession stopRunning];
+        rec.cameraSession = nil;
+        rec.cameraVideoOutput = nil;
+    }
+    ncap_run_on_main_sync(^{
+        if (rec.clickGlobalMonitor) {
+            [NSEvent removeMonitor:rec.clickGlobalMonitor];
+            rec.clickGlobalMonitor = nil;
+        }
+        if (rec.clickLocalMonitor) {
+            [NSEvent removeMonitor:rec.clickLocalMonitor];
+            rec.clickLocalMonitor = nil;
+        }
+        if (rec.keyGlobalMonitor) {
+            [NSEvent removeMonitor:rec.keyGlobalMonitor];
+            rec.keyGlobalMonitor = nil;
+        }
+        if (rec.keyLocalMonitor) {
+            [NSEvent removeMonitor:rec.keyLocalMonitor];
+            rec.keyLocalMonitor = nil;
+        }
+        if (rec.cameraPreviewPanel) {
+            [rec.cameraPreviewPanel orderOut:nil];
+            [rec.cameraPreviewPanel close];
+            rec.cameraPreviewPanel = nil;
+        }
+    });
+    [rec.overlayLock lock];
+    if (rec.latestCameraBuffer) {
+        CVBufferRelease(rec.latestCameraBuffer);
+        rec.latestCameraBuffer = NULL;
+    }
+    [rec.overlayLock unlock];
 
     __block BOOL ok = NO;
     __block NSError *stopErr = nil;

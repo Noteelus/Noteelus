@@ -48,10 +48,21 @@ enum class TrayEventAction(val code: Int) {
     }
 }
 
+data class VideoRecordingOptions(
+    val fps: Int = 30,
+    val quality: CaptureVideoQuality = CaptureVideoQuality.HIGH,
+    val captureMic: Boolean = false,
+    val captureSystemAudio: Boolean = false,
+    val captureClicks: Boolean = false,
+    val captureKeystrokes: Boolean = false,
+    val recordCamera: Boolean = false,
+)
+
 interface DesktopCapturePlatform {
     val isSupported: Boolean
     fun hasScreenCapturePermission(): Boolean = true
     fun requestScreenCapturePermission(): Boolean = true
+    fun requestCameraPermission() {}
 
     fun createTray(
         normalIconPath: String,
@@ -105,9 +116,30 @@ interface DesktopCapturePlatform {
         captureSystemAudio: Boolean,
     ): Result<Long>
 
+    fun startVideoRecording(
+        outputMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        options: VideoRecordingOptions,
+    ): Result<Long> = startVideoRecording(
+        outputMp4Path = outputMp4Path,
+        x = x,
+        y = y,
+        w = w,
+        h = h,
+        windowId = windowId,
+        fps = options.fps,
+        captureMic = options.captureMic,
+        captureSystemAudio = options.captureSystemAudio,
+    )
+
     fun pauseVideoRecording(handle: Long)
     fun resumeVideoRecording(handle: Long)
     fun setVideoMicMuted(handle: Long, muted: Boolean)
+    fun setVideoCameraHidden(handle: Long, hidden: Boolean) {}
     fun stopVideoRecording(handle: Long): Result<Unit>
 
     fun getActiveBrowserTab(): ActiveBrowserTab?
@@ -135,6 +167,7 @@ interface DesktopCapturePlatform {
 data class NativeSelectorRequest(
     val purpose: CaptureOverlayPurpose,
     val freezeScreen: Boolean,
+    val showCrosshair: Boolean = false,
     val initialVideoFormat: CaptureVideoFormat,
     val initialAudioSource: CaptureAudioSource,
     val dismissWindowTitle: String? = null,

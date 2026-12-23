@@ -50,6 +50,8 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.launch
+import java.awt.Insets
+import java.awt.Rectangle
 import java.awt.Toolkit
 
 sealed class CapturedArtifact {
@@ -410,6 +412,22 @@ internal fun DesktopPostCaptureHudContent(
     }
 }
 
+internal fun computeSilentToastPosition(
+    bounds: Rectangle,
+    insets: Insets?,
+    windowWidth: Int,
+    windowHeight: Int,
+    margin: Int = 20,
+): Pair<Int, Int> {
+    val rightOffset = maxOf(insets?.right ?: 0, 4)
+    val bottomOffset = maxOf(insets?.bottom ?: 0, margin)
+    val leftMin = bounds.x + (insets?.left ?: 0) + 8
+    val topMin = bounds.y + maxOf(insets?.top ?: 0, 32)
+    val x = (bounds.x + bounds.width - windowWidth - rightOffset).coerceAtLeast(leftMin)
+    val y = (bounds.y + bounds.height - windowHeight - bottomOffset).coerceAtLeast(topMin)
+    return x to y
+}
+
 @Composable
 internal fun DesktopSilentToastWindow(
     toast: SilentCaptureToast?,
@@ -430,8 +448,15 @@ internal fun DesktopSilentToastWindow(
     val toastH = 88.dp
     val pos = remember(toast, toastW) {
         val cfg = activeScreenConfiguration()
-        val bounds = cfg?.bounds ?: java.awt.Rectangle(0, 0, 1440, 900)
-        WindowPosition((bounds.x + bounds.width - toastW.value.toInt() - 4).dp, (bounds.y + bounds.height - toastH.value.toInt() - 12).dp)
+        val bounds = cfg?.bounds ?: Rectangle(0, 0, 1440, 900)
+        val insets = runCatching { if (cfg != null) Toolkit.getDefaultToolkit().getScreenInsets(cfg) else null }.getOrNull()
+        val (x, y) = computeSilentToastPosition(
+            bounds = bounds,
+            insets = insets,
+            windowWidth = toastW.value.toInt(),
+            windowHeight = toastH.value.toInt(),
+        )
+        WindowPosition(x.dp, y.dp)
     }
     val state = rememberWindowState(position = pos, size = DpSize(toastW, toastH))
     LaunchedEffect(pos, toastW, toastH) {

@@ -14,6 +14,10 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import javax.swing.SwingUtilities
 
@@ -58,6 +62,7 @@ internal interface NoteelusCaptureLib : Library {
     fun ncap_available(): Int
     fun ncap_has_screen_permission(): Int
     fun ncap_request_screen_permission(): Int
+    fun ncap_request_camera_permission()
 
     fun ncap_tray_create(
         iconPngPath: String,
@@ -149,6 +154,7 @@ internal interface NoteelusCaptureLib : Library {
     fun ncap_selector_start(
         purpose: Int,
         freezeScreen: Int,
+        showCrosshair: Int,
         initialVideoFormat: Int,
         initialAudioSource: Int,
         dismissTitleUtf8: String?,
@@ -168,6 +174,10 @@ internal interface NoteelusCaptureLib : Library {
         fps: Int,
         captureMic: Int,
         captureSystemAudio: Int,
+        videoQuality: Int,
+        captureClicks: Int,
+        captureKeystrokes: Int,
+        recordCamera: Int,
         errBuf: ByteArray,
         errLen: Int,
     ): Long
@@ -175,6 +185,7 @@ internal interface NoteelusCaptureLib : Library {
     fun ncap_rec_pause(handle: Long)
     fun ncap_rec_resume(handle: Long)
     fun ncap_rec_set_mic_muted(handle: Long, muted: Int)
+    fun ncap_rec_set_camera_hidden(handle: Long, hidden: Int)
     fun ncap_rec_stop(handle: Long, errBuf: ByteArray, errLen: Int): Int
 
     fun ncap_active_browser_tab(
@@ -302,6 +313,29 @@ class MacCapturePlatform : DesktopCapturePlatform {
     private val activeSelectorCallbacks: MutableSet<NoteelusCaptureLib.SelectorResultCallback> =
         Collections.newSetFromMap(ConcurrentHashMap())
 
+    private val retainedCallbacks = ConcurrentHashMap<Long, Any>()
+    private val retainedCallbackSeq = AtomicLong(0L)
+    private val callbackRetentionExecutor: ScheduledExecutorService by lazy {
+        Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "Noteelus-MacCallbackRetention").apply { isDaemon = true }
+        }
+    }
+
+    private fun retainBriefly(callback: Any?, delayMs: Long = 1_000L) {
+        if (callback == null) return
+        val id = retainedCallbackSeq.incrementAndGet()
+        retainedCallbacks[id] = callback
+        runCatching {
+            callbackRetentionExecutor.schedule(
+                { retainedCallbacks.remove(id) },
+                delayMs,
+                TimeUnit.MILLISECONDS,
+            )
+        }.onFailure {
+            retainedCallbacks.remove(id)
+        }
+    }
+
     private val bgraLock = Any()
 
     @Volatile
@@ -316,6 +350,10 @@ class MacCapturePlatform : DesktopCapturePlatform {
     override fun requestScreenCapturePermission(): Boolean =
         lib?.ncap_request_screen_permission() == 1
 
+    override fun requestCameraPermission() {
+        lib?.ncap_request_camera_permission()
+    }
+
     override fun createTray(
         normalIconPath: String,
         recordingIconPath: String,
@@ -328,7 +366,9 @@ class MacCapturePlatform : DesktopCapturePlatform {
         val cb = NoteelusCaptureLib.TrayCallback { code ->
             SwingUtilities.invokeLater { onAction(TrayEventAction.fromCode(code)) }
         }
+        val previous = keepCallback
         keepCallback = cb
+        retainBriefly(previous)
         return native.ncap_tray_create(normalIconPath, recordingIconPath, openLabel, settingsLabel, quitLabel, cb) == 1
     }
 
@@ -347,8 +387,10 @@ class MacCapturePlatform : DesktopCapturePlatform {
     }
 
     override fun destroyTray() {
+        val displaced = keepCallback
         lib?.ncap_tray_destroy()
         keepCallback = null
+        retainBriefly(displaced)
     }
 
     override fun setDockVisible(visible: Boolean) {
@@ -404,12 +446,16 @@ class MacCapturePlatform : DesktopCapturePlatform {
         val cb = NoteelusCaptureLib.VoidCallback {
             SwingUtilities.invokeLater { onOutsideClick() }
         }
+        val previous = keepOutsideClickCallback
         keepOutsideClickCallback = cb
+        retainBriefly(previous)
         native.ncap_start_outside_click_monitor(ownerWindowTitle, cb)
         return {
             if (outsideClickToken.compareAndSet(token, token)) {
+                val displaced = keepOutsideClickCallback
                 native.ncap_stop_outside_click_monitor()
                 keepOutsideClickCallback = null
+                retainBriefly(displaced)
             }
         }
     }
@@ -516,59 +562,75 @@ class MacCapturePlatform : DesktopCapturePlatform {
             CaptureAudioSource.SYSTEM -> 2
             CaptureAudioSource.BOTH -> 3
         }
+        val escToken = DesktopGlobalHotkeyRegistry.acquireEscapeSuspensionToken()
+        val escReleased = AtomicBoolean(false)
+        fun releaseEscapeOnce() {
+            if (escReleased.compareAndSet(false, true)) {
+                DesktopGlobalHotkeyRegistry.releaseEscapeSuspensionToken(escToken)
+            }
+        }
         lateinit var cb: NoteelusCaptureLib.SelectorResultCallback
         cb = NoteelusCaptureLib.SelectorResultCallback { status, x, y, w, h, windowId, videoFormat, audioSource, dispX, dispY, dispW, dispH, pngPtr, pngLen, imgW, imgH, ocrTextUtf8, errUtf8 ->
-            activeSelectorCallbacks.remove(cb)
-            val outcome = when (status) {
-                0 -> NativeSelectorOutcome.Cancelled
-                1 -> {
-                    val copiedPng = if (pngPtr != null && pngLen > 0) pngPtr.getByteArray(0, pngLen) else null
-                    val fmt = if (videoFormat == 1) CaptureVideoFormat.GIF else CaptureVideoFormat.MP4
-                    val audio = when (audioSource) {
-                        0 -> CaptureAudioSource.NONE
-                        2 -> CaptureAudioSource.SYSTEM
-                        3 -> CaptureAudioSource.BOTH
-                        else -> CaptureAudioSource.MICROPHONE
+            try {
+                val outcome = when (status) {
+                    0 -> NativeSelectorOutcome.Cancelled
+                    1 -> {
+                        val copiedPng = if (pngPtr != null && pngLen > 0) pngPtr.getByteArray(0, pngLen) else null
+                        val fmt = if (videoFormat == 1) CaptureVideoFormat.GIF else CaptureVideoFormat.MP4
+                        val audio = when (audioSource) {
+                            0 -> CaptureAudioSource.NONE
+                            2 -> CaptureAudioSource.SYSTEM
+                            3 -> CaptureAudioSource.BOTH
+                            else -> CaptureAudioSource.MICROPHONE
+                        }
+                        val sel = RegionSelectionResult(
+                            x = x,
+                            y = y,
+                            width = w,
+                            height = h,
+                            windowId = windowId.toLong() and 0xFFFFFFFFL,
+                            videoFormat = fmt,
+                            audioSource = audio,
+                            displayBounds = Rectangle(
+                                dispX.toInt(),
+                                dispY.toInt(),
+                                dispW.toInt().coerceAtLeast(1),
+                                dispH.toInt().coerceAtLeast(1),
+                            ),
+                        )
+                        NativeSelectorOutcome.Selected(
+                            selection = sel,
+                            pngBytes = copiedPng,
+                            imageWidth = imgW,
+                            imageHeight = imgH,
+                            ocrText = ocrTextUtf8,
+                        )
                     }
-                    val sel = RegionSelectionResult(
-                        x = x,
-                        y = y,
-                        width = w,
-                        height = h,
-                        windowId = windowId.toLong() and 0xFFFFFFFFL,
-                        videoFormat = fmt,
-                        audioSource = audio,
-                        displayBounds = Rectangle(
-                            dispX.toInt(),
-                            dispY.toInt(),
-                            dispW.toInt().coerceAtLeast(1),
-                            dispH.toInt().coerceAtLeast(1),
-                        ),
-                    )
-                    NativeSelectorOutcome.Selected(
-                        selection = sel,
-                        pngBytes = copiedPng,
-                        imageWidth = imgW,
-                        imageHeight = imgH,
-                        ocrText = ocrTextUtf8,
-                    )
+                    else -> NativeSelectorOutcome.Error(errUtf8?.takeIf { it.isNotBlank() } ?: "Capture d'écran impossible")
                 }
-                else -> NativeSelectorOutcome.Error(errUtf8?.takeIf { it.isNotBlank() } ?: "Capture d'écran impossible")
+                releaseEscapeOnce()
+                onResult(outcome)
+            } finally {
+                activeSelectorCallbacks.remove(cb)
+                releaseEscapeOnce()
             }
-            onResult(outcome)
         }
         activeSelectorCallbacks.add(cb)
-        val started = native.ncap_selector_start(
-            purposeCode,
-            if (request.freezeScreen) 1 else 0,
-            initialFmtCode,
-            initialAudioCode,
-            request.dismissWindowTitle,
-            request.dismissDelayMs,
-            cb,
-        ) == 1
+        val started = runCatching {
+            native.ncap_selector_start(
+                purposeCode,
+                if (request.freezeScreen) 1 else 0,
+                if (request.showCrosshair) 1 else 0,
+                initialFmtCode,
+                initialAudioCode,
+                request.dismissWindowTitle,
+                request.dismissDelayMs,
+                cb,
+            ) == 1
+        }.getOrDefault(false)
         if (!started) {
             activeSelectorCallbacks.remove(cb)
+            releaseEscapeOnce()
         }
         return started
     }
@@ -596,9 +658,36 @@ class MacCapturePlatform : DesktopCapturePlatform {
         fps: Int,
         captureMic: Boolean,
         captureSystemAudio: Boolean,
+    ): Result<Long> = startVideoRecording(
+        outputMp4Path = outputMp4Path,
+        x = x,
+        y = y,
+        w = w,
+        h = h,
+        windowId = windowId,
+        options = VideoRecordingOptions(
+            fps = fps,
+            captureMic = captureMic,
+            captureSystemAudio = captureSystemAudio,
+        ),
+    )
+
+    override fun startVideoRecording(
+        outputMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        options: VideoRecordingOptions,
     ): Result<Long> {
         val native = lib ?: return Result.failure(IllegalStateException("Native video capture unavailable"))
         val errBuf = ByteArray(1024)
+        val qualityCode = when (options.quality) {
+            CaptureVideoQuality.LOW -> 0
+            CaptureVideoQuality.MEDIUM -> 1
+            CaptureVideoQuality.HIGH -> 2
+        }
         val handle = native.ncap_rec_start(
             outputMp4Path,
             x,
@@ -606,9 +695,13 @@ class MacCapturePlatform : DesktopCapturePlatform {
             w,
             h,
             windowId.toInt(),
-            fps,
-            if (captureMic) 1 else 0,
-            if (captureSystemAudio) 1 else 0,
+            options.fps,
+            if (options.captureMic) 1 else 0,
+            if (options.captureSystemAudio) 1 else 0,
+            qualityCode,
+            if (options.captureClicks) 1 else 0,
+            if (options.captureKeystrokes) 1 else 0,
+            if (options.recordCamera) 1 else 0,
             errBuf,
             errBuf.size,
         )
@@ -626,6 +719,10 @@ class MacCapturePlatform : DesktopCapturePlatform {
 
     override fun setVideoMicMuted(handle: Long, muted: Boolean) {
         lib?.ncap_rec_set_mic_muted(handle, if (muted) 1 else 0)
+    }
+
+    override fun setVideoCameraHidden(handle: Long, hidden: Boolean) {
+        lib?.ncap_rec_set_camera_hidden(handle, if (hidden) 1 else 0)
     }
 
     override fun stopVideoRecording(handle: Long): Result<Unit> {

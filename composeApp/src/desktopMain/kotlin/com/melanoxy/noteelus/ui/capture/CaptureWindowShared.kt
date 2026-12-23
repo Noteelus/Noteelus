@@ -99,6 +99,7 @@ internal fun CaptureThemedWindow(
     state: WindowState,
     appearance: UserPreferencesEntity,
     onCloseRequest: () -> Unit,
+    visible: Boolean = true,
     resizable: Boolean = false,
     focusable: Boolean = true,
     configureKey: Any? = Unit,
@@ -119,7 +120,7 @@ internal fun CaptureThemedWindow(
     }
     Window(
         onCloseRequest = onCloseRequest,
-        visible = true,
+        visible = visible,
         title = title,
         undecorated = true,
         transparent = true,

@@ -115,6 +115,10 @@ def patch_plist(path: Path) -> None:
         "Noteelus records microphone audio during screen video captures when you enable the microphone.",
     )
     data.setdefault(
+        "NSCameraUsageDescription",
+        "Noteelus records your webcam overlay during screen video captures when you enable Record Camera.",
+    )
+    data.setdefault(
         "NSScreenCaptureUsageDescription",
         "Noteelus captures screenshots, scroll captures, and screen recordings when you trigger a capture.",
     )

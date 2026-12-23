@@ -65,7 +65,8 @@ internal class BackgroundCaptureSessionController(
 
     fun onOpenMainWindow() {
         popoverOpenedFromBackground = false
-        end(restorePreviousApp = false)
+        isActive = false
+        platform.endBackgroundCapture(restorePreviousApp = false)
     }
 
     fun end(restorePreviousApp: Boolean) {

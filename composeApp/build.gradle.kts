@@ -427,6 +427,7 @@ val compileMacCaptureDylib = tasks.register<Exec>("compileMacCaptureDylib") {
             -framework Foundation -framework AppKit -framework CoreGraphics -framework Carbon -framework AVFoundation \
             -framework CoreMedia -framework CoreVideo -framework AudioToolbox -framework Vision \
             -framework WebKit -framework QuartzCore -framework ImageIO -framework UserNotifications \
+            -framework CoreText \
             -weak_framework ScreenCaptureKit -weak_framework ServiceManagement \
             -install_name @rpath/libnoteelus_capture.dylib \
             "${macCaptureSource.absolutePath}" -o "$outDylib" && \

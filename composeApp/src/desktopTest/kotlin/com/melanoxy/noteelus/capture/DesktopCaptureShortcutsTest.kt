@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.data.capture.DesktopCaptureController
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettingsSnapshot
 import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
+import com.melanoxy.noteelus.data.capture.SingleKeyHotkeyStack
 import com.melanoxy.noteelus.data.capture.mapShortcutCharToJvm
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -280,7 +281,7 @@ class DesktopCaptureShortcutsTest {
         EditorTestApp().use { app ->
             try {
                 DesktopCaptureBridge.attach(controller, settings.toSnapshot(0, emptyList()))
-                TestScene(width = 800, height = 1000) {
+                TestScene(width = 800, height = 1800) {
                     NoteeTheme {
                         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                             CaptureSettingsSection()
@@ -477,5 +478,150 @@ class DesktopCaptureShortcutsTest {
                 Locale.setDefault(realLocale)
             }
         }
+    }
+
+    @Test
+    fun singleKeyHotkeyStackSupportsLifoDispatchMiddleUnregisterAndTokenSuspension() {
+        var osRegisterCount = 0
+        var osUnregisterCount = 0
+        var osActive = false
+        var osTrigger: (() -> Unit)? = null
+
+        val stack = SingleKeyHotkeyStack { onTrigger ->
+            osRegisterCount++
+            osActive = true
+            osTrigger = onTrigger
+            return@SingleKeyHotkeyStack {
+                osUnregisterCount++
+                osActive = false
+                osTrigger = null
+            }
+        }
+
+        val hits = mutableListOf<String>()
+        val unregA = stack.register { hits += "A" }
+        assertTrue(osActive)
+        assertEquals(1, osRegisterCount)
+        assertEquals(1, stack.activeListenerCount())
+
+        val unregB = stack.register { hits += "B" }
+        val unregC = stack.register { hits += "C" }
+        // Adding stacked listeners reuses the single OS hotkey registration
+        assertEquals(1, osRegisterCount)
+        assertEquals(3, stack.activeListenerCount())
+
+        osTrigger!!.invoke()
+        assertEquals(listOf("C"), hits)
+
+        // Removing the middle listener leaves top C and bottom A intact
+        unregB()
+        unregB() // idempotent double unregister
+        assertTrue(osActive)
+        assertEquals(2, stack.activeListenerCount())
+        osTrigger!!.invoke()
+        assertEquals(listOf("C", "C"), hits)
+
+        // Removing top C falls back to A
+        unregC()
+        assertTrue(osActive)
+        osTrigger!!.invoke()
+        assertEquals(listOf("C", "C", "A"), hits)
+
+        // Token-based suspension tears down OS registration until all overlapping tokens release
+        val token1 = stack.acquireSuspensionToken()
+        assertTrue(stack.isSuspended())
+        assertFalse(osActive)
+        assertEquals(1, osUnregisterCount)
+        stack.dispatchTop()
+        assertEquals(listOf("C", "C", "A"), hits)
+
+        val token2 = stack.acquireSuspensionToken()
+        stack.releaseSuspensionToken(token1)
+        stack.releaseSuspensionToken(token1) // idempotent release
+        stack.releaseSuspensionToken(999_999L) // unknown token ignored
+        assertTrue(stack.isSuspended())
+        assertFalse(osActive)
+
+        stack.releaseSuspensionToken(token2)
+        assertFalse(stack.isSuspended())
+        assertTrue(osActive)
+        assertEquals(2, osRegisterCount)
+
+        osTrigger!!.invoke()
+        assertEquals(listOf("C", "C", "A", "A"), hits)
+
+        unregA()
+        assertFalse(osActive)
+        assertEquals(0, stack.activeListenerCount())
+        assertEquals(2, osUnregisterCount)
+
+        // Public companion Escape/Space stack APIs remain idempotent
+        val unregEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {}
+        val unregSpace = DesktopGlobalHotkeyRegistry.registerSpaceKeyListener {}
+        val escTok = DesktopGlobalHotkeyRegistry.acquireEscapeSuspensionToken()
+        DesktopGlobalHotkeyRegistry.releaseEscapeSuspensionToken(escTok)
+        DesktopGlobalHotkeyRegistry.releaseEscapeSuspensionToken(escTok)
+        unregSpace()
+        unregEsc()
+        unregEsc()
+    }
+
+    @Test
+    fun singleKeyHotkeyStackRetriesOsRegistrationAfterEarlierNullFailure() {
+        var shouldFailOs = true
+        var osAttempts = 0
+        var osActive = false
+        var osTrigger: (() -> Unit)? = null
+
+        val stack = SingleKeyHotkeyStack { onTrigger ->
+            osAttempts++
+            if (shouldFailOs) {
+                osActive = false
+                osTrigger = null
+                return@SingleKeyHotkeyStack null
+            }
+            osActive = true
+            osTrigger = onTrigger
+            return@SingleKeyHotkeyStack {
+                osActive = false
+                osTrigger = null
+            }
+        }
+
+        val hits = mutableListOf<String>()
+
+        // Initial register fails to bind OS hotkey -> stopOs stays null
+        val unregA = stack.register { hits += "A" }
+        assertEquals(1, osAttempts)
+        assertFalse(osActive)
+        assertEquals(1, stack.activeListenerCount())
+
+        // Subsequent register when OS registration recovers retries and binds OS hotkey
+        shouldFailOs = false
+        val unregB = stack.register { hits += "B" }
+        assertEquals(2, osAttempts)
+        assertTrue(osActive)
+        osTrigger!!.invoke()
+        assertEquals(listOf("B"), hits)
+
+        // Failed retry on releaseSuspensionToken still recovers on a subsequent token release
+        val tok1 = stack.acquireSuspensionToken()
+        assertFalse(osActive)
+        shouldFailOs = true
+        stack.releaseSuspensionToken(tok1)
+        assertEquals(3, osAttempts)
+        assertFalse(osActive)
+
+        val tok2 = stack.acquireSuspensionToken()
+        shouldFailOs = false
+        stack.releaseSuspensionToken(tok2)
+        assertEquals(4, osAttempts)
+        assertTrue(osActive)
+        osTrigger!!.invoke()
+        assertEquals(listOf("B", "B"), hits)
+
+        unregB()
+        unregA()
+        assertFalse(osActive)
     }
 }

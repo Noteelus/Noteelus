@@ -49,9 +49,17 @@ class DesktopCaptureSettings(
         get() = settings.boolean(KEY_DIRECT_SILENT_SAVE) ?: false
         set(value) = settings.setBoolean(KEY_DIRECT_SILENT_SAVE, value)
 
+    var showCrosshair: Boolean
+        get() = settings.boolean(KEY_SHOW_CROSSHAIR) ?: false
+        set(value) = settings.setBoolean(KEY_SHOW_CROSSHAIR, value)
+
     var videoFormat: CaptureVideoFormat
         get() = CaptureVideoFormat.fromWire(settings.string(KEY_VIDEO_FORMAT))
         set(value) = settings.setString(KEY_VIDEO_FORMAT, value.wireValue)
+
+    var videoQuality: CaptureVideoQuality
+        get() = CaptureVideoQuality.fromWire(settings.string(KEY_VIDEO_QUALITY))
+        set(value) = settings.setString(KEY_VIDEO_QUALITY, value.wireValue)
 
     var videoFps: Int
         get() = (settings.int(KEY_VIDEO_FPS) ?: 30).coerceIn(10, 60)
@@ -60,6 +68,18 @@ class DesktopCaptureSettings(
     var videoAudioSource: CaptureAudioSource
         get() = CaptureAudioSource.fromWire(settings.string(KEY_VIDEO_AUDIO))
         set(value) = settings.setString(KEY_VIDEO_AUDIO, value.wireValue)
+
+    var captureClicks: Boolean
+        get() = settings.boolean(KEY_CAPTURE_CLICKS) ?: false
+        set(value) = settings.setBoolean(KEY_CAPTURE_CLICKS, value)
+
+    var captureKeystrokes: Boolean
+        get() = settings.boolean(KEY_CAPTURE_KEYSTROKES) ?: false
+        set(value) = settings.setBoolean(KEY_CAPTURE_KEYSTROKES, value)
+
+    var recordCamera: Boolean
+        get() = settings.boolean(KEY_RECORD_CAMERA) ?: false
+        set(value) = settings.setBoolean(KEY_RECORD_CAMERA, value)
 
     var clipboardEnabled: Boolean
         get() = settings.boolean(KEY_CLIPBOARD_ENABLED) ?: true
@@ -154,9 +174,14 @@ class DesktopCaptureSettings(
             defaultDestinationKind = defaultDestinationKind,
             defaultDestinationNoteId = defaultDestinationNoteId,
             directSilentSave = directSilentSave,
+            showCrosshair = showCrosshair,
             videoFormat = videoFormat,
+            videoQuality = videoQuality,
             videoFps = videoFps,
             videoAudioSource = videoAudioSource,
+            captureClicks = captureClicks,
+            captureKeystrokes = captureKeystrokes,
+            recordCamera = recordCamera,
             clipboardEnabled = clipboardEnabled,
             clipboardPaused = clipboardPaused,
             clipboardMaxItems = clipboardMaxItems,
@@ -191,9 +216,14 @@ class DesktopCaptureSettings(
         private const val KEY_DEFAULT_DEST_KIND = "capture.dest.kind"
         private const val KEY_DEFAULT_DEST_NOTE_ID = "capture.dest.noteId"
         private const val KEY_DIRECT_SILENT_SAVE = "capture.silentSave"
+        private const val KEY_SHOW_CROSSHAIR = "capture.selector.showCrosshair"
         private const val KEY_VIDEO_FORMAT = "capture.video.format"
+        private const val KEY_VIDEO_QUALITY = "capture.video.quality"
         private const val KEY_VIDEO_FPS = "capture.video.fps"
         private const val KEY_VIDEO_AUDIO = "capture.video.audio"
+        private const val KEY_CAPTURE_CLICKS = "capture.video.captureClicks"
+        private const val KEY_CAPTURE_KEYSTROKES = "capture.video.captureKeystrokes"
+        private const val KEY_RECORD_CAMERA = "capture.video.recordCamera"
         private const val KEY_CLIPBOARD_ENABLED = "capture.clipboard.enabled"
         private const val KEY_CLIPBOARD_PAUSED = "capture.clipboard.paused"
         private const val KEY_CLIPBOARD_MAX = "capture.clipboard.maxItems"

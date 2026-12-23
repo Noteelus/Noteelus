@@ -43,6 +43,7 @@ private val WIN_HWND_TOPMOST = WinDef.HWND(Pointer.createConstant(-1))
 private const val TRAY_POPOVER_WINDOW_TITLE = "Noteelus Tray"
 private const val SCROLL_BORDER_WINDOW_TITLE = "Noteelus Scroll Border"
 private const val SCROLL_CAPTURE_WINDOW_TITLE = "Noteelus Scroll Capture"
+private const val VIDEO_RECORDER_BAR_WINDOW_TITLE = "Enregistrement Noteelus"
 
 internal data class WindowsMonitorTransform(
     val logicalBounds: Rectangle,
@@ -104,6 +105,11 @@ internal fun computeWindowsToolWindowExStyle(currentExStyle: Int): Int =
 
 internal fun computeWindowsScrollBorderExStyle(currentExStyle: Int): Int =
     computeWindowsToolWindowExStyle(currentExStyle) or WIN_WS_EX_TRANSPARENT
+
+internal fun shouldExcludeWindowsOverlayFromCapture(windowTitle: String): Boolean =
+    windowTitle == SCROLL_BORDER_WINDOW_TITLE ||
+        windowTitle == SCROLL_CAPTURE_WINDOW_TITLE ||
+        windowTitle == VIDEO_RECORDER_BAR_WINDOW_TITLE
 
 class WindowsCapturePlatform : DesktopCapturePlatform {
     override val isSupported: Boolean = true
@@ -202,7 +208,7 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                 val hwnd = Native.getComponentPointer(win)?.let { WinDef.HWND(it) } ?: return@runCatching
                 val exStyle = User32.INSTANCE.GetWindowLong(hwnd, WIN_GWL_EXSTYLE)
                 val isScrollBorder = windowTitle == SCROLL_BORDER_WINDOW_TITLE
-                val isScrollOverlay = isScrollBorder || windowTitle == SCROLL_CAPTURE_WINDOW_TITLE
+                val isExcludedFromCapture = shouldExcludeWindowsOverlayFromCapture(windowTitle)
                 val desired = if (isScrollBorder) computeWindowsScrollBorderExStyle(exStyle) else computeWindowsToolWindowExStyle(exStyle)
                 if (desired != exStyle) {
                     User32.INSTANCE.SetWindowLong(hwnd, WIN_GWL_EXSTYLE, desired)
@@ -216,7 +222,7 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                         WIN_SWP_NOMOVE or WIN_SWP_NOSIZE or WIN_SWP_NOZORDER or WIN_SWP_NOACTIVATE or WIN_SWP_FRAMECHANGED,
                     )
                 }
-                if (isScrollOverlay) {
+                if (isExcludedFromCapture) {
                     runCatching { WinNativeUser32.INSTANCE.SetWindowDisplayAffinity(hwnd, WIN_WDA_EXCLUDEFROMCAPTURE) }
                 }
                 if (isScreenOverlay && win.isShowing) {
@@ -429,6 +435,28 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
         fps: Int,
         captureMic: Boolean,
         captureSystemAudio: Boolean,
+    ): Result<Long> = startVideoRecording(
+        outputMp4Path = outputMp4Path,
+        x = x,
+        y = y,
+        w = w,
+        h = h,
+        windowId = windowId,
+        options = VideoRecordingOptions(
+            fps = fps,
+            captureMic = captureMic,
+            captureSystemAudio = captureSystemAudio,
+        ),
+    )
+
+    override fun startVideoRecording(
+        outputMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        options: VideoRecordingOptions,
     ): Result<Long> = runCatching {
         val ffmpeg = ffmpegPath
             ?: error("ffmpeg est requis sur Windows pour enregistrer en MP4 (installez ffmpeg ou utilisez le mode GIF)")
@@ -440,7 +468,9 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
         }
         val evenW = (targetRect.width.coerceAtLeast(64)).let { if (it % 2 == 0) it else it + 1 }
         val evenH = (targetRect.height.coerceAtLeast(64)).let { if (it % 2 == 0) it else it + 1 }
-        val safeFps = fps.coerceIn(5, 60)
+        val safeFps = options.fps.coerceIn(5, 60)
+        val captureMic = options.captureMic
+        val captureSystemAudio = options.captureSystemAudio
 
         val dshowDevices = if (captureMic || captureSystemAudio) listWindowsDirectShowAudioDevices(ffmpeg) else emptyList()
         val micDevice = if (captureMic) dshowDevices.firstOrNull { "stereo mix" !in it.lowercase() && "virtual" !in it.lowercase() } else null
@@ -465,7 +495,20 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
                 add("-filter_complex"); add("[1:a][2:a]amix=inputs=2:duration=shortest[aout]")
                 add("-map"); add("0:v"); add("-map"); add("[aout]")
             }
-            add("-c:v"); add("libx264"); add("-preset"); add("veryfast"); add("-pix_fmt"); add("yuv420p")
+            val crf = when (options.quality) {
+                CaptureVideoQuality.LOW -> "28"
+                CaptureVideoQuality.MEDIUM -> "23"
+                CaptureVideoQuality.HIGH -> "18"
+            }
+            val scaleFilter = when (options.quality) {
+                CaptureVideoQuality.LOW -> "scale='min(1280,iw)':-2"
+                CaptureVideoQuality.MEDIUM -> "scale='min(1920,iw)':-2"
+                CaptureVideoQuality.HIGH -> null
+            }
+            if (scaleFilter != null) {
+                add("-vf"); add(scaleFilter)
+            }
+            add("-c:v"); add("libx264"); add("-preset"); add("veryfast"); add("-crf"); add(crf); add("-pix_fmt"); add("yuv420p")
             if (audioInputs > 0) {
                 add("-c:a"); add("aac"); add("-b:a"); add("128k")
             }
@@ -474,7 +517,8 @@ class WindowsCapturePlatform : DesktopCapturePlatform {
         }
 
         val process = ProcessBuilder(args)
-            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start()
         val id = nextRecId.getAndIncrement()
         activeRecordings[id] = WindowsRecordingProcess(process)

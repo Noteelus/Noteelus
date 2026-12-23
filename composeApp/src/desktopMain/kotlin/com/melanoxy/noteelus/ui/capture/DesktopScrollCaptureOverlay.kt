@@ -154,48 +154,53 @@ internal fun DesktopScrollCaptureOverlay(
         val captureY = floor(region.y)
         val captureW = floor(region.width).coerceAtLeast(16.0)
         val captureH = floor(region.height).coerceAtLeast(16.0)
-        withContext(Dispatchers.IO) {
-            delay(140)
-            var consecutiveNoMatches = 0
-            while (isActive && !isStopping.get()) {
+        delay(140)
+        var consecutiveNoMatches = 0
+        while (isActive && !isStopping.get()) {
+            val res = withContext(Dispatchers.IO) {
                 val frame = platform.captureRectBgra(captureX, captureY, captureW, captureH)
                 if (frame != null && !isStopping.get()) {
                     val sf = ScrollFrame.fromBgraBytes(frame.width, frame.height, frame.bgra)
-                    when (val res = stitcher.addFrame(sf)) {
-                        is StitchStepResult.Initialized -> {
-                            consecutiveNoMatches = 0
-                            totalHeight = res.totalHeight
-                            status = ScrollCaptureStatus.TRACKING
-                        }
-                        is StitchStepResult.Appended -> {
-                            consecutiveNoMatches = 0
-                            totalHeight = res.totalHeight
-                            status = ScrollCaptureStatus.TRACKING
-                        }
-                        is StitchStepResult.Rewound -> {
-                            consecutiveNoMatches = 0
-                            totalHeight = res.totalHeight
-                            status = ScrollCaptureStatus.REWOUND
-                        }
-                        is StitchStepResult.Unchanged -> {
-                            consecutiveNoMatches = 0
-                            totalHeight = res.totalHeight
-                        }
-                        is StitchStepResult.NoMatch -> {
-                            consecutiveNoMatches += 1
-                            if (consecutiveNoMatches >= 6) {
-                                status = ScrollCaptureStatus.LOST_TRACKING
-                            }
-                        }
-                        is StitchStepResult.LimitReached -> {
-                            totalHeight = res.totalHeight
-                            status = ScrollCaptureStatus.LIMIT_REACHED
-                            break
+                    stitcher.addFrame(sf)
+                } else {
+                    null
+                }
+            }
+            if (res != null && !isStopping.get()) {
+                when (res) {
+                    is StitchStepResult.Initialized -> {
+                        consecutiveNoMatches = 0
+                        totalHeight = res.totalHeight
+                        status = ScrollCaptureStatus.TRACKING
+                    }
+                    is StitchStepResult.Appended -> {
+                        consecutiveNoMatches = 0
+                        totalHeight = res.totalHeight
+                        status = ScrollCaptureStatus.TRACKING
+                    }
+                    is StitchStepResult.Rewound -> {
+                        consecutiveNoMatches = 0
+                        totalHeight = res.totalHeight
+                        status = ScrollCaptureStatus.REWOUND
+                    }
+                    is StitchStepResult.Unchanged -> {
+                        consecutiveNoMatches = 0
+                        totalHeight = res.totalHeight
+                    }
+                    is StitchStepResult.NoMatch -> {
+                        consecutiveNoMatches += 1
+                        if (consecutiveNoMatches >= 6) {
+                            status = ScrollCaptureStatus.LOST_TRACKING
                         }
                     }
+                    is StitchStepResult.LimitReached -> {
+                        totalHeight = res.totalHeight
+                        status = ScrollCaptureStatus.LIMIT_REACHED
+                        break
+                    }
                 }
-                delay(25)
             }
+            delay(25)
         }
     }
 
