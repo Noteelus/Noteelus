@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
-import com.melanoxy.noteelus.data.lan.LanReceiveDestination
+import com.melanoxy.noteelus.core.database.model.LanReceiveDestination
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.database.model.SortMode
 import com.melanoxy.noteelus.core.database.model.AccentColor

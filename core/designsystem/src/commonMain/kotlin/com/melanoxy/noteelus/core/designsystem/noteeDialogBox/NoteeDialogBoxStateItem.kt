@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteeDialogBox
+package com.melanoxy.noteelus.core.designsystem.noteeDialogBox
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector

@@ -1,10 +1,12 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.crypto.SEALED_FILE_EXTENSION
+import com.melanoxy.noteelus.core.crypto.SEALED_POSTER_EXTENSION
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.data.vault.passesOut
-import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.AfterTest

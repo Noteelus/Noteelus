@@ -86,7 +86,7 @@ class BorderSequencesTest {
                 assertEquals(want.title, opened.title, "seed $seed, $at")
                 assertEquals(want.text, opened.content, "seed $seed, $at")
                 val container = app.vault.containerOfNote(row.id)?.uuid
-                for (name in com.melanoxy.noteelus.data.drive.attachmentNamesOf(want.text)) {
+                for (name in com.melanoxy.noteelus.core.notee.attachmentNamesOf(want.text)) {
                     val read = if (container == null) File(app.folder, name).takeIf { it.exists() }?.readBytes()
                         else app.vault.openPicture(app.files.shownPath(container, name))
                     assertContentEquals(files.getValue(name), read, "seed $seed, $at: $name of ${want.title}\n${log.joinToString("\n")}")

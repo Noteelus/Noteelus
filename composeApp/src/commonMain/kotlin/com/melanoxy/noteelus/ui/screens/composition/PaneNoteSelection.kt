@@ -28,8 +28,8 @@ import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
-import com.melanoxy.noteelus.data.lan.mapSelectionRangeAcrossDiff
+import com.melanoxy.noteelus.core.common.mapOffsetAcrossDiff
+import com.melanoxy.noteelus.core.common.mapSelectionRangeAcrossDiff
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut

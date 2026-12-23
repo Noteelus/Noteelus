@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import com.melanoxy.noteelus.core.notee.code.utils.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import androidx.compose.material3.Icon
@@ -157,11 +158,12 @@ fun NoteeSearchBar(
                         contentAlignment = Alignment.CenterStart
                     ) {
 
-                        if (searchQuery.isEmpty() && noteeSearchBarUiState.hintResourceId != null) {
+                        val hintResourceId = noteeSearchBarUiState.hintResourceId
+                        if (searchQuery.isEmpty() && hintResourceId != null) {
 
                             Text(
                                 modifier = Modifier,
-                                text = stringResource(noteeSearchBarUiState.hintResourceId),
+                                text = stringResource(hintResourceId),
                                 color = MaterialTheme.colorScheme.surfaceTint,
                                 style = EditorStyle(),
                                 maxLines = 1,

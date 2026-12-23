@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
+import com.melanoxy.noteelus.core.common.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.core.notee.NoteeBlock

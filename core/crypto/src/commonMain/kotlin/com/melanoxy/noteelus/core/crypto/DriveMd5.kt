@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.crypto
 
 // Pure-Kotlin RFC 1321 MD5 for matching Google Drive's `md5Checksum` across Desktop, Android and iOS
 // without platform crypto dependencies, plus deterministic RFC 4122 v3-style UUID derivation.
@@ -79,7 +79,7 @@ internal fun md5Bytes(input: ByteArray): ByteArray {
     return out
 }
 
-internal fun md5Hex(bytes: ByteArray): String {
+fun md5Hex(bytes: ByteArray): String {
     val digest = md5Bytes(bytes)
     val chars = CharArray(32)
     for (i in digest.indices) {
@@ -90,11 +90,11 @@ internal fun md5Hex(bytes: ByteArray): String {
     return chars.concatToString()
 }
 
-internal fun md5Hex(text: String): String = md5Hex(text.encodeToByteArray())
+fun md5Hex(text: String): String = md5Hex(text.encodeToByteArray())
 
 // Deterministic lowercase RFC 4122 UUID derived from `seed` (version 3, RFC 4122 variant).
 // Guarantees idempotent note/folder/container creation across network cuts and multi-device syncs.
-internal fun deterministicUuid(seed: String): String {
+fun deterministicUuid(seed: String): String {
     val bytes = md5Bytes(seed.encodeToByteArray())
     bytes[6] = ((bytes[6].toInt() and 0x0F) or 0x30).toByte()
     bytes[8] = ((bytes[8].toInt() and 0x3F) or 0x80).toByte()

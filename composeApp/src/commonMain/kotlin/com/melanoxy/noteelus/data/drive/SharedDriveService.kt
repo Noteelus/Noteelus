@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.data.drive
 
 import androidx.room3.withWriteTransaction
 import com.melanoxy.noteelus.core.common.STORED_NAME
+import com.melanoxy.noteelus.core.common.mimeTypeOf
+import com.melanoxy.noteelus.core.crypto.md5Hex
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
@@ -21,6 +23,8 @@ import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_SPACE_U
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
+import com.melanoxy.noteelus.core.notee.noteToGoogleDocHtml
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore

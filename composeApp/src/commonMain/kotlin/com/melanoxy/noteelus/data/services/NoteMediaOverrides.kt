@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.vault.isAStoredName
+import com.melanoxy.noteelus.core.common.isAStoredName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

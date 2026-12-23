@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.crypto.sealedFolderFile
+import com.melanoxy.noteelus.core.crypto.sealedFolderOf
+import com.melanoxy.noteelus.core.crypto.sealedNoteFile
+import com.melanoxy.noteelus.core.crypto.sealedNoteOf
+import com.melanoxy.noteelus.core.crypto.sha256
+import com.melanoxy.noteelus.core.crypto.sha256Hex
 import java.security.MessageDigest
 import kotlin.random.Random
 import kotlin.test.Test

@@ -61,7 +61,7 @@ import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdateBannerHost
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.ui.screens.settings.CrashReportDialog
-import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
+import com.melanoxy.noteelus.core.common.getAppVersion
 import androidx.compose.material.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -107,8 +107,8 @@ import com.melanoxy.noteelus.ui.components.items.NoteeLoadingSnackbar
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbarVisuals
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogSteps
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogSteps
 import com.melanoxy.noteelus.ui.navigation.AppNavigation
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.core.designsystem.theme.AppLanguageEnvironment

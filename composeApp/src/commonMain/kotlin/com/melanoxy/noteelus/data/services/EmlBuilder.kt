@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.drive.noteToGoogleDocHtml
+import com.melanoxy.noteelus.core.notee.noteToGoogleDocHtml
 import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import kotlin.io.encoding.Base64

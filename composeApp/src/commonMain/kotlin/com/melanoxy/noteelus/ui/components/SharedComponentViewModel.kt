@@ -28,7 +28,7 @@ import com.melanoxy.noteelus.data.drive.ShareOperationProgress
 import com.melanoxy.noteelus.data.drive.SharePublicOutcome
 import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
-import com.melanoxy.noteelus.data.drive.attachmentNamesOf
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.data.lan.LanDirectTransferEvent
 import com.melanoxy.noteelus.data.lan.LanDirectTransferService
 import com.melanoxy.noteelus.data.lan.LanIncomingDirectOffer
@@ -212,7 +212,7 @@ import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanelSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionStateItem
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayoutUiState
@@ -1238,7 +1238,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 isPlainLocal -> runCatching { storage?.fileSize(plainPath!!) }.getOrNull()
                 isSealedLocal && sealedContainerUuid != null -> {
                     val sf = vault?.sealedFiles
-                    val uuid = com.melanoxy.noteelus.data.vault.uuidPartOf(storedName)
+                    val uuid = com.melanoxy.noteelus.core.common.uuidPartOf(storedName)
                     if (sf != null && uuid != null) sf.size(sf.sealedFileOf(sealedContainerUuid, uuid)) else null
                 }
                 else -> null
@@ -2680,7 +2680,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 isPlainLocal -> runCatching { storage?.fileSize(plainPath!!) }.getOrNull()
                 isSealedLocal && sealedContainerUuid != null -> {
                     val sf = vault?.sealedFiles
-                    val uuid = com.melanoxy.noteelus.data.vault.uuidPartOf(storedName)
+                    val uuid = com.melanoxy.noteelus.core.common.uuidPartOf(storedName)
                     if (sf != null && uuid != null) sf.size(sf.sealedFileOf(sealedContainerUuid, uuid)) else null
                 }
                 else -> null

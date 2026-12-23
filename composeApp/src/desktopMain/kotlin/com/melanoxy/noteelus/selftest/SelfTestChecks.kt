@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.selftest
 
-import com.melanoxy.noteelus.data.vault.isAStoredName
+import com.melanoxy.noteelus.core.common.isAStoredName
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.util.zip.ZipEntry

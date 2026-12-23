@@ -1,7 +1,16 @@
 package com.melanoxy.noteelus.data.drive
 
 import androidx.room3.withWriteTransaction
+import com.melanoxy.noteelus.core.crypto.CONTAINER_KEY_EXTENSION
 import com.melanoxy.noteelus.core.crypto.KeyFileFacts
+import com.melanoxy.noteelus.core.crypto.SEALED_FOLDER_EXTENSION
+import com.melanoxy.noteelus.core.crypto.SEALED_NOTE_EXTENSION
+import com.melanoxy.noteelus.core.crypto.SealedNoteBytes
+import com.melanoxy.noteelus.core.crypto.sealedFolderFile
+import com.melanoxy.noteelus.core.crypto.sealedFolderOf
+import com.melanoxy.noteelus.core.crypto.sealedNoteFile
+import com.melanoxy.noteelus.core.crypto.sealedNoteOf
+import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity

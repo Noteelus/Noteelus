@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.crypto
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -61,7 +61,7 @@ private val ROUND = intArrayOf(
     0x748f82ee, 0x78a5636f, -0x7b3787ec, -0x7338fdf8, -0x6f410006, -0x5baf9315, -0x41065c09, -0x398e870e,
 )
 
-internal fun sha256(data: ByteArray): ByteArray {
+fun sha256(data: ByteArray): ByteArray {
     val h = intArrayOf(0x6a09e667, -0x4498517b, 0x3c6ef372, -0x5ab00ac6, 0x510e527f, -0x64fa9774, 0x1f83d9ab, 0x5be0cd19)
     val bitLength = data.size.toLong() * 8
     val padded = ByteArray(((data.size + 9 + 63) / 64) * 64)

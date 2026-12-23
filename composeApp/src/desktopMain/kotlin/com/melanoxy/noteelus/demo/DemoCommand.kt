@@ -7,10 +7,10 @@ import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.core.common.appDataDirectory
-import com.melanoxy.noteelus.di.DRIVE_SWITCH
-import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
-import com.melanoxy.noteelus.di.NOTIFICATIONS_SWITCH
-import com.melanoxy.noteelus.di.UPDATE_SWITCH
+import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.NOTIFICATIONS_SWITCH
+import com.melanoxy.noteelus.core.common.UPDATE_SWITCH
 import com.melanoxy.noteelus.di.initKoin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel

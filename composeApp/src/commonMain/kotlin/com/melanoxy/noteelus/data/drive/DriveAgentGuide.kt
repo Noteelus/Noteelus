@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.mcp.NOTEE_1_SYNTAX_REFERENCE
+import com.melanoxy.noteelus.core.notee.NOTEE_1_SYNTAX_REFERENCE
 
 const val DRIVE_AGENT_GUIDE_NAME = "AGENTS.md"
 const val DRIVE_AGENT_INBOX_NAME = "INBOX.md"

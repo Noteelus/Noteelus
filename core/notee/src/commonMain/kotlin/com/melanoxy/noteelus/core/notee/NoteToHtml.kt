@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.core.notee.noteeTableCellCheckboxOf

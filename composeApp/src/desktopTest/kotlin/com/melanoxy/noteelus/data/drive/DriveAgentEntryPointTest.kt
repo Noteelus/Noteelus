@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.crypto.deterministicUuid
+import com.melanoxy.noteelus.core.crypto.md5Hex
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor

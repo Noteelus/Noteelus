@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.data.mcp
+package com.melanoxy.noteelus.core.notee
 
 /**
  * Shared Notee 1 syntax reference used both by Google Drive's `AGENTS.md` and by the local
  * Noteelus MCP server (`instructions` and `noteelus://guide/notee1`).
  */
-internal val NOTEE_1_SYNTAX_REFERENCE: String = """
+val NOTEE_1_SYNTAX_REFERENCE: String = """
 ## 3. Notee 1 Syntax Reference
 
 Noteelus notes use **Notee 1** (clean Markdown + unified directives + live formulas). Leave a blank line around block directives, tables, graphs, maps, and `:::details` sections.
@@ -105,7 +105,7 @@ y: expenses.total
 - **Never leave fences or `:::` unclosed:** an unclosed ```` ``` ```` or `:::` renders as a red error card.
 """.trimIndent()
 
-internal val MCP_SERVER_INSTRUCTIONS: String = """
+val MCP_SERVER_INSTRUCTIONS: String = """
 You are connected directly to a live local Noteelus desktop app via MCP.
 
 Key rules:

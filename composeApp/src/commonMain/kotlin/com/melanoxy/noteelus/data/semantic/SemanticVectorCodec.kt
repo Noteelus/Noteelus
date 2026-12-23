@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.drive.deterministicUuid
+import com.melanoxy.noteelus.core.crypto.deterministicUuid
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt

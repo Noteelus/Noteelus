@@ -8,9 +8,9 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.isAStoredName
-import com.melanoxy.noteelus.data.vault.uuidPartOf
-import com.melanoxy.noteelus.data.vault.uuidsIn
+import com.melanoxy.noteelus.core.common.isAStoredName
+import com.melanoxy.noteelus.core.common.uuidPartOf
+import com.melanoxy.noteelus.core.common.uuidsIn
 import com.melanoxy.noteelus.core.notee.format.StoredAttachment
 import com.melanoxy.noteelus.core.filekit.core.PlatformInputStream
 import io.ktor.utils.io.ByteChannel

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import com.melanoxy.noteelus.data.services.goneFileNames
-import com.melanoxy.noteelus.data.vault.isAStoredName
+import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.filekit.drop.ClipboardPaste
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem

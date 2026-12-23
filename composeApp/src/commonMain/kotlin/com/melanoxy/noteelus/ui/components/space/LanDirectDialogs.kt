@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lan.LanDirectAcceptTarget
 import com.melanoxy.noteelus.data.lan.LanDirectKind
 import com.melanoxy.noteelus.data.lan.LanIncomingDirectOffer
-import com.melanoxy.noteelus.data.lan.LanReceiveDestination
+import com.melanoxy.noteelus.core.database.model.LanReceiveDestination
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi

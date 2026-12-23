@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.crypto.deterministicUuid
+import com.melanoxy.noteelus.core.crypto.md5Hex
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.dao.SyncedNoteRow
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity

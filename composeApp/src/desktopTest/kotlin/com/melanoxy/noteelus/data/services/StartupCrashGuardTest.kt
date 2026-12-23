@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import java.awt.AWTError
 import java.io.File
 import java.util.Locale

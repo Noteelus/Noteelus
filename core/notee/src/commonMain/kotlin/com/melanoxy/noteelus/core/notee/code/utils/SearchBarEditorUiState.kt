@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.searchBar
+package com.melanoxy.noteelus.core.notee.code.utils
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

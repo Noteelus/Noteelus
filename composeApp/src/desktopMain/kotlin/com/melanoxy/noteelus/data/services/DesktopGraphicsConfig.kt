@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.core.common.DeviceSettings
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
+import com.melanoxy.noteelus.core.common.FileDeviceSettings
 import org.jetbrains.skiko.SkiaLayer
 import org.jetbrains.skiko.SkikoProperties
 import java.awt.Component

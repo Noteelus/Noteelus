@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEnt
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.evictLocalFiles
-import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test

@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.common.appDataDirectory
-import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
-import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.getAppVersion
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.win32.StdCallLibrary

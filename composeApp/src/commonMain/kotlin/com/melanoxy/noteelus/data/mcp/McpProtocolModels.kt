@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.mcp
 
+import com.melanoxy.noteelus.core.notee.MCP_SERVER_INSTRUCTIONS
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -223,13 +224,13 @@ internal fun handleStaticMcpMethod(
     }
 }
 
-internal fun JsonObject.str(key: String): String? =
+fun JsonObject.str(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull
 
-internal fun JsonObject.bool(key: String): Boolean? =
+fun JsonObject.bool(key: String): Boolean? =
     (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.booleanOrNull
 
-internal fun JsonObject.int(key: String): Int? =
+fun JsonObject.int(key: String): Int? =
     (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.intOrNull
 
 internal fun JsonObject.long(key: String): Long? =

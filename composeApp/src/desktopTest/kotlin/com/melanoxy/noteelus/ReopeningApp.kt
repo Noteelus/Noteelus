@@ -6,8 +6,8 @@ import com.melanoxy.noteelus.core.database.model.WindowBounds
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.di.DRIVE_SWITCH
-import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.ui.window.screenBounds
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import kotlinx.coroutines.flow.first

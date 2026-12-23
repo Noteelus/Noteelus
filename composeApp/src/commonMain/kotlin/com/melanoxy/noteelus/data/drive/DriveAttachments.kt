@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.common.mimeTypeOf
+import com.melanoxy.noteelus.core.crypto.SEALED_FILE_EXTENSION
+import com.melanoxy.noteelus.core.crypto.SEALED_POSTER_EXTENSION
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
 import com.melanoxy.noteelus.core.database.dao.SealedDao
@@ -10,6 +13,7 @@ import com.melanoxy.noteelus.core.database.model.LARGE_ATTACHMENT_THRESHOLD_BYTE
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.isAttachmentOnlineOnly
 import com.melanoxy.noteelus.core.database.model.noteMediaStorageOf
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.platformLogMediaDiagnostic
@@ -22,7 +26,7 @@ import com.melanoxy.noteelus.data.services.pinLocalFiles
 import com.melanoxy.noteelus.data.services.pinnedLocalFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
-import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.common.platformIsWeb
 import io.ktor.utils.io.readAvailable

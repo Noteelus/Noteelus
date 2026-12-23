@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.flow.combine
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession

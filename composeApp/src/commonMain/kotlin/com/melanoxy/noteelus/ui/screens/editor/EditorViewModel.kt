@@ -98,7 +98,7 @@ import com.melanoxy.noteelus.core.resources.snackbar_email_failed
 import com.melanoxy.noteelus.core.resources.snackbar_email_no_client
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
-import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.resources.snackbar_gallery_cleanup_nothing
 import com.melanoxy.noteelus.core.resources.snackbar_gallery_duplicates_cleaned
 import com.melanoxy.noteelus.core.resources.snackbar_gallery_files_imported
@@ -160,13 +160,13 @@ import com.melanoxy.noteelus.core.filekit.core.PlatformFiles
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.filekit.core.extension
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
+import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
-import com.melanoxy.noteelus.ui.components.items.searchBar.ActiveNoteSearch
-import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
-import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
+import com.melanoxy.noteelus.core.notee.code.utils.ActiveNoteSearch
+import com.melanoxy.noteelus.core.notee.code.utils.NoteeSearchBarUiState
+import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
 import com.melanoxy.noteelus.core.notee.code.utils.SearchOption
 import com.melanoxy.noteelus.core.notee.code.utils.SearchOptionType
 import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem

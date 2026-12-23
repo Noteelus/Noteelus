@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
+import com.melanoxy.noteelus.core.common.getAppVersion
 
 const val CRASH_REPORT_GITHUB_ISSUES_NEW_URL = "https://github.com/Noteelus/noteelus.github.io/issues/new"
 const val CRASH_REPORT_GITHUB_LABEL = "crash"

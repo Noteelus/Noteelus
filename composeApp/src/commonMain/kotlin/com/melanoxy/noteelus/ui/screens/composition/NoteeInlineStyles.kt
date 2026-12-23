@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.core.notee.code.utils.highlightSearchText
-import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
+import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerId

@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEnt
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.isAStoredName
+import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.core.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.core.notee.readNoteeEmbeds

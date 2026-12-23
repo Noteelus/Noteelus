@@ -75,7 +75,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.data.update.advertisedUpdate
-import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
+import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
 import com.melanoxy.noteelus.core.designsystem.utils.notSystemGestures
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater

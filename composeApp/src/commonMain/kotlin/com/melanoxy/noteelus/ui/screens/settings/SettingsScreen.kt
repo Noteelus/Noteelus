@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import com.melanoxy.noteelus.core.common.getAppVersion
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.common.platformIsWeb
 import com.melanoxy.noteelus.data.install.PhoneInstaller
@@ -89,7 +90,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.lan.LanDirectDiskWriter
-import com.melanoxy.noteelus.data.lan.LanReceiveDestination
+import com.melanoxy.noteelus.core.database.model.LanReceiveDestination
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.SpacesTree

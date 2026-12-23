@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.data.services.PdfPage
 import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.data.services.pdfOf
 import com.melanoxy.noteelus.data.vault.Encryption
-import com.melanoxy.noteelus.data.vault.isAStoredName
+import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction

@@ -27,9 +27,9 @@ import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SystemClipboard
-import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.ui.mcp.DesktopMcpToastWindow
-import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
+import com.melanoxy.noteelus.core.common.getAppVersion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

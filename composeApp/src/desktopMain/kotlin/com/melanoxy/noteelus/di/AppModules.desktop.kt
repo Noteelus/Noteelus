@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.core.common.CRASH_REPORT_SWITCH
+import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.LAN_SWITCH
+import com.melanoxy.noteelus.core.common.NOTIFICATIONS_SWITCH
+import com.melanoxy.noteelus.core.common.UPDATE_SWITCH
 import com.melanoxy.noteelus.data.services.AwtRecoveryKeyPrinter
 import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
 import com.melanoxy.noteelus.data.install.DesktopPhoneInstaller
@@ -66,7 +72,7 @@ import com.melanoxy.noteelus.data.lock.WindowsSystemUnlock
 import com.melanoxy.noteelus.data.vault.VAULT_BIOMETRIC_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.core.common.DeviceSettings
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
+import com.melanoxy.noteelus.core.common.FileDeviceSettings
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.lan.DesktopLanTransport
 import com.melanoxy.noteelus.data.lan.LAN_ROOM_KEYCHAIN_SERVICE
@@ -84,7 +90,7 @@ import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
 import com.melanoxy.noteelus.data.update.UpdateFetchResult
 import com.melanoxy.noteelus.data.update.updateDownloadHttpClient
 import com.melanoxy.noteelus.data.update.updateHttpClient
-import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
+import com.melanoxy.noteelus.core.common.getAppVersion
 import java.io.File
 
 actual fun platformModule() = module {

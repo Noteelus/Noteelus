@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
-import com.melanoxy.noteelus.data.drive.mimeTypeOf
+import com.melanoxy.noteelus.core.common.mimeTypeOf
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.Closeable

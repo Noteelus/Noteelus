@@ -10,11 +10,11 @@ import com.melanoxy.noteelus.core.database.model.inExplorerOrder
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.data.lan.diffEditSpan
-import com.melanoxy.noteelus.data.lan.isStaleRemoteSelectionEvent
-import com.melanoxy.noteelus.data.lan.mapCompositionAcrossDiff
-import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
-import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
+import com.melanoxy.noteelus.core.common.diffEditSpan
+import com.melanoxy.noteelus.core.common.isStaleRemoteSelectionEvent
+import com.melanoxy.noteelus.core.common.mapCompositionAcrossDiff
+import com.melanoxy.noteelus.core.common.mapOffsetAcrossDiff
+import com.melanoxy.noteelus.core.common.mapRangeAcrossDiff
 import com.melanoxy.noteelus.core.database.dao.FolderDao
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
@@ -26,7 +26,7 @@ import com.melanoxy.noteelus.core.notee.format.removePendingImportDests
 import com.melanoxy.noteelus.core.notee.format.replacePendingImportDest
 import com.melanoxy.noteelus.core.notee.format.stripPendingImportEmbeds
 import com.melanoxy.noteelus.core.notee.code.utils.patchHighlightedSpans
-import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
+import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview

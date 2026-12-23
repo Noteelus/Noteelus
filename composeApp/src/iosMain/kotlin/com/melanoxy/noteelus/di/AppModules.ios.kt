@@ -50,7 +50,7 @@ import com.melanoxy.noteelus.data.update.IosAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
 import com.melanoxy.noteelus.data.update.UpdateFetchResult
 import com.melanoxy.noteelus.data.update.updateHttpClient
-import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
+import com.melanoxy.noteelus.core.common.getAppVersion
 
 actual fun platformModule() = module {
     single { provideDatabaseBuilder() }

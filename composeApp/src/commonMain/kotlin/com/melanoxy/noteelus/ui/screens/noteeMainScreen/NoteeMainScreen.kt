@@ -224,7 +224,7 @@ import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.components.items.noteeTab.forNote
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
-import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
+import com.melanoxy.noteelus.core.notee.code.utils.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle

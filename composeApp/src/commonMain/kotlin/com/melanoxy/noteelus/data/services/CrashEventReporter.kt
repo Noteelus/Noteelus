@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
-import com.melanoxy.noteelus.data.update.parseSemVer
-import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
+import com.melanoxy.noteelus.core.common.parseSemVer
+import com.melanoxy.noteelus.core.common.getAppVersion
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine

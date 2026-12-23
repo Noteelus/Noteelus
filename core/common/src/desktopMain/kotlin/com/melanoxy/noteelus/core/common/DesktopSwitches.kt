@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.di
+package com.melanoxy.noteelus.core.common
 
 // The system property that takes Drive out of this process: "off" for the self-test and the tests
 const val DRIVE_SWITCH = "noteelus.drive"

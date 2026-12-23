@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.drive.sealedFolderFile
-import com.melanoxy.noteelus.data.drive.sealedFolderOf
-import com.melanoxy.noteelus.data.drive.sealedNoteFile
-import com.melanoxy.noteelus.data.drive.sealedNoteOf
+import com.melanoxy.noteelus.core.crypto.sealedFolderFile
+import com.melanoxy.noteelus.core.crypto.sealedFolderOf
+import com.melanoxy.noteelus.core.crypto.sealedNoteFile
+import com.melanoxy.noteelus.core.crypto.sealedNoteOf
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.services.ZipEntry
 import kotlinx.serialization.Serializable

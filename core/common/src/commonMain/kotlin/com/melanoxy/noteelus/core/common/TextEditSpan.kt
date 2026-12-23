@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lan
+package com.melanoxy.noteelus.core.common
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -106,7 +106,7 @@ fun mapCompositionAcrossDiff(oldText: String, newText: String, composition: Text
  * equals [preRemoteText] after a remote edit changed it to `current.text`, distinguishing it from
  * an intentional user edit that deletes or replaces the newly inserted remote text.
  */
-internal fun isStaleRemoteSelectionEvent(
+fun isStaleRemoteSelectionEvent(
     current: TextFieldValue,
     incoming: TextFieldValue,
     preRemoteText: String,

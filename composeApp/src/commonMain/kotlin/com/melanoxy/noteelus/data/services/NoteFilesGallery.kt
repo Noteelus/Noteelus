@@ -13,9 +13,9 @@ import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.isAStoredName
-import com.melanoxy.noteelus.data.vault.uuidPartOf
-import com.melanoxy.noteelus.data.vault.uuidsIn
+import com.melanoxy.noteelus.core.common.isAStoredName
+import com.melanoxy.noteelus.core.common.uuidPartOf
+import com.melanoxy.noteelus.core.common.uuidsIn
 import com.melanoxy.noteelus.core.notee.noteeBoardAttachmentsWithLegendsOf
 import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.core.notee.noteeTableEmbedsIn

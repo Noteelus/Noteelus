@@ -1,19 +1,20 @@
 package com.melanoxy.noteelus.data.vault
 
 import androidx.room3.withWriteTransaction
+import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.crypto.ByteSource
 import com.melanoxy.noteelus.core.crypto.ContainerKey
 import com.melanoxy.noteelus.core.crypto.FileOpening
 import com.melanoxy.noteelus.core.crypto.PieceKind
 import com.melanoxy.noteelus.core.crypto.PieceOpening
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
-import com.melanoxy.noteelus.data.drive.attachmentNamesOf
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.core.database.dao.copyTitleOf
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.drive.sealedNoteFile
-import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.core.crypto.sealedNoteFile
+import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.entities.drive.FOLDER_SYNC_UNKNOWN_BASE
 import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.NOTE_SYNC_UNKNOWN_BASE

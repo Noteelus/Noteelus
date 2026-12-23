@@ -1,9 +1,12 @@
 package com.melanoxy.noteelus.data.lan
 
+import com.melanoxy.noteelus.core.common.diffEditSpan
+import com.melanoxy.noteelus.core.common.mapOffsetAcrossDiff
+import com.melanoxy.noteelus.core.common.mapOffsetThroughSpan
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.core.common.STORED_NAME
-import com.melanoxy.noteelus.data.drive.attachmentNamesOf
-import com.melanoxy.noteelus.data.drive.md5Hex
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
+import com.melanoxy.noteelus.core.crypto.md5Hex
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity

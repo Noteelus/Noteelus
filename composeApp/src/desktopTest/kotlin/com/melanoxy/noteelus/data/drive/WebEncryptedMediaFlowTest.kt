@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.crypto.PortableAesGcm
 import com.melanoxy.noteelus.core.crypto.pbkdf2HmacSha256
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
+import com.melanoxy.noteelus.core.crypto.sha256
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -19,7 +20,7 @@ import com.melanoxy.noteelus.data.services.storageFileName
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.addSealedPictures
-import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

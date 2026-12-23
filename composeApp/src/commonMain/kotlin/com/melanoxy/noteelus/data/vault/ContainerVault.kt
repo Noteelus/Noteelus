@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.data.vault
 import androidx.room3.PooledConnection
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
+import com.melanoxy.noteelus.core.common.uuidPartOf
+import com.melanoxy.noteelus.core.common.uuidsIn
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.crypto.ContainerKey
 import com.melanoxy.noteelus.core.crypto.FileOpening
@@ -12,8 +14,8 @@ import com.melanoxy.noteelus.core.crypto.KeyFileFacts
 import com.melanoxy.noteelus.core.crypto.KeyFileOpening
 import com.melanoxy.noteelus.core.crypto.SealedFileReader
 import com.melanoxy.noteelus.data.drive.DriveException
-import com.melanoxy.noteelus.data.drive.sealedNoteFile
-import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.core.crypto.sealedNoteFile
+import com.melanoxy.noteelus.core.crypto.sha256Hex
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_SEALED
@@ -25,7 +27,7 @@ import com.melanoxy.noteelus.core.crypto.NewContainerKey
 import com.melanoxy.noteelus.core.crypto.PieceKind
 import com.melanoxy.noteelus.core.crypto.PieceOpening
 import com.melanoxy.noteelus.core.crypto.RecoveryKey
-import com.melanoxy.noteelus.data.drive.attachmentNamesOf
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity

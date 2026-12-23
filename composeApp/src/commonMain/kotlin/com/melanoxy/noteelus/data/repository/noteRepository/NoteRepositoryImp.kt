@@ -35,7 +35,7 @@ import com.melanoxy.noteelus.core.database.model.SpaceBranch
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.database.model.spacesTreeOf
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
-import com.melanoxy.noteelus.data.drive.attachmentNamesOf
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.markFilesGone
 import com.melanoxy.noteelus.core.database.dao.TrashedNoteCleanup

@@ -4,8 +4,8 @@ import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.core.common.STORED_NAME
-import com.melanoxy.noteelus.data.drive.md5Hex
-import com.melanoxy.noteelus.data.drive.mimeTypeOf
+import com.melanoxy.noteelus.core.crypto.md5Hex
+import com.melanoxy.noteelus.core.common.mimeTypeOf
 import com.melanoxy.noteelus.core.database.dao.ContainerDao
 import com.melanoxy.noteelus.core.database.dao.DocumentFileDao
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
@@ -37,6 +37,7 @@ import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.database.model.NoteIcon
+import com.melanoxy.noteelus.core.notee.NOTEE_1_SYNTAX_REFERENCE
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardBackdrop
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument

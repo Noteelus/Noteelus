@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.data.lan.LanDirectFileMeta
 import com.melanoxy.noteelus.data.lan.LanDirectKind
 import com.melanoxy.noteelus.data.lan.LanIncomingDirectOffer
 import com.melanoxy.noteelus.data.lan.LanPeer
-import com.melanoxy.noteelus.data.lan.LanReceiveDestination
+import com.melanoxy.noteelus.core.database.model.LanReceiveDestination
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement

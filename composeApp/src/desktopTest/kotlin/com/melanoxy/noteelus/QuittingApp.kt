@@ -14,8 +14,8 @@ import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.di.DRIVE_SWITCH
-import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import kotlinx.coroutines.runBlocking
 import org.koin.mp.KoinPlatform
 import java.awt.EventQueue

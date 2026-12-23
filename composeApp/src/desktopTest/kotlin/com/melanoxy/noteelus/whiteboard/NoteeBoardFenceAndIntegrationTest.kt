@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.whiteboard
 
-import com.melanoxy.noteelus.data.drive.attachmentNamesOf
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity

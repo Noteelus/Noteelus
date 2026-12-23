@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
+import com.melanoxy.noteelus.core.common.FileDeviceSettings
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import kotlinx.coroutines.test.runTest
 import java.io.File

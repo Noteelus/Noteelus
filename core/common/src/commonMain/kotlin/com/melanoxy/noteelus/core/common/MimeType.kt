@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.common
 
 // What Drive is told a file is, so that its site shows it; any other is plain bytes
-internal fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
     "jpg", "jpeg" -> "image/jpeg"
     "png" -> "image/png"
     "gif" -> "image/gif"

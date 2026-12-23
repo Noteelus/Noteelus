@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
+import com.melanoxy.noteelus.core.common.getAppVersion
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock

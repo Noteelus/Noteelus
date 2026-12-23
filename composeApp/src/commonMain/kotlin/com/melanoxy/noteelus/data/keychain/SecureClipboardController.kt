@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.keychain
 
-import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings

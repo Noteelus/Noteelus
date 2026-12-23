@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.lan
 
+import com.melanoxy.noteelus.core.common.diffEditSpan
 import com.melanoxy.noteelus.data.drive.autoMergeSharedNoteText
 
 /**

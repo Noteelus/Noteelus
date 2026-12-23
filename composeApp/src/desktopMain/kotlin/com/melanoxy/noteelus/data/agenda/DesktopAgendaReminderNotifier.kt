@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.di.NOTIFICATIONS_SWITCH
-import com.melanoxy.noteelus.di.UPDATE_SWITCH
+import com.melanoxy.noteelus.core.common.NOTIFICATIONS_SWITCH
+import com.melanoxy.noteelus.core.common.UPDATE_SWITCH
 import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
 import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
 import kotlinx.coroutines.Dispatchers

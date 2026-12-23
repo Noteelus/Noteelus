@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.userPreferencesRepository
+package com.melanoxy.noteelus.core.common
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import java.io.File

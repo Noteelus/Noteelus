@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.drive.attachmentNamesOf
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
 import com.melanoxy.noteelus.core.database.entities.note.holdsItsText
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE

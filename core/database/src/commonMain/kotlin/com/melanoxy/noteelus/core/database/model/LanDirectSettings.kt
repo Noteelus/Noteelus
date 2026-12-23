@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lan
+package com.melanoxy.noteelus.core.database.model
 
 /**
  * Default save destination for files received directly over LAN.

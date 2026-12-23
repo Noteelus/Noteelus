@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.crypto.md5Hex
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_NOTE

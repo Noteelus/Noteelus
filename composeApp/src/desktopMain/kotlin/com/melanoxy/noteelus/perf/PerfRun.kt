@@ -5,10 +5,10 @@ import com.melanoxy.noteelus.core.database.model.DesktopLayout
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
-import com.melanoxy.noteelus.di.DRIVE_SWITCH
-import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
-import com.melanoxy.noteelus.di.NOTIFICATIONS_SWITCH
-import com.melanoxy.noteelus.di.UPDATE_SWITCH
+import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.NOTIFICATIONS_SWITCH
+import com.melanoxy.noteelus.core.common.UPDATE_SWITCH
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skiko.SkiaLayer

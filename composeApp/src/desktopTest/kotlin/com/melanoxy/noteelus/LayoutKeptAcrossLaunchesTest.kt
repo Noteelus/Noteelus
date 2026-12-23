@@ -2,8 +2,8 @@ package com.melanoxy.noteelus
 
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
-import com.melanoxy.noteelus.di.DRIVE_SWITCH
-import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.ui.window.MIN_WINDOW_HEIGHT
 import com.melanoxy.noteelus.ui.window.MIN_WINDOW_WIDTH
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver

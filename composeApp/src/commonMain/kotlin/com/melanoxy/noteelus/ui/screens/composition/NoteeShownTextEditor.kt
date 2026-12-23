@@ -7,9 +7,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.data.lan.isStaleRemoteSelectionEvent
-import com.melanoxy.noteelus.data.lan.mapCompositionAcrossDiff
-import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
+import com.melanoxy.noteelus.core.common.isStaleRemoteSelectionEvent
+import com.melanoxy.noteelus.core.common.mapCompositionAcrossDiff
+import com.melanoxy.noteelus.core.common.mapRangeAcrossDiff
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.core.notee.format.LinkEdit
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection

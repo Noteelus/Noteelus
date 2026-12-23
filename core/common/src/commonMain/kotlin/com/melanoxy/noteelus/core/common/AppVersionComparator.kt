@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.update
+package com.melanoxy.noteelus.core.common
 
 /** Parsed semantic version (e.g. `1.0.70`, `v1.1.0-beta.1`) for numeric ordering. */
 data class SemVer(

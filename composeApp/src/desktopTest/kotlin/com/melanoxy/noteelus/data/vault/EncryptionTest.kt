@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.vault
 
+import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity

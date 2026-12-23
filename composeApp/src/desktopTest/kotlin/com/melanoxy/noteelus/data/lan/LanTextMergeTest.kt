@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.data.lan
 
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.core.common.mapCompositionAcrossDiff
+import com.melanoxy.noteelus.core.common.mapOffsetAcrossDiff
+import com.melanoxy.noteelus.core.common.mapRangeAcrossDiff
 import com.melanoxy.noteelus.core.notee.NoteePaneText
 import com.melanoxy.noteelus.core.notee.noteeShownCaretIfInBlock
 import kotlin.test.Test

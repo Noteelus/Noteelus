@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.notee.MapPlace
 import com.melanoxy.noteelus.core.notee.NoteeBlock
@@ -40,7 +40,6 @@ import com.melanoxy.noteelus.core.notee.noteeSuggestionsOf
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.readNoteeMap
 import com.melanoxy.noteelus.core.notee.readNoteeMapSettings
-import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.format.insertMap
 import androidx.compose.ui.text.TextRange

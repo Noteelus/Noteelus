@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.crypto.md5Hex
+import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.data.demo.DEMO_NOTE_UUIDS
 import com.melanoxy.noteelus.data.demo.DEMO_PLACE_UUID_SET
 import com.melanoxy.noteelus.data.demo.DEMO_SEED_UPDATED_INSTANT_MS

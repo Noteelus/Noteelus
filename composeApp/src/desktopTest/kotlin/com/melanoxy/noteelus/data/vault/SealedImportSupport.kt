@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.vault
 
 import androidx.room3.useReaderConnection
-import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.services.ZipArchive
 import com.melanoxy.noteelus.data.services.storageFileName

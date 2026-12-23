@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.crypto.SEALED_FILE_EXTENSION
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_KEY
 import com.melanoxy.noteelus.data.vault.MergeAnswer
 import com.melanoxy.noteelus.data.vault.VaultAnswer
