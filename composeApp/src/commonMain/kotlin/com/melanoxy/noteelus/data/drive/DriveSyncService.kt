@@ -194,7 +194,7 @@ class DriveSyncService(
         containerUuid: String,
         thisPassword: CharArray?,
         otherPassword: CharArray?,
-        otherRecovery: com.melanoxy.noteelus.data.cipher.RecoveryKey?,
+        otherRecovery: com.melanoxy.noteelus.core.crypto.RecoveryKey?,
     ): com.melanoxy.noteelus.data.vault.MergeAnswer {
         val refused = { answer: com.melanoxy.noteelus.data.vault.VaultAnswer -> com.melanoxy.noteelus.data.vault.MergeAnswer.Refused(answer) }
         val vault = vault ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
@@ -1083,14 +1083,14 @@ class DriveSyncService(
     override suspend fun openVideoStream(
         storedName: String,
         sealedContainerUuid: String?,
-    ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? =
+    ): com.melanoxy.noteelus.core.crypto.RandomAccessByteSource? =
         openVideoStream(storedName, sealedContainerUuid, logUnavailable = true)
 
     internal suspend fun openVideoStream(
         storedName: String,
         sealedContainerUuid: String?,
         logUnavailable: Boolean,
-    ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+    ): com.melanoxy.noteelus.core.crypto.RandomAccessByteSource? {
         val target = files ?: return null
         if (auth.account.value !is DriveAccount.SignedIn) return null
         return withContext(context) { target.openVideoStream(storedName, sealedContainerUuid, logUnavailable = logUnavailable) }

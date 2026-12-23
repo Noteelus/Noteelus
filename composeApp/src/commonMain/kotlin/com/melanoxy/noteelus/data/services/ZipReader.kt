@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.cipher.ByteSink
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.ByteSink
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 
 // A zip someone else made, read for Importer (docs/design/encrypted-containers.md, « Decided while
 // building K6 »). A zip is untrusted: it is read from its central directory, every offset and length

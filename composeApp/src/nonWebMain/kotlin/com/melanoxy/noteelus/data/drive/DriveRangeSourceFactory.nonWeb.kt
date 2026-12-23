@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
-import com.melanoxy.noteelus.data.cipher.SealedFileReader
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.SealedFileReader
 
 internal actual fun openDriveRangeSource(
     drive: DriveClient,

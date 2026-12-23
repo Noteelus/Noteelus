@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.core.crypto.lock
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -12,7 +12,7 @@ import platform.Security.SecRandomCopyBytes
 import platform.Security.kSecRandomDefault
 
 @OptIn(ExperimentalForeignApi::class)
-internal actual fun pbkdf2HmacSha256(password: String, salt: ByteArray, iterations: Int, keyBytes: Int): ByteArray {
+actual fun pbkdf2HmacSha256(password: String, salt: ByteArray, iterations: Int, keyBytes: Int): ByteArray {
     val passwordBytes = password.encodeToByteArray()
     val key = ByteArray(keyBytes)
     try {
@@ -39,7 +39,7 @@ internal actual fun pbkdf2HmacSha256(password: String, salt: ByteArray, iteratio
 }
 
 @OptIn(ExperimentalForeignApi::class)
-internal actual fun secureRandomBytes(count: Int): ByteArray {
+actual fun secureRandomBytes(count: Int): ByteArray {
     val bytes = ByteArray(count)
     bytes.usePinned { pinned ->
         check(SecRandomCopyBytes(kSecRandomDefault, count.convert(), pinned.addressOf(0)) == 0) { "No random bytes" }

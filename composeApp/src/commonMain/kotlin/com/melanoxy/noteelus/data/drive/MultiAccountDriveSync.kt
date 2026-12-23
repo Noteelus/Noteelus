@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.cipher.RecoveryKey
+import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
 import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_SPACE_UUID
@@ -658,7 +658,7 @@ class MultiAccountDriveSync(
     override suspend fun openVideoStream(
         storedName: String,
         sealedContainerUuid: String?,
-    ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+    ): com.melanoxy.noteelus.core.crypto.RandomAccessByteSource? {
         val targetService = if (sealedContainerUuid != null) {
             serviceForContainerUuid(sealedContainerUuid)
         } else {

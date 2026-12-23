@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.mimeTypeOf
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer

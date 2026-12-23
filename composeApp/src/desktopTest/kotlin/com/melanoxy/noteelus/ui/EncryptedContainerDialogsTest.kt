@@ -21,8 +21,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
-import com.melanoxy.noteelus.data.cipher.RecoveryKey
-import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
+import com.melanoxy.noteelus.core.crypto.RecoveryKey
+import com.melanoxy.noteelus.core.crypto.RecoveryKeyReading
 import com.melanoxy.noteelus.ui.components.items.vault.formatRecoveryKeyLines
 import com.melanoxy.noteelus.ui.components.items.vault.groupedKey
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -578,7 +578,7 @@ class EncryptedContainerDialogsTest {
             TextFieldValue("7KQ2M-9XD4R-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF", TextRange(47)),
             groupedKey(TextFieldValue(twoLinePaste, TextRange(twoLinePaste.length))),
         )
-        val suite = checkNotNull(com.melanoxy.noteelus.data.cipher.platformCipherSuite())
+        val suite = checkNotNull(com.melanoxy.noteelus.core.crypto.platformCipherSuite())
         val generated = RecoveryKey.random(suite.random)
         try {
             val formatted = generated.formatted().concatToString()

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.whiteboard
 
-import com.melanoxy.noteelus.data.cipher.CipherAvailability
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.CipherAvailability
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.model.NoteIcon

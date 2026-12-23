@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
-import com.melanoxy.noteelus.data.cipher.SealedFileReader
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.SealedFileReader
 
 // Browser media players download on demand into RAM / Blob URLs rather than blocking Range sockets.
 internal actual fun openDriveRangeSource(

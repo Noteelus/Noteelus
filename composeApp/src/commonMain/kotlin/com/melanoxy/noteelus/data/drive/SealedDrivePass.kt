@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
 import androidx.room3.withWriteTransaction
-import com.melanoxy.noteelus.data.cipher.KeyFileFacts
+import com.melanoxy.noteelus.core.crypto.KeyFileFacts
 import com.melanoxy.noteelus.core.database.dao.DriveDao
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity

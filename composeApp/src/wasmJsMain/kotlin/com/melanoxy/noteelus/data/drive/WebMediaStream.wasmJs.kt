@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.cipher.FILE_LABEL
-import com.melanoxy.noteelus.data.cipher.PIECE_FORMAT
-import com.melanoxy.noteelus.data.cipher.canonicalUuid
+import com.melanoxy.noteelus.core.crypto.FILE_LABEL
+import com.melanoxy.noteelus.core.crypto.PIECE_FORMAT
+import com.melanoxy.noteelus.core.crypto.canonicalUuid
 import com.melanoxy.noteelus.data.services.mimeTypeForFileName
 import com.melanoxy.noteelus.data.services.toJsUint8Array
 import com.melanoxy.noteelus.core.common.randomUUID

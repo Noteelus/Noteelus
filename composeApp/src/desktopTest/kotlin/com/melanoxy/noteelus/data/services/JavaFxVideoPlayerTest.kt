@@ -285,7 +285,7 @@ class JavaFxVideoPlayerTest {
     fun posterOfStreamAndLoadStreamReadFromRandomAccessSourceAndCloseItOnRelease() = runBlocking {
         val bytes = video.readBytes()
         var posterClosed = false
-        val posterSource = object : com.melanoxy.noteelus.data.cipher.RandomAccessByteSource {
+        val posterSource = object : com.melanoxy.noteelus.core.crypto.RandomAccessByteSource {
             override val size: Long = bytes.size.toLong()
             override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
                 if (position >= size) return -1
@@ -302,7 +302,7 @@ class JavaFxVideoPlayerTest {
         assertTrue(posterClosed, "posterOfStream must close its RandomAccessByteSource")
 
         var playClosed = false
-        val playSource = object : com.melanoxy.noteelus.data.cipher.RandomAccessByteSource {
+        val playSource = object : com.melanoxy.noteelus.core.crypto.RandomAccessByteSource {
             override val size: Long = bytes.size.toLong()
             override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
                 if (position >= size) return -1

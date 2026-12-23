@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.data.vault
 
 import androidx.compose.ui.text.TextRange
 import androidx.room3.useWriterConnection
-import com.melanoxy.noteelus.data.cipher.RecoveryKey
-import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
+import com.melanoxy.noteelus.core.crypto.RecoveryKey
+import com.melanoxy.noteelus.core.crypto.RecoveryKeyReading
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.holdsItsText
 import com.melanoxy.noteelus.core.database.model.NotePlace
@@ -513,7 +513,7 @@ class ContainerVaultTest {
                 noteId = noteId,
                 originalName = "movie.mp4",
                 openSource = {
-                    object : com.melanoxy.noteelus.data.cipher.ByteSource, AutoCloseable {
+                    object : com.melanoxy.noteelus.core.crypto.ByteSource, AutoCloseable {
                         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                             if (pos >= rawBytes.size) return -1
                             val take = minOf(length, rawBytes.size - pos)
@@ -539,7 +539,7 @@ class ContainerVaultTest {
             override suspend fun load(path: String) = error("must stream video")
             override suspend fun posterOfStream(
                 name: String,
-                source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+                source: com.melanoxy.noteelus.core.crypto.RandomAccessByteSource,
                 maxWidth: Int,
                 atMillis: Long,
             ): com.melanoxy.noteelus.data.services.VideoPoster? {
@@ -549,7 +549,7 @@ class ContainerVaultTest {
             }
             override suspend fun loadStream(
                 name: String,
-                source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+                source: com.melanoxy.noteelus.core.crypto.RandomAccessByteSource,
                 sourcePath: String?,
             ): com.melanoxy.noteelus.data.services.Video {
                 capturedSourcePath = sourcePath

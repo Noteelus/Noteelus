@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.vault
 
 import androidx.room3.withWriteTransaction
-import com.melanoxy.noteelus.data.cipher.ByteSink
-import com.melanoxy.noteelus.data.cipher.KeyFileFacts
+import com.melanoxy.noteelus.core.crypto.ByteSink
+import com.melanoxy.noteelus.core.crypto.KeyFileFacts
 import com.melanoxy.noteelus.data.drive.sealedFolderOf
 import com.melanoxy.noteelus.data.drive.sealedNoteOf
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity

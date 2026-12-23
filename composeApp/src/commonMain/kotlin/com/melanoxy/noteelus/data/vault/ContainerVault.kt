@@ -3,14 +3,14 @@ package com.melanoxy.noteelus.data.vault
 import androidx.room3.PooledConnection
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
-import com.melanoxy.noteelus.data.cipher.ContainerKey
-import com.melanoxy.noteelus.data.cipher.FileOpening
-import com.melanoxy.noteelus.data.cipher.FileReaderOpening
-import com.melanoxy.noteelus.data.cipher.KeyFileChange
-import com.melanoxy.noteelus.data.cipher.KeyFileFacts
-import com.melanoxy.noteelus.data.cipher.KeyFileOpening
-import com.melanoxy.noteelus.data.cipher.SealedFileReader
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.ContainerKey
+import com.melanoxy.noteelus.core.crypto.FileOpening
+import com.melanoxy.noteelus.core.crypto.FileReaderOpening
+import com.melanoxy.noteelus.core.crypto.KeyFileChange
+import com.melanoxy.noteelus.core.crypto.KeyFileFacts
+import com.melanoxy.noteelus.core.crypto.KeyFileOpening
+import com.melanoxy.noteelus.core.crypto.SealedFileReader
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.drive.sealedNoteFile
 import com.melanoxy.noteelus.data.drive.sha256Hex
@@ -21,10 +21,10 @@ import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_FOLDER
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_KEY
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_NOTE
-import com.melanoxy.noteelus.data.cipher.NewContainerKey
-import com.melanoxy.noteelus.data.cipher.PieceKind
-import com.melanoxy.noteelus.data.cipher.PieceOpening
-import com.melanoxy.noteelus.data.cipher.RecoveryKey
+import com.melanoxy.noteelus.core.crypto.NewContainerKey
+import com.melanoxy.noteelus.core.crypto.PieceKind
+import com.melanoxy.noteelus.core.crypto.PieceOpening
+import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
@@ -376,7 +376,7 @@ class ContainerVault(
     internal suspend fun probeSealedSource(
         containerUuid: String,
         fileUuid: String,
-        source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+        source: com.melanoxy.noteelus.core.crypto.RandomAccessByteSource,
     ): Boolean? {
         val cipher = cipher ?: run {
             runCatching { source.close() }
@@ -2441,7 +2441,7 @@ class ContainerVault(
     suspend fun sealNewFileFromStream(
         noteId: Long?,
         originalName: String,
-        openSource: () -> com.melanoxy.noteelus.data.cipher.ByteSource,
+        openSource: () -> com.melanoxy.noteelus.core.crypto.ByteSource,
         draftPlace: NotePlace? = null,
     ): AddedFile? = sealNewFileBy(noteId, originalName, draftPlace) { files, cipher, key, uuid, path ->
         files.writeWhole(path) { sink ->
@@ -2457,7 +2457,7 @@ class ContainerVault(
     suspend fun sealNewFileFromSuspendStream(
         noteId: Long?,
         originalName: String,
-        openSource: () -> com.melanoxy.noteelus.data.cipher.SuspendByteSource,
+        openSource: () -> com.melanoxy.noteelus.core.crypto.SuspendByteSource,
         draftPlace: NotePlace? = null,
     ): AddedFile? = sealNewFileBy(noteId, originalName, draftPlace) { files, cipher, key, uuid, path ->
         files.writeWholeSuspend(path) { sink ->
@@ -2946,7 +2946,7 @@ class ContainerVault(
     suspend fun openSealedFileReader(
         containerUuid: String,
         storedName: String,
-        source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+        source: com.melanoxy.noteelus.core.crypto.RandomAccessByteSource,
     ): SealedFileReader? {
         val cipher = cipher ?: run {
             runCatching { source.close() }
@@ -2974,11 +2974,11 @@ class ContainerVault(
         storedName: String,
         event: String,
         sealedSize: () -> Long?,
-        openSource: () -> com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+        openSource: () -> com.melanoxy.noteelus.core.crypto.RandomAccessByteSource,
     ): SealedFileReader? {
         val ext = AppDiagnostics.safeExtensionOf(storedName)
         return withContext(Dispatchers.Default) {
-            var source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null
+            var source: com.melanoxy.noteelus.core.crypto.RandomAccessByteSource? = null
             runCatching {
                 source = openSource()
                 when (val opening = cipher.openFileReader(key, fileUuid, checkNotNull(source))) {

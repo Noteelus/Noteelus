@@ -1,14 +1,13 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.cipher.CHUNK_BYTES
-import com.melanoxy.noteelus.data.cipher.FILE_HEADER_BYTES
-import com.melanoxy.noteelus.data.cipher.FileReaderOpening
-import com.melanoxy.noteelus.data.cipher.NOTE
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
-import com.melanoxy.noteelus.data.cipher.SEALED_CHUNK_BYTES
-import com.melanoxy.noteelus.data.cipher.SealedFileDamagedException
-import com.melanoxy.noteelus.data.cipher.cipher
-import com.melanoxy.noteelus.data.cipher.containerKey
+import com.melanoxy.noteelus.core.crypto.CHUNK_BYTES
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.FILE_HEADER_BYTES
+import com.melanoxy.noteelus.core.crypto.FileReaderOpening
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.SEALED_CHUNK_BYTES
+import com.melanoxy.noteelus.core.crypto.SealedFileDamagedException
+import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.services.LocalVideoStreamServer
 import kotlinx.coroutines.delay
@@ -28,6 +27,13 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+// What the sealed file of the last test is made with: a cipher of few iterations, a container's
+// key and a note's name
+private const val NOTE = "a7e2c3d4-1111-4222-8333-944455566677"
+private val cipher = ContainerCipher(checkNotNull(platformCipherSuite()), 1_000)
+
+private fun containerKey() = cipher.newKey("0b7c9e2a-5d41-4f3e-9a6b-1c2d3e4f5a6b", "mot de passe".toCharArray(), 0L).key
 
 class DriveVideoStreamingTest {
 
@@ -533,11 +539,11 @@ class DriveVideoStreamingTest {
         cipher.sealFile(
             key,
             NOTE,
-            object : com.melanoxy.noteelus.data.cipher.ByteSource {
+            object : com.melanoxy.noteelus.core.crypto.ByteSource {
                 private val input = ByteArrayInputStream(plain)
                 override fun read(buffer: ByteArray, offset: Int, length: Int): Int = input.read(buffer, offset, length)
             },
-            object : com.melanoxy.noteelus.data.cipher.ByteSink {
+            object : com.melanoxy.noteelus.core.crypto.ByteSink {
                 override fun write(buffer: ByteArray, offset: Int, length: Int) { sealedOut.write(buffer, offset, length) }
             },
         )
@@ -775,7 +781,7 @@ class DriveVideoStreamingTest {
             val tmpSealed = a.sealedFiles!!.sealedFileOf(containerUuid, replacementUuid)
             val key = checkNotNull(a.vaultHere().keyOf(containerUuid))
             val sealedReplacementOut = ByteArrayOutputStream()
-            com.melanoxy.noteelus.data.cipher.cipher.sealFile(
+            cipher.sealFile(
                 key,
                 fileUuid,
                 ByteArrayInputStream(replacementBytes)::read,

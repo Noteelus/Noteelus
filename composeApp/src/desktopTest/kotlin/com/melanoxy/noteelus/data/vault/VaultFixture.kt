@@ -3,8 +3,8 @@ package com.melanoxy.noteelus.data.vault
 import androidx.room3.Room
 import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
-import com.melanoxy.noteelus.data.cipher.platformCipherSuite
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity

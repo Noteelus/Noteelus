@@ -78,8 +78,8 @@ import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.SystemUnlock
 import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
-import com.melanoxy.noteelus.data.cipher.CipherAvailability
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.CipherAvailability
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.VideoPlayer

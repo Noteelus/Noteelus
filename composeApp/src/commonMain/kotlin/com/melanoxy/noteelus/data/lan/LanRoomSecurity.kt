@@ -1,13 +1,13 @@
 package com.melanoxy.noteelus.data.lan
 
-import com.melanoxy.noteelus.data.cipher.KEY_BYTES
-import com.melanoxy.noteelus.data.cipher.NONCE_BYTES
-import com.melanoxy.noteelus.data.cipher.TAG_BYTES
-import com.melanoxy.noteelus.data.cipher.hkdfSha256
-import com.melanoxy.noteelus.data.cipher.platformCipherSuite
-import com.melanoxy.noteelus.data.cipher.sameBytes
-import com.melanoxy.noteelus.data.lock.pbkdf2HmacSha256
-import com.melanoxy.noteelus.data.lock.secureRandomBytes
+import com.melanoxy.noteelus.core.crypto.KEY_BYTES
+import com.melanoxy.noteelus.core.crypto.NONCE_BYTES
+import com.melanoxy.noteelus.core.crypto.TAG_BYTES
+import com.melanoxy.noteelus.core.crypto.hkdfSha256
+import com.melanoxy.noteelus.core.crypto.platformCipherSuite
+import com.melanoxy.noteelus.core.crypto.sameBytes
+import com.melanoxy.noteelus.core.crypto.lock.pbkdf2HmacSha256
+import com.melanoxy.noteelus.core.crypto.lock.secureRandomBytes
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.notee.NoteeKey
 import kotlinx.coroutines.sync.Mutex

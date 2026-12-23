@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components.fileKit.core
 
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.cipher.ByteSink
+import com.melanoxy.noteelus.core.crypto.ByteSink
 import com.melanoxy.noteelus.data.vault.contents
 import java.io.ByteArrayOutputStream
 import java.io.File

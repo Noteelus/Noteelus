@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 import com.melanoxy.noteelus.core.crypto.AesGcm
 import com.melanoxy.noteelus.core.crypto.CipherSuite
@@ -126,11 +126,8 @@ class SealedPieceTest {
         assertTrue("private val random = SecureRandom()" in android && "ByteArray(count).also(random::nextBytes)" in android)
         // And the Android file of the primitives is the desktop's, comments apart: what is proved here
         // is what runs there
-        fun code(path: String) = java.io.File(path).readLines().filterNot { it.trimStart().startsWith("//") }
-        assertEquals(
-            code("src/desktopMain/kotlin/com/melanoxy/noteelus/data/cipher/Primitives.desktop.kt"),
-            code("src/androidMain/kotlin/com/melanoxy/noteelus/data/cipher/Primitives.android.kt"),
-        )
+        fun code(name: String) = RepoPaths.source(name).readLines().filterNot { it.trimStart().startsWith("//") }
+        assertEquals(code("Primitives.desktop.kt"), code("Primitives.android.kt"))
     }
 
     @Test

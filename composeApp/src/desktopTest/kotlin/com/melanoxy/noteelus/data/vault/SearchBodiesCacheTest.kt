@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.cipher.AesGcm
-import com.melanoxy.noteelus.data.cipher.CipherSuite
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
-import com.melanoxy.noteelus.data.cipher.platformCipherSuite
+import com.melanoxy.noteelus.core.crypto.AesGcm
+import com.melanoxy.noteelus.core.crypto.CipherSuite
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicInteger

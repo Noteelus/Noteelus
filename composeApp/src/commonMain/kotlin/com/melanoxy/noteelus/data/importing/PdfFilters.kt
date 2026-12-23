@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.importing
 
-import com.melanoxy.noteelus.data.cipher.ByteSink
+import com.melanoxy.noteelus.core.crypto.ByteSink
 import com.melanoxy.noteelus.data.services.InflateException
 import com.melanoxy.noteelus.data.services.inflate
 

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.cipher.OpenedFileSink
+import com.melanoxy.noteelus.core.crypto.OpenedFileSink
 import com.melanoxy.noteelus.data.services.storedExtensionOf
 
 // A file added to a note: the stored name its line is written with, and whether it was there

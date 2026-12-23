@@ -36,7 +36,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.CancellationException
@@ -546,7 +546,7 @@ class MediaVideoPlayer(
 
 /**
  * In-process Media3 [DataSource] reading directly from a [RandomAccessByteSource] (Drive HTTP Range
- * cache or decrypted [com.melanoxy.noteelus.data.cipher.SealedFileReader]).
+ * cache or decrypted [com.melanoxy.noteelus.core.crypto.SealedFileReader]).
  * Intentionally does NOT close [source] in [close], because ExoPlayer opens and closes DataSource
  * instances across `moov` probes and seeks; [ExoVideo.release] closes [source] once on teardown.
  */

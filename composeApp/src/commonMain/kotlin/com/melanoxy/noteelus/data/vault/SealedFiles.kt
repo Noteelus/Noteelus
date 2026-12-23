@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.cipher.ByteSink
-import com.melanoxy.noteelus.data.cipher.ByteSource
-import com.melanoxy.noteelus.data.cipher.OpenedFileSink
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.ByteSink
+import com.melanoxy.noteelus.core.crypto.ByteSource
+import com.melanoxy.noteelus.core.crypto.OpenedFileSink
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.SEALED_FILE_EXTENSION
 import com.melanoxy.noteelus.data.drive.SEALED_POSTER_EXTENSION
 import com.melanoxy.noteelus.data.services.platformFileSystem

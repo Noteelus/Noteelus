@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 import com.melanoxy.noteelus.core.crypto.CipherSuite
 import com.melanoxy.noteelus.core.crypto.ContainerCipher

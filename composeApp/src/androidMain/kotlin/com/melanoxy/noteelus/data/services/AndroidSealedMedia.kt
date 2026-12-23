@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
 import android.media.MediaDataSource
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
-import com.melanoxy.noteelus.data.cipher.SealedFileReader
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.SealedFileReader
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import java.io.IOException

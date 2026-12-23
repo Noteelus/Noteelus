@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.vault
 
 import androidx.room3.useWriterConnection
-import com.melanoxy.noteelus.data.cipher.RecoveryKey
-import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
+import com.melanoxy.noteelus.core.crypto.RecoveryKey
+import com.melanoxy.noteelus.core.crypto.RecoveryKeyReading
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace

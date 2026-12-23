@@ -4,8 +4,8 @@ import androidx.room3.Room
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
-import com.melanoxy.noteelus.data.cipher.platformCipherSuite
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.data.drive.FakeDrive
 import com.melanoxy.noteelus.data.drive.SyncDevice
 import com.melanoxy.noteelus.data.drive.holds

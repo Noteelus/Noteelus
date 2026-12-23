@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 // What the cipher's tests share: this machine's primitives, and a random source a test can pin
 

@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.services
 
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.vault.SealedVideoPlayer
 import com.melanoxy.noteelus.data.vault.VaultFixture

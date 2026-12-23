@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
-import com.melanoxy.noteelus.data.lock.pureSha256
-import com.melanoxy.noteelus.data.lock.secureRandomBytes
+import com.melanoxy.noteelus.core.crypto.lock.pureSha256
+import com.melanoxy.noteelus.core.crypto.lock.secureRandomBytes
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -161,4 +161,4 @@ private val webCipherSuite: CipherSuite by lazy {
     )
 }
 
-internal actual fun platformCipherSuite(): CipherSuite? = webCipherSuite
+actual fun platformCipherSuite(): CipherSuite? = webCipherSuite

@@ -114,7 +114,7 @@ interface DriveSync {
         containerUuid: String,
         thisPassword: CharArray?,
         otherPassword: CharArray?,
-        otherRecovery: com.melanoxy.noteelus.data.cipher.RecoveryKey?,
+        otherRecovery: com.melanoxy.noteelus.core.crypto.RecoveryKey?,
     ): com.melanoxy.noteelus.data.vault.MergeAnswer = com.melanoxy.noteelus.data.vault.MergeAnswer.Refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
 
     // The id of the « Noteelus » folder on Drive, once it exists
@@ -210,7 +210,7 @@ interface DriveSync {
     suspend fun openVideoStream(
         storedName: String,
         sealedContainerUuid: String? = null,
-    ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null
+    ): com.melanoxy.noteelus.core.crypto.RandomAccessByteSource? = null
 
     // Downloads online-only or missing sealed files for a container so it can be unsealed or crossed safely.
     suspend fun downloadSealedContainerFiles(

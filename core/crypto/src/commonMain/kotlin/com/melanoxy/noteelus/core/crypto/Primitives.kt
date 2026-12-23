@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 import kotlin.math.min
 
@@ -10,14 +10,14 @@ import kotlin.math.min
 // All of it is internal: the app calls ContainerCipher, which never takes a key's bytes or a nonce.
 
 // Bytes from the system's secure random source
-internal fun interface RandomSource {
+fun interface RandomSource {
     fun nextBytes(count: Int): ByteArray
 }
 
 // AES-256-GCM with a 12-byte nonce and a 16-byte tag, the associated data bound to what it seals.
 // A new cipher object for every call: Java refuses to encrypt twice with one key and nonce on the
 // same object, and must never be given the chance
-internal interface AesGcm {
+interface AesGcm {
     // Writes the sealed bytes, inputLength + 16 of them, at output[outputOffset]
     fun seal(
         key: ByteArray, nonce: ByteArray, associatedData: ByteArray,
@@ -33,14 +33,14 @@ internal interface AesGcm {
 }
 
 // SHA-256 (FIPS 180-4) and HMAC-SHA-256 (RFC 2104)
-internal interface Sha256 {
+interface Sha256 {
     fun digest(data: ByteArray): ByteArray
 
     // An HMAC under one key, fed message after message: each finish starts the next
     fun hmac(key: ByteArray): Hmac
 }
 
-internal interface Hmac {
+interface Hmac {
     fun update(data: ByteArray, offset: Int = 0, length: Int = data.size)
 
     // Writes the 32 bytes of the message fed since the last finish at output[offset]
@@ -49,11 +49,11 @@ internal interface Hmac {
 
 // The password's characters in Unicode's composed form (NFC), so that « é » typed as one character
 // or as « e » and its accent gives the same key on every device. Gives a new array the caller wipes
-internal fun interface PasswordNormalizer {
+fun interface PasswordNormalizer {
     fun nfc(password: CharArray): CharArray
 }
 
-internal class CipherSuite(
+class CipherSuite(
     val random: RandomSource,
     val aesGcm: AesGcm,
     val sha256: Sha256,
@@ -62,15 +62,15 @@ internal class CipherSuite(
 )
 
 // This system's primitives, or null where it has none: iOS, whose CommonCrypto has no public GCM
-internal expect fun platformCipherSuite(): CipherSuite?
+expect fun platformCipherSuite(): CipherSuite?
 
-internal const val KEY_BYTES = 32
-internal const val NONCE_BYTES = 12
-internal const val TAG_BYTES = 16
+const val KEY_BYTES = 32
+const val NONCE_BYTES = 12
+const val TAG_BYTES = 16
 private const val HASH_BYTES = 32
 
 // HKDF-SHA-256, RFC 5869: extract, then expand to length bytes
-internal fun hkdfSha256(sha256: Sha256, ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
+fun hkdfSha256(sha256: Sha256, ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
     require(length in 1..255 * HASH_BYTES)
     // An absent salt is HashLen zeros (RFC 5869, 2.2)
     val prk = ByteArray(HASH_BYTES)
@@ -103,7 +103,7 @@ internal fun hkdfSha256(sha256: Sha256, ikm: ByteArray, salt: ByteArray, info: B
 
 // PBKDF2 with HMAC-SHA-256, RFC 8018 5.2, over bytes: the same loop as Java's own
 // PBKDF2WithHmacSHA256, which only takes characters and leaves their encoding to the provider
-internal fun pbkdf2HmacSha256(sha256: Sha256, password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray {
+fun pbkdf2HmacSha256(sha256: Sha256, password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray {
     require(iterations >= 1 && length >= 1)
     val prf = sha256.hmac(password)
     val out = ByteArray(length)
@@ -141,7 +141,7 @@ internal fun pbkdf2HmacSha256(sha256: Sha256, password: ByteArray, salt: ByteArr
 
 // Whether two arrays hold the same bytes, compared whole: the time it takes says nothing of where
 // they part, which matters when one of them is a key or a MAC someone is trying to guess
-internal fun sameBytes(first: ByteArray, second: ByteArray): Boolean {
+fun sameBytes(first: ByteArray, second: ByteArray): Boolean {
     if (first.size != second.size) return false
     var difference = 0
     for (i in first.indices) difference = difference or (first[i].toInt() xor second[i].toInt())

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 import kotlin.concurrent.Volatile
 import kotlin.uuid.ExperimentalUuidApi
@@ -14,7 +14,7 @@ import kotlin.uuid.Uuid
 // 12-byte nonce is safe for 2^32 seals under one key (NIST SP 800-38D, 8.3): that count is now per
 // note's field, never per container, and the container key itself is only ever HKDF's input, for
 // pieces and for files, never an AES key
-internal const val PIECE_FORMAT = 1
+const val PIECE_FORMAT = 1
 internal const val PIECE_OVERHEAD = 1 + NONCE_BYTES + TAG_BYTES
 
 // What a sealed piece is, in its associated data. A file is not one of them: it is a stream, with
@@ -27,7 +27,7 @@ enum class PieceKind(internal val label: String) {
     SemanticIndex("semantic-index"),
 }
 
-internal const val FILE_LABEL = "file"
+const val FILE_LABEL = "file"
 
 // What opening a sealed piece gives. Never an exception: one could carry what it was about into a log
 sealed interface PieceOpening {
@@ -62,7 +62,7 @@ class ContainerKey internal constructor(val containerUuid: String, bytes: ByteAr
     // A wiped key is 32 zeros, which HKDF would take as a key. The flag is read before the bytes are
     // used and again after: wipe() sets it before it zeroes them, so a second read that still finds
     // it clear proves the bytes were whole when they were used
-    internal fun <T> withBytes(use: (ByteArray) -> T): T {
+    fun <T> withBytes(use: (ByteArray) -> T): T {
         checkWhole()
         val result = use(key)
         checkWhole()
@@ -95,7 +95,7 @@ class ContainerKey internal constructor(val containerUuid: String, bytes: ByteAr
 // The uuid as every device writes it, lower case with dashes. A uuid is checked so that no part of
 // the associated data can hold a « / » and read as two
 @OptIn(ExperimentalUuidApi::class)
-internal fun canonicalUuid(uuid: String): String =
+fun canonicalUuid(uuid: String): String =
     try {
         Uuid.parse(uuid).toString()
     } catch (_: IllegalArgumentException) {

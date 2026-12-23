@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
-import com.melanoxy.noteelus.data.cipher.platformCipherSuite
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.database.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.core.database.NoteeDatabase

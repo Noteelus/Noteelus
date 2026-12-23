@@ -8,6 +8,7 @@ of their own.
     modtool.py move   :core:common   git mv its files into the module's folder, contents untouched
     modtool.py rename                package lines made to match the folders, every reference followed
     modtool.py public [--apply]      internal declarations another module now uses, made public
+    modtool.py unseal <build log>    the same from the compiler's errors: members of classes too
     modtool.py uses   <name>...      who uses these top-level names (to decide where one belongs)
 
 The graph is read from the text, not compiled: a file uses another when it imports one of its
@@ -514,6 +515,57 @@ def public(graph, apply):
     print(f"{opened} declarations made public")
 
 
+SIGNATURE = re.compile(r"(?:fun(?:\s*<[^>]*>)?\s+(?:[\w.<>?, ]+\.)?|class\s+|interface\s+|object\s+|va[lr]\s+(?:[\w.<>?, ]+\.)?|typealias\s+)(\w+)")
+NOT_VISIBLE = re.compile(r"^e: file://\S+ Cannot access '(.+?)': it is internal in (?:'([\w.]+)'|file)")
+EXPOSED = re.compile(r"^e: file://(\S+?):\d+:\d+ '(?:public|protected)' .*? exposes its 'internal' .*?'([\w.]+)'\.?\s*$")
+
+
+def unseal(graph, log):
+    """Reads a compiler log: what another module could not reach because it is internal, and the
+    internal types a public declaration shows, are made public. Members of classes included,
+    which 'public' does not see"""
+    names = set()   # (package or class that owns it, name)
+    for line in pathlib.Path(log).read_text(errors="replace").split("\n"):
+        hidden = NOT_VISIBLE.match(line)
+        if hidden:
+            found = SIGNATURE.search(hidden.group(1))
+            if hidden.group(1).startswith("constructor"):
+                made = re.search(r"\):\s*([\w.]+)", hidden.group(1))
+                names.add((hidden.group(2) or (made.group(1) if made else ""), "constructor"))
+            elif found:
+                names.add((hidden.group(2) or "", found.group(1)))
+            continue
+        shown = EXPOSED.match(line)
+        if shown:
+            names.add(("", shown.group(2).split(".")[-1]))
+    changed = 0
+    for owner, name in sorted(names):
+        opened = 0
+        declaration = re.compile(
+            r"(?m)^(\s*)((?:@\w+(?:\([^)]*\))?\s+)*)internal\s+((?:(?:" + MODIFIERS + r")\s+)*(?:fun(?:\s*<[^>]*>)?\s+(?:[\w.<>?, ]+\.)?|class\s+|interface\s+|object\s+|va[lr]\s+(?:[\w.<>?, ]+\.)?|typealias\s+)" + re.escape(name) + r"\b)")
+        owner = owner.removesuffix(".Companion")
+        holder = owner.split(".")[-1] if owner else None
+        if name == "constructor":
+            # The error names the class the constructor makes, at the end of its signature
+            declaration = re.compile(r"(?m)(\bclass\s+\w+(?:<[^>]*>)?)\s+internal\s+constructor\(|^(\s*)internal\s+(constructor\()")
+        for path, source in graph.sources.items():
+            if source.module == APP:
+                continue
+            if owner and not (owner.startswith(source.package) and re.search(r"\b(?:class|interface|object)\s+" + re.escape(holder) + r"\b", source.text)):
+                continue
+            text = (ROOT / path).read_text(encoding="utf-8")
+            if name == "constructor":
+                replaced = declaration.sub(lambda m: m.group(1) + "(" if m.group(1) else m.group(2) + m.group(3), text)
+            else:
+                replaced = declaration.sub(lambda m: m.group(1) + m.group(2) + m.group(3), text)
+            if replaced != text:
+                (ROOT / path).write_text(replaced, encoding="utf-8")
+                opened += 1
+        print(f"   {owner + '.' if owner else ''}{name}: {'public in ' + str(opened) + ' files' if opened else 'NOT FOUND'}")
+        changed += opened
+    print(f"{len(names)} names read from the log, {changed} files changed")
+
+
 def uses(graph, layout, names):
     for name in names:
         for (package, declared), paths in sorted(graph.by_name.items()):
@@ -534,6 +586,8 @@ def main():
         return rename(graph)
     if command == "public":
         return public(graph, "--apply" in sys.argv)
+    if command == "unseal":
+        return unseal(graph, arguments[0])
     layout = Map(graph)
     if command == "check":
         check(graph, layout, arguments[0] if arguments else None)

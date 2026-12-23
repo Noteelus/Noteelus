@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.core.crypto.lock
 
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-internal actual fun pbkdf2HmacSha256(password: String, salt: ByteArray, iterations: Int, keyBytes: Int): ByteArray {
+actual fun pbkdf2HmacSha256(password: String, salt: ByteArray, iterations: Int, keyBytes: Int): ByteArray {
     val chars = password.toCharArray()
     val spec = PBEKeySpec(chars, salt, iterations, keyBytes * 8)
     try {
@@ -18,4 +18,4 @@ internal actual fun pbkdf2HmacSha256(password: String, salt: ByteArray, iteratio
 
 private val random = SecureRandom()
 
-internal actual fun secureRandomBytes(count: Int): ByteArray = ByteArray(count).also(random::nextBytes)
+actual fun secureRandomBytes(count: Int): ByteArray = ByteArray(count).also(random::nextBytes)

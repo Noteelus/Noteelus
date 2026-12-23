@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
-import com.melanoxy.noteelus.data.lock.LOCK_ITERATIONS
-import com.melanoxy.noteelus.data.lock.pbkdf2HmacSha256 as lockPbkdf2
+import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
+import com.melanoxy.noteelus.core.crypto.lock.pbkdf2HmacSha256 as lockPbkdf2
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertIs

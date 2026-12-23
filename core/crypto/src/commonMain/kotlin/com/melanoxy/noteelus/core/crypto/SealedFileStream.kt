@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 // A sealed attachment, streamed in chunks as Tink's AES-GCM-HKDF streaming does, so that a large
 // video is never whole in memory, on a phone either:
@@ -69,13 +69,13 @@ sealed interface FileReaderOpening {
     data object NewerFormat : FileReaderOpening
 }
 
-internal const val CHUNK_BYTES = 64 * 1024
-internal const val SEALED_CHUNK_BYTES = CHUNK_BYTES + TAG_BYTES
+const val CHUNK_BYTES = 64 * 1024
+const val SEALED_CHUNK_BYTES = CHUNK_BYTES + TAG_BYTES
 private val MAGIC = "NEF1".encodeToByteArray()
 private const val FILE_FORMAT = 1
 private const val FILE_SALT_BYTES = 16
 private const val PREFIX_BYTES = 7
-internal const val FILE_HEADER_BYTES = 4 + 1 + FILE_SALT_BYTES + PREFIX_BYTES
+const val FILE_HEADER_BYTES = 4 + 1 + FILE_SALT_BYTES + PREFIX_BYTES
 
 // The 4 bytes of a chunk's number allow 2^32 chunks, 256 TiB
 private const val MAX_CHUNKS = 1L shl 32
@@ -352,7 +352,7 @@ class SealedFileReader internal constructor(
     val size: Long,
 ) : AutoCloseable {
 
-    internal class CachedChunk(val bytes: ByteArray, val length: Int)
+    class CachedChunk(val bytes: ByteArray, val length: Int)
 
     private val chunkCache = linkedMapOf<Long, CachedChunk>()
     private var recycledPlain: ByteArray? = null
@@ -394,7 +394,7 @@ class SealedFileReader internal constructor(
     // Fast cache-only lookup for lock-free concurrent readers (must be called under reader mutex).
     // Returns copied byte count (>0) if the requested slice at position is already cached, 0 on miss,
     // or -1 at EOF.
-    internal fun copyFromCacheLocked(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+    fun copyFromCacheLocked(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
         check(!closed) { "the sealed file reader is closed" }
         if (containerKey.isWiped) {
             invalidateCache()
@@ -414,14 +414,14 @@ class SealedFileReader internal constructor(
         return take
     }
 
-    internal fun getCachedChunkLocked(chunkIndex: Long): CachedChunk? {
+    fun getCachedChunkLocked(chunkIndex: Long): CachedChunk? {
         if (closed || containerKey.isWiped) return null
         return chunkCache.remove(chunkIndex)?.also { chunkCache[chunkIndex] = it }
     }
 
     // Snapshots the per-file key for lock-free reading & AES-GCM decryption outside the reader mutex.
     // Returns null if closed, key wiped, out of bounds, or already cached.
-    internal fun snapshotKeyForChunkLocked(chunkIndex: Long): ByteArray? {
+    fun snapshotKeyForChunkLocked(chunkIndex: Long): ByteArray? {
         if (closed || containerKey.isWiped || chunkIndex !in 0L until chunkCount) return null
         if (chunkIndex in chunkCache) return null
         return fileKey.copyOf()
@@ -429,7 +429,7 @@ class SealedFileReader internal constructor(
 
     // Reads and decrypts a single chunk WITHOUT touching mutable reader state, so slow network
     // Range reads never stall active playback on already-cached chunks. Always wipes keyCopy.
-    internal fun fetchAndDecryptChunkLockFree(chunkIndex: Long, keyCopy: ByteArray): CachedChunk {
+    fun fetchAndDecryptChunkLockFree(chunkIndex: Long, keyCopy: ByteArray): CachedChunk {
         val isLast = chunkIndex == chunkCount - 1
         val sealedLength = if (isLast && lastChunkSealedBytes != 0) lastChunkSealedBytes else SEALED_CHUNK_BYTES
         val sealedOffset = FILE_HEADER_BYTES.toLong() + chunkIndex * SEALED_CHUNK_BYTES.toLong()
@@ -464,7 +464,7 @@ class SealedFileReader internal constructor(
     }
 
     // Inserts a chunk decrypted lock-free into the bounded LRU cache (must be called under mutex).
-    internal fun putDecryptedChunkLocked(chunkIndex: Long, entry: CachedChunk): CachedChunk {
+    fun putDecryptedChunkLocked(chunkIndex: Long, entry: CachedChunk): CachedChunk {
         if (closed || containerKey.isWiped) {
             entry.bytes.fill(0)
             invalidateCache()
@@ -486,7 +486,7 @@ class SealedFileReader internal constructor(
         return entry
     }
 
-    internal fun invalidateCacheLocked() {
+    fun invalidateCacheLocked() {
         invalidateCache()
     }
 
@@ -539,7 +539,7 @@ class SealedFileReader internal constructor(
 
     // Aborts the underlying RandomAccessByteSource (e.g. an in-flight Drive Range request) without
     // touching the reader's mutable buffers so a blocked readAt() unblocks immediately on close.
-    internal fun abortSource() {
+    fun abortSource() {
         runCatching { source.close() }
     }
 

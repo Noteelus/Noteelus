@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.data.drive
 
 import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
-import com.melanoxy.noteelus.data.cipher.RecoveryKey
-import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
+import com.melanoxy.noteelus.core.crypto.RecoveryKey
+import com.melanoxy.noteelus.core.crypto.RecoveryKeyReading
 import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEntity
 import com.melanoxy.noteelus.data.services.ZipArchive

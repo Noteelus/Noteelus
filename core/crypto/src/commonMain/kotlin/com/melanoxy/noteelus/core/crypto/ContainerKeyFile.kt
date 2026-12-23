@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
-import com.melanoxy.noteelus.data.lock.LOCK_ITERATIONS
+import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -87,7 +87,7 @@ private const val SALT_BYTES = 16
 private const val WRAPPED_BYTES = PIECE_OVERHEAD + KEY_BYTES
 
 // Above it the unlock would hang for minutes; a count raised this far is a later app's
-internal const val MAX_ITERATIONS = 10_000_000
+const val MAX_ITERATIONS = 10_000_000
 
 // A real key file is about 400 characters: a far longer text is not one, and is not even hashed
 private const val MAX_KEY_FILE_CHARS = 4096
@@ -97,7 +97,7 @@ private val KDF_FIELDS = setOf("name", "iterations", "salt")
 
 // iterations is the count this app writes; leastIterations the least it reads: a file claiming fewer
 // is refused before anything is derived, so no wrap made at a weak count is ever taken for good
-internal class KeyFiles(private val suite: CipherSuite, private val iterations: Int = LOCK_ITERATIONS, private val leastIterations: Int = iterations) {
+class KeyFiles(private val suite: CipherSuite, private val iterations: Int = LOCK_ITERATIONS, private val leastIterations: Int = iterations) {
 
     init {
         require(leastIterations >= 1 && iterations in leastIterations..MAX_ITERATIONS)

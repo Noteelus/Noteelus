@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.services
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 
 // Opens a file of a note in the app the system gives its kind: the default app on a computer, the
 // one Android picks, Quick Look on iOS, a fake in the tests. Each platform binds its own in

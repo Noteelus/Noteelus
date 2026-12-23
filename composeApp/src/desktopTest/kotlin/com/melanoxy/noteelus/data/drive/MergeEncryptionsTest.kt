@@ -33,7 +33,7 @@ class MergeEncryptionsTest {
     // Four chunks of the stream (64 KiB each, the last short): the merge seals it again as it is read
     private val sound = ByteArray(200_000) { (it * 7 % 251).toByte() }
     private var fileOfB = ""
-    private var recoveryOfB: com.melanoxy.noteelus.data.cipher.RecoveryKey? = null
+    private var recoveryOfB: com.melanoxy.noteelus.core.crypto.RecoveryKey? = null
 
     @AfterTest
     fun close() {

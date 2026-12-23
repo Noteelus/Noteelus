@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.STORED_NAME
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.drive.md5Hex

@@ -1,4 +1,4 @@
-import com.melanoxy.noteelus.data.cipher.*;
+import com.melanoxy.noteelus.core.crypto.*;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.security.MessageDigest;

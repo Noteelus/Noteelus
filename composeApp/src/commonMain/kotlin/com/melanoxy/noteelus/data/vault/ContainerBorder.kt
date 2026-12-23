@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.data.vault
 
 import androidx.room3.withWriteTransaction
-import com.melanoxy.noteelus.data.cipher.ByteSource
-import com.melanoxy.noteelus.data.cipher.ContainerKey
-import com.melanoxy.noteelus.data.cipher.FileOpening
-import com.melanoxy.noteelus.data.cipher.PieceKind
-import com.melanoxy.noteelus.data.cipher.PieceOpening
+import com.melanoxy.noteelus.core.crypto.ByteSource
+import com.melanoxy.noteelus.core.crypto.ContainerKey
+import com.melanoxy.noteelus.core.crypto.FileOpening
+import com.melanoxy.noteelus.core.crypto.PieceKind
+import com.melanoxy.noteelus.core.crypto.PieceOpening
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.core.database.dao.copyTitleOf
@@ -721,7 +721,7 @@ class ContainerBorder(private val vault: ContainerVault) {
             val sourceAccountKey = border.accountKeyOfFolderUuid(folder.uuid).orEmpty()
             // The folder first, then each of its notes: the guard checks each row as it is written
             if (toKey != null) {
-                val sealed = vault.seal(toKey, com.melanoxy.noteelus.data.cipher.PieceKind.FolderHead, folder.uuid, head.copy(edited = now.toEpochMilliseconds()).bytes())
+                val sealed = vault.seal(toKey, com.melanoxy.noteelus.core.crypto.PieceKind.FolderHead, folder.uuid, head.copy(edited = now.toEpochMilliseconds()).bytes())
                 border.placeSealedFolder(folderId, checkNotNull(containerId), position, sealed)
             } else {
                 border.placeOpenedFolder(folderId, containerId, position, head.name, head.created, now.toEpochMilliseconds(), spaceId = targetSpaceId)

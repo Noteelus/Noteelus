@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.core.crypto.lock
 
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
@@ -14,13 +14,13 @@ private fun jsRandomBytes(count: Int): JsAny = js(
 private fun jsGetByte(arr: JsAny, index: Int): Int = js("arr[index] | 0")
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal actual fun secureRandomBytes(count: Int): ByteArray {
+actual fun secureRandomBytes(count: Int): ByteArray {
     val arr = jsRandomBytes(count)
     return ByteArray(count) { i -> jsGetByte(arr, i).toByte() }
 }
 
 // Pure-Kotlin RFC 8018 PBKDF2-HMAC-SHA-256 fallback for synchronous AppLock hashing on Web.
-internal actual fun pbkdf2HmacSha256(
+actual fun pbkdf2HmacSha256(
     password: String,
     salt: ByteArray,
     iterations: Int,

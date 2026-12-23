@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 
 /**
  * A [RandomAccessByteSource] backed by a browser-native streaming URL (e.g. our RAM-only

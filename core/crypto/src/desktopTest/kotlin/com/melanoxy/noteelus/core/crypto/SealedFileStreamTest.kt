@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

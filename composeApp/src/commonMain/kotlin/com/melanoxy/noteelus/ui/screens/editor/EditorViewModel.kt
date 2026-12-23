@@ -1017,7 +1017,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             noteId = noteId,
             originalName = name,
             openSource = {
-                object : com.melanoxy.noteelus.data.cipher.SuspendByteSource, AutoCloseable {
+                object : com.melanoxy.noteelus.core.crypto.SuspendByteSource, AutoCloseable {
                     private val input = openStream()
                     override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                         if (length <= 0) return 0

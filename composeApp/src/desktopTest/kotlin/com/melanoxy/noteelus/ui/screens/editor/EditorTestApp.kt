@@ -313,7 +313,7 @@ class EditorTestApp(
     private val sealedFolder = if (withVault) java.nio.file.Files.createTempDirectory("sealed").toFile() else null
     val vault: com.melanoxy.noteelus.data.vault.ContainerVault? = sealedFolder?.let {
         com.melanoxy.noteelus.data.vault.ContainerVault(
-            com.melanoxy.noteelus.data.cipher.ContainerCipher(checkNotNull(com.melanoxy.noteelus.data.cipher.platformCipherSuite()), 1_000),
+            com.melanoxy.noteelus.core.crypto.ContainerCipher(checkNotNull(com.melanoxy.noteelus.core.crypto.platformCipherSuite()), 1_000),
             database, applicationScope, com.melanoxy.noteelus.data.vault.SealedFiles(it.path),
             systemUnlock = systemUnlock,
             biometricStore = biometricStore,

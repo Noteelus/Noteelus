@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random

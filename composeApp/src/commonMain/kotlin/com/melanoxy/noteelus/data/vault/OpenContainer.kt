@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
-import com.melanoxy.noteelus.data.cipher.ContainerKey
-import com.melanoxy.noteelus.data.cipher.PieceKind
-import com.melanoxy.noteelus.data.cipher.PieceOpening
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.ContainerKey
+import com.melanoxy.noteelus.core.crypto.PieceKind
+import com.melanoxy.noteelus.core.crypto.PieceOpening
 import com.melanoxy.noteelus.data.drive.SealedNoteBytes
 import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
 

@@ -2451,7 +2451,7 @@ internal class DriveAttachments(
         storedName: String,
         sealedContainerUuid: String? = null,
         logUnavailable: Boolean = true,
-    ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+    ): com.melanoxy.noteelus.core.crypto.RandomAccessByteSource? {
         val ext = AppDiagnostics.safeExtensionOf(storedName)
         if (sealedContainerUuid != null) {
             val vault = vault ?: run {
@@ -2485,7 +2485,7 @@ internal class DriveAttachments(
             suspend fun tryCopy(
                 ownerContainerUuid: String,
                 remote: DriveFile,
-            ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+            ): com.melanoxy.noteelus.core.crypto.RandomAccessByteSource? {
                 val sealedSize = remote.size ?: return null
                 val ownerKeyFp = if (ownerContainerUuid == sealedContainerUuid) currentKeyFp else vault.keyFingerprintOf(ownerContainerUuid)
                 if (remote.hasMismatchedKeyFp(ownerKeyFp)) return null

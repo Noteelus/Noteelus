@@ -32,7 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.cipher.RecoveryKey
+import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.data.lock.AppLockState
 import com.melanoxy.noteelus.data.vault.MergeAnswer
 import com.melanoxy.noteelus.data.vault.SystemExitAnswer

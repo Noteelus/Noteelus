@@ -4,11 +4,11 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import com.melanoxy.noteelus.data.cipher.CipherSuite
-import com.melanoxy.noteelus.data.cipher.ContainerCipher
-import com.melanoxy.noteelus.data.cipher.PortableAesGcm
-import com.melanoxy.noteelus.data.cipher.pbkdf2HmacSha256
-import com.melanoxy.noteelus.data.cipher.platformCipherSuite
+import com.melanoxy.noteelus.core.crypto.CipherSuite
+import com.melanoxy.noteelus.core.crypto.ContainerCipher
+import com.melanoxy.noteelus.core.crypto.PortableAesGcm
+import com.melanoxy.noteelus.core.crypto.pbkdf2HmacSha256
+import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.FileStorageManager

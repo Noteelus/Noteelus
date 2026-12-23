@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
-import com.melanoxy.noteelus.data.lock.pbkdf2HmacSha256 as lockPbkdf2
+import com.melanoxy.noteelus.core.crypto.lock.pbkdf2HmacSha256 as lockPbkdf2
 import java.text.Normalizer
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec

@@ -235,7 +235,7 @@ class ContainerLockTest {
         val (containerId, uuid) = openContainer()
         app.folder("Dossier", containerId)
         assertEquals("Titre", app.liveTree().containers.single().notes.single().title)
-        val keys: Map<String, com.melanoxy.noteelus.data.cipher.ContainerKey> = kept("keys")
+        val keys: Map<String, com.melanoxy.noteelus.core.crypto.ContainerKey> = kept("keys")
         val heads: Map<String, Any> = kept("heads")
         val key = checkNotNull(keys[uuid])
         assertFalse(key.isWiped)

@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.vault
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
-import com.melanoxy.noteelus.data.cipher.RecoveryKey
+import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.lock.SystemAnswer
@@ -240,7 +240,7 @@ class ContainerDialogs(
 
     // The merge itself, in the app's scope: its progress shows while it runs, a wrong password brings
     // the dialog back with what to say, Done closes it and says so
-    suspend fun merge(container: ContainerEntity, thisPassword: CharArray?, otherPassword: CharArray?, otherRecovery: com.melanoxy.noteelus.data.cipher.RecoveryKey?): MergeAnswer {
+    suspend fun merge(container: ContainerEntity, thisPassword: CharArray?, otherPassword: CharArray?, otherRecovery: com.melanoxy.noteelus.core.crypto.RecoveryKey?): MergeAnswer {
         val drive = driveSync() ?: return MergeAnswer.Refused(VaultAnswer.Unavailable)
         setMerging(container, true)
         val answer = inTheAppsScope { drive.merge(container.uuid, thisPassword, otherPassword, otherRecovery) }

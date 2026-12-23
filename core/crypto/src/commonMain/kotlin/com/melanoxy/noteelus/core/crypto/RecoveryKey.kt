@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 // The recovery key: 160 random bits, shown once as 8 groups of 5 characters in Crockford's Base32
 // (digits and capitals, no I, L, O or U), 7KQ2M-9XD4R-…. Each group is 4 characters of key, 20 bits,
@@ -87,7 +87,7 @@ class RecoveryKey internal constructor(bytes: ByteArray) {
             }
         }
 
-        internal fun random(source: RandomSource): RecoveryKey {
+        fun random(source: RandomSource): RecoveryKey {
             val bytes = source.nextBytes(RECOVERY_BYTES)
             check(bytes.size == RECOVERY_BYTES) { "the random source gave a key of another size" }
             return RecoveryKey(bytes)

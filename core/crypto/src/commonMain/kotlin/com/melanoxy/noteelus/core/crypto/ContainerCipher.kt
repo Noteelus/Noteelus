@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
-import com.melanoxy.noteelus.data.lock.LOCK_ITERATIONS
+import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
 
 // The cipher of encrypted containers (docs/design/encrypted-containers.md, §2 and §3): sealed
 // pieces for heads and bodies, sealed files for attachments, the key file and its recovery key.
@@ -13,7 +13,7 @@ import com.melanoxy.noteelus.data.lock.LOCK_ITERATIONS
 // The count of that derivation is not the caller's to choose: the app's cipher, onThisSystem(),
 // writes the design's 600 000 and refuses a key file that claims fewer before it derives anything.
 // Only a test builds a cipher with a small count
-class ContainerCipher internal constructor(
+class ContainerCipher(
     private val suite: CipherSuite,
     iterations: Int = LOCK_ITERATIONS,
     leastIterations: Int = iterations,

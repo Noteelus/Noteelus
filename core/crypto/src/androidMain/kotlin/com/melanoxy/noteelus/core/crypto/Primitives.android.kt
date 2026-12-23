@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
-import com.melanoxy.noteelus.data.lock.secureRandomBytes
+import com.melanoxy.noteelus.core.crypto.lock.secureRandomBytes
 import java.nio.CharBuffer
 import java.security.MessageDigest
 import java.text.Normalizer
@@ -14,7 +14,7 @@ import javax.crypto.spec.SecretKeySpec
 // AES/GCM/NoPadding, HmacSHA256 and Normalizer are all in Android before the app's minSdk 26. Java
 // copies a key into its SecretKeySpec and its cipher's state, which nothing can wipe: they go with
 // the garbage collector
-internal actual fun platformCipherSuite(): CipherSuite? = JvmCipherSuite.suite
+actual fun platformCipherSuite(): CipherSuite? = JvmCipherSuite.suite
 
 private object JvmCipherSuite {
     val suite = CipherSuite(

@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.data.cipher
+package com.melanoxy.noteelus.core.crypto
 
 /**
  * Portable FIPS-197 AES-256 + NIST SP 800-38D GCM (12-byte IV, 16-byte tag) used by WebAssembly
  * targets where synchronous AES-GCM primitives are needed alongside async Web Crypto PBKDF2.
  * Round keys and working blocks are wiped in finally blocks; tag verification uses [sameBytes].
  */
-internal object PortableAesGcm : AesGcm {
+object PortableAesGcm : AesGcm {
 
     override fun seal(
         key: ByteArray,

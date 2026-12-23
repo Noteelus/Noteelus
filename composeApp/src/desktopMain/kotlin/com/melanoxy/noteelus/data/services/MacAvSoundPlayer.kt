@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.LongByReference
 import kotlinx.coroutines.CancellationException

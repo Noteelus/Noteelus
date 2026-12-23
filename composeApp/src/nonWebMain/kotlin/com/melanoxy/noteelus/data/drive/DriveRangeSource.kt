@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.cipher.CHUNK_BYTES
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
-import com.melanoxy.noteelus.data.cipher.SealedFileReader
+import com.melanoxy.noteelus.core.crypto.CHUNK_BYTES
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.SealedFileReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -350,7 +350,7 @@ private class SealedThreadSafeSource(
             val created = ioScope.async {
                 val decrypted = try {
                     reader.fetchAndDecryptChunkLockFree(chunkIndex, keyCopy)
-                } catch (e: com.melanoxy.noteelus.data.cipher.SealedFileDamagedException) {
+                } catch (e: com.melanoxy.noteelus.core.crypto.SealedFileDamagedException) {
                     withContext(NonCancellable) {
                         mutex.withLock { reader.invalidateCacheLocked() }
                     }

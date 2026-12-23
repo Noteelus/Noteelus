@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.vault
 
 import androidx.compose.ui.graphics.ImageBitmap
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.FileOpener

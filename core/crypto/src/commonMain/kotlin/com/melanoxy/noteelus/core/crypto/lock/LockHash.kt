@@ -1,13 +1,13 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.core.crypto.lock
 
 import kotlin.io.encoding.Base64
 
 // PBKDF2 with HMAC-SHA-256, done by the platform's own crypto: Java's on the Mac, Windows and
 // Android, CommonCrypto on iOS. Slow on purpose, so it runs off the main thread
-internal expect fun pbkdf2HmacSha256(password: String, salt: ByteArray, iterations: Int, keyBytes: Int): ByteArray
+expect fun pbkdf2HmacSha256(password: String, salt: ByteArray, iterations: Int, keyBytes: Int): ByteArray
 
 // Bytes from the system's secure random source
-internal expect fun secureRandomBytes(count: Int): ByteArray
+expect fun secureRandomBytes(count: Int): ByteArray
 
 // OWASP's count for PBKDF2-HMAC-SHA-256: about half a second on a phone
 const val LOCK_ITERATIONS = 600_000
@@ -18,7 +18,7 @@ private const val SCHEME = "pbkdf2-sha256"
 
 // What the lock keeps of a password: never the password, only a slow hash of it with a salt drawn
 // on this device, so two devices that share a password keep two different hashes
-internal class PasswordHash(val iterations: Int, val salt: ByteArray, val hash: ByteArray) {
+class PasswordHash(val iterations: Int, val salt: ByteArray, val hash: ByteArray) {
 
     fun matches(password: String): Boolean =
         constantTimeEquals(pbkdf2HmacSha256(password, salt, iterations, hash.size), hash)

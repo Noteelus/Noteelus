@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.cipher.ByteSink
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.ByteSink
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 
 // DEFLATE (RFC 1951) read in plain Kotlin, for the zips that other programs write: Finder, Windows
 // and the zip command compress what they put in a zip, and Noteelus's own are stored. Written once

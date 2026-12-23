@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.keychain
 
-import com.melanoxy.noteelus.data.lock.secureRandomBytes
+import com.melanoxy.noteelus.core.crypto.lock.secureRandomBytes
 import kotlin.math.log2
 
 data class PasswordGenOptions(

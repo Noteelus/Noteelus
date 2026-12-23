@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.vault.contents
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import java.io.ByteArrayOutputStream

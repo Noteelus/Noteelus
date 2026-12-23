@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.lock
 
+import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
+import com.melanoxy.noteelus.core.crypto.lock.PasswordHash
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.FakeDrive
