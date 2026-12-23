@@ -173,5 +173,4 @@ fun noteIconOf(raw: String?): NoteIcon? =
     if (raw.isNullOrEmpty()) null else NoteIcon.entries.firstOrNull { it.wireValue == raw }
 
 // Legacy accent colour helper kept for reading older synced/database values safely.
-fun noteIconColorOf(raw: String?): AccentColor? =
-    if (raw.isNullOrEmpty()) null else AccentColor.entries.firstOrNull { it.name == raw }
+fun noteIconColorOf(raw: String?): AccentColor? = AccentColor.fromWire(raw)

@@ -77,7 +77,9 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -123,9 +125,16 @@ import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
+import com.melanoxy.noteelus.ui.theme.LocalCustomColorPalette
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.argbToHex
+import com.melanoxy.noteelus.ui.theme.argbToHsv
+import com.melanoxy.noteelus.ui.theme.hexToArgb
+import com.melanoxy.noteelus.ui.theme.hsvToArgb
+import com.melanoxy.noteelus.ui.theme.swatchBorderColor
+import com.melanoxy.noteelus.ui.theme.swatchRingColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.skia.Image as SkiaImage
@@ -1419,76 +1428,11 @@ private val PopoverShadowBottom = 18.dp
 private val PopoverGap = 6.dp
 private val PopoverWindowMargin = 8.dp
 
-private fun colorLuminance(argb: Int): Double {
-    val r = (argb ushr 16) and 0xFF
-    val g = (argb ushr 8) and 0xFF
-    val b = argb and 0xFF
-    return 0.299 * r + 0.587 * g + 0.114 * b
-}
-
-private fun swatchBorderColor(argb: Int): Color =
-    if (colorLuminance(argb) > 195.0) Color.Black.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.24f)
-
-private fun swatchRingColor(argb: Int, fallbackNeutral: Color): Color {
-    val lum = colorLuminance(argb)
-    return if (lum > 225.0 || lum < 40.0) fallbackNeutral.copy(alpha = 0.45f) else Color(argb).copy(alpha = 0.45f)
-}
-
 private fun strokeLineWidthDp(preset: AnnotationStrokeSize): Dp = when (preset) {
     AnnotationStrokeSize.THIN -> 1.6.dp
     AnnotationStrokeSize.MEDIUM -> 2.6.dp
     AnnotationStrokeSize.THICK -> 3.8.dp
     AnnotationStrokeSize.EXTRA -> 5.0.dp
-}
-
-private fun argbToHsv(argb: Int): Triple<Float, Float, Float> {
-    val r = ((argb ushr 16) and 0xFF) / 255f
-    val g = ((argb ushr 8) and 0xFF) / 255f
-    val b = (argb and 0xFF) / 255f
-    val maxC = max(r, max(g, b))
-    val minC = min(r, min(g, b))
-    val delta = maxC - minC
-    val h = when {
-        delta == 0f -> 0f
-        maxC == r -> 60f * (((g - b) / delta) % 6f)
-        maxC == g -> 60f * (((b - r) / delta) + 2f)
-        else -> 60f * (((r - g) / delta) + 4f)
-    }.let { if (it < 0f) it + 360f else it }
-    val s = if (maxC == 0f) 0f else delta / maxC
-    return Triple(h, s, maxC)
-}
-
-private fun hsvToArgb(h: Float, s: Float, v: Float): Int {
-    val hue = ((h % 360f) + 360f) % 360f
-    val sat = s.coerceIn(0f, 1f)
-    val valC = v.coerceIn(0f, 1f)
-    val c = valC * sat
-    val x = c * (1f - kotlin.math.abs((hue / 60f) % 2f - 1f))
-    val m = valC - c
-    val (r1, g1, b1) = when {
-        hue < 60f -> Triple(c, x, 0f)
-        hue < 120f -> Triple(x, c, 0f)
-        hue < 180f -> Triple(0f, c, x)
-        hue < 240f -> Triple(0f, x, c)
-        hue < 300f -> Triple(x, 0f, c)
-        else -> Triple(c, 0f, x)
-    }
-    val ri = ((r1 + m) * 255f).roundToInt().coerceIn(0, 255)
-    val gi = ((g1 + m) * 255f).roundToInt().coerceIn(0, 255)
-    val bi = ((b1 + m) * 255f).roundToInt().coerceIn(0, 255)
-    return (0xFF shl 24) or (ri shl 16) or (gi shl 8) or bi
-}
-
-private fun formatHexRgb(argb: Int): String {
-    val rgb = argb and 0xFFFFFF
-    return "#" + rgb.toString(16).uppercase().padStart(6, '0')
-}
-
-private fun parseHexRgb(input: String): Int? {
-    val cleaned = input.trim().removePrefix("#")
-    if (cleaned.length != 6) return null
-    val rgb = cleaned.toIntOrNull(16) ?: return null
-    return (0xFF shl 24) or rgb
 }
 
 @Composable
@@ -1779,6 +1723,7 @@ internal fun AnnotationEditorToolbar(
                 }
 
                 if (colorOpen) {
+                    val palette = LocalCustomColorPalette.current
                     AnnotationFloatingPopover(onDismissRequest = ::dismissPopover) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1794,12 +1739,17 @@ internal fun AnnotationEditorToolbar(
                                 onToggleCustomPicker = {
                                     showCustomColorPicker = !showCustomColorPicker
                                 },
+                                savedCustomColors = palette.colors,
+                                onRemoveCustomColor = palette.removeColor,
                             )
                             if (showCustomColorPicker) {
                                 AnnotationCustomColorPickerCard(
                                     initialColorArgb = activeColorArgb,
                                     onColorChange = onSelectColor,
-                                    onConfirm = ::closePopover,
+                                    onConfirm = {
+                                        palette.addColor(argbToHex(activeColorArgb))
+                                        closePopover()
+                                    },
                                 )
                             }
                         }
@@ -1987,9 +1937,18 @@ internal fun AnnotationColorPopoverContent(
     onSelectColor: (Int) -> Unit,
     onToggleCustomPicker: () -> Unit,
     hoveredSwatchIndex: Int? = null,
+    savedCustomColors: List<String> = emptyList(),
+    onRemoveCustomColor: ((String) -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(10.dp)
-    val inPalette = ANNOTATION_COLOR_PALETTE.any { it.argb == activeColorArgb }
+    val builtInHexes = remember { ANNOTATION_COLOR_PALETTE.map { argbToHex(it.argb) }.toSet() }
+    val customSwatches = remember(savedCustomColors) {
+        savedCustomColors.filterNot { it in builtInHexes }.mapNotNull { hex ->
+            hexToArgb(hex)?.let { hex to it }
+        }
+    }
+    val inPalette = ANNOTATION_COLOR_PALETTE.any { it.argb == activeColorArgb } ||
+        customSwatches.any { it.second == activeColorArgb }
     Column(
         modifier = Modifier
             .captureWindowShadow(10.dp, Notee.colors.isDark)
@@ -2030,6 +1989,49 @@ internal fun AnnotationColorPopoverContent(
                             .clip(CircleShape)
                             .background(Color(swatch.argb))
                             .border(0.75.dp, swatchBorderColor(swatch.argb), CircleShape),
+                    )
+                }
+            }
+        }
+        customSwatches.forEach { (hex, argb) ->
+            val selected = activeColorArgb == argb
+            val interaction = remember { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            NoteeTooltip(labelResourceId = null, label = hex) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+                        .hoverable(interaction)
+                        .pointerInput(hex) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                        event.changes.forEach { it.consume() }
+                                        onRemoveCustomColor?.invoke(hex)
+                                    }
+                                }
+                            }
+                        }
+                        .clickable { onSelectColor(argb) }
+                        .pointerHoverIcon(PointerIcon.Hand),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .border(2.dp, swatchRingColor(argb, Notee.colors.text), CircleShape),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(Color(argb))
+                            .border(0.75.dp, swatchBorderColor(argb), CircleShape),
                     )
                 }
             }
@@ -2106,7 +2108,7 @@ internal fun AnnotationCustomColorPickerCard(
     var hue by remember { mutableStateOf(initHsv.first) }
     var sat by remember { mutableStateOf(initHsv.second) }
     var value by remember { mutableStateOf(initHsv.third) }
-    var hexText by remember { mutableStateOf(formatHexRgb(initialColorArgb)) }
+    var hexText by remember { mutableStateOf(argbToHex(initialColorArgb)) }
 
     val currentArgb = hsvToArgb(hue, sat, value)
     val shape = RoundedCornerShape(10.dp)
@@ -2116,7 +2118,7 @@ internal fun AnnotationCustomColorPickerCard(
         sat = s.coerceIn(0f, 1f)
         value = v.coerceIn(0f, 1f)
         val argb = hsvToArgb(hue, sat, value)
-        hexText = formatHexRgb(argb)
+        hexText = argbToHex(argb)
         onColorChange(argb)
     }
 
@@ -2238,7 +2240,7 @@ internal fun AnnotationCustomColorPickerCard(
                     onValueChange = { raw ->
                         val next = raw.take(7)
                         hexText = next
-                        parseHexRgb(next)?.let { parsed ->
+                        hexToArgb(next)?.let { parsed ->
                             val (nh, ns, nv) = argbToHsv(parsed)
                             hue = nh
                             sat = ns

@@ -748,7 +748,7 @@ class LanSpaceService(
 
     suspend fun joinLanRoom(room: LanRoomAnnouncement, peer: LanPeer): Long = withContext(NonCancellable) {
         val now = clock.now().toEpochMilliseconds()
-        val accent = room.accentColor?.let { raw -> runCatching { AccentColor.valueOf(raw) }.getOrNull() }
+        val accent = AccentColor.fromWire(room.accentColor)
         val existing = spaceDao.spaceByUuid(room.roomUuid)
         var sendLocalSnapshot = false
         val spaceId = if (existing != null) {
@@ -900,7 +900,7 @@ class LanSpaceService(
         val localMetaTs = space.updatedInstant.toEpochMilliseconds()
         if (probeMetaUpdatedAtMillis > 0L && isRemoteNewer(probeMetaUpdatedAtMillis, localMetaTs, peerDeviceId)) {
             val effectiveName = probeRoomName?.takeIf { it.isNotBlank() } ?: space.name
-            val probeAccent = probeAccentColor?.let { raw -> runCatching { AccentColor.valueOf(raw) }.getOrNull() }
+            val probeAccent = AccentColor.fromWire(probeAccentColor)
             var changed = false
             if (effectiveName != space.name) {
                 spaceDao.rename(space.id, effectiveName, probeMetaUpdatedAtMillis)
@@ -2644,7 +2644,7 @@ class LanSpaceService(
             } else {
                 prevSynced == null
             }
-            val targetAccent = accentColor?.let { raw -> runCatching { AccentColor.valueOf(raw) }.getOrNull() }
+            val targetAccent = AccentColor.fromWire(accentColor)
             val accentCanApply = (accentColor == null && roomMetaUpdatedAtMillis > 0L) || targetAccent != null
             var anyLocalWon = false
             var replyableLocalWon = false
@@ -2692,7 +2692,7 @@ class LanSpaceService(
                         replyableLocalWon = true
                         continue
                     }
-                    val color = ContainerColor.entries.firstOrNull { it.name == dto.color } ?: ContainerColor.Grey
+                    val color = ContainerColor.fromWire(dto.color)
                     val existing = sealedDao.containerByUuid(dto.uuid)
                     val localId = if (existing != null) {
                         if (existing.spaceId != null && existing.spaceId != space.id) {

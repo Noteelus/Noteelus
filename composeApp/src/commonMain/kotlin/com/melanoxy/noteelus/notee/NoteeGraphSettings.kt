@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
 import kotlin.math.roundToInt
 
 // The settings of a graph, at the end of its fence line, read as the attributes of a directive:
@@ -16,6 +18,9 @@ val NOTEE_GRAPH_HEIGHTS = 120..600
 // The colours a series can be given by name, in the order the series take them when the fence names
 // none: the first four are the colours graphs always had
 val NOTEE_GRAPH_COLORS = listOf("orange", "blue", "gold", "green", "violet", "pink", "teal", "red")
+
+fun isValidNoteeGraphColor(token: String): Boolean =
+    token in NOTEE_GRAPH_COLORS || normalizeHexColor(token) != null
 
 // The kinds of graph, as their fence words write them: graph alone is a line graph
 val NOTEE_GRAPH_KINDS = listOf("line", "bar", "pie")
@@ -34,7 +39,7 @@ fun readNoteeGraphSettings(fenceTitle: String): NoteeGraphSettings {
     val height = attributes.valueOf("height")?.text?.toDoubleOrNull()?.takeIf { it.isFinite() }
         ?.roundToInt()?.coerceIn(NOTEE_GRAPH_HEIGHTS) ?: NOTEE_GRAPH_HEIGHT
     val colors = attributes.valueOf("colors")?.let { noteeListItems(it.typed) }.orEmpty()
-        .map { name -> name.trimNoteeSpaces().lowercase().takeIf { it in NOTEE_GRAPH_COLORS } }
+        .map { name -> name.trimNoteeSpaces().lowercase().takeIf(::isValidNoteeGraphColor) }
     return NoteeGraphSettings(height, colors)
 }
 
@@ -75,13 +80,14 @@ fun noteeGraphHeightWrite(fenceBlock: String, height: Int): List<NoteeEdit>? {
 // get the name of the one they have, so that they keep it
 fun noteeGraphColorWrite(fenceBlock: String, rank: Int, color: String): List<NoteeEdit>? {
     val fence = fenceLineOf(fenceBlock) ?: return null
-    if (color !in NOTEE_GRAPH_COLORS || rank < 0) return null
+    val normalized = if (color in NOTEE_GRAPH_COLORS) color else toNoteeColorCode(color) ?: return null
+    if (rank < 0) return null
     // The names as typed, those this app does not know included: only the one of this rank changes
     val typed = fence.attributes?.valueOf("colors")?.let { noteeListItems(it.typed) }.orEmpty().toMutableList()
     while (typed.size <= rank) typed += noteeGraphDefaultColorName(typed.size)
-    typed[rank] = color
+    typed[rank] = normalized
     if (typed.any { name -> name.isEmpty() || name.any { it.isNoteeSpace() || it in "\"“”«»{}`," } }) return null
-    return settingWrite(fence, "colors", typed.joinToString(",")) { it.colors.getOrNull(rank) == color }
+    return settingWrite(fence, "colors", typed.joinToString(",")) { it.colors.getOrNull(rank) == normalized }
 }
 
 // Writes value over the one of the setting of this name, or adds the setting at the end of the

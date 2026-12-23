@@ -1214,7 +1214,10 @@ fun SettingsScreen(
                     accentColorOf(AccentColor.Gold) to stringResource(Res.string.settings_accent_gold),
                 )
                 val themeSubtitlePart = themeOptions[ThemeMode.entries.indexOf(preferences.themeMode)]
-                val accentSubtitlePart = accentSwatches[AccentColor.entries.indexOf(preferences.accentColor)].second
+                val accentSubtitlePart = when (val accent = preferences.accentColor) {
+                    is AccentColor.Custom -> accent.hex
+                    else -> accentSwatches[AccentColor.entries.indexOf(accent).coerceAtLeast(0)].second
+                }
                 val editorSubtitle = "${preferences.editorFont.displayName} · ${paneFont.displayName} · ${(preferences.textScale * 100f).roundToInt()} %"
 
                 if (hasLaterVisibleSection(
@@ -1270,6 +1273,8 @@ fun SettingsScreen(
                                         swatches = accentSwatches,
                                         selectedIndex = AccentColor.entries.indexOf(preferences.accentColor),
                                         onSelect = { index -> launchPref { setAccentColor(AccentColor.entries[index]) } },
+                                        selectedCustomHex = (preferences.accentColor as? AccentColor.Custom)?.hex,
+                                        onSelectCustomHex = { hex -> launchPref { setAccentColor(AccentColor.Custom(hex)) } },
                                     )
                                 })
                             },

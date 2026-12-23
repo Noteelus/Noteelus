@@ -138,10 +138,7 @@ internal fun formatAgendaEventShortMeta(
     return "$dateLabel · $startHm–$endHm"
 }
 
-fun magnetColorOf(colorName: String?): Color {
-    val enumVal = ContainerColor.entries.firstOrNull { it.name == colorName } ?: ContainerColor.Grey
-    return containerSwatchOf(enumVal)
-}
+fun magnetColorOf(colorName: String?): Color = containerSwatchOf(ContainerColor.fromWire(colorName))
 
 fun parseHexColorOrNull(hex: String?): Color? {
     val clean = hex?.trim()?.removePrefix("#") ?: return null

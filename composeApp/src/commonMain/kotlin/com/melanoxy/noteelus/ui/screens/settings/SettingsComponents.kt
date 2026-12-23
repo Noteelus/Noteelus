@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,8 +55,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeAddColorDot
+import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeColorPickerPopup
+import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeCustomColorPickerCard
+import com.melanoxy.noteelus.ui.theme.LocalCustomColorPalette
+import com.melanoxy.noteelus.ui.theme.colorToHex
+import com.melanoxy.noteelus.ui.theme.hexToArgb
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.ui.theme.parseHexColor
+import com.melanoxy.noteelus.ui.theme.swatchBorderColor
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -740,12 +754,39 @@ fun SettingsSlider(
     )
 }
 
-// The accents as dots, the one in use ringed in its own colour
+// The accents as dots, the one in use ringed in its own colour. When onSelectCustomHex is provided,
+// saved custom colors from LocalCustomColorPalette and a `+` button to create new ones are shown.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsAccentDots(swatches: List<Pair<Color, String>>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+fun SettingsAccentDots(
+    swatches: List<Pair<Color, String>>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    selectedCustomHex: String? = null,
+    onSelectCustomHex: ((String) -> Unit)? = null,
+) {
+    val palette = LocalCustomColorPalette.current
+    var showPicker by remember { mutableStateOf(false) }
+    val normalizedSelected = remember(selectedCustomHex) { normalizeHexColor(selectedCustomHex) }
+    val builtInHexes = remember(swatches) { swatches.map { colorToHex(it.first) }.toSet() }
+    val extraHexes = if (onSelectCustomHex == null) {
+        emptyList()
+    } else {
+        buildList {
+            palette.colors.forEach { if (it !in builtInHexes) add(it) }
+            if (normalizedSelected != null && normalizedSelected !in builtInHexes && normalizedSelected !in this) {
+                add(normalizedSelected)
+            }
+        }
+    }
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         swatches.forEachIndexed { index, (color, name) ->
-            val isLit = index == selectedIndex
+            val isLit = normalizedSelected == null && index == selectedIndex
             Box(
                 Modifier.size(22.dp)
                     .border(1.5.dp, if (isLit) color else Color.Transparent, CircleShape)
@@ -756,6 +797,60 @@ fun SettingsAccentDots(swatches: List<Pair<Color, String>>, selectedIndex: Int, 
                     .semantics { selected = isLit; contentDescription = name }
                     .clickable(role = Role.Button) { onSelect(index) }
             )
+        }
+        if (onSelectCustomHex != null) {
+            extraHexes.forEach { hex ->
+                val color = parseHexColor(hex) ?: return@forEach
+                val argb = hexToArgb(hex) ?: return@forEach
+                val isLit = normalizedSelected == hex
+                Box(
+                    Modifier.size(22.dp)
+                        .border(1.5.dp, if (isLit) color else Color.Transparent, CircleShape)
+                        .padding(3.5.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                        .border(0.75.dp, swatchBorderColor(argb), CircleShape)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .pointerInput(hex) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                        event.changes.forEach { it.consume() }
+                                        palette.removeColor(hex)
+                                    }
+                                }
+                            }
+                        }
+                        .semantics { selected = isLit; contentDescription = hex }
+                        .clickable(role = Role.Button) { onSelectCustomHex(hex) }
+                )
+            }
+            Box {
+                NoteeAddColorDot(
+                    size = 22.dp,
+                    onClick = { showPicker = !showPicker },
+                )
+                if (showPicker) {
+                    NoteeColorPickerPopup(onDismiss = { showPicker = false }) {
+                        NoteeCustomColorPickerCard(
+                            initialHex = normalizedSelected,
+                            savedColors = palette.colors,
+                            onSelectSaved = { hex ->
+                                showPicker = false
+                                onSelectCustomHex(hex)
+                            },
+                            onRemoveSaved = palette.removeColor,
+                            onConfirm = { hex ->
+                                val saved = palette.addColor(hex) ?: hex
+                                showPicker = false
+                                onSelectCustomHex(saved)
+                            },
+                            onCancel = { showPicker = false },
+                        )
+                    }
+                }
+            }
         }
     }
 }

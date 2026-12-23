@@ -714,7 +714,7 @@ internal class DriveSyncEngine(
             return true
         }
         val state = remote.spaceState
-        val color = AccentColor.entries.firstOrNull { it.name == state.color }
+        val color = AccentColor.fromWire(state.color)
         val collides = rawDao.anySpaceByUuid(uuid) != null
         val localUuid = if (collides) Uuid.random().toString() else uuid
         val remoteUuid = if (collides) uuid else null
@@ -754,7 +754,7 @@ internal class DriveSyncEngine(
             val written = rawDao.updateSpaceIfUnchanged(
                 local.id,
                 merged.name,
-                AccentColor.entries.firstOrNull { it.name == merged.color },
+                AccentColor.fromWire(merged.color),
                 local.position,
                 deletedAt,
                 now(),

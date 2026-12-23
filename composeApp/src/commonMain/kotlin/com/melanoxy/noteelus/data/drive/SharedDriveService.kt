@@ -1310,8 +1310,7 @@ class SharedDriveService(
 
             SHARED_KIND_CONTAINER -> {
                 val containerTitle = manifest.title
-                val color = ContainerColor.entries.firstOrNull { it.name == manifest.color }
-                    ?: ContainerColor.Grey
+                val color = ContainerColor.fromWire(manifest.color)
                 val containerId = upsertMaterializedContainer(
                     existingContainerId = link.localContainerId,
                     name = containerTitle,

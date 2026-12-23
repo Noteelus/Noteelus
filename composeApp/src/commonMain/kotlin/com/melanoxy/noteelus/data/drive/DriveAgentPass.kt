@@ -737,8 +737,7 @@ internal class DriveAgentPass(
 }
 
 private fun parseContainerColorIgnoreCase(raw: String?): ContainerColor =
-    raw?.let { wanted -> ContainerColor.entries.firstOrNull { it.name.equals(wanted.trim(), ignoreCase = true) } }
-        ?: ContainerColor.Grey
+    ContainerColor.fromWire(raw)
 
 internal fun uniqueTitle(baseTitle: String, existingLowercase: Set<String>): String {
     if (baseTitle.lowercase() !in existingLowercase) return baseTitle

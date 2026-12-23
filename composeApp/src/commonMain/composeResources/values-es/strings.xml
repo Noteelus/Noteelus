@@ -2654,4 +2654,7 @@
     <string name="gallery_confirm_delete_standalone_message">Este archivo solo está guardado en Multimedia y se eliminará de forma permanente.</string>
     <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 archivo importado a Multimedia</item><item quantity="other">%1$d archivos importados a Multimedia</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 archivo eliminado</item><item quantity="other">%1$d archivos eliminados</item></plurals>
+    <string name="color_add_custom">Añadir color personalizado</string>
+    <string name="color_custom_remove">Eliminar color</string>
+    <string name="color_custom_confirm">OK</string>
 </resources>

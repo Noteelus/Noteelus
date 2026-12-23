@@ -4569,7 +4569,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // the containers
     private fun createContainer() {
         val nameMutableStateFlow = MutableStateFlow("")
-        val colorMutableStateFlow = MutableStateFlow(ContainerColor.Grey)
+        val colorMutableStateFlow = MutableStateFlow<ContainerColor>(ContainerColor.Grey)
         val isKeychainMutableStateFlow = if (containerDialogs?.vault?.isAvailable == true) MutableStateFlow(false) else null
         noteeManager.triggerNoteeDialogBox(
             noteeDialogBoxStateItem = NoteeDialogBoxStateItem(

@@ -1900,9 +1900,7 @@ class McpServerEngine(
     )
 
     private fun parseContainerColor(raw: String?): ContainerColor =
-        raw?.trim()?.takeIf { it.isNotEmpty() }
-            ?.let { needle -> ContainerColor.entries.firstOrNull { it.name.equals(needle, ignoreCase = true) } }
-            ?: ContainerColor.Grey
+        ContainerColor.fromWire(raw)
 
     private fun NoteeEditOutcome.toPair(): Pair<String?, String?> = when (this) {
         is NoteeEditOutcome.Updated -> newContent to null

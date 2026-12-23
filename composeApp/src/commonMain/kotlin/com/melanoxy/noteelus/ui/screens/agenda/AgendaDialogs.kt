@@ -108,10 +108,12 @@ import org.koin.mp.KoinPlatform
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.ui.components.fileTree.containerSwatches
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerContent
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
@@ -4193,7 +4195,7 @@ fun AgendaMagnetManagerDialog(
     var editingUuid by remember { mutableStateOf<String?>(null) }
     var label by remember { mutableStateOf("") }
     var iconKey by remember { mutableStateOf("run") }
-    var color by remember { mutableStateOf(ContainerColor.Green) }
+    var color by remember { mutableStateOf<ContainerColor>(ContainerColor.Green) }
     var recurrenceMask by remember { mutableStateOf(0) }
     var iconSearchQuery by remember { mutableStateOf("") }
     val isTouch = getPlatform().platformCategory == PlatformCategory.MOBILE
@@ -4237,7 +4239,7 @@ fun AgendaMagnetManagerDialog(
                 if (templates.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         templates.forEach { tmpl ->
-                            val swatch = containerSwatchOf(ContainerColor.entries.firstOrNull { it.name == tmpl.color } ?: ContainerColor.Grey)
+                            val swatch = containerSwatchOf(ContainerColor.fromWire(tmpl.color))
                             val isSelected = editingUuid == tmpl.uuid
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -4254,7 +4256,7 @@ fun AgendaMagnetManagerDialog(
                                         editingUuid = tmpl.uuid
                                         label = tmpl.label
                                         iconKey = agendaNoteIconFor(tmpl.iconKey).wireValue
-                                        color = ContainerColor.entries.firstOrNull { it.name == tmpl.color } ?: ContainerColor.Grey
+                                        color = ContainerColor.fromWire(tmpl.color)
                                         recurrenceMask = tmpl.defaultRecurrenceMask
                                     }
                                     .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -4380,24 +4382,13 @@ fun AgendaMagnetManagerDialog(
                     text = stringResource(Res.string.agenda_magnet_color_label),
                     style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ContainerColor.entries.forEach { candidate ->
-                        val swatch = containerSwatchOf(candidate)
-                        val selected = color == candidate
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(swatch)
-                                .border(
-                                    width = if (selected) 2.5.dp else 1.dp,
-                                    color = if (selected) Notee.colors.text else Color.Transparent,
-                                    shape = CircleShape,
-                                )
-                                .clickable { color = candidate },
-                        )
-                    }
-                }
+                SettingsAccentDots(
+                    swatches = containerSwatches(),
+                    selectedIndex = ContainerColor.entries.indexOf(color),
+                    onSelect = { color = ContainerColor.entries[it] },
+                    selectedCustomHex = (color as? ContainerColor.Custom)?.hex,
+                    onSelectCustomHex = { color = ContainerColor.Custom(it) },
+                )
 
                 Text(
                     text = stringResource(Res.string.agenda_magnet_repeat_days_label),

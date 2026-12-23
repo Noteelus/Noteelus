@@ -21,7 +21,7 @@ internal fun noteeCellSettingsOf(text: String, textStart: Int, textEnd: Int): No
         // The first bg is the one read; a second one, a flag or a name not known is ignored
         val isFirst = attribute.name.equals(NOTEE_CELL_BACKGROUND, ignoreCase = true) && !hasBackground
         val colour = attribute.value?.takeIf { it.kind == NoteeValueKind.Bare || it.kind == NoteeValueKind.Quoted }
-            ?.let { value -> NoteeColor.entries.firstOrNull { it.code.equals(value.text, ignoreCase = true) } }
+            ?.let { value -> NoteeColor.fromCode(value.text) }
         if (isFirst) hasBackground = true
         if (isFirst && colour != null) background = colour else hasIgnoredKeys = true
     }

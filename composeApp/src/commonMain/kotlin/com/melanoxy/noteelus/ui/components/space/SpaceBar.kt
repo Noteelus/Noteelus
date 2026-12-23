@@ -181,6 +181,7 @@ fun accentSwatches(): List<Pair<Color, String>> = AccentColor.entries.map { colo
             AccentColor.Green -> Res.string.settings_accent_green
             AccentColor.Violet -> Res.string.settings_accent_violet
             AccentColor.Gold -> Res.string.settings_accent_gold
+            is AccentColor.Custom -> Res.string.settings_accent_coral
         }
     )
 }
@@ -237,6 +238,8 @@ fun spaceMenuEntries(
                         swatches = swatches,
                         selectedIndex = space.accentColor?.let { AccentColor.entries.indexOf(it) },
                         onSelect = { onSetAccentColor(AccentColor.entries[it]) },
+                        selectedCustomHex = (space.accentColor as? AccentColor.Custom)?.hex,
+                        onSelectCustomHex = { onSetAccentColor(AccentColor.Custom(it)) },
                     ),
                 ),
             )
@@ -1026,10 +1029,19 @@ fun SpaceNameAndColorFields(
                     ),
                 )
             }
-            SettingsAccentDots(swatches, selectedIndex) { idx ->
-                val clicked = AccentColor.entries[idx]
-                color.value = if (chosen == clicked) null else clicked
-            }
+            SettingsAccentDots(
+                swatches = swatches,
+                selectedIndex = selectedIndex,
+                onSelect = { idx ->
+                    val clicked = AccentColor.entries[idx]
+                    color.value = if (chosen == clicked) null else clicked
+                },
+                selectedCustomHex = (chosen as? AccentColor.Custom)?.hex,
+                onSelectCustomHex = { hex ->
+                    val clicked = AccentColor.Custom(hex)
+                    color.value = if (chosen == clicked) null else clicked
+                },
+            )
         }
     }
 }

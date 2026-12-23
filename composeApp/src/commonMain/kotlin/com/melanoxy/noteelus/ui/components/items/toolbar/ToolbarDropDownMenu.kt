@@ -21,13 +21,30 @@ fun ToolbarDropDownMenu(
 ) {
     val entries = toolbarItems.filterNot { it.isSpacer }.flatMap { item ->
         val dropdownItems = item.dropdownItems
+        val customColorHex = item.onSelectCustomColorHex
+        val mappedEntries: List<NoteeMenuEntry> = if (dropdownItems != null) {
+            buildList {
+                addAll(dropdownItems.map { it.toEntry() })
+                if (customColorHex != null) {
+                    add(NoteeMenuEntry.Divider)
+                    add(
+                        NoteeMenuEntry.Swatches(
+                            swatches = emptyList(),
+                            selectedIndex = null,
+                            onSelect = {},
+                            onSelectCustomHex = customColorHex,
+                        )
+                    )
+                }
+            }
+        } else emptyList()
         when {
-            dropdownItems != null && directAccessToSubMenu -> dropdownItems.map { it.toEntry() }
+            dropdownItems != null && directAccessToSubMenu -> mappedEntries
             dropdownItems != null -> listOf(
                 NoteeMenuEntry.SubMenu(
                     label = stringResource(item.labelResourceId!!),
                     icon = item.icon,
-                    entries = dropdownItems.map { it.toEntry() },
+                    entries = mappedEntries,
                 )
             )
             else -> listOf(

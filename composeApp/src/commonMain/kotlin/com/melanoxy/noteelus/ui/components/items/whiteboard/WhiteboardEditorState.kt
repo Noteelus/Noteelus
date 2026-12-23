@@ -84,15 +84,15 @@ class WhiteboardEditorState(
     var lastConnectorTool by mutableStateOf(WhiteboardTool.ARROW)
 
     // Tool defaults
-    var defaultStrokeColor by mutableStateOf(BoardColor.DEFAULT)
-    var defaultFillColor by mutableStateOf(BoardColor.ACCENT)
+    var defaultStrokeColor by mutableStateOf<BoardColor>(BoardColor.DEFAULT)
+    var defaultFillColor by mutableStateOf<BoardColor>(BoardColor.ACCENT)
     var defaultFillStyle by mutableStateOf(BoardFillStyle.TINT)
     var defaultStrokeStyle by mutableStateOf(BoardStrokeStyle.SOLID)
     var defaultStrokeWidth by mutableStateOf(BoardStrokeWidth.MEDIUM)
     var defaultTextSize by mutableStateOf(BoardTextSize.M)
     var defaultTextAlign by mutableStateOf(BoardTextAlign.CENTER)
     var defaultFontStyle by mutableStateOf(BoardFontStyle.SANS)
-    var defaultStickyColor by mutableStateOf(BoardColor.GOLD)
+    var defaultStickyColor by mutableStateOf<BoardColor>(BoardColor.GOLD)
     var defaultRouting by mutableStateOf(BoardConnectorRouting.ELBOW)
     var defaultStartHead by mutableStateOf(BoardArrowHead.NONE)
     var defaultEndHead by mutableStateOf(BoardArrowHead.OPEN)

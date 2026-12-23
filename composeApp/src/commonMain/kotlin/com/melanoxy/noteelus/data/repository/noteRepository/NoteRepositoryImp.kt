@@ -1242,7 +1242,7 @@ class NoteRepositoryImp(
                     if (existing.deletedAt != null) sDao.restoreSpaceRow(existing.id, now.toEpochMilliseconds())
                     existing.id
                 } else {
-                    val accent = AccentColor.entries.firstOrNull { it.name.equals(meta.accentColor, ignoreCase = true) }
+                    val accent = AccentColor.fromWire(meta.accentColor)
                     createSpace(name = meta.name, accentColor = accent, driveAccountEmail = null, uuid = meta.uuid)
                 }
                 spaceIdByFolder[meta.folder] = spaceId

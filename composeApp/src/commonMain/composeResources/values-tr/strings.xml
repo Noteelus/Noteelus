@@ -2654,4 +2654,7 @@
     <string name="gallery_confirm_delete_standalone_message">Bu dosya yalnızca Medya’da saklanıyor ve kalıcı olarak silinecek.</string>
     <plurals name="snackbar_gallery_files_imported"><item quantity="one">1 dosya Medya’ya içe aktarıldı</item><item quantity="other">%1$d dosya Medya’ya içe aktarıldı</item></plurals>
     <plurals name="snackbar_gallery_standalone_deleted"><item quantity="one">1 dosya silindi</item><item quantity="other">%1$d dosya silindi</item></plurals>
+    <string name="color_add_custom">Özel renk ekle</string>
+    <string name="color_custom_remove">Rengi kaldır</string>
+    <string name="color_custom_confirm">OK</string>
 </resources>

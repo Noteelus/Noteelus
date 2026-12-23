@@ -457,13 +457,10 @@ private fun b2StyleKind(source: String, style: IntArray): Any? {
     return when (source[openFrom]) {
         '*' -> if (openTo - openFrom == 2) NoteeSpan.Bold::class else NoteeSpan.Italic::class
         '~' -> NoteeSpan.Strike::class
-        ':' -> when (source.substring(openFrom + 1, openTo - 1)) {
-            "red" -> NoteeColor.Red
-            "green" -> NoteeColor.Green
-            "blue" -> NoteeColor.Blue
+        ':' -> when (val name = source.substring(openFrom + 1, openTo - 1)) {
             "hl" -> NoteeSpan.Highlight::class
             "u" -> NoteeSpan.Underline::class
-            else -> null
+            else -> NoteeColor.fromCode(name)
         }
         else -> null
     }

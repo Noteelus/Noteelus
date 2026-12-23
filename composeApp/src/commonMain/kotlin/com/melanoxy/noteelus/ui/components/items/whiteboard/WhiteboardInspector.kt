@@ -28,13 +28,30 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeAddColorDot
+import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeColorPickerPopup
+import com.melanoxy.noteelus.ui.components.items.colorPicker.NoteeCustomColorPickerCard
+import com.melanoxy.noteelus.ui.theme.LocalCustomColorPalette
+import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.ui.theme.colorToHex
+import com.melanoxy.noteelus.ui.theme.hexToArgb
+import com.melanoxy.noteelus.ui.theme.normalizeHexColor
+import com.melanoxy.noteelus.ui.theme.parseHexColor
+import com.melanoxy.noteelus.ui.theme.swatchBorderColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -242,62 +259,48 @@ fun WhiteboardInspectorBody(
     ) {
         if (showStrokeColor) {
             SectionLabel(stringResource(Res.string.whiteboard_style_stroke))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                INSPECTOR_COLORS.forEach { c ->
-                    ColorDot(
-                        color = WhiteboardPalette.swatchColor(c, colors),
-                        selected = activeStrokeColor == c,
-                        onClick = {
-                            state.defaultStrokeColor = c
-                            state.applyStyleToSelection { el ->
-                                when (el) {
-                                    is BoardElement.Shape -> el.copy(strokeColor = c)
-                                    is BoardElement.Connector -> el.copy(strokeColor = c)
-                                    is BoardElement.Freehand -> el.copy(strokeColor = c)
-                                    is BoardElement.TextBlock -> el.copy(color = c)
-                                    is BoardElement.Frame -> el.copy(tintColor = c)
-                                    else -> el
-                                }
-                            }
-                        },
-                    )
-                }
-            }
+            WhiteboardColorSwatchRow(
+                activeColor = activeStrokeColor,
+                colors = colors,
+                onSelect = { c ->
+                    state.defaultStrokeColor = c
+                    state.applyStyleToSelection { el ->
+                        when (el) {
+                            is BoardElement.Shape -> el.copy(strokeColor = c)
+                            is BoardElement.Connector -> el.copy(strokeColor = c)
+                            is BoardElement.Freehand -> el.copy(strokeColor = c)
+                            is BoardElement.TextBlock -> el.copy(color = c)
+                            is BoardElement.Frame -> el.copy(tintColor = c)
+                            else -> el
+                        }
+                    }
+                },
+            )
         }
 
         if (showFill) {
             SectionLabel(stringResource(Res.string.whiteboard_style_fill))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                INSPECTOR_COLORS.forEach { c ->
-                    ColorDot(
-                        color = WhiteboardPalette.swatchColor(c, colors),
-                        selected = activeFillColor == c,
-                        onClick = {
-                            if (state.activeTool == WhiteboardTool.STICKY || (selected.isNotEmpty() && selected.all { it is BoardElement.StickyNote })) {
-                                state.defaultStickyColor = c
-                            } else {
-                                state.defaultFillColor = c
-                            }
-                            state.applyStyleToSelection { el ->
-                                when (el) {
-                                    is BoardElement.Shape -> el.copy(
-                                        fillColor = c,
-                                        fillStyle = if (el.fillStyle == BoardFillStyle.NONE) BoardFillStyle.TINT else el.fillStyle,
-                                    )
-                                    is BoardElement.StickyNote -> el.copy(color = c)
-                                    else -> el
-                                }
-                            }
-                        },
-                    )
-                }
-            }
+            WhiteboardColorSwatchRow(
+                activeColor = activeFillColor,
+                colors = colors,
+                onSelect = { c ->
+                    if (state.activeTool == WhiteboardTool.STICKY || (selected.isNotEmpty() && selected.all { it is BoardElement.StickyNote })) {
+                        state.defaultStickyColor = c
+                    } else {
+                        state.defaultFillColor = c
+                    }
+                    state.applyStyleToSelection { el ->
+                        when (el) {
+                            is BoardElement.Shape -> el.copy(
+                                fillColor = c,
+                                fillStyle = if (el.fillStyle == BoardFillStyle.NONE) BoardFillStyle.TINT else el.fillStyle,
+                            )
+                            is BoardElement.StickyNote -> el.copy(color = c)
+                            else -> el
+                        }
+                    }
+                },
+            )
 
             if (selected.any { it is BoardElement.Shape } || (selected.isEmpty() && state.activeTool != WhiteboardTool.STICKY)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
@@ -596,6 +599,96 @@ private fun SectionLabel(text: String) {
         fontWeight = FontWeight.SemiBold,
         color = Notee.colors.textMuted,
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhiteboardColorSwatchRow(
+    activeColor: BoardColor,
+    colors: NoteeColors,
+    onSelect: (BoardColor) -> Unit,
+) {
+    val palette = LocalCustomColorPalette.current
+    var showPicker by remember { mutableStateOf(false) }
+    val selectedCustomHex = (activeColor as? BoardColor.Custom)?.hex?.let(::normalizeHexColor)
+    val builtInHexes = remember(colors) {
+        INSPECTOR_COLORS.map { colorToHex(WhiteboardPalette.swatchColor(it, colors)) }.toSet()
+    }
+    val extraHexes = buildList {
+        palette.colors.forEach { if (it !in builtInHexes) add(it) }
+        if (selectedCustomHex != null && selectedCustomHex !in builtInHexes && selectedCustomHex !in this) {
+            add(selectedCustomHex)
+        }
+    }
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        INSPECTOR_COLORS.forEach { c ->
+            ColorDot(
+                color = WhiteboardPalette.swatchColor(c, colors),
+                selected = activeColor == c,
+                onClick = { onSelect(c) },
+            )
+        }
+        extraHexes.forEach { hex ->
+            val swatch = parseHexColor(hex) ?: return@forEach
+            val argb = hexToArgb(hex) ?: return@forEach
+            val isLit = selectedCustomHex == hex
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(swatch)
+                    .border(
+                        width = if (isLit) 2.dp else 0.75.dp,
+                        color = if (isLit) colors.accent else swatchBorderColor(argb),
+                        shape = CircleShape,
+                    )
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .pointerInput(hex) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                    event.changes.forEach { it.consume() }
+                                    palette.removeColor(hex)
+                                }
+                            }
+                        }
+                    }
+                    .semantics { contentDescription = hex }
+                    .clickable(role = Role.Button) { onSelect(BoardColor.Custom(hex)) },
+            )
+        }
+        Box {
+            NoteeAddColorDot(
+                size = 22.dp,
+                onClick = { showPicker = !showPicker },
+            )
+            if (showPicker) {
+                NoteeColorPickerPopup(onDismiss = { showPicker = false }) {
+                    NoteeCustomColorPickerCard(
+                        initialHex = selectedCustomHex,
+                        savedColors = palette.colors,
+                        onSelectSaved = { hex ->
+                            showPicker = false
+                            onSelect(BoardColor.Custom(hex))
+                        },
+                        onRemoveSaved = palette.removeColor,
+                        onConfirm = { hex ->
+                            val saved = palette.addColor(hex) ?: hex
+                            showPicker = false
+                            onSelect(BoardColor.Custom(saved))
+                        },
+                        onCancel = { showPicker = false },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

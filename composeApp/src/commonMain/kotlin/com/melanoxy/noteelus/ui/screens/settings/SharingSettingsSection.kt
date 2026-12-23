@@ -1206,5 +1206,4 @@ private fun DetectedLanPeerRow(
     }
 }
 
-private fun parseAccentColorOrNull(name: String?): AccentColor? =
-    name?.let { raw -> AccentColor.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } }
+private fun parseAccentColorOrNull(name: String?): AccentColor? = AccentColor.fromWire(name)

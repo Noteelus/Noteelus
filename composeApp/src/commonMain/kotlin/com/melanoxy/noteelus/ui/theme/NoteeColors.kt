@@ -70,6 +70,7 @@ fun accentColorOf(accent: AccentColor): Color = when (accent) {
     AccentColor.Green -> ForestGreenColor
     AccentColor.Violet -> Color(0xFFa594f0)
     AccentColor.Gold -> AmberGoldColor
+    is AccentColor.Custom -> parseHexColor(accent.hex) ?: CoralOrangeColor
 }
 
 // A container's colour, the same in both themes: the accent of that name, or a grey that reads on
@@ -81,6 +82,7 @@ fun containerSwatchOf(color: ContainerColor): Color = when (color) {
     ContainerColor.Violet -> accentColorOf(AccentColor.Violet)
     ContainerColor.Gold -> accentColorOf(AccentColor.Gold)
     ContainerColor.Grey -> CloudyGrayColor
+    is ContainerColor.Custom -> parseHexColor(color.hex) ?: CloudyGrayColor
 }
 
 fun lightNoteeColors(accent: AccentColor = AccentColor.Coral) = NoteeColors(

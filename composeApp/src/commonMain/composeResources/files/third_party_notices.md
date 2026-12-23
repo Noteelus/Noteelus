@@ -333,14 +333,14 @@ SOFTWARE.
 
 ## 6. Bundled Fonts (SIL OFL 1.1)
 
-- **IBM Plex Mono** (`composeApp/src/commonMain/composeResources/font/ibm_plex_mono_regular.ttf`)
-  - **Upstream URL**: https://github.com/google/fonts/tree/main/ofl/ibmplexmono
+- **Space Mono** (`composeApp/src/commonMain/composeResources/font/space_mono_regular.ttf`)
+  - **Upstream URL**: https://github.com/google/fonts/tree/main/ofl/spacemono
   - **Licence (SPDX)**: OFL-1.1
-  - **Copyright**: `Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"`
-- **PT Mono** (`composeApp/src/commonMain/composeResources/font/pt_mono_regular.ttf`)
-  - **Upstream URL**: https://github.com/google/fonts/tree/main/ofl/ptmono
+  - **Copyright**: `Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)`
+- **Cascadia Code** (`composeApp/src/commonMain/composeResources/font/cascadia_code_regular.ttf`)
+  - **Upstream URL**: https://github.com/microsoft/cascadia-code
   - **Licence (SPDX)**: OFL-1.1
-  - **Copyright**: `Copyright (c) 2011, ParaType Ltd. (http://www.paratype.com/public), with Reserved Font Names "PT Sans", "PT Serif", "PT Mono" and "ParaType".`
+  - **Copyright**: `Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.`
 - **Literata** (`composeApp/src/commonMain/composeResources/font/literata_{regular,medium,semi_bold,bold}.ttf`)
   - **Upstream URL**: https://github.com/googlefonts/literata
   - **Licence (SPDX)**: OFL-1.1

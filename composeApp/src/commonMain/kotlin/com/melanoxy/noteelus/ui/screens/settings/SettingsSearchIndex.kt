@@ -638,7 +638,7 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("ed_tables", SettingsSection.EDITOR, tAlignTables, "", secEditor, "markdown tables pipe alignment tableaux aligner"))
             add(SettingsSearchEntry("ed_identifiers", SettingsSection.EDITOR, tIdentifiers, "", secEditor, "uuid block ids identifiants blocs"))
             add(SettingsSearchEntry("ed_scroll_sync", SettingsSection.EDITOR, tScrollSync, "", secEditor, "split pane preview scroll synchronization défilement synchronisé", isAvailable = isDesktop))
-            add(SettingsSearchEntry("ed_font_size", SettingsSection.EDITOR, "$tEditorFont · $tPrettyFont · $tTextSize", "", secEditor, "jetbrains mono ibm plex pt mono inter literata nunito serif sans font scale zoom typography police rendu taille texte"))
+            add(SettingsSearchEntry("ed_font_size", SettingsSection.EDITOR, "$tEditorFont · $tPrettyFont · $tTextSize", "", secEditor, "jetbrains mono space mono cascadia code inter literata nunito serif sans font scale zoom typography police rendu taille texte"))
             add(SettingsSearchEntry("ed_spacing", SettingsSection.EDITOR, "$tEditorSpacing · $tPrettySpacing", "", secEditor, "line height interligne espacement lignes"))
 
             // WINDOW

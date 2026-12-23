@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.ui.theme.toNoteeColorCode
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -76,7 +77,7 @@ fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
         ?.roundToInt()?.coerceIn(NOTEE_MAP_HEIGHTS) ?: NOTEE_MAP_HEIGHT
     val style = NoteeMapStyle.fromToken(attributes.valueOf("style")?.text)
     val color = attributes.valueOf("color")?.text?.trimNoteeSpaces()?.lowercase()
-        ?.takeIf { it in NOTEE_MAP_COLORS } ?: "orange"
+        ?.takeIf(::isValidNoteeGraphColor) ?: "orange"
     val unit = NoteeMapUnit.fromToken(attributes.valueOf("unit")?.text)
     val timelineMode = NoteeMapTimelineMode.fromToken(attributes.valueOf("timeline")?.text)
     val showRoute = attributes.boolOf("route", default = true)
@@ -142,8 +143,8 @@ fun noteeMapStyleWrite(fenceBlock: String, style: NoteeMapStyle): List<NoteeEdit
 
 fun noteeMapColorWrite(fenceBlock: String, color: String): List<NoteeEdit>? {
     val fence = mapFenceLineOf(fenceBlock) ?: return null
-    if (color !in NOTEE_MAP_COLORS) return null
-    return mapSettingWrite(fence, "color", color) { it.color == color }
+    val normalized = if (color in NOTEE_MAP_COLORS) color else toNoteeColorCode(color) ?: return null
+    return mapSettingWrite(fence, "color", normalized) { it.color == normalized }
 }
 
 fun noteeMapUnitWrite(fenceBlock: String, unit: NoteeMapUnit): List<NoteeEdit>? {

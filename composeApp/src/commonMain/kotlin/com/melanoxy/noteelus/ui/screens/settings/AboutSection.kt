@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Coffee
@@ -120,32 +121,24 @@ fun AboutSection(
             }
             if (onOpenSupport != null) {
                 val buttonBg = if (Notee.colors.isDark) Notee.colors.selectedBg else Color(0xFFECEEF2)
-                Surface(
-                    onClick = onOpenSupport,
-                    shape = RoundedCornerShape(CornerShapeInSize),
-                    color = buttonBg,
-                    border = BorderStroke(1.dp, Notee.colors.border),
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                NoteeTooltip(labelResourceId = Res.string.about_support_kofi) {
+                    Surface(
+                        onClick = onOpenSupport,
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                        color = buttonBg,
+                        border = BorderStroke(1.dp, Notee.colors.border),
+                        modifier = Modifier
+                            .size(32.dp)
+                            .pointerHoverIcon(PointerIcon.Hand),
                     ) {
-                        Icon(
-                            imageVector = ActionbarIconPack.Coffee,
-                            contentDescription = stringResource(Res.string.about_support_kofi),
-                            tint = Notee.colors.accent,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            text = stringResource(Res.string.about_support_kofi),
-                            style = NoteeStyle().copy(
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Notee.colors.text,
-                            ),
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Coffee,
+                                contentDescription = stringResource(Res.string.about_support_kofi),
+                                tint = Notee.colors.accent,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
                     }
                 }
             }
