@@ -52,6 +52,7 @@ import com.melanoxy.noteelus.ui.capture.applyAnnotationDrag
 import com.melanoxy.noteelus.ui.capture.hitTestAnyAnnotation
 import com.melanoxy.noteelus.ui.capture.recolorAnnotation
 import com.melanoxy.noteelus.ui.capture.resizeAnnotationStroke
+import com.melanoxy.noteelus.ui.capture.resolveSelectionAfterCanvasTap
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import kotlin.math.abs
@@ -1402,5 +1403,32 @@ class ScreenshotAnnotationRendererTest {
                 assertFalse(nearBottom == untouchedTop, "Expected bottom highlight beyond 16,000px to render")
             }
         }
+    }
+
+    @Test
+    fun canvasTapDeselectsActiveAnnotationWhenClickingElsewhere() {
+        val arrow1 = ScreenshotAnnotation.Arrow(0.1f, 0.2f, 0.4f, 0.2f, 0xFFE53935.toInt(), id = 1L)
+        val arrow2 = ScreenshotAnnotation.Arrow(0.1f, 0.6f, 0.4f, 0.6f, 0xFF0A84FF.toInt(), id = 2L)
+        val hitArrow1 = ActiveAnnotationDrag(1L, AnnotationDragMode.MOVE, Offset.Zero, arrow1)
+        val hitArrow1Handle = ActiveAnnotationDrag(1L, AnnotationDragMode.ARROW_END, Offset.Zero, arrow1)
+        val hitArrow2 = ActiveAnnotationDrag(2L, AnnotationDragMode.MOVE, Offset.Zero, arrow2)
+
+        // Drawing tools keep current item only if user tapped that same item or its handle; clicking elsewhere deselects
+        for (tool in listOf(AnnotationTool.ARROW, AnnotationTool.RECTANGLE, AnnotationTool.HIGHLIGHT, AnnotationTool.BLUR)) {
+            assertEquals(null, resolveSelectionAfterCanvasTap(tool, selectedId = 1L, hit = null))
+            assertEquals(null, resolveSelectionAfterCanvasTap(tool, selectedId = 1L, hit = hitArrow2))
+            assertEquals(1L, resolveSelectionAfterCanvasTap(tool, selectedId = 1L, hit = hitArrow1))
+            assertEquals(1L, resolveSelectionAfterCanvasTap(tool, selectedId = 1L, hit = hitArrow1Handle))
+        }
+
+        // SELECT tool selects whatever is hit and clears on empty space
+        assertEquals(2L, resolveSelectionAfterCanvasTap(AnnotationTool.SELECT, selectedId = 1L, hit = hitArrow2))
+        assertEquals(1L, resolveSelectionAfterCanvasTap(AnnotationTool.SELECT, selectedId = null, hit = hitArrow1))
+        assertEquals(null, resolveSelectionAfterCanvasTap(AnnotationTool.SELECT, selectedId = 1L, hit = null))
+
+        // FREEHAND, TEXT, and STEP_BADGE always clear prior selection
+        assertEquals(null, resolveSelectionAfterCanvasTap(AnnotationTool.FREEHAND, selectedId = 1L, hit = hitArrow1))
+        assertEquals(null, resolveSelectionAfterCanvasTap(AnnotationTool.TEXT, selectedId = 1L, hit = hitArrow1))
+        assertEquals(null, resolveSelectionAfterCanvasTap(AnnotationTool.STEP_BADGE, selectedId = 1L, hit = hitArrow1))
     }
 }

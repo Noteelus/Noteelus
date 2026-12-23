@@ -816,6 +816,7 @@ internal fun DesktopAnnotationEditorWindow(
                                                     return@detectDragGestures
                                                 }
 
+                                                selectedItemId = null
                                                 lockedWorldBounds = latestWorld
                                                 draftAnnotation = makeAnnotation(
                                                     tool = curTool,
@@ -914,6 +915,7 @@ internal fun DesktopAnnotationEditorWindow(
                                             val norm = latestScreenToNorm(offset.x, offset.y)
                                             when (latestActiveTool) {
                                                 AnnotationTool.FREEHAND -> {
+                                                    selectedItemId = null
                                                     pushUndoSnapshot(annotations.toList())
                                                     annotations.add(
                                                         ScreenshotAnnotation.Freehand(
@@ -925,6 +927,7 @@ internal fun DesktopAnnotationEditorWindow(
                                                     )
                                                 }
                                                 AnnotationTool.TEXT -> {
+                                                    selectedItemId = null
                                                     editingTextId = null
                                                     pendingTextPos = norm
                                                     pendingTextValue = ""
@@ -981,7 +984,26 @@ internal fun DesktopAnnotationEditorWindow(
                                                         lastTapTimeMs = nowMs
                                                     }
                                                 }
-                                                else -> Unit
+                                                else -> {
+                                                    val curSelected = latestSelectedItemId
+                                                    if (curSelected != null) {
+                                                        val hit = hitTestAnyAnnotation(
+                                                            screenPt = offset,
+                                                            annotations = annotations,
+                                                            selectedId = curSelected,
+                                                            baseW = baseW,
+                                                            baseH = baseH,
+                                                            baseMinDim = baseMinDim,
+                                                            scale = latestScale,
+                                                            originX = latestOriginX,
+                                                            originY = latestOriginY,
+                                                            handleHitPx = handleHitPx,
+                                                            strokeHitPadPx = strokeHitPadPx,
+                                                            textLabelBounds = textLabelBounds,
+                                                        )
+                                                        selectedItemId = resolveSelectionAfterCanvasTap(latestActiveTool, curSelected, hit)
+                                                    }
+                                                }
                                             }
                                         }
                                     },

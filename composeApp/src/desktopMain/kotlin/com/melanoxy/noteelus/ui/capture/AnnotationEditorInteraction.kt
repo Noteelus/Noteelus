@@ -44,6 +44,23 @@ internal fun isEditableColorAnnotation(ann: ScreenshotAnnotation): Boolean = whe
     is ScreenshotAnnotation.ImageOverlay -> false
 }
 
+internal fun resolveSelectionAfterCanvasTap(
+    activeTool: AnnotationTool,
+    selectedId: Long?,
+    hit: ActiveAnnotationDrag?,
+): Long? = when (activeTool) {
+    AnnotationTool.SELECT -> hit?.annotationId
+    AnnotationTool.ARROW,
+    AnnotationTool.RECTANGLE,
+    AnnotationTool.HIGHLIGHT,
+    AnnotationTool.BLUR -> {
+        if (selectedId != null && hit?.annotationId == selectedId) selectedId else null
+    }
+    AnnotationTool.FREEHAND,
+    AnnotationTool.TEXT,
+    AnnotationTool.STEP_BADGE -> null
+}
+
 internal fun recolorAnnotation(ann: ScreenshotAnnotation, colorArgb: Int): ScreenshotAnnotation = when (ann) {
     is ScreenshotAnnotation.Arrow -> ann.copy(colorArgb = colorArgb)
     is ScreenshotAnnotation.Rectangle -> ann.copy(colorArgb = colorArgb)
