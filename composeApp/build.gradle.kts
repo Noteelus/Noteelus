@@ -151,6 +151,7 @@ kotlin {
             implementation(projects.core.drive)
             implementation(projects.data.update)
             implementation(projects.data.importing)
+            implementation(projects.data.notes)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
@@ -230,6 +231,7 @@ kotlin {
         desktopTest.dependencies {
             implementation(projects.testing.fixtures)
             implementation(projects.testing.core)
+            implementation(projects.testing.data)
             // The tests open databases of their own, in memory or in a temporary folder
             implementation(libs.sqlite.bundled)
             implementation(libs.ktor.client.mock)

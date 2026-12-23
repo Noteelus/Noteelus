@@ -46,7 +46,9 @@ include(":core:platform")
 include(":core:drive")
 include(":data:update")
 include(":data:importing")
+include(":data:notes")
 
 // What the tests of several modules share: no module's main code uses these
 include(":testing:fixtures")
 include(":testing:core")
+include(":testing:data")

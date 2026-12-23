@@ -13,5 +13,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
         }
+        desktopTest.dependencies {
+            implementation(projects.testing.fixtures)
+            implementation(projects.testing.core)
+        }
     }
 }

@@ -205,8 +205,11 @@ class Map:
         if source.module != APP:
             home = source.module
         else:
-            home = self.package_rule(source)[0]
-            if source.is_test or source.module != APP:
+            home, prefix, _sub = self.package_rule(source)
+            # A file the map names goes where the map says: a use read by its name alone (two
+            # functions called "type") must not carry it elsewhere
+            named = prefix is None and home != APP
+            if source.is_test and not named:
                 self._homes[path] = home  # a helper two tests share: no endless walk
                 for used in self.graph.uses.get(path, ()):
                     other = self.home(used)
@@ -223,8 +226,9 @@ class Map:
         rule_module, prefix, sub = self.package_rule(source)
         root = BASE + "." + module["package"] if module["package"] else BASE
         if rule_module != module_path:
-            # A test that came up here from a lower package keeps its own package's name
-            return source.package
+            # A test that came up here from a lower package: the module's own package, since a
+            # file's package starts with its module's
+            return root
         relative = source.package[len(BASE) + 1:] if source.package.startswith(BASE + ".") else ""
         rest = "" if prefix is None else relative[len(prefix):].lstrip(".")
         return ".".join(part for part in (root, sub, rest) if part)
