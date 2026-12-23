@@ -1,0 +1,9 @@
+# Build times of the desktop edit-and-compile loop
+
+Written by `tools/modularize/measure.sh`, in seconds, second pass of each loop. The load is the
+machine's one-minute load average when the row was written: other Gradle builds running at the same
+time make a row slower, so compare rows taken under a similar load.
+
+| When | Label | Modules | Load | Nothing changed | Private body, agenda screen | Public function, parser + tests | Parser edit + one test |
+|---|---|---|---|---|---|---|---|
+| 2026-12-23 20:48 | monolith (before the split) | 2 | 3.48 | 1.6 | 49.5 | 53.9 | 53.9 |

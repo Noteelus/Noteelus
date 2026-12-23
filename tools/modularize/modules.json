@@ -1,0 +1,32 @@
+{
+  "comment": "The modules in the order they are cut out of composeApp. 'take' maps a package of today (after com.melanoxy.noteelus) to a sub-package of the module ('' is the module's own package); 'files' does the same for single files, each named by its path under the app's package (\"Platform.kt\", \"ui/screens/settings/AppVersion.kt\"), in every source set. The longest package wins, a file name wins over a package. What no rule takes stays in :composeApp.",
+  "modules": [
+    {"path": ":core:common", "package": "core.common",
+     "take": {"utils": ""},
+     "files": {"Platform.kt": "", "Platform.jvm.kt": "", "Platform.android.kt": "", "Platform.ios.kt": "", "Platform.wasmJs.kt": ""}},
+    {"path": ":core:database", "package": "core.database", "take": {"data.local": ""}},
+    {"path": ":core:crypto", "package": "core.crypto", "take": {"data.cipher": ""}},
+    {"path": ":core:designsystem", "package": "core.designsystem",
+     "take": {"ui.theme": "theme", "ui.icons": "icons", "ui.components.utils": "utils"}},
+    {"path": ":core:filekit", "package": "core.filekit",
+     "take": {"ui.components.fileKit": "", "ui.components.fileDrop": "drop"}},
+    {"path": ":core:notee", "package": "core.notee",
+     "take": {"notee": "", "data.whiteboard": "whiteboard", "ui.components.codeDetector": "code"}},
+    {"path": ":data:core", "package": "data", "take": {"data": ""}},
+    {"path": ":data:importing", "package": "data.importing", "take": {"data.importing": ""}},
+    {"path": ":data:agenda", "package": "data.agenda", "take": {"data.agenda": ""}},
+    {"path": ":data:search", "package": "data.search", "take": {"data.semantic": "semantic", "data.search": ""}},
+    {"path": ":data:keychain", "package": "data.keychain", "take": {"data.keychain": ""}},
+    {"path": ":data:mcp", "package": "data.mcp", "take": {"data.mcp": ""}},
+    {"path": ":feature:editor", "package": "feature.editor",
+     "take": {"ui.components.items": "items", "ui.screens.composition": "composition", "ui.screens.editor": "", "ui.components.scroller": "scroller"}},
+    {"path": ":feature:capture", "package": "feature.capture", "take": {"data.capture": "data", "ui.capture": "ui"}},
+    {"path": ":feature:keychain", "package": "feature.keychain", "take": {"ui.screens.keychain": "", "ui.keychain": "ui"}},
+    {"path": ":feature:agenda", "package": "feature.agenda", "take": {"ui.screens.agenda": "", "ui.agenda": "ui"}},
+    {"path": ":feature:settings", "package": "feature.settings", "take": {"ui.screens.settings": ""}},
+    {"path": ":feature:notesmap", "package": "feature.notesmap", "take": {"ui.screens.notesMap": ""}},
+    {"path": ":feature:explorer", "package": "feature.explorer",
+     "take": {"ui.components": "", "ui.components.fileTree": "tree", "ui.components.space": "space"}},
+    {"path": ":feature:tiny", "package": "feature.tiny", "take": {"ui.tiny": ""}}
+  ]
+}
