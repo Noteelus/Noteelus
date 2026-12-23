@@ -2034,4 +2034,30 @@ class LanSpaceSyncTest {
             node.db.sharedDriveDao().allNotesInSpace(lanId).map { it.uuid },
         )
     }
+
+    @Test
+    fun editMadeInANoteOpenedAloneSurvivesARenameMadeOnThePeerMeanwhile(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-late-a", "Mac", 6141)
+        val bob = createNode(network, "dev-late-b", "Phone", 6142)
+        val shared = shareNote(alice, bob, "Old text", "note-late-1")
+
+        // Opened only once Bob is gone: Alice remembers no text shared with him
+        network.setAway("dev-late-b")
+        waitUntil { alice.connectedCount(shared.roomUuid) == 0 && bob.connectedCount(shared.roomUuid) == 0 }
+        alice.repo.openNoteAcrossSpaces(shared.aliceNoteId)
+        waitUntil { alice.openText() == "Old text" }
+        delay(300)
+        alice.type("Newer text")
+        delay(300)
+        val row = bob.db.sharedDriveDao().noteById(shared.bobNoteId)!!
+        bob.db.sharedDriveDao().updateNoteFromShared(
+            row.id, "Renamed", row.content, row.folderId, row.containerId, row.position, null, System.currentTimeMillis() + 60_000,
+        )
+
+        network.setAway()
+        assertBothEndWith(alice, bob, shared, "Newer text")
+        assertEquals("Renamed", alice.db.sharedDriveDao().noteById(shared.aliceNoteId)?.title)
+        assertEquals("Renamed", bob.db.sharedDriveDao().noteById(shared.bobNoteId)?.title)
+    }
 }

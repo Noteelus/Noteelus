@@ -3209,11 +3209,12 @@ class LanSpaceService(
         if (isDeleted || currentText == dto.content) return MergedIncomingNote(dto.content, title)
         // An old copy: a text this note has already moved on from, or one that is not newer than an
         // unedited text here. The base says nothing of it, mergeLanNoteText would take it
-        val isOldCopy = isSnapshot && dto.content != base && (
-            md5Hex(dto.content) in seenMd5sByNoteUuid[dto.uuid].orEmpty() ||
-                (currentText == base && !remoteStructuralWins)
-            )
-        if (isOldCopy) return MergedIncomingNote(currentText, title)
+        val isSeenHere = md5Hex(dto.content) in seenMd5sByNoteUuid[dto.uuid].orEmpty()
+        val isOldCopy = isSnapshot && dto.content != base && (isSeenHere || (currentText == base && !remoteStructuralWins))
+        // The peer is told of a text typed since: a rename made there meanwhile gives its old text
+        // the later date, and it would refuse this one for good. An unedited text here is not sent,
+        // the peer may have gone back to its own on purpose
+        if (isOldCopy) return MergedIncomingNote(currentText, title, isAheadOfPeer = isSeenHere && currentText != base)
         val merged = mergeLanNoteText(
             base = base,
             mine = currentText,
