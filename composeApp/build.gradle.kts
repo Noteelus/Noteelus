@@ -200,6 +200,7 @@ kotlin {
             implementation(projects.core.resources)
             implementation(projects.core.database)
             implementation(projects.core.crypto)
+            implementation(projects.core.designsystem)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
