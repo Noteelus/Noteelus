@@ -50,6 +50,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withTimeoutOrNull
 
 class FakeClock(var nowMillis: Long) : Clock {
     override fun now(): Instant = Instant.fromEpochMilliseconds(nowMillis)
@@ -221,6 +224,8 @@ class LanSpaceSyncTest {
     ) : AutoCloseable {
         override fun close() {
             runBlocking { service.stopAndAwait() }
+            // A query still running when the database closes crashes the test JVM in SQLite
+            runBlocking { withTimeoutOrNull(5_000) { scope.coroutineContext[Job]?.cancelAndJoin() } }
             scope.cancel()
             db.close()
         }

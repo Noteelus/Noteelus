@@ -38,6 +38,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withTimeoutOrNull
 
 class SharedDriveSyncTest {
 
@@ -52,6 +55,8 @@ class SharedDriveSyncTest {
         val scope: CoroutineScope,
     ) : AutoCloseable {
         override fun close() {
+            // A query still running when the database closes crashes the test JVM in SQLite
+            runBlocking { withTimeoutOrNull(5_000) { scope.coroutineContext[Job]?.cancelAndJoin() } }
             scope.cancel()
             db.close()
         }
