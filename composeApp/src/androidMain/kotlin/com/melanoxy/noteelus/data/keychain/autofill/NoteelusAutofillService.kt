@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.data.keychain.KeychainUrlMatcher
 import com.melanoxy.noteelus.data.keychain.ParsedAutofillRequest
 import com.melanoxy.noteelus.data.keychain.TotpGenerator
 import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

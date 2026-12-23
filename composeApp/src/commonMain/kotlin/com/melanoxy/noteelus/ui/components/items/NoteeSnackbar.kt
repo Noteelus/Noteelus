@@ -51,7 +51,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 
 private const val LONG_MESSAGE_DURATION_THRESHOLD = 80
 

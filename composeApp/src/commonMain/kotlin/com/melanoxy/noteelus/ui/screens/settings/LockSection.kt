@@ -36,7 +36,7 @@ import noteelus.composeapp.generated.resources.lock_settings_no_lock_system
 import noteelus.composeapp.generated.resources.lock_settings_system_only
 import noteelus.composeapp.generated.resources.lock_system_not_verified
 import noteelus.composeapp.generated.resources.lock_system_switch_text
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight

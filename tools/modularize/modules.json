@@ -3,7 +3,7 @@
   "modules": [
     {"path": ":core:common", "package": "core.common",
      "take": {"utils": ""},
-     "files": {"Platform.kt": "", "Platform.jvm.kt": "", "Platform.android.kt": "", "Platform.ios.kt": "", "Platform.wasmJs.kt": ""}},
+     "files": {"Platform.kt": "", "Platform.jvm.kt": "", "Platform.android.kt": "", "Platform.ios.kt": "", "Platform.wasmJs.kt": "", "PlatformDesktopTest.kt": ""}},
     {"path": ":core:database", "package": "core.database", "take": {"data.local": ""}},
     {"path": ":core:crypto", "package": "core.crypto", "take": {"data.cipher": ""}},
     {"path": ":core:designsystem", "package": "core.designsystem",

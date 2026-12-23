@@ -30,7 +30,7 @@ import com.melanoxy.noteelus.data.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
-import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -66,7 +66,7 @@ import noteelus.composeapp.generated.resources.unlock_damaged
 import noteelus.composeapp.generated.resources.unlock_newer
 import noteelus.composeapp.generated.resources.unlock_unavailable
 import org.jetbrains.compose.resources.StringResource
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import kotlin.time.Clock
 import kotlin.time.Instant
 

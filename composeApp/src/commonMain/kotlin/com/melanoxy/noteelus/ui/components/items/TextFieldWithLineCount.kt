@@ -122,7 +122,7 @@ import noteelus.composeapp.generated.resources.editor_fold_image
 import noteelus.composeapp.generated.resources.editor_fold_importing
 import noteelus.composeapp.generated.resources.editor_fold_sound
 import noteelus.composeapp.generated.resources.editor_fold_video
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.compositeOver
@@ -139,7 +139,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 
 
 @Composable

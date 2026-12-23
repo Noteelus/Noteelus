@@ -29,8 +29,8 @@ import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
-import com.melanoxy.noteelus.utils.platformIsDesktop
-import com.melanoxy.noteelus.utils.platformIsWeb
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsWeb
 import kotlinx.coroutines.flow.update
 import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
@@ -84,7 +84,7 @@ import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.UnsupportedPdfDocumentRenderer
 import com.melanoxy.noteelus.data.services.VideoPlayer
-import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.core.common.NativeText
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isOnlineVideo
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
@@ -345,16 +345,16 @@ import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import com.melanoxy.noteelus.utils.IoDispatcher
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import com.melanoxy.noteelus.PlatformOs
-import com.melanoxy.noteelus.getPlatform
-import com.melanoxy.noteelus.utils.platformIsDesktop
-import com.melanoxy.noteelus.utils.platformIsWeb
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsWeb
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
@@ -487,11 +487,11 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhite
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNoteCardDisplay
 import com.melanoxy.noteelus.ui.components.items.whiteboard.extractWhiteboardCardExcerpt
 import com.melanoxy.noteelus.ui.components.items.whiteboard.whiteboardPickableNotesOf
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.randomUUID
 import kotlin.math.roundToInt
 import noteelus.composeapp.generated.resources.whiteboard_label
 import org.jetbrains.compose.resources.StringResource
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 

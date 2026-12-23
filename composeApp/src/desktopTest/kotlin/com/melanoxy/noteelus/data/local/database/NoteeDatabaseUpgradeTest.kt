@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
-import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
+import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json

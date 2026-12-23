@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.randomUUID
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.Dispatchers

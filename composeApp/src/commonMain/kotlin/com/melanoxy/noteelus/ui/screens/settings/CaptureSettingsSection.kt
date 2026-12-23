@@ -65,7 +65,7 @@ import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.capture_settings_audio_both
 import noteelus.composeapp.generated.resources.capture_settings_audio_mic

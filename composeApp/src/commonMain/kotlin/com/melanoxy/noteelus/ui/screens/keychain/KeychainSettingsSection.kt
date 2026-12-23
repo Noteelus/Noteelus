@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.ui.screens.settings.SettingsSectionHeader
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSwitchRow
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.keychain_settings_android_autofill_disabled
 import noteelus.composeapp.generated.resources.keychain_settings_android_autofill_enable

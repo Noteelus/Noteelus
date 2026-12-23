@@ -43,7 +43,7 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
 import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext

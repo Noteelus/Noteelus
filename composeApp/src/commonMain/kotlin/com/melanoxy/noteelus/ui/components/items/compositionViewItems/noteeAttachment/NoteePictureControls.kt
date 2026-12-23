@@ -116,7 +116,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.TAP_SHOWN_MILLIS
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.delay
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_large_fullscreen

@@ -46,7 +46,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button

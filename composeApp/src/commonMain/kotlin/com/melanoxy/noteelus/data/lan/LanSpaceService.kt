@@ -29,7 +29,7 @@ import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import com.melanoxy.noteelus.utils.IoDispatcher
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job

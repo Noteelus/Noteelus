@@ -47,7 +47,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.clearOfTheBottomEdge
 import com.melanoxy.noteelus.ui.theme.reachingTheBottomEdge
 import com.melanoxy.noteelus.ui.theme.slidingIntoTheNavigationStrip
-import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
+import com.melanoxy.noteelus.core.common.CONTENT_ANIMATION_DURATION
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch

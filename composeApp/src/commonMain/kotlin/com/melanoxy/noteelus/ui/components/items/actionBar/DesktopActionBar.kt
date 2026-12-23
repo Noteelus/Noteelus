@@ -86,8 +86,8 @@ import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.getPlatform
-import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled

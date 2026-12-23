@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.whiteboard
 
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.randomUUID
 
 enum class BoardAlignOp {
     LEFT,

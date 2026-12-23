@@ -87,9 +87,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
-import com.melanoxy.noteelus.PlatformCategory
-import com.melanoxy.noteelus.PlatformOs
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformCategory
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle

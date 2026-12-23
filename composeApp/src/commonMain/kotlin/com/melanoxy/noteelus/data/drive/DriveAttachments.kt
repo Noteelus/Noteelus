@@ -28,7 +28,7 @@ import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.screens.composition.FileType
-import com.melanoxy.noteelus.utils.platformIsWeb
+import com.melanoxy.noteelus.core.common.platformIsWeb
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.toByteArray

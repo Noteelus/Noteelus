@@ -66,7 +66,7 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.container_lock

@@ -3,7 +3,7 @@ package com.melanoxy.noteelus
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
+import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSDocumentDirectory

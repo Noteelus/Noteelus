@@ -134,7 +134,7 @@ import com.melanoxy.noteelus.ui.components.items.whiteboard.whiteboardPickableNo
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.WhiteboardIcons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.randomUUID
 import noteelus.composeapp.generated.resources.whiteboard_insert_inline
 import noteelus.composeapp.generated.resources.whiteboard_insert_link_existing
 import noteelus.composeapp.generated.resources.whiteboard_insert_toolbar_tooltip
@@ -225,12 +225,12 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.World
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
-import com.melanoxy.noteelus.utils.NativeText
-import com.melanoxy.noteelus.utils.platformIsDesktop
-import com.melanoxy.noteelus.utils.toIntRange
+import com.melanoxy.noteelus.core.common.NativeText
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.common.toIntRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import com.melanoxy.noteelus.utils.IoDispatcher
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -313,8 +313,8 @@ import noteelus.composeapp.generated.resources.toolbar_word_field_name
 import noteelus.composeapp.generated.resources.toolbar_word_label
 import noteelus.composeapp.generated.resources.toolbar_word_title
 import org.jetbrains.compose.resources.StringResource
-import com.melanoxy.noteelus.utils.getPluralString
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getPluralString
+import com.melanoxy.noteelus.core.common.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 

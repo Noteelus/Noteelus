@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_encrypted_note_placeholder
 

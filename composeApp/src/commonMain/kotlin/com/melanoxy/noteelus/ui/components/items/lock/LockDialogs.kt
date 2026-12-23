@@ -65,7 +65,7 @@ import noteelus.composeapp.generated.resources.lock_system_or
 import noteelus.composeapp.generated.resources.lock_wait
 import noteelus.composeapp.generated.resources.lock_wrong_password
 import org.jetbrains.compose.resources.StringResource
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import org.jetbrains.compose.resources.stringResource
 
 // The dialog of the first lock, which the padlock or Réglages ask for: when the device supports

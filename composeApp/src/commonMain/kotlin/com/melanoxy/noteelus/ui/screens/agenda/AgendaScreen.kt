@@ -44,7 +44,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.notee.format.StoredAttachment
 import com.melanoxy.noteelus.notee.format.embed
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first

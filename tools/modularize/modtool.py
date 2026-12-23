@@ -362,7 +362,7 @@ def rename(graph):
     moved = {path for path, s in sources.items() if new_package[path] != s.package}
     if not moved:
         print("Every package already matches its folder")
-        return
+        return tidy(graph)
     # Where each shared name goes. A name declared in several files (expect and actual, overloads)
     # has to go to one place
     goes = {}
@@ -459,6 +459,27 @@ def rename(graph):
             texts += 1
             print("   text:", path)
     print(f"renamed: {len(moved)} files change package, {changed} Kotlin files rewritten, {texts} text files")
+
+
+def tidy(graph):
+    """In the modules already cut out, drops the imports of a file's own package: a file that
+    moved next to what it imported no longer needs them"""
+    dropped = 0
+    for path, source in graph.sources.items():
+        if source.module == APP:
+            continue
+        kept = []
+        for line in source.text.split("\n"):
+            found = IMPORT.match(line)
+            if found and not found.group(2) and not found.group(3):
+                package, _, name = found.group(1).rpartition(".")
+                if package == source.package and (package, name) in graph.by_name:
+                    dropped += 1
+                    continue
+            kept.append(line)
+        if len(kept) != source.text.count("\n") + 1:
+            (ROOT / path).write_text("\n".join(kept), encoding="utf-8")
+    print(f"{dropped} imports of a file's own package dropped")
 
 
 def public(graph, apply):

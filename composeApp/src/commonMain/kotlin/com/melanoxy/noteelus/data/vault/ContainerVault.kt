@@ -65,7 +65,7 @@ import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import com.melanoxy.noteelus.utils.IoDispatcher
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job

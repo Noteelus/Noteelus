@@ -100,8 +100,8 @@ import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.semantic.buildAgendaPickerContextQuery
 import com.melanoxy.noteelus.data.semantic.buildCrossTabSuggestions
 import com.melanoxy.noteelus.data.semantic.orderAgendaPickerItems
-import com.melanoxy.noteelus.PlatformCategory
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformCategory
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
 import org.koin.mp.KoinPlatform

@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.data.services.CrashAutoSendOutcome
 import com.melanoxy.noteelus.data.services.CrashEventReporter
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
@@ -89,7 +90,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.flow.filterNotNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.space_default_name
@@ -99,9 +100,9 @@ import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.ObserveAsEvents
 import com.melanoxy.noteelus.data.services.keepTheLayout
-import com.melanoxy.noteelus.utils.NativeText
-import com.melanoxy.noteelus.utils.asComposableString
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.NativeText
+import com.melanoxy.noteelus.core.common.asComposableString
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.items.NoteeLoadingSnackbar
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbarVisuals

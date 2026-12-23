@@ -42,7 +42,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.menu_text_copy

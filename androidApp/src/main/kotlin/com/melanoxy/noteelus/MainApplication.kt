@@ -4,7 +4,7 @@ import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
-import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
+import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import com.melanoxy.noteelus.data.demo.DemoContent
 import android.app.Application
 import com.melanoxy.noteelus.di.initKoin

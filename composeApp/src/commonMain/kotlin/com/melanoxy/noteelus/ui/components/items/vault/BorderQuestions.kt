@@ -22,8 +22,8 @@ import noteelus.composeapp.generated.resources.move_out_text
 import noteelus.composeapp.generated.resources.move_out_title
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
-import com.melanoxy.noteelus.utils.getPluralString
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getPluralString
+import com.melanoxy.noteelus.core.common.getString
 
 // The questions at the border (docs/design/encrypted-containers.md, §5), asked before rows leave an
 // encrypted container. Since the owner's decision of 14 November each is the exit's dialog

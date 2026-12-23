@@ -79,7 +79,7 @@ import com.melanoxy.noteelus.ui.components.items.linkField.NoteeFormulaField
 import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link

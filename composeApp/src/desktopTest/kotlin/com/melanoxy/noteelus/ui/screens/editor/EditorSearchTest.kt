@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.screens.editor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
-import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed

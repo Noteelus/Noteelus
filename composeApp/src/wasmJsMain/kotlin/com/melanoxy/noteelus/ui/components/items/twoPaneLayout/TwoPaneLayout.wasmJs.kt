@@ -58,7 +58,7 @@ import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MaxPadding
-import com.melanoxy.noteelus.utils.horizontalResizePointerIcon
+import com.melanoxy.noteelus.core.common.horizontalResizePointerIcon
 import kotlinx.coroutines.flow.MutableStateFlow
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.footer_characters

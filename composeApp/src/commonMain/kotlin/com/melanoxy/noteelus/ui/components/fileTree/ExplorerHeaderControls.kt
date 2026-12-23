@@ -63,7 +63,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_search_clear
 import noteelus.composeapp.generated.resources.explorer_favourites_only

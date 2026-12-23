@@ -65,7 +65,7 @@ import noteelus.composeapp.generated.resources.phone_install_title
 import noteelus.composeapp.generated.resources.settings_close
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.Dispatchers
-import com.melanoxy.noteelus.utils.IoDispatcher
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

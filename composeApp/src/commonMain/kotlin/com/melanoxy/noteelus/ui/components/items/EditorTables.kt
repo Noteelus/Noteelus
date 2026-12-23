@@ -20,8 +20,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.ResolvedTextDirection
-import com.melanoxy.noteelus.PlatformOs
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue

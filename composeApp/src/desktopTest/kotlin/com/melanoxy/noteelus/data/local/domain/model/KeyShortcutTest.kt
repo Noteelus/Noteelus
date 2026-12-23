@@ -6,7 +6,7 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
-import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.core.common.PlatformOs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

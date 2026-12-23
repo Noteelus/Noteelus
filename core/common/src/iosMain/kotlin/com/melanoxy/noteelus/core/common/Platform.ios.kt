@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.core.common
 
 import platform.UIKit.UIDevice
 

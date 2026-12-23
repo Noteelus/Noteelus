@@ -57,7 +57,7 @@ import com.melanoxy.noteelus.notee.NoteeApiRequest
 import com.melanoxy.noteelus.notee.NoteeKey
 import com.melanoxy.noteelus.data.services.NoteeKeyInfo
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
-import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip

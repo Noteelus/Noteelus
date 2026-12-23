@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.di.buildNoteeDatabase
-import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
+import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

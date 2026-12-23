@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
 import androidx.room3.useReaderConnection
-import com.melanoxy.noteelus.Platform
-import com.melanoxy.noteelus.PlatformCategory
-import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.core.common.Platform
+import com.melanoxy.noteelus.core.common.PlatformCategory
+import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity

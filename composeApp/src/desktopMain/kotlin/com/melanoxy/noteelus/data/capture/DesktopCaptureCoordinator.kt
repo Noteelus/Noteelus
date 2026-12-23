@@ -45,7 +45,7 @@ import com.melanoxy.noteelus.ui.capture.revealFileInFileManager
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
-import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.core.common.NativeText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue

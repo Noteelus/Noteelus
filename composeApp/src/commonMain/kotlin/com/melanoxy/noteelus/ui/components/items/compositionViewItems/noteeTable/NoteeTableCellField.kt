@@ -56,7 +56,7 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTouchCaretTracker
 import com.melanoxy.noteelus.ui.screens.composition.formatOf
 import com.melanoxy.noteelus.ui.screens.composition.paneTouchBringIntoViewMargin
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 
 // Where a key sends the focus from a cell: Tab to the next one, Shift+Tab to the one before, Enter
 // to the one below

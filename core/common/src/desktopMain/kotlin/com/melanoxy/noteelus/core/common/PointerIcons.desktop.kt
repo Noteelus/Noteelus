@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.utils
+package com.melanoxy.noteelus.core.common
 
 import androidx.compose.ui.input.pointer.PointerIcon
 import java.awt.Cursor

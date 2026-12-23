@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.core.common
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

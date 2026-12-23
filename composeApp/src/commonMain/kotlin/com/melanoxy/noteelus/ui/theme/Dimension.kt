@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.ui.theme
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.PlatformCategory
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformCategory
+import com.melanoxy.noteelus.core.common.getPlatform
 
 // ---- PADDING ----
 val DefaultPadding = 4.dp

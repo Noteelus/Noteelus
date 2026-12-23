@@ -9,8 +9,8 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import com.melanoxy.noteelus.PlatformOs
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
 
 enum class KeyShortcut(
     val shortcutRule: (KeyEvent, PlatformOs) -> Boolean

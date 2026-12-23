@@ -14,7 +14,7 @@ import com.melanoxy.noteelus.ui.theme.OceanTealColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.parseHexColor
-import com.melanoxy.noteelus.utils.generateDistinctMaterialColors
+import com.melanoxy.noteelus.core.common.generateDistinctMaterialColors
 import org.jetbrains.compose.resources.StringResource
 
 @Immutable

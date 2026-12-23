@@ -2,10 +2,10 @@ package com.melanoxy.noteelus.ui.components.items.toolbar
 
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.data.local.domain.model.keysName
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
 
 // The toolbar's menus are the app's menu: under a button, the entries of a drop-down (Couleur's

@@ -1,9 +1,7 @@
-package com.melanoxy.noteelus.utils
+package com.melanoxy.noteelus.core.common
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
-import com.melanoxy.noteelus.PlatformCategory
-import com.melanoxy.noteelus.getPlatform
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.uuid.ExperimentalUuidApi
@@ -22,7 +20,7 @@ fun TextRange.toIntRange(): IntRange {
 }
 
 @OptIn(ExperimentalUuidApi::class)
-internal val randomUUID: String
+val randomUUID: String
     get() = Uuid.random().toString()
 
 /**

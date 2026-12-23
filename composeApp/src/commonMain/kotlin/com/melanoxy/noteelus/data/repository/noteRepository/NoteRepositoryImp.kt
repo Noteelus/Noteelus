@@ -80,7 +80,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.sealed_export_folder
 import noteelus.composeapp.generated.resources.sealed_export_readme
 import noteelus.composeapp.generated.resources.sealed_export_readme_name
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import com.melanoxy.noteelus.data.vault.VaultState
 import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
 import com.melanoxy.noteelus.data.local.domain.model.PastedRow

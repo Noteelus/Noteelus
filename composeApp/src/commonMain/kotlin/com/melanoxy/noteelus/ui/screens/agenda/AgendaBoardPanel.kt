@@ -116,7 +116,7 @@ import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.utils.verticalResizePointerIcon
+import com.melanoxy.noteelus.core.common.verticalResizePointerIcon
 import com.melanoxy.noteelus.ui.components.items.UnderlineTab
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_a11y_task_options

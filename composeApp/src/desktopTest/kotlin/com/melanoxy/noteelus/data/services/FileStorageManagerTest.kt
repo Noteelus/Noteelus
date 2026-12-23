@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
+import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

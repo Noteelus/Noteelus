@@ -116,8 +116,8 @@ import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.utils.platformIsDesktop
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

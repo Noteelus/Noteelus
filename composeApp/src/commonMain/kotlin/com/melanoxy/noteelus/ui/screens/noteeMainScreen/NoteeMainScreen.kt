@@ -79,8 +79,8 @@ import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
 import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
-import com.melanoxy.noteelus.PlatformOs
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopPureTopBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
@@ -254,7 +254,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.utils.DragKeys
 import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
 import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc

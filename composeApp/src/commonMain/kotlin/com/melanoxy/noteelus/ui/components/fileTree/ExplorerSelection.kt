@@ -7,14 +7,14 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
-import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.PastedRow
 import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import noteelus.composeapp.generated.resources.Res
@@ -23,7 +23,7 @@ import noteelus.composeapp.generated.resources.explorer_rows_folders
 import noteelus.composeapp.generated.resources.explorer_rows_items
 import noteelus.composeapp.generated.resources.explorer_rows_notes
 import org.jetbrains.compose.resources.PluralStringResource
-import com.melanoxy.noteelus.utils.getPluralString
+import com.melanoxy.noteelus.core.common.getPluralString
 import org.jetbrains.compose.resources.pluralStringResource
 
 // Several rows of the explorer taken together (row « M » of the backlog). The selection is a set of

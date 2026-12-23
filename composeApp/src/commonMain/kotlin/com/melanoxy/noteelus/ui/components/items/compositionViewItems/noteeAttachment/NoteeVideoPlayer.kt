@@ -92,8 +92,8 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.utils.platformIsDesktop
-import com.melanoxy.noteelus.utils.platformIsWeb
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsWeb
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play

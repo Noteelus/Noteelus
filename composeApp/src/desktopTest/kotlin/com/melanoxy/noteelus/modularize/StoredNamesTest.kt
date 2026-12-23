@@ -49,7 +49,6 @@ class StoredNamesTest {
         "com.melanoxy.noteelus.autostart",
         "com.melanoxy.noteelus.appdata.xml",
         "com.melanoxy.noteelus.Noteelus",
-        "com.melanoxy.noteelus.composeapp",
         // Extras of Android intents
         "com.melanoxy.noteelus.EXTRA_AGENDA_REMINDER_CALENDAR_ID",
         "com.melanoxy.noteelus.EXTRA_AGENDA_REMINDER_DATE",

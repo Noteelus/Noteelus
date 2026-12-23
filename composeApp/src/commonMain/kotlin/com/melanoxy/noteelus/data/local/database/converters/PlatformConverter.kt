@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.local.database.converters
 
 import androidx.room3.ColumnTypeConverter
-import com.melanoxy.noteelus.Platform
+import com.melanoxy.noteelus.core.common.Platform
 import kotlinx.serialization.json.Json
 
 // Type converters

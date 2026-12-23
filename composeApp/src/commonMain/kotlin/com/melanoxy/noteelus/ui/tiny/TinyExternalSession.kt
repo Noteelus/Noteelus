@@ -21,8 +21,8 @@ import com.melanoxy.noteelus.ui.components.normalizeImportTitle
 import com.melanoxy.noteelus.ui.components.saveAndSummarizeImportedNotes
 import com.melanoxy.noteelus.ui.components.zipBytesAtMost
 import com.melanoxy.noteelus.ui.components.lossWordResource
-import com.melanoxy.noteelus.utils.NativeText
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.NativeText
+import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

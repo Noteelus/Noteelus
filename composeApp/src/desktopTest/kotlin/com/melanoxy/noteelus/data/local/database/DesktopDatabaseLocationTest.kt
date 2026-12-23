@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.local.database
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import com.melanoxy.noteelus.di.buildNoteeDatabase
-import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
+import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.File

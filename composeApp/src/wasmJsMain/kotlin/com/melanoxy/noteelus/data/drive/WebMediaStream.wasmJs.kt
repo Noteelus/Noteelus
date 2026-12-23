@@ -5,7 +5,7 @@ import com.melanoxy.noteelus.data.cipher.PIECE_FORMAT
 import com.melanoxy.noteelus.data.cipher.canonicalUuid
 import com.melanoxy.noteelus.data.services.mimeTypeForFileName
 import com.melanoxy.noteelus.data.services.toJsUint8Array
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -84,7 +84,7 @@ import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.notee.formatNoteeBoardFence
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.randomUUID
 import noteelus.composeapp.generated.resources.whiteboard_untitled
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
@@ -204,11 +204,11 @@ import noteelus.composeapp.generated.resources.dialog_box_title_delete_container
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_empty_container
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_container
 import noteelus.composeapp.generated.resources.dialog_box_text_as_it_is
-import com.melanoxy.noteelus.utils.getPluralString
+import com.melanoxy.noteelus.core.common.getPluralString
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanelSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionStateItem
@@ -252,9 +252,9 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
-import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.CancellationException
-import com.melanoxy.noteelus.utils.IoDispatcher
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -452,7 +452,7 @@ import com.melanoxy.noteelus.ui.components.space.ManageLanSpacePasswordDialog
 import com.melanoxy.noteelus.ui.components.space.SpaceNameAndColorFields
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import org.jetbrains.compose.resources.StringResource
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import com.melanoxy.noteelus.data.lock.AppLock
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -3941,7 +3941,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         ShareOperationProgress.Preparing -> NativeText.ResourceText(defaultPreparingRes)
         ShareOperationProgress.SyncingDrive -> NativeText.ResourceText(Res.string.share_drive_syncing)
         is ShareOperationProgress.UploadingAttachments -> NativeText.StringText(
-            com.melanoxy.noteelus.utils.getString(
+            com.melanoxy.noteelus.core.common.getString(
                 Res.string.share_drive_uploading_attachments,
                 progress.current,
                 progress.total,
@@ -3949,7 +3949,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         )
         ShareOperationProgress.PublishingLink -> NativeText.ResourceText(defaultPublishingRes)
         is ShareOperationProgress.DownloadingAttachments -> NativeText.StringText(
-            com.melanoxy.noteelus.utils.getString(
+            com.melanoxy.noteelus.core.common.getString(
                 Res.string.share_connect_downloading_attachments,
                 progress.current,
                 progress.total,
@@ -4066,9 +4066,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             when (res) {
                 is AddCollaboratorOutcome.Ok -> {
                     val msg = when {
-                        res.alreadyAdded -> com.melanoxy.noteelus.utils.getString(Res.string.share_drive_collaborator_already_added)
-                        !res.email.isNullOrBlank() -> com.melanoxy.noteelus.utils.getString(Res.string.share_drive_collaborator_added, res.email)
-                        else -> com.melanoxy.noteelus.utils.getString(Res.string.share_drive_collaborator_added_generic)
+                        res.alreadyAdded -> com.melanoxy.noteelus.core.common.getString(Res.string.share_drive_collaborator_already_added)
+                        !res.email.isNullOrBlank() -> com.melanoxy.noteelus.core.common.getString(Res.string.share_drive_collaborator_added, res.email)
+                        else -> com.melanoxy.noteelus.core.common.getString(Res.string.share_drive_collaborator_added_generic)
                     }
                     noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
                 }
@@ -4161,9 +4161,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             when (res) {
                 is ConnectSharedOutcome.Connected -> {
                     val msg = if (res.alreadyConnected) {
-                        com.melanoxy.noteelus.utils.getString(Res.string.share_connect_already_connected, res.title)
+                        com.melanoxy.noteelus.core.common.getString(Res.string.share_connect_already_connected, res.title)
                     } else {
-                        com.melanoxy.noteelus.utils.getString(Res.string.share_connect_success, res.title)
+                        com.melanoxy.noteelus.core.common.getString(Res.string.share_connect_success, res.title)
                     }
                     noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
                     if (res.accessMode == SHARED_MODE_READ_WRITE) {

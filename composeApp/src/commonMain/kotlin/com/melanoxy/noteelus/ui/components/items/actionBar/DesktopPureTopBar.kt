@@ -92,7 +92,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.keysName
@@ -106,7 +106,7 @@ import com.melanoxy.noteelus.data.search.findAccentInsensitiveHighlightRanges
 import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchBridge
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
 import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack

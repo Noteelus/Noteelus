@@ -17,7 +17,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.data.whiteboard.AlignmentGuide
 import com.melanoxy.noteelus.data.whiteboard.BoardAlignOp
 import com.melanoxy.noteelus.data.whiteboard.BoardArrowHead
@@ -42,8 +42,8 @@ import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardHistory
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardOperations
-import com.melanoxy.noteelus.getPlatform
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.common.randomUUID
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min

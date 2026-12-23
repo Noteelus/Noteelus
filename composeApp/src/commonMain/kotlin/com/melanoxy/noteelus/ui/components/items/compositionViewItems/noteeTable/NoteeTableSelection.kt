@@ -25,8 +25,8 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
-import com.melanoxy.noteelus.PlatformOs
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.notee.NoteeCellRect
 import com.melanoxy.noteelus.notee.NoteeColor
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry

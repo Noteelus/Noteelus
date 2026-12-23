@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.node.extension.ExpandableNod
 import com.melanoxy.noteelus.ui.components.fileTree.node.extension.ExpandableNodeHandler
 import com.melanoxy.noteelus.ui.components.fileTree.node.extension.SelectableNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.extension.SelectableNodeHandler
-import com.melanoxy.noteelus.utils.randomUUID
+import com.melanoxy.noteelus.core.common.randomUUID
 
 typealias NodeComponent<T> = @Composable BonsaiScope<T>.(Node<T>) -> Unit
 

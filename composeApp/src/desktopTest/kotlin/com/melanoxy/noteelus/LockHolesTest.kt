@@ -37,8 +37,8 @@ import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
 import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
-import com.melanoxy.noteelus.PlatformOs
-import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.NativeText
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import kotlinx.coroutines.CompletableDeferred

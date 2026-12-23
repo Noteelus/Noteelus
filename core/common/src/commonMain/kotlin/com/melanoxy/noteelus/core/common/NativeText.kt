@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.utils
+package com.melanoxy.noteelus.core.common
 
 import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.StringResource

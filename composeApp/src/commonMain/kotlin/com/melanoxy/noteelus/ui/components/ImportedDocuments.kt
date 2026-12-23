@@ -13,7 +13,7 @@ import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.memoryForAnImport
 import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

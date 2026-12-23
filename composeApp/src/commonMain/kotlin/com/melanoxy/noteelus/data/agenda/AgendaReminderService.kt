@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.data.agenda
 import com.melanoxy.noteelus.data.local.dao.AgendaDao
 import com.melanoxy.noteelus.data.local.dao.SpaceDao
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

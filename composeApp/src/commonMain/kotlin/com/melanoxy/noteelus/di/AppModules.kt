@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.di
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.Res
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.getString
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
@@ -55,7 +55,7 @@ import com.melanoxy.noteelus.data.drive.revokeWebSealedStreams
 import com.melanoxy.noteelus.data.services.addRamPictures
 import com.melanoxy.noteelus.data.services.addWebImageDecoder
 import com.melanoxy.noteelus.data.services.configureWebImageLoader
-import com.melanoxy.noteelus.utils.platformIsWeb
+import com.melanoxy.noteelus.core.common.platformIsWeb
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
@@ -300,7 +300,7 @@ val repositoryModule = module {
             backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
             isFileActivelyPlaying = { name -> koinScope.getOrNullIfOpen<NoteeManager>()?.isPlaybackActiveFor(name) == true },
             versionHistory = get(),
-            forceOnlineOnlyMedia = com.melanoxy.noteelus.utils.platformIsWeb(),
+            forceOnlineOnlyMedia = com.melanoxy.noteelus.core.common.platformIsWeb(),
             captureVideoPoster = { filePath, storedName ->
                 val player = koinScope.getOrNullIfOpen<VideoPlayer>() ?: return@MultiAccountDriveSync
                 val storage = koinScope.getOrNullIfOpen<FileStorageManager>() ?: return@MultiAccountDriveSync
@@ -501,7 +501,7 @@ val repositoryModule = module {
             database = get(),
             scope = get(),
             settingsStore = get(),
-            canWriteIndex = com.melanoxy.noteelus.utils.platformIsDesktop() && !com.melanoxy.noteelus.utils.platformIsWeb(),
+            canWriteIndex = com.melanoxy.noteelus.core.common.platformIsDesktop() && !com.melanoxy.noteelus.core.common.platformIsWeb(),
             isHeld = { koinScope.getOrNullIfOpen<AppLock>()?.holdsSync == true },
         )
     }
@@ -553,7 +553,7 @@ fun initKoin(
             // Tried again at the next launch
         }
     }
-    if (!com.melanoxy.noteelus.utils.platformIsDesktop()) {
+    if (!com.melanoxy.noteelus.core.common.platformIsDesktop()) {
         koin.getOrNullIfOpen<com.melanoxy.noteelus.data.semantic.SyncedSemanticSearchService>()?.start()
         koin.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.start()
     }

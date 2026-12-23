@@ -1,12 +1,12 @@
 package com.melanoxy.noteelus.ui.window
 
 import androidx.compose.ui.input.key.KeyEvent
-import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.getPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 

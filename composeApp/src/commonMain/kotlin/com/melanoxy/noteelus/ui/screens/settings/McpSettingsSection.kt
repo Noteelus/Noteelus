@@ -46,8 +46,8 @@ import com.melanoxy.noteelus.data.mcp.McpServerRunState
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.utils.getString
-import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.core.common.getString
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res

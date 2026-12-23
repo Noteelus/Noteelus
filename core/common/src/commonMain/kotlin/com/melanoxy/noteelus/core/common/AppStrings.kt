@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.utils
+package com.melanoxy.noteelus.core.common
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.PlatformOs
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
 import java.io.File
 import java.util.concurrent.TimeUnit
 

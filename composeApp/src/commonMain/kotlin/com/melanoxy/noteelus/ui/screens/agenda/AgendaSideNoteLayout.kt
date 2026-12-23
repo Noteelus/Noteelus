@@ -51,7 +51,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowsDiagonal
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.utils.horizontalResizePointerIcon
+import com.melanoxy.noteelus.core.common.horizontalResizePointerIcon
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.agenda_side_note_close
 import noteelus.composeapp.generated.resources.agenda_side_note_editor

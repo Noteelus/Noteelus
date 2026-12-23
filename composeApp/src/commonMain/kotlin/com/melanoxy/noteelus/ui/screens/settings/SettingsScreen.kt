@@ -28,8 +28,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import com.melanoxy.noteelus.utils.platformIsDesktop
-import com.melanoxy.noteelus.utils.platformIsWeb
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.common.platformIsWeb
 import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.update.AppUpdateState
@@ -129,7 +129,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
@@ -169,7 +169,7 @@ import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.buildGitHubCrashIssueUrl
 import com.melanoxy.noteelus.data.services.clearCrashLog
 import com.melanoxy.noteelus.data.services.readCrashLog
-import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
@@ -197,8 +197,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.data.demo.DemoContent
-import com.melanoxy.noteelus.utils.NativeText
-import com.melanoxy.noteelus.utils.getString
+import com.melanoxy.noteelus.core.common.NativeText
+import com.melanoxy.noteelus.core.common.getString
 import noteelus.composeapp.generated.resources.semantic_badge_text
 import noteelus.composeapp.generated.resources.settings_search_clear_a11y
 import noteelus.composeapp.generated.resources.settings_search_empty
