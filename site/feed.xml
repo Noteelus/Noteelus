@@ -8,6 +8,13 @@
   <updated>2026-12-23T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.278</id>
+    <title>Noteelus v1.0.278</title>
+    <updated>2026-12-23T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.278"/>
+    <summary type="text">- Major performance optimization across rendered views, the editor, media storage, database flows, and search, eliminating lag on heavy notes including large multi-column Notee tables with images and checkboxes. - Virtualized large rendered Notee tables to the visible viewport with pre-measured column metrics, per-row state isolation, lazy cell menus and resize grips, and memoized thumbnails. - Accelerated Notee parsing and editing with lazy table and column nodes, primitive line buffers, inline markup fast-paths, cached table alignment and windowing, and asynchronous syntax highlighting on ve</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.277</id>
     <title>Noteelus v1.0.277</title>
     <updated>2026-12-23T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-17T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.243"/>
     <summary type="text">- Made Notes Map panning, zooming, hovering, and inspector transitions smooth by caching topographic cluster contours in world space, reusing edge geometry and text layouts across frames, and replacing the heavy graph-paper background grid with a single-call quiet micro-dot matrix.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.242</id>
-    <title>Noteelus v1.0.242</title>
-    <updated>2026-12-17T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.242"/>
-    <summary type="text">- Refined the Notes Map Swiss Topographic Field: restored connectivity-scaled dot shapes with specular glints, original on-line borderless % similarity pills, and cluster-size-proportional contour relief (2 quiet rings for 2-node pairs up to 5–6 rings for larger clusters).</summary>
   </entry>
 </feed>

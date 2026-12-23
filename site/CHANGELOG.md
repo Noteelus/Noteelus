@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.278] - 2026-12-23
+- Major performance optimization across rendered views, the editor, media storage, database flows, and search, eliminating lag on heavy notes including large multi-column Notee tables with images and checkboxes.
+- Virtualized large rendered Notee tables to the visible viewport with pre-measured column metrics, per-row state isolation, lazy cell menus and resize grips, and memoized thumbnails.
+- Accelerated Notee parsing and editing with lazy table and column nodes, primitive line buffers, inline markup fast-paths, cached table alignment and windowing, and asynchronous syntax highlighting on very large notes.
+- Reduced memory and disk overhead with single-pass media directory scans, bounded Coil image memory caches, metadata-only Explorer database streams eliminating idle autosave churn, gated Deep Search indexing when search is closed, and tuned SQLite pragmas.
+- Added a Ko-fi support coffee icon in the Settings **About** card.
+
 ## [1.0.277] - 2026-12-23
 - Added image embeds and interactive checkboxes inside **Notee 1 tables**.
 - Upgraded the video **Media Editor** with **Zoom**, **Spotlight**, **Blur**, and **Speed** effects, a hover-expanding effects pill with timeline drag-and-drop, a restart-from-beginning control, and a refined scissors icon.
