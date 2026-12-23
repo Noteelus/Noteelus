@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.ThemeMode
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.js
 

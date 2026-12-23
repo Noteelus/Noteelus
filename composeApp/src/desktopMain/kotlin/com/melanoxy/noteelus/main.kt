@@ -13,7 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import java.awt.Desktop
 import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.flow.map
@@ -106,7 +106,7 @@ import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.data.keychain.DesktopGlobalHotkey
 import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
-import com.melanoxy.noteelus.data.local.database.databaseFile
+import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.DesktopSingleInstanceServer
 import com.melanoxy.noteelus.data.services.DesktopGraphicsConfig

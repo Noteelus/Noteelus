@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
-import com.melanoxy.noteelus.data.local.domain.model.BorderExit
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.PastedRow
-import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
+import com.melanoxy.noteelus.core.database.model.BorderCrossing
+import com.melanoxy.noteelus.core.database.model.BorderExit
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.PastedRow
+import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.data.services.storageFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

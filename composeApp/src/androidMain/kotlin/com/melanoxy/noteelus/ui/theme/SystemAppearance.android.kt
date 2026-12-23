@@ -13,7 +13,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.ThemeMode
 
 // The bars stay transparent over the app. The status bar's icons follow the theme: dark on the light
 // theme, light on the dark. The navigation bar's follow the strip drawn under it (the bottom bar's

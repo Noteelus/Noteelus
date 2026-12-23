@@ -1,16 +1,16 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaEventNoteLinkEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaEventNoteLinkEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn

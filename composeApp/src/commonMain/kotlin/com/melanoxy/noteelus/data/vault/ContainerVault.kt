@@ -16,31 +16,31 @@ import com.melanoxy.noteelus.data.drive.sealedNoteFile
 import com.melanoxy.noteelus.data.drive.sha256Hex
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_SEALED
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_FOLDER
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_NOTE
+import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_SEALED
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_FOLDER
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_KEY
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_NOTE
 import com.melanoxy.noteelus.data.cipher.NewContainerKey
 import com.melanoxy.noteelus.data.cipher.PieceKind
 import com.melanoxy.noteelus.data.cipher.PieceOpening
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.HEAD_ONLY
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.HEAD_ONLY
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.ContainerKeyEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedSyncEntity
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import kotlin.uuid.Uuid
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.dao.copyTitleOf
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.dao.copyTitleOf
 import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
 import com.melanoxy.noteelus.data.repository.noteRepository.Insertion
 import com.melanoxy.noteelus.data.repository.noteRepository.LeftNote
@@ -3350,7 +3350,7 @@ class ContainerVault(
     }
 
     internal data class SealedNoteMediaEntry(
-        val mode: com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage,
+        val mode: com.melanoxy.noteelus.core.database.model.NoteMediaStorage,
         val names: Set<String>,
         val deleted: Boolean,
     )
@@ -3362,10 +3362,10 @@ class ContainerVault(
         val key = keyOf(container.uuid) ?: return null
         val notes = dao.notesOfContainer(container.id).filter { !it.waitsForSeal }
         val entries = ArrayList<SealedNoteMediaEntry>(notes.size)
-        val modeByNoteId = mutableMapOf<Long, com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage>()
+        val modeByNoteId = mutableMapOf<Long, com.melanoxy.noteelus.core.database.model.NoteMediaStorage>()
         for (row in notes) {
             val opened = fullCopy(key, row) ?: return null
-            val mode = com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf(opened.mediaStorage)
+            val mode = com.melanoxy.noteelus.core.database.model.noteMediaStorageOf(opened.mediaStorage)
             modeByNoteId[row.id] = mode
             val names = attachmentNamesOf(opened.content)
             if (names.isNotEmpty()) {
@@ -3386,7 +3386,7 @@ class ContainerVault(
                 val liveNames = attachmentNamesOf(open.textFieldValue.text)
                 if (liveNames.isNotEmpty()) {
                     entries += SealedNoteMediaEntry(
-                        mode = open.noteId?.let { modeByNoteId[it] } ?: com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage.LOCAL,
+                        mode = open.noteId?.let { modeByNoteId[it] } ?: com.melanoxy.noteelus.core.database.model.NoteMediaStorage.LOCAL,
                         names = liveNames,
                         deleted = false,
                     )
@@ -3405,8 +3405,8 @@ class ContainerVault(
         return mutex.withLock {
             notes.any { row ->
                 val storage = if (row.sealedHead != null) headCopy(key, row).mediaStorage else row.mediaStorage
-                com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf(storage) !=
-                    com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage.LOCAL
+                com.melanoxy.noteelus.core.database.model.noteMediaStorageOf(storage) !=
+                    com.melanoxy.noteelus.core.database.model.NoteMediaStorage.LOCAL
             }
         }
     }

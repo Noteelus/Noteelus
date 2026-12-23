@@ -6,11 +6,11 @@ import androidx.compose.runtime.getValue
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.drive.DriveSync
-import com.melanoxy.noteelus.data.local.dao.ContainerDao
-import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
-import com.melanoxy.noteelus.data.local.database.databaseFile
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.dao.ContainerDao
+import com.melanoxy.noteelus.core.database.dao.DocumentFileDao
+import com.melanoxy.noteelus.core.database.databaseFile
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings

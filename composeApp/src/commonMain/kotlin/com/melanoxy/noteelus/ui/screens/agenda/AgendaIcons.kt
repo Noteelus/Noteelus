@@ -8,8 +8,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
+import com.melanoxy.noteelus.core.database.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.noteIconOf
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf

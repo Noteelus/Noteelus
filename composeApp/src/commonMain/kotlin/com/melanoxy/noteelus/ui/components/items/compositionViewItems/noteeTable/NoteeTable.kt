@@ -115,7 +115,7 @@ import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.notee.noteeCopiedCells
 import com.melanoxy.noteelus.notee.noteePastedCells
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
+import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.ui.screens.composition.LocalPageBreaks
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection

@@ -42,7 +42,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.core.database.model.keysName
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.fadedAtTheCutEdges

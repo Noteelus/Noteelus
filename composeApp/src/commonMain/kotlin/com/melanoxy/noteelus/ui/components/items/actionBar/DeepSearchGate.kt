@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.actionBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.GatedDeepSearchCorpusFlow
 import kotlinx.coroutines.flow.StateFlow

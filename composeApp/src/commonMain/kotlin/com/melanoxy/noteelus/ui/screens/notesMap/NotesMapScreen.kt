@@ -10,10 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
-import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
+import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.semantic.NotesMapEngine

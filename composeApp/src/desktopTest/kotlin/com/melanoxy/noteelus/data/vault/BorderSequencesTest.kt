@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.data.services.storageFileName
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -194,8 +194,8 @@ class BorderSequencesTest {
                     val sides = rows.map { containerOfNote(it.id) }
                     sides.forEach { open(it) }
                     open(target)
-                    val paste = com.melanoxy.noteelus.data.local.domain.model.RowsPaste(
-                        rows.map { com.melanoxy.noteelus.data.local.domain.model.PastedRow.Note(it.id) }, true, NotePlace.Container(target), null,
+                    val paste = com.melanoxy.noteelus.core.database.model.RowsPaste(
+                        rows.map { com.melanoxy.noteelus.core.database.model.PastedRow.Note(it.id) }, true, NotePlace.Container(target), null,
                     )
                     if (killFrom != null && step >= killFrom && sides.any { it != target && (it in encrypted || target in encrypted) }) {
                         log += "$step move ${rows.map { it.id }} to $target, killed"

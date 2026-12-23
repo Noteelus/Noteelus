@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteDestination
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteSplitPane

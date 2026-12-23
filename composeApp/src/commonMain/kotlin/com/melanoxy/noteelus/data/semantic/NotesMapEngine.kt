@@ -1,18 +1,18 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_AUDIO
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_IMAGE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_TEXT
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_VIDEO
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_AUDIO
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_IMAGE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_TEXT
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_VIDEO
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.search.DeepSearchAttachment
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.foldForDeepSearch
@@ -752,11 +752,12 @@ class NotesMapEngine(
             val vec = if (!isEncrypted) row.vectorBytes else null
             return vec?.let { ExtractedVectorMeta(it, row.snippet, row.lineNumber, row.modality) }
         }
-        if (!isEncrypted || expectedContainerUuid != row.containerUuid) return null
+        val rowContainerUuid = row.containerUuid
+        if (!isEncrypted || rowContainerUuid == null || expectedContainerUuid != rowContainerUuid) return null
         val sealed = row.sealedPayload ?: return null
         val vaultRef = vault ?: return null
         val pieceUuid = SemanticVectorCodec.semanticPieceUuid(row.itemKey)
-        val plain = vaultRef.openSemanticPiece(row.containerUuid, pieceUuid, sealed) ?: return null
+        val plain = vaultRef.openSemanticPiece(rowContainerUuid, pieceUuid, sealed) ?: return null
         return try {
             val decoded = SemanticVectorCodec.decodeSealedPayload(plain) ?: return null
             ExtractedVectorMeta(decoded.vectorBytes, decoded.snippet, decoded.lineNumber, decoded.modality.wire)

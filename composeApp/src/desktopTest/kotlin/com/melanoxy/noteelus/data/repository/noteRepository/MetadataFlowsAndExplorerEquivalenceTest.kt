@@ -1,12 +1,12 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.HEAD_ONLY
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.HEAD_ONLY
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.note.holdsItsText
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.SortMode
+import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.data.vault.VaultFixture
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -117,7 +117,7 @@ class MetadataFlowsAndExplorerEquivalenceTest {
             val n1 = app.noteRepository.createNote(NotePlace.Folder(folderId), "First", "body 1", kotlin.uuid.Uuid.random().toString())
             val n2 = app.noteRepository.createNote(NotePlace.Folder(folderId), "Second", "body 2", kotlin.uuid.Uuid.random().toString())
 
-            val emissions = java.util.concurrent.CopyOnWriteArrayList<com.melanoxy.noteelus.data.local.domain.model.SpacesTree>()
+            val emissions = java.util.concurrent.CopyOnWriteArrayList<com.melanoxy.noteelus.core.database.model.SpacesTree>()
             val collectorJob = kotlinx.coroutines.CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
                 app.sharedComponentViewModel.actionBarUiState.spacesTreeStateFlow.collect { tree ->
                     emissions += tree

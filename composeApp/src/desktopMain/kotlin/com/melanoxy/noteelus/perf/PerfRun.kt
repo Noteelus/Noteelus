@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.perf
 
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
-import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.DesktopLayout
+import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.di.DRIVE_SWITCH

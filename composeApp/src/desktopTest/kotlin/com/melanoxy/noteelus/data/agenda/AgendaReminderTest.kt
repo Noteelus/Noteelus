@@ -2,12 +2,12 @@ package com.melanoxy.noteelus.data.agenda
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest

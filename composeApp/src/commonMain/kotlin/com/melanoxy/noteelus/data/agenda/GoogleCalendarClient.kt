@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.agenda
 
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.drive.sha256Hex
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.data.services.localTimeZoneId
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header

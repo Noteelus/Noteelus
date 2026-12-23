@@ -23,13 +23,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.common.PlatformOs
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
-import com.melanoxy.noteelus.data.local.domain.model.spaceShortcutTarget
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.allNotes
+import com.melanoxy.noteelus.core.database.model.spaceShortcutTarget
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopActionBar
@@ -350,10 +350,10 @@ class SpacesExplorerTest {
     @Test
     fun trackpadHorizontalScrollSyncsActiveSpaceHeaderAndTree(): Unit = runBlocking {
         val s1 = repository.ensureDefaultSpace("Personnel").id
-        repository.createContainer("myNote", com.melanoxy.noteelus.data.local.domain.model.ContainerColor.Coral)
+        repository.createContainer("myNote", com.melanoxy.noteelus.core.database.model.ContainerColor.Coral)
         val s2 = repository.createSpace("Work", AccentColor.Blue, "pro@atelier.fr")
         repository.selectSpace(s2)
-        repository.createContainer("test", com.melanoxy.noteelus.data.local.domain.model.ContainerColor.Grey)
+        repository.createContainer("test", com.melanoxy.noteelus.core.database.model.ContainerColor.Grey)
         repository.selectSpace(s1)
 
         val scene = TestScene(width = 620, height = 720, density = 1f) {
@@ -438,10 +438,10 @@ class SpacesExplorerTest {
     @Test
     fun switchingSpacesDuringPanelOpenAnimationAndWhileFilteredKeepsPagerAligned(): Unit = runBlocking {
         val s1 = repository.ensureDefaultSpace("Personnel").id
-        repository.createContainer("myNote", com.melanoxy.noteelus.data.local.domain.model.ContainerColor.Coral)
+        repository.createContainer("myNote", com.melanoxy.noteelus.core.database.model.ContainerColor.Coral)
         val s2 = repository.createSpace("Work", AccentColor.Blue, "pro@atelier.fr")
         repository.selectSpace(s2)
-        repository.createContainer("test", com.melanoxy.noteelus.data.local.domain.model.ContainerColor.Grey)
+        repository.createContainer("test", com.melanoxy.noteelus.core.database.model.ContainerColor.Grey)
 
         val scene = TestScene(width = 620, height = 720, density = 1f) {
             NoteeTheme(themeMode = ThemeMode.Light) {

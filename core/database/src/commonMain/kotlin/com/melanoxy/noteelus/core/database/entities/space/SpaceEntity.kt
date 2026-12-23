@@ -1,12 +1,12 @@
-package com.melanoxy.noteelus.data.local.domain.entities.space
+package com.melanoxy.noteelus.core.database.entities.space
 
 import androidx.room3.ColumnInfo
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
-import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.converters.InstantConverter
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid

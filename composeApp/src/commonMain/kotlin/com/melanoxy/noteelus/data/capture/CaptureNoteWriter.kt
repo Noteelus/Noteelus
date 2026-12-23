@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.capture
 
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.folderId
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.folderId
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository

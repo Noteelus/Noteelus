@@ -19,7 +19,7 @@ class ExitPass internal constructor(val containerUuid: String, internal val issu
 // very paste, and how many notes the question said leave its container. The border moves no other
 // row out of it with that pass, nor more notes (a folder that gained some meanwhile asks again).
 // null: Drive's « Sortir aussi ici… », whose yes is bound to what it showed (DriveCrossings.approve)
-class ExitScope(val rows: Set<com.melanoxy.noteelus.data.local.domain.model.PastedRow>, val notes: Int)
+class ExitScope(val rows: Set<com.melanoxy.noteelus.core.database.model.PastedRow>, val notes: Int)
 
 // What a password typed at the exit gave: the vault's answer (Done, Wrong with its wait, …), and the
 // pass when it is Done

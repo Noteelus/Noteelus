@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +41,7 @@ class DriveBackgroundSyncTest {
     }
 
     private val scopes = mutableListOf<CoroutineScope>()
-    private val dbs = mutableListOf<com.melanoxy.noteelus.data.local.database.NoteeDatabase>()
+    private val dbs = mutableListOf<com.melanoxy.noteelus.core.database.NoteeDatabase>()
 
     @AfterTest
     fun tearDown() {
@@ -52,12 +52,12 @@ class DriveBackgroundSyncTest {
     private fun createSync(
         drive: FakeDrive,
         auth: FakeDriveAuth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("owner@example.com")),
-        db: com.melanoxy.noteelus.data.local.database.NoteeDatabase = inMemoryNoteeDatabase().also { dbs += it },
+        db: com.melanoxy.noteelus.core.database.NoteeDatabase = inMemoryNoteeDatabase().also { dbs += it },
         storage: InMemoryFileStorageManager = InMemoryFileStorageManager(),
         backgroundSync: DriveBackgroundSync = SpyBackgroundSync(),
         filesAfterNotes: Boolean = true,
         onAfterSync: (suspend () -> Unit)? = null,
-    ): Triple<MultiAccountDriveSync, NoteRepositoryImp, com.melanoxy.noteelus.data.local.database.NoteeDatabase> {
+    ): Triple<MultiAccountDriveSync, NoteRepositoryImp, com.melanoxy.noteelus.core.database.NoteeDatabase> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
         val repo = NoteRepositoryImp(
             db.folderDao(), db.noteDao(), db.explorerOrderDao(), db.trashDao(), db.containerDao(),

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.vault.passesOut
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
@@ -142,7 +142,7 @@ class BorderCrossingPropertyTest {
         for (container in containers()) {
             val notes = database.sealedDao().notesOfContainer(container.id)
             // A note in the Corbeille says so: none is put there by these steps
-            fun place(note: com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity) = container.name + if (note.deletedAt != null) " (corbeille)" else ""
+            fun place(note: com.melanoxy.noteelus.core.database.entities.note.NoteEntity) = container.name + if (note.deletedAt != null) " (corbeille)" else ""
             if (container.isEncrypted) {
                 val opened = texts(container.id)
                 for (note in notes) seen[note.uuid] = opened[note.uuid]?.let { Triple(place(note), it.first, it.second) } ?: Triple(place(note), "?", "?")

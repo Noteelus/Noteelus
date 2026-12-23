@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
 
 internal const val DEFAULT_REMINDER_HOUR = 9
 internal const val DEFAULT_REMINDER_MINUTE = 0

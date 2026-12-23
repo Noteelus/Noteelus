@@ -9,8 +9,8 @@ import com.melanoxy.noteelus.data.lan.FakeLanTransport
 import com.melanoxy.noteelus.data.lan.InMemoryLanNetwork
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind

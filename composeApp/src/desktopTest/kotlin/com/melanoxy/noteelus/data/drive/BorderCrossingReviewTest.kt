@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.vault.passesOut
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.IOException

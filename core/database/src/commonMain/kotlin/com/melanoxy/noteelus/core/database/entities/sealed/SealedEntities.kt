@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.data.local.domain.entities.sealed
+package com.melanoxy.noteelus.core.database.entities.sealed
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 
 // The tables of encrypted containers (docs/design/encrypted-containers.md, §3). Nothing in them
 // is a text: the key file only wraps the container's key, the others hold ids, sums and sealed bytes

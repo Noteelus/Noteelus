@@ -97,9 +97,9 @@ import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.data.agenda.DEFAULT_AGENDA_BOARD_HEIGHT_DP
 import com.melanoxy.noteelus.data.agenda.MAX_AGENDA_BOARD_HEIGHT_DP
 import com.melanoxy.noteelus.data.agenda.MIN_AGENDA_BOARD_HEIGHT_DP
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack

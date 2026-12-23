@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_KEY
 import com.melanoxy.noteelus.data.vault.MergeAnswer
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import kotlinx.coroutines.CompletableDeferred
@@ -64,7 +64,7 @@ class MergeEncryptionsTest {
         fileOfB = checkNotNull(b.vaultHere().sealNewFile(noteOfB, "son.m4a", sound))
         // A folder of B's, with a note in it: its name sealed again too
         val folderOfB = b.folder("Dossier de B $marker", onB)
-        b.repository.createNote(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(folderOfB), "Rangée $marker", "rangée sur B $marker", kotlin.uuid.Uuid.random().toString())
+        b.repository.createNote(com.melanoxy.noteelus.core.database.model.NotePlace.Folder(folderOfB), "Rangée $marker", "rangée sur B $marker", kotlin.uuid.Uuid.random().toString())
         b.type(noteOfB, "écrite sur B $marker\n![son]($fileOfB)\n")
         if (bChangesTheShared) b.type(b.noteIdOf(shared), "changée sur B $marker")
         a.synced()

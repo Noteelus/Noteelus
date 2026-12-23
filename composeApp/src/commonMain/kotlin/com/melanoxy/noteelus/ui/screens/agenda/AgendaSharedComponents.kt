@@ -75,7 +75,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry

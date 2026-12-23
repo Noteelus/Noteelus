@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.PastedRow
-import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
+import com.melanoxy.noteelus.core.database.model.ExplorerNeighbour
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.PastedRow
+import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.data.vault.passesOut
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

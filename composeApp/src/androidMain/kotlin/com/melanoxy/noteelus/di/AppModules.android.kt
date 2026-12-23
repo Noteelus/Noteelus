@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.data.services.AndroidRecoveryKeyPrinter
 import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
 import com.melanoxy.noteelus.data.services.AndroidBackupFolder
 import com.melanoxy.noteelus.data.services.BackupFolder
-import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
+import com.melanoxy.noteelus.core.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.services.AndroidNoteeKeyStore
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl

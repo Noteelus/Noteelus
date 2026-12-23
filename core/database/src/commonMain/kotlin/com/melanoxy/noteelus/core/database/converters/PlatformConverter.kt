@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.database.converters
+package com.melanoxy.noteelus.core.database.converters
 
 import androidx.room3.ColumnTypeConverter
 import com.melanoxy.noteelus.core.common.Platform

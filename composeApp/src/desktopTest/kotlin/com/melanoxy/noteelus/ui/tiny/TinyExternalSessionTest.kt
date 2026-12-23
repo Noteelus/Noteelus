@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.tiny
 
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.flow.first

@@ -47,7 +47,7 @@ import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.SecondaryDriveStatus
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.resources.drive_default_media_storage_desc_large
 import com.melanoxy.noteelus.core.resources.drive_default_media_storage_desc_local
 import com.melanoxy.noteelus.core.resources.drive_default_media_storage_desc_online

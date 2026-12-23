@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.theme
 
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState

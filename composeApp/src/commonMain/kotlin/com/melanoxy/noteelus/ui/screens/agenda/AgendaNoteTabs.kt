@@ -2,9 +2,9 @@ package com.melanoxy.noteelus.ui.screens.agenda
 
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.SpacesTree
+import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
 
 data class AgendaTabNoteSeed(

@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.components
 
-import com.melanoxy.noteelus.data.local.dao.NoteDao
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.dao.NoteDao
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.services.ZipArchive
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp

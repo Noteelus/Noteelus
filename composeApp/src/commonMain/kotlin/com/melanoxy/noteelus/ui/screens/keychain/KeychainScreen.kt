@@ -52,7 +52,7 @@ import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.KeychainUrlMatcher
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack

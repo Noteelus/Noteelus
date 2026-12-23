@@ -38,11 +38,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.EditorFont
-import com.melanoxy.noteelus.data.local.domain.model.PaneFont
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.EditorFont
+import com.melanoxy.noteelus.core.database.model.PaneFont
+import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.data.services.PdfPage
 import com.melanoxy.noteelus.data.services.pdfOf

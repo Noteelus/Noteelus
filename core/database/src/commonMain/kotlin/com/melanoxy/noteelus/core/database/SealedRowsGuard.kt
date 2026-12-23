@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.database
+package com.melanoxy.noteelus.core.database
 
 import androidx.room3.RoomDatabase
 import androidx.sqlite.SQLiteConnection
@@ -40,7 +40,7 @@ private const val SEMANTIC_SEALED_RULE =
 private const val SEMANTIC_PLAIN_RULE =
     "NEW.containerUuid IS NULL AND NEW.deletedAt IS NULL AND NEW.sealedPayload IS NOT NULL"
 
-internal val SEALED_ROW_TRIGGERS = listOf(
+val SEALED_ROW_TRIGGERS = listOf(
     "CREATE TRIGGER IF NOT EXISTS sealedNoteInsert BEFORE INSERT ON note WHEN $NOTE_RULE BEGIN $REFUSAL; END",
     "CREATE TRIGGER IF NOT EXISTS sealedNoteUpdate BEFORE UPDATE ON note WHEN $NOTE_RULE BEGIN $REFUSAL; END",
     "CREATE TRIGGER IF NOT EXISTS sealedFolderInsert BEFORE INSERT ON folder WHEN $FOLDER_RULE BEGIN $REFUSAL; END",
@@ -55,7 +55,7 @@ internal val SEALED_ROW_TRIGGERS = listOf(
 
 // Made each time the database opens: Room's schema does not hold triggers, and a file made empty
 // by a destructive migration has none
-internal object SealedRowsGuard : RoomDatabase.Callback() {
+object SealedRowsGuard : RoomDatabase.Callback() {
     override suspend fun onOpen(connection: SQLiteConnection) {
         SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
     }

@@ -69,7 +69,7 @@ class TableMemoTest {
         val first = paneTables()
 
         app.compositionViewModel.exportItemsOf(
-            app.noteRepository.noteEditorSession.editorStateFlow.value, com.melanoxy.noteelus.ui.theme.darkNoteeColors(com.melanoxy.noteelus.data.local.domain.model.DarkBackground.Graphite),
+            app.noteRepository.noteEditorSession.editorStateFlow.value, com.melanoxy.noteelus.ui.theme.darkNoteeColors(com.melanoxy.noteelus.core.database.model.DarkBackground.Graphite),
         )
 
         val exported = exportedTables()

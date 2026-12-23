@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.services.LinkBrowserChoice
 import com.melanoxy.noteelus.data.services.LinkBrowserScope
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
@@ -101,11 +101,11 @@ sealed class ActionBarAction {
 
     // Public Google Drive sharing (read-only and collaborative read/write async mirror over drive.file)
     data class ShareNotePublicly(
-        val accessMode: String = com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY,
+        val accessMode: String = com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_ONLY,
     ) : ActionBarAction()
     data class ShareExplorerElementPublicly(
         val element: ExplorerElement,
-        val accessMode: String = com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY,
+        val accessMode: String = com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_ONLY,
     ) : ActionBarAction()
     data class SetPublicShareMode(val out: SharedOutEntity, val accessMode: String) : ActionBarAction()
     data class OpenAddCollaboratorDialog(val out: SharedOutEntity) : ActionBarAction()

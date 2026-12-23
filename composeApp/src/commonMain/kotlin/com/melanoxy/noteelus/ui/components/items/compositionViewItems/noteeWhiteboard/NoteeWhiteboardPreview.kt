@@ -81,7 +81,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.data.whiteboard.BoardPoint
 import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_MAX_HEIGHT_DP
 import com.melanoxy.noteelus.data.whiteboard.WHITEBOARD_MIN_HEIGHT_DP

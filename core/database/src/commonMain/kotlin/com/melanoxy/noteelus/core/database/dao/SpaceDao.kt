@@ -1,20 +1,20 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
-import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
-import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
-import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
-import com.melanoxy.noteelus.data.local.domain.entities.space.SPACE_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.syncUuid
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.entities.container.CONTAINER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.folder.FOLDER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.note.NOTE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
+import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_SPACE_UUID
+import com.melanoxy.noteelus.core.database.entities.space.SPACE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.entities.space.syncUuid
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import kotlinx.coroutines.flow.Flow
 
 @Dao

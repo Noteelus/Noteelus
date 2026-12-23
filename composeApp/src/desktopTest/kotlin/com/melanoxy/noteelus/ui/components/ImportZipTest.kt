@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components
 
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.services.ZipArchive
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.javaZip

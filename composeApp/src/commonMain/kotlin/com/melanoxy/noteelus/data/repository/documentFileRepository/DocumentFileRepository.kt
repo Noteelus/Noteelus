@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.repository.documentFileRepository
 
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
 import kotlinx.coroutines.flow.Flow
 
 interface DocumentFileRepository {

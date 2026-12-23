@@ -6,7 +6,7 @@ import com.melanoxy.noteelus.data.install.DesktopPhoneInstaller
 import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.services.DesktopBackupFolder
 import com.melanoxy.noteelus.data.services.BackupFolder
-import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
+import com.melanoxy.noteelus.core.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.services.ClipboardSharer
 import com.melanoxy.noteelus.data.services.DesktopEmailComposer
 import com.melanoxy.noteelus.data.services.EmailComposer

@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.data.cipher.SEALED_CHUNK_BYTES
 import com.melanoxy.noteelus.data.cipher.SealedFileDamagedException
 import com.melanoxy.noteelus.data.cipher.cipher
 import com.melanoxy.noteelus.data.cipher.containerKey
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.services.LocalVideoStreamServer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

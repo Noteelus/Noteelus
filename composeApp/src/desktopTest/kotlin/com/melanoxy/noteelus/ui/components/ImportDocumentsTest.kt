@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.importing.readFixtureResource
 import com.melanoxy.noteelus.data.importing.readImportedFile
 import com.melanoxy.noteelus.data.importing.zipFromEntries
 import com.melanoxy.noteelus.data.importing.zipResourceFolder
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.services.PdfPage
 import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.data.services.pdfOf

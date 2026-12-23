@@ -4,8 +4,8 @@ import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEntity
 import com.melanoxy.noteelus.data.services.ZipArchive
 import com.melanoxy.noteelus.data.services.zipOf
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome

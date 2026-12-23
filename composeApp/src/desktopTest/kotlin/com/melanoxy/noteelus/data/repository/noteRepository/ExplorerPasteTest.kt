@@ -3,9 +3,9 @@ package com.melanoxy.noteelus.data.repository.noteRepository
 import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

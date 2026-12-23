@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.whiteboard.AlignmentGuide
 import com.melanoxy.noteelus.data.whiteboard.BoardArrowHead
 import com.melanoxy.noteelus.data.whiteboard.BoardBackdrop

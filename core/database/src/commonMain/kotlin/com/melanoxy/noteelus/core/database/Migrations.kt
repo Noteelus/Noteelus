@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.data.local.database
+package com.melanoxy.noteelus.core.database
 
 import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
-import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
 
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override suspend fun migrate(connection: SQLiteConnection) {

@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
-import com.melanoxy.noteelus.data.local.dao.FolderDao
-import com.melanoxy.noteelus.data.local.dao.NoteDao
-import com.melanoxy.noteelus.data.local.dao.NoteMetadata
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.dao.FolderDao
+import com.melanoxy.noteelus.core.database.dao.NoteDao
+import com.melanoxy.noteelus.core.database.dao.NoteMetadata
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow

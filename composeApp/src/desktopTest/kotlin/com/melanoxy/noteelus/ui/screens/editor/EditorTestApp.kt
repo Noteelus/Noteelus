@@ -11,12 +11,12 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.useReaderConnection
-import com.melanoxy.noteelus.data.local.dao.FolderDao
-import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.core.database.dao.FolderDao
+import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
@@ -293,8 +293,8 @@ class EditorTestApp(
     // Drive as the screens see it: off, unless a test gives its own
     private val driveSync: DriveSync = OffDriveSync,
     private val driveAuth: com.melanoxy.noteelus.data.drive.DriveAuth? = null,
-    sharedDriveServiceFactory: ((com.melanoxy.noteelus.data.local.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.drive.SharedDriveService)? = null,
-    lanSpaceServiceFactory: ((com.melanoxy.noteelus.data.local.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.lan.LanSpaceService)? = null,
+    sharedDriveServiceFactory: ((com.melanoxy.noteelus.core.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.drive.SharedDriveService)? = null,
+    lanSpaceServiceFactory: ((com.melanoxy.noteelus.core.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.lan.LanSpaceService)? = null,
     // The vault of encrypted containers as the app has it, with a cipher of a small count
     withVault: Boolean = false,
     systemUnlock: com.melanoxy.noteelus.data.lock.SystemUnlock = com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock,

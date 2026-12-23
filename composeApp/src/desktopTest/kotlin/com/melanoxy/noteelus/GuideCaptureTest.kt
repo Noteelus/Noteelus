@@ -96,24 +96,24 @@ import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapLabels
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapSpaceOption
 import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapViewMode
 import com.melanoxy.noteelus.ui.screens.settings.SemanticSettingsSection
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaMagnetInstanceEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
-import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.AppLanguage
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine
 import com.melanoxy.noteelus.data.services.ImagePreviewData
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
@@ -360,7 +360,7 @@ class GuideCaptureTest {
         userPreferencesRepository.setLanguage(AppLanguage.English)
         userPreferencesRepository.setThemeMode(themeMode)
         userPreferencesRepository.setDarkBackground(darkBackground)
-        userPreferencesRepository.setLayout(layoutMode, com.melanoxy.noteelus.data.local.domain.model.DesktopLayout())
+        userPreferencesRepository.setLayout(layoutMode, com.melanoxy.noteelus.core.database.model.DesktopLayout())
         appearanceState.publish(
             if (themeMode == ThemeMode.Dark) darkNoteeColors(darkBackground) else lightNoteeColors()
         )

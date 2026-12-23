@@ -493,7 +493,7 @@ class SealedSyncTest {
         val noteId = box.notes.first()
         val noteUuid = a.noteUuid(noteId)
         a.database.sealedDao().upsertSealedConflict(
-            com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity(
+            com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity(
                 noteUuid = noteUuid,
                 containerUuid = box.uuid,
                 driveFileId = "remote-deleted-file",

@@ -57,7 +57,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowsDiagonal
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
 import com.melanoxy.noteelus.data.services.ClipboardSharer

@@ -3,12 +3,12 @@ package com.melanoxy.noteelus.data.drive
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.di.buildNoteeDatabase
@@ -121,7 +121,7 @@ class MultiSpaceDriveSyncTest {
         val s1 = dev.repository.ensureDefaultSpace("Personnel").id
         val f1 = dev.repository.createFolder(FolderEntity(name = "Inbox", spaceId = s1))
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f1),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f1),
             "Courses", "Lait", "u-courses",
         )
 
@@ -130,7 +130,7 @@ class MultiSpaceDriveSyncTest {
         val c2 = dev.repository.createContainer("Clients", ContainerColor.Blue)
         val f2 = dev.repository.createFolder(FolderEntity(name = "Projets", containerId = c2))
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f2),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f2),
             "Devis ACME", "Chiffrage 42", "u-devis",
         )
 
@@ -161,7 +161,7 @@ class MultiSpaceDriveSyncTest {
         val c2 = dev1.repository.createContainer("Clients", ContainerColor.Green)
         val f2 = dev1.repository.createFolder(FolderEntity(name = "Contrats", containerId = c2))
         dev1.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f2),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f2),
             "Contrat A", "Clauses", "u-contrat-a",
         )
         dev1.multiSync.syncNow()
@@ -192,7 +192,7 @@ class MultiSpaceDriveSyncTest {
         val attachmentBytes = ByteArray(1024) { (it % 251).toByte() }
         dev.storage.saveFileNamed(attachmentName, attachmentBytes)
         val noteId = dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f1),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f1),
             "Photo note", "Texte\n\n![photo]($attachmentName)", "u-photo-note",
         )
 
@@ -231,7 +231,7 @@ class MultiSpaceDriveSyncTest {
         val s1 = dev.repository.ensureDefaultSpace("Personnel").id
         val f1 = dev.repository.createFolder(FolderEntity(name = "Inbox", spaceId = s1))
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f1),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f1),
             "Perso", "home", "u-perso",
         )
 
@@ -239,7 +239,7 @@ class MultiSpaceDriveSyncTest {
         dev.repository.selectSpace(s2, reopenLastNote = false)
         val c2 = dev.repository.createContainer("Clients", ContainerColor.Gold)
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(c2),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Container(c2),
             "Devis", "secret pro", "u-devis",
         )
 
@@ -279,7 +279,7 @@ class MultiSpaceDriveSyncTest {
         val attName = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.png"
         dev.storage.saveFileNamed(attName, byteArrayOf(1, 2, 3, 4))
         val primaryNoteId = dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f1),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f1),
             "Perso", "home\n\n![att]($attName)", "u-perso",
         )
 
@@ -287,7 +287,7 @@ class MultiSpaceDriveSyncTest {
         dev.repository.selectSpace(s2, reopenLastNote = false)
         val c2InS2 = dev.repository.createContainer("ClientsPro", ContainerColor.Blue)
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(c2InS2),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Container(c2InS2),
             "Devis", "secret pro", "u-devis",
         )
         dev.repository.selectSpace(s1, reopenLastNote = false)
@@ -376,7 +376,7 @@ class MultiSpaceDriveSyncTest {
         val remoteDefault = remoteRepo.ensureDefaultSpace("Perso Distant").id
         val remoteFolder = remoteRepo.createFolder(FolderEntity(name = "InboxDistant", spaceId = remoteDefault))
         remoteRepo.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(remoteFolder),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(remoteFolder),
             "Remote Default Note", "from secondary remote", "u-remote-def",
         )
         remoteMultiSync.syncNow()
@@ -387,7 +387,7 @@ class MultiSpaceDriveSyncTest {
         val localPrimary = dev.repository.ensureDefaultSpace("Personnel").id
         val localFolder = dev.repository.createFolder(FolderEntity(name = "InboxLocal", spaceId = localPrimary))
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(localFolder),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(localFolder),
             "Local Primary Note", "from primary local", "u-local-pri",
         )
 
@@ -410,7 +410,7 @@ class MultiSpaceDriveSyncTest {
         val s1 = dev.repository.ensureDefaultSpace("Personnel").id
         val f1 = dev.repository.createFolder(FolderEntity(name = "PersoFolder", spaceId = s1))
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f1),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f1),
             "PersoNote", "stay primary", "u-stay-pri",
         )
 
@@ -418,7 +418,7 @@ class MultiSpaceDriveSyncTest {
         dev.repository.selectSpace(s2, reopenLastNote = false)
         val f2 = dev.repository.createFolder(FolderEntity(name = "ProFolder", spaceId = s2))
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f2),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f2),
             "ProNote", "move to primary", "u-move-pro",
         )
         dev.repository.selectSpace(s1, reopenLastNote = false)
@@ -440,7 +440,7 @@ class MultiSpaceDriveSyncTest {
         dev.repository.selectSpace(s3, reopenLastNote = false)
         val f3 = dev.repository.createFolder(FolderEntity(name = "ClientFolder", spaceId = s3))
         dev.repository.createNote(
-            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f3),
+            com.melanoxy.noteelus.core.database.model.NotePlace.Folder(f3),
             "ClientNote", "secondary only", "u-client-only",
         )
         dev.multiSync.syncNow()

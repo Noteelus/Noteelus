@@ -66,7 +66,7 @@ import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
 import com.melanoxy.noteelus.data.capture.FrozenScreenSnapshot
 import com.melanoxy.noteelus.data.capture.SelectorScreenEntry
 import com.melanoxy.noteelus.data.capture.computeFrozenBackdropSourceRect
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme

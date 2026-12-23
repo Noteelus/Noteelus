@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.keychain
 
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.flow.Flow

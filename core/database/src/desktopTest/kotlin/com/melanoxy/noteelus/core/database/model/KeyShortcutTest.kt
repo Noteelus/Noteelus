@@ -1,6 +1,6 @@
 @file:OptIn(InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus.data.local.domain.model
+package com.melanoxy.noteelus.core.database.model
 
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.Key

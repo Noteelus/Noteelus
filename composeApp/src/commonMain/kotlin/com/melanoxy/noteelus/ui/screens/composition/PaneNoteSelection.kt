@@ -30,10 +30,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.data.lan.mapSelectionRangeAcrossDiff
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.isPaneSelectionKey
-import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
-import com.melanoxy.noteelus.data.local.domain.model.toShortcut
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
+import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
+import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.MODIFIER_KEYS
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName

@@ -41,7 +41,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureWriteResult
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.lock.SystemAnswer

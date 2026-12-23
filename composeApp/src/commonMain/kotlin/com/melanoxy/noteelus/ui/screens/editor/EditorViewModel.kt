@@ -39,12 +39,12 @@ import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
 import com.melanoxy.noteelus.data.lan.LanDirectTransferService
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.ui.components.space.pickDiskFilesForLanSend
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.inExplorerOrder
 import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.notee.NoteeFoldWords

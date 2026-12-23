@@ -6,9 +6,9 @@ import androidx.room3.Room
 import com.melanoxy.noteelus.data.demo.DEMO_NOTES
 import com.melanoxy.noteelus.data.demo.DEMO_WELCOME
 import com.melanoxy.noteelus.data.demo.DemoContent
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_ONLINE_ONLY
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -1154,14 +1154,14 @@ class DriveSyncTest {
         b.synced()
 
         // A changes only metadata (icon) without editing text: must pull/keep B's content cleanly without conflict.
-        a.repository.setNoteIcon(aNote, com.melanoxy.noteelus.data.local.domain.model.NoteIcon.Rocket.wireValue, null)
+        a.repository.setNoteIcon(aNote, com.melanoxy.noteelus.core.database.model.NoteIcon.Rocket.wireValue, null)
         a.synced()
         b.synced()
 
         assertEquals(emptyList(), a.conflicts())
         assertEquals("texte depuis B", a.note("Feuille").content)
-        assertEquals(com.melanoxy.noteelus.data.local.domain.model.NoteIcon.Rocket.wireValue, a.note("Feuille").icon)
+        assertEquals(com.melanoxy.noteelus.core.database.model.NoteIcon.Rocket.wireValue, a.note("Feuille").icon)
         assertEquals("texte depuis B", b.note("Feuille").content)
-        assertEquals(com.melanoxy.noteelus.data.local.domain.model.NoteIcon.Rocket.wireValue, b.note("Feuille").icon)
+        assertEquals(com.melanoxy.noteelus.core.database.model.NoteIcon.Rocket.wireValue, b.note("Feuille").icon)
     }
 }

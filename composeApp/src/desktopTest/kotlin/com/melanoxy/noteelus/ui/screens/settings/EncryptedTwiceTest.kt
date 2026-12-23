@@ -13,8 +13,8 @@ import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.Notee

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import androidx.room3.useWriterConnection
 import kotlinx.coroutines.delay

@@ -2,10 +2,10 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.cipher.ContainerCipher
 import com.melanoxy.noteelus.data.cipher.platformCipherSuite
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.vault.ContainerVault
@@ -128,7 +128,7 @@ class UnlockExitSyncTest {
         val setup = AppLikeDevice(drive).also { devices += it }
         val containerId = setup.repository.createContainer("Coffre")
         val folderId = setup.repository.createFolder(
-            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(
+            com.melanoxy.noteelus.core.database.entities.folder.FolderEntity(
                 name = "Docs",
                 containerId = containerId,
             ),
@@ -385,7 +385,7 @@ class UnlockExitSyncTest {
     fun leavingEditedNoteTriggersImmediateBackgroundSync() = runBlocking<Unit> {
         val device = AppLikeDevice(drive).also { devices += it }
         val folderId = device.repository.createFolder(
-            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+            com.melanoxy.noteelus.core.database.entities.folder.FolderEntity(name = "Notes"),
         )
         val n1 = device.repository.createNote(
             NotePlace.Folder(folderId),
@@ -417,7 +417,7 @@ class UnlockExitSyncTest {
     fun leavingUneditedNoteMakesZeroDriveRequests() = runBlocking<Unit> {
         val device = AppLikeDevice(drive).also { devices += it }
         val folderId = device.repository.createFolder(
-            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+            com.melanoxy.noteelus.core.database.entities.folder.FolderEntity(name = "Notes"),
         )
         val n1 = device.repository.createNote(
             NotePlace.Folder(folderId),
@@ -542,7 +542,7 @@ class UnlockExitSyncTest {
     fun textOnlyEditFlushForExitSkipsBackgroundDownloadsWithoutWaiting() = runBlocking<Unit> {
         val a = AppLikeDevice(drive).also { devices += it }
         val folderA = a.repository.createFolder(
-            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+            com.melanoxy.noteelus.core.database.entities.folder.FolderEntity(name = "Notes"),
         )
         val noteA = a.repository.createNote(
             NotePlace.Folder(folderA),
@@ -717,7 +717,7 @@ class UnlockExitSyncTest {
     fun syncOnResumeSkipsRedundantSyncImmediatelyAfterCleanSync() = runBlocking<Unit> {
         val device = AppLikeDevice(drive).also { devices += it }
         val folder = device.repository.createFolder(
-            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+            com.melanoxy.noteelus.core.database.entities.folder.FolderEntity(name = "Notes"),
         )
         device.repository.createNote(NotePlace.Folder(folder), "N", "hello", kotlin.uuid.Uuid.random().toString())
         device.syncedWithFiles()
@@ -767,7 +767,7 @@ class UnlockExitSyncTest {
     fun flushForExitWaitsForInFlightNotePullEvenWithoutLocalEdits(): Unit = runBlocking {
         val a = AppLikeDevice(drive).also { devices += it }
         val folderA = a.repository.createFolder(
-            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+            com.melanoxy.noteelus.core.database.entities.folder.FolderEntity(name = "Notes"),
         )
         val noteUuid = kotlin.uuid.Uuid.random().toString()
         a.repository.createNote(NotePlace.Folder(folderA), "Titre", "version distante", noteUuid)

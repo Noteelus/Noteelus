@@ -3,15 +3,15 @@ package com.melanoxy.noteelus.data.search
 import com.melanoxy.noteelus.data.drive.SharedFolderNode
 import com.melanoxy.noteelus.data.drive.SharedLinkEntry
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.HEAD_ONLY
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.spacesTreeOf
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.core.database.entities.drive.SharedLinkEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.HEAD_ONLY
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.spacesTreeOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 
 class DeepSearchEngineTest {
 
-    private fun sampleSpacesFixture(): Pair<com.melanoxy.noteelus.data.local.domain.model.SpacesTree, SharedWithMeTree> {
+    private fun sampleSpacesFixture(): Pair<com.melanoxy.noteelus.core.database.model.SpacesTree, SharedWithMeTree> {
         val work = SpaceEntity(id = 1, name = "Travail", accentColor = AccentColor.Blue, position = 0)
         val perso = SpaceEntity(id = 2, name = "Personnel", accentColor = AccentColor.Coral, position = 1)
 

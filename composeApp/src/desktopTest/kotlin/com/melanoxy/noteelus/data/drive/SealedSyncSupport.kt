@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn

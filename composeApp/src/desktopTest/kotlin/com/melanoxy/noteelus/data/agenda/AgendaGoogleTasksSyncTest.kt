@@ -5,10 +5,10 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond

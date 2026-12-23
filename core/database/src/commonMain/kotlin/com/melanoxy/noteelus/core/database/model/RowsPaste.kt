@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.local.domain.model
+package com.melanoxy.noteelus.core.database.model
 
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 
 // A row of Coller or of a drop of the explorer, as the data knows it
 sealed interface PastedRow {

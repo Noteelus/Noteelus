@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import org.jetbrains.compose.resources.StringResource
 
 enum class ActionPanelSlot {

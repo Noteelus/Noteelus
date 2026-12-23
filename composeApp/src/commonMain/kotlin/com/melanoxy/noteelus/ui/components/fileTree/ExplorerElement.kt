@@ -1,15 +1,15 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
-import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
-import com.melanoxy.noteelus.data.local.domain.model.place
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotesTree
+import com.melanoxy.noteelus.core.database.model.FolderBranch
+import com.melanoxy.noteelus.core.database.model.place
 import kotlin.time.Instant
 
 // A row of the explorer. Containers, folders and notes have ids of their own sequences, so a row

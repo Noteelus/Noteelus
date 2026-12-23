@@ -50,7 +50,7 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.WebDriveAuth
 import com.melanoxy.noteelus.data.drive.jsIsGisReady
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineStart

@@ -1,12 +1,12 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.containerId
-import com.melanoxy.noteelus.data.local.domain.model.folderId
-import com.melanoxy.noteelus.data.local.domain.model.place
-import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.SortMode
+import com.melanoxy.noteelus.core.database.model.containerId
+import com.melanoxy.noteelus.core.database.model.folderId
+import com.melanoxy.noteelus.core.database.model.place
+import com.melanoxy.noteelus.core.database.model.inExplorerOrder
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -15,11 +15,11 @@ import com.melanoxy.noteelus.data.lan.isStaleRemoteSelectionEvent
 import com.melanoxy.noteelus.data.lan.mapCompositionAcrossDiff
 import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
-import com.melanoxy.noteelus.data.local.dao.FolderDao
-import com.melanoxy.noteelus.data.local.dao.NoteDao
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
+import com.melanoxy.noteelus.core.database.dao.FolderDao
+import com.melanoxy.noteelus.core.database.dao.NoteDao
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.note.holdsItsText
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.hasPendingImports
 import com.melanoxy.noteelus.notee.format.removePendingImportDests

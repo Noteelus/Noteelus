@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.database
+package com.melanoxy.noteelus.core.database
 
 import androidx.room3.RoomDatabase
 import androidx.sqlite.SQLiteConnection
@@ -10,7 +10,7 @@ import kotlinx.coroutines.IO
 
 // Every connection zeroes the pages it frees (PRAGMA secure_delete), so that a text sealed over or
 // deleted leaves no copy in the file's free pages. Per connection: SQLite forgets it with each one
-internal class SecureDeleteDriver(private val driver: SQLiteDriver) : SQLiteDriver {
+class SecureDeleteDriver(private val driver: SQLiteDriver) : SQLiteDriver {
     override val hasConnectionPool: Boolean get() = driver.hasConnectionPool
 
     override fun open(fileName: String): SQLiteConnection =
@@ -22,6 +22,6 @@ internal class SecureDeleteDriver(private val driver: SQLiteDriver) : SQLiteDriv
         }
 }
 
-internal actual fun RoomDatabase.Builder<NoteeDatabase>.configurePlatformDriver(): RoomDatabase.Builder<NoteeDatabase> =
+actual fun RoomDatabase.Builder<NoteeDatabase>.configurePlatformDriver(): RoomDatabase.Builder<NoteeDatabase> =
     setDriver(SecureDeleteDriver(BundledSQLiteDriver()))
         .setQueryCoroutineContext(Dispatchers.IO)

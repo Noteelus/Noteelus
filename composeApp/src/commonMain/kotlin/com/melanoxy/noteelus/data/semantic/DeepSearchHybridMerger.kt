@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchDocument
 import com.melanoxy.noteelus.data.search.DeepSearchOccurrence

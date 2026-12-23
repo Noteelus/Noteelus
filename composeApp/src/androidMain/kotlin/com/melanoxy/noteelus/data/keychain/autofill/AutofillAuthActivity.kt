@@ -57,7 +57,7 @@ import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.keychain.KeychainRepository
 import com.melanoxy.noteelus.data.keychain.SecureClipboardController
 import com.melanoxy.noteelus.data.keychain.TotpGenerator
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.lock.SystemAnswer
@@ -124,9 +124,9 @@ class AutofillAuthActivity : FragmentActivity() {
         setContent {
             val prefs = prefsRepo?.userPreferencesFlow?.collectAsState(initial = null)?.value
             NoteeTheme(
-                themeMode = prefs?.themeMode ?: com.melanoxy.noteelus.data.local.domain.model.ThemeMode.System,
-                darkBackground = prefs?.darkBackground ?: com.melanoxy.noteelus.data.local.domain.model.DarkBackground.Graphite,
-                accent = prefs?.accentColor ?: com.melanoxy.noteelus.data.local.domain.model.AccentColor.Coral,
+                themeMode = prefs?.themeMode ?: com.melanoxy.noteelus.core.database.model.ThemeMode.System,
+                darkBackground = prefs?.darkBackground ?: com.melanoxy.noteelus.core.database.model.DarkBackground.Graphite,
+                accent = prefs?.accentColor ?: com.melanoxy.noteelus.core.database.model.AccentColor.Coral,
             ) {
                 AutofillSheet(
                     vault = vault,

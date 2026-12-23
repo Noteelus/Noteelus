@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
+import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 
 data class ExtractedSemanticRow(
     val vectorBytes: ByteArray,

@@ -5,11 +5,11 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -795,7 +795,7 @@ class AgendaCalendarSyncTest {
         repo.updateBoardTask(
             taskUuid = taskUuid,
             title = "Passeport",
-            status = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus.TODO,
+            status = com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus.TODO,
             priority = false,
             dueDateIso = newDate.toIso(),
             subtasks = listOf(AgendaSubtask(id = "sub-1", title = "Photo d'identité", done = true, dueDateIso = futureSubDate.toIso())),

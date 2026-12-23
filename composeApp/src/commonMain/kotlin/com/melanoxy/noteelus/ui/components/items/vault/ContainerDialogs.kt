@@ -4,8 +4,8 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.services.FileSaver
@@ -138,7 +138,7 @@ sealed interface ExitQuestion {
     // By hand: moved (isCut) or copied, to a plain place (into null) or into another encrypted
     // container. notes: those that leave this container, outOf: those the action carries in all
     // rows: the rows of the paste it is asked for, which the pass is bound to (ExitScope)
-    data class ByHand(val isCut: Boolean, val notes: Int, val outOf: Int, val into: ContainerEntity?, val rows: Set<com.melanoxy.noteelus.data.local.domain.model.PastedRow>? = null) : ExitQuestion
+    data class ByHand(val isCut: Boolean, val notes: Int, val outOf: Int, val into: ContainerEntity?, val rows: Set<com.melanoxy.noteelus.core.database.model.PastedRow>? = null) : ExitQuestion
 
     // Taken out on another device, followed here too once the password is typed here. isWhole: the
     // encryption of the whole container was removed there

@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.screens.agenda
 
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.data.agenda.AgendaDate
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.core.resources.Res

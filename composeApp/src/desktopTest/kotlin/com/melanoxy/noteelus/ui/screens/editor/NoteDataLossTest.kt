@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
-import com.melanoxy.noteelus.data.local.dao.NoteDao
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.dao.NoteDao
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.CompletableDeferred

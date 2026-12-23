@@ -1,15 +1,15 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
-import com.melanoxy.noteelus.data.local.domain.model.favouritesOnly
-import com.melanoxy.noteelus.data.local.domain.model.matching
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.allNotes
+import com.melanoxy.noteelus.core.database.model.favouritesOnly
+import com.melanoxy.noteelus.core.database.model.matching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

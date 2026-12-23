@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.data.lan.LanRoomKeyStore
 import com.melanoxy.noteelus.data.lan.LanTransport
 import com.melanoxy.noteelus.data.lan.UnavailableLanDirectDiskWriter
 import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
-import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
+import com.melanoxy.noteelus.core.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings

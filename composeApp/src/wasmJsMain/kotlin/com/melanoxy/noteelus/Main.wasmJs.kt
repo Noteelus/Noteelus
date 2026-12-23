@@ -11,8 +11,8 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.clearAllWebStreams
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
-import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.DesktopLayout
+import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.installWebAudioUnlockHook

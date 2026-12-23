@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.mcp
 
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 
 data class McpAttachmentMeta(
     val storedName: String,

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus
 
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
@@ -188,7 +188,7 @@ class LayoutKeptAcrossLaunchesTest {
         assertEquals(minimal.text(), dropped.value("window"))
     }
 
-    private fun com.melanoxy.noteelus.data.local.domain.model.WindowBounds.text() = "$x,$y,$width,$height"
+    private fun com.melanoxy.noteelus.core.database.model.WindowBounds.text() = "$x,$y,$width,$height"
 
     // What the app said it opened in, once it has ended the way it was told
     private class Opened(val line: String, val database: String, val switchedLine: String?) {

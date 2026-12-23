@@ -2,10 +2,10 @@ package com.melanoxy.noteelus.data.search
 
 import com.melanoxy.noteelus.data.drive.STORED_NAME
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.note.holdsItsText
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.notee.cleanNoteeBoardBodyLineForSearch
 import com.melanoxy.noteelus.notee.isNoteeSpace
 import com.melanoxy.noteelus.notee.noteeBoardKindOf

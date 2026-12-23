@@ -11,8 +11,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.EditorBandTag
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.patchHighlightedSpans

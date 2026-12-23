@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components
 
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.composition.NOTE_PDF_WIDTH
 import com.melanoxy.noteelus.ui.screens.composition.NOTE_SNAPSHOT_WIDTH

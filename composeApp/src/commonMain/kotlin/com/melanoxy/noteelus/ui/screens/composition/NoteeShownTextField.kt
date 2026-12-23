@@ -56,9 +56,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
-import com.melanoxy.noteelus.data.local.domain.model.toShortcut
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
+import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.toggleBold
 import com.melanoxy.noteelus.notee.format.toggleItalic

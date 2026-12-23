@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.NotePlace
 
 // How the editor's session reads and writes the notes of encrypted containers (docs/design/
 // encrypted-containers.md, §3 and §4). A sealed row read as stored has an empty title and text:

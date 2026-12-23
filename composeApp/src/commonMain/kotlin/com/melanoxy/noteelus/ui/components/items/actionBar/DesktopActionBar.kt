@@ -82,8 +82,8 @@ import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.keysName
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.common.getPlatform

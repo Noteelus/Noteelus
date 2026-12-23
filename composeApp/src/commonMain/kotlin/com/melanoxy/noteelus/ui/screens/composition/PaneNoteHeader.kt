@@ -55,7 +55,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.core.database.model.SortMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingMetasFlow
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository

@@ -105,7 +105,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.search.foldForDeepSearch
 import com.melanoxy.noteelus.data.semantic.NotesMapCluster
 import com.melanoxy.noteelus.data.semantic.NotesMapCoverage

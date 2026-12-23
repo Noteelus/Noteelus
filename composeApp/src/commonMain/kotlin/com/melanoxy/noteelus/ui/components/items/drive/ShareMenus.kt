@@ -10,10 +10,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.lan.LanPeer
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_UNIVERSAL
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_ONLY
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_WRITE
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_UNIVERSAL
+import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.sharedOutKey

@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.data.local.domain.model
+package com.melanoxy.noteelus.core.database.model
 
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 
 // Top-level hierarchy tree grouping Explorer rows by Space in display order (docs/design/spaces.md).
 data class SpaceBranch(

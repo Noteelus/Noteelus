@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
@@ -85,8 +85,8 @@ internal class SelfTestApp(val folder: File, val dataFolder: File, private val c
         kotlinx.coroutines.runBlocking {
             koin.get<com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository>()
                 .setLayout(
-                    com.melanoxy.noteelus.data.local.domain.model.LayoutMode.Advanced,
-                    com.melanoxy.noteelus.data.local.domain.model.DesktopLayout(),
+                    com.melanoxy.noteelus.core.database.model.LayoutMode.Advanced,
+                    com.melanoxy.noteelus.core.database.model.DesktopLayout(),
                 )
         }
         screens.launch {

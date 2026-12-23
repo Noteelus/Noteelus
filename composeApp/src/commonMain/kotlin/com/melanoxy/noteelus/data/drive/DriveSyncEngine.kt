@@ -3,32 +3,32 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.demo.DEMO_NOTE_UUIDS
 import com.melanoxy.noteelus.data.demo.DEMO_PLACE_UUID_SET
 import com.melanoxy.noteelus.data.demo.DEMO_SEED_UPDATED_INSTANT_MS
-import com.melanoxy.noteelus.data.local.dao.DriveDao
-import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.FOLDER_SYNC_UNKNOWN_BASE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.syncUuid
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
-import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
-import com.melanoxy.noteelus.data.local.domain.model.containerId
-import com.melanoxy.noteelus.data.local.domain.model.folderId
+import com.melanoxy.noteelus.core.database.dao.DriveDao
+import com.melanoxy.noteelus.core.database.dao.SyncedNoteRow
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.drive.ContainerSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.DriveAccountRootEntity
+import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.core.database.entities.drive.FOLDER_SYNC_UNKNOWN_BASE
+import com.melanoxy.noteelus.core.database.entities.drive.NOTE_SYNC_UNKNOWN_BASE
+import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SpaceSyncEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.entities.space.syncUuid
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.core.database.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.noteMediaStorageOf
+import com.melanoxy.noteelus.core.database.model.containerColorOf
+import com.melanoxy.noteelus.core.database.model.containerId
+import com.melanoxy.noteelus.core.database.model.folderId
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
@@ -1782,8 +1782,10 @@ internal class DriveSyncEngine(
             if (!writeDriveSide(conflict)) return
             dao.deleteNoteSyncRow(conflict.noteUuid)
         } else {
+            // Not null: the two branches above took the conflicts without a Drive file
+            val driveFileId = checkNotNull(conflict.driveFileId)
             val targetPlace = places()[conflict.driveFolderUuid]
-            val cachedRemote = dao.remoteFile(conflict.driveFileId)?.toDriveFile()
+            val cachedRemote = dao.remoteFile(driveFileId)?.toDriveFile()
             val mediaStorage = cachedRemote?.mediaStorage ?: local.mediaStorage
             val icon = cachedRemote?.noteIcon ?: local.icon
             val iconColor = cachedRemote?.noteIconColor ?: local.iconColor
@@ -1791,7 +1793,7 @@ internal class DriveSyncEngine(
                 dao.upsertNoteSyncRow(
                     NoteSyncEntity(
                         uuid = conflict.noteUuid,
-                        fileId = conflict.driveFileId,
+                        fileId = driveFileId,
                         revision = if (targetPlace != null) conflict.driveRevision else "",
                         title = conflict.driveTitle,
                         content = conflict.driveText,
@@ -1810,7 +1812,7 @@ internal class DriveSyncEngine(
                 dao.upsertNoteSyncRow(
                     NoteSyncEntity(
                         uuid = conflict.noteUuid,
-                        fileId = conflict.driveFileId,
+                        fileId = driveFileId,
                         revision = "",
                         title = local.title,
                         content = local.content,

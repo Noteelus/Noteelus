@@ -1,21 +1,21 @@
-package com.melanoxy.noteelus.data.local.domain.entities.userPreferences
+package com.melanoxy.noteelus.core.database.entities.userPreferences
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import androidx.room3.ColumnTypeConverters
 import com.melanoxy.noteelus.core.common.Platform
-import com.melanoxy.noteelus.data.local.database.converters.EditorFontConverter
-import com.melanoxy.noteelus.data.local.database.converters.PlatformConverter
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
-import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
-import com.melanoxy.noteelus.data.local.domain.model.EditorFont
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.core.database.converters.EditorFontConverter
+import com.melanoxy.noteelus.core.database.converters.PlatformConverter
+import com.melanoxy.noteelus.core.database.model.SortMode
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.AppLanguage
+import com.melanoxy.noteelus.core.database.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.core.database.model.EditorFont
+import com.melanoxy.noteelus.core.database.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.DesktopLayout
+import com.melanoxy.noteelus.core.database.model.LayoutMode
 
 const val USER_PREFERENCES_TABLE_NAME = "userPreferences"
 const val USER_PREFERENCES_ID_ALIAS_FK = "userPreferencesId"

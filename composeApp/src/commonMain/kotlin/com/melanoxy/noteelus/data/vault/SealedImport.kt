@@ -5,11 +5,11 @@ import com.melanoxy.noteelus.data.cipher.ByteSink
 import com.melanoxy.noteelus.data.cipher.KeyFileFacts
 import com.melanoxy.noteelus.data.drive.sealedFolderOf
 import com.melanoxy.noteelus.data.drive.sealedNoteOf
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntity
-import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.ContainerKeyEntity
+import com.melanoxy.noteelus.core.database.model.containerColorOf
 import com.melanoxy.noteelus.data.services.ZipProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.key
-import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.core.database.model.AppLanguage
 
 // The language of Réglages, as JetBrains documents a runtime locale for Compose resources: the
 // platform's locale changes and the app is composed again. null follows the device

@@ -49,8 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
-import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
+import com.melanoxy.noteelus.core.database.model.isPasteKey
+import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.screens.composition.landingLine
@@ -85,11 +85,11 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
-import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
-import com.melanoxy.noteelus.data.local.domain.model.EditorFont
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.TextMetrics
-import com.melanoxy.noteelus.data.local.domain.model.toShortcut
+import com.melanoxy.noteelus.core.database.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.core.database.model.EditorFont
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.TextMetrics
+import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberAutoHideScrollbarAlpha
@@ -99,7 +99,7 @@ import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.notee.NoteeDefinedName
 import com.melanoxy.noteelus.notee.NoteeShownText

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.database
+package com.melanoxy.noteelus.core.database
 
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
@@ -11,8 +11,8 @@ import kotlin.js.js
 private fun createSqliteModuleWorker(): Worker =
     js("new Worker('./sqlite-worker.js', { type: 'module' })")
 
-internal fun provideDatabaseBuilder(): RoomDatabase.Builder<NoteeDatabase> =
+fun provideDatabaseBuilder(): RoomDatabase.Builder<NoteeDatabase> =
     Room.inMemoryDatabaseBuilder<NoteeDatabase>()
 
-internal actual fun RoomDatabase.Builder<NoteeDatabase>.configurePlatformDriver(): RoomDatabase.Builder<NoteeDatabase> =
+actual fun RoomDatabase.Builder<NoteeDatabase>.configurePlatformDriver(): RoomDatabase.Builder<NoteeDatabase> =
     setDriver(WebWorkerSQLiteDriver(createSqliteModuleWorker()))

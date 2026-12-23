@@ -6,7 +6,7 @@ import com.melanoxy.noteelus.data.importing.ImportVerbatim
 import com.melanoxy.noteelus.data.importing.ImportedDocument
 import com.melanoxy.noteelus.data.importing.ImportedNote
 import com.melanoxy.noteelus.data.importing.readImportedFile
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles

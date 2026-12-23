@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
-import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
-import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
-import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
+import com.melanoxy.noteelus.core.database.model.DEFAULT_SPLIT_POSITION
+import com.melanoxy.noteelus.core.database.model.DesktopLayout
+import com.melanoxy.noteelus.core.database.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.WindowBounds
 
 private val NeverRequestedSectionFlow: StateFlow<Boolean> = MutableStateFlow(false)
 

@@ -1,22 +1,22 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.local.dao.BorderDao
-import com.melanoxy.noteelus.data.local.dao.DriveDao
-import com.melanoxy.noteelus.data.local.dao.SealedDao
-import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.dao.BorderDao
+import com.melanoxy.noteelus.core.database.dao.DriveDao
+import com.melanoxy.noteelus.core.database.dao.SealedDao
+import com.melanoxy.noteelus.core.database.dao.SyncedNoteRow
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.drive.ContainerSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.DriveAccountRootEntity
+import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
+import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SpaceSyncEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedSyncEntity
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import kotlinx.coroutines.flow.Flow
 
 internal fun normalizeAccountKey(email: String?): String = email?.trim()?.lowercase().orEmpty()

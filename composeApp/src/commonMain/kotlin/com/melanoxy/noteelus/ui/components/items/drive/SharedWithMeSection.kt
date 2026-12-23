@@ -38,10 +38,10 @@ import com.melanoxy.noteelus.data.drive.SharedFolderNode
 import com.melanoxy.noteelus.data.drive.SharedLinkEntry
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.data.drive.drivePublicShareUrl
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_WRITE
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry

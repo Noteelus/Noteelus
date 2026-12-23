@@ -46,10 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.noteIcon
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.core.database.entities.note.noteIcon
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.ui.components.fileTree.node.Branch
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Leaf

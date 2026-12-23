@@ -77,16 +77,16 @@ class AgendaDriveSyncTest {
 
     @Test
     fun subtaskDueDateAndLinkedNoteRoundTripAcrossCodecAndMerge() {
-        val encoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+        val encoded = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.encode(
             listOf(
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s1",
                     title = "RDV mairie",
                     done = false,
                     dueDateIso = "2026-12-17",
                     linkedNoteUuid = "note-rdv",
                 ),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s2",
                     title = "Photos",
                     done = true,
@@ -102,7 +102,7 @@ class AgendaDriveSyncTest {
                 tasks = listOf(AgendaTaskDto("t1", title = "Old", subtasksJson = null, updatedAt = 200L)),
             ),
         )
-        val decoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(
+        val decoded = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.decode(
             merged.tasks.single().subtasksJson
         )
         assertEquals(2, decoded.size)
@@ -116,9 +116,9 @@ class AgendaDriveSyncTest {
     fun attachmentLinksRoundTripAcrossCodecAndDriveSync() {
         val attName = "11111111-1111-4111-8111-111111111111.pdf"
         val taskAtt = "22222222-2222-4222-8222-222222222222.png"
-        val encoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+        val encoded = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.encode(
             listOf(
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s1",
                     title = "Joindre facture",
                     done = false,
@@ -146,16 +146,16 @@ class AgendaDriveSyncTest {
         )
         val dto = merged.tasks.single()
         assertEquals(taskAtt, dto.linkedAttachmentName)
-        val decoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(dto.subtasksJson)
+        val decoded = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.decode(dto.subtasksJson)
         assertEquals(attName, decoded.single().linkedAttachmentName)
         assertEquals("facture-edf.pdf", decoded.single().linkedAttachmentLabel)
     }
 
     @Test
     fun eventAndTaskLinksRoundTripAcrossCodecAndDriveSync() {
-        val encoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+        val encoded = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.encode(
             listOf(
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s1",
                     title = "RDV plombier",
                     done = false,
@@ -190,7 +190,7 @@ class AgendaDriveSyncTest {
         assertEquals("perso@example.com", dto.linkedEventCalendarId)
         assertEquals("gcal-123", dto.linkedEventId)
         assertEquals("task-parent-target", dto.linkedTaskUuid)
-        val decoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(dto.subtasksJson)
+        val decoded = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.decode(dto.subtasksJson)
         assertEquals("perso@example.com", decoded.single().linkedEventCalendarId)
         assertEquals("gcal-123", decoded.single().linkedEventId)
         assertEquals("Plombier", decoded.single().linkedEventTitle)
@@ -276,22 +276,22 @@ class AgendaDriveSyncTest {
 
     @Test
     fun mergeAgendaPayloadsMergesConcurrentSubtaskEditsAndDeletionsPerSubtaskId() {
-        val localSubtasks = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+        val localSubtasks = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.encode(
             listOf(
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s1",
                     title = "Pré-inscription",
                     done = true,
                     updatedAt = 500L,
                 ),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s2",
                     title = "Photos d'identité",
                     done = false,
                     dueDateIso = "2026-12-16",
                     updatedAt = 200L,
                 ),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s-removed",
                     title = "Ancienne étape",
                     done = false,
@@ -300,28 +300,28 @@ class AgendaDriveSyncTest {
                 ),
             )
         )
-        val remoteSubtasks = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+        val remoteSubtasks = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.encode(
             listOf(
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s1",
                     title = "Pré-inscription",
                     done = false,
                     updatedAt = 200L,
                 ),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s2",
                     title = "Photos d'identité",
                     done = false,
                     dueDateIso = "2026-12-18",
                     updatedAt = 700L,
                 ),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s-removed",
                     title = "Ancienne étape",
                     done = false,
                     updatedAt = 200L,
                 ),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask(
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask(
                     id = "s3",
                     title = "Récupérer carte",
                     done = false,
@@ -337,7 +337,7 @@ class AgendaDriveSyncTest {
                 tasks = listOf(AgendaTaskDto("t1", title = "CNI", subtasksJson = remoteSubtasks, updatedAt = 750L)),
             ),
         )
-        val activeSubs = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(
+        val activeSubs = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.decode(
             merged.tasks.single().subtasksJson
         )
         assertEquals(setOf("s1", "s2", "s3"), activeSubs.map { it.id }.toSet())

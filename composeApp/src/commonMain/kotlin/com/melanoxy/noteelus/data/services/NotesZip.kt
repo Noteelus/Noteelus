@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerBranch
-import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.ContainerBranch
+import com.melanoxy.noteelus.core.database.model.FolderBranch
+import com.melanoxy.noteelus.core.database.model.NotesTree
 import com.melanoxy.noteelus.notee.isNoteeSpace
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteeBoardKindOf

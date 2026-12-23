@@ -1,16 +1,16 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Transaction
-import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
-import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.SPACE_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
+import com.melanoxy.noteelus.core.database.converters.InstantConverter
+import com.melanoxy.noteelus.core.database.entities.container.CONTAINER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.folder.FOLDER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.note.NOTE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.SPACE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.model.TrashedNote
 import kotlinx.coroutines.flow.Flow
 
 // The container a note is in, -1 for one of a folder of the root: never NULL, which NOT IN reads as unknown
@@ -52,11 +52,11 @@ interface TrashDao {
 
     // Deleted or not, as their notes are
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE id IN (:folderIds)")
-    suspend fun folderRows(folderIds: List<Long>): List<com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity>
+    suspend fun folderRows(folderIds: List<Long>): List<com.melanoxy.noteelus.core.database.entities.folder.FolderEntity>
 
     // Deleted or not, as its note is
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE id = :folderId")
-    suspend fun folderRow(folderId: Long): com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity?
+    suspend fun folderRow(folderId: Long): com.melanoxy.noteelus.core.database.entities.folder.FolderEntity?
 
     @Query("SELECT spaceId FROM $CONTAINER_TABLE_NAME WHERE id = :containerId")
     suspend fun spaceIdOfContainer(containerId: Long): Long?

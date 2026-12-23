@@ -1,15 +1,15 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.local.dao.DriveDao
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
-import com.melanoxy.noteelus.data.local.dao.SealedDao
-import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
-import com.melanoxy.noteelus.data.local.domain.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.isAttachmentOnlineOnly
-import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
+import com.melanoxy.noteelus.core.database.dao.DriveDao
+import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
+import com.melanoxy.noteelus.core.database.dao.SealedDao
+import com.melanoxy.noteelus.core.database.dao.SyncedNoteRow
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_KEY
+import com.melanoxy.noteelus.core.database.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.isAttachmentOnlineOnly
+import com.melanoxy.noteelus.core.database.model.noteMediaStorageOf
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.platformLogMediaDiagnostic
@@ -128,7 +128,7 @@ internal class DriveAttachments(
         cacheMutex.withLock { dao.upsertRemoteFiles(listOf(file.toRemoteEntity(accountKey))) }
     }
 
-    private suspend fun upsertRemoteCached(files: List<com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity>) {
+    private suspend fun upsertRemoteCached(files: List<com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity>) {
         if (files.isEmpty()) return
         cacheMutex.withLock { dao.upsertRemoteFiles(files) }
     }
@@ -1592,7 +1592,7 @@ internal class DriveAttachments(
         if (toDelete.isNotEmpty()) {
             val snapshot = getSnapshot()
             val trashedIds = mutableSetOf<String>()
-            val trashedEntities = mutableListOf<com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity>()
+            val trashedEntities = mutableListOf<com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity>()
             for (copy in snapshot.plain) {
                 val stored = copy.appProperties[DRIVE_STORED_NAME] ?: continue
                 if (stored.lowercase() in toDelete) {
@@ -1614,7 +1614,7 @@ internal class DriveAttachments(
     // The copies of these names in Drive's Corbeille, taken out of it: the oldest of each
     private suspend fun takenBackFromDrivesCorbeille(names: Set<String>): Map<String, DriveFile> {
         val back = mutableMapOf<String, DriveFile>()
-        val restoredEntities = mutableListOf<com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity>()
+        val restoredEntities = mutableListOf<com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity>()
         for (copy in drive.listTrashedAttachments().sortedWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })) {
             val stored = copy.appProperties[DRIVE_STORED_NAME] ?: continue
             if (stored !in names || stored in back) continue

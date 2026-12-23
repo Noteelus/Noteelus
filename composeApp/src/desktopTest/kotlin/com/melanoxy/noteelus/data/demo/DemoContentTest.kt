@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.demo
 
 import kotlin.test.assertFalse
 import androidx.compose.ui.text.AnnotatedString
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeFormulaProblem
 import com.melanoxy.noteelus.notee.NoteeNoteLink
@@ -132,7 +132,7 @@ class DemoContentTest {
     fun recreatingSucceedsWhenAnEarlierDemoContainerOrFolderRowSurvives() = runBlocking {
         val oldContainerId = app.noteRepository.createContainer("Exemples", ContainerColor.Coral, demoPlaceUuid("Exemples"))
         app.noteRepository.createFolder(
-            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(
+            com.melanoxy.noteelus.core.database.entities.folder.FolderEntity(
                 name = "Voyages",
                 containerId = oldContainerId,
                 uuid = demoPlaceUuid("Voyages"),

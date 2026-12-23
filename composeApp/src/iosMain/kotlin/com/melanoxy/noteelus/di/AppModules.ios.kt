@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.data.services.IosEmailComposer
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.ShareSheetSharer
-import com.melanoxy.noteelus.provideDatabaseBuilder
+import com.melanoxy.noteelus.core.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.services.KtorApiFetcher
 import com.melanoxy.noteelus.notee.NoteeApiFetcher
 import io.ktor.client.engine.darwin.Darwin

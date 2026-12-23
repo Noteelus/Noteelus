@@ -1,13 +1,13 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
-import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.container.CONTAINER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.folder.FOLDER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NOTE_TABLE_NAME
 import kotlinx.coroutines.flow.Flow
 
 @Dao

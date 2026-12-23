@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGrap
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.notee.NOTEE_GRAPH_COLORS
 import com.melanoxy.noteelus.notee.NOTEE_GRAPH_HEIGHT
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor

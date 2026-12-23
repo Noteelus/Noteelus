@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.domain.model
+package com.melanoxy.noteelus.core.database.model
 
 // What Coller did in the explorer, so that the explorer can say it in a sentence
 enum class PasteOutcome {

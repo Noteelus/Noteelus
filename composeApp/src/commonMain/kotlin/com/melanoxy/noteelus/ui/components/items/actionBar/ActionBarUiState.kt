@@ -5,12 +5,12 @@ import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanRoomAuthRequired
 import com.melanoxy.noteelus.data.lan.LanRoomStatus
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.MutableStateFlow

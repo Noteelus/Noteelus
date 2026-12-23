@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.semantic.NotesMapEdgeKind
 import com.melanoxy.noteelus.data.semantic.NotesMapGraph
 import com.melanoxy.noteelus.data.semantic.NotesMapNode

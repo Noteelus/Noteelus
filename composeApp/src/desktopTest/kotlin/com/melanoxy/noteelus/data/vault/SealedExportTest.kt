@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.data.cipher.KeyFileOpening
 import com.melanoxy.noteelus.data.cipher.PieceKind
 import com.melanoxy.noteelus.data.cipher.PieceOpening
 import com.melanoxy.noteelus.data.cipher.ByteSource
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.services.ZipEntry

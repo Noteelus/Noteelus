@@ -1,15 +1,15 @@
 package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
-import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
-import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
+import com.melanoxy.noteelus.core.database.entities.note.holdsItsText
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.vault.ContainerVault
 
@@ -332,11 +332,12 @@ class SimilarNotesEngine(
             val mod = SemanticModality.fromWire(row.modality) ?: SemanticModality.TEXT
             return bytes to mod
         }
-        if (!isEncrypted || containerUuid != row.containerUuid) return null
+        val rowContainerUuid = row.containerUuid
+        if (!isEncrypted || rowContainerUuid == null || containerUuid != rowContainerUuid) return null
         val sealed = row.sealedPayload ?: return null
         val vaultRef = vault ?: return null
         val pieceUuid = SemanticVectorCodec.semanticPieceUuid(row.itemKey)
-        val plain = vaultRef.openSemanticPiece(row.containerUuid, pieceUuid, sealed) ?: return null
+        val plain = vaultRef.openSemanticPiece(rowContainerUuid, pieceUuid, sealed) ?: return null
         return try {
             val decoded = SemanticVectorCodec.decodeSealedPayload(plain) ?: return null
             decoded.vectorBytes to decoded.modality

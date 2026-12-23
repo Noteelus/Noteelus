@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components
 
-import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.data.services.ClipboardSharer
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -281,7 +281,7 @@ class ShareTest {
             }
 
             // Encrypted container is refused
-            val sealedContainer = com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity(
+            val sealedContainer = com.melanoxy.noteelus.core.database.entities.container.ContainerEntity(
                 name = "Chiffré",
                 isEncrypted = true,
             )
@@ -306,19 +306,19 @@ class ShareTest {
                     !syncApp.sharedComponentViewModel.actionBarUiState.isSharingPubliclyStateFlow.value &&
                     syncApp.sharedComponentViewModel.actionBarUiState.sharingExplorerKeyStateFlow.value == null
             }
-            serviceRef.stopPublicSharing(com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE, note.id)
+            serviceRef.stopPublicSharing(com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_NOTE, note.id)
             assertEquals(false, fakeDrive.isPubliclyReadable(manifestId))
 
             // Both read-only and collaborative read/write share actions work cleanly from UI
             syncApp.ui {
                 syncApp.sharedComponentViewModel.onActionClick(
-                    ActionBarAction.ShareNotePublicly(com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE)
+                    ActionBarAction.ShareNotePublicly(com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_WRITE)
                 )
             }
             syncApp.waitUntil("collaborative out share persisted") {
                 runBlocking {
                     serviceRef.sharedOutFlow.firstOrNull()?.any {
-                        it.accessMode == com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
+                        it.accessMode == com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_WRITE
                     } == true
                 }
             }
@@ -363,7 +363,7 @@ class ShareTest {
             syncApp.ui {
                 syncApp.sharedComponentViewModel.onActionClick(
                     ActionBarAction.ShareNotePublicly(
-                        com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_UNIVERSAL
+                        com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_UNIVERSAL
                     )
                 )
             }

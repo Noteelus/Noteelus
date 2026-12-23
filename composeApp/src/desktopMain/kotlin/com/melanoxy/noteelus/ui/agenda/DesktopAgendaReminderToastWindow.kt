@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.agenda.AgendaReminderBatch
 import com.melanoxy.noteelus.data.agenda.AgendaReminderItem
 import com.melanoxy.noteelus.data.agenda.AgendaReminderStage
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.ui.capture.DesktopCornerToastWindow
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteIconVector

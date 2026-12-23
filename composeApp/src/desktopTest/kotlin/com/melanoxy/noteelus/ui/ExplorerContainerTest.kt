@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui
 
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
+import com.melanoxy.noteelus.core.database.model.allNotes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -11,12 +11,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
@@ -333,7 +333,7 @@ class ExplorerContainerTest {
                 app.userPreferencesRepository.userPreferencesFlow.first().explorerOpenFolderIds == "c${zeta.id}"
             }
 
-            app.userPreferencesRepository.setSortMode(com.melanoxy.noteelus.data.local.domain.model.SortMode.Name)
+            app.userPreferencesRepository.setSortMode(com.melanoxy.noteelus.core.database.model.SortMode.Name)
             app.waitUntil("each level is sorted, rows are ${rowsOf(tree)}") {
                 rowsOf(tree) == listOf("Alpha", "Zeta", "a folder", "b folder", "A note", "Root")
             }

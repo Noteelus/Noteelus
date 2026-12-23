@@ -3,11 +3,11 @@ package com.melanoxy.noteelus.data.repository.noteRepository
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.model.MoveDirection
+import com.melanoxy.noteelus.core.database.model.SortMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.data.vault.passesOut
 import kotlinx.coroutines.runBlocking

@@ -3,22 +3,22 @@ package com.melanoxy.noteelus.data.agenda
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import com.melanoxy.noteelus.data.local.database.MIGRATION_24_25
-import com.melanoxy.noteelus.data.local.database.MIGRATION_25_26
-import com.melanoxy.noteelus.data.local.database.MIGRATION_26_27
-import com.melanoxy.noteelus.data.local.database.MIGRATION_27_28
-import com.melanoxy.noteelus.data.local.database.MIGRATION_28_29
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.MIGRATION_24_25
+import com.melanoxy.noteelus.core.database.MIGRATION_25_26
+import com.melanoxy.noteelus.core.database.MIGRATION_26_27
+import com.melanoxy.noteelus.core.database.MIGRATION_27_28
+import com.melanoxy.noteelus.core.database.MIGRATION_28_29
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -393,8 +393,8 @@ class AgendaRepositoryTest {
             title = "Carte d'identité",
             status = AgendaBoardStatus.TODO,
             subtasks = listOf(
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s1", "Photos d'identité", done = false),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s2", "Timbre fiscal", done = false),
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask("s1", "Photos d'identité", done = false),
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask("s2", "Timbre fiscal", done = false),
             ),
         )
 
@@ -480,9 +480,9 @@ class AgendaRepositoryTest {
             status = AgendaBoardStatus.TODO,
             linkedNoteUuid = parentNoteUuid,
             subtasks = listOf(
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s1", "Pré-inscription", done = false),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s2", "RDV mairie", done = false),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s3", "Photos d'identité", done = false),
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask("s1", "Pré-inscription", done = false),
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask("s2", "RDV mairie", done = false),
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask("s3", "Photos d'identité", done = false),
             ),
         )
 

@@ -1,20 +1,20 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.drive.ContainerSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.ContainerKeyEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedSyncEntity
 import kotlinx.coroutines.flow.Flow
 
 private const val CONTAINER_OF_NOTE =
@@ -122,7 +122,7 @@ interface SealedDao {
         content: String,
         created: Long,
         edited: Long,
-        mediaStorage: String = com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL,
+        mediaStorage: String = com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL,
         icon: String? = null,
         iconColor: String? = null,
     ): Int

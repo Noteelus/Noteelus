@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.local.dao.SemanticVectorDao
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
+import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
+import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.sync.Mutex
@@ -146,12 +146,13 @@ class SemanticVectorMemoryCache(
                 vectorBytes = vec,
             )
         }
-        if (row.containerUuid !in openContainers) return null
+        val rowContainerUuid = row.containerUuid ?: return null
+        if (rowContainerUuid !in openContainers) return null
         val vaultRef = vault ?: return null
-        if (!vaultRef.isOpen(row.containerUuid)) return null
+        if (!vaultRef.isOpen(rowContainerUuid)) return null
         val sealed = row.sealedPayload ?: return null
         val plain = vaultRef.openSemanticPiece(
-            containerUuid = row.containerUuid,
+            containerUuid = rowContainerUuid,
             itemUuid = SemanticVectorCodec.semanticPieceUuid(row.itemKey),
             sealed = sealed,
         ) ?: return null

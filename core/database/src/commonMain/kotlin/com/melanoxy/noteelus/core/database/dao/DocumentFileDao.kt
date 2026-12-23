@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Upsert
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DOCUMENT_FILE_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.entities.documentFile.DOCUMENT_FILE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao

@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
-import com.melanoxy.noteelus.data.local.domain.model.PastedRow
+import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.RowsPaste
+import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.data.services.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason

@@ -60,10 +60,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.melanoxy.noteelus.data.local.domain.model.EditorFont
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.toShortcut
+import com.melanoxy.noteelus.core.database.model.EditorFont
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.SortMode
+import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
@@ -138,9 +138,9 @@ import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapScreen
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
-import com.melanoxy.noteelus.data.local.domain.model.favouritesOnly
-import com.melanoxy.noteelus.data.local.domain.model.matching
+import com.melanoxy.noteelus.core.database.model.NotesTree
+import com.melanoxy.noteelus.core.database.model.favouritesOnly
+import com.melanoxy.noteelus.core.database.model.matching
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
@@ -183,16 +183,16 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
-import com.melanoxy.noteelus.data.local.domain.model.isEmpty
-import com.melanoxy.noteelus.data.local.domain.model.spaceShortcutTarget
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.allNotes
+import com.melanoxy.noteelus.core.database.model.isEmpty
+import com.melanoxy.noteelus.core.database.model.spaceShortcutTarget
 import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceHeader
 import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceStrip
-import com.melanoxy.noteelus.data.local.domain.entities.space.displayDriveAccountEmail
-import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.database.entities.space.displayDriveAccountEmail
+import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.ui.components.space.SpaceDotAndNumber
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -212,7 +212,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
 import com.melanoxy.noteelus.ui.components.items.noteExport.EmailNoteDialog
@@ -398,8 +398,8 @@ fun NoteeMainScreen(
                 val cleanUuid = noteUuid.lowercase()
                 val lockedInfo = containerVault?.lockedNoteOf(cleanUuid)
                 val spacesTree = runCatching { noteRepository.getSpacesTreeFlow().first() }.getOrNull()
-                var foundNote: com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity? = null
-                var containerColor: com.melanoxy.noteelus.data.local.domain.model.ContainerColor? = null
+                var foundNote: com.melanoxy.noteelus.core.database.entities.note.NoteEntity? = null
+                var containerColor: com.melanoxy.noteelus.core.database.model.ContainerColor? = null
                 var containerLocked = lockedInfo != null
                 if (spacesTree != null) {
                     outer@ for (spaceBranch in spacesTree.spaces) {
@@ -1779,7 +1779,7 @@ fun ExplorerContent(
 
 @Composable
 private fun UnifiedCrossSpaceMatchesList(
-    spacesTree: com.melanoxy.noteelus.data.local.domain.model.SpacesTree,
+    spacesTree: com.melanoxy.noteelus.core.database.model.SpacesTree,
     activeSpaceId: Long,
     defaultAccent: AccentColor,
     searchQuery: String,

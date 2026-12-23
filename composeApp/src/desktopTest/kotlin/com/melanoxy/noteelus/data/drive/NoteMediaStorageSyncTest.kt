@@ -1,12 +1,12 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY_LARGE
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_ONLINE_ONLY_LARGE
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
@@ -686,7 +686,7 @@ class NoteMediaStorageSyncTest {
             val lanSpaceId = a.repository.createSpace(
                 name = "Salon",
                 accentColor = null,
-                driveAccountEmail = com.melanoxy.noteelus.data.local.domain.entities.space.LAN_SPACE_ACCOUNT_SENTINEL,
+                driveAccountEmail = com.melanoxy.noteelus.core.database.entities.space.LAN_SPACE_ACCOUNT_SENTINEL,
             )
             a.repository.selectSpace(lanSpaceId, reopenLastNote = false)
             val lanFolder = a.folder("LANFolder")

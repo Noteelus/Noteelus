@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.USER_PREFERENCES_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.USER_PREFERENCES_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao

@@ -3,12 +3,12 @@ package com.melanoxy.noteelus.data.agenda
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveException
-import com.melanoxy.noteelus.data.local.dao.AgendaDao
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaBoardStatus
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.database.dao.AgendaDao
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.services.localTimeZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -392,7 +392,7 @@ class AgendaCalendarSyncService(
             mutated = true
         }
         val tasks = agendaDao.allActiveTasksForSpace(spaceId)
-        val updatedTasks = mutableListOf<com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity>()
+        val updatedTasks = mutableListOf<com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity>()
         for (task in tasks) {
             var changed = false
             var nextCalId = task.linkedEventCalendarId

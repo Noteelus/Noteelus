@@ -3,20 +3,20 @@ package com.melanoxy.noteelus.data.semantic
 import com.melanoxy.noteelus.data.cipher.ContainerCipher
 import com.melanoxy.noteelus.data.cipher.platformCipherSuite
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_SEALED
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerBranch
-import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
-import com.melanoxy.noteelus.data.local.domain.model.SpaceBranch
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_SEALED
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerBranch
+import com.melanoxy.noteelus.core.database.model.FolderBranch
+import com.melanoxy.noteelus.core.database.model.NotesTree
+import com.melanoxy.noteelus.core.database.model.SpaceBranch
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.search.DeepSearchAttachment
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchDocument
@@ -84,7 +84,7 @@ class SimilarAndHybridSearchTest {
             val tree = SpacesTree(
                 spaces = listOf(
                     SpaceBranch(
-                        space = com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity(id = 1L, uuid = "s1", name = "Travail", accentColor = AccentColor.Blue),
+                        space = com.melanoxy.noteelus.core.database.entities.space.SpaceEntity(id = 1L, uuid = "s1", name = "Travail", accentColor = AccentColor.Blue),
                         tree = NotesTree(
                             folders = listOf(FolderBranch(plainFolder, listOf(noteOpen, noteClosePlain, noteDistant))),
                             containers = listOf(

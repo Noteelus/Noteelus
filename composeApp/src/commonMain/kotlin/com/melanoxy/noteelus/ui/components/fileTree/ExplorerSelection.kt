@@ -8,11 +8,11 @@ import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import com.melanoxy.noteelus.core.common.PlatformOs
-import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.PastedRow
-import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
+import com.melanoxy.noteelus.core.database.model.ExplorerNeighbour
+import com.melanoxy.noteelus.core.database.model.NotesTree
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.PastedRow
+import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode

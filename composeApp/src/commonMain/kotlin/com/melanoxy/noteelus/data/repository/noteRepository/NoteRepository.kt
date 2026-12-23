@@ -3,24 +3,24 @@ package com.melanoxy.noteelus.data.repository.noteRepository
 import kotlin.uuid.Uuid
 import kotlin.time.Clock
 import kotlin.time.Instant
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
-import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.SpaceBranch
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
-import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
-import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.ExplorerNeighbour
+import com.melanoxy.noteelus.core.database.model.MoveDirection
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotesTree
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.SortMode
+import com.melanoxy.noteelus.core.database.model.SpaceBranch
+import com.melanoxy.noteelus.core.database.model.SpacesTree
+import com.melanoxy.noteelus.core.database.model.TrashedNote
+import com.melanoxy.noteelus.core.database.model.inExplorerOrder
 import com.melanoxy.noteelus.data.services.SpacesZipManifest
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.vault.ExitPass
@@ -146,11 +146,11 @@ interface NoteRepository {
     suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null, targetSpaceId: Long? = null): PasteOutcome
     // The border of the encrypted containers (lot K4): what Coller or a drop of these rows would
     // cross, asked before anything moves, so that the explorer asks a password or a question first
-    suspend fun crossingOf(paste: com.melanoxy.noteelus.data.local.domain.model.RowsPaste): com.melanoxy.noteelus.data.local.domain.model.BorderCrossing =
-        com.melanoxy.noteelus.data.local.domain.model.BorderCrossing.None
+    suspend fun crossingOf(paste: com.melanoxy.noteelus.core.database.model.RowsPaste): com.melanoxy.noteelus.core.database.model.BorderCrossing =
+        com.melanoxy.noteelus.core.database.model.BorderCrossing.None
     // Rows of which some cross it: all of them in one transaction, all or nothing
     suspend fun pasteAcross(
-        paste: com.melanoxy.noteelus.data.local.domain.model.RowsPaste, copySuffix: String,
+        paste: com.melanoxy.noteelus.core.database.model.RowsPaste, copySuffix: String,
         exits: List<com.melanoxy.noteelus.data.vault.ExitPass> = emptyList(),
     ): PasteOutcome = PasteOutcome.Encrypted
     // Whether a place is in an encrypted container: what is exported from it is not encrypted

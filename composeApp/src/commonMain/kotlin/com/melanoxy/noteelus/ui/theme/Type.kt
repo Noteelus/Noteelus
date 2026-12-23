@@ -7,9 +7,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
-import com.melanoxy.noteelus.data.local.domain.model.EditorFont
-import com.melanoxy.noteelus.data.local.domain.model.PaneFont
+import com.melanoxy.noteelus.core.database.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.core.database.model.EditorFont
+import com.melanoxy.noteelus.core.database.model.PaneFont
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.cascadia_code_regular

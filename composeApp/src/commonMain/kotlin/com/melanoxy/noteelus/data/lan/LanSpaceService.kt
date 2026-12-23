@@ -4,17 +4,17 @@ import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.drive.STORED_NAME
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.data.drive.md5Hex
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
-import com.melanoxy.noteelus.data.local.domain.entities.space.LAN_SPACE_ACCOUNT_SENTINEL
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.note.holdsItsText
+import com.melanoxy.noteelus.core.database.entities.space.LAN_SPACE_ACCOUNT_SENTINEL
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.repository.noteRepository.LiveRemoteMergeResult
 import com.melanoxy.noteelus.data.repository.noteRepository.LocalCursorLocation
@@ -3560,8 +3560,10 @@ class LanSpaceService(
                 if (n.folderId != null) n.folderId in folderIds else n.containerId != null && n.containerId in containerIds
         }
 
-    private suspend fun resolveFolderSpaceId(folder: FolderEntity): Long? =
-        if (folder.containerId != null) sharedDao.containerById(folder.containerId)?.spaceId else folder.spaceId
+    private suspend fun resolveFolderSpaceId(folder: FolderEntity): Long? {
+        val containerId = folder.containerId
+        return if (containerId != null) sharedDao.containerById(containerId)?.spaceId else folder.spaceId
+    }
 
     private suspend fun resolveNoteSpaceId(note: NoteEntity): Long? {
         val folder = note.folderId?.let { sharedDao.folderById(it) }

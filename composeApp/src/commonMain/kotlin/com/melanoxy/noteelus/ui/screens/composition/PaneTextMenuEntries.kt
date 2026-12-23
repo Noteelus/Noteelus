@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.keysName
 import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap

@@ -31,12 +31,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.App
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptDesktopLayout
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptLayoutMode
+import com.melanoxy.noteelus.core.database.entities.userPreferences.keptDesktopLayout
+import com.melanoxy.noteelus.core.database.entities.userPreferences.keptLayoutMode
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
-import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
-import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.DEFAULT_SPLIT_POSITION
+import com.melanoxy.noteelus.core.database.model.DesktopLayout
+import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore

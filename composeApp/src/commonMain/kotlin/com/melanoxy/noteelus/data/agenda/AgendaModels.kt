@@ -1,12 +1,12 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetInstanceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaTaskEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaMagnetInstanceEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaMagnetTemplateEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaTaskEntity
 
 data class AgendaMagnetInstanceView(
     val instance: AgendaMagnetInstanceEntity,

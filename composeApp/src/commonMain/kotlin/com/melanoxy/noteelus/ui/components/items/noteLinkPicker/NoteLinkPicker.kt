@@ -1,13 +1,13 @@
 package com.melanoxy.noteelus.ui.components.items.noteLinkPicker
 
 import androidx.compose.animation.animateColorAsState
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import com.melanoxy.noteelus.core.resources.trash_locked_line
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.model.NotesTree
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

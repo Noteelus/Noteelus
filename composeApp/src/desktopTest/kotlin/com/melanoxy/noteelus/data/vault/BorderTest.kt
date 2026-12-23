@@ -1,14 +1,14 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
-import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
-import com.melanoxy.noteelus.data.local.domain.model.BorderExit
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.PastedRow
-import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.core.database.model.BorderCrossing
+import com.melanoxy.noteelus.core.database.model.BorderExit
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.PastedRow
+import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.data.services.storageFileName
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.flow.first
@@ -275,7 +275,7 @@ class BorderTest {
         val moved = app.note(NotePlace.Container(plain), "Venue", "trois")
         val drop = RowsPaste(
             listOf(PastedRow.Note(moved)), true, NotePlace.Container(containerId), null,
-            com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour(second, isAfter = false),
+            com.melanoxy.noteelus.core.database.model.ExplorerNeighbour(second, isAfter = false),
         )
         assertEquals(PasteOutcome.Pasted, app.repository.pasteAcross(drop, "(copie)", exits = app.vault.passesOut()))
         val branch = app.liveTree().containers.single { it.container.id == containerId }

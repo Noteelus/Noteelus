@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import kotlin.time.Duration
-import com.melanoxy.noteelus.data.local.domain.model.AUTO_BACKUP_KEPT
+import com.melanoxy.noteelus.core.database.model.AUTO_BACKUP_KEPT
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import kotlinx.coroutines.flow.first

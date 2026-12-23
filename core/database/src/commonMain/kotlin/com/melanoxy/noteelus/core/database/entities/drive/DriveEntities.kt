@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.data.local.domain.entities.drive
+package com.melanoxy.noteelus.core.database.entities.drive
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
 
 // What Google Drive sync remembers, in tables of their own keyed by accountKey + uuid with no foreign key:
 // a note deleted for good here loses its row, and the sync row left behind is what tells sync to

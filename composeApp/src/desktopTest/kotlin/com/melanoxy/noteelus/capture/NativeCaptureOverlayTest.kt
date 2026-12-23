@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.data.capture.TrayEventAction
 import com.melanoxy.noteelus.data.capture.VideoRecordingOptions
 import com.melanoxy.noteelus.data.capture.shouldAbortLaunchForMissingScreenPermission
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
@@ -232,7 +232,7 @@ private class FakeNativeSelectorPlatform(
 class NativeCaptureOverlayTest {
 
     private lateinit var tempDir: File
-    private lateinit var database: com.melanoxy.noteelus.data.local.database.NoteeDatabase
+    private lateinit var database: com.melanoxy.noteelus.core.database.NoteeDatabase
     private lateinit var scope: CoroutineScope
     private lateinit var repository: NoteRepositoryImp
     private lateinit var noteWriter: CaptureNoteWriter

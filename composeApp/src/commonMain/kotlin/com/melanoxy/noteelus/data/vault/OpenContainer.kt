@@ -5,7 +5,7 @@ import com.melanoxy.noteelus.data.cipher.ContainerKey
 import com.melanoxy.noteelus.data.cipher.PieceKind
 import com.melanoxy.noteelus.data.cipher.PieceOpening
 import com.melanoxy.noteelus.data.drive.SealedNoteBytes
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
 
 // A note of an encrypted container opened in memory: its head and its body
 data class OpenedNote(

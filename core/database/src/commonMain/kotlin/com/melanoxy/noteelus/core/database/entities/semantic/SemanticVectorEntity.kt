@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.domain.entities.semantic
+package com.melanoxy.noteelus.core.database.entities.semantic
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity

@@ -34,9 +34,9 @@ import com.melanoxy.noteelus.data.capture.FreehandPoint
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
 import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.data.capture.computeAnnotationBackgroundLayout
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.ui.capture.ActiveAnnotationDrag
 import com.melanoxy.noteelus.ui.capture.AnnotationBackgroundEditorPreview
 import com.melanoxy.noteelus.ui.capture.AnnotationColorPopoverContent

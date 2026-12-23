@@ -4,12 +4,14 @@ import androidx.room3.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaCalendarEventCacheEntity
-import com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaPinnedNoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.SEALED_ROW_TRIGGERS
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
+import com.melanoxy.noteelus.core.database.entities.agenda.AgendaPinnedNoteEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
@@ -177,9 +179,9 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("Note11", database.noteDao().getNoteById(1).first()?.title)
         assertEquals("kept body", database.noteDao().getNoteById(1).first()?.content)
         database.sharedDriveDao().upsertSharedOut(
-            com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity(
+            com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity(
                 accountKey = "",
-                itemKind = com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE,
+                itemKind = com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_NOTE,
                 itemUuid = "n11",
                 driveFileId = "df11",
                 manifestFileId = "mf11",
@@ -248,7 +250,7 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("Note18", note?.title)
         assertEquals("kept v18", note?.content)
         database.agendaDao().upsertTemplate(
-            com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaMagnetTemplateEntity(
+            com.melanoxy.noteelus.core.database.entities.agenda.AgendaMagnetTemplateEntity(
                 uuid = "t-v19",
                 spaceId = 1L,
                 label = "Sport",
@@ -401,17 +403,17 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("TODO", existing?.boardStatus)
         assertEquals(null, existing?.subtasksJson)
 
-        val encoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.encode(
+        val encoded = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.encode(
             listOf(
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s1", "Photos", done = true),
-                com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtask("s2", "Timbre", done = false),
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask("s1", "Photos", done = true),
+                com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtask("s2", "Timbre", done = false),
             )
         )
         database.agendaDao().upsertTask(existing!!.copy(subtasksJson = encoded, updatedAt = 600L))
         val updated = database.agendaDao().taskByUuid("board-v22")
-        val decoded = com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.decode(updated?.subtasksJson)
+        val decoded = com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.decode(updated?.subtasksJson)
         assertEquals(2, decoded.size)
-        assertEquals(50, com.melanoxy.noteelus.data.local.domain.entities.agenda.AgendaSubtaskCodec.completionPercent(decoded))
+        assertEquals(50, com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec.completionPercent(decoded))
         database.close()
 
         withoutRoom { connection ->

@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.local.dao.SpaceDao
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.database.dao.SpaceDao
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

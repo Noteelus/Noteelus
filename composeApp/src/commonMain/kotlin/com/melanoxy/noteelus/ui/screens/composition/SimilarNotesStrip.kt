@@ -144,7 +144,7 @@ private fun SimilarNoteCard(
     item: SimilarNoteItem,
     onClick: () -> Unit,
 ) {
-    val dotColor = accentColorOf(item.spaceAccentColor ?: com.melanoxy.noteelus.data.local.domain.model.AccentColor.Blue)
+    val dotColor = accentColorOf(item.spaceAccentColor ?: com.melanoxy.noteelus.core.database.model.AccentColor.Blue)
     val pct = (item.similarity * 100f).roundToInt().coerceIn(1, 99)
     val shape = RoundedCornerShape(8.dp)
     Column(

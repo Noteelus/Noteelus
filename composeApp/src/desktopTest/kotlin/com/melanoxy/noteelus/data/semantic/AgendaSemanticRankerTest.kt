@@ -3,12 +3,12 @@ package com.melanoxy.noteelus.data.semantic
 import com.melanoxy.noteelus.data.cipher.ContainerCipher
 import com.melanoxy.noteelus.data.cipher.platformCipherSuite
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_MODALITY_SEALED
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_FILE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_SEALED
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_NOTE
+import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import kotlinx.coroutines.CoroutineScope
@@ -142,15 +142,16 @@ class AgendaSemanticRankerTest {
             val ranker = DesktopAgendaSemanticRanker(
                 vectorDao = db.semanticVectorDao(),
                 extractRowPayload = { row ->
-                    if (row.containerUuid == null) {
+                    val rowContainerUuid = row.containerUuid
+                    if (rowContainerUuid == null) {
                         val vec = row.vectorBytes ?: return@DesktopAgendaSemanticRanker null
                         val mod = SemanticModality.fromWire(row.modality) ?: SemanticModality.TEXT
                         ExtractedSemanticRow(vec, mod, row.snippet, row.lineNumber)
                     } else {
-                        if (!vault.isOpen(row.containerUuid)) return@DesktopAgendaSemanticRanker null
+                        if (!vault.isOpen(rowContainerUuid)) return@DesktopAgendaSemanticRanker null
                         val sealed = row.sealedPayload ?: return@DesktopAgendaSemanticRanker null
                         val plain = vault.openSemanticPiece(
-                            row.containerUuid,
+                            rowContainerUuid,
                             SemanticVectorCodec.semanticPieceUuid(row.itemKey),
                             sealed,
                         ) ?: return@DesktopAgendaSemanticRanker null

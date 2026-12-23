@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.data.local.domain.model
+package com.melanoxy.noteelus.core.database.model
 
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 
 // Where a note is: in a folder, or directly in a container. Never both, never neither
 sealed interface NotePlace {

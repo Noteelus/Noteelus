@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.domain.entities.note
+package com.melanoxy.noteelus.core.database.entities.note
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
@@ -6,18 +6,18 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.ColumnTypeConverters
-import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
-import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_ID_ALIAS_FK
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_ID_ALIAS_FK
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.local.domain.model.noteIconColorOf
-import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
-import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
+import com.melanoxy.noteelus.core.database.converters.InstantConverter
+import com.melanoxy.noteelus.core.database.entities.container.CONTAINER_ID_ALIAS_FK
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FOLDER_ID_ALIAS_FK
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.core.database.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.noteIconColorOf
+import com.melanoxy.noteelus.core.database.model.noteIconOf
+import com.melanoxy.noteelus.core.database.model.noteMediaStorageOf
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid

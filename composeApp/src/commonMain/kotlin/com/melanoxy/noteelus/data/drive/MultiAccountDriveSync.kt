@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
-import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
-import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
+import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_SPACE_UUID
+import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileStorageManager

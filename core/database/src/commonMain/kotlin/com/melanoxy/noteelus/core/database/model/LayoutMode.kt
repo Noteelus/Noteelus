@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.domain.model
+package com.melanoxy.noteelus.core.database.model
 
 import kotlin.math.roundToInt
 

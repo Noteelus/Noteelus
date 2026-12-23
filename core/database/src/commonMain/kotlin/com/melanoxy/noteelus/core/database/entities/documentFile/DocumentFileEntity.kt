@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.data.local.domain.entities.documentFile
+package com.melanoxy.noteelus.core.database.entities.documentFile
 
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import androidx.room3.ColumnTypeConverters
-import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
+import com.melanoxy.noteelus.core.database.converters.InstantConverter
 import kotlin.time.Clock
 import kotlin.time.Instant
 

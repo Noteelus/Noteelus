@@ -9,8 +9,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.folder.FOLDER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp

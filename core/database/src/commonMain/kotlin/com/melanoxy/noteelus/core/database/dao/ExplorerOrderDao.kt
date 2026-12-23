@@ -1,29 +1,29 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
-import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.USER_PREFERENCES_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
-import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
-import com.melanoxy.noteelus.data.local.domain.model.withPlacedBeside
-import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.containerId
-import com.melanoxy.noteelus.data.local.domain.model.folderId
-import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
-import com.melanoxy.noteelus.data.local.domain.model.place
-import com.melanoxy.noteelus.data.local.domain.model.withNeighbourSwapped
+import com.melanoxy.noteelus.core.database.entities.container.CONTAINER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FOLDER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NOTE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.userPreferences.USER_PREFERENCES_TABLE_NAME
+import com.melanoxy.noteelus.core.database.model.ExplorerNeighbour
+import com.melanoxy.noteelus.core.database.model.MoveDirection
+import com.melanoxy.noteelus.core.database.model.withPlacedBeside
+import com.melanoxy.noteelus.core.database.model.FolderBranch
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotesTree
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.SortMode
+import com.melanoxy.noteelus.core.database.model.containerId
+import com.melanoxy.noteelus.core.database.model.folderId
+import com.melanoxy.noteelus.core.database.model.inExplorerOrder
+import com.melanoxy.noteelus.core.database.model.place
+import com.melanoxy.noteelus.core.database.model.withNeighbourSwapped
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -373,7 +373,7 @@ interface ExplorerOrderDao {
     }
 }
 
-internal fun copyTitleOf(title: String, copySuffix: String): String = if (title.isBlank()) copySuffix else "$title $copySuffix"
+fun copyTitleOf(title: String, copySuffix: String): String = if (title.isBlank()) copySuffix else "$title $copySuffix"
 
 private fun copyOf(note: NoteEntity, place: NotePlace, title: String, position: Int, now: Instant) = NoteEntity(
     folderId = place.folderId,

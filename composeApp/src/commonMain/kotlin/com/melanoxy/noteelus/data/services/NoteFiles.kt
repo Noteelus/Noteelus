@@ -2,9 +2,9 @@ package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.cipher.ByteSource
 import com.melanoxy.noteelus.data.cipher.SuspendByteSource
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.vault.ContainerVault

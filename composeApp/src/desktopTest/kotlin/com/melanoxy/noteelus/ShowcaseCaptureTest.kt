@@ -31,15 +31,15 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
-import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.core.database.model.AppLanguage
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GalleryNote
@@ -364,7 +364,7 @@ class ShowcaseCaptureTest {
         userPreferencesRepository.setLanguage(AppLanguage.English)
         userPreferencesRepository.setThemeMode(themeMode)
         userPreferencesRepository.setDarkBackground(darkBackground)
-        userPreferencesRepository.setLayout(layoutMode, com.melanoxy.noteelus.data.local.domain.model.DesktopLayout())
+        userPreferencesRepository.setLayout(layoutMode, com.melanoxy.noteelus.core.database.model.DesktopLayout())
         appearanceState.publish(
             if (themeMode == ThemeMode.Dark) darkNoteeColors(darkBackground) else lightNoteeColors()
         )

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.toolbar
 
 import androidx.compose.runtime.Composable
-import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.core.database.model.keysName
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry

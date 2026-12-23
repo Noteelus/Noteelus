@@ -12,9 +12,9 @@ import com.melanoxy.noteelus.data.lan.LanDirectTransferService
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.data.lan.mapSelectionRangeAcrossDiff
-import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.entities.note.mediaStorageMode
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.services.evictedLocalFiles
 import com.melanoxy.noteelus.core.resources.snackbar_attachment_open_failed
 import com.melanoxy.noteelus.core.resources.snackbar_media_download_failed
@@ -28,12 +28,12 @@ import com.melanoxy.noteelus.data.vault.SealedNoteFiles
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.common.platformIsWeb
 import kotlinx.coroutines.flow.update
-import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.core.database.model.keysName
 import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
 import com.melanoxy.noteelus.notee.withNoteeEdits
 import kotlinx.coroutines.flow.asStateFlow
@@ -228,7 +228,7 @@ import com.melanoxy.noteelus.notee.NoteeNoteLink
 import com.melanoxy.noteelus.notee.isNoteeNoteLink
 import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
 import com.melanoxy.noteelus.notee.noteeLinkedValuesOf
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkWarning
@@ -458,10 +458,10 @@ import com.melanoxy.noteelus.data.capture.UnavailableWebClipRefresher
 import com.melanoxy.noteelus.data.capture.WebClipRefreshResult
 import com.melanoxy.noteelus.data.capture.WebClipRefresher
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.services.isNameInAFolder
 import com.melanoxy.noteelus.data.services.isWebUrl
@@ -3116,10 +3116,14 @@ class CompositionViewModel(
         )
     }
 
-    private fun placeOfNote(note: NoteEntity): NotePlace? = when {
-        note.folderId != null -> NotePlace.Folder(note.folderId)
-        note.containerId != null -> NotePlace.Container(note.containerId)
-        else -> null
+    private fun placeOfNote(note: NoteEntity): NotePlace? {
+        val folderId = note.folderId
+        val containerId = note.containerId
+        return when {
+            folderId != null -> NotePlace.Folder(folderId)
+            containerId != null -> NotePlace.Container(containerId)
+            else -> null
+        }
     }
 
     private fun replaceFirstBoardBlock(

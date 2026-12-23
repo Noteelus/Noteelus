@@ -1,22 +1,22 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Upsert
-import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedRemoteItemEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.entities.container.CONTAINER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_WRITE
+import com.melanoxy.noteelus.core.database.entities.drive.SharedLinkEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SharedRemoteItemEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FOLDER_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NOTE_TABLE_NAME
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import kotlinx.coroutines.flow.Flow
 
 @Dao

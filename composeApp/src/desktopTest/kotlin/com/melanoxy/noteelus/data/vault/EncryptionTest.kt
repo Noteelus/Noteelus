@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.flow.first
 import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException

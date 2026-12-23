@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -260,7 +260,7 @@ private val nothingTakenOut: StateFlow<List<TakenOutElsewhere>> = MutableStateFl
 // An encrypted container of which notes were taken out on another device: how many notes wait here,
 // and whether its whole encryption was removed there
 data class TakenOutElsewhere(
-    val container: com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity,
+    val container: com.melanoxy.noteelus.core.database.entities.container.ContainerEntity,
     val notes: Int,
     val isWhole: Boolean,
     // What the question shows, by uuid: each Drive file as it was seen (DriveCrossings.stampOf). The

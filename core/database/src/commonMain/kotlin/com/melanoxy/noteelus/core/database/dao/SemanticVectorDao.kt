@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Upsert
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SEMANTIC_VECTOR_TABLE
-import com.melanoxy.noteelus.data.local.domain.entities.semantic.SemanticVectorEntity
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_VECTOR_TABLE
+import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import kotlinx.coroutines.flow.Flow
 
 data class SemanticIndexStats(

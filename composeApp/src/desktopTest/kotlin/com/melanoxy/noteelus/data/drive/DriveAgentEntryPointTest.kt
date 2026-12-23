@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.notee.isNoteeUuid
@@ -29,7 +29,7 @@ class DriveAgentEntryPointTest {
     private val drive = FakeDrive()
     private val devices = mutableListOf<SyncDevice>()
     private val extraScopes = mutableListOf<CoroutineScope>()
-    private val extraDbs = mutableListOf<com.melanoxy.noteelus.data.local.database.NoteeDatabase>()
+    private val extraDbs = mutableListOf<com.melanoxy.noteelus.core.database.NoteeDatabase>()
 
     private fun device(): SyncDevice = SyncDevice(drive).also { devices += it }
 
@@ -624,8 +624,8 @@ class DriveAgentEntryPointTest {
         val workSpaceId = repo.createSpace("Work", AccentColor.Blue, "pro@atelier.fr")
         val pFolder = repo.createFolder(FolderEntity(name = "Home", spaceId = personalSpace.id))
         val wFolder = repo.createFolder(FolderEntity(name = "Clients", spaceId = workSpaceId))
-        repo.createNote(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(pFolder), "Personal Note", "private home", kotlin.uuid.Uuid.random().toString())
-        repo.createNote(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(wFolder), "Client Brief", "work brief", kotlin.uuid.Uuid.random().toString())
+        repo.createNote(com.melanoxy.noteelus.core.database.model.NotePlace.Folder(pFolder), "Personal Note", "private home", kotlin.uuid.Uuid.random().toString())
+        repo.createNote(com.melanoxy.noteelus.core.database.model.NotePlace.Folder(wFolder), "Client Brief", "work brief", kotlin.uuid.Uuid.random().toString())
 
         multiSync.syncNow()
 

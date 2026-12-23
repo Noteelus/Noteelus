@@ -3,9 +3,9 @@ package com.melanoxy.noteelus.data.vault
 import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.services.ZipArchive
@@ -336,7 +336,7 @@ class SealedImportTest {
         target.repository.createNote(place, "Déjà là", "texte", noteUuid)
         assertRefused(made.zip, SealedImportRefusal.Clash)
         target.database.useWriterConnection { it.usePrepared("DELETE FROM note WHERE uuid = '$noteUuid'") { statement -> statement.step() } }
-        target.repository.createFolder(com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Même", uuid = folderUuid))
+        target.repository.createFolder(com.melanoxy.noteelus.core.database.entities.folder.FolderEntity(name = "Même", uuid = folderUuid))
         assertRefused(made.zip, SealedImportRefusal.Clash)
     }
 

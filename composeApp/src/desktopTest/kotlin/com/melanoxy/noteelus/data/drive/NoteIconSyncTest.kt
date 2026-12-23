@@ -2,12 +2,12 @@ package com.melanoxy.noteelus.data.drive
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import com.melanoxy.noteelus.data.local.database.MIGRATION_16_17
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.NoteIconCategory
-import com.melanoxy.noteelus.data.local.domain.model.noteIconColorOf
-import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
+import com.melanoxy.noteelus.core.database.MIGRATION_16_17
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.NoteIconCategory
+import com.melanoxy.noteelus.core.database.model.noteIconColorOf
+import com.melanoxy.noteelus.core.database.model.noteIconOf
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn

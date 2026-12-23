@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.data.drive.sealedFolderFile
 import com.melanoxy.noteelus.data.drive.sealedFolderOf
 import com.melanoxy.noteelus.data.drive.sealedNoteFile
 import com.melanoxy.noteelus.data.drive.sealedNoteOf
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.services.ZipEntry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json

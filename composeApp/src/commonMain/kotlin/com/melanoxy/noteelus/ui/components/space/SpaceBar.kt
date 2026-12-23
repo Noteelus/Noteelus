@@ -75,10 +75,10 @@ import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
 import com.melanoxy.noteelus.data.lan.LanRoomAuthRequired
 import com.melanoxy.noteelus.data.lan.LanRoomStatus
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.displayDriveAccountEmail
-import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.entities.space.displayDriveAccountEmail
+import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.data.services.LinkBrowserChoice
 import com.melanoxy.noteelus.data.services.LinkBrowserScope

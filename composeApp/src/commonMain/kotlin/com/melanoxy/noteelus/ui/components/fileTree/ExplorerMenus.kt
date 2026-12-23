@@ -26,8 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.entities.note.mediaStorageMode
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.ui.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.icons.WhiteboardIcons
 import com.melanoxy.noteelus.core.resources.whiteboard_insert_inline
@@ -48,11 +48,11 @@ import com.melanoxy.noteelus.core.resources.keychain_import_csv
 import com.melanoxy.noteelus.core.resources.keychain_new_entry
 import com.melanoxy.noteelus.core.resources.keychain_security_audit
 import com.melanoxy.noteelus.data.lan.LanPeer
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.data.services.LinkBrowserScope
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField

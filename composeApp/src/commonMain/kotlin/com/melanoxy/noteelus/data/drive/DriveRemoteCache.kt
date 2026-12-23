@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.local.dao.DriveDao
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
+import com.melanoxy.noteelus.core.database.dao.DriveDao
+import com.melanoxy.noteelus.core.database.entities.drive.DriveAccountRootEntity
+import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json

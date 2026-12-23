@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.data.local.database.converters
+package com.melanoxy.noteelus.core.database.converters
 
 import androidx.room3.ColumnTypeConverter
-import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.core.database.model.EditorFont
 
 // Maps legacy "Inter" and any unknown stored value safely to EditorFont.Mono without a DB migration
 class EditorFontConverter {

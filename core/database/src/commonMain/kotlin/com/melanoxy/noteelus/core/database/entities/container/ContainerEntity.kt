@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.local.domain.entities.container
+package com.melanoxy.noteelus.core.database.entities.container
 
 import androidx.room3.ColumnInfo
 import androidx.room3.ColumnTypeConverters
@@ -6,10 +6,10 @@ import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
-import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
-import com.melanoxy.noteelus.data.local.domain.entities.space.SPACE_ID_ALIAS_FK
-import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.core.database.converters.InstantConverter
+import com.melanoxy.noteelus.core.database.entities.space.SPACE_ID_ALIAS_FK
+import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
+import com.melanoxy.noteelus.core.database.model.ContainerColor
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.vault
 
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 

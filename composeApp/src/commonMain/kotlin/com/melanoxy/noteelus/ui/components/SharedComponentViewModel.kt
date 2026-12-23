@@ -3,11 +3,11 @@ package com.melanoxy.noteelus.ui.components
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
+import com.melanoxy.noteelus.core.database.model.ExplorerNeighbour
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import com.melanoxy.noteelus.data.services.AutoBackup
-import com.melanoxy.noteelus.data.local.domain.model.TRASH_AUTO_EMPTY_DAYS
+import com.melanoxy.noteelus.core.database.model.TRASH_AUTO_EMPTY_DAYS
 import kotlinx.coroutines.flow.filter
 import kotlin.time.Duration.Companion.days
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
@@ -39,23 +39,23 @@ import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
 import com.melanoxy.noteelus.data.lan.LanRoomAuthRequired
 import com.melanoxy.noteelus.data.lan.LanRoomStatus
 import com.melanoxy.noteelus.data.lan.LanSpaceService
-import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
-import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
-import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
+import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_SPACE_UUID
+import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_UNIVERSAL
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_READ_WRITE
+import com.melanoxy.noteelus.core.database.entities.drive.SHARED_MODE_UNIVERSAL
+import com.melanoxy.noteelus.core.database.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Link
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LinkPlus
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
-import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.note.mediaStorageMode
+import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.BrowserOpener
@@ -82,7 +82,7 @@ import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.notee.formatNoteeBoardFence
 import com.melanoxy.noteelus.core.common.randomUUID
 import com.melanoxy.noteelus.core.resources.whiteboard_untitled
@@ -115,8 +115,8 @@ import com.melanoxy.noteelus.core.resources.snackbar_email_attachment_missing
 import com.melanoxy.noteelus.core.resources.snackbar_email_failed
 import com.melanoxy.noteelus.core.resources.snackbar_email_no_client
 import com.melanoxy.noteelus.core.resources.snackbar_email_opened
-import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.core.database.model.DEFAULT_SPLIT_POSITION
+import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.noteTextOf
 import com.melanoxy.noteelus.data.services.exportFileBaseName
@@ -124,10 +124,10 @@ import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.data.services.zipEntriesOfContainerWithMedia
 import com.melanoxy.noteelus.data.services.zipEntriesOfFolderWithMedia
 import com.melanoxy.noteelus.data.services.zipEntriesOfNoteWithMedia
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.services.zipOf
 import com.melanoxy.noteelus.data.services.ZipEntry
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.composition.ExportTheme
@@ -186,8 +186,8 @@ import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.vault.VaultState
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainUiTrigger
 import com.melanoxy.noteelus.core.resources.keychain_export_blocked
-import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
-import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
+import com.melanoxy.noteelus.core.database.model.BorderCrossing
+import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.ui.components.fileTree.selectedRowsOf
 import com.melanoxy.noteelus.core.resources.dialog_box_title_delete_rows
 import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_rows_notes
@@ -195,8 +195,8 @@ import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_rows_holding
 import com.melanoxy.noteelus.core.resources.snackbar_explorer_move_refused
 import com.melanoxy.noteelus.ui.components.fileTree.keysFromTheRoot
 import com.melanoxy.noteelus.ui.components.fileTree.noteElement
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.NotesTree
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BoxPlus
 import com.melanoxy.noteelus.core.resources.explorer_tool_new_container
 import com.melanoxy.noteelus.core.resources.dialog_box_title_create_new_container
@@ -230,7 +230,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.items.actionBar.AgendaEntrySign
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntrySign
 import com.melanoxy.noteelus.ui.components.items.actionBar.NotesMapEntrySign
@@ -239,8 +239,8 @@ import com.melanoxy.noteelus.core.resources.action_item_agenda_short
 import com.melanoxy.noteelus.core.resources.action_item_notes_map
 import com.melanoxy.noteelus.core.resources.action_item_notes_map_short
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
-import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
-import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.core.database.model.MoveDirection
+import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
@@ -436,11 +436,11 @@ import com.melanoxy.noteelus.core.resources.space_delete_empty_message
 import com.melanoxy.noteelus.core.resources.space_delete_message
 import com.melanoxy.noteelus.core.resources.space_delete_title
 import com.melanoxy.noteelus.core.resources.space_rename_title
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
-import com.melanoxy.noteelus.data.local.domain.model.PastedRow
-import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.database.model.PastedRow
+import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.resources.space_name_hint
-import com.melanoxy.noteelus.data.local.domain.model.allNotes
+import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.data.services.zipEntriesOfTreeWithMedia
 import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
@@ -998,7 +998,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     // Keychain ("Trousseau") active container state for NoteeMainScreen routing
     data class ActiveKeychainState(
-        val container: com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity,
+        val container: com.melanoxy.noteelus.core.database.entities.container.ContainerEntity,
         val selectedNoteId: Long?,
         val selectedFolderId: Long?,
         val isLocked: Boolean,
@@ -1319,7 +1319,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         )
     }
 
-    private fun resolveNoteLocation(noteId: Long, spacesTree: SpacesTree): Pair<String, com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity?> {
+    private fun resolveNoteLocation(noteId: Long, spacesTree: SpacesTree): Pair<String, com.melanoxy.noteelus.core.database.entities.space.SpaceEntity?> {
         for (branch in spacesTree.spaces) {
             val loc = findNoteInTree(noteId, branch.tree)
             if (loc != null) {
@@ -1783,7 +1783,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             is ActionBarAction.CreateKeychainEntryIn -> {
                 viewModelScope.launch {
-                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
+                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.core.database.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
                     val fid = actionBarAction.folderId
                     if (fid != null) noteEditorSession.selectFolder(fid) else noteEditorSession.selectContainer(actionBarAction.containerId)
                     keychainUiTriggerMutableStateFlow.value = KeychainUiTrigger.CreateNewEntry(actionBarAction.containerId, fid)
@@ -1792,7 +1792,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             is ActionBarAction.OpenKeychainAudit -> {
                 viewModelScope.launch {
-                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
+                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.core.database.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
                     noteEditorSession.selectContainer(actionBarAction.containerId)
                     keychainUiTriggerMutableStateFlow.value = KeychainUiTrigger.OpenAudit(actionBarAction.containerId)
                 }
@@ -1800,7 +1800,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             is ActionBarAction.ImportKeychainCsv -> {
                 viewModelScope.launch {
-                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
+                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.core.database.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
                     noteEditorSession.selectContainer(actionBarAction.containerId)
                     keychainUiTriggerMutableStateFlow.value = KeychainUiTrigger.OpenImportCsv(actionBarAction.containerId)
                 }
@@ -4210,7 +4210,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val service = sharedDriveService ?: return
         viewModelScope.launch {
             val outcome = service.duplicateSharedItemLocally(linkId)
-            if (outcome == com.melanoxy.noteelus.data.local.domain.model.PasteOutcome.Pasted) {
+            if (outcome == com.melanoxy.noteelus.core.database.model.PasteOutcome.Pasted) {
                 noteeManager.triggerNoteeSuccessSnackBar(NativeText.ResourceText(Res.string.shared_with_me_copied_to_space))
             }
         }
@@ -4548,7 +4548,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val service = sharedDriveService ?: return
         viewModelScope.launch {
             val outcome = service.duplicateSharedNoteLocally(noteId)
-            if (outcome == com.melanoxy.noteelus.data.local.domain.model.PasteOutcome.Pasted) {
+            if (outcome == com.melanoxy.noteelus.core.database.model.PasteOutcome.Pasted) {
                 noteeManager.triggerNoteeSuccessSnackBar(NativeText.ResourceText(Res.string.shared_with_me_copied_to_space))
             }
         }
@@ -4942,8 +4942,8 @@ private fun areNotesTreesExplorerEquivalent(old: NotesTree, new: NotesTree): Boo
 }
 
 private fun areFolderBranchesExplorerEquivalent(
-    old: com.melanoxy.noteelus.data.local.domain.model.FolderBranch,
-    new: com.melanoxy.noteelus.data.local.domain.model.FolderBranch,
+    old: com.melanoxy.noteelus.core.database.model.FolderBranch,
+    new: com.melanoxy.noteelus.core.database.model.FolderBranch,
 ): Boolean {
     val of = old.folder
     val nf = new.folder

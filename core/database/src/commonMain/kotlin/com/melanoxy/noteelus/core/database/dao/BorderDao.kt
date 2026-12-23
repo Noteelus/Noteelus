@@ -1,12 +1,12 @@
-package com.melanoxy.noteelus.data.local.dao
+package com.melanoxy.noteelus.core.database.dao
 
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Upsert
-import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
+import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedSyncEntity
 
 @Dao
 interface BorderDao {
@@ -30,7 +30,7 @@ interface BorderDao {
         content: String,
         created: Long,
         edited: Long,
-        mediaStorage: String = com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL,
+        mediaStorage: String = com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL,
         icon: String? = null,
         iconColor: String? = null,
     ): Int
@@ -63,7 +63,7 @@ interface BorderDao {
     )
     suspend fun placeOpenedNoteAt(
         noteId: Long, folderId: Long?, containerId: Long?, position: Int, title: String, content: String, created: Long, edited: Long, deletedAt: Long?,
-        mediaStorage: String = com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL,
+        mediaStorage: String = com.melanoxy.noteelus.core.database.model.MEDIA_STORAGE_LOCAL,
         icon: String? = null, iconColor: String? = null,
     ): Int
 

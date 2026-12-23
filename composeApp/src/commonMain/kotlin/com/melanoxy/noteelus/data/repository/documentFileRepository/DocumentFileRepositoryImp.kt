@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.repository.documentFileRepository
 
-import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
-import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.core.database.dao.DocumentFileDao
+import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
 import kotlinx.coroutines.flow.Flow
 
 class DocumentFileRepositoryImp(

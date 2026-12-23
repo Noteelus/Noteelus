@@ -2,30 +2,30 @@ package com.melanoxy.noteelus.data.drive
 
 import androidx.room3.withWriteTransaction
 import com.melanoxy.noteelus.data.cipher.KeyFileFacts
-import com.melanoxy.noteelus.data.local.dao.DriveDao
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_CROSSED
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_PLAIN_FOLDER
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_PLAIN_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_SEALED
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_FOLDER
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
-import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
-import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
-import com.melanoxy.noteelus.data.local.domain.model.containerId
-import com.melanoxy.noteelus.data.local.domain.model.folderId
+import com.melanoxy.noteelus.core.database.dao.DriveDao
+import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
+import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.ContainerKeyEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_CROSSED
+import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_PLAIN_FOLDER
+import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_PLAIN_NOTE
+import com.melanoxy.noteelus.core.database.entities.sealed.DELETE_SEALED
+import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_FOLDER
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_KEY
+import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_NOTE
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
+import com.melanoxy.noteelus.core.database.entities.sealed.SealedSyncEntity
+import com.melanoxy.noteelus.core.database.model.ContainerColor
+import com.melanoxy.noteelus.core.database.model.NoteIcon
+import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.database.model.containerColorOf
+import com.melanoxy.noteelus.core.database.model.containerId
+import com.melanoxy.noteelus.core.database.model.folderId
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.OpenContainer
@@ -623,9 +623,10 @@ internal class SealedDrivePass(
 
     private suspend fun syncContainer(container: ContainerEntity, tree: SealedTree, rootId: String, spaceContext: DriveSpaceContext) {
         var row = dao.sealedSyncRow(SEALED_CONTAINER, container.uuid)
-        var folder = row?.fileId?.let { tree.byId[it] }
-        if (folder == null && row != null && row.fileId != null && !row.isOldPlainFile) {
-            val liveFolder = drive.fileMetadata(row.fileId)?.takeIf {
+        val rowFileId = row?.fileId
+        var folder = rowFileId?.let { tree.byId[it] }
+        if (folder == null && row != null && rowFileId != null && !row.isOldPlainFile) {
+            val liveFolder = drive.fileMetadata(rowFileId)?.takeIf {
                 !it.trashed &&
                     it.appProperties[FOLDER_GONE] != "1" &&
                     (it.kind == DRIVE_KIND_SEALED_CONTAINER || it.kind == DRIVE_KIND_CONTAINER) &&
@@ -1401,9 +1402,11 @@ internal class SealedDrivePass(
     // during a merge), settle inline without ever inserting a transient SealedConflictEntity.
     private suspend fun setAside(container: ContainerEntity, local: NoteEntity, drives: SealedSyncEntity, bytes: SealedNoteBytes, parent: String?, deleted: Boolean) {
         val open = vault.openContainer(container.uuid)
-        if (open != null && local.sealedHead != null && local.sealedBody != null) {
+        val localHead = local.sealedHead
+        val localBody = local.sealedBody
+        if (open != null && localHead != null && localBody != null) {
             val sameText = try {
-                val mine = open.openNote(local.uuid, local.sealedHead, local.sealedBody)
+                val mine = open.openNote(local.uuid, localHead, localBody)
                 val theirs = open.openNote(local.uuid, bytes.head, bytes.body)
                 mine != null && theirs != null && mine.title == theirs.title && mine.text == theirs.text
             } catch (cancelled: CancellationException) {
@@ -1629,9 +1632,10 @@ internal class SealedDrivePass(
             val sealed = open.sealNote(uuid, mine.copy(title = title, text = text, edited = maxOf(edited, mine.edited)))
             if (!writeNote(container, local, sealed.head, sealed.body, local.place, local.deletedAt?.toEpochMilliseconds())) return false
             val row = dao.sealedSyncRow(SEALED_NOTE, uuid)
+            val rowFileId = row?.fileId
             val written = dao.note(local.id)
-            if (row?.fileId != null && !row.isOldPlainFile && written != null && drive.revision(row.fileId) == row.revision) {
-                val file = cacheRemote(drive.update(row.fileId, content = sealedNoteFile(checkNotNull(written.sealedHead), checkNotNull(written.sealedBody)), mimeType = SEALED_MIME_TYPE))
+            if (row != null && rowFileId != null && !row.isOldPlainFile && written != null && drive.revision(rowFileId) == row.revision) {
+                val file = cacheRemote(drive.update(rowFileId, content = sealedNoteFile(checkNotNull(written.sealedHead), checkNotNull(written.sealedBody)), mimeType = SEALED_MIME_TYPE))
                 saveRow(row.copy(revision = file.revision, bytesSha256 = written.sha()))
             }
             return true
@@ -1722,8 +1726,10 @@ internal class SealedDrivePass(
                 settled = true
                 continue
             }
-            if (local.waitsForSeal || local.sealedHead == null || local.sealedBody == null) continue
-            val mine = open.openNote(local.uuid, local.sealedHead, local.sealedBody) ?: continue
+            val localHead = local.sealedHead
+            val localBody = local.sealedBody
+            if (local.waitsForSeal || localHead == null || localBody == null) continue
+            val mine = open.openNote(local.uuid, localHead, localBody) ?: continue
             val theirs = open.openNote(local.uuid, conflict.theirHead, conflict.theirBody) ?: continue
             val sameText = mine.title == theirs.title && mine.text == theirs.text
             when {
@@ -1793,12 +1799,14 @@ internal class SealedDrivePass(
         }
         val open = vault.openContainer(container.uuid) ?: return true
         val local = dao.noteByUuid(uuid)
-        if (local?.sealedHead == null || local.sealedBody == null) {
+        val localHead = local?.sealedHead
+        val localBody = local?.sealedBody
+        if (local == null || localHead == null || localBody == null) {
             dao.deleteSealedConflict(uuid)
             dao.deleteSealedSyncRow(SEALED_NOTE, uuid)
             return true
         }
-        val mine = open.openNote(uuid, local.sealedHead, local.sealedBody) ?: return true
+        val mine = open.openNote(uuid, localHead, localBody) ?: return true
         val theirs = open.openNote(uuid, conflict.theirHead, conflict.theirBody) ?: return true
         when (choice) {
             ConflictChoice.ThisDevice -> keepMine(conflict)
