@@ -38,7 +38,6 @@ import com.melanoxy.noteelus.data.services.GalleryNote
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.ui.components.actionStateItems
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
@@ -252,7 +251,7 @@ class FilesGalleryLibraryPicturesTest {
     }
 
     // The phone's drawer at 360 dp, from its own pieces: its header as Android's is (the cross, the
-    // app's name, « Fichiers », the padlock, the gear), the real panel of the actions with the real list, and the top of the explorer
+    // app's name, « Fichiers », the padlock, the gear) and the top of the explorer
     @Test
     fun theEntryInThePhonesDrawer() {
         for ((theme, mode) in themes) {
@@ -302,8 +301,6 @@ class FilesGalleryLibraryPicturesTest {
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(MediumPadding))
-                            ActionPanel(actionStateItems = items)
                             Spacer(Modifier.height(MediumPadding))
                             // The top of the explorer, as rows of its kind
                             Column(Modifier.padding(horizontal = DefaultPadding * 2, vertical = DefaultPadding)) {

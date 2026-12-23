@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Noteelus</string>
     <string name="searchbar_search_hint">Ara</string>
     <string name="searchbar_replace_hint">Değiştir</string>
     <string name="searchbar_replace_all_hint">Tümü</string>
@@ -116,10 +115,6 @@
         <item quantity="one">%1$d dosya seçildi</item>
         <item quantity="other">%1$d dosya seçildi</item>
     </plurals>
-    <plurals name="gallery_library_used_in">
-        <item quantity="one">Kullanıldığı yer</item>
-        <item quantity="other">Kullanıldığı yer</item>
-    </plurals>
     <string name="gallery_library_clear">Seçimi kaldır</string>
     <plurals name="gallery_library_add">
         <item quantity="one">Açık nota ekle</item>
@@ -186,11 +181,9 @@
     <string name="media_editor_video_play">Oynat</string>
     <string name="media_editor_video_pause">Duraklat</string>
     <string name="media_editor_video_restart">Oynatmayı baştan başlat</string>
-    <string name="media_editor_video_step_back_1s">1 saniye geri</string>
     <string name="media_editor_video_step_back_10s">10 saniye geri</string>
     <string name="media_editor_video_step_back">0,1 saniye geri</string>
     <string name="media_editor_video_step_forward">0,1 saniye ileri</string>
-    <string name="media_editor_video_step_forward_1s">1 saniye ileri</string>
     <string name="media_editor_video_step_forward_10s">10 saniye ileri</string>
     <string name="media_editor_video_hint">Bir bölümün başından ve sonundan bölün, ardından kaldırmak için Bölümü kes'e tıklayın. Sonucu önizlemek için Boşluk tuşuna basın.</string>
     <string name="media_editor_video_frame_preview_hint">Kaydırırken kare kare önizleme. Kesilmiş sonucu önizlemek için Boşluk tuşuna basın (MP4 olarak dışa aktarılır).</string>
@@ -254,7 +247,6 @@
     <string name="action_item_import_note_short">İçe aktar</string>
     <string name="action_item_export_note_as_image_short">Resim</string>
     <string name="action_item_export_note_as_pdf_short">PDF</string>
-    <string name="action_item_export_short">Dışa aktar</string>
     <string name="action_item_share_note_short">Paylaş</string>
     <string name="snackbar_field_empty">Alan boş olamaz</string>
     <string name="snackbar_editor_replace_failed">Değiştirme başarısız</string>
@@ -322,7 +314,6 @@
     <string name="composition_audio_plays_outside">Sistem oynatıcısında oynatılır</string>
     <string name="composition_audio_seek">Ses konumu</string>
     <string name="composition_audio_stream_hint">Akışta dinlemek için Oynat'a tıklayın</string>
-    <string name="composition_audio_online_label">Yalnızca çevrimiçi</string>
     <string name="composition_audio_repeat">Tekrarla</string>
     <string name="composition_audio_repeat_off">Tekrarlamayı kapat</string>
     <string name="composition_video_full_window">Tam pencere, sistem oynatıcısında</string>
@@ -820,7 +811,6 @@
     <string name="lock_system_name_mac_password">Mac parolası</string>
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">Biyometri</string>
-    <string name="lock_setup_system_text">Asma kilitle kilitlendiğinde Noteelus, ayrı bir uygulama parolası olmadan %1$s ile açılır.</string>
     <string name="lock_setup_password_optional_note">Yalnızca %1$s kullanmak için boş bırakın veya başka bir yöntem olarak parola ekleyin.</string>
     <string name="lock_settings_no_lock_system">Henüz yok: asma kilit %1$s veya parola ayarlar</string>
     <string name="lock_settings_method">Kilit açma yöntemi</string>
@@ -1108,7 +1098,6 @@
     <string name="container_gone">Bu kapsayıcı artık mevcut değil.</string>
     <string name="encrypt_title">“%1$s” kapsayıcısını şifrele</string>
     <string name="encrypt_text">Notları, klasörleri ve dosyaları bu cihazda ve Google Drive'da şifrelenecek. Parola veya kurtarma anahtarı olmadan bunları kimse okuyamaz, biz bile.</string>
-    <string name="encrypt_rule">En az 8 karakter.</string>
     <string name="encrypt_old_backups">Bugünden önce alınan yedekler bu notları hâlâ şifrelenmemiş olarak içerir.</string>
     <string name="encrypt_delete_old_backups">Önceden alınan otomatik yedekleri sil</string>
     <string name="encrypt_continue">Devam et</string>
@@ -1226,10 +1215,8 @@
     <string name="delete_locked_title">“%1$s” silinsin mi?</string>
     <string name="delete_locked_text">İçindekiler Çöp Kutusu'na taşınır; parolası onları geri getirir.</string>
     <string name="export_not_encrypted">Bu dosya şifrelenmeyecektir.</string>
-    <string name="note_link_locked">↗ %1$s · kilitli</string>
     <string name="note_link_locked_state">kilitli</string>
     <string name="note_value_locked">%1$s kilitli</string>
-    <string name="note_damaged">Bu not hasarlı ve okunamıyor.</string>
     <string name="trash_locked_line">%1$s · kilitli</string>
     <string name="trash_locked_detail">Şifreli kapsayıcı: parolası içindekileri burada gösterir.</string>
     <string name="settings_containers">Şifreli kapsayıcılar</string>
@@ -1292,9 +1279,7 @@
     <string name="a11y_icon_settings">Ayarlar</string>
     <string name="a11y_icon_alert">Uyarı</string>
     <string name="a11y_icon_maximize_minimize">Büyüt veya küçült</string>
-    <string name="pane_empty_hint">Buraya yazın…</string>
     <string name="drive_size_tb">%1$s TB</string>
-    <string name="drive_quota_title">Depolama</string>
     <string name="drive_quota_used_of_limit">%1$s / %2$s</string>
     <string name="drive_quota_used_no_limit">%1$s kullanıldı</string>
     <string name="drive_quota_noteelus">Noteelus · %1$s</string>
@@ -1372,8 +1357,6 @@
     <string name="composition_map_stat_days">gün</string>
     <string name="composition_map_visited_countries">Ziyaret edilen ülkeler</string>
     <string name="composition_map_departure">Başlangıç</string>
-    <string name="composition_map_days_short">%1$d gün</string>
-    <string name="composition_map_stops_short">%1$d durak</string>
     <string name="composition_map_empty_hint">Bir şehir veya ülke arayın, haritada bir nokta işaretleyin ya da konum etiketli bir fotoğraf içe aktarın.</string>
     <string name="composition_map_move_up">Yukarı taşı</string>
     <string name="composition_map_move_down">Aşağı taşı</string>
@@ -1386,7 +1369,6 @@
     <string name="composition_map_step_name">Yer adı</string>
     <string name="composition_map_step_date">Tarih (YYYY-MM-DD)</string>
     <string name="composition_map_step_note">Kısa not</string>
-    <string name="composition_map_step_transport">Ulaşım</string>
     <string name="composition_map_transport_auto">Otomatik</string>
     <string name="composition_map_transport_flight">Uçak</string>
     <string name="composition_map_transport_land">Kara yolu</string>
@@ -1724,7 +1706,6 @@
     <string name="composition_attachment_online_only_sized">Yalnızca çevrimiçi · Google Drive · %1$s</string>
     <string name="composition_attachment_play">Oynat</string>
     <string name="composition_attachment_open">Aç</string>
-    <string name="composition_attachment_temporary_badge">Geçici</string>
     <string name="snackbar_media_freed_local">Yerel kopya kaldırıldı (Google Drive'da saklanıyor)</string>
     <string name="snackbar_media_free_failed">Google Drive yüklemesi tamamlanmadan yerel kopya kaldırılamaz</string>
     <string name="snackbar_media_downloaded_local">Ek cihaza indirildi</string>
@@ -1832,8 +1813,6 @@
     <string name="top_bar_search_locked_one">1 kilitli kapsayıcı hariç</string>
     <string name="top_bar_search_locked_many">%1$d kilitli kapsayıcı hariç</string>
     <string name="top_bar_search_actions_label">İşlemler:</string>
-    <string name="external_import_title_single">Dosyayı içe aktar</string>
-    <string name="external_import_title_multiple">%1$s dosyayı içe aktar</string>
     <string name="external_import_files_label">Dosyalar</string>
     <string name="external_import_destination_label">İçe aktarılacak konum</string>
     <string name="external_import_default_folder">Notes (yeni klasör)</string>
@@ -1922,22 +1901,16 @@
     <string name="action_item_agenda">Ajanda</string>
     <string name="action_item_agenda_short">Ajanda</string>
     <string name="settings_shortcut_agenda">Ajanda</string>
-    <string name="agenda_title">Ajanda</string>
-    <string name="agenda_week_header">Hafta %1$d: %2$s</string>
     <string name="agenda_week_short">Haf. %1$d</string>
     <string name="agenda_today_pill">Bugün</string>
-    <string name="agenda_this_week_button">Bu hafta</string>
     <string name="agenda_view_columns">Sütunlar</string>
     <string name="agenda_view_list">Liste</string>
     <string name="agenda_mobile_day">Gün</string>
     <string name="agenda_mobile_week">Hafta</string>
-    <string name="agenda_scope_all">Tümü</string>
     <string name="agenda_new_event">Etkinlik</string>
     <string name="agenda_new_event_short">+ Etkinlik</string>
     <string name="agenda_magnets_label">Mıknatıslar</string>
     <string name="agenda_magnets_hint">Sürükleyin veya tıklayın</string>
-    <string name="agenda_magnets_armed">“%1$s” hazır — güne tıklayın</string>
-    <string name="agenda_magnets_cancel">İptal</string>
     <string name="agenda_magnet_add_hover">Ekle</string>
     <string name="agenda_magnets_manage">Mıknatısları yönet</string>
     <string name="agenda_magnets_day_title">Günün mıknatısları</string>
@@ -1946,18 +1919,10 @@
     <string name="agenda_magnets_tray_prompt">%1$s üzerine ekle</string>
     <string name="agenda_day_free">Boş gün</string>
     <string name="agenda_day_tasks_title">Bugün yapılacaklar</string>
-    <string name="agenda_day_tasks_empty">Henüz plan yok.</string>
-    <string name="agenda_add_task_short">+ Görev</string>
-    <string name="agenda_add_task_title">Yeni görev</string>
     <string name="agenda_add_task_hint">Görev başlığı</string>
     <string name="agenda_add_task_priority">Öncelikli işaretle</string>
     <string name="agenda_google_calendar_title">Google Takvim</string>
     <string name="agenda_google_calendar_none">Planlanmış etkinlik yok.</string>
-    <string name="agenda_google_calendar_sync_ok">Google Takvim · Güncel</string>
-    <string name="agenda_google_calendar_syncing">Google Takvim eşzamanlanıyor…</string>
-    <string name="agenda_google_calendar_offline">Google Takvim · Çevrimdışı</string>
-    <string name="agenda_google_calendar_disconnected">Ayarlardan Google Takvim’i bağlayın</string>
-    <string name="agenda_google_calendar_error">Takvim eşitleme hatası</string>
     <string name="agenda_all_day">Tüm gün</string>
     <string name="agenda_this_week_title">Bu hafta</string>
     <string name="agenda_goal_label">Haftanın odağı</string>
@@ -2021,7 +1986,6 @@
     <string name="agenda_board_subtask_remove_from_day">Bu günden kaldır</string>
     <string name="agenda_board_subtask_move_up_a11y">Alt adımı yukarı taşı</string>
     <string name="agenda_board_subtask_move_down_a11y">Alt adımı aşağı taşı</string>
-    <string name="agenda_board_subtask_scheduled_count">%1$d planlandı</string>
     <string name="agenda_board_collapsed_summary">%1$d yapılacak · %2$d bekleyen</string>
     <string name="agenda_board_a11y_toggle_urgent">Aciliyeti değiştir</string>
     <string name="agenda_board_a11y_add_in_col">Görev ekle</string>
@@ -2045,14 +2009,7 @@
     <string name="agenda_detail_dialog_hint">Örn: 18:00 · Tırmanış</string>
     <string name="agenda_event_dialog_new">Yeni etkinlik</string>
     <string name="agenda_event_dialog_edit">Etkinliği düzenle</string>
-    <string name="agenda_event_title_label">Başlık</string>
-    <string name="agenda_event_day_label">Gün</string>
-    <string name="agenda_event_start_label">Başlangıç (SS:DD)</string>
-    <string name="agenda_event_end_label">Bitiş (SS:DD)</string>
     <string name="agenda_event_all_day_label">Tüm gün</string>
-    <string name="agenda_event_location_label">Konum (isteğe bağlı)</string>
-    <string name="agenda_event_note_label">Bağlı not</string>
-    <string name="agenda_event_note_none">Yok</string>
     <string name="agenda_event_delete">Sil</string>
     <string name="agenda_save">Kaydet</string>
     <string name="agenda_magnet_editor_title">Mıknatıslar</string>
@@ -2132,14 +2089,10 @@
     <string name="agenda_a11y_prev_week">Önceki hafta</string>
     <string name="agenda_a11y_next_week">Sonraki hafta</string>
     <string name="agenda_a11y_close">Ajandayı kapat</string>
-    <string name="agenda_a11y_add_task">Görev ekle</string>
     <string name="agenda_day_notes_title">Günün notları</string>
     <string name="agenda_day_notes_empty">Bu güne eklenmiş not yok</string>
     <string name="agenda_add_note_short">+ Not</string>
-    <string name="agenda_a11y_attach_day_note">Bu güne not ekle</string>
-    <string name="agenda_note_picker_search_hint">Notları filtrele veya yeni not başlığı gir…</string>
     <string name="agenda_note_picker_create_new">+ Yeni bağımsız not oluştur</string>
-    <string name="agenda_note_picker_create_named">+ "%1$s" notunu oluştur</string>
     <string name="agenda_note_picker_tab_existing">Mevcut not</string>
     <string name="agenda_note_picker_tab_new">Yeni not</string>
     <string name="agenda_note_picker_search_existing">Notları filtrele…</string>
@@ -2173,7 +2126,6 @@
     <string name="agenda_a11y_task_options">Görev seçenekleri</string>
     <string name="agenda_a11y_delete_magnet_template">Mıknatıs şablonunu sil</string>
     <string name="settings_section_agenda">Ajanda ve Google Takvim</string>
-    <string name="agenda_settings_drive_required">Google Takvim’i bağlamak için önce yukarıdan bir Google Drive hesabı bağlayın.</string>
     <string name="agenda_settings_connect">Google Takvim’i bağla</string>
     <string name="agenda_settings_add_calendar_account">Google Takvim hesabı ekle</string>
     <string name="settings_section_google">Google Drive ve Takvim</string>
@@ -2193,18 +2145,14 @@
     <string name="agenda_settings_reconnect">Yeniden bağla</string>
     <string name="agenda_google_tasks_reconnect_pill">Google Tasks’ı yeniden bağla</string>
     <string name="agenda_settings_tasks_reconnect_hint">Google Tasks · Yeniden bağlanma gerekli</string>
-    <string name="agenda_settings_disconnect">Bağlantıyı kes</string>
     <string name="agenda_settings_sync_now">Şimdi eşitle</string>
     <string name="agenda_settings_connected_badge">Takvim bağlı</string>
     <string name="agenda_settings_disconnected_badge">Bağlı değil</string>
     <string name="agenda_settings_calendars_header">Görünür takvimler</string>
     <string name="agenda_settings_no_calendars">Henüz takvim yüklenmedi. Şimdi eşitle’ye tıklayın.</string>
-    <string name="agenda_settings_scope_note">Noteelus mıknatısları, görevleri ve sabitlenen notları her zaman Drive üzerinden gizli şekilde eşitlenir.</string>
-    <string name="agenda_side_note_toggle">Not</string>
     <string name="agenda_side_note_toggle_tooltip">Ajandanın yanında notu göster veya gizle</string>
     <string name="agenda_side_note_editor">Düzenleyici</string>
     <string name="agenda_side_note_preview">Önizleme</string>
-    <string name="agenda_side_note_expand">Notu tam görünümde aç</string>
     <string name="agenda_side_note_close">Yan notu kapat</string>
     <string name="note_details_version_reason_mcp_edit">MCP düzenlemesi</string>
     <string name="mcp_toast_badge">MCP</string>
@@ -2269,7 +2217,6 @@
     <string name="mcp_settings_activity_error_badge">HATA</string>
 
     <!-- Tiny Noteelus (ephemeral external file viewer) -->
-    <string name="tiny_window_title">Tiny Noteelus</string>
     <string name="tiny_mode_rendered">Önizleme</string>
     <string name="tiny_mode_split">Bölünmüş</string>
     <string name="tiny_mode_source">Kaynak</string>
@@ -2432,8 +2379,6 @@
     <string name="composition_pdf_zoom_out">Uzaklaştır</string>
     <string name="composition_pdf_zoom_reset">Yakınlaştırmayı sıfırla</string>
     <string name="composition_pdf_preview_unavailable">Bu PDF için önizleme kullanılamıyor</string>
-    <string name="action_item_new_whiteboard">Yeni beyaz tahta</string>
-    <string name="note_icon_whiteboard">Beyaz tahta</string>
     <string name="note_details_version_reason_whiteboard_edit">Beyaz tahta düzenlemesi</string>
     <string name="drive_conflict_keep_both">İkisini de koru</string>
     <string name="whiteboard_label">Beyaz tahta</string>
@@ -2657,7 +2602,6 @@
     <string name="settings_lan_disk_folder_reset">Varsayılan</string>
     <string name="settings_lan_disk_folder_android_hint">Diske kaydedilen dosyalar Downloads/Noteelus klasörüne gider.</string>
     <string name="a11y_gallery_file_menu">Dosya seçenekleri</string>
-    <string name="a11y_gallery_send_disk_menu">LAN üzerinden diskten dosya gönder</string>
     <string name="share_by_email">E-posta ile gönder…</string>
     <string name="share_attachment_by_email">E-posta ile gönder</string>
     <string name="share_attachment_menu">Paylaş</string>
@@ -2693,7 +2637,6 @@
     <string name="web_auth_signing_in">Giriş yapılıyor…</string>
     <string name="web_auth_not_configured">Bu derlemede Google Web OAuth yapılandırılmamış.</string>
     <string name="web_auth_error_generic">Google Drive ile giriş yapılamadı. Lütfen tekrar deneyin.</string>
-    <string name="web_auth_syncing">Google Drive eşitleniyor…</string>
     <string name="web_session_sign_out_title">Çıkış yap ve oturumu sil</string>
     <string name="web_session_sign_out_desc">Google belirtecinizi iptal eder ve tüm notlarla anahtarları bellekten hemen temizler.</string>
     <string name="web_session_sign_out_action">Çıkış yap</string>

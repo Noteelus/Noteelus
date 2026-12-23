@@ -158,7 +158,7 @@ private fun driveShareEntries(
 }
 
 /**
- * Entries for the Share button menu in DesktopActionBar and Mobile ActionPanel:
+ * Entries for the Share button menu in DesktopActionBar and on mobile:
  * - Always offers local share / copy text (`ActionBarAction.ShareCurrentNote`)
  * - When signed in to Google Drive & note is shareable (plain, not read-only), groups Drive share actions in a dedicated submenu
  * - Always offers connecting an incoming public Drive link (works even without Google sign-in for read-only)

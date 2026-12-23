@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Noteelus</string>
     <string name="searchbar_search_hint">搜索</string>
     <string name="searchbar_replace_hint">替换</string>
     <string name="searchbar_replace_all_hint">全部</string>
@@ -109,9 +108,6 @@
     <plurals name="gallery_library_chosen">
         <item quantity="other">已选择 %1$d 个文件</item>
     </plurals>
-    <plurals name="gallery_library_used_in">
-        <item quantity="other">使用于</item>
-    </plurals>
     <string name="gallery_library_clear">取消全选</string>
     <plurals name="gallery_library_add">
         <item quantity="other">将 %1$d 个文件添加到当前笔记</item>
@@ -177,11 +173,9 @@
     <string name="media_editor_video_play">播放</string>
     <string name="media_editor_video_pause">暂停</string>
     <string name="media_editor_video_restart">从头重新播放</string>
-    <string name="media_editor_video_step_back_1s">后退 1 秒</string>
     <string name="media_editor_video_step_back_10s">后退 10 秒</string>
     <string name="media_editor_video_step_back">后退 0.1 秒</string>
     <string name="media_editor_video_step_forward">前进 0.1 秒</string>
-    <string name="media_editor_video_step_forward_1s">前进 1 秒</string>
     <string name="media_editor_video_step_forward_10s">前进 10 秒</string>
     <string name="media_editor_video_hint">在片段的起点和终点处分割，然后点击“剪除片段”即可移除。按空格键可预览效果。</string>
     <string name="media_editor_video_frame_preview_hint">拖动进度条时逐帧预览。按空格键预览剪辑效果（导出为 MP4）。</string>
@@ -244,7 +238,6 @@
     <string name="action_item_import_note_short">导入</string>
     <string name="action_item_export_note_as_image_short">图片</string>
     <string name="action_item_export_note_as_pdf_short">PDF</string>
-    <string name="action_item_export_short">导出</string>
     <string name="action_item_share_note_short">分享</string>
     <string name="snackbar_field_empty">字段不能为空</string>
     <string name="snackbar_editor_replace_failed">替换失败</string>
@@ -312,7 +305,6 @@
     <string name="composition_audio_plays_outside">在系统播放器中播放</string>
     <string name="composition_audio_seek">音频进度</string>
     <string name="composition_audio_stream_hint">点击播放即可流式收听</string>
-    <string name="composition_audio_online_label">仅在线</string>
     <string name="composition_audio_repeat">循环播放</string>
     <string name="composition_audio_repeat_off">关闭循环播放</string>
     <string name="composition_video_full_window">全窗口，在系统播放器中打开</string>
@@ -801,7 +793,6 @@
     <string name="lock_system_name_mac_password">Mac 密码</string>
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">生物识别</string>
-    <string name="lock_setup_system_text">通过挂锁图标锁定后，Noteelus 将使用%1$s解锁，无需单独设置应用密码。</string>
     <string name="lock_setup_password_optional_note">留空则仅使用%1$s，或添加密码作为备用解锁方式。</string>
     <string name="lock_settings_no_lock_system">尚未设置：点击挂锁图标可设置%1$s或密码</string>
     <string name="lock_settings_method">解锁方式</string>
@@ -1087,7 +1078,6 @@
     <string name="container_gone">此容器已不存在。</string>
     <string name="encrypt_title">加密“%1$s”</string>
     <string name="encrypt_text">其中的笔记、文件夹和文件将在本设备及 Google Drive 上加密存储。没有密码或恢复密钥，任何人都无法读取，包括我们。</string>
-    <string name="encrypt_rule">至少 8 个字符。</string>
     <string name="encrypt_old_backups">今天之前创建的备份中仍包含这些笔记的未加密副本。</string>
     <string name="encrypt_delete_old_backups">删除此前创建的自动备份</string>
     <string name="encrypt_continue">继续</string>
@@ -1199,10 +1189,8 @@
     <string name="delete_locked_title">删除“%1$s”？</string>
     <string name="delete_locked_text">其中的内容将移至废纸篓；输入密码即可恢复。</string>
     <string name="export_not_encrypted">此文件将不会加密。</string>
-    <string name="note_link_locked">↗ %1$s · 已锁定</string>
     <string name="note_link_locked_state">已锁定</string>
     <string name="note_value_locked">%1$s 已锁定</string>
-    <string name="note_damaged">此笔记已损坏，无法读取。</string>
     <string name="trash_locked_line">%1$s · 已锁定</string>
     <string name="trash_locked_detail">加密容器：输入密码即可在此查看其中的内容。</string>
     <string name="settings_containers">加密容器</string>
@@ -1265,9 +1253,7 @@
     <string name="a11y_icon_settings">设置</string>
     <string name="a11y_icon_alert">提醒</string>
     <string name="a11y_icon_maximize_minimize">最大化或最小化</string>
-    <string name="pane_empty_hint">在此输入…</string>
     <string name="drive_size_tb">%1$s TB</string>
-    <string name="drive_quota_title">存储空间</string>
     <string name="drive_quota_used_of_limit">已用 %1$s / 共 %2$s</string>
     <string name="drive_quota_used_no_limit">已用 %1$s</string>
     <string name="drive_quota_noteelus">Noteelus · %1$s</string>
@@ -1344,8 +1330,6 @@
     <string name="composition_map_stat_days">天</string>
     <string name="composition_map_visited_countries">已到访国家/地区</string>
     <string name="composition_map_departure">起点</string>
-    <string name="composition_map_days_short">%1$d 天</string>
-    <string name="composition_map_stops_short">%1$d 个站点</string>
     <string name="composition_map_empty_hint">搜索城市或国家/地区、在地图上放置点位，或导入包含地理标签的照片。</string>
     <string name="composition_map_move_up">上移</string>
     <string name="composition_map_move_down">下移</string>
@@ -1358,7 +1342,6 @@
     <string name="composition_map_step_name">地点名称</string>
     <string name="composition_map_step_date">日期 (YYYY-MM-DD)</string>
     <string name="composition_map_step_note">简短备注</string>
-    <string name="composition_map_step_transport">交通方式</string>
     <string name="composition_map_transport_auto">自动</string>
     <string name="composition_map_transport_flight">飞机</string>
     <string name="composition_map_transport_land">陆路</string>
@@ -1696,7 +1679,6 @@
     <string name="composition_attachment_online_only_sized">仅在线 · Google Drive · %1$s</string>
     <string name="composition_attachment_play">播放</string>
     <string name="composition_attachment_open">打开</string>
-    <string name="composition_attachment_temporary_badge">临时</string>
     <string name="snackbar_media_freed_local">已移除本地副本（保留在 Google Drive）</string>
     <string name="snackbar_media_free_failed">在 Google Drive 上传完成前无法移除本地副本</string>
     <string name="snackbar_media_downloaded_local">附件已下载到本地</string>
@@ -1804,8 +1786,6 @@
     <string name="top_bar_search_locked_one">已排除 1 个已锁定容器</string>
     <string name="top_bar_search_locked_many">已排除 %1$d 个已锁定容器</string>
     <string name="top_bar_search_actions_label">操作：</string>
-    <string name="external_import_title_single">导入文件</string>
-    <string name="external_import_title_multiple">导入 %1$s 个文件</string>
     <string name="external_import_files_label">文件</string>
     <string name="external_import_destination_label">导入到</string>
     <string name="external_import_default_folder">Notes（新建文件夹）</string>
@@ -1894,22 +1874,16 @@
     <string name="action_item_agenda">日程</string>
     <string name="action_item_agenda_short">日程</string>
     <string name="settings_shortcut_agenda">日程</string>
-    <string name="agenda_title">日程</string>
-    <string name="agenda_week_header">第 %1$d 周：%2$s</string>
     <string name="agenda_week_short">第 %1$d 周</string>
     <string name="agenda_today_pill">今天</string>
-    <string name="agenda_this_week_button">本周</string>
     <string name="agenda_view_columns">分栏</string>
     <string name="agenda_view_list">列表</string>
     <string name="agenda_mobile_day">日</string>
     <string name="agenda_mobile_week">周</string>
-    <string name="agenda_scope_all">全部</string>
     <string name="agenda_new_event">日程事件</string>
     <string name="agenda_new_event_short">+ 事件</string>
     <string name="agenda_magnets_label">磁贴</string>
     <string name="agenda_magnets_hint">拖动或点击放置</string>
-    <string name="agenda_magnets_armed">“%1$s”已就绪 — 点击某一天放置</string>
-    <string name="agenda_magnets_cancel">取消</string>
     <string name="agenda_magnet_add_hover">添加</string>
     <string name="agenda_magnets_manage">管理磁贴</string>
     <string name="agenda_magnets_day_title">今日磁贴</string>
@@ -1918,18 +1892,10 @@
     <string name="agenda_magnets_tray_prompt">添加到%1$s</string>
     <string name="agenda_day_free">空闲日</string>
     <string name="agenda_day_tasks_title">今日待办</string>
-    <string name="agenda_day_tasks_empty">暂无安排。</string>
-    <string name="agenda_add_task_short">+ 任务</string>
-    <string name="agenda_add_task_title">新任务</string>
     <string name="agenda_add_task_hint">任务标题</string>
     <string name="agenda_add_task_priority">设为优先</string>
     <string name="agenda_google_calendar_title">Google 日历</string>
     <string name="agenda_google_calendar_none">暂无固定日程。</string>
-    <string name="agenda_google_calendar_sync_ok">Google 日历 · 已同步</string>
-    <string name="agenda_google_calendar_syncing">正在同步 Google 日历…</string>
-    <string name="agenda_google_calendar_offline">Google 日历 · 离线</string>
-    <string name="agenda_google_calendar_disconnected">在设置中连接 Google 日历</string>
-    <string name="agenda_google_calendar_error">日历同步出错</string>
     <string name="agenda_all_day">全天</string>
     <string name="agenda_this_week_title">本周</string>
     <string name="agenda_goal_label">本周目标</string>
@@ -1993,7 +1959,6 @@
     <string name="agenda_board_subtask_remove_from_day">从此日移除</string>
     <string name="agenda_board_subtask_move_up_a11y">上移子步骤</string>
     <string name="agenda_board_subtask_move_down_a11y">下移子步骤</string>
-    <string name="agenda_board_subtask_scheduled_count">已安排 %1$d 项</string>
     <string name="agenda_board_collapsed_summary">%1$d 待办 · %2$d 等待</string>
     <string name="agenda_board_a11y_toggle_urgent">切换紧急</string>
     <string name="agenda_board_a11y_add_in_col">添加任务</string>
@@ -2017,14 +1982,7 @@
     <string name="agenda_detail_dialog_hint">例如：18:00 · 攀岩</string>
     <string name="agenda_event_dialog_new">新建事件</string>
     <string name="agenda_event_dialog_edit">编辑事件</string>
-    <string name="agenda_event_title_label">标题</string>
-    <string name="agenda_event_day_label">日期</string>
-    <string name="agenda_event_start_label">开始 (HH:MM)</string>
-    <string name="agenda_event_end_label">结束 (HH:MM)</string>
     <string name="agenda_event_all_day_label">全天</string>
-    <string name="agenda_event_location_label">地点（可选）</string>
-    <string name="agenda_event_note_label">关联笔记</string>
-    <string name="agenda_event_note_none">无</string>
     <string name="agenda_event_delete">删除</string>
     <string name="agenda_save">保存</string>
     <string name="agenda_magnet_editor_title">磁贴</string>
@@ -2101,14 +2059,10 @@
     <string name="agenda_a11y_prev_week">上一周</string>
     <string name="agenda_a11y_next_week">下一周</string>
     <string name="agenda_a11y_close">关闭日程</string>
-    <string name="agenda_a11y_add_task">添加任务</string>
     <string name="agenda_day_notes_title">当日笔记</string>
     <string name="agenda_day_notes_empty">该日暂无关联笔记</string>
     <string name="agenda_add_note_short">+ 笔记</string>
-    <string name="agenda_a11y_attach_day_note">将笔记关联到该日</string>
-    <string name="agenda_note_picker_search_hint">筛选笔记或输入新笔记标题…</string>
     <string name="agenda_note_picker_create_new">+ 创建新独立笔记</string>
-    <string name="agenda_note_picker_create_named">+ 创建笔记“%1$s”</string>
     <string name="agenda_note_picker_tab_existing">已有笔记</string>
     <string name="agenda_note_picker_tab_new">新建笔记</string>
     <string name="agenda_note_picker_search_existing">筛选笔记…</string>
@@ -2142,7 +2096,6 @@
     <string name="agenda_a11y_task_options">任务选项</string>
     <string name="agenda_a11y_delete_magnet_template">删除磁贴模板</string>
     <string name="settings_section_agenda">日程与 Google 日历</string>
-    <string name="agenda_settings_drive_required">请先在上方连接 Google Drive 账号，以关联其 Google 日历。</string>
     <string name="agenda_settings_connect">连接 Google 日历</string>
     <string name="agenda_settings_add_calendar_account">添加 Google 日历账号</string>
     <string name="settings_section_google">Google 云端硬盘与日历</string>
@@ -2162,18 +2115,14 @@
     <string name="agenda_settings_reconnect">重新连接</string>
     <string name="agenda_google_tasks_reconnect_pill">重新连接 Google Tasks</string>
     <string name="agenda_settings_tasks_reconnect_hint">Google Tasks · 需要重新连接</string>
-    <string name="agenda_settings_disconnect">断开连接</string>
     <string name="agenda_settings_sync_now">立即同步</string>
     <string name="agenda_settings_connected_badge">日历已连接</string>
     <string name="agenda_settings_disconnected_badge">未连接</string>
     <string name="agenda_settings_calendars_header">显示的日历</string>
     <string name="agenda_settings_no_calendars">尚未加载日历，请点击立即同步。</string>
-    <string name="agenda_settings_scope_note">Noteelus 的磁贴、任务与置顶笔记始终通过 Drive 私密同步。</string>
-    <string name="agenda_side_note_toggle">笔记</string>
     <string name="agenda_side_note_toggle_tooltip">在日程旁显示或隐藏笔记</string>
     <string name="agenda_side_note_editor">编辑器</string>
     <string name="agenda_side_note_preview">预览</string>
-    <string name="agenda_side_note_expand">全屏打开笔记</string>
     <string name="agenda_side_note_close">关闭侧边笔记</string>
     <string name="note_details_version_reason_mcp_edit">MCP 编辑</string>
     <string name="mcp_toast_badge">MCP</string>
@@ -2238,7 +2187,6 @@
     <string name="mcp_settings_activity_error_badge">错误</string>
 
     <!-- Tiny Noteelus (ephemeral external file viewer) -->
-    <string name="tiny_window_title">Tiny Noteelus</string>
     <string name="tiny_mode_rendered">预览</string>
     <string name="tiny_mode_split">分屏</string>
     <string name="tiny_mode_source">源码</string>
@@ -2400,8 +2348,6 @@
     <string name="composition_pdf_zoom_out">缩小</string>
     <string name="composition_pdf_zoom_reset">重置缩放</string>
     <string name="composition_pdf_preview_unavailable">此 PDF 无法预览</string>
-    <string name="action_item_new_whiteboard">新建白板</string>
-    <string name="note_icon_whiteboard">白板</string>
     <string name="note_details_version_reason_whiteboard_edit">白板编辑</string>
     <string name="drive_conflict_keep_both">保留两者</string>
     <string name="whiteboard_label">白板</string>
@@ -2625,7 +2571,6 @@
     <string name="settings_lan_disk_folder_reset">默认</string>
     <string name="settings_lan_disk_folder_android_hint">保存到磁盘的文件将存入 Downloads/Noteelus。</string>
     <string name="a11y_gallery_file_menu">文件选项</string>
-    <string name="a11y_gallery_send_disk_menu">通过局域网发送本地文件</string>
     <string name="share_by_email">通过邮件发送…</string>
     <string name="share_attachment_by_email">通过邮件发送</string>
     <string name="share_attachment_menu">分享</string>
@@ -2661,7 +2606,6 @@
     <string name="web_auth_signing_in">正在登录…</string>
     <string name="web_auth_not_configured">此构建版本未配置 Google Web OAuth。</string>
     <string name="web_auth_error_generic">无法登录 Google Drive，请重试。</string>
-    <string name="web_auth_syncing">正在同步 Google Drive…</string>
     <string name="web_session_sign_out_title">退出登录并清除会话</string>
     <string name="web_session_sign_out_desc">立即吊销 Google 令牌并清空内存中的所有笔记与密钥。</string>
     <string name="web_session_sign_out_action">退出登录</string>

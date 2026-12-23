@@ -389,7 +389,6 @@ internal class EditorTableHelp {
         val lastLine = layout.getLineForOffset(toShown(lastLineStart))
         val lastEndLine = layout.getLineForOffset(toShown(lastLineEnd))
         val lastRight = layout.getLineRight(lastLine)
-        val rowFits = lastLine == lastEndLine && lastRight + gapPx + sizePx <= textWidth
 
         // A finger hovers nothing: the table its caret is in shows both
         val columnPos = if (colFits && (isTouch || colPlusLit || hoverAsksColumn)) {

@@ -216,7 +216,7 @@ class FilesGalleryLibraryTest {
     }
 
     // The phone drawer's icon, beside the gear: it says « Fichiers » to a screen reader and sends the
-    // action; and the drawer's panel keeps its action cells without duplicating Fichiers
+    // action
     @Test
     fun theDrawersIconSaysItsNameAndSendsTheAction() {
         val sent = mutableListOf<ActionBarAction>()
@@ -225,14 +225,11 @@ class FilesGalleryLibraryTest {
                 androidx.compose.foundation.layout.Column {
                     val items = androidx.compose.runtime.remember { actionStateItems { sent += it } }
                     com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon(items)
-                    com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel(actionStateItems = items)
                 }
             }
         }.use { screen ->
             screen.renderFrame()
             val icon = checkNotNull(screen.boundsOf(described("Médias"))) { "the icon says « Médias »" }
-            assertEquals(1, screen.allBoundsOf(described("Médias")).size, "no cell of the grid for it")
-            assertNotNull(screen.boundsOf(described("Partager")))
             screen.clickAt(icon.center.x, icon.center.y)
             assertEquals(listOf<ActionBarAction>(ActionBarAction.OpenFilesLibrary), sent.toList())
         }

@@ -1333,28 +1333,6 @@ class NoteEditorSession(
         }
     }
 
-    /**
-     * Live remote merge helper for LAN synchronous Spaces: swaps the open editor's text while
-     * shifting caret/selection around the changed span instead of pushing an undo step or clamping
-     * to a stale offset.
-     */
-    fun applyLiveRemoteText(noteId: Long, expectedText: String, newText: String): Boolean {
-        while (true) {
-            val current = editorStateMutableStateFlow.value
-            if (current.noteId != noteId || current.textFieldValue.text != expectedText) return false
-            if (expectedText == newText) {
-                if (current.savedText == newText) return true
-                val synced = current.copy(savedText = newText)
-                if (editorStateMutableStateFlow.compareAndSet(current, synced)) return true
-                continue
-            }
-            val res = applyLiveRemoteMerge(noteId, markSaved = true) { currentText ->
-                if (currentText == expectedText) newText else currentText
-            }
-            return res is LiveRemoteMergeResult.Applied || res is LiveRemoteMergeResult.Unchanged
-        }
-    }
-
     private fun replaceOpenTextOnly(noteId: Long, expected: String, text: String, isSaved: Boolean): NoteEditorState? {
         val now = timeSource.markNow()
         var replaced: NoteEditorState? = null

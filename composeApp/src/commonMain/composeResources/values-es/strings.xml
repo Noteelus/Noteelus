@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Noteelus</string>
     <string name="searchbar_search_hint">Buscar</string>
     <string name="searchbar_replace_hint">Reemplazar</string>
     <string name="searchbar_replace_all_hint">Todo</string>
@@ -116,10 +115,6 @@
         <item quantity="one">%1$d archivo seleccionado</item>
         <item quantity="other">%1$d archivos seleccionados</item>
     </plurals>
-    <plurals name="gallery_library_used_in">
-        <item quantity="one">Usado en</item>
-        <item quantity="other">Usados en</item>
-    </plurals>
     <string name="gallery_library_clear">Deseleccionar todo</string>
     <plurals name="gallery_library_add">
         <item quantity="one">Añadir a la nota abierta</item>
@@ -186,11 +181,9 @@
     <string name="media_editor_video_play">Reproducir</string>
     <string name="media_editor_video_pause">Pausar</string>
     <string name="media_editor_video_restart">Reiniciar la reproducción desde el principio</string>
-    <string name="media_editor_video_step_back_1s">Retroceder 1 segundo</string>
     <string name="media_editor_video_step_back_10s">Retroceder 10 segundos</string>
     <string name="media_editor_video_step_back">Retroceder 0,1 segundos</string>
     <string name="media_editor_video_step_forward">Avanzar 0,1 segundos</string>
-    <string name="media_editor_video_step_forward_1s">Avanzar 1 segundo</string>
     <string name="media_editor_video_step_forward_10s">Avanzar 10 segundos</string>
     <string name="media_editor_video_hint">Divide al principio y al final de un fragmento y luego haz clic en Cortar fragmento para eliminarlo. Pulsa Espacio para previsualizar el resultado.</string>
     <string name="media_editor_video_frame_preview_hint">Vista previa fotograma a fotograma al desplazar. Pulsa Espacio para previsualizar el corte (exportado como MP4).</string>
@@ -254,7 +247,6 @@
     <string name="action_item_import_note_short">Importar</string>
     <string name="action_item_export_note_as_image_short">Imagen</string>
     <string name="action_item_export_note_as_pdf_short">PDF</string>
-    <string name="action_item_export_short">Exportar</string>
     <string name="action_item_share_note_short">Compartir</string>
     <string name="snackbar_field_empty">El campo no puede estar vacío</string>
     <string name="snackbar_editor_replace_failed">Error al reemplazar</string>
@@ -322,7 +314,6 @@
     <string name="composition_audio_plays_outside">Se reproduce en el reproductor del sistema</string>
     <string name="composition_audio_seek">Posición en el audio</string>
     <string name="composition_audio_stream_hint">Pulsa Reproducir para escuchar en streaming</string>
-    <string name="composition_audio_online_label">Solo en línea</string>
     <string name="composition_audio_repeat">Repetir</string>
     <string name="composition_audio_repeat_off">Desactivar repetición</string>
     <string name="composition_video_full_window">Ventana completa, en el reproductor del sistema</string>
@@ -820,7 +811,6 @@
     <string name="lock_system_name_mac_password">Contraseña del Mac</string>
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">Biometría</string>
-    <string name="lock_setup_system_text">Noteelus se abre con %1$s una vez bloqueado con el candado, sin contraseña aparte para la app.</string>
     <string name="lock_setup_password_optional_note">Déjalo vacío para usar solo %1$s o añade una contraseña como método alternativo.</string>
     <string name="lock_settings_no_lock_system">Ninguno aún: el candado configura %1$s o una contraseña</string>
     <string name="lock_settings_method">Método de desbloqueo</string>
@@ -1108,7 +1098,6 @@
     <string name="container_gone">Este contenedor ya no existe.</string>
     <string name="encrypt_title">Cifrar “%1$s”</string>
     <string name="encrypt_text">Sus notas, carpetas y archivos se cifrarán en este dispositivo y en Google Drive. Sin la contraseña ni la clave de recuperación, nadie podrá leerlos, ni siquiera nosotros.</string>
-    <string name="encrypt_rule">Al menos 8 caracteres.</string>
     <string name="encrypt_old_backups">Las copias de seguridad anteriores a hoy aún conservan estas notas sin cifrar.</string>
     <string name="encrypt_delete_old_backups">Eliminar las copias automáticas anteriores</string>
     <string name="encrypt_continue">Continuar</string>
@@ -1226,10 +1215,8 @@
     <string name="delete_locked_title">¿Eliminar “%1$s”?</string>
     <string name="delete_locked_text">Lo que contiene va a la Papelera; su contraseña lo recupera.</string>
     <string name="export_not_encrypted">Este archivo no estará cifrado.</string>
-    <string name="note_link_locked">↗ %1$s · bloqueado</string>
     <string name="note_link_locked_state">bloqueado</string>
     <string name="note_value_locked">%1$s bloqueado</string>
-    <string name="note_damaged">Esta nota está dañada y no se puede leer.</string>
     <string name="trash_locked_line">%1$s · bloqueado</string>
     <string name="trash_locked_detail">Contenedor cifrado: su contraseña muestra aquí su contenido.</string>
     <string name="settings_containers">Contenedores cifrados</string>
@@ -1292,9 +1279,7 @@
     <string name="a11y_icon_settings">Ajustes</string>
     <string name="a11y_icon_alert">Alerta</string>
     <string name="a11y_icon_maximize_minimize">Maximizar o minimizar</string>
-    <string name="pane_empty_hint">Escribe aquí…</string>
     <string name="drive_size_tb">%1$s TB</string>
-    <string name="drive_quota_title">Almacenamiento</string>
     <string name="drive_quota_used_of_limit">%1$s de %2$s</string>
     <string name="drive_quota_used_no_limit">%1$s en uso</string>
     <string name="drive_quota_noteelus">Noteelus · %1$s</string>
@@ -1372,8 +1357,6 @@
     <string name="composition_map_stat_days">días</string>
     <string name="composition_map_visited_countries">Países visitados</string>
     <string name="composition_map_departure">Inicio</string>
-    <string name="composition_map_days_short">%1$d días</string>
-    <string name="composition_map_stops_short">%1$d paradas</string>
     <string name="composition_map_empty_hint">Busca una ciudad o país, coloca un punto en el mapa o importa una foto geoetiquetada.</string>
     <string name="composition_map_move_up">Subir</string>
     <string name="composition_map_move_down">Bajar</string>
@@ -1386,7 +1369,6 @@
     <string name="composition_map_step_name">Nombre del lugar</string>
     <string name="composition_map_step_date">Fecha (AAAA-MM-DD)</string>
     <string name="composition_map_step_note">Nota breve</string>
-    <string name="composition_map_step_transport">Transporte</string>
     <string name="composition_map_transport_auto">Auto</string>
     <string name="composition_map_transport_flight">Avión</string>
     <string name="composition_map_transport_land">Tierra</string>
@@ -1724,7 +1706,6 @@
     <string name="composition_attachment_online_only_sized">Solo en línea · Google Drive · %1$s</string>
     <string name="composition_attachment_play">Reproducir</string>
     <string name="composition_attachment_open">Abrir</string>
-    <string name="composition_attachment_temporary_badge">Temporal</string>
     <string name="snackbar_media_freed_local">Copia local eliminada (conservada en Google Drive)</string>
     <string name="snackbar_media_free_failed">No se puede eliminar la copia local antes de que termine la subida a Google Drive</string>
     <string name="snackbar_media_downloaded_local">Adjunto descargado en local</string>
@@ -1832,8 +1813,6 @@
     <string name="top_bar_search_locked_one">1 contenedor bloqueado excluido</string>
     <string name="top_bar_search_locked_many">%1$d contenedores bloqueados excluidos</string>
     <string name="top_bar_search_actions_label">Acciones:</string>
-    <string name="external_import_title_single">Importar archivo</string>
-    <string name="external_import_title_multiple">Importar %1$s archivos</string>
     <string name="external_import_files_label">Archivos</string>
     <string name="external_import_destination_label">Importar en</string>
     <string name="external_import_default_folder">Notes (nueva carpeta)</string>
@@ -1922,22 +1901,16 @@
     <string name="action_item_agenda">Agenda</string>
     <string name="action_item_agenda_short">Agenda</string>
     <string name="settings_shortcut_agenda">Agenda</string>
-    <string name="agenda_title">Agenda</string>
-    <string name="agenda_week_header">Semana %1$d: %2$s</string>
     <string name="agenda_week_short">Sem. %1$d</string>
     <string name="agenda_today_pill">Hoy</string>
-    <string name="agenda_this_week_button">Esta sem.</string>
     <string name="agenda_view_columns">Columnas</string>
     <string name="agenda_view_list">Lista</string>
     <string name="agenda_mobile_day">Día</string>
     <string name="agenda_mobile_week">Semana</string>
-    <string name="agenda_scope_all">Todos</string>
     <string name="agenda_new_event">Cita</string>
     <string name="agenda_new_event_short">+ Cita</string>
     <string name="agenda_magnets_label">Imanes</string>
     <string name="agenda_magnets_hint">Arrastra o haz clic para colocar</string>
-    <string name="agenda_magnets_armed">«%1$s» listo — haz clic en un día</string>
-    <string name="agenda_magnets_cancel">Cancelar</string>
     <string name="agenda_magnet_add_hover">Añadir</string>
     <string name="agenda_magnets_manage">Gestionar imanes</string>
     <string name="agenda_magnets_day_title">Imanes del día</string>
@@ -1946,18 +1919,10 @@
     <string name="agenda_magnets_tray_prompt">Colocar en %1$s</string>
     <string name="agenda_day_free">Día libre</string>
     <string name="agenda_day_tasks_title">Para hoy</string>
-    <string name="agenda_day_tasks_empty">Nada previsto aún.</string>
-    <string name="agenda_add_task_short">+ Tarea</string>
-    <string name="agenda_add_task_title">Nueva tarea</string>
     <string name="agenda_add_task_hint">Título de la tarea</string>
     <string name="agenda_add_task_priority">Marcar como prioritaria</string>
     <string name="agenda_google_calendar_title">Google Calendar</string>
     <string name="agenda_google_calendar_none">Sin eventos programados.</string>
-    <string name="agenda_google_calendar_sync_ok">Google Calendar · Sincronizado</string>
-    <string name="agenda_google_calendar_syncing">Sincronizando Google Calendar…</string>
-    <string name="agenda_google_calendar_offline">Google Calendar · Sin conexión</string>
-    <string name="agenda_google_calendar_disconnected">Conectar Google Calendar en Ajustes</string>
-    <string name="agenda_google_calendar_error">Error de sincronización</string>
     <string name="agenda_all_day">Todo el día</string>
     <string name="agenda_this_week_title">Esta semana</string>
     <string name="agenda_goal_label">Enfoque semanal</string>
@@ -2021,7 +1986,6 @@
     <string name="agenda_board_subtask_remove_from_day">Quitar de este día</string>
     <string name="agenda_board_subtask_move_up_a11y">Subir subpaso</string>
     <string name="agenda_board_subtask_move_down_a11y">Bajar subpaso</string>
-    <string name="agenda_board_subtask_scheduled_count">%1$d programadas</string>
     <string name="agenda_board_collapsed_summary">%1$d por hacer · %2$d en espera</string>
     <string name="agenda_board_a11y_toggle_urgent">Alternar urgente</string>
     <string name="agenda_board_a11y_add_in_col">Añadir tarea</string>
@@ -2045,14 +2009,7 @@
     <string name="agenda_detail_dialog_hint">Ej.: 18:00 · Escalada</string>
     <string name="agenda_event_dialog_new">Nuevo evento</string>
     <string name="agenda_event_dialog_edit">Editar evento</string>
-    <string name="agenda_event_title_label">Título</string>
-    <string name="agenda_event_day_label">Día</string>
-    <string name="agenda_event_start_label">Inicio (HH:MM)</string>
-    <string name="agenda_event_end_label">Fin (HH:MM)</string>
     <string name="agenda_event_all_day_label">Todo el día</string>
-    <string name="agenda_event_location_label">Lugar (opcional)</string>
-    <string name="agenda_event_note_label">Nota vinculada</string>
-    <string name="agenda_event_note_none">Ninguna</string>
     <string name="agenda_event_delete">Eliminar</string>
     <string name="agenda_save">Guardar</string>
     <string name="agenda_magnet_editor_title">Imanes</string>
@@ -2132,14 +2089,10 @@
     <string name="agenda_a11y_prev_week">Semana anterior</string>
     <string name="agenda_a11y_next_week">Semana siguiente</string>
     <string name="agenda_a11y_close">Cerrar Agenda</string>
-    <string name="agenda_a11y_add_task">Añadir tarea</string>
     <string name="agenda_day_notes_title">Notas del día</string>
     <string name="agenda_day_notes_empty">No hay notas adjuntas a este día</string>
     <string name="agenda_add_note_short">+ Nota</string>
-    <string name="agenda_a11y_attach_day_note">Adjuntar una nota a este día</string>
-    <string name="agenda_note_picker_search_hint">Filtrar notas o escribir un título nuevo…</string>
     <string name="agenda_note_picker_create_new">+ Crear una nota nueva</string>
-    <string name="agenda_note_picker_create_named">+ Crear nota «%1$s»</string>
     <string name="agenda_note_picker_tab_existing">Nota existente</string>
     <string name="agenda_note_picker_tab_new">Nueva nota</string>
     <string name="agenda_note_picker_search_existing">Filtrar notas…</string>
@@ -2173,7 +2126,6 @@
     <string name="agenda_a11y_task_options">Opciones de la tarea</string>
     <string name="agenda_a11y_delete_magnet_template">Eliminar plantilla de imán</string>
     <string name="settings_section_agenda">Agenda y Google Calendar</string>
-    <string name="agenda_settings_drive_required">Conecta primero una cuenta de Google Drive arriba para vincular su Google Calendar.</string>
     <string name="agenda_settings_connect">Conectar Google Calendar</string>
     <string name="agenda_settings_add_calendar_account">Añadir cuenta de Google Calendar</string>
     <string name="settings_section_google">Google Drive y Calendar</string>
@@ -2193,18 +2145,14 @@
     <string name="agenda_settings_reconnect">Reconectar</string>
     <string name="agenda_google_tasks_reconnect_pill">Reconectar Google Tasks</string>
     <string name="agenda_settings_tasks_reconnect_hint">Google Tasks · Reconexión necesaria</string>
-    <string name="agenda_settings_disconnect">Desconectar</string>
     <string name="agenda_settings_sync_now">Sincronizar</string>
     <string name="agenda_settings_connected_badge">Calendario conectado</string>
     <string name="agenda_settings_disconnected_badge">No conectado</string>
     <string name="agenda_settings_calendars_header">Calendarios visibles</string>
     <string name="agenda_settings_no_calendars">Aún no hay calendarios cargados. Pulsa Sincronizar.</string>
-    <string name="agenda_settings_scope_note">Los imanes, tareas y notas fijadas de Noteelus se sincronizan de forma privada mediante Drive.</string>
-    <string name="agenda_side_note_toggle">Nota</string>
     <string name="agenda_side_note_toggle_tooltip">Mostrar u ocultar una nota junto a la agenda</string>
     <string name="agenda_side_note_editor">Editor</string>
     <string name="agenda_side_note_preview">Vista previa</string>
-    <string name="agenda_side_note_expand">Abrir nota en vista completa</string>
     <string name="agenda_side_note_close">Cerrar nota lateral</string>
     <string name="note_details_version_reason_mcp_edit">Edición MCP</string>
     <string name="mcp_toast_badge">MCP</string>
@@ -2269,7 +2217,6 @@
     <string name="mcp_settings_activity_error_badge">ERR</string>
 
     <!-- Tiny Noteelus (ephemeral external file viewer) -->
-    <string name="tiny_window_title">Tiny Noteelus</string>
     <string name="tiny_mode_rendered">Vista previa</string>
     <string name="tiny_mode_split">Dividido</string>
     <string name="tiny_mode_source">Fuente</string>
@@ -2432,8 +2379,6 @@
     <string name="composition_pdf_zoom_out">Alejar</string>
     <string name="composition_pdf_zoom_reset">Restablecer zoom</string>
     <string name="composition_pdf_preview_unavailable">Vista previa no disponible para este PDF</string>
-    <string name="action_item_new_whiteboard">Nueva pizarra</string>
-    <string name="note_icon_whiteboard">Pizarra</string>
     <string name="note_details_version_reason_whiteboard_edit">Edición de pizarra</string>
     <string name="drive_conflict_keep_both">Conservar ambas</string>
     <string name="whiteboard_label">Pizarra</string>
@@ -2657,7 +2602,6 @@
     <string name="settings_lan_disk_folder_reset">Predeterminada</string>
     <string name="settings_lan_disk_folder_android_hint">Los archivos guardados en disco van a Descargas/Noteelus.</string>
     <string name="a11y_gallery_file_menu">Opciones del archivo</string>
-    <string name="a11y_gallery_send_disk_menu">Enviar archivo del disco por red local</string>
     <string name="share_by_email">Enviar por correo…</string>
     <string name="share_attachment_by_email">Enviar por correo</string>
     <string name="share_attachment_menu">Compartir</string>
@@ -2693,7 +2637,6 @@
     <string name="web_auth_signing_in">Iniciando sesión…</string>
     <string name="web_auth_not_configured">Google OAuth Web no está configurado en esta compilación.</string>
     <string name="web_auth_error_generic">No se pudo iniciar sesión con Google Drive. Inténtalo de nuevo.</string>
-    <string name="web_auth_syncing">Sincronizando tu Google Drive…</string>
     <string name="web_session_sign_out_title">Cerrar sesión y borrar datos temporales</string>
     <string name="web_session_sign_out_desc">Revoca tu token de Google y borra al instante todas las notas y claves de la memoria.</string>
     <string name="web_session_sign_out_action">Cerrar sesión</string>

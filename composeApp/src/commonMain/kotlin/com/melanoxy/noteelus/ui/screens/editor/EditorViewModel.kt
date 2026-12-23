@@ -2662,9 +2662,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
         }
     }
 
-    // The notes Précédent and Suivant go through, for a phone's Back
-    val noteHistoryStateFlow = noteEditorSession.historyStateFlow
-
     fun onKeyShortcutPressed(keyShortcut: KeyShortcut) {
         when (keyShortcut) {
             KeyShortcut.FIND -> toggleSearchBarForEditor()

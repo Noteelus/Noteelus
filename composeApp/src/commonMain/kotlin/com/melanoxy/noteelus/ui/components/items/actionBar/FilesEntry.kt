@@ -20,7 +20,7 @@ internal val MobileDrawerHeaderIconSize = 20.dp
 // the open note: the bars keep it apart from their actions. Where it stands is the owner's choice
 // of 15 November, from pictures of two places (« B, au pied »): on a computer its own card last,
 // at the foot of the left bar (DesktopActionBar); on a phone an icon in the drawer's header, beside
-// the gear, and not a ninth cell of the drawer's grid of actions (ActionPanel)
+// the gear
 
 // The icon of the phone drawer's header, beside the gear, in its colour and size. It says its name
 // to a screen reader, and under a finger that holds it (the bars' own tooltip)

@@ -312,23 +312,6 @@ private fun renderCopiedBlock(
     }
 }
 
-private fun countNoteeLineEnds(text: String): Int {
-    var count = 0
-    var i = 0
-    while (i < text.length) {
-        if (text[i] == '\r') {
-            count++
-            i += if (i + 1 < text.length && text[i + 1] == '\n') 2 else 1
-        } else if (text[i] == '\n') {
-            count++
-            i++
-        } else {
-            i++
-        }
-    }
-    return count
-}
-
 // Replaces [minSource, maxSource) in note with replacement (either plain typed/pasted text, or raw Notee
 // source when isRawNotee is true). Returns the new note text and the new caret offset in the note, or
 // null when the note is read-only (newer Notee version) or the range is empty.

@@ -135,7 +135,6 @@ import noteelus.composeapp.generated.resources.a11y_search_clear
 import noteelus.composeapp.generated.resources.agenda_a11y_delete_magnet_template
 import noteelus.composeapp.generated.resources.agenda_add_task_hint
 import noteelus.composeapp.generated.resources.agenda_add_task_priority
-import noteelus.composeapp.generated.resources.agenda_add_task_title
 import noteelus.composeapp.generated.resources.agenda_board_col_done
 import noteelus.composeapp.generated.resources.agenda_board_col_todo
 import noteelus.composeapp.generated.resources.agenda_board_col_waiting
@@ -1241,71 +1240,6 @@ private fun recurrenceLabel(recurrence: AgendaEventRecurrence): String = stringR
         AgendaEventRecurrence.Yearly -> Res.string.agenda_event_recurrence_yearly
     }
 )
-
-@Composable
-fun AgendaTaskDialog(
-    isEdit: Boolean = false,
-    initialTitle: String = "",
-    initialPriority: Boolean = false,
-    initialSubtasks: List<AgendaSubtask> = emptyList(),
-    initialRemindersEnabled: Boolean = false,
-    defaultRemindersEnabled: Boolean = true,
-    linkableNotes: List<AgendaLinkableNote> = emptyList(),
-    linkableAttachments: List<AgendaLinkableAttachment> = emptyList(),
-    linkableEvents: List<AgendaLinkableEvent> = emptyList(),
-    linkableTasks: List<AgendaLinkableTask> = emptyList(),
-    spaces: List<SpaceEntity> = emptyList(),
-    destinations: List<AgendaNoteDestination> = emptyList(),
-    initialSpaceId: Long? = null,
-    lastSpaceId: Long? = null,
-    lastPlace: NotePlace? = null,
-    defaultAccent: AccentColor = AccentColor.Coral,
-    onOpenNote: ((Long) -> Unit)? = null,
-    onOpenAttachment: ((AgendaResolvedAttachmentInfo) -> Unit)? = null,
-    onOpenEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
-    onEditEvent: ((AgendaResolvedEventInfo) -> Unit)? = null,
-    onOpenTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
-    onEditTask: ((AgendaResolvedTaskInfo) -> Unit)? = null,
-    onCreateNoteForSubtask: (suspend (title: String, destination: AgendaNoteDestination) -> String?)? = null,
-    onImportAttachmentForSubtask: (suspend (file: AgendaPickedLocalFile, target: AgendaAttachmentImportTarget) -> Pair<String, String>?)? = null,
-    onDismiss: () -> Unit,
-    onSave: (title: String, priority: Boolean, subtasks: List<AgendaSubtask>, remindersEnabled: Boolean) -> Unit,
-) {
-    AgendaTaskEditorDialogImpl(
-        dialogTitleResourceId = if (isEdit) Res.string.agenda_board_dialog_edit_title else Res.string.agenda_add_task_title,
-        isEdit = isEdit,
-        initialTitle = initialTitle,
-        initialPriority = initialPriority,
-        initialSubtasks = initialSubtasks,
-        initialRemindersEnabled = initialRemindersEnabled,
-        defaultRemindersEnabled = defaultRemindersEnabled,
-        today = null,
-        linkableNotes = linkableNotes,
-        linkableAttachments = linkableAttachments,
-        linkableEvents = linkableEvents,
-        linkableTasks = linkableTasks,
-        excludeTaskUuid = null,
-        spaces = spaces,
-        destinations = destinations,
-        initialSpaceId = initialSpaceId,
-        lastSpaceId = lastSpaceId,
-        lastPlace = lastPlace,
-        defaultAccent = defaultAccent,
-        maxContentHeight = 420.dp,
-        contentSpacing = 10.dp,
-        remindersToggleTestTag = "agenda_task_reminders_toggle",
-        onOpenNote = onOpenNote,
-        onOpenAttachment = onOpenAttachment,
-        onOpenEvent = onOpenEvent,
-        onEditEvent = onEditEvent,
-        onOpenTask = onOpenTask,
-        onEditTask = onEditTask,
-        onCreateNoteForSubtask = onCreateNoteForSubtask,
-        onImportAttachmentForSubtask = onImportAttachmentForSubtask,
-        onDismiss = onDismiss,
-        onSave = onSave,
-    )
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

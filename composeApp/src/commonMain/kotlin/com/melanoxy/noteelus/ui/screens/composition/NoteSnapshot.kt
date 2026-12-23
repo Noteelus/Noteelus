@@ -69,7 +69,6 @@ import kotlin.math.roundToInt
 
 // The picture of a note is 800 pixels wide at density 2: the pane of a phone, sharp when printed
 const val NOTE_SNAPSHOT_WIDTH = 800
-private const val NOTE_SNAPSHOT_DENSITY = 2f
 // The note a PDF draws is laid out 700 dp wide: across an A4 page, its text is the size of a
 // printed document's. It is drawn at density 2, as the icons Compose caches as pictures stay sharp,
 // and its pixels, which only say where a page may end, are read at half that: one per dp

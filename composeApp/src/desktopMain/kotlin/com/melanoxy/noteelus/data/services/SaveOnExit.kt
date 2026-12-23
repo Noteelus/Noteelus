@@ -371,19 +371,6 @@ private fun flushSyncsForShutdownHook(
     }
 }
 
-fun syncDriveNow(driveSync: DriveSync) {
-    runBlocking {
-        withTimeoutOrNull(DRIVE_SYNC_ON_SHUTDOWN_HOOK_TIMEOUT_MILLIS) {
-            try {
-                driveSync.flushForExit()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-            }
-        }
-    }
-}
-
 // Before the layout was restored the window shows the defaults, which must not take its place
 fun saveLayoutNow(preferences: UserPreferencesRepository, noteeManager: NoteeManager) {
     if (!noteeManager.isLayoutRestored) return

@@ -85,19 +85,6 @@ internal fun noteeClusterLength(text: String, index: Int, end: Int = text.length
     return length
 }
 
-private fun lengthAt(text: String, index: Int): Int = noteeClusterLength(text, index)
-
-private fun fastLengthAndWidth(text: String, index: Int, end: Int, widthOf: NoteeCharacterWidth?): Pair<Int, Int> {
-    val ch = text[index].code
-    if (ch in 0x20..0x7E) {
-        val next = index + 1
-        if (next >= end || text[next].code in 0x20..0x7E) return 1 to 1
-    }
-    val length = noteeClusterLength(text, index, end)
-    val width = widthOfCharacter(text, index, length, widthOf)
-    return length to width
-}
-
 // What the line from start to end shows, its pads in and its identifiers folded out.
 // padCursor/hiddenCursor start at the first pad/hidden at or after `start` when sorted lists are
 // provided, avoiding HashMap allocations.

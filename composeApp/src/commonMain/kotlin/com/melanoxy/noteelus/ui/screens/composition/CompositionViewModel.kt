@@ -552,14 +552,6 @@ class CompositionViewModel(
         pendingWhiteboardFocus.value = noteId to elementId
     }
 
-    fun clearWhiteboardFocus() {
-        pendingWhiteboardFocus.value = null
-    }
-
-    fun bumpWhiteboardRefresh() {
-        whiteboardRefreshVersion.update { it + 1 }
-    }
-
     private val noteEditorSession = noteRepository.noteEditorSession
 
     @OptIn(ExperimentalCoroutinesApi::class)

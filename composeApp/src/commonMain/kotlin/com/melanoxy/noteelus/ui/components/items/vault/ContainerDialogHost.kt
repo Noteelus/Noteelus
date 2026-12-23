@@ -109,12 +109,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-// A password is at least this long, in characters as a person counts them
-const val CONTAINER_PASSWORD_MIN = 8
-
-// Characters as a person counts them: an emoji made of two chars is one
-fun characterCount(text: String): Int = text.length - text.count { it.isLowSurrogate() }
-
 // The dialogs of the encrypted containers, which App shows over everything but the lock: the
 // explorer's menus, the Corbeille's lines and a link's chip ask for them through ContainerDialogs
 // Composed once, beside the app lock's dialogs, with arguments that do not change: App composing

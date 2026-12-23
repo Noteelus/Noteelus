@@ -126,11 +126,6 @@ internal val NoteeAttachmentUiState.isOnlineVideo: Boolean
         files.size == 1 &&
         FileType.fromExtension(files[0].name.substringAfterLast('.', "")) == FileType.VIDEO
 
-internal val NoteeAttachmentUiState.isOnlinePdf: Boolean
-    get() = kind == NoteeAttachmentKind.OnlineOnly &&
-        files.size == 1 &&
-        FileType.fromExtension(files[0].name.substringAfterLast('.', "")) == FileType.PDF
-
 internal val NoteeAttachmentUiState.hasOnlineVideo: Boolean
     get() = kind == NoteeAttachmentKind.OnlineOnly &&
         files.any { FileType.fromExtension(it.name.substringAfterLast('.', "")) == FileType.VIDEO }

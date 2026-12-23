@@ -47,7 +47,6 @@ import com.melanoxy.noteelus.ui.capture.AnnotationEditorToolbar
 import com.melanoxy.noteelus.ui.capture.AnnotationLiveEditPreviewCanvas
 import com.melanoxy.noteelus.ui.capture.AnnotationStrokePopoverContent
 import com.melanoxy.noteelus.ui.capture.CapturePopoverIcons
-import com.melanoxy.noteelus.ui.screens.settings.AboutSection
 import com.melanoxy.noteelus.ui.capture.applyAnnotationDrag
 import com.melanoxy.noteelus.ui.capture.hitTestAnyAnnotation
 import com.melanoxy.noteelus.ui.capture.recolorAnnotation
@@ -380,7 +379,7 @@ class ScreenshotAnnotationRendererTest {
 
     @Test
     fun rendersLightAndDarkAnnotationToolbarPreview() {
-        val scene = ImageComposeScene(width = 1760, height = 3000, density = Density(2f)) {
+        val scene = ImageComposeScene(width = 1760, height = 2400, density = Density(2f)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -453,22 +452,6 @@ class ScreenshotAnnotationRendererTest {
                             onDismiss = {},
                             onApply = {},
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Notee.colors.insetBg)
-                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(10.dp))
-                                .padding(12.dp),
-                        ) {
-                            AboutSection(
-                                version = "1.0.278",
-                                crashLog = null,
-                                onCopy = {},
-                                onClear = {},
-                                onOpenSupport = {},
-                            )
-                        }
                     }
                 }
                 NoteeTheme(
@@ -536,22 +519,6 @@ class ScreenshotAnnotationRendererTest {
                             onDismiss = {},
                             onApply = {},
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Notee.colors.insetBg)
-                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(10.dp))
-                                .padding(12.dp),
-                        ) {
-                            AboutSection(
-                                version = "1.0.278",
-                                crashLog = null,
-                                onCopy = {},
-                                onClear = {},
-                                onOpenSupport = {},
-                            )
-                        }
                     }
                 }
             }

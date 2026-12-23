@@ -610,10 +610,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         agendaPreferences.setSideNoteOpen(open)
     }
 
-    fun toggleAgendaSideNote() {
-        setAgendaSideNoteOpen(!isAgendaSideNoteOpenMutableStateFlow.value)
-    }
-
     fun setAgendaSideNotePreview(preview: Boolean) {
         isAgendaSideNotePreviewMutableStateFlow.value = preview
         agendaPreferences.setSideNoteShowPreview(preview)

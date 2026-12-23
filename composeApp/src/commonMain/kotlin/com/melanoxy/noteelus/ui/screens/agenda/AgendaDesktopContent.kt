@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -119,7 +118,6 @@ import noteelus.composeapp.generated.resources.agenda_a11y_close
 import noteelus.composeapp.generated.resources.agenda_a11y_magnet_options
 import noteelus.composeapp.generated.resources.agenda_a11y_task_options
 import noteelus.composeapp.generated.resources.agenda_add_weekly_task
-import noteelus.composeapp.generated.resources.agenda_all_day
 import noteelus.composeapp.generated.resources.agenda_board_dialog_edit_title
 import noteelus.composeapp.generated.resources.agenda_board_subtask_delete_a11y
 import noteelus.composeapp.generated.resources.agenda_board_subtask_edit_a11y
@@ -1811,119 +1809,6 @@ private fun AgendaFocusDayPanel(
                         onRemove = { callbacks.onDeleteMagnetInstance(inst.instance.uuid) },
                     )
                 }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun AgendaBottomWeekStrip(
-    snapshot: AgendaWeekSnapshot,
-    stripOpen: Boolean,
-    spaceById: Map<Long, SpaceEntity>,
-    defaultAccent: AccentColor,
-    callbacks: AgendaUiCallbacks,
-    today: AgendaDate = AgendaDate.today(),
-    boardHeightDp: Float = DEFAULT_AGENDA_BOARD_HEIGHT_DP,
-    onBoardHeightChange: (Float) -> Unit = {},
-) {
-    AgendaBoardPanel(
-        snapshot = snapshot,
-        today = today,
-        stripOpen = stripOpen,
-        boardHeightDp = boardHeightDp,
-        onBoardHeightChange = onBoardHeightChange,
-        hoveredDropStatus = null,
-        onColumnCoordinatesKnown = { _, _ -> },
-        onTaskDragStart = { _, _, _ -> },
-        onTaskDragMove = { _, _ -> },
-        onTaskDragEnd = {},
-        onTaskDragCancel = {},
-        callbacks = callbacks,
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun AgendaThisWeekVerticalPanel(
-    snapshot: AgendaWeekSnapshot,
-    spaceById: Map<Long, SpaceEntity>,
-    defaultAccent: AccentColor,
-    callbacks: AgendaUiCallbacks,
-    today: AgendaDate = AgendaDate.today(),
-) {
-    AgendaBoardCompactPanel(
-        snapshot = snapshot,
-        today = today,
-        callbacks = callbacks,
-    )
-}
-
-@Composable
-fun AgendaEventRow(
-    eventView: AgendaCalendarEventView,
-    compact: Boolean,
-    spaceDotColor: Color?,
-    onClick: () -> Unit,
-    onOpenNote: () -> Unit,
-) {
-    val ev = eventView.event
-    val stripeColor = parseHexColorOrNull(ev.colorHex) ?: spaceDotColor ?: Notee.colors.accent
-    val timeLabel = if (ev.allDay) {
-        stringResource(Res.string.agenda_all_day)
-    } else if (compact) {
-        AgendaDate.startTimeShort(ev.startEpochMs, ev.allDay)
-    } else {
-        AgendaDate.formatTimeRange(ev.startEpochMs, ev.endEpochMs, ev.allDay)
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Notee.colors.insetBg)
-            .border(0.5.dp, Notee.colors.divider, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(2.dp))
-                .background(stripeColor),
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = timeLabel,
-                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                )
-                if (spaceDotColor != null) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(spaceDotColor))
-                }
-            }
-            Text(
-                text = ev.title,
-                maxLines = if (compact) 2 else 3,
-                overflow = TextOverflow.Ellipsis,
-                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-            )
-            if (eventView.linkedNoteTitle != null) {
-                Text(
-                    text = "↗ ${eventView.linkedNoteTitle}",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.accent),
-                    modifier = Modifier.clickable(onClick = onOpenNote),
-                )
             }
         }
     }

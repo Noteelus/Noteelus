@@ -135,12 +135,6 @@ internal val NOTEE_MAP_YAML_KEYS = setOf(
 internal fun isMapIndentedLine(rawLine: String): Boolean =
     rawLine.isNotEmpty() && (rawLine[0] == ' ' || rawLine[0] == '\t')
 
-internal fun isMapStepHeaderLine(rawLine: String): Boolean {
-    if (rawLine.isBlank()) return false
-    if (isMapIndentedLine(rawLine)) return false
-    return true
-}
-
 internal fun parseMapYamlKeyValue(trimmedContent: String): Pair<String, String>? {
     val colon = trimmedContent.indexOf(':')
     if (colon <= 0) return null
@@ -331,8 +325,6 @@ fun formatNoteeMapStopBlock(
     }
     return lines.joinToString(newline)
 }
-
-fun formatNoteeMapStopLine(stop: NoteeMapStop): String = formatNoteeMapStopBlock(stop)
 
 private fun stripMapBullet(trimmed: String): String = when {
     trimmed.startsWith("- ") -> trimmed.substring(2).trimNoteeSpaces()
