@@ -171,6 +171,31 @@ class EncryptionTest {
     }
 
     @Test
+    fun theOpenNoteHoldsThePlainCopyBackUnlessItReadsItsSealedOne() = runBlocking<Unit> {
+        val containerId = app.container()
+        val plainFolder = app.folder("Clair", null)
+        val stored = attachment("photo.txt", "photo".encodeToByteArray())
+        val sealedNote = app.note(NotePlace.Container(containerId), "Chiffrée", "![p]($stored)")
+        val plainNote = app.note(NotePlace.Folder(plainFolder), "Claire", "rien")
+        app.session.openNote(sealedNote)
+        app.encrypt(containerId)
+        val uuid = checkNotNull(app.database.sealedDao().container(containerId)).uuid
+        app.vault.filesDone(uuid)
+        assertTrue(app.files.exists(checkNotNull(app.files.sealedFile(uuid, stored))))
+        assertFalse(File(app.folder, stored).exists(), "the open note reads the sealed copy")
+
+        // A file with no sealed copy, typed in the open sealed note and not saved yet
+        val unsealed = attachment("autre.txt", "autre".encodeToByteArray())
+        app.session.edit(app.session.editorStateFlow.value.bufferId) { it.copy(text = it.text + "\n![p]($unsealed)") }
+        assertFalse(app.vault.plainCopyMayGo(unsealed), "its only copy")
+
+        // The sealed file named by a plain note, not saved yet
+        app.session.openNote(plainNote)
+        app.session.edit(app.session.editorStateFlow.value.bufferId) { it.copy(text = "![p]($stored)") }
+        assertFalse(app.vault.plainCopyMayGo(stored), "a plain note cannot read the sealed copy")
+    }
+
+    @Test
     fun aFileAddedToASealedNoteIsSealedAtOnceAndOpensIntoTheOpenFolderUntilTheLock() = runBlocking<Unit> {
         val containerId = app.container()
         val noteId = app.note(NotePlace.Container(containerId), "Une", "texte")

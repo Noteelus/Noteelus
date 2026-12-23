@@ -32,6 +32,7 @@ import platform.AVFoundation.AVMutableComposition
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.addMutableTrackWithMediaType
 import platform.AVFoundation.preferredTransform
+import platform.AVFoundation.supportedFileTypes
 import platform.AVFoundation.timeRange
 import platform.AVFoundation.tracksWithMediaType
 import platform.CoreMedia.CMTime
@@ -253,7 +254,7 @@ class IosMediaEditorEngine : MediaEditorEngine {
         val fm = NSFileManager.defaultManager
         val isWholeVideo = keptRanges.size == 1 &&
             keptRanges[0].first <= 50L &&
-            keptRanges[0].last >= assetDurMs - 250L
+            keptRanges[0].last >= durMs - 250L
         val presets = if (isWholeVideo) {
             listOf(AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality)
         } else {

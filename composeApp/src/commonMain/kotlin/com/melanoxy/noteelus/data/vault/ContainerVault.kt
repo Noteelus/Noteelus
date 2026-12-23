@@ -664,10 +664,21 @@ class ContainerVault(
         val uuid = uuidPartOf(storedName)
         if (uuid != null) {
             if (dao.conflictTexts().any { it.contains(uuid, ignoreCase = true) }) return false
-            val openText = session?.editorStateFlow?.value?.textFieldValue?.text
-            if (openText != null && openText.contains(uuid, ignoreCase = true)) return false
+            if (theOpenNoteNeedsThePlainCopy(uuid, storedName)) return false
         }
         return !aContainerWaitsFor(storedName)
+    }
+
+    // The editor's text may name a file the database does not know of yet. A note of an encrypted
+    // container whose sealed copy of the file is whole reads that one, and is saved sealed: it does
+    // not hold the plain copy back. A draft, a plain note, or a file not sealed there yet does
+    private suspend fun theOpenNoteNeedsThePlainCopy(fileUuid: String, storedName: String): Boolean {
+        val open = session?.editorStateFlow?.value ?: return false
+        if (!open.textFieldValue.text.contains(fileUuid, ignoreCase = true)) return false
+        val container = open.noteId?.let { dao.encryptedContainerOfNote(it) } ?: return true
+        // Its encryption is being removed: the plain copies just put back are about to serve it
+        if (mutex.withLock { container.uuid in removing }) return true
+        return shownPathOf(container.uuid, storedName) == null
     }
 
     // For the launch's clean-up of the files no note names (docs/design/note-files.md): of these

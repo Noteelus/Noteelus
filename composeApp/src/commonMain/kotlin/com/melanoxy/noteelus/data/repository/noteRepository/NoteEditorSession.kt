@@ -48,6 +48,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
+import kotlin.time.ComparableTimeMark
 import kotlin.time.TimeSource
 
 private const val DRAFT_FOLDER_NAME = "Notes"
@@ -567,65 +568,65 @@ class NoteEditorSession(
         editAndGetTextVersion(bufferId, kind, burst, change)
     }
 
-    internal fun editAndGetTextVersion(
-        bufferId: Long,
-        kind: EditKind = EditKind.Step,
-        burst: Any? = null,
-        change: (TextFieldValue) -> TextFieldValue,
-    ): Long? {
-        val now = timeSource.markNow()
-        var appliedState: NoteEditorState? = null
-        var textChanged = false
-        var asyncRequest: HighlightRequest? = null
-        editorStateMutableStateFlow.update { current ->
-            if (current.bufferId == bufferId) {
-                val changed = change(current.textFieldValue)
-                if (isCurrentNoteReadOnly(current) && changed.text != current.textFieldValue.text) {
-                    asyncRequest = null
-                    val next = current.copy(textFieldValue = current.textFieldValue.copy(selection = changed.selection))
-                    appliedState = next
-                    textChanged = false
-                    next
-                } else {
-                    val didChangeText = changed.text != current.textFieldValue.text
-                    val nextVersion = if (didChangeText) current.textVersion + 1L else current.textVersion
-                    val nextGen = if (didChangeText) current.highlightGeneration + 1L else current.highlightGeneration
-                    val nextAnnotated = when {
-                        !didChangeText -> current.textFieldValue.annotatedString
-                        changed.text.length >= ASYNC_HIGHLIGHT_THRESHOLD -> {
-                            asyncRequest = HighlightRequest(bufferId, nextVersion, nextGen, changed.text)
-                            patchHighlightedSpans(current.textFieldValue.annotatedString, changed.text)
-                        }
-                        else -> {
-                            asyncRequest = null
-                            highlight(changed.text)
-                        }
-                    }
-                    val next = current.copy(
-                        textFieldValue = changed.copy(annotatedString = nextAnnotated),
-                        undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now, burst),
-                        textVersion = nextVersion,
-                        highlightGeneration = nextGen,
-                    )
-                    appliedState = next
-                    textChanged = didChangeText
-                    next
-                }
-            } else {
-                asyncRequest = null
-                appliedState = null
-                textChanged = false
-                current
-            }
+    // What one change leaves: the state, whether its text changed, and the colouring still to do off
+    // the main thread for a long text
+    private class EditOutcome(
+        val state: NoteEditorState,
+        val textChanged: Boolean = false,
+        val highlightRequest: HighlightRequest? = null,
+    )
+
+    // The state with a changed text or selection in it. patch moves the colours of a long text until
+    // the full colouring is done
+    private fun NoteEditorState.edited(
+        changed: TextFieldValue,
+        kind: EditKind,
+        now: ComparableTimeMark,
+        burst: Any?,
+        patch: (AnnotatedString) -> AnnotatedString = { patchHighlightedSpans(it, changed.text) },
+    ): EditOutcome {
+        val didChangeText = changed.text != textFieldValue.text
+        val nextVersion = if (didChangeText) textVersion + 1L else textVersion
+        val nextGen = if (didChangeText) highlightGeneration + 1L else highlightGeneration
+        val isAsync = didChangeText && changed.text.length >= ASYNC_HIGHLIGHT_THRESHOLD
+        val nextAnnotated = when {
+            !didChangeText -> textFieldValue.annotatedString
+            isAsync -> patch(textFieldValue.annotatedString)
+            else -> highlight(changed.text)
         }
-        val state = appliedState ?: return null
-        if (textChanged) {
-            if (asyncRequest != null) scheduleAsyncHighlight(asyncRequest) else cancelHighlightJob()
+        return EditOutcome(
+            state = copy(
+                textFieldValue = changed.copy(annotatedString = nextAnnotated),
+                undoHistory = undoHistory.after(textFieldValue, changed, kind, now, burst),
+                textVersion = nextVersion,
+                highlightGeneration = nextGen,
+            ),
+            textChanged = didChangeText,
+            highlightRequest = if (isAsync) HighlightRequest(bufferId, nextVersion, nextGen, changed.text) else null,
+        )
+    }
+
+    // The state with another selection, its text the same
+    private fun NoteEditorState.selecting(textFieldValue: TextFieldValue) = EditOutcome(copy(textFieldValue = textFieldValue))
+
+    // Applies a change to the open buffer and does what follows it. null when another note has been
+    // opened since
+    private fun applyEdit(bufferId: Long, reportsCursor: () -> Boolean, change: (NoteEditorState) -> EditOutcome): NoteEditorState? {
+        var applied: EditOutcome? = null
+        editorStateMutableStateFlow.update { current ->
+            val outcome = if (current.bufferId == bufferId) change(current) else null
+            applied = outcome
+            outcome?.state ?: current
+        }
+        val outcome = applied ?: return null
+        val state = outcome.state
+        if (outcome.textChanged) {
+            if (outcome.highlightRequest != null) scheduleAsyncHighlight(outcome.highlightRequest) else cancelHighlightJob()
             lastLocalEditMillis = now()
             clearRecentRemoteBeforeTexts(bufferId)
         }
         val noteId = state.noteId
-        if (noteId != null && (kind == EditKind.EditorKeys || paneFocus == null)) {
+        if (noteId != null && reportsCursor()) {
             val sel = state.textFieldValue.selection
             localCursorMutableStateFlow.value = LocalCursorLocation(
                 noteId = noteId,
@@ -635,7 +636,24 @@ class NoteEditorSession(
                 fromPane = false,
             )
         }
-        return state.textVersion
+        return state
+    }
+
+    internal fun editAndGetTextVersion(
+        bufferId: Long,
+        kind: EditKind = EditKind.Step,
+        burst: Any? = null,
+        change: (TextFieldValue) -> TextFieldValue,
+    ): Long? {
+        val now = timeSource.markNow()
+        return applyEdit(bufferId, reportsCursor = { kind == EditKind.EditorKeys || paneFocus == null }) { current ->
+            val changed = change(current.textFieldValue)
+            if (isCurrentNoteReadOnly(current) && changed.text != current.textFieldValue.text) {
+                current.selecting(current.textFieldValue.copy(selection = changed.selection))
+            } else {
+                current.edited(changed, kind, now, burst)
+            }
+        }?.textVersion
     }
 
     /**
@@ -644,16 +662,7 @@ class NoteEditorSession(
      */
     fun editFromEditorField(bufferId: Long, baseText: String, incoming: TextFieldValue) {
         val now = timeSource.markNow()
-        var appliedState: NoteEditorState? = null
-        var textChanged = false
-        var asyncRequest: HighlightRequest? = null
-        editorStateMutableStateFlow.update { current ->
-            if (current.bufferId != bufferId) {
-                asyncRequest = null
-                appliedState = null
-                textChanged = false
-                return@update current
-            }
+        applyEdit(bufferId, reportsCursor = { true }) { current ->
             val currentText = current.textFieldValue.text
             val staleBeforeText = recentRemoteBeforeTexts.value.let { (trackedBuffer, list) ->
                 if (trackedBuffer == bufferId && list.isNotEmpty() && incoming.text != currentText) {
@@ -663,59 +672,22 @@ class NoteEditorSession(
                 }
             }
             if (staleBeforeText != null) {
-                asyncRequest = null
                 val mappedSel = mapRangeAcrossDiff(staleBeforeText, currentText, incoming.selection)
-                val next = current.copy(
-                    textFieldValue = current.textFieldValue.copy(selection = mappedSel, composition = null)
-                )
-                appliedState = next
-                textChanged = false
-                return@update next
+                return@applyEdit current.selecting(current.textFieldValue.copy(selection = mappedSel, composition = null))
             }
             if (currentText == baseText) {
-                if (isCurrentNoteReadOnly(current) && incoming.text != currentText) {
-                    asyncRequest = null
-                    val next = current.copy(textFieldValue = current.textFieldValue.copy(selection = incoming.selection))
-                    appliedState = next
-                    textChanged = false
-                    return@update next
+                return@applyEdit if (isCurrentNoteReadOnly(current) && incoming.text != currentText) {
+                    current.selecting(current.textFieldValue.copy(selection = incoming.selection))
+                } else {
+                    current.edited(incoming, EditKind.EditorKeys, now, burst = null)
                 }
-                val didChangeText = incoming.text != currentText
-                val nextVersion = if (didChangeText) current.textVersion + 1L else current.textVersion
-                val nextGen = if (didChangeText) current.highlightGeneration + 1L else current.highlightGeneration
-                val nextAnnotated = when {
-                    !didChangeText -> current.textFieldValue.annotatedString
-                    incoming.text.length >= ASYNC_HIGHLIGHT_THRESHOLD -> {
-                        asyncRequest = HighlightRequest(bufferId, nextVersion, nextGen, incoming.text)
-                        patchHighlightedSpans(current.textFieldValue.annotatedString, incoming.text)
-                    }
-                    else -> {
-                        asyncRequest = null
-                        highlight(incoming.text)
-                    }
-                }
-                val next = current.copy(
-                    textFieldValue = incoming.copy(annotatedString = nextAnnotated),
-                    undoHistory = current.undoHistory.after(current.textFieldValue, incoming, EditKind.EditorKeys, now, null),
-                    textVersion = nextVersion,
-                    highlightGeneration = nextGen,
-                )
-                appliedState = next
-                textChanged = didChangeText
-                return@update next
             }
 
             // A concurrent remote merge changed the note text since this frame was composed: rebase!
             if (isCurrentNoteReadOnly(current) || incoming.text == baseText) {
-                asyncRequest = null
                 val mappedSel = mapRangeAcrossDiff(baseText, currentText, incoming.selection)
                 val mappedComp = mapCompositionAcrossDiff(baseText, currentText, incoming.composition)
-                val next = current.copy(
-                    textFieldValue = current.textFieldValue.copy(selection = mappedSel, composition = mappedComp)
-                )
-                appliedState = next
-                textChanged = false
-                return@update next
+                return@applyEdit current.selecting(current.textFieldValue.copy(selection = mappedSel, composition = mappedComp))
             }
 
             val (editStart, editEnd, typed) = editorDiffOf(baseText, incoming.text, incoming.selection.min)
@@ -730,56 +702,10 @@ class NoteEditorSession(
                     (comp.end + shift).coerceIn(0, rebasedText.length),
                 )
             }
-            val didChangeText = rebasedText != currentText
-            val nextVersion = if (didChangeText) current.textVersion + 1L else current.textVersion
-            val nextGen = if (didChangeText) current.highlightGeneration + 1L else current.highlightGeneration
-            val rebasedAnnotated = when {
-                !didChangeText -> current.textFieldValue.annotatedString
-                rebasedText.length >= ASYNC_HIGHLIGHT_THRESHOLD -> {
-                    asyncRequest = HighlightRequest(bufferId, nextVersion, nextGen, rebasedText)
-                    patchHighlightedSpans(
-                        current.textFieldValue.annotatedString,
-                        rebasedText,
-                        mappedStart,
-                        mappedEnd - mappedStart,
-                        typed.length,
-                    )
-                }
-                else -> {
-                    asyncRequest = null
-                    highlight(rebasedText)
-                }
+            val rebased = TextFieldValue(rebasedText, TextRange(rebasedCaret), rebasedComposition)
+            current.edited(rebased, EditKind.EditorKeys, now, burst = null) { annotated ->
+                patchHighlightedSpans(annotated, rebasedText, mappedStart, mappedEnd - mappedStart, typed.length)
             }
-            val rebasedValue = TextFieldValue(
-                annotatedString = rebasedAnnotated,
-                selection = TextRange(rebasedCaret),
-                composition = rebasedComposition,
-            )
-            val next = current.copy(
-                textFieldValue = rebasedValue,
-                undoHistory = current.undoHistory.after(current.textFieldValue, rebasedValue, EditKind.EditorKeys, now, null),
-                textVersion = nextVersion,
-                highlightGeneration = nextGen,
-            )
-            appliedState = next
-            textChanged = didChangeText
-            next
-        }
-        val state = appliedState ?: return
-        if (textChanged) {
-            if (asyncRequest != null) scheduleAsyncHighlight(asyncRequest) else cancelHighlightJob()
-            lastLocalEditMillis = now()
-            clearRecentRemoteBeforeTexts(bufferId)
-        }
-        state.noteId?.let { noteId ->
-            val sel = state.textFieldValue.selection
-            localCursorMutableStateFlow.value = LocalCursorLocation(
-                noteId = noteId,
-                bufferId = state.bufferId,
-                selectionStart = sel.start,
-                selectionEnd = sel.end,
-                fromPane = false,
-            )
         }
     }
 
