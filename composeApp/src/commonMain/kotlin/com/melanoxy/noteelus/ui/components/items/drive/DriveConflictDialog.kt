@@ -319,9 +319,10 @@ private fun ConflictSideBlock(
                 text = header,
                 style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
             )
-            if (side.changedAt != null) {
+            val changedAt = side.changedAt
+            if (changedAt != null) {
                 Text(
-                    text = stringResource(Res.string.drive_conflict_changed_at, formatDriveDateTime(side.changedAt)),
+                    text = stringResource(Res.string.drive_conflict_changed_at, formatDriveDateTime(changedAt)),
                     style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
                 )
             }

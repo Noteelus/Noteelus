@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.notes.lock.AppLock
-import com.melanoxy.noteelus.data.lock.FakeSystemUnlock
+import com.melanoxy.noteelus.testing.data.FakeSystemUnlock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind

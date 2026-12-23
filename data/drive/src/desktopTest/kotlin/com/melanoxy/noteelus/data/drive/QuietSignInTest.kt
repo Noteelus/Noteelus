@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.core.drive.DriveException
 import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.testing.core.FakeDrive
 import com.melanoxy.noteelus.testing.core.FakeDriveAuth
+import com.melanoxy.noteelus.testing.data.SyncDevice
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

@@ -13,7 +13,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.lock.FakeSystemUnlock
+import com.melanoxy.noteelus.testing.data.FakeSystemUnlock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind

@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.core.drive.DriveFile
 import com.melanoxy.noteelus.core.drive.UPLOAD_PIECE_UNIT
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.SyncDevice
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

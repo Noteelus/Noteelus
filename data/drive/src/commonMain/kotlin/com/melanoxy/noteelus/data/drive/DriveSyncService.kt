@@ -180,7 +180,7 @@ class DriveSyncService(
     }
 
     // Every container's, locked ones too: for the tests' devices, which answer as their owner would
-    internal val takenOutEverywhere: List<TakenOutElsewhere> get() = takenOutAll
+    val takenOutEverywhere: List<TakenOutElsewhere> get() = takenOutAll
 
     private fun showTakenOut() {
         val open = vault?.state?.value?.open.orEmpty()
@@ -321,7 +321,7 @@ class DriveSyncService(
 
     // The conflicts of an open container that settle without asking, and the plain bases kept
     // aside, settled now. For the tests too
-    internal suspend fun settleNow(containerUuid: String): Boolean {
+    suspend fun settleNow(containerUuid: String): Boolean {
         val sealed = sealed ?: return false
         val vault = vault ?: return false
         return withContext(context) {
@@ -368,7 +368,7 @@ class DriveSyncService(
     private var lookAgainJob: Job? = null
 
     // The last failure no sync expected, for the tests: the state alone says nothing of it
-    internal var lastUnexpected: Exception? = null
+    var lastUnexpected: Exception? = null
 
     private val stateFlow = MutableStateFlow<DriveSyncState>(DriveSyncState.Off)
     override val state: StateFlow<DriveSyncState> = stateFlow.asStateFlow()
@@ -866,7 +866,7 @@ class DriveSyncService(
     }
 
     // One pass of the files now, once the one running is over. For the tests
-    internal suspend fun syncFilesNow() {
+    suspend fun syncFilesNow() {
         withContext(context) { filesOneAtATime.withLock { filesPass(uploadsOnly = false) } }
     }
 

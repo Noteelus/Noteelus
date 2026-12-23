@@ -19,21 +19,21 @@ private const val AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/a
 
 // A random value of this many bytes, as URL-safe Base64 without padding: the PKCE verifier and the
 // state are made this way
-internal fun randomUrlSafe(bytes: Int): String {
+fun randomUrlSafe(bytes: Int): String {
     val value = ByteArray(bytes).also { SecureRandom().nextBytes(it) }
     return Base64.getUrlEncoder().withoutPadding().encodeToString(value)
 }
 
 // PKCE's S256 challenge of a verifier (RFC 7636): only the challenge goes in the browser, so a code
 // another program reads from the redirect is of no use without the verifier
-internal fun pkceChallenge(verifier: String): String {
+fun pkceChallenge(verifier: String): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
     return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
 }
 
 // Google's consent page for the drive.file scope, answering on the loopback address. loginHint picks
 // the account again when it must reconnect; selectAccount asks Google to show the account picker.
-internal fun authorizationUrl(
+fun authorizationUrl(
     clientId: String,
     redirectUri: String,
     challenge: String,
@@ -67,7 +67,7 @@ internal fun authorizationUrl(
 }
 
 // The query of a URL as names and values, decoded
-internal fun queryOf(rawQuery: String?): Map<String, String> =
+fun queryOf(rawQuery: String?): Map<String, String> =
     rawQuery.orEmpty().split('&').filter { it.isNotEmpty() }.associate { pair ->
         val name = pair.substringBefore('=')
         val value = pair.substringAfter('=', "")
@@ -75,7 +75,7 @@ internal fun queryOf(rawQuery: String?): Map<String, String> =
     }
 
 // How the browser came back to the app
-internal sealed interface LoopbackRedirect {
+sealed interface LoopbackRedirect {
     class Code(val code: String) : LoopbackRedirect {
         override fun toString() = "Code"
     }
@@ -90,7 +90,7 @@ internal sealed interface LoopbackRedirect {
 // The small web server on 127.0.0.1 that Google's page sends the browser back to, on a port the system
 // picks. Only a redirect with this sign-in's state ends it: another page that calls the port, or an
 // old tab, gets a 400 and the sign-in keeps waiting
-internal class LoopbackReceiver(private val expectedState: String) : AutoCloseable {
+class LoopbackReceiver(private val expectedState: String) : AutoCloseable {
     private val result = CompletableDeferred<LoopbackRedirect>()
 
     // By the address, never by a name to resolve: the redirect must reach this machine only
@@ -99,7 +99,7 @@ internal class LoopbackReceiver(private val expectedState: String) : AutoCloseab
     val redirectUri: String
 
     // Where the server listens, for the tests: it must be the loopback address only
-    internal val boundAddress: InetAddress get() = server.address.address
+    val boundAddress: InetAddress get() = server.address.address
 
     init {
         server.createContext("/") { exchange ->
@@ -168,7 +168,7 @@ private fun page(wrongState: Boolean): String {
 // Opens a page in the system's browser, and says whether it could. On Windows, where Java's own
 // way can fail without a reason given, the shell's URL handler opens it instead; on Linux, xdg-open
 // handles desktops where AWT Desktop.browse is unavailable.
-internal fun openInBrowser(url: String): Boolean {
+fun openInBrowser(url: String): Boolean {
     try {
         if (canBrowse()) {
             Desktop.getDesktop().browse(URI(url))
@@ -206,7 +206,7 @@ private fun isWindows(): Boolean = System.getProperty("os.name").lowercase(Local
 private fun isLinux(): Boolean = System.getProperty("os.name").lowercase(Locale.ROOT).contains("linux")
 
 // Whether openInBrowser has a way here, for the self-test: nothing is opened
-internal fun canOpenABrowser(): Boolean {
+fun canOpenABrowser(): Boolean {
     val linuxXdg = isLinux() && com.melanoxy.noteelus.core.platform.isOnThePath("xdg-open")
     return try {
         canBrowse() || isWindows() || linuxXdg

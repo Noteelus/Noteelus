@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.data.notes.vault
 
 import androidx.room3.Room
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
@@ -7,7 +7,7 @@ import com.melanoxy.noteelus.core.crypto.RecoveryKeyReading
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.lock.FakeSystemUnlock
+import com.melanoxy.noteelus.testing.data.FakeSystemUnlock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind

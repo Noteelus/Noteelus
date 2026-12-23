@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.texts
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test

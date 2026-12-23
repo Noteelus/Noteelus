@@ -10,7 +10,17 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_NOTE
 import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_NOTE_FOLDER
 import com.melanoxy.noteelus.core.drive.DRIVE_UUID
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.CONTAINER_PASSWORD
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.containerNamed
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.noteIdOf
+import com.melanoxy.noteelus.testing.data.ofKind
 import com.melanoxy.noteelus.testing.data.passesOut
+import com.melanoxy.noteelus.testing.data.rowsBreakingTheRule
+import com.melanoxy.noteelus.testing.data.texts
+import com.melanoxy.noteelus.testing.data.unlock
+import com.melanoxy.noteelus.testing.data.vaultHere
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

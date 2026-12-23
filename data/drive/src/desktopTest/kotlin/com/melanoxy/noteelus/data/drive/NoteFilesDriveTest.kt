@@ -9,6 +9,13 @@ import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.evictLocalFiles
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.lock
+import com.melanoxy.noteelus.testing.data.ofKind
+import com.melanoxy.noteelus.testing.data.type
+import com.melanoxy.noteelus.testing.data.unlock
+import com.melanoxy.noteelus.testing.data.vaultHere
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test

@@ -18,6 +18,15 @@ import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.notes.vault.Encryption
 import com.melanoxy.noteelus.data.notes.vault.SealedFiles
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
+import com.melanoxy.noteelus.testing.data.CONTAINER_PASSWORD
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.containerNamed
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.lock
+import com.melanoxy.noteelus.testing.data.ofKind
+import com.melanoxy.noteelus.testing.data.texts
+import com.melanoxy.noteelus.testing.data.type
+import com.melanoxy.noteelus.testing.data.unlock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

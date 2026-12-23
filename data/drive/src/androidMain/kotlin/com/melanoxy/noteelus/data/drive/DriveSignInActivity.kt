@@ -52,7 +52,7 @@ class DriveSignInActivity : ComponentActivity() {
         finish()
     }
 
-    internal companion object {
+    companion object {
         const val SCREEN = "screen"
 
         // The sign-in waiting for the answer, one at a time

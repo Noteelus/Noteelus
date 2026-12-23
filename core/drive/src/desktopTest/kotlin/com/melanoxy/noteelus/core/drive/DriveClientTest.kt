@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_FOLDER

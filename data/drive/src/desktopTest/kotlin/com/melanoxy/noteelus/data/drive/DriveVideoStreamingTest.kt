@@ -24,6 +24,14 @@ import com.melanoxy.noteelus.core.drive.toDriveFile
 import com.melanoxy.noteelus.core.platform.LocalVideoStreamServer
 import com.melanoxy.noteelus.testing.core.FakeDrive
 import com.melanoxy.noteelus.testing.core.FakeDriveAuth
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.containerNamed
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.lock
+import com.melanoxy.noteelus.testing.data.ofKind
+import com.melanoxy.noteelus.testing.data.type
+import com.melanoxy.noteelus.testing.data.unlock
+import com.melanoxy.noteelus.testing.data.vaultHere
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayInputStream
@@ -719,7 +727,7 @@ class DriveVideoStreamingTest {
 
             a.syncedWithFiles()
             // Wait until local sealed file is evicted for ONLINE_ONLY_LARGE
-            assertFalse(a.sealedFiles!!.exists(a.sealedFiles.sealedFileOf(containerUuid, fileUuid)))
+            assertFalse(a.sealedFiles!!.exists(a.sealedFiles!!.sealedFileOf(containerUuid, fileUuid)))
 
             // Write-through cache must already hold DRIVE_KIND_SEALED_FILE after uploadSealed
             val cachedRows = a.database.driveDao().remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
@@ -801,7 +809,7 @@ class DriveVideoStreamingTest {
                 ByteArrayInputStream(replacementBytes)::read,
                 sealedReplacementOut::write,
             )
-            a.sealedFiles.delete(tmpSealed)
+            a.sealedFiles!!.delete(tmpSealed)
 
             drive.deleteForGoodByHand(oldRemote)
             val containerFolderId = oldRemote.parents.first()

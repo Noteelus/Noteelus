@@ -9,8 +9,8 @@ import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.data.notes.keychain.KeychainEntry
 import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.testing.core.FakeDrive
-import com.melanoxy.noteelus.data.drive.SyncDevice
-import com.melanoxy.noteelus.data.drive.holds
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.holds
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.model.BorderCrossing
 import com.melanoxy.noteelus.core.database.model.ContainerColor
@@ -18,7 +18,7 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
-import com.melanoxy.noteelus.data.lock.FakeSystemUnlock
+import com.melanoxy.noteelus.testing.data.FakeSystemUnlock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind

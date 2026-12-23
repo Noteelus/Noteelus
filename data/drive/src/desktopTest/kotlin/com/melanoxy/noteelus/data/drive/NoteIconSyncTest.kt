@@ -11,12 +11,16 @@ import com.melanoxy.noteelus.core.database.model.noteIconOf
 import com.melanoxy.noteelus.data.notes.vault.Encryption
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.lock
 import com.melanoxy.noteelus.testing.data.rowsBreakingTheRuleIn
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Icons
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconCategoryLabelResource
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconLabelResource
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
+import com.melanoxy.noteelus.testing.data.unlock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

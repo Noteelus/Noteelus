@@ -4,7 +4,12 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.notes.vault.Encryption
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.holds
+import com.melanoxy.noteelus.testing.data.lock
 import com.melanoxy.noteelus.testing.data.rowsBreakingTheRuleIn
+import com.melanoxy.noteelus.testing.data.unlock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

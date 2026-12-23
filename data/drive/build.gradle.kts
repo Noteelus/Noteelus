@@ -38,6 +38,8 @@ kotlin {
             implementation(projects.testing.core)
             implementation(projects.testing.data)
             implementation(libs.coil.compose)
+            // Two tests write an older database by hand
+            implementation(libs.sqlite.bundled)
         }
     }
 }

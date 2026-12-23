@@ -29,11 +29,11 @@ private fun jsRuntimeWebClientId(): String = js(
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal fun resolvedWebClientId(): String =
+fun resolvedWebClientId(): String =
     jsRuntimeWebClientId().trim().ifEmpty { GOOGLE_WEB_CLIENT_ID.trim() }
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal fun jsIsGisReady(): Boolean = js(
+fun jsIsGisReady(): Boolean = js(
     "(typeof window !== 'undefined' && typeof window.google !== 'undefined' && window.google.accounts && window.google.accounts.oauth2 && typeof window.google.accounts.oauth2.initTokenClient === 'function')"
 )
 
@@ -122,7 +122,7 @@ internal fun jsRequestGoogleAccessToken(
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal fun jsRevokeGoogleAccessToken(token: String): Unit = js(
+fun jsRevokeGoogleAccessToken(token: String): Unit = js(
     """
     (function() {
         try {
@@ -259,13 +259,13 @@ private fun jsClearStoredGrants(clearRemember: Boolean): Unit = js(
     """
 )
 
-internal data class WebTokenResponse(
+data class WebTokenResponse(
     val accessToken: String,
     val expiresInSeconds: Int,
     val error: String,
 )
 
-internal suspend fun requestWebOAuthToken(
+suspend fun requestWebOAuthToken(
     clientId: String,
     scope: String,
     prompt: String,

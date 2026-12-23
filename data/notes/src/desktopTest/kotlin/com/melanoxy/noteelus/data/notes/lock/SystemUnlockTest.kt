@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.data.notes.lock
 
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
 import com.melanoxy.noteelus.data.notes.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import com.melanoxy.noteelus.core.notee.NoteeKey
-import kotlinx.coroutines.CompletableDeferred
+import com.melanoxy.noteelus.testing.data.FakeSystemUnlock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,26 +20,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
-// The system's prompt in place of the real one: what it can verify with, what it answers, how
-// often it was asked. A test can hold its answer back, as a prompt left open
-class FakeSystemUnlock(
-    var kind: SystemUnlockKind? = SystemUnlockKind.TouchId,
-    var answer: SystemAnswer = SystemAnswer.Verified,
-) : SystemUnlock {
-    var asked = 0
-        private set
-    val reasons = mutableListOf<String>()
-    var held: CompletableDeferred<SystemAnswer>? = null
-
-    override fun kind() = kind
-
-    override suspend fun verify(reason: String): SystemAnswer {
-        asked++
-        reasons += reason
-        return held?.await() ?: answer
-    }
-}
 
 // The lock with the system's prompt: each answer, the switch and its proof, and what turns it off
 class SystemUnlockTest {

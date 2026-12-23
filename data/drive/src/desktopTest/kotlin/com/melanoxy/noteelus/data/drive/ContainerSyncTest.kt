@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_AGENT_INDEX
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_CONTAINER
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.SyncDevice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

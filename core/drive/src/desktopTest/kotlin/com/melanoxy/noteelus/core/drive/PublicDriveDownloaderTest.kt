@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.drive
 
 import com.melanoxy.noteelus.core.drive.PublicDownloadOutcome
 import com.melanoxy.noteelus.core.drive.PublicDriveDownloader

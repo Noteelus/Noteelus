@@ -4065,9 +4065,10 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             when (res) {
                 is AddCollaboratorOutcome.Ok -> {
+                    val addedEmail = res.email
                     val msg = when {
                         res.alreadyAdded -> com.melanoxy.noteelus.core.common.getString(Res.string.share_drive_collaborator_already_added)
-                        !res.email.isNullOrBlank() -> com.melanoxy.noteelus.core.common.getString(Res.string.share_drive_collaborator_added, res.email)
+                        !addedEmail.isNullOrBlank() -> com.melanoxy.noteelus.core.common.getString(Res.string.share_drive_collaborator_added, addedEmail)
                         else -> com.melanoxy.noteelus.core.common.getString(Res.string.share_drive_collaborator_added_generic)
                     }
                     noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.lock
+package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
 import com.melanoxy.noteelus.core.crypto.lock.PasswordHash
@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.data.notes.lock.ResetOutcome
 import com.melanoxy.noteelus.testing.core.FakeDrive
 import com.melanoxy.noteelus.testing.core.FakeDriveAuth
-import com.melanoxy.noteelus.data.drive.SyncDevice
+import com.melanoxy.noteelus.testing.data.SyncDevice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope

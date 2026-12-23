@@ -20,6 +20,14 @@ import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.Use
 import com.melanoxy.noteelus.data.notes.services.FILES_GONE_NAME
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.containerNamed
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.lock
+import com.melanoxy.noteelus.testing.data.ofKind
+import com.melanoxy.noteelus.testing.data.type
+import com.melanoxy.noteelus.testing.data.unlock
+import com.melanoxy.noteelus.testing.data.vaultHere
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

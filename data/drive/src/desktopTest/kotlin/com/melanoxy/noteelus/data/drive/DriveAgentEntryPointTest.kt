@@ -22,6 +22,11 @@ import com.melanoxy.noteelus.core.notee.isNoteeUuid
 import com.melanoxy.noteelus.core.notee.noteeExportedSchemaOf
 import com.melanoxy.noteelus.core.notee.noteeParseProbe
 import com.melanoxy.noteelus.testing.core.multiAccountFakeDriveEngine
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.holding
+import com.melanoxy.noteelus.testing.data.texts
+import com.melanoxy.noteelus.testing.data.unlock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

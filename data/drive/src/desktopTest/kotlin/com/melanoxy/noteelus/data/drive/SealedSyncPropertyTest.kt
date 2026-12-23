@@ -1,6 +1,21 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.testing.core.FakeDrive
+import com.melanoxy.noteelus.testing.data.SyncDevice
+import com.melanoxy.noteelus.testing.data.containerNamed
+import com.melanoxy.noteelus.testing.data.encrypt
+import com.melanoxy.noteelus.testing.data.holding
+import com.melanoxy.noteelus.testing.data.liveUuids
+import com.melanoxy.noteelus.testing.data.lock
+import com.melanoxy.noteelus.testing.data.newSealedNote
+import com.melanoxy.noteelus.testing.data.noteIdOf
+import com.melanoxy.noteelus.testing.data.rowsBreakingTheRule
+import com.melanoxy.noteelus.testing.data.sealedDuplicates
+import com.melanoxy.noteelus.testing.data.sealedNotes
+import com.melanoxy.noteelus.testing.data.texts
+import com.melanoxy.noteelus.testing.data.type
+import com.melanoxy.noteelus.testing.data.unlock
+import com.melanoxy.noteelus.testing.data.vaultHere
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
