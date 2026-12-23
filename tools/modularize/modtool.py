@@ -293,7 +293,9 @@ def plan(graph, layout, module):
             if other in inside:
                 continue
             home = layout.home(other)
-            if graph.sources[other].module == APP and not (graph.sources[path].is_test and layout.rank[home] <= layout.rank[module]):
+            # What the tests share moves with the module whose tests use it, wherever the map ranks it
+            shared = graph.sources[path].is_test and home.startswith(":testing:")
+            if graph.sources[other].module == APP and not shared and not (graph.sources[path].is_test and layout.rank[home] <= layout.rank[module]):
                 # Still in the app: nothing a module is made of may name it
                 if not graph.sources[path].is_test or layout.rank[home] > layout.rank[module]:
                     blockers[other][0].update(names)

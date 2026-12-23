@@ -61,6 +61,9 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.core)
         }
+        desktopTest.dependencies {
+            implementation(projects.testing.core)
+        }
         getByName("wasmJsMain").kotlin.srcDir(webConfigSource.map { it.outputDir })
     }
 }

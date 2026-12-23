@@ -152,6 +152,7 @@ kotlin {
             implementation(projects.data.update)
             implementation(projects.data.importing)
             implementation(projects.data.notes)
+            implementation(projects.data.drive)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
