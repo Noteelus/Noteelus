@@ -2,6 +2,8 @@ rootProject.name = "Noteelus"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
+    // The convention plugins the modules share ("noteelus.kmp.library" and the like)
+    includeBuild("build-logic")
     repositories {
         google {
             mavenContent {

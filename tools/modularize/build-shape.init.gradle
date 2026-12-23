@@ -1,0 +1,36 @@
+// Writes what a build is made of, module by module, so that two states of the build files can be
+// compared line by line: the tree of source sets, the options given to each Kotlin compilation,
+// how the tests run, the names of the jars. Used with tools/modularize/build-shape.sh
+allprojects { p ->
+    if (p == p.rootProject) return
+    p.tasks.register('dumpBuildShape') {
+        doLast {
+            def out = new StringBuilder()
+            def kotlin = p.extensions.findByName('kotlin')
+            if (kotlin != null && kotlin.hasProperty('sourceSets')) {
+                kotlin.sourceSets.toList().sort { it.name }.each { s ->
+                    out << "sourceSet ${s.name} dependsOn=${s.dependsOn*.name.sort()} kotlin=${s.kotlin.srcDirs.collect { p.relativePath(it) }.sort()} resources=${s.resources.srcDirs.collect { p.relativePath(it) }.sort()}\n"
+                }
+                if (kotlin.hasProperty('targets')) kotlin.targets.toList().sort { it.name }.each { t -> out << "target ${t.name} ${t.platformType}\n" }
+            }
+            // By name: asking for every task would create the ones that cannot be created alone
+            def wanted = p.tasks.names.findAll { (it.startsWith('compile') && it.contains('Kotlin')) || it.endsWith('Test') || it.endsWith('Jar') }
+            wanted.sort().collect { p.tasks.getByName(it) }.each { t ->
+                if (t.hasProperty('compilerOptions')) {
+                    def o = t.compilerOptions
+                    def jvm = o.hasProperty('jvmTarget') ? " jvm=${o.jvmTarget.getOrNull()}" : ''
+                    out << "compile ${t.name} free=${o.freeCompilerArgs.get()}${jvm} language=${o.languageVersion.getOrNull()} api=${o.apiVersion.getOrNull()} optIn=${o.optIn.get()}\n"
+                }
+                if (t instanceof Test) {
+                    def props = new TreeMap(t.systemProperties.collectEntries { k, v -> [k, v.toString().replace(p.rootDir.path, '<root>')] })
+                    out << "test ${t.name} forks=${t.maxParallelForks} forkEvery=${t.forkEvery} props=${props}\n"
+                }
+                if (t instanceof Jar) out << "jar ${t.name} ${t.archiveFileName.get()}\n"
+            }
+            def android = (kotlin instanceof ExtensionAware ? kotlin.extensions.findByName('android') : null) ?: p.extensions.findByName('android')
+            if (android != null) out << "android namespace=${android.namespace} compileSdk=${android.compileSdk} minSdk=${android.hasProperty('minSdk') ? android.minSdk : android.defaultConfig.minSdk}\n"
+            out << "plugins ${p.plugins.collect { it.class.name }.findAll { !it.startsWith('org.gradle') }.sort().unique()}\n"
+            new File(p.findProperty('shapeDir').toString(), "${p.path.replace(':', '_')}.shape.txt").text = out.toString()
+        }
+    }
+}

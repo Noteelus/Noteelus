@@ -1,17 +1,14 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
+// The targets, the tree of source sets, the compiler's options, the way the desktop tests run and
+// Room's setup are the same in every module: they are in build-logic. This file holds what is the
+// app's own: its dependencies, what the build generates, and the packaging
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidMultiplatformLibrary)
-    alias(libs.plugins.composeMultiplatform)
-    alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.room)
-    alias(libs.plugins.kotlin.serialization)
+    id("noteelus.kmp.compose")
+    id("noteelus.room")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // The Desktop client's secret of the Google sign-in reaches the app by the build only: from
@@ -163,23 +160,12 @@ val javaFxPlatform = run {
 }
 
 kotlin {
-    compilerOptions {
-        freeCompilerArgs.add("-Xexpect-actual-classes")
-    }
-
     android {
-        namespace = "com.melanoxy.noteelus.composeapp"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_11)
-            freeCompilerArgs.add("-Xbackend-threads=0")
-        }
         androidResources {
             enable = true
         }
     }
-    
+
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -187,12 +173,6 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
-        }
-    }
-    
-    jvm("desktop") {
-        compilerOptions {
-            freeCompilerArgs.add("-Xbackend-threads=0")
         }
     }
 
@@ -206,37 +186,18 @@ kotlin {
         binaries.executable()
     }
 
-    @OptIn(ExperimentalKotlinGradlePluginApi::class)
-    applyDefaultHierarchyTemplate()
-
     sourceSets {
-        val nonWebMain by creating {
-            dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.sqlite.bundled)
-            }
-        }
-        val desktopMain = getByName("desktopMain").apply {
-            dependsOn(nonWebMain)
-        }
+        val desktopMain = getByName("desktopMain")
         val desktopTest = getByName("desktopTest")
         desktopMain.kotlin.srcDir(driveSecretSource.map { it.outputDir })
-        androidMain.get().dependsOn(nonWebMain)
-        iosMain.get().dependsOn(nonWebMain)
 
         val wasmJsMain = getByName("wasmJsMain")
         wasmJsMain.kotlin.srcDir(webConfigSource.map { it.outputDir })
         wasmJsMain.resources.srcDir(downloadWebVendorAssets.map { it.outputDir })
 
         commonMain.dependencies {
-            implementation(libs.compose.runtime)
-            implementation(libs.compose.foundation)
             implementation(libs.compose.material)
-            implementation(libs.compose.material3)
             implementation(libs.compose.material.icons.core)
-            implementation(libs.compose.ui)
-            implementation(libs.compose.components.resources)
-            implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtime.compose)
             // Coroutines
@@ -250,8 +211,6 @@ kotlin {
             implementation(libs.navigationevent.compose)
             // Compottie (lottie)
             implementation(libs.compottie)
-            // Room
-            implementation(libs.room.runtime)
             // Okio (explicitly declared for common + wasmJs in-memory filesystem)
             implementation(libs.okio)
             // kotlinx serialization
@@ -263,7 +222,6 @@ kotlin {
         }
 
         wasmJsMain.dependencies {
-            implementation(libs.sqlite.web)
             implementation(libs.ktor.client.js)
         }
 
@@ -313,61 +271,25 @@ kotlin {
         }
 
         desktopTest.dependencies {
-            implementation(libs.kotlin.test)
-            implementation(libs.kotlinx.coroutines.test)
             implementation(libs.ktor.client.mock)
         }
 
     }
 }
 
-// Each test class in a JVM of its own: what a class leaves behind, like the uncaught coroutine
-// exceptions kotlinx-coroutines-test keeps for the next runTest, cannot fail or hide the next one.
-// Cap at 6 parallel JVMs (half of CPU cores, overridable via -PtestForks=N) so Skia/Swing UI tests
-// stay responsive while multi-class runs finish noticeably faster.
+// How the desktop tests run (a JVM for each class, nothing of the owner's within reach) is in
+// build-logic, for every module. The app's own tests also read the resources the build generates
 tasks.named<Test>("desktopTest") {
-    maxParallelForks = providers.gradleProperty("testForks").orNull?.toIntOrNull()?.coerceAtLeast(1)
-        ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 6)
-    forkEvery = 1
-    // A test that builds the app's real graph must never reach the owner's Drive with the sign-in
-    // kept in his keychain (di/AppModules.desktop.kt)
-    systemProperty("noteelus.drive", "off")
-    // Nor check GitHub for updates while tests run
-    systemProperty("noteelus.update", "off")
-    // Nor upload crash events while tests run
-    systemProperty("noteelus.crashReporting", "off")
-    // Nor start the local MCP HTTP server while tests run
-    systemProperty("noteelus.mcp", "off")
-    // Nor start local semantic background indexing while tests run
-    systemProperty("noteelus.semantic", "off")
     // Expose generated app resources (including install/Noteelus.apk.bin when built) to desktop tests
     dependsOn("phoneApkResource")
     systemProperty(
         "compose.application.resources.dir",
         layout.buildDirectory.dir("generated/appResources/common").get().asFile.absolutePath,
     )
-    // Nor the lock the owner may have set in it (data/lock/AppLock.kt)
-    systemProperty("noteelus.lock", "memory")
-    // Nor any item of his keychain: the api keys and the Drive sign-in stay in memory (di/AppModules.desktop.kt).
-    // An app a test starts in a JVM of its own is given the three on its command line (AppQuitTest)
-    systemProperty("noteelus.keystore", "memory")
-    // The zip reader's fuzzing at its big count (-PzipFuzz=4000) and the timing of a 200 MB import
-    // (-PzipTiming=200), both left out of the suite's own run (the check of K6)
-    providers.gradleProperty("zipFuzz").orNull?.let { systemProperty("noteelus.zipFuzz", it) }
-    providers.gradleProperty("zipTiming").orNull?.let { systemProperty("noteelus.zipTiming", it) }
-}
-
-room3 {
-    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
     androidRuntimeClasspath(libs.compose.ui.tooling)
-    add("kspAndroid", libs.room.compiler)
-    add("kspDesktop", libs.room.compiler)
-    add("kspIosArm64", libs.room.compiler)
-    add("kspIosSimulatorArm64", libs.room.compiler)
-    add("kspWasmJs", libs.room.compiler)
 }
 
 val runtimeModules = rootProject.file("tools/installer/runtime-modules.txt").readLines()

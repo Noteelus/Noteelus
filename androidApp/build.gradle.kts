@@ -1,9 +1,10 @@
 import java.util.Properties
 
+// Ids without versions: build-logic gives the plugins, at the versions of gradle/libs.versions.toml
 plugins {
-    alias(libs.plugins.androidApplication)
-    alias(libs.plugins.composeMultiplatform)
-    alias(libs.plugins.composeCompiler)
+    id("com.android.application")
+    id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val releaseKeystorePropsFile = file(
