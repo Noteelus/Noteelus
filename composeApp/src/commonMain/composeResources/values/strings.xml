@@ -891,8 +891,8 @@
     <string name="settings_auto_backup_where_android">In Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Last: %1$s</string>
     <string name="settings_auto_backup_where_android_app">In the app's own folder on the phone: these backups go if the app is uninstalled</string>
-    <string name="settings_scroll_sync">Synchronised scrolling</string>
-    <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
+    <string name="settings_scroll_sync">Jump to cursor</string>
+    <string name="settings_scroll_sync_detail">Side by side, the other view jumps to where you place the cursor</string>
     <string name="settings_align_tables">Line up the columns of tables</string>
     <string name="settings_align_tables_detail">On the screen only: the note's text does not change</string>
     <string name="settings_show_identifiers">Show identifiers</string>

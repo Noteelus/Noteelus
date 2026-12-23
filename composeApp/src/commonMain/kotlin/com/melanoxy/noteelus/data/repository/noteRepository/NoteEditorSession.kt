@@ -103,6 +103,8 @@ interface NoteePaneFocus {
 
 data class PaneEditLocation(val bufferId: Long, val offset: Int)
 
+data class PaneCursorPlacement(val bufferId: Long, val offset: Int, val sequence: Long)
+
 // The note the lock of a container left, and the editor's buffer right after it
 data class LeftNote(val noteId: Long, val bufferId: Long)
 
@@ -286,6 +288,17 @@ class NoteEditorSession(
         return pos
     }
 
+    private var paneCursorSequence = 0L
+    private val paneCursorPlacementMutableStateFlow = MutableStateFlow<PaneCursorPlacement?>(null)
+    val paneCursorPlacementFlow: StateFlow<PaneCursorPlacement?> = paneCursorPlacementMutableStateFlow.asStateFlow()
+
+    fun reportPaneCursorPlacement(bufferId: Long, offset: Int) {
+        val state = editorStateMutableStateFlow.value
+        if (state.bufferId != bufferId) return
+        val clamped = offset.coerceIn(0, state.textFieldValue.text.length)
+        paneCursorPlacementMutableStateFlow.value = PaneCursorPlacement(bufferId, clamped, ++paneCursorSequence)
+    }
+
     fun updatePaneCursor(bufferId: Long, selectionStart: Int, selectionEnd: Int) {
         val state = editorStateMutableStateFlow.value
         val noteId = state.noteId ?: return
@@ -294,6 +307,7 @@ class NoteEditorSession(
         val start = selectionStart.coerceIn(0, len)
         val end = selectionEnd.coerceIn(0, len)
         lastPaneEdit = PaneEditLocation(bufferId, end)
+        reportPaneCursorPlacement(bufferId, end)
         localCursorMutableStateFlow.value = LocalCursorLocation(
             noteId = noteId,
             bufferId = bufferId,

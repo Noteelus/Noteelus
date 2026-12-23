@@ -555,6 +555,7 @@ fun CompositionScreen(
         val paneViewport = remember(scrollState) { PaneViewport(scrollState) }
         if (scrollSync != null) {
             val built by compositionUiState.builtTextStateFlow.collectAsStateWithLifecycle()
+            val paneCursor by compositionUiState.paneCursorPlacementStateFlow.collectAsStateWithLifecycle()
             val sources = remember(shownItems, built) {
                 built?.let { build -> PaneSources(build.bufferId, build.text, shownItems.map { build.rangeOf(it.key) }) }
             }
@@ -562,6 +563,7 @@ fun CompositionScreen(
                 sync = scrollSync,
                 listState = scrollState,
                 sources = sources,
+                paneCursor = paneCursor,
                 onRevealOffset = { offset -> built?.let { openDetailsHoldingMatch(shownItems, it, offset) } == true },
                 onPaneScrolledVisibleRange = compositionUiState.onPaneScrolledVisibleRange,
             )

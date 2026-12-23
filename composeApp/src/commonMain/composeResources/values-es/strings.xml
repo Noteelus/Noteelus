@@ -890,8 +890,8 @@
     <string name="settings_auto_backup_where_android">En Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Última: %1$s</string>
     <string name="settings_auto_backup_where_android_app">En la carpeta propia de la app en el teléfono: estas copias se pierden si se desinstala la app</string>
-    <string name="settings_scroll_sync">Desplazamiento sincronizado</string>
-    <string name="settings_scroll_sync_detail">Lado a lado, el editor y la nota renderizada se desplazan juntos</string>
+    <string name="settings_scroll_sync">Saltar al cursor</string>
+    <string name="settings_scroll_sync_detail">Lado a lado, la otra vista salta a donde colocas el cursor</string>
     <string name="settings_align_tables">Alinear las columnas de las tablas</string>
     <string name="settings_align_tables_detail">Solo en pantalla: el texto de la nota no cambia</string>
     <string name="settings_show_identifiers">Mostrar identificadores</string>

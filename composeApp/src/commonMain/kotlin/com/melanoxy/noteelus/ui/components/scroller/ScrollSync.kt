@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.components.items.EditorLayout
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.data.repository.noteRepository.PaneCursorPlacement
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.cancellation.CancellationException
@@ -116,6 +117,10 @@ class ScrollSync {
     internal var paneEditedBufferId = -1L
     internal var paneEditedOffset: Int? = null
     internal var paneEditVersion by mutableIntStateOf(0)
+    internal var editorCaretPressVersion by mutableIntStateOf(0)
+    internal var paneCursorOffset by mutableStateOf<Int?>(null)
+    internal var paneCursorVersion by mutableIntStateOf(0)
+    internal var lastSeenPaneCursorSequence: Long? = null
     internal var pendingOpen: SyncSide? = null
     internal var paneRevealOffset: ((Int) -> Boolean)? = null
     internal var onPaneScrolledVisibleRange: ((Long, IntRange) -> Unit)? = null
@@ -138,6 +143,11 @@ class ScrollSync {
         pendingOpen = SyncSide.Editor
         hand = SyncSide.Pane
         paneEditVersion++
+    }
+
+    internal fun onEditorTextPress() {
+        onHand(SyncSide.Editor, HandKind.Press, isAStart = true)
+        editorCaretPressVersion++
     }
 
     internal fun onHand(side: SyncSide, kind: HandKind, isAStart: Boolean = true) {
@@ -245,6 +255,7 @@ fun SyncedPane(
     sync: ScrollSync,
     listState: LazyListState,
     sources: PaneSources?,
+    paneCursor: PaneCursorPlacement? = null,
     onRevealOffset: ((Int) -> Boolean)? = null,
     onPaneScrolledVisibleRange: ((Long, IntRange) -> Unit)? = null,
 ) {
@@ -253,6 +264,19 @@ fun SyncedPane(
         sync.paneSources = sources
         sync.paneRevealOffset = onRevealOffset
         sync.onPaneScrolledVisibleRange = onPaneScrolledVisibleRange
+        val seq = paneCursor?.sequence ?: 0L
+        val last = sync.lastSeenPaneCursorSequence
+        if (last == null) {
+            sync.lastSeenPaneCursorSequence = seq
+        } else if (paneCursor != null && seq != last) {
+            sync.lastSeenPaneCursorSequence = seq
+            if (paneCursor.bufferId == sync.editorBufferId) {
+                sync.paneCursorOffset = paneCursor.offset
+                sync.paneCursorVersion++
+                sync.hand = SyncSide.Pane
+                sync.handKind = HandKind.Press
+            }
+        }
     }
     DisposableEffect(sync, listState) {
         sync.isPaneComposed = true
@@ -330,6 +354,9 @@ private data class SyncStep(
     val sources: PaneSources?,
     val paneTotalItems: Int,
     val paneEditVersion: Int,
+    val editorCaretPressVersion: Int,
+    val paneCursorOffset: Int?,
+    val paneCursorVersion: Int,
     val editorScroll: Int?,
     val paneFirstIndex: Int?,
     val paneFirstOffset: Int?,
@@ -390,6 +417,9 @@ private fun ScrollSync.step(): SyncStep {
         sources = paneSources,
         paneTotalItems = paneList?.layoutInfo?.totalItemsCount ?: 0,
         paneEditVersion = paneEditVersion,
+        editorCaretPressVersion = editorCaretPressVersion,
+        paneCursorOffset = paneCursorOffset,
+        paneCursorVersion = paneCursorVersion,
         editorScroll = editorScroll?.value?.takeIf { leader == SyncSide.Editor },
         paneFirstIndex = paneList?.firstVisibleItemIndex?.takeIf { leader == SyncSide.Pane },
         paneFirstOffset = paneList?.firstVisibleItemScrollOffset?.takeIf { leader == SyncSide.Pane },
@@ -465,34 +495,26 @@ private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
 
     if (!now.isEditorReady || !now.isPaneReady || !before.isEditorReady || !before.isPaneReady) return
 
-    val isBuilt = now.sources !== before.sources
-    when (now.hand) {
-        SyncSide.Editor -> {
-            // The view the hand has just come into has not scrolled unless its offset moved from where
-            // it was when the hand entered it (e.g. a click on the scrollbar track). A click in the text
-            // that neither moves the caret nor scrolls the editor leaves the pane where it is
-            val previousScroll = if (before.hand == SyncSide.Editor) before.editorScroll else editorScrollAtHand
-            val isScrolled = now.editorScroll != previousScroll
-            val isCaretMoved = now.caret != before.caret || now.textVersion != before.textVersion
-            val isLaidOut = now.editorLayoutVersion != before.editorLayoutVersion
-            // A press that moved the caret is a click in the text; one that did not is the scrollbar
-            val isCaretLed = now.handKind == HandKind.Key ||
-                now.handKind == HandKind.Press && (now.caret != caretAtHand || now.textVersion != textVersionAtHand)
-            if (isCaretLed) {
-                if (isCaretMoved || isScrolled || isBuilt || isLaidOut) caretIntoPane()
-            } else if (isScrolled || isBuilt || isLaidOut) {
-                paneFollowsEditor(animate = now.handKind != HandKind.Drag)
+    // Split view scrolls independently in both panes; only placing the cursor jumps the other view
+    val isPaneCursorPlaced = now.paneCursorVersion != before.paneCursorVersion && now.paneCursorOffset != null
+    if (isPaneCursorPlaced) {
+        paneCursorIntoEditor(now.paneCursorOffset!!)
+        return
+    }
+
+    if (now.hand == SyncSide.Editor) {
+        val isBuilt = now.sources !== before.sources
+        val isCaretMoved = now.caret != before.caret || now.textVersion != before.textVersion
+        val isCaretPressed = now.editorCaretPressVersion != before.editorCaretPressVersion
+        val isCaretLed = now.handKind == HandKind.Key ||
+            (now.handKind == HandKind.Press && (isCaretPressed || now.caret != caretAtHand || now.textVersion != textVersionAtHand))
+        if (isCaretLed && (isCaretMoved || isCaretPressed || (isBuilt && (now.textVersion != textVersionAtHand || now.caret != caretAtHand)))) {
+            if (isCaretPressed && !isCaretMoved) {
+                // Let BasicTextField apply the pointer press to its selection before jumping
+                withFrameNanos { }
             }
+            caretIntoPane()
         }
-        SyncSide.Pane -> {
-            // A click or a key in the pane leaves the editor where it is
-            val isScrollLed = now.handKind == HandKind.Wheel || now.handKind == HandKind.Drag
-            val previousFirstIndex = if (before.hand == SyncSide.Pane) before.paneFirstIndex else paneFirstIndexAtHand
-            val previousFirstOffset = if (before.hand == SyncSide.Pane) before.paneFirstOffset else paneFirstOffsetAtHand
-            val isScrolled = now.paneFirstIndex != previousFirstIndex || now.paneFirstOffset != previousFirstOffset
-            if (isScrollLed && (isScrolled || now.editorLayoutVersion != before.editorLayoutVersion)) editorFollowsPane(animate = now.handKind != HandKind.Drag)
-        }
-        null -> Unit
     }
 }
 
@@ -646,19 +668,75 @@ private suspend fun ScrollSync.editorOpensAtThePane(): Boolean {
     return true
 }
 
-// A click, an arrow key, a search or a letter typed: the caret's block comes into the pane if it is
-// not there. A letter typed in the last block shows the end of the note
+// Placing the cursor in the pane jumps the editor directly to that line if it is off-screen
+private suspend fun ScrollSync.paneCursorIntoEditor(offset: Int) {
+    val scroll = editorScroll ?: return
+    val layout = currentLayout() ?: return
+    if (scroll.maxValue == 0) return
+    val top = layout.topOf(offset)
+    val bottom = layout.bottomOf(offset, offset)
+    val viewTop = scroll.value.toFloat()
+    val viewBottom = viewTop + scroll.viewportSize.toFloat()
+    if (top >= viewTop && bottom <= viewBottom) return
+    val target = (top - scroll.viewportSize * 0.25f).toInt().coerceIn(0, scroll.maxValue)
+    scroll.scrollTo(target)
+}
+
+// A click, an arrow key, a search or a letter typed: jump the pane directly to the caret's block
+// or row inside a tall block. A letter typed at the end of the last block shows the end of the note
 private suspend fun ScrollSync.caretIntoPane() {
     val list = paneList ?: return
     val sources = currentSources() ?: return
-    val block = sources.blockAt(editorCaret) ?: return
-    val isTyping = editorTextVersion != textVersionAtHand
-    if (isTyping && block === sources.blocks.last()) return list.followToTheEnd(animate = true)
-    val info = list.layoutInfo
-    val isShown = info.visibleItemsInfo.any { item ->
-        item.index in block.first..block.last && item.offset + item.size > 0 && item.offset < info.viewportEndOffset
+    if (paneRevealOffset?.invoke(editorCaret) == true) {
+        withFrameNanos { }
     }
-    if (!isShown) list.animateScrollToItem(block.first)
+    val activeSources = currentSources() ?: sources
+    val block = activeSources.blockAt(editorCaret) ?: return
+    val clamped = editorCaret.coerceIn(block.start, block.end)
+    val lineBefore = (block.start until clamped).count { activeSources.text[it] == '\n' }
+    val blockEndTrimmed = if (block.end > block.start && activeSources.text[block.end - 1] == '\n') block.end - 1 else block.end
+    val totalLines = (block.start until blockEndTrimmed).count { activeSources.text[it] == '\n' } + 1
+    val isTyping = editorTextVersion != textVersionAtHand
+    if (isTyping && block === activeSources.blocks.last() && lineBefore >= totalLines - 1) {
+        return list.followToTheEnd(animate = false)
+    }
+    list.jumpToOffsetInPane(block, lineBefore, totalLines)
+}
+
+private suspend fun LazyListState.jumpToOffsetInPane(
+    block: PaneSources.Block,
+    lineBefore: Int,
+    totalLines: Int,
+) {
+    val shareTop = if (totalLines <= 1) 0f else (lineBefore.toFloat() / totalLines).coerceIn(0f, 1f)
+    val shareBottom = if (totalLines <= 1) 1f else ((lineBefore + 1).toFloat() / totalLines).coerceIn(0f, 1f)
+    val (index, itemShare) = SyncPoint(block, shareTop).itemAndShare()
+    val (_, itemShareBottom) = SyncPoint(block, shareBottom).itemAndShare()
+    val info = layoutInfo
+    val viewportBottom = (info.viewportEndOffset - info.afterContentPadding).coerceAtLeast(1)
+    val shown = info.visibleItemsInfo.firstOrNull { it.index == index }
+    if (shown != null) {
+        if (shown.size <= viewportBottom) {
+            if (shown.offset >= 0 && shown.offset + shown.size <= viewportBottom) return
+            scrollBy(shown.offset - viewportBottom * 0.2f)
+        } else {
+            val targetTop = shown.offset + itemShare * shown.size
+            val targetBottom = shown.offset + maxOf(itemShareBottom, itemShare + 1f / totalLines) * shown.size
+            if (targetTop >= 0f && targetBottom <= viewportBottom) return
+            scrollBy(targetTop - viewportBottom * 0.25f)
+        }
+        return
+    }
+    // Off-screen: instant jump avoids composing every heavy intermediate item
+    scrollToItem(index)
+    val landed = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val nowViewportBottom = (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding).coerceAtLeast(1)
+    if (landed.size > nowViewportBottom) {
+        val targetTop = landed.offset + itemShare * landed.size
+        scrollBy(targetTop - nowViewportBottom * 0.25f)
+    } else {
+        scrollBy(landed.offset - nowViewportBottom * 0.15f)
+    }
 }
 
 internal suspend fun LazyListState.bringMatchIntoPane(sources: PaneSources, offset: Int) {

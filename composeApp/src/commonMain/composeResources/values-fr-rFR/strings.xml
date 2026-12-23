@@ -883,8 +883,8 @@
     <string name="settings_auto_backup_where_android">Dans Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Dernière : %1$s</string>
     <string name="settings_auto_backup_where_android_app">Dans le dossier de l'app sur le téléphone : ces sauvegardes partent si l'app est désinstallée</string>
-    <string name="settings_scroll_sync">Défilement synchronisé</string>
-    <string name="settings_scroll_sync_detail">Côte à côte, l'éditeur et la note rendue défilent ensemble</string>
+    <string name="settings_scroll_sync">Suivre le curseur</string>
+    <string name="settings_scroll_sync_detail">Côte à côte, l'autre vue saute à la position du curseur</string>
     <string name="settings_align_tables">Aligner les colonnes des tableaux</string>
     <string name="settings_align_tables_detail">À l'écran seulement : le texte de la note ne change pas</string>
     <string name="settings_show_identifiers">Afficher les identifiants</string>

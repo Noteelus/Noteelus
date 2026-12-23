@@ -871,8 +871,8 @@
     <string name="settings_auto_backup_where_android">位于 Documents/Noteelus</string>
     <string name="settings_auto_backup_last">上次：%1$s</string>
     <string name="settings_auto_backup_where_android_app">位于手机上应用的专属文件夹中：卸载应用时这些备份也会被删除</string>
-    <string name="settings_scroll_sync">同步滚动</string>
-    <string name="settings_scroll_sync_detail">并排视图下，编辑器与渲染后的笔记同步滚动</string>
+    <string name="settings_scroll_sync">跳转到光标位置</string>
+    <string name="settings_scroll_sync_detail">并排视图下，另一侧视图会跳转到光标所在位置</string>
     <string name="settings_align_tables">对齐表格列</string>
     <string name="settings_align_tables_detail">仅在屏幕显示时对齐：不会修改笔记文本</string>
     <string name="settings_show_identifiers">显示标识符</string>

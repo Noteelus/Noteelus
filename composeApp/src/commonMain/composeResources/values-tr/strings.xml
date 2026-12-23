@@ -890,8 +890,8 @@
     <string name="settings_auto_backup_where_android">Documents/Noteelus içinde</string>
     <string name="settings_auto_backup_last">Son: %1$s</string>
     <string name="settings_auto_backup_where_android_app">Telefondaki uygulamanın kendi klasöründe: uygulama kaldırılırsa bu yedekler silinir</string>
-    <string name="settings_scroll_sync">Eşzamanlı kaydırma</string>
-    <string name="settings_scroll_sync_detail">Yan yana görünümde düzenleyici ve işlenmiş not birlikte kayar</string>
+    <string name="settings_scroll_sync">İmlece atla</string>
+    <string name="settings_scroll_sync_detail">Yan yana görünümde diğer görünüm imleci koyduğunuz yere atlar</string>
     <string name="settings_align_tables">Tablo sütunlarını hizala</string>
     <string name="settings_align_tables_detail">Yalnızca ekranda: notun metni değişmez</string>
     <string name="settings_show_identifiers">Tanımlayıcıları göster</string>

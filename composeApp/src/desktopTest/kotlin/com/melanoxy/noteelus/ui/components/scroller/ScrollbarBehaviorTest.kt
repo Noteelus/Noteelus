@@ -146,7 +146,7 @@ class ScrollbarBehaviorTest {
         openNote(heterogeneousNote)
         val editor = scrollerBounds(isEditor = true)
         val pane = scrollerBounds(isEditor = false)
-        val editorX = 393
+        val editorX = 389
         val paneX = 789
         val editorTop = editor.top.toInt()
         val editorBottom = editor.bottom.toInt()
@@ -243,7 +243,7 @@ class ScrollbarBehaviorTest {
     }
 
     @Test
-    fun prettyViewScrollbarDragLocksToCursorWithAccentColorAndSyncsEditor() = runBlocking {
+    fun prettyViewScrollbarDragLocksToCursorWithAccentColorAndLeavesEditorStill() = runBlocking {
         openNote(heterogeneousNote)
 
         val pane = scrollerBounds(isEditor = false)
@@ -301,15 +301,16 @@ class ScrollbarBehaviorTest {
             node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == " 1" } == true &&
                 node.boundsInRoot.center.x < 400f
         }
-        assertTrue(line1 == null || line1.bottom < editor.top, "Editor should have followed pane drag to the bottom")
+        assertNotNull(line1, "Editor should remain at line 1 when dragging pane scrollbar")
+        assertTrue(line1.top >= editor.top - 2f && line1.bottom <= editor.bottom, "Editor line 1 should stay visible at $line1 (editor $editor)")
     }
 
     @Test
-    fun editorScrollbarDragLocksToCursorWithAccentColorAndSyncsPane() = runBlocking {
+    fun editorScrollbarDragLocksToCursorWithAccentColorAndLeavesPaneStill() = runBlocking {
         openNote(heterogeneousNote)
 
         val editor = scrollerBounds(isEditor = true)
-        val thumbX = 393
+        val thumbX = 389
         val trackTop = editor.top.toInt()
         val trackBottom = editor.bottom.toInt()
 
@@ -350,12 +351,14 @@ class ScrollbarBehaviorTest {
         screen.release(Offset(thumbX.toFloat(), targetEndY))
         settleActive()
 
-        val endRow = screen.fullBoundsOf { node ->
-            (node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "r12-40" } == true ||
-                node.config.getOrNull(SemanticsProperties.EditableText)?.text == "r12-40") &&
+        val pane = scrollerBounds(isEditor = false)
+        val bloc1 = screen.fullBoundsOf { node ->
+            (node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Bloc 1" } == true ||
+                node.config.getOrNull(SemanticsProperties.EditableText)?.text == "Bloc 1") &&
                 node.boundsInRoot.center.x >= 400f
         }
-        assertNotNull(endRow, "Dragging editor scrollbar to bottom should sync pane to r12-40")
+        assertNotNull(bloc1, "Dragging editor scrollbar should leave pane at Bloc 1")
+        assertTrue(bloc1.top >= pane.top - 2f && bloc1.bottom <= pane.bottom, "Bloc 1 should remain visible at $bloc1 (pane $pane)")
         Unit
     }
 
@@ -366,9 +369,9 @@ class ScrollbarBehaviorTest {
         val editor = scrollerBounds(isEditor = true)
         val pane = scrollerBounds(isEditor = false)
 
-        screen.hoverAt(393f, editor.top + 20f)
+        screen.hoverAt(389f, editor.top + 20f)
         settleActive()
-        assertNull(renderedThumbSpan(393, editor.top.toInt(), editor.bottom.toInt()), "Short note should not show editor scrollbar")
+        assertNull(renderedThumbSpan(389, editor.top.toInt(), editor.bottom.toInt()), "Short note should not show editor scrollbar")
 
         screen.hoverAt(789f, pane.top + 20f)
         settleActive()

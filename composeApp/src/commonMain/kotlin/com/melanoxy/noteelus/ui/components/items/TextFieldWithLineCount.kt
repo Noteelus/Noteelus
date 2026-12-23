@@ -110,8 +110,12 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.editor_fold_file
 import noteelus.composeapp.generated.resources.editor_fold_image
@@ -189,6 +193,8 @@ fun TextFieldWithLineCount(
     onStep: (((TextFieldValue) -> TextFieldValue) -> Unit)? = null,
     // Optional modifier appended to the editor's vertical scrollbar (e.g. ScrollSync)
     scrollbarModifier: Modifier = Modifier,
+    // Called when the user presses directly inside the scrollable editor text area
+    onEditorTextPress: (() -> Unit)? = null,
     readOnly: Boolean = false,
     remoteCursors: List<LanRemoteCursor> = emptyList(),
 ) {
@@ -458,6 +464,7 @@ fun TextFieldWithLineCount(
             val lineBottom = textLayoutResult.getLineBottom(cursorLine)
 
             // Get viewport dimensions
+            if (scrollState.viewportSize <= 0) return@let
             val viewportHeight = scrollState.maxValue + scrollState.viewportSize
             val visibleTop = scrollState.value
             val visibleBottom = scrollState.value + scrollState.viewportSize
@@ -473,8 +480,10 @@ fun TextFieldWithLineCount(
                     else -> (lineBottom - scrollState.viewportSize + 50f).toInt()
                 }.coerceIn(0, scrollState.maxValue)
 
-                scope.launch {
-                    scrollState.animateScrollTo(targetScroll)
+                if (targetScroll != scrollState.value) {
+                    scope.launch {
+                        scrollState.animateScrollTo(targetScroll)
+                    }
                 }
             }
         }
@@ -552,6 +561,19 @@ fun TextFieldWithLineCount(
             modifier = Modifier
                 .padding(end = MediumPadding + DefaultPadding)
                 .fillMaxSize()
+                .then(
+                    if (onEditorTextPress == null) Modifier
+                    else Modifier.pointerInput(onEditorTextPress) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Press && !event.buttons.isSecondaryPressed) {
+                                    onEditorTextPress()
+                                }
+                            }
+                        }
+                    }
+                )
                 .verticalScroll(scrollState)
         ) {
             // Line numbers

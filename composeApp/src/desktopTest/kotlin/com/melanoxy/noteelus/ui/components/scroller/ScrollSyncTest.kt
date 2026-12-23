@@ -140,15 +140,31 @@ class ScrollSyncTest {
         }, by)
     }
 
-    // The editor scrolled until this line is its first one
+    // The editor scrolled until this line is its first one (handles virtualized LineNumbers)
     private suspend fun scrollTheEditorTo(line: Int) {
-        repeat(3) {
-            val bounds = checkNotNull(lineBounds(line))
+        repeat(30) {
+            val bounds = lineBounds(line)
+            if (bounds == null) {
+                val top = editorTopLine()
+                scroll(isEditor = true, by = if (line > top) 300f else -300f)
+                letItMove()
+                return@repeat
+            }
             val delta = bounds.top - scrollerOf(isEditor = true).top
             if (abs(delta) < 1f) return
             scroll(isEditor = true, by = delta)
             letItMove()
         }
+    }
+
+    private suspend fun waitUntilEditorLine(reason: String, line: Int) {
+        var tries = 0
+        while (lineBounds(line) == null && tries++ < 40) {
+            delay(50)
+            screen.clockMillis += 200
+            screen.renderFrame()
+        }
+        assertNotNull(lineBounds(line), reason)
     }
 
     private fun assertNearThePaneTop(text: String, within: Float = 60f) {
@@ -157,51 +173,22 @@ class ScrollSyncTest {
         assertTrue(bounds.top >= top - within && bounds.top <= top + within, "'$text' at ${bounds.top}, the pane's top at $top")
     }
 
-    // Long runs of empty lines show as lines in the pane (4.2), each one a part the other view
-    // follows: a line in the middle of a run at the editor's top is that empty line at the pane's
-    // top, so that the block under the run is as many lines under both tops
     @Test
-    fun aNoteWithLongRunsOfEmptyLinesStaysInStep() = runBlocking {
-        openTheNote((1..6).joinToString("\n".repeat(31)) { "Bloc vide $it" })
-
-        scrollTheEditorTo(lineOf("Bloc vide 4"))
-        assertNearThePaneTop("Bloc vide 4", within = 30f)
-
-        scrollTheEditorTo(lineOf("Bloc vide 4") + 15)
-        letItMove()
-        val editorLine = lineBounds(lineOf("Bloc vide 4") + 16)!!.top - lineBounds(lineOf("Bloc vide 4") + 15)!!.top
-        val editorLines = (lineBounds(lineOf("Bloc vide 5"))!!.top - scrollerOf(isEditor = true).top) / editorLine
-        val paneLine = paneText("Bloc vide 5")!!.height
-        val paneLines = (paneText("Bloc vide 5")!!.top - scrollerOf(isEditor = false).top) / paneLine
-        assertTrue(abs(editorLines - paneLines) <= 2f, "the next block is $editorLines lines under the editor's top, $paneLines under the pane's")
-    }
-
-    @Test
-    fun theEditorBringsItsTopBlockToThePaneTop() = runBlocking {
+    fun scrollingEditorDoesNotScrollPane() = runBlocking {
         openTheNote()
 
         scrollTheEditorTo(lineOf("# Bloc 7"))
 
         assertEquals(lineOf("# Bloc 7"), editorTopLine())
-        assertNearThePaneTop("Bloc 7")
+        assertNearThePaneTop("Bloc 1")
     }
 
     @Test
-    fun halfWayThroughATableInTheEditorIsHalfWayThroughItInThePane() = runBlocking {
+    fun scrollingPaneDoesNotScrollEditor() = runBlocking {
         openTheNote()
+        assertEquals(1, editorTopLine())
 
-        // Row 6 of the 12 of the table of block 9, the eighth of its fourteen lines
-        scrollTheEditorTo(lineOf("| r9-6 |"))
-
-        // The pane's rows are taller than the editor's lines: its top is at row 6 too
-        assertNearThePaneTop("r9-6", within = 40f)
-    }
-
-    @Test
-    fun thePaneBringsItsTopBlockToTheEditorTop() = runBlocking {
-        openTheNote()
-
-        // Down the pane until its list holds the title, then the title to its top
+        // Scroll pane down to Bloc 8 while editor stays at line 1
         repeat(20) {
             val title = paneText("Bloc 8")
             val delta = if (title == null) 500f else title.top - scrollerOf(isEditor = false).top
@@ -212,7 +199,80 @@ class ScrollSyncTest {
         }
 
         assertNearThePaneTop("Bloc 8", within = 30f)
-        assertTrue(abs(editorTopLine() - lineOf("# Bloc 8")) <= 1, "the editor's top line is ${editorTopLine()}, the title is on ${lineOf("# Bloc 8")}")
+        assertEquals(1, editorTopLine())
+    }
+
+    @Test
+    fun placingCursorInEditorJumpsPaneToBlockAndTableRow() = runBlocking {
+        openTheNote()
+
+        // Click inside a tall 40-row table row (r12-38) while pane is at Bloc 1
+        scrollTheEditorTo(lineOf("| r12-38 |"))
+        assertNearThePaneTop("Bloc 1")
+        val rowLine = assertNotNull(lineBounds(lineOf("| r12-38 |")))
+        screen.clickAt(rowLine.right + 40f, rowLine.center.y)
+        app.waitUntil("caret moved into r12-38") { app.cursor >= note.indexOf("| r12-38 |") }
+        letItMove()
+
+        val pane = scrollerOf(isEditor = false)
+        val shownRow = assertNotNull(paneText("r12-38"), "r12-38 should appear in pane after clicking editor row")
+        assertTrue(shownRow.top >= pane.top - 5f && shownRow.bottom <= pane.bottom + 5f, "r12-38 at $shownRow, pane at $pane")
+
+        // Scroll pane away to the top, then re-click the exact same line/caret in the editor -> pane jumps back
+        scroll(isEditor = false, by = -10_000f)
+        letItMove()
+        assertNearThePaneTop("Bloc 1")
+        val caretBefore = app.cursor
+        screen.clickAt(rowLine.right + 40f, rowLine.center.y)
+        letItMove()
+        assertEquals(caretBefore, app.cursor)
+        val shownAgain = assertNotNull(paneText("r12-38"), "re-clicking same caret in editor should jump pane back to r12-38")
+        assertTrue(shownAgain.top >= pane.top - 5f && shownAgain.bottom <= pane.bottom + 5f, "r12-38 at $shownAgain, pane at $pane")
+    }
+
+    @Test
+    fun placingCursorInPaneJumpsEditorToThatLine() = runBlocking {
+        openTheNote()
+        assertEquals(1, editorTopLine())
+        val initialCursor = app.cursor
+
+        // Scroll pane down to Texte 10 (editor stays at line 1)
+        repeat(20) {
+            val text = paneText("Texte 10")
+            val delta = if (text == null) 500f else text.top - scrollerOf(isEditor = false).top
+            if (abs(delta) >= 1f) {
+                scroll(isEditor = false, by = delta)
+                letItMove()
+            }
+        }
+        assertEquals(1, editorTopLine())
+
+        // Click paragraph Texte 10 in pane -> editor jumps to that line without moving editor caret
+        val target = assertNotNull(paneText("Texte 10"))
+        screen.clickAt(target.center.x, target.center.y)
+        letItMove()
+        val editor = scrollerOf(isEditor = true)
+        val targetLine = assertNotNull(lineBounds(lineOf("Texte 10")))
+        assertTrue(targetLine.top >= editor.top - 5f && targetLine.bottom <= editor.bottom + 5f, "Texte 10 line at $targetLine, editor at $editor")
+        assertEquals(initialCursor, app.cursor)
+
+        // Scroll editor back to top (pane stays near Texte 10), then scroll pane to table cell r12-38 and click it
+        scrollTheEditorTo(1)
+        assertEquals(1, editorTopLine())
+        repeat(25) {
+            val cell = paneText("r12-38")
+            val delta = if (cell == null) 500f else cell.top - scrollerOf(isEditor = false).top
+            if (abs(delta) >= 1f) {
+                scroll(isEditor = false, by = delta)
+                letItMove()
+            }
+        }
+        assertEquals(1, editorTopLine())
+        val cell = assertNotNull(paneText("r12-38"))
+        screen.clickAt(cell.center.x, cell.center.y)
+        letItMove()
+        val rowLineBounds = assertNotNull(lineBounds(lineOf("| r12-38 |")))
+        assertTrue(rowLineBounds.top >= editor.top - 5f && rowLineBounds.bottom <= editor.bottom + 5f, "r12-38 row line at $rowLineBounds, editor at $editor")
     }
 
     @Test
@@ -267,11 +327,19 @@ class ScrollSyncTest {
     @Test
     fun aCaretMovedInABlockThePaneShowsLeavesThePaneStill() = runBlocking {
         openTheNote()
+        // Bring Bloc 4 into the pane independently, then move the caret inside Texte 4
+        repeat(20) {
+            val title = paneText("Bloc 4")
+            val delta = if (title == null) 500f else title.top - scrollerOf(isEditor = false).top
+            if (abs(delta) >= 1f) {
+                scroll(isEditor = false, by = delta)
+                letItMove()
+            }
+        }
+        val title = assertNotNull(paneText("Bloc 4"))
         screen.requestFocus { node -> node.config.getOrNull(SemanticsProperties.EditableText) != null && isIn(node, isEditor = true) }
         app.select(TextRange(note.indexOf("Texte 4")))
         letItMove()
-        scrollTheEditorTo(lineOf("# Bloc 4"))
-        val title = assertNotNull(paneText("Bloc 4"))
 
         screen.pressKey(Key.DirectionRight)
         app.waitUntil("the caret moved") { app.cursor == note.indexOf("Texte 4") + 1 }
@@ -324,26 +392,46 @@ class ScrollSyncTest {
     }
 
     @Test
-    fun theFollowerNeverLeadsBack() = runBlocking {
+    fun offThePaneStaysWhereItIs() = runBlocking {
+        app.userPreferencesRepository.setScrollSync(false)
         openTheNote()
-        scrollTheEditorTo(lineOf("# Bloc 5"))
-        val editorLine = lineBounds(lineOf("# Bloc 5"))
-        val paneTitle = paneText("Bloc 5")
 
-        // Frames go on: the pane that followed does not move the editor, nor itself
-        repeat(3) { letItMove() }
-
-        assertEquals(editorLine, lineBounds(lineOf("# Bloc 5")))
-        assertEquals(paneTitle, paneText("Bloc 5"))
-
-        // The same the other way: the pane leads and the editor that follows does not lead back
-        scroll(isEditor = false, by = 300f)
+        scrollTheEditorTo(lineOf("# Bloc 7"))
+        screen.requestFocus { node -> node.config.getOrNull(SemanticsProperties.EditableText) != null && isIn(node, isEditor = true) }
+        app.select(TextRange(note.indexOf("Texte 11")))
         letItMove()
-        val paneAfter = paneText("Bloc 6")
-        val editorAfter = editorTopLine()
-        repeat(3) { letItMove() }
-        assertEquals(paneAfter, paneText("Bloc 6"))
-        assertEquals(editorAfter, editorTopLine())
+        screen.pressKey(Key.DirectionRight)
+        app.waitUntil("the caret moved") { app.cursor == note.indexOf("Texte 11") + 1 }
+        letItMove()
+
+        assertNearThePaneTop("Bloc 1")
+    }
+
+    @Test
+    fun bothEditorAndPaneScrollbarsScrollIndependently() = runBlocking {
+        openTheNote()
+        assertEquals(1, editorTopLine())
+
+        // Clicking the editor's scrollbar track below the thumb scrolls the editor down while the pane stays at Bloc 1
+        val editorScroller = scrollerOf(isEditor = true)
+        screen.clickAt(half - 11f, editorScroller.bottom - 40f)
+        letItMove()
+        val editorLineAfterEditorScrollbar = editorTopLine()
+        assertTrue(editorLineAfterEditorScrollbar > 1, "Editor scrollbar click should scroll the editor down (top line = $editorLineAfterEditorScrollbar)")
+        assertNearThePaneTop("Bloc 1")
+
+        // Clicking the pane's scrollbar track below the thumb scrolls the pane down while the editor stays put
+        val paneScroller = scrollerOf(isEditor = false)
+        assertTrue(paneText("Texte 3") == null, "Texte 3 should not be visible before scrolling the pane down")
+        val paneTrackY = paneScroller.bottom - 40f
+        screen.clickAt(791f, paneTrackY)
+        letItMove()
+        assertEquals(editorLineAfterEditorScrollbar, editorTopLine())
+        val texte3 = assertNotNull(paneText("Texte 3"), "Pane scrollbar click should scroll the pane down to Texte 3")
+        assertTrue(
+            texte3.top >= paneScroller.top - 5f && texte3.bottom <= paneScroller.bottom + 5f,
+            "Texte 3 should be visible in pane after scrollbar click (texte3=$texte3, paneScroller=$paneScroller)"
+        )
     }
 
     @Test
@@ -430,36 +518,6 @@ class ScrollSyncTest {
     }
 
     @Test
-    fun offThePaneStaysWhereItIs() = runBlocking {
-        app.userPreferencesRepository.setScrollSync(false)
-        openTheNote()
-
-        scrollTheEditorTo(lineOf("# Bloc 7"))
-
-        assertEquals(lineOf("# Bloc 7"), editorTopLine())
-        assertNearThePaneTop("Bloc 1")
-    }
-
-    @Test
-    fun bothEditorAndPaneScrollbarsScrollAndLeadTheOtherView() = runBlocking {
-        openTheNote()
-        assertEquals(1, editorTopLine())
-
-        // Clicking the editor's scrollbar track below the thumb scrolls the editor down and the pane follows
-        val editorScroller = scrollerOf(isEditor = true)
-        screen.clickAt(half - 7f, editorScroller.bottom - 40f)
-        letItMove()
-        val editorLineAfterEditorScrollbar = editorTopLine()
-        assertTrue(editorLineAfterEditorScrollbar > 1, "Editor scrollbar click should scroll the editor down (top line = $editorLineAfterEditorScrollbar)")
-
-        // Clicking the pane's scrollbar track near the top scrolls the pane back up and the editor follows
-        val paneScroller = scrollerOf(isEditor = false)
-        screen.clickAt(800f - 11f, paneScroller.top + 10f)
-        letItMove()
-        assertTrue(editorTopLine() < editorLineAfterEditorScrollbar, "Pane scrollbar click should scroll the pane up and lead the editor")
-    }
-
-    @Test
     fun editingALineInEditorThenSwitchingToPaneShowsThatLine() = runBlocking {
         shownAlone = true
         val (folder, notes) = app.folder("Dossier", "Longue" to note)
@@ -474,8 +532,12 @@ class ScrollSyncTest {
         app.waitUntil("caret is at end of Texte 10") {
             app.cursor == note.indexOf("Texte 10") + "Texte 10".length
         }
+        letItMove()
+        screen.renderFrame()
         screen.typeText(" edite")
-        app.waitUntil("edit is in note") { "Texte 10 edite" in app.editorText }
+        app.waitUntil("edit is in note") {
+            "Texte 10 edite" in app.editorText
+        }
         letItMove()
 
         shownAlone = false
@@ -489,7 +551,7 @@ class ScrollSyncTest {
 
     @Test
     fun editingALineInShortEditorWithTallPaneThenSwitchingShowsThatLine() = runBlocking {
-        val short = (1..6).joinToString("\n\n") { "```graph-line Courbe $it\nx: [1, 2, 3, 4]\ny: [3, 1, 4, 2]\n```" } + "\n\nFin"
+        val short = (1..4).joinToString("\n\n") { "```graph-line Courbe $it\nx: [1, 2, 3, 4]\ny: [3, 1, 4, 2]\n```" } + "\n\nFin"
         note = short
         shownAlone = true
         val (folder, notes) = app.folder("Dossier", "Courte" to short)
@@ -503,8 +565,12 @@ class ScrollSyncTest {
         assertTrue(finLine.bottom <= editor.bottom, "expected short editor to fit without scrolling")
         screen.clickAt(finLine.right + 200f, finLine.center.y)
         app.waitUntil("caret is at end of Fin") { app.cursor == short.length }
+        letItMove()
+        screen.renderFrame()
         screen.typeText(" ok")
-        app.waitUntil("edit is in note") { "Fin ok" in app.editorText }
+        app.waitUntil("edit is in note") {
+            "Fin ok" in app.editorText
+        }
         letItMove()
 
         shownAlone = false
@@ -537,7 +603,7 @@ class ScrollSyncTest {
 
         shownAlone = true
         val targetLine = lineOf("Texte 10")
-        app.waitUntil("the editor opens on the edited line") { lineBounds(targetLine) != null }
+        waitUntilEditorLine("the editor opens on the edited line", targetLine)
         letItMove()
 
         val editedStart = app.editorText.indexOf("Texte 10 suite")
@@ -569,7 +635,7 @@ class ScrollSyncTest {
 
         shownAlone = true
         val targetLine = lineOf("| r12-38 |")
-        app.waitUntil("the editor opens on the edited table row") { lineBounds(targetLine) != null }
+        waitUntilEditorLine("the editor opens on the edited table row", targetLine)
         letItMove()
 
         val rowStart = app.editorText.indexOf("| r12-38z |")
@@ -596,7 +662,7 @@ class ScrollSyncTest {
         assertNearThePaneTop("Bloc 10", within = 30f)
 
         shownAlone = true
-        app.waitUntil("the editor is shown") { lineBounds(lineOf("# Bloc 10")) != null }
+        waitUntilEditorLine("the editor is shown", lineOf("# Bloc 10"))
         letItMove()
 
         // Switch back without touching editor
@@ -607,11 +673,13 @@ class ScrollSyncTest {
 
         // Editor (edit line) -> Pane (untouched) -> Editor
         shownAlone = true
-        app.waitUntil("the editor is shown") { lineBounds(lineOf("Texte 5")) != null }
+        waitUntilEditorLine("the editor is shown", lineOf("# Bloc 10"))
         scrollTheEditorTo(lineOf("Texte 5"))
         val line5 = assertNotNull(lineBounds(lineOf("Texte 5")))
         screen.clickAt(line5.right + 300f, line5.center.y)
         app.waitUntil("caret at end of Texte 5") { app.cursor == note.indexOf("Texte 5") + "Texte 5".length }
+        letItMove()
+        screen.renderFrame()
         screen.typeText(" aller")
         app.waitUntil("aller in note") { "Texte 5 aller" in app.editorText }
         letItMove()
@@ -621,7 +689,7 @@ class ScrollSyncTest {
         letItMove()
 
         shownAlone = true
-        app.waitUntil("editor comes back to Texte 5") { lineBounds(lineOf("Texte 5")) != null }
+        waitUntilEditorLine("editor comes back to Texte 5", lineOf("Texte 5"))
         letItMove()
         val editor = scrollerOf(isEditor = true)
         val bounds5 = assertNotNull(lineBounds(lineOf("Texte 5")))

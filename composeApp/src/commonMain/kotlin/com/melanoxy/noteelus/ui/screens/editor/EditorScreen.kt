@@ -255,6 +255,7 @@ fun EditorScreen(
             namesOf = editorUiState.suggestionNamesOf,
             onStep = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
             scrollbarModifier = Modifier.leadsTheScrollbar(scrollSync, SyncSide.Editor),
+            onEditorTextPress = remember(scrollSync) { scrollSync?.let { sync -> { sync.onEditorTextPress() } } },
             readOnly = isReadOnly,
             remoteCursors = remoteCursors,
         )

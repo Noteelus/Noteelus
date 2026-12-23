@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
+import com.melanoxy.noteelus.data.repository.noteRepository.PaneCursorPlacement
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyFormatTool
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
@@ -109,6 +110,7 @@ data class CompositionUiState(
     val onSyncReadOnly: () -> Unit = {},
     val remoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = MutableStateFlow(emptyList()),
     val onPaneCursorChange: (bufferId: Long, startSource: Int, endSource: Int) -> Unit = { _, _, _ -> },
+    val paneCursorPlacementStateFlow: StateFlow<PaneCursorPlacement?> = MutableStateFlow(null),
     // Opens an http/https link in the browser chosen for the current note (or its folder/container/space).
     // Returns true if launched in a chosen browser, false to fall back to the OS default UriHandler.
     val onOpenLink: ((String) -> Boolean)? = null,

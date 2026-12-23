@@ -1446,6 +1446,7 @@ class CompositionViewModel(
         onSyncReadOnly = ::syncOpenReadOnlyNote,
         remoteCursorsStateFlow = openNoteRemoteCursorsStateFlow,
         onPaneCursorChange = noteEditorSession::updatePaneCursor,
+        paneCursorPlacementStateFlow = noteEditorSession.paneCursorPlacementFlow,
     )
 
     init {
@@ -4472,9 +4473,14 @@ class CompositionViewModel(
     // While a text of the pane has the focus, the toolbar acts on it. A text that lost the focus
     // clears only its own, since the next one can take it first
     private fun onToolbarFocus(focus: NoteePaneFocus, hasFocus: Boolean) {
-        focus.searchStartOffset()?.let { noteEditorSession.recordPaneEdit(focus.bufferId, it) }
-        if (hasFocus) noteEditorSession.paneFocus = focus
-        else if (noteEditorSession.paneFocus === focus) noteEditorSession.paneFocus = null
+        val offset = focus.searchStartOffset()
+        offset?.let { noteEditorSession.recordPaneEdit(focus.bufferId, it) }
+        if (hasFocus) {
+            offset?.let { noteEditorSession.reportPaneCursorPlacement(focus.bufferId, it) }
+            noteEditorSession.paneFocus = focus
+        } else if (noteEditorSession.paneFocus === focus) {
+            noteEditorSession.paneFocus = null
+        }
     }
 
     // A block button of the toolbar with the focus in the pane: what it writes on an empty line goes

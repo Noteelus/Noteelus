@@ -928,8 +928,8 @@
     <string name="settings_auto_backup_where_android">В Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Последняя: %1$s</string>
     <string name="settings_auto_backup_where_android_app">В собственной папке приложения на телефоне: при удалении приложения эти копии пропадут</string>
-    <string name="settings_scroll_sync">Синхронная прокрутка</string>
-    <string name="settings_scroll_sync_detail">В режиме рядом редактор и просмотр прокручиваются вместе</string>
+    <string name="settings_scroll_sync">Переход к курсору</string>
+    <string name="settings_scroll_sync_detail">В режиме рядом другая панель переходит к позиции курсора</string>
     <string name="settings_align_tables">Выравнивать столбцы таблиц</string>
     <string name="settings_align_tables_detail">Только на экране: текст заметки не меняется</string>
     <string name="settings_show_identifiers">Показывать идентификаторы</string>
