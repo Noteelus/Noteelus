@@ -176,7 +176,7 @@ class SealedSyncLeftoversTest {
         val row = checkNotNull(b.database.sealedDao().sealedSyncRow("note", noteOnB.uuid))
         assertEquals(row.bytesSha256, checkNotNull(b.database.sealedDao().note(noteOnB.id)).sha())
 
-        a.synced()
+        // A has not seen B's edit yet: once it has, it refuses the removal (FilesNotLocal)
         assertEquals(VaultAnswer.Done, a.vaultHere().removeEncryption(box, CONTAINER_PASSWORD.toCharArray()))
         repeat(2) { a.synced() }
         assertFalse(a.containerNamed("Coffre").isEncrypted)
@@ -195,7 +195,11 @@ class SealedSyncLeftoversTest {
         // files' pass's folder apart from the vault's: given to it as the app's one folder holds it
         b.file(stored, sound)
         b.syncedWithFiles()
+        // A wrote the note in clear without B's edit: B is asked, and keeps its own text
+        b.sync.resolve(b.conflicts().single(), ConflictChoice.ThisDevice)
+        b.syncedWithFiles()
         a.syncedWithFiles()
+        assertTrue(stored in a.notes().single { it.title == "Note $marker" }.content)
         assertContentEquals(sound, a.fileOrNull(stored))
     }
 }

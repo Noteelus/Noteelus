@@ -464,8 +464,13 @@ class NoteFiles(
         // Drive since its last unlock) is its only copy
         val unnamed = notNamed - borderKept
         if (unnamed.isEmpty()) return emptySet()
+        // The list for Drive is written before any file goes: a kill between the two never leaves a
+        // file deleted here that Drive is not told of. Those that stay after all leave the list
+        val leaving = lock.withLock { unnamed.filterNot { it in keptThisRun } }
+        if (leaving.isEmpty()) return emptySet()
+        storage.markFilesGone(leaving)
         val gone = mutableSetOf<String>()
-        for (name in unnamed) {
+        for (name in leaving) {
             val handled = lock.withLock {
                 if (name in keptThisRun) false
                 else if (name in onDisk) {
@@ -484,7 +489,9 @@ class NoteFiles(
                 gone += name
             }
         }
+        storage.forgetFilesGone(leaving - gone)
         if (gone.isNotEmpty()) {
+            // Said again: a pass of Drive that ran meanwhile dropped the names of the files still here
             storage.markFilesGone(gone)
             gone.forEach { name ->
                 runCatching { dao.deleteDocumentFileRows(name) }

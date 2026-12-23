@@ -90,7 +90,8 @@ class CrashLogTest {
         )
 
         val log = manager.readCrashLog()!!
-        assertContains(log, "[vault] opened_copy_exception (ext=none)")
+        assertContains(log, "[vault] opened_copy_exception")
+        assertFalse(log.contains("ext="), "the details are kept out while a container is open")
         assertContains(log, "java.lang.IllegalStateException")
         assertFalse(log.contains("TopSecretNoteTitle"))
     }

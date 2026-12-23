@@ -310,7 +310,8 @@ class BorderHostileTest {
             assertNull(checkNotNull(app.row(one)).sealedHead)
             assertNull(checkNotNull(app.row(two)).sealedHead)
             assertTrue(File(app.folder, a).exists() && File(app.folder, b).exists())
-            assertEquals(emptyList(), File(app.folder, "sealed/$uuid").list().orEmpty().toList(), "no sealed copy, no part")
+            // The key's fingerprint stays beside the sealed files, whatever they are
+            assertEquals(emptyList(), File(app.folder, "sealed/$uuid").list().orEmpty().toList() - "key.fp", "no sealed copy, no part")
             watched.refused = null
             assertEquals(PasteOutcome.Pasted, app.repository.pasteAcross(goIn, "(copie)", exits = app.vault.passesOut()))
             assertEquals(emptyList(), app.rowsBreakingTheRule())

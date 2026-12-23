@@ -173,7 +173,7 @@ class DriveBackgroundSyncTest {
             backgroundSync = SpyBackgroundSync(),
             filesAfterNotes = true,
         )
-        assertFalse(coldStartSync.hasPendingWork(), "note text itself is already synced")
+        assertTrue(coldStartSync.hasPendingWork(), "the picture is still to send")
 
         val outcome = coldStartSync.flushForBackground(includeFiles = true)
 

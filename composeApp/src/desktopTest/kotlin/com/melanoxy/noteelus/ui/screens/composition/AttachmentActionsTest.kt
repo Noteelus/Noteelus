@@ -526,7 +526,7 @@ class AttachmentActionsTest {
     }
 
     @Test
-    fun posterAtLogsSealedTrueForOnlineOnlyEncryptedVideoFailure() = runBlocking {
+    fun posterAtLogsAnEncryptedVideoFailureWithNoDetails() = runBlocking {
         val storage = InMemoryFileStorageManager()
         AppDiagnostics.install(storage) { true }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -576,9 +576,9 @@ class AttachmentActionsTest {
                 assertNull(actions.posterAt(onlineEncryptedFile, 640, 25_000L))
                 assertTrue(
                     storage.crashLog.any {
-                        "poster_scrub_failed" in it && "sealed=true" in it && "online=true" in it
+                        "poster_scrub_failed" in it && "sealed=" !in it && "decode failed" !in it
                     },
-                    "Expected poster_scrub_failed with sealed=true online=true, got: ${storage.crashLog}",
+                    "Expected poster_scrub_failed without its details nor its message, got: ${storage.crashLog}",
                 )
             }
         } finally {

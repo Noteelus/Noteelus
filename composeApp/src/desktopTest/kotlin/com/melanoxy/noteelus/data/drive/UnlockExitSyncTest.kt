@@ -484,15 +484,14 @@ class UnlockExitSyncTest {
         restarted.sync.fetchAttachments(setOf(storedVideo))
         withTimeout(2_000) { filePassEntered.await() }
 
-        assertFalse(
-            restarted.sync.hasPendingWork(),
-            "fetchAttachments in read-only mode must not mark pending exit work",
-        )
         withTimeout(1_000) {
             restarted.sync.flush()
         }
         assertFalse(releaseFilePass.isCompleted, "flush must return without waiting for fetchAttachments")
+        // Until Drive's list of files is known here, a file of this device counts as still to send
+        assertTrue(restarted.sync.hasPendingWork(), "a file not known to be on Drive was called sent")
         releaseFilePass.complete(Unit)
+        withTimeout(10_000) { while (restarted.sync.hasPendingWork()) delay(20) }
     }
 
     @Test

@@ -317,8 +317,9 @@ class ImportZipTest {
 
         waitForSnackbar("Notes importées : 2")
         val tree = app.noteRepository.getSpacesTreeFlow().first()
-        assertEquals(listOf("Personnel", "Travail"), tree.spaces.map { it.space.name })
-        assertEquals(listOf("PersoNote"), tree.spaces[0].tree.folders.single { it.folder.name == "Inbox" }.notes.map { it.title })
-        assertEquals(listOf("WorkNote"), tree.spaces[1].tree.containers.single { it.container.name == "Projets" }.notes.map { it.title })
+        // Beside the Space that was here already
+        assertEquals(listOf("Personal", "Personnel", "Travail"), tree.spaces.map { it.space.name })
+        assertEquals(listOf("PersoNote"), tree.spaces[1].tree.folders.single { it.folder.name == "Inbox" }.notes.map { it.title })
+        assertEquals(listOf("WorkNote"), tree.spaces[2].tree.containers.single { it.container.name == "Projets" }.notes.map { it.title })
     }
 }

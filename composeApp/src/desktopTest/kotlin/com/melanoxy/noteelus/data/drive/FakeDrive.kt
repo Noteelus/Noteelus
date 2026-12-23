@@ -30,8 +30,9 @@ import kotlin.time.Instant
 // Google Drive v3 as sync uses it, in memory, behind a Ktor MockEngine: the folders and files,
 // trashing that reaches into a trashed folder as Drive's does, the multipart uploads, the pages of
 // a listing, the tokens it takes. Each device makes its own engine on the same Drive
-// idPrefix: the ids of another Google account never meet this one's, as on Drive
-class FakeDrive(private val idPrefix: String = "file") {
+// idPrefix: the ids of another Google account never meet this one's, as on Drive. Long enough for
+// the app to take them for ids of Drive (10 characters or more)
+class FakeDrive(private val idPrefix: String = "fakeDriveFile") {
 
     class File(
         val id: String,
@@ -99,6 +100,8 @@ class FakeDrive(private val idPrefix: String = "file") {
     )
 
     private val changeSnapshots = mutableMapOf<String, Map<String, FileSnapshot>>()
+    private val goneForGood = mutableListOf<String>() // in order, for the changes that say a file is gone
+    private val goneAtToken = mutableMapOf<String, Int>()
     private val changePageCursors = mutableMapOf<String, Pair<List<JsonObject>, String>>()
 
     private fun snapshotOf(file: File): FileSnapshot = FileSnapshot(
@@ -114,6 +117,13 @@ class FakeDrive(private val idPrefix: String = "file") {
         size = if (file.isFolder) null else (file.reportedSize ?: file.bytes?.size?.toLong() ?: file.content.encodeToByteArray().size.toLong()),
         hasThumb = file.thumbnailBytes != null,
     )
+
+    private fun newChangeToken(): String {
+        val token = "$idPrefix-chg-${nextChangeSeq++}"
+        changeSnapshots[token] = files.values.associate { it.id to snapshotOf(it) }
+        goneAtToken[token] = goneForGood.size
+        return token
+    }
 
     fun expireChangeTokens() {
         changeSnapshots.clear()
@@ -185,6 +195,7 @@ class FakeDrive(private val idPrefix: String = "file") {
     fun deleteForGoodByHand(file: File) {
         childrenOf(file).forEach { deleteForGoodByHand(it) }
         files.remove(file.id)
+        goneForGood += file.id
     }
 
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
@@ -220,10 +231,10 @@ class FakeDrive(private val idPrefix: String = "file") {
                 ((request.url.host == "drive.google.com" && request.url.encodedPath == "/uc") ||
                     (request.url.host == "drive.usercontent.google.com" && request.url.encodedPath == "/download")) ->
                 answerPublicDownload(request)
-            token !in validTokens -> 401 to """{"error":{"code":401,"errors":[{"reason":"authError"}]}}"""
-            request.method == HttpMethod.Get &&
-                request.url.host == "lh3.googleusercontent.com" &&
-                request.url.encodedPath.startsWith("/drive/thumb/") -> {
+            // A thumbnail's link opens by itself: the account's token never goes to its host
+            isThumbnail(request) && token != null -> 403 to "{}"
+            token !in validTokens && !isThumbnail(request) -> 401 to """{"error":{"code":401,"errors":[{"reason":"authError"}]}}"""
+            isThumbnail(request) -> {
                 val idAndSize = request.url.encodedPath.removePrefix("/drive/thumb/")
                 val targetId = idAndSize.substringBefore('=')
                 val thumb = files[targetId]?.thumbnailBytes
@@ -249,6 +260,10 @@ class FakeDrive(private val idPrefix: String = "file") {
         }
         return Triple(answer, extra, mediaBytes)
     }
+
+    private fun isThumbnail(request: HttpRequestData) = request.method == HttpMethod.Get &&
+        request.url.host == "lh3.googleusercontent.com" &&
+        request.url.encodedPath.startsWith("/drive/thumb/")
 
     // The bytes of the answer, for a file sent as bytes
     private var mediaBytes: ByteArray? = null
@@ -323,8 +338,7 @@ class FakeDrive(private val idPrefix: String = "file") {
             return 200 to """{"user":{"emailAddress":"$accountEmail"},"storageQuota":{"usage":"$quotaUsageBytes"$limit}}"""
         }
         if (path == "/drive/v3/changes/startPageToken" && request.method == HttpMethod.Get) {
-            val token = "$idPrefix-chg-${nextChangeSeq++}"
-            changeSnapshots[token] = files.values.associate { it.id to snapshotOf(it) }
+            val token = newChangeToken()
             return 200 to """{"startPageToken":"$token"}"""
         }
         if (path == "/drive/v3/changes" && request.method == HttpMethod.Get) {
@@ -476,7 +490,8 @@ class FakeDrive(private val idPrefix: String = "file") {
             val oldSnap = changeSnapshots[pageToken]
                 ?: return 400 to """{"error":{"code":400,"errors":[{"reason":"invalid"}]}}"""
             val entries = mutableListOf<JsonObject>()
-            for (removedId in oldSnap.keys - files.keys) {
+            // A file made and deleted since the token is said to be gone too, as Drive does
+            for (removedId in oldSnap.keys + goneForGood.drop(goneAtToken[pageToken] ?: 0) - files.keys) {
                 entries += buildJsonObject {
                     put("fileId", removedId)
                     put("removed", true)
@@ -491,8 +506,7 @@ class FakeDrive(private val idPrefix: String = "file") {
                     }
                 }
             }
-            val newToken = "$idPrefix-chg-${nextChangeSeq++}"
-            changeSnapshots[newToken] = files.values.associate { it.id to snapshotOf(it) }
+            val newToken = newChangeToken()
             entries to newToken
         }
         val size = minOf(requestedPageSize, maxPageSize).coerceAtLeast(1)

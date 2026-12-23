@@ -72,8 +72,9 @@ class SealedPieceTest {
     // the info of a file key's derivation
     @Test
     fun noPieceKindIsAFile() {
-        assertEquals(listOf("note-head", "note-body", "folder-head", "file-poster"), PieceKind.entries.map { it.label })
+        assertEquals(listOf("note-head", "note-body", "folder-head", "file-poster", "semantic-index"), PieceKind.entries.map { it.label })
         assertEquals("file", FILE_LABEL)
+        assertTrue(PieceKind.entries.none { it.label == FILE_LABEL })
     }
 
     @Test
