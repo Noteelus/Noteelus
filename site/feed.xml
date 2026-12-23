@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-22T00:00:00Z</updated>
+  <updated>2026-12-23T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.277</id>
+    <title>Noteelus v1.0.277</title>
+    <updated>2026-12-23T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.277"/>
+    <summary type="text">- Added image embeds and interactive checkboxes inside Notee 1 tables. - Upgraded the video Media Editor with Zoom, Spotlight, Blur, and Speed effects, a hover-expanding effects pill with timeline drag-and-drop, a restart-from-beginning control, and a refined scissors icon. - Upgraded the screenshot Annotation Editor with a Background Tool (abstract wallpapers and live effect sliders), movable and editable annotations with live curved arrows, compact grouped tool capsules and dropdown pills, and click-elsewhere deselection. - Added a 3-2-1 recording countdown overlay with macOS video pre-warm,</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.271</id>
     <title>Noteelus v1.0.271</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-17T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.242"/>
     <summary type="text">- Refined the Notes Map Swiss Topographic Field: restored connectivity-scaled dot shapes with specular glints, original on-line borderless % similarity pills, and cluster-size-proportional contour relief (2 quiet rings for 2-node pairs up to 5–6 rings for larger clusters).</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.241</id>
-    <title>Noteelus v1.0.241</title>
-    <updated>2026-12-17T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.241"/>
-    <summary type="text">- Redesigned the Notes Map canvas as a minimalist Swiss Topographic Field powered by a real-time multiplatform SkSL/AGSL elevation-contour shader (Desktop, iOS, and Android 13+ with Canvas fallback): crisp analytic-gradient Swisstopo contour hairlines with subtle plateau tint and outer glow around each semantic cluster, an adaptive + architectural survey grid, understated single-ring focus selection with curved directional similarity arrows and tucked % badges, and per-island texture caching for zero-cost panning and inspector transitions.</summary>
   </entry>
 </feed>

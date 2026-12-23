@@ -245,12 +245,12 @@ fun buildVideoExportPlan(
         val rs = range.first
         val re = range.last
         if (re <= rs) continue
-        val splits = sortedSetOf(rs, re)
+        val splits = mutableSetOf(rs, re)
         for (sp in speedSpans) {
             if (sp.startMs in (rs + 1)..(re - 1)) splits += sp.startMs
             if (sp.endMs in (rs + 1)..(re - 1)) splits += sp.endMs
         }
-        val pts = splits.toList()
+        val pts = splits.sorted()
         for (i in 0 until pts.lastIndex) {
             val s = pts[i]
             val e = pts[i + 1]

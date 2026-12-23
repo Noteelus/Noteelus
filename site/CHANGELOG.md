@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.277] - 2026-12-23
+- Added image embeds and interactive checkboxes inside **Notee 1 tables**.
+- Upgraded the video **Media Editor** with **Zoom**, **Spotlight**, **Blur**, and **Speed** effects, a hover-expanding effects pill with timeline drag-and-drop, a restart-from-beginning control, and a refined scissors icon.
+- Upgraded the screenshot **Annotation Editor** with a **Background Tool** (abstract wallpapers and live effect sliders), movable and editable annotations with live curved arrows, compact grouped tool capsules and dropdown pills, and click-elsewhere deselection.
+- Added a **3-2-1 recording countdown** overlay with macOS video pre-warm, recording audio dropdown and crosshair settings, direct Capture settings access from the tray gear, and fixed macOS region-selector crosshair tracking and OCR dimming overlay dismissal.
+- Redesigned the mobile navigation drawer with a split rail and pill search header, renamed the **Files** library to **Media**, and fixed tile menu hover jitter and narrow-panel settings dropdowns.
+- Formatted copied encrypted-container recovery keys as two 4-group lines matching the display, improved clipboard copy/paste reliability across LAN Space, Pretty View, and the tray popover, and added automatic detection of Gemini CLI and Gemini.app in MCP settings.
+
 ## [1.0.271] - 2026-12-22
 - Fixed a staging race between background update pre-download and manual **Download & install** that caused delta updates to fall back to the full installer, and added cooperative patch cancellation plus delta fallback diagnostics.
 - Added smooth edge fade on overflowing note tabs before trailing icons.
