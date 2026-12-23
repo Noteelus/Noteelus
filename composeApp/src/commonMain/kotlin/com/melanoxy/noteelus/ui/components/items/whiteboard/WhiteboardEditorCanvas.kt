@@ -235,7 +235,9 @@ fun WhiteboardEditorCanvas(
     onDropExplorerNotes: ((List<ExplorerElement>, BoardPoint) -> Unit)? = null,
 ) {
     val colors = Notee.colors
-    val textMeasurer = rememberTextMeasurer()
+    // The board measures all its texts in the draw pass: the default cache of 8 would thrash
+    val textMeasurer = rememberTextMeasurer(cacheSize = 256)
+    val elementIndexCache = remember { WhiteboardElementIndexCache() }
     val sansFont = NoteeFontFamily()
     val canvasFocusRequester = remember { FocusRequester() }
     val latestOnOpenNoteCard by rememberUpdatedState(onOpenNoteCard)
@@ -553,6 +555,7 @@ fun WhiteboardEditorCanvas(
                     showBackdrop = true,
                     isPdfExport = false,
                 ),
+                indexCache = elementIndexCache,
             )
         }
 

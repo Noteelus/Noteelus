@@ -1158,28 +1158,28 @@ fun ExplorerContent(
             }
         }
     }
-    val lexicalDeepResults = remember(deepSearchCorpus, searchQuery, fileInNoteTemplate) {
-        if (searchQuery.isBlank()) {
-            DeepSearchResults(
-                query = searchQuery,
-                lockedContainerCount = deepSearchCorpus.lockedContainerCountAll,
-            )
-        } else {
+    var computedLexicalResults by remember { mutableStateOf<DeepSearchResults?>(null) }
+    var hybridDeepResults by remember { mutableStateOf<DeepSearchResults?>(null) }
+    LaunchedEffect(deepSearchCorpus, noteUuidByNoteId, searchQuery, fileInNoteTemplate) {
+        val trimmed = searchQuery.trim()
+        if (trimmed.length < 2) hybridDeepResults = null
+        if (trimmed.isEmpty()) {
+            computedLexicalResults = null
+            return@LaunchedEffect
+        }
+        val formatter: (String) -> String = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) }
+        // Full-text search over every note: off the UI thread
+        val lexical = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             DeepSearchEngine.search(
                 corpus = deepSearchCorpus,
                 rawQuery = searchQuery,
                 scope = DeepSearchScope.ALL_SPACES,
                 maxPerNote = 1,
-                attachedInNoteFormatter = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) },
+                attachedInNoteFormatter = formatter,
             )
         }
-    }
-    var hybridDeepResults by remember { mutableStateOf<DeepSearchResults?>(null) }
-    LaunchedEffect(deepSearchCorpus, noteUuidByNoteId, searchQuery, fileInNoteTemplate) {
-        val trimmed = searchQuery.trim()
-        if (trimmed.length < 2) {
-            hybridDeepResults = null
-        } else {
+        computedLexicalResults = lexical
+        if (trimmed.length >= 2) {
             kotlinx.coroutines.delay(140L)
             val hits = SemanticSearchBridge.searchNotesAndFiles(
                 query = trimmed,
@@ -1193,18 +1193,25 @@ fun ExplorerContent(
             } else {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     DeepSearchHybridMerger.merge(
-                        lexical = lexicalDeepResults,
+                        lexical = lexical,
                         semanticHits = hits,
                         corpus = deepSearchCorpus,
                         noteUuidByNoteId = noteUuidByNoteId,
                         scope = DeepSearchScope.ALL_SPACES,
                         maxTotal = 60,
-                        attachedInNoteFormatter = { noteTitle -> fileInNoteTemplate.replace("%1\$s", noteTitle) },
+                        attachedInNoteFormatter = formatter,
                     )
                 }
             }
         }
     }
+    // Only results of the query now typed are shown; until they arrive there are none
+    val currentLexicalResults = computedLexicalResults?.takeIf { searchQuery.isNotBlank() && it.query == searchQuery }
+    val isSearchPending = searchQuery.isNotBlank() && currentLexicalResults == null
+    val lexicalDeepResults = currentLexicalResults
+        ?: remember(searchQuery, deepSearchCorpus.lockedContainerCountAll) {
+            DeepSearchResults(query = searchQuery, lockedContainerCount = deepSearchCorpus.lockedContainerCountAll)
+        }
     val explorerDeepResults = remember(lexicalDeepResults, hybridDeepResults, searchQuery) {
         hybridDeepResults?.takeIf { it.query == searchQuery } ?: lexicalDeepResults
     }
@@ -1469,7 +1476,7 @@ fun ExplorerContent(
                         showDates = sortMode == SortMode.Date,
                         drag = sharedDrag,
                     )
-                    if (isFiltered && displayedElements.isEmpty()) {
+                    if (isFiltered && displayedElements.isEmpty() && !isSearchPending) {
                         Text(
                             text = stringResource(
                                 if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
@@ -1524,7 +1531,12 @@ fun ExplorerContent(
                         }
                         val hasSharedMatches = searchQuery.isNotBlank() && !favouritesOnly &&
                             explorerDeepResults.groups.any { it.isSharedWithMe }
-                        if (isFiltered && (hasOtherSpaceMatches || hasSharedMatches)) {
+                        // While a search runs, the list keeps the layout it had
+                        val crossSpaceLayout = remember { booleanArrayOf(false) }
+                        if (!isSearchPending) crossSpaceLayout[0] = hasOtherSpaceMatches || hasSharedMatches
+                        val showCrossSpaceList = hasOtherSpaceMatches || hasSharedMatches ||
+                            (isSearchPending && crossSpaceLayout[0])
+                        if (isFiltered && showCrossSpaceList) {
                             UnifiedCrossSpaceMatchesList(
                                 spacesTree = filteredSpacesTree,
                                 activeSpaceId = activeSpaceEntity.id,
@@ -1554,7 +1566,7 @@ fun ExplorerContent(
                                 },
                             )
                         } else if (isFiltered) {
-                            if (displayedElements.isEmpty()) {
+                            if (displayedElements.isEmpty() && !isSearchPending) {
                                 Text(
                                     text = stringResource(
                                         if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result

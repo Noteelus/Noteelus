@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.data.whiteboard.WhiteboardHistory
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardJsonCodec
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardOperations
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditorState
+import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardElementIndexCache
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardTool
 import kotlin.math.abs
 import kotlin.test.Test
@@ -235,5 +236,21 @@ class WhiteboardGeometryAndOpsTest {
         }
         val firstAfterSelectedEdit = state.document.elements.first { it.id == "pen_s" } as BoardElement.Freehand
         assertEquals(BoardStrokeWidth.THICK, firstAfterSelectedEdit.strokeWidth)
+    }
+
+    @Test
+    fun drawIndexIsKeptForTheSameListAndRebuiltForAnotherOne() {
+        val low = BoardElement.TextBlock(id = "low", x = 0f, y = 0f, width = 10f, height = 10f, zIndex = 1)
+        val high = BoardElement.TextBlock(id = "high", x = 0f, y = 0f, width = 10f, height = 10f, zIndex = 2)
+        val cache = WhiteboardElementIndexCache()
+        val elements = listOf<BoardElement>(high, low)
+
+        val first = cache.indexFor(elements, null)
+        assertEquals(listOf<BoardElement>(low, high), first.sortedNonFrames)
+        assertTrue(first === cache.indexFor(elements, null))
+
+        val preview = BoardElement.TextBlock(id = "preview", x = 0f, y = 0f, width = 10f, height = 10f, zIndex = 0)
+        assertEquals(listOf<BoardElement>(preview, low, high), cache.indexFor(elements, preview).sortedNonFrames)
+        assertEquals(listOf<BoardElement>(low), cache.indexFor(listOf<BoardElement>(low), null).sortedNonFrames)
     }
 }

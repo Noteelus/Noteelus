@@ -452,7 +452,7 @@ fun SettingsScreen(
     val lanReceiveAskConfirmation by userPreferencesRepository.lanReceiveAskConfirmationFlow.collectAsState()
     val lanReceiveDestination by userPreferencesRepository.lanReceiveDestinationFlow.collectAsState()
     val lanReceiveDiskFolder by userPreferencesRepository.lanReceiveDiskFolderFlow.collectAsState()
-    val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
+    val trashedNotes by remember(noteRepository) { noteRepository.getTrashFlow() }.collectAsState(emptyList())
     val spaces by remember(noteRepository) { noteRepository.spacesFlow }.collectAsState(emptyList())
     val spacesTree by remember(noteRepository) { noteRepository.getSpacesTreeFlow() }.collectAsState(SpacesTree())
     val sharedOutItems by remember(sharedDriveService) {

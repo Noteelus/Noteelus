@@ -743,6 +743,8 @@ private fun DrawScope.drawGlobe3D(
     val cy = size.height * (0.5f + panY)
     val radius = min(size.width, size.height) * 0.415f * zoom
     val center = Offset(cx, cy)
+    val cosPitch = cos(pitch * DEG)
+    val sinPitch = sin(pitch * DEG)
 
     // Quiet architectural contact shadow below sphere
     drawOval(
@@ -789,7 +791,7 @@ private fun DrawScope.drawGlobe3D(
                 val path = Path()
                 var pen = false
                 for (lon in -180..180 step sampleStep) {
-                    val p = project3D(lat.toFloat(), lon.toFloat(), yaw, pitch)
+                    val p = project3D(lat.toFloat(), lon.toFloat(), yaw, cosPitch, sinPitch)
                     if (p.z > 0.01f) {
                         val sx = cx + p.x * radius
                         val sy = cy - p.y * radius
@@ -802,7 +804,7 @@ private fun DrawScope.drawGlobe3D(
                 val path = Path()
                 var pen = false
                 for (lat in -84..84 step sampleStep) {
-                    val p = project3D(lat.toFloat(), lon.toFloat(), yaw, pitch)
+                    val p = project3D(lat.toFloat(), lon.toFloat(), yaw, cosPitch, sinPitch)
                     if (p.z > 0.01f) {
                         val sx = cx + p.x * radius
                         val sy = cy - p.y * radius
@@ -835,28 +837,28 @@ private fun DrawScope.drawGlobe3D(
                 val shDy = (3.4f * reliefBlend).dp.toPx()
                 val shadowCol = palette.paperShadow.copy(alpha = palette.paperShadow.alpha * 0.52f * reliefBlend)
                 for (ring in atlas.landRings) {
-                    drawProjected3DRing(ring.subdivided, cx + shDx, cy + shDy, radius, yaw, pitch, shadowCol, null, 0f)
+                    drawProjected3DRing(ring.subdivided, cx + shDx, cy + shDy, radius, yaw, cosPitch, sinPitch, shadowCol, null, 0f)
                 }
             }
             val landCol = palette.landFill.copy(alpha = reliefBlend)
             val coastCol = palette.coast.copy(alpha = palette.coast.alpha * reliefBlend)
             val coastW = (0.75.dp + 0.15.dp * reliefBlend).toPx()
             for (ring in atlas.landRings) {
-                drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, landCol, coastCol, coastW)
+                drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, cosPitch, sinPitch, landCol, coastCol, coastW)
             }
             if (showVisited && visitedIsos.isNotEmpty()) {
                 val visFill = palette.accent.copy(alpha = (if (palette.isDark) 0.24f else 0.20f) * reliefBlend)
                 for (country in atlas.countries) {
                     if (country.iso !in visitedIsos) continue
                     for (ring in country.rings) {
-                        drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, visFill, null, 0f)
+                        drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, cosPitch, sinPitch, visFill, null, 0f)
                     }
                 }
             }
         } else {
             // Very soft land tint underneath world dots so continents hold cohesive presence
             for (ring in atlas.landRings) {
-                drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, palette.landWash, null, 0f)
+                drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, cosPitch, sinPitch, palette.landWash, null, 0f)
             }
         }
 
@@ -865,7 +867,7 @@ private fun DrawScope.drawGlobe3D(
             val visColor = palette.accent.copy(alpha = (if (palette.isDark) 0.85f else 0.78f) * dotsBlend)
             val baseColor = palette.dotBase.copy(alpha = palette.dotBase.alpha * dotsBlend)
             for (dot in atlas.dots) {
-                val p = project3D(dot.lat, dot.lon, yaw, pitch)
+                val p = project3D(dot.lat, dot.lon, yaw, cosPitch, sinPitch)
                 if (p.z <= 0.03f) continue
                 val fade = (p.z * 2.3f).coerceIn(0f, 1f)
                 val isVis = showVisited && dot.countryIndex in visitedCountryIndices
@@ -916,7 +918,7 @@ private fun DrawScope.drawGlobe3D(
                     val shadowPath = Path()
                     var pen = false
                     for (pt in arc) {
-                        val p = project3D(pt.lat, pt.lon, yaw, pitch)
+                        val p = project3D(pt.lat, pt.lon, yaw, cosPitch, sinPitch)
                         if (p.z > 0.01f) {
                             val sx = cx + p.x * radius
                             val sy = cy - p.y * radius
@@ -934,7 +936,7 @@ private fun DrawScope.drawGlobe3D(
             val routePath = Path()
             var pen = false
             for (pt in arc) {
-                val p = project3D(pt.lat, pt.lon, yaw, pitch)
+                val p = project3D(pt.lat, pt.lon, yaw, cosPitch, sinPitch)
                 val minZ = if (pt.alt > 0.01f) -sqrt(2f * pt.alt) * 0.45f else 0.01f
                 if (p.z > minZ) {
                     val rLift = radius * (1f + pt.alt)
@@ -962,7 +964,7 @@ private fun DrawScope.drawGlobe3D(
     // 3D Pins + non-overlapping editorial leader labels
     val visiblePins = ArrayList<ProjectedPin>(stops.size)
     stops.forEachIndexed { idx, s ->
-        val p = project3D(s.lat.toFloat(), s.lon.toFloat(), yaw, pitch)
+        val p = project3D(s.lat.toFloat(), s.lon.toFloat(), yaw, cosPitch, sinPitch)
         if (p.z <= 0.04f) return@forEachIndexed
         val pt = Offset(cx + p.x * radius, cy - p.y * radius)
         drawGeoPin(pt, idx, activeIndex, palette, alpha = (p.z * 3.0f).coerceIn(0f, 1f))
@@ -977,7 +979,8 @@ private fun DrawScope.drawProjected3DRing(
     cy: Float,
     radius: Float,
     yaw: Float,
-    pitch: Float,
+    cosPitch: Double,
+    sinPitch: Double,
     fill: Color?,
     stroke: Color?,
     strokeWidth: Float,
@@ -988,7 +991,7 @@ private fun DrawScope.drawProjected3DRing(
     val xs = FloatArray(n)
     val ys = FloatArray(n)
     for (i in 0 until n) {
-        val p = project3D(ring[i * 2 + 1], ring[i * 2], yaw, pitch)
+        val p = project3D(ring[i * 2 + 1], ring[i * 2], yaw, cosPitch, sinPitch)
         if (p.z > 0.001f) anyFront = true
         var px = p.x
         var py = p.y
@@ -1216,13 +1219,16 @@ private fun buildSmooth2DPath(
     val xFirst = sx(0)
     val yFirst = sy(0)
     path.moveTo((xLast + xFirst) * 0.5f, (yLast + yFirst) * 0.5f)
+    // Each vertex is projected once: the next one of a segment is the current one of the following
+    var cx = xFirst
+    var cy = yFirst
     for (i in 0 until n) {
-        val next = (i + 1) % n
-        val cx = sx(i)
-        val cy = sy(i)
-        val nx = sx(next)
-        val ny = sy(next)
+        val next = i + 1
+        val nx = if (next == n) xFirst else sx(next)
+        val ny = if (next == n) yFirst else sy(next)
         path.quadraticTo(cx, cy, (cx + nx) * 0.5f, (cy + ny) * 0.5f)
+        cx = nx
+        cy = ny
     }
     path.close()
     return path
@@ -1375,17 +1381,22 @@ private data class Vec3(val x: Float, val y: Float, val z: Float)
 private data class ArcPoint(val lat: Float, val lon: Float, val alt: Float)
 
 private fun project3D(lat: Float, lon: Float, yaw: Float, pitch: Float): Vec3 {
+    val pr = pitch * DEG
+    return project3D(lat, lon, yaw, cos(pr), sin(pr))
+}
+
+/** [cosPitch] and [sinPitch] are the same for every point of a frame: the caller computes them once. */
+private fun project3D(lat: Float, lon: Float, yaw: Float, cosPitch: Double, sinPitch: Double): Vec3 {
     val lr = lat * DEG
     val lo = (lon + yaw) * DEG
-    val pr = pitch * DEG
     val cosL = cos(lr)
     val x = cosL * sin(lo)
     val y0 = sin(lr)
     val z0 = cosL * cos(lo)
     return Vec3(
         x = x.toFloat(),
-        y = (y0 * cos(pr) - z0 * sin(pr)).toFloat(),
-        z = (y0 * sin(pr) + z0 * cos(pr)).toFloat(),
+        y = (y0 * cosPitch - z0 * sinPitch).toFloat(),
+        z = (y0 * sinPitch + z0 * cosPitch).toFloat(),
     )
 }
 

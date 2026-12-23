@@ -2440,7 +2440,7 @@ fun AgendaBoardTaskChip(
 @Composable
 fun AgendaBoardTaskDragGhost(
     taskView: AgendaTaskView,
-    pointerLocal: Offset,
+    pointerLocal: () -> Offset,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -2449,8 +2449,8 @@ fun AgendaBoardTaskDragGhost(
             .zIndex(50f)
             .offset {
                 IntOffset(
-                    (pointerLocal.x + 14f).roundToInt(),
-                    (pointerLocal.y + 12f).roundToInt(),
+                    (pointerLocal().x + 14f).roundToInt(),
+                    (pointerLocal().y + 12f).roundToInt(),
                 )
             }
             .alpha(0.90f)
@@ -2482,7 +2482,7 @@ fun AgendaSubtaskDragGhost(
     subtask: AgendaSubtask,
     targetDateIso: String?,
     today: AgendaDate,
-    pointerLocal: Offset,
+    pointerLocal: () -> Offset,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -2491,8 +2491,8 @@ fun AgendaSubtaskDragGhost(
             .zIndex(50f)
             .offset {
                 IntOffset(
-                    (pointerLocal.x + 14f).roundToInt(),
-                    (pointerLocal.y + 12f).roundToInt(),
+                    (pointerLocal().x + 14f).roundToInt(),
+                    (pointerLocal().y + 12f).roundToInt(),
                 )
             }
             .alpha(0.88f)

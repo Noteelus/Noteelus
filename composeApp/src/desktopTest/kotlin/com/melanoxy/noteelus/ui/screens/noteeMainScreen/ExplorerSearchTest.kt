@@ -175,4 +175,20 @@ class ExplorerSearchTest {
         clickClearSearch()
         waitForRows("Work", "Home")
     }
+
+    @Test
+    fun aNewQueryShowsItsOwnBodyMatchAndNotThePreviousOne() = runBlocking {
+        app.folder("Work", "Report" to "Analyse financiere trimestrielle", "Notes" to "Rien de particulier")
+        waitForRows("Work")
+
+        focusSearchBar()
+        screen.typeText("financiere")
+        waitForRows("Work", "Report")
+
+        clickClearSearch()
+        waitForRows("Work")
+        focusSearchBar()
+        screen.typeText("particulier")
+        waitForRows("Work", "Notes")
+    }
 }

@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -372,20 +373,30 @@ fun AgendaDesktopContent(
             }
             return parentUuid to slot
         }
-        val hoveredDropDateIso = if (draggingTemplate != null || draggingBoardTask != null || draggingSubtask != null) {
-            findDropTarget(dragPointerLocal)
-        } else {
-            null
+        // Derived, so that a pointer move recomposes only when the target under it changes. The
+        // find functions are keys: they capture this composition's state
+        val hoveredDropDateIso by remember(weekDayIsos, dayCoordsMap) {
+            derivedStateOf {
+                if (draggingTemplate != null || draggingBoardTask != null || draggingSubtask != null) {
+                    findDropTarget(dragPointerLocal)
+                } else {
+                    null
+                }
+            }
         }
-        val hoveredDropBoardStatus = if (draggingBoardTask != null) {
-            findBoardDropTarget(dragPointerLocal)
-        } else {
-            null
+        val hoveredDropBoardStatus by remember(boardColCoordsMap) {
+            derivedStateOf {
+                if (draggingBoardTask != null) findBoardDropTarget(dragPointerLocal) else null
+            }
         }
-        val hoveredSubtaskReorderTarget = if (draggingSubtask != null && hoveredDropDateIso == null) {
-            findSubtaskReorderTarget(dragPointerLocal)
-        } else {
-            null
+        val hoveredSubtaskReorderTarget by remember(weekDayIsos, dayCoordsMap) {
+            derivedStateOf {
+                if (draggingSubtask != null && hoveredDropDateIso == null) {
+                    findSubtaskReorderTarget(dragPointerLocal)
+                } else {
+                    null
+                }
+            }
         }
         val draggingSubtaskKey = draggingSubtask?.let { (parent, sub) -> parent.task.uuid to sub.id }
         val onSubtaskListCoordinatesKnown: (String, LayoutCoordinates?) -> Unit = { taskUuid, coords ->
@@ -788,7 +799,7 @@ fun AgendaDesktopContent(
         draggingBoardTask?.let { tv ->
             AgendaBoardTaskDragGhost(
                 taskView = tv,
-                pointerLocal = dragPointerLocal,
+                pointerLocal = { dragPointerLocal },
             )
         }
 
@@ -799,7 +810,7 @@ fun AgendaDesktopContent(
                 subtask = sub,
                 targetDateIso = hoveredDropDateIso,
                 today = today,
-                pointerLocal = dragPointerLocal,
+                pointerLocal = { dragPointerLocal },
             )
         }
     }

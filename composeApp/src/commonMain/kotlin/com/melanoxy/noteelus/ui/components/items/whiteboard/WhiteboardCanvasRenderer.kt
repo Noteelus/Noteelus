@@ -134,6 +134,29 @@ fun worldToScreen(world: BoardPoint, camera: BoardCamera): Offset =
         y = world.y * camera.zoom + camera.panY,
     )
 
+/** The lookups and draw order [drawWhiteboardDocument] derives from the elements. */
+class WhiteboardElementIndex(elements: List<BoardElement>) {
+    val byId: Map<String, BoardElement> = elements.associateBy { it.id }
+    val sortedFrames: List<BoardElement.Frame> = elements.filterIsInstance<BoardElement.Frame>().sortedBy { it.zIndex }
+    val sortedNonFrames: List<BoardElement> = elements.filter { it !is BoardElement.Frame }.sortedBy { it.zIndex }
+}
+
+/** Keeps the last index, rebuilt as soon as the element list or the preview element is another instance. */
+class WhiteboardElementIndexCache {
+    private var elements: List<BoardElement>? = null
+    private var preview: BoardElement? = null
+    private var index: WhiteboardElementIndex? = null
+
+    fun indexFor(elements: List<BoardElement>, preview: BoardElement?): WhiteboardElementIndex {
+        index?.let { if (this.elements === elements && this.preview === preview) return it }
+        val built = WhiteboardElementIndex(if (preview != null) elements + preview else elements)
+        this.elements = elements
+        this.preview = preview
+        index = built
+        return built
+    }
+}
+
 fun DrawScope.drawWhiteboardDocument(
     doc: WhiteboardDocument,
     camera: BoardCamera,
@@ -143,6 +166,7 @@ fun DrawScope.drawWhiteboardDocument(
     monoFontFamily: FontFamily,
     assets: WhiteboardRenderAssets = WhiteboardRenderAssets(),
     overlay: WhiteboardRenderOverlay = WhiteboardRenderOverlay(),
+    indexCache: WhiteboardElementIndexCache = WhiteboardElementIndexCache(),
 ) {
     val bg = WhiteboardPalette.canvasBackground(colors)
     drawRect(color = bg, size = size)
@@ -151,15 +175,10 @@ fun DrawScope.drawWhiteboardDocument(
         drawBackdrop(doc.backdrop, doc.gridSize, camera, colors)
     }
 
-    val allElements = if (overlay.previewElement != null) {
-        doc.elements + overlay.previewElement
-    } else {
-        doc.elements
-    }
-    val byId = allElements.associateBy { it.id }
-
-    val sortedFrames = allElements.filterIsInstance<BoardElement.Frame>().sortedBy { it.zIndex }
-    val sortedNonFrames = allElements.filter { it !is BoardElement.Frame }.sortedBy { it.zIndex }
+    val index = indexCache.indexFor(doc.elements, overlay.previewElement)
+    val byId = index.byId
+    val sortedFrames = index.sortedFrames
+    val sortedNonFrames = index.sortedNonFrames
 
     withTransform({
         translate(left = camera.panX, top = camera.panY)
