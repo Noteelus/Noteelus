@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.io.File
 import kotlin.random.Random
 
@@ -10,17 +11,13 @@ internal data class BenchNoteInput(
 )
 
 private fun resolveDemoDir(): File {
-    val inModule = File("src/commonMain/composeResources/files/demo")
-    if (inModule.isDirectory) return inModule
-    val fromRoot = File("composeApp/src/commonMain/composeResources/files/demo")
-    if (fromRoot.isDirectory) return fromRoot
-    error("Cannot locate demo notes directory from ${File(".").canonicalPath}")
+    val demo = RepoPaths.composeResource("files/demo")
+    if (demo.isDirectory) return demo
+    error("Cannot locate demo notes directory: $demo")
 }
 
 internal fun benchDocsDir(): File {
-    val cwd = File(".").canonicalFile
-    val root = if (File(cwd, "docs").isDirectory) cwd else cwd.parentFile
-    return File(root, "docs/design/pane-keys")
+    return RepoPaths.file("docs/design/pane-keys")
 }
 
 private val PRIORITY_DEMO_PREFIXES = listOf("lisbonne-", "idees-en-vrac", "bienvenue")

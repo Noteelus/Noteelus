@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.notee.NoteePictureCrop
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
 import kotlinx.coroutines.runBlocking
@@ -102,7 +103,7 @@ class DesktopMediaEditorEngineTest {
         if (PlatformUtil.current != Platform.MacOS || !MacAvVideoPlayer.isAvailable) return@runBlocking
         val tempDir = createTempDirectory("media-editor-video-test").toFile()
         try {
-            val chargement = File("src/commonMain/composeResources/files/demo/chargement.mp4")
+            val chargement = RepoPaths.composeResource("files/demo/chargement.mp4")
             assertTrue(chargement.exists(), "demo/chargement.mp4 must exist")
             val outCut = File(tempDir, "cut.mp4")
             val res = engine.exportVideoSegments(
@@ -118,7 +119,7 @@ class DesktopMediaEditorEngineTest {
             assertNotNull(poster)
             assertTrue(poster.durationMillis in 1600L..2200L, "Expected ~1900ms, got ${poster.durationMillis}")
 
-            val portrait = File("src/desktopTest/resources/videos/portrait.mp4")
+            val portrait = RepoPaths.inModule("src/desktopTest/resources/videos/portrait.mp4")
             assertTrue(portrait.exists(), "portrait.mp4 must exist")
             val origPoster = player.posterOf(portrait.absolutePath, 640, 0L)
             assertNotNull(origPoster)

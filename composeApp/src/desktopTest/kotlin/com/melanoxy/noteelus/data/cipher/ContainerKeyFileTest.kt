@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.cipher
 
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -244,14 +245,17 @@ class ContainerKeyFileTest {
     @Test
     fun onlyTheCipherBuildsACipher() {
         val builds = Regex("""\b(ContainerCipher|KeyFiles|CipherSuite|ContainerKey|RecoveryKey)\s*\(""")
-        val offenders = java.io.File("src").walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && "Main" in it.path && "/data/cipher/" !in it.path.replace('\\', '/') }
-            .filter { file -> file.readLines().any { line -> !line.trimStart().startsWith("//") && builds.containsMatchIn(line) } }
-            .map { it.path }
-            .toList()
+        // The cipher's own files are told by their package, in whichever module they are
+        val cipher = RepoPaths.source("ContainerCipher.kt")
+        val cipherPackage = cipher.readLines().first { it.startsWith("package ") }
+        val offenders = RepoPaths.mainKotlinFiles()
+            .map { it to it.readLines() }
+            .filter { (_, lines) -> lines.none { it == cipherPackage || it.startsWith("$cipherPackage.") } }
+            .filter { (_, lines) -> lines.any { line -> !line.trimStart().startsWith("//") && builds.containsMatchIn(line) } }
+            .map { (file, _) -> file.relativeTo(RepoPaths.root).path }
         assertEquals(emptyList(), offenders)
         // The scan sees what it looks for: the cipher's own files do build them
-        assertTrue(builds.containsMatchIn(java.io.File("src/commonMain/kotlin/com/melanoxy/noteelus/data/cipher/ContainerCipher.kt").readText()))
+        assertTrue(builds.containsMatchIn(cipher.readText()))
     }
 
     // A count no app of this version wrote: refused before a single round, a password typed or not.

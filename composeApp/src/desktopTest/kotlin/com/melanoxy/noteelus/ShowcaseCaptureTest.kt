@@ -54,6 +54,7 @@ import com.melanoxy.noteelus.notee.NoteeMapUnit
 import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.notee.computeNoteeMapStats
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopTopBarSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
@@ -125,10 +126,7 @@ class ShowcaseCaptureTest {
 
     private fun shouldRun(): Boolean = System.getenv("NOTEELUS_CAPTURE_SHOWCASE") == "1"
 
-    private val repoRoot: File by lazy {
-        val cwd = File(".").canonicalFile
-        if (cwd.name == "composeApp") cwd.parentFile else cwd
-    }
+    private val repoRoot: File get() = RepoPaths.root
 
     private val outRoot: File by lazy {
         File(repoRoot, "build/showcase-raw").apply { mkdirs() }

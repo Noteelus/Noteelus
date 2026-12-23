@@ -13,10 +13,10 @@ import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.runBlocking
-import java.io.File
 import javax.swing.SwingUtilities
 import kotlin.random.Random
 import kotlin.test.AfterTest
@@ -152,7 +152,7 @@ class PaneEnterRulesTest {
     // ---- THE OWNER'S NOTE ----
 
     // « La valise » as his window had it: the demo note ending on its call-out
-    private val valise = File("src/commonMain/composeResources/files/demo/lisbonne-valise.md").readText().let { demo ->
+    private val valise = RepoPaths.composeResource("files/demo/lisbonne-valise.md").readText().let { demo ->
         demo.substring(0, demo.indexOf("\n\n---") + 1)
     }
     private val billet = "Un billet de 24 heures, environ 7 €, couvre le métro, les trams et les bus ; un trajet seul dans le tram 28 coûte 3,10 €."

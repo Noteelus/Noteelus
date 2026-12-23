@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data
 
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -146,16 +147,11 @@ class AndroidIcuRegexSafetyTest {
     private fun isIdentChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_'
 
     private fun resolveSourceRoots(): List<File> {
-        val repoRoot = when {
-            File("composeApp/src/commonMain/kotlin").isDirectory -> File(".")
-            File("src/commonMain/kotlin").isDirectory -> File("..")
-            else -> error("Cannot locate repository root from cwd=${File(".").absolutePath}")
-        }
-        return listOf(
-            File(repoRoot, "composeApp/src/commonMain/kotlin"),
-            File(repoRoot, "composeApp/src/androidMain/kotlin"),
-            File(repoRoot, "androidApp/src"),
-        )
+        // What Android runs, in every module: the shared code, Android's own, and the Android app
+        val shared = RepoPaths.modules
+            .flatMap { listOf(File(it, "src/commonMain/kotlin"), File(it, "src/androidMain/kotlin")) }
+            .filter { it.isDirectory }
+        return shared + RepoPaths.file("androidApp/src")
     }
 
     private fun stripKotlinInterpolations(raw: String): String {

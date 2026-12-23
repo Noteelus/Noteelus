@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.packaging
 
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,8 +17,8 @@ class JavaOptionsTest {
 
     // The tests run in composeApp
     private val gradle = File("build.gradle.kts").readLines()
-    private val onTheMac = File("../tools/installer/build-windows.sh").readLines()
-    private val onThePc = File("../tools/installer/build-on-windows.ps1").readLines()
+    private val onTheMac = RepoPaths.file("tools/installer/build-windows.sh").readLines()
+    private val onThePc = RepoPaths.file("tools/installer/build-on-windows.ps1").readLines()
 
     // The java-options a script writes, in order, from the [JavaOptions] line to the cfg's writing.
     // The app's version and a doubled backslash are each script's own way to write the same text

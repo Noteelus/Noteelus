@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.cipher
 
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -107,9 +108,9 @@ class SealedPieceTest {
         val second = platform.random.nextBytes(32)
         assertEquals(32, first.size)
         assertTrue(!first.contentEquals(second) && !first.contentEquals(ByteArray(32)))
-        val source = java.io.File("src/desktopMain/kotlin/com/melanoxy/noteelus/data/lock/LockHash.desktop.kt").readText()
+        val source = RepoPaths.source("LockHash.desktop.kt").readText()
         assertTrue("private val random = SecureRandom()" in source && "ByteArray(count).also(random::nextBytes)" in source)
-        val android = java.io.File("src/androidMain/kotlin/com/melanoxy/noteelus/data/lock/LockHash.android.kt").readText()
+        val android = RepoPaths.source("LockHash.android.kt").readText()
         assertTrue("private val random = SecureRandom()" in android && "ByteArray(count).also(random::nextBytes)" in android)
         // And the Android file of the primitives is the desktop's, comments apart: what is proved here
         // is what runs there

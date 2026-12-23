@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.ui.screens.composition.NOTEE_UNKNOWN_DIRECTIVE_TAG
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkState
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
 import kotlinx.coroutines.flow.first
@@ -36,7 +37,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
-import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.Locale
 import kotlin.math.abs
@@ -724,7 +724,7 @@ class ConformanceTest {
 
         // ---- TIME ----
         times(172, "a note of 5000 lines is read in under 50 ms") {
-            val reference = File("../docs/notee1/final-reference-note.md").readLines()
+            val reference = RepoPaths.file("docs/notee1/final-reference-note.md").readLines()
             val note = List(5_000) { reference[it % reference.size] }.joinToString("\n")
             val time = bestTimeOf { readAsThePaneDoes(note) }
             println("Test 172: 5000 lines read in $time")
@@ -988,7 +988,7 @@ class ConformanceTest {
 
     @Test
     fun theTestsAreTheOnesOfTheSpec() {
-        assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
+        assertEquals(RepoPaths.file("docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
         assertEquals(247, listLines.size)
 
         // Each test is either one of M1 to M7, written here, or one of a later milestone
@@ -1060,7 +1060,7 @@ class ConformanceTest {
             val (folder, notes) = app.folder("Folder", "Note" to "# Conformance")
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("# Conformance")
-            val note = File("../docs/notee1/final-reference-note.md").readText()
+            val note = RepoPaths.file("docs/notee1/final-reference-note.md").readText()
 
             assertEquals(
                 listOf(

@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.items.CustomSnackbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
@@ -21,7 +22,6 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
-import java.io.File
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -55,7 +55,7 @@ class ContentDescriptionsTest {
         val literalDescription = Regex("""contentDescription\s*=\s*([^\n]*)""")
         val positionalDescription = Regex("""\bIcon\(\s*[\w.]+(?:\([^)]*\))?\s*,\s*"""")
         val found = mutableListOf<String>()
-        File("src/commonMain/kotlin").walkTopDown().filter { it.extension == "kt" }.forEach { file ->
+        RepoPaths.kotlinFiles("commonMain").forEach { file ->
             val code = comments.replace(file.readText(), "")
             literalDescription.findAll(code).forEach { match ->
                 val value = match.groupValues[1]

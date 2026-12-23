@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.services
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.computeDroppedEffectStartMs
@@ -122,7 +123,7 @@ class VideoEffectsModelAndExportTest {
     @Test
     fun macOsExportsVideoWithZoomSpotlightBlurAndSpeed() = runBlocking {
         if (PlatformUtil.current != Platform.MacOS || !MacAvVideoPlayer.isAvailable) return@runBlocking
-        val chargement = File("src/commonMain/composeResources/files/demo/chargement.mp4")
+        val chargement = RepoPaths.composeResource("files/demo/chargement.mp4")
         if (!chargement.exists()) return@runBlocking
 
         val engine = DesktopMediaEditorEngine()

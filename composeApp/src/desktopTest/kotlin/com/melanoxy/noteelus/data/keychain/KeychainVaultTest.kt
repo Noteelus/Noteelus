@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn
 import com.melanoxy.noteelus.di.buildNoteeDatabase
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,7 +61,7 @@ class KeychainVaultTest {
         val dir = createTempDirectory("kc-mig-v13").toFile()
         val dbPath = File(dir, "notee.db").path
         try {
-            val schema = File("schemas/${NoteeDatabase::class.qualifiedName}/13.json").readText()
+            val schema = RepoPaths.inModule("schemas/${NoteeDatabase::class.qualifiedName}/13.json").readText()
             val dbObj = Json.parseToJsonElement(schema).jsonObject.getValue("database").jsonObject
             BundledSQLiteDriver().open(dbPath).use { conn ->
                 dbObj.getValue("entities").jsonArray.map { it.jsonObject }.forEach { entity ->

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.notee
 
-import java.io.File
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import kotlin.random.Random
 import kotlin.system.measureTimeMillis
 import kotlin.test.Test
@@ -89,7 +89,7 @@ class NoteeNameHighlightTest {
 
     @Test
     fun demoNoteLaValiseAtEveryCaretOffset() {
-        val text = File("src/commonMain/composeResources/files/demo/lisbonne-valise.md").readText()
+        val text = RepoPaths.composeResource("files/demo/lisbonne-valise.md").readText()
         val names = namesOf(text)
 
         val soute = listOf(
@@ -105,7 +105,7 @@ class NoteeNameHighlightTest {
 
     @Test
     fun demoNoteBudgetDuVoyageAtEveryCaretOffset() {
-        val text = File("src/commonMain/composeResources/files/demo/lisbonne-budget.md").readText()
+        val text = RepoPaths.composeResource("files/demo/lisbonne-budget.md").readText()
         val names = namesOf(text)
 
         val voyageurs = listOf(
@@ -875,8 +875,8 @@ class NoteeNameHighlightTest {
 
     @Test
     fun scanFormulaNamesMatchesReadNoteeFormulaOnDemoAndGeneratedNotes() {
-        val valise = File("src/commonMain/composeResources/files/demo/lisbonne-valise.md").readText()
-        val budget = File("src/commonMain/composeResources/files/demo/lisbonne-budget.md").readText()
+        val valise = RepoPaths.composeResource("files/demo/lisbonne-valise.md").readText()
+        val budget = RepoPaths.composeResource("files/demo/lisbonne-budget.md").readText()
         val demoFormulas = extractNoteFormulas(valise) + extractNoteFormulas(budget)
         assertTrue(demoFormulas.isNotEmpty())
         for (source in demoFormulas) {

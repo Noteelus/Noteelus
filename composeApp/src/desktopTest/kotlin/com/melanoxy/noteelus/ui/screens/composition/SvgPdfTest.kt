@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.FontMgr
@@ -11,7 +12,6 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
 import org.jetbrains.skia.svg.SVGCanvas
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.util.zip.Inflater
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 class SvgPdfTest {
 
     private val inter = FontMgr.default.makeFromData(
-        Data.makeFromBytes(File("src/commonMain/composeResources/font/inter_regular.ttf").readBytes()), 0,
+        Data.makeFromBytes(RepoPaths.composeResource("font/inter_regular.ttf").readBytes()), 0,
     )!!
 
     // A photo of 300 × 200 pixels, red on its left half and blue on its right

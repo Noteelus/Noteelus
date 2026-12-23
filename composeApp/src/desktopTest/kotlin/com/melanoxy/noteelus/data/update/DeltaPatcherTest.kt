@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.update
 
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -202,10 +203,7 @@ class DeltaPatcherTest {
                 m.create_nbd1(pathlib.Path(sys.argv[2]).read_bytes(), pathlib.Path(sys.argv[3]).read_bytes(), pathlib.Path(sys.argv[4]))
                 m.create_ntd1(pathlib.Path(sys.argv[5]), pathlib.Path(sys.argv[6]), "1.0.0", "1.0.1", "mac-apple-silicon", pathlib.Path(sys.argv[7]))
             """.trimIndent()
-            val scriptPath = File(System.getProperty("user.dir")).parentFile
-                ?.resolve("tools/installer/build_deltas.py")
-                ?.takeIf { it.isFile }
-                ?: File("tools/installer/build_deltas.py")
+            val scriptPath = RepoPaths.file("tools/installer/build_deltas.py")
             val proc = ProcessBuilder(
                 "python3", "-c", script,
                 scriptPath.absolutePath,
@@ -249,10 +247,7 @@ class DeltaPatcherTest {
                     sys.exit(42)
                 m.create_nbdz(pathlib.Path(sys.argv[2]).read_bytes(), pathlib.Path(sys.argv[3]).read_bytes(), pathlib.Path(sys.argv[4]))
             """.trimIndent()
-            val scriptPath = File(System.getProperty("user.dir")).parentFile
-                ?.resolve("tools/installer/build_deltas.py")
-                ?.takeIf { it.isFile }
-                ?: File("tools/installer/build_deltas.py")
+            val scriptPath = RepoPaths.file("tools/installer/build_deltas.py")
             val proc = ProcessBuilder(
                 "python3", "-c", script,
                 scriptPath.absolutePath,

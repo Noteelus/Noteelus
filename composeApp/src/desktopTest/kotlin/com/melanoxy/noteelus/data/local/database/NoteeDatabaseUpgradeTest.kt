@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.di.buildNoteeDatabase
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -51,7 +52,7 @@ class NoteeDatabaseUpgradeTest {
         }
     }
 
-    private val schemas = File("schemas/${NoteeDatabase::class.qualifiedName}")
+    private val schemas = RepoPaths.inModule("schemas/${NoteeDatabase::class.qualifiedName}")
 
     // The version Room exported last, so that a new version needs no edit here
     private val currentVersion = schemas.listFiles().orEmpty().maxOf { it.nameWithoutExtension.toInt() }

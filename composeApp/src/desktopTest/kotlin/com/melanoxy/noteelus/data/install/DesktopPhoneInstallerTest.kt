@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.install
 
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -142,8 +143,7 @@ class DesktopPhoneInstallerTest {
     // signed, byte for byte
     @Test
     fun theApkTheBuildCarriesIsTheSignedOneWhenThereIsOne() {
-        val built = java.io.File("../androidApp/build/outputs/apk/release/androidApp-release.apk").takeIf { it.isFile }
-            ?: java.io.File("androidApp/build/outputs/apk/release/androidApp-release.apk").takeIf { it.isFile }
+        val built = RepoPaths.file("androidApp/build/outputs/apk/release/androidApp-release.apk").takeIf { it.isFile }
         val carried = bundledApk()
         if (built == null) {
             assertEquals(null, carried, "an .apk is carried with none built")

@@ -163,6 +163,7 @@ import com.melanoxy.noteelus.data.whiteboard.BoardStrokeWidth
 import com.melanoxy.noteelus.data.whiteboard.BoardTextSize
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.data.whiteboard.WhiteboardGeometry
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditor
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditorState
 import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNoteCardDisplay
@@ -211,10 +212,7 @@ class GuideCaptureTest {
 
     private fun shouldRun(): Boolean = System.getenv("NOTEELUS_CAPTURE_GUIDE") == "1"
 
-    private val repoRoot: File by lazy {
-        val cwd = File(".").canonicalFile
-        if (cwd.name == "composeApp") cwd.parentFile else cwd
-    }
+    private val repoRoot: File get() = RepoPaths.root
 
     private val outRoot: File by lazy {
         File(repoRoot, "build/guide-raw").apply { mkdirs() }

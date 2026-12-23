@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
@@ -27,7 +28,6 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import org.jetbrains.compose.resources.getString
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -274,7 +274,7 @@ class NoteTextFieldTest {
         val (folder, notes) = app.folder("Folder", "Note" to "start")
         app.ui { app.clickNote(folder, notes[0]) }
         app.waitForEditorText("start")
-        val note = File("../docs/notee1/final-reference-note.md").readText()
+        val note = RepoPaths.file("docs/notee1/final-reference-note.md").readText()
 
         app.type(note)
         // The field shows it with its identifiers folded: a file by its kind (« image.jpg », the word
