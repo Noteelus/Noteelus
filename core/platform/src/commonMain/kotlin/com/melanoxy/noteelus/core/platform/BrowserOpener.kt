@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 // A web browser installed on this device that can open http/https links from notes.
 // id is platform-specific (macOS bundle ID, Android package name, Linux .desktop ID, Windows exe path, iOS scheme key).

@@ -532,7 +532,7 @@ class ContainerVaultTest {
         val capturedLoadBytes = mutableListOf<ByteArray>()
         var capturedSourcePath: String? = null
         var posterStreamCalled = false
-        val streamingFake = object : com.melanoxy.noteelus.data.services.VideoPlayer {
+        val streamingFake = object : com.melanoxy.noteelus.core.platform.VideoPlayer {
             override fun playsItself(name: String) = name.endsWith(".mp4")
             override val supportsStreaming: Boolean = true
             override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long) = error("must stream poster")
@@ -542,16 +542,16 @@ class ContainerVaultTest {
                 source: com.melanoxy.noteelus.core.crypto.RandomAccessByteSource,
                 maxWidth: Int,
                 atMillis: Long,
-            ): com.melanoxy.noteelus.data.services.VideoPoster? {
+            ): com.melanoxy.noteelus.core.platform.VideoPoster? {
                 posterStreamCalled = true
                 source.close()
-                return com.melanoxy.noteelus.data.services.VideoPoster(null, 640, 360, 1_000L)
+                return com.melanoxy.noteelus.core.platform.VideoPoster(null, 640, 360, 1_000L)
             }
             override suspend fun loadStream(
                 name: String,
                 source: com.melanoxy.noteelus.core.crypto.RandomAccessByteSource,
                 sourcePath: String?,
-            ): com.melanoxy.noteelus.data.services.Video {
+            ): com.melanoxy.noteelus.core.platform.Video {
                 capturedSourcePath = sourcePath
                 val out = ByteArray(source.size.toInt())
                 var offset = 0
@@ -562,7 +562,7 @@ class ContainerVaultTest {
                 }
                 capturedLoadBytes += out
                 source.close()
-                return com.melanoxy.noteelus.data.services.FakeVideoPlayer.FakeVideo(sourcePath ?: name)
+                return com.melanoxy.noteelus.testing.core.FakeVideoPlayer.FakeVideo(sourcePath ?: name)
             }
         }
         val sealedPlayer = SealedVideoPlayer(streamingFake) { app.vault }

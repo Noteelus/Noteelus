@@ -3,11 +3,11 @@ package com.melanoxy.noteelus.data.semantic
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.services.AppDiagnostics
-import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.FolderFileStorageManager
-import com.melanoxy.noteelus.data.services.readCrashLog
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
+import com.melanoxy.noteelus.core.platform.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
+import com.melanoxy.noteelus.core.platform.readCrashLog
 import com.melanoxy.noteelus.data.vault.VaultFixture
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import kotlinx.coroutines.runBlocking

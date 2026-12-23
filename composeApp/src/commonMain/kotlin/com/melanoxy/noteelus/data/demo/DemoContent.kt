@@ -7,7 +7,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import kotlinx.coroutines.flow.first
 import org.koin.mp.KoinPlatform

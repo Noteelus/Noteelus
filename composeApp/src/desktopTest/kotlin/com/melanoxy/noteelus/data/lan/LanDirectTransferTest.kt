@@ -13,7 +13,7 @@ import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
-import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import kotlinx.coroutines.CoroutineScope

@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.core.database.model.SpacesTree
-import com.melanoxy.noteelus.data.services.InstalledBrowser
+import com.melanoxy.noteelus.core.platform.InstalledBrowser
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow

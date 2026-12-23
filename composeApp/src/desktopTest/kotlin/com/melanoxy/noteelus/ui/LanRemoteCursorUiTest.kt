@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem

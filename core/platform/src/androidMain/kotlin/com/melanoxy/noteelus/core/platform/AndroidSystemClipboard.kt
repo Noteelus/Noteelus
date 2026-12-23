@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import android.content.ClipData
 import android.content.ClipDescription
@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
-import com.melanoxy.noteelus.data.vault.SystemClipboard
 
 // The phone's clipboard, as the lock of an encrypted container reads and empties it. Android 10 and
 // later give it only to the app in front: a lock that comes in the background leaves it as it is

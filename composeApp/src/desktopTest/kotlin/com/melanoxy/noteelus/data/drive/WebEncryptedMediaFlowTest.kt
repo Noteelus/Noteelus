@@ -12,11 +12,11 @@ import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.crypto.sha256
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.InMemoryFileSystem
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.addRamPictures
-import com.melanoxy.noteelus.data.services.storageFileName
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.InMemoryFileSystem
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.addRamPictures
+import com.melanoxy.noteelus.core.platform.storageFileName
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.addSealedPictures

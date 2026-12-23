@@ -5,6 +5,15 @@ import com.melanoxy.noteelus.core.crypto.SuspendByteSource
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.addStandaloneLibraryFiles
+import com.melanoxy.noteelus.core.platform.evictedLocalFiles
+import com.melanoxy.noteelus.core.platform.removeStandaloneLibraryFiles
+import com.melanoxy.noteelus.core.platform.standaloneLibraryFiles
+import com.melanoxy.noteelus.core.platform.storageFileName
+import com.melanoxy.noteelus.core.platform.storedExtensionOf
+import com.melanoxy.noteelus.core.platform.unevictLocalFiles
+import com.melanoxy.noteelus.core.platform.unpinLocalFiles
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.vault.ContainerVault
@@ -18,7 +27,7 @@ import io.ktor.utils.io.close
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import com.melanoxy.noteelus.data.services.platformFileSystem
+import com.melanoxy.noteelus.core.platform.platformFileSystem
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex

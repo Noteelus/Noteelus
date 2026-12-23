@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.vault
 
 import com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE
 import com.melanoxy.noteelus.data.services.SpacesZipManifest
-import com.melanoxy.noteelus.data.services.ZipArchive
+import com.melanoxy.noteelus.core.platform.ZipArchive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

@@ -12,6 +12,10 @@ import android.os.Build
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.FileOpener
+import com.melanoxy.noteelus.core.platform.Sound
+import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.core.filekit.core.FileKit
 import com.melanoxy.noteelus.core.filekit.core.FileKitNotInitializedException

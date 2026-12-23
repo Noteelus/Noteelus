@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import kotlinx.coroutines.flow.MutableSharedFlow

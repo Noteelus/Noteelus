@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.importing
+package com.melanoxy.noteelus.testing.core
 
 import java.awt.Color
 import java.awt.image.BufferedImage
@@ -7,9 +7,9 @@ import java.nio.charset.StandardCharsets
 import java.util.zip.Deflater
 import javax.imageio.ImageIO
 
-internal fun asciiBytes(s: String): ByteArray = s.toByteArray(StandardCharsets.ISO_8859_1)
+fun asciiBytes(s: String): ByteArray = s.toByteArray(StandardCharsets.ISO_8859_1)
 
-internal fun deflateZlib(data: ByteArray): ByteArray {
+fun deflateZlib(data: ByteArray): ByteArray {
     val deflater = Deflater()
     deflater.setInput(data)
     deflater.finish()
@@ -36,7 +36,7 @@ internal fun asciiHexEncode(data: ByteArray, withEod: Boolean = true): ByteArray
 
 private const val HEX_CHARS = "0123456789ABCDEF"
 
-internal fun ascii85Encode(data: ByteArray, withEod: Boolean = true, withPrefix: Boolean = false): ByteArray {
+fun ascii85Encode(data: ByteArray, withEod: Boolean = true, withPrefix: Boolean = false): ByteArray {
     val sb = StringBuilder()
     if (withPrefix) sb.append("<~")
     var i = 0
@@ -64,7 +64,7 @@ internal fun ascii85Encode(data: ByteArray, withEod: Boolean = true, withPrefix:
     return asciiBytes(sb.toString())
 }
 
-internal fun lzwEncode(data: ByteArray, earlyChange: Int = 1): ByteArray {
+fun lzwEncode(data: ByteArray, earlyChange: Int = 1): ByteArray {
     val out = ByteArrayOutputStream()
     var bitBuf = 0
     var bitCount = 0
@@ -123,7 +123,7 @@ internal fun lzwEncode(data: ByteArray, earlyChange: Int = 1): ByteArray {
     return out.toByteArray()
 }
 
-internal fun runLengthEncode(data: ByteArray, withEod: Boolean = true): ByteArray {
+fun runLengthEncode(data: ByteArray, withEod: Boolean = true): ByteArray {
     val out = ByteArrayOutputStream()
     var i = 0
     while (i < data.size) {
@@ -150,7 +150,7 @@ internal fun runLengthEncode(data: ByteArray, withEod: Boolean = true): ByteArra
     return out.toByteArray()
 }
 
-internal fun pngPredictEncode(
+fun pngPredictEncode(
     raw: ByteArray,
     columns: Int,
     colors: Int = 1,
@@ -197,7 +197,7 @@ internal fun pngPredictEncode(
     return out.toByteArray()
 }
 
-internal fun tiffPredictEncode(
+fun tiffPredictEncode(
     raw: ByteArray,
     columns: Int,
     colors: Int = 1,
@@ -237,7 +237,7 @@ internal fun tiffPredictEncode(
     return out
 }
 
-internal fun makeTestJpeg(width: Int, height: Int): ByteArray {
+fun makeTestJpeg(width: Int, height: Int): ByteArray {
     val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
     val g = image.createGraphics()
     g.color = Color(0x33, 0x66, 0x99)
@@ -250,7 +250,7 @@ internal fun makeTestJpeg(width: Int, height: Int): ByteArray {
     return baos.toByteArray()
 }
 
-internal class PdfBuilder(private val version: String = "1.4") {
+class PdfBuilder(private val version: String = "1.4") {
     private data class ObjData(
         val id: Int,
         val gen: Int,
@@ -495,7 +495,7 @@ internal class PdfBuilder(private val version: String = "1.4") {
     }
 }
 
-internal fun buildSinglePagePdf(
+fun buildSinglePagePdf(
     contentStream: String,
     mediaBox: String = "[0 0 612 792]",
     fontsDict: String = "<< /F1 5 0 R >>",

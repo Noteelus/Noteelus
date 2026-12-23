@@ -2,6 +2,15 @@ package com.melanoxy.noteelus.data.services
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine
+import com.melanoxy.noteelus.core.platform.MIN_VIDEO_EFFECT_MS
+import com.melanoxy.noteelus.core.platform.MacAvVideoPlayer
+import com.melanoxy.noteelus.core.platform.VideoEffectSpan
+import com.melanoxy.noteelus.core.platform.VideoEffectTimeline
+import com.melanoxy.noteelus.core.platform.VideoEffectType
+import com.melanoxy.noteelus.core.platform.VideoExportClip
+import com.melanoxy.noteelus.core.platform.buildVideoExportPlan
+import com.melanoxy.noteelus.core.platform.evaluateVideoEffectProgress
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
 import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil

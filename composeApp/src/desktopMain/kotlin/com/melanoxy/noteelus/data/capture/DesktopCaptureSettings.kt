@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.capture
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
+import com.melanoxy.noteelus.core.platform.CaptureShortcutAction
 
 class DesktopCaptureSettings(
     private val settings: DeviceSettings,

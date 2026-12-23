@@ -5,7 +5,7 @@ import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
-import com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore
+import com.melanoxy.noteelus.core.platform.MemoryNoteeKeyStore
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 // The text of a note made from a file. It must be UTF-8: a file in another encoding cannot be
 // read, rather than arrive with its letters replaced. The BOM some editors write first goes, and

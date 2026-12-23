@@ -100,14 +100,14 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import com.melanoxy.noteelus.data.services.Video
-import com.melanoxy.noteelus.data.services.VideoAudioTrack
-import com.melanoxy.noteelus.data.services.VideoCutTimeline
-import com.melanoxy.noteelus.data.services.VideoEffectSpan
-import com.melanoxy.noteelus.data.services.VideoEffectTimeline
-import com.melanoxy.noteelus.data.services.VideoEffectType
-import com.melanoxy.noteelus.data.services.VideoPoster
-import com.melanoxy.noteelus.data.services.evaluateVideoEffectProgress
+import com.melanoxy.noteelus.core.platform.Video
+import com.melanoxy.noteelus.core.platform.VideoAudioTrack
+import com.melanoxy.noteelus.core.platform.VideoCutTimeline
+import com.melanoxy.noteelus.core.platform.VideoEffectSpan
+import com.melanoxy.noteelus.core.platform.VideoEffectTimeline
+import com.melanoxy.noteelus.core.platform.VideoEffectType
+import com.melanoxy.noteelus.core.platform.VideoPoster
+import com.melanoxy.noteelus.core.platform.evaluateVideoEffectProgress
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTimeOf
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
@@ -492,11 +492,12 @@ internal fun VideoEditorContent(
                                 }
                             },
                     ) {
+                        val fallbackPicture = fallbackPoster?.picture
                         if (video != null) {
                             video.Picture(Modifier.fillMaxSize())
-                        } else if (fallbackPoster?.picture != null) {
+                        } else if (fallbackPicture != null) {
                             Image(
-                                bitmap = fallbackPoster.picture,
+                                bitmap = fallbackPicture,
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize(),

@@ -11,6 +11,9 @@ import com.melanoxy.noteelus.core.notee.noteeBoardKindOf
 import com.melanoxy.noteelus.core.notee.noteeMapKindOf
 import com.melanoxy.noteelus.core.notee.rewriteBoardFenceLineStoredNames
 import com.melanoxy.noteelus.core.notee.trimNoteeSpaces
+import com.melanoxy.noteelus.core.platform.UniqueFileNames
+import com.melanoxy.noteelus.core.platform.ZipEntry
+import com.melanoxy.noteelus.core.platform.localOffsetAt
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.time.Instant

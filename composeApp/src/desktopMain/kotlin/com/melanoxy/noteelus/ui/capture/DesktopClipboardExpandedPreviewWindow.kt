@@ -53,8 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack

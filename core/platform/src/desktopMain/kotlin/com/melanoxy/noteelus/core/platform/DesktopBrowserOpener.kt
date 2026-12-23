@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
@@ -114,7 +114,7 @@ class DesktopBrowserOpener : BrowserOpener {
             return parseMacOsJxaOutput(output)
         }
 
-        internal fun parseMacOsJxaOutput(output: String?): List<InstalledBrowser> {
+        fun parseMacOsJxaOutput(output: String?): List<InstalledBrowser> {
             if (output.isNullOrBlank()) return emptyList()
             val byId = LinkedHashMap<String, InstalledBrowser>()
             output.lineSequence().forEach { line ->
@@ -140,7 +140,7 @@ class DesktopBrowserOpener : BrowserOpener {
             return parseWindowsRegistryOutput(combined) { File(it).isFile }
         }
 
-        internal fun parseWindowsRegistryOutput(
+        fun parseWindowsRegistryOutput(
             output: String?,
             fileExists: (String) -> Boolean = { true },
         ): List<InstalledBrowser> {
@@ -235,7 +235,7 @@ class DesktopBrowserOpener : BrowserOpener {
             return byId.values.sortedBy { it.displayName.lowercase() }
         }
 
-        internal fun parseLinuxDesktopEntry(fileName: String, content: String): InstalledBrowser? {
+        fun parseLinuxDesktopEntry(fileName: String, content: String): InstalledBrowser? {
             var inDesktopEntry = false
             var name: String? = null
             var noDisplay = false

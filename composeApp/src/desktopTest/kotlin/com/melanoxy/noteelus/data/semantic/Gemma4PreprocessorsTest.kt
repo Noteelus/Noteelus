@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
-import com.melanoxy.noteelus.data.services.resolveDesktopBinary
+import com.melanoxy.noteelus.core.platform.resolveDesktopBinary
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer

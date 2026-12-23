@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.capture.MacCaptureNativeLoader
-import com.melanoxy.noteelus.data.capture.NoteelusCaptureLib
+import com.melanoxy.noteelus.core.platform.MacCaptureNativeLoader
+import com.melanoxy.noteelus.core.platform.NoteelusCaptureLib
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json

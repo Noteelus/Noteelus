@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferen
 import java.awt.Desktop
 import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.flow.map
-import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -96,7 +96,7 @@ import com.melanoxy.noteelus.data.agenda.MacNotificationNative
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.ui.agenda.DesktopAgendaReminderToastWindow
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
-import com.melanoxy.noteelus.data.capture.MacLoginItemNative
+import com.melanoxy.noteelus.core.platform.MacLoginItemNative
 import com.melanoxy.noteelus.data.semantic.DesktopSemanticCoordinator
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.DesktopMcpCoordinator
@@ -108,15 +108,15 @@ import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
-import com.melanoxy.noteelus.data.services.DesktopSingleInstanceServer
-import com.melanoxy.noteelus.data.services.DesktopGraphicsConfig
-import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
+import com.melanoxy.noteelus.core.platform.DesktopSingleInstanceServer
+import com.melanoxy.noteelus.core.platform.DesktopGraphicsConfig
+import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.data.services.StartupCrashGuard
-import com.melanoxy.noteelus.data.services.SystemAccessibility
-import com.melanoxy.noteelus.data.services.SystemTrust
-import com.melanoxy.noteelus.data.services.extractFileArguments
-import com.melanoxy.noteelus.data.services.tryForwardToRunningInstance
+import com.melanoxy.noteelus.core.platform.SystemAccessibility
+import com.melanoxy.noteelus.core.platform.SystemTrust
+import com.melanoxy.noteelus.core.platform.extractFileArguments
+import com.melanoxy.noteelus.core.platform.tryForwardToRunningInstance
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.di.initKoin
@@ -514,7 +514,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             onPreviewKeyEvent = { event ->
                 if (DesktopCaptureBridge.isRecordingShortcut) return@Window false
                 takeHistoryKeyUnlessLocked(event, koin.getOrNull<AppLock>(), noteSession, historyScope) ||
-                    com.melanoxy.noteelus.ui.window.takeFilesKeyUnlessLocked(event, koin.getOrNull<AppLock>(), koin.getOrNull<com.melanoxy.noteelus.data.services.NoteeManager>())
+                    com.melanoxy.noteelus.ui.window.takeFilesKeyUnlessLocked(event, koin.getOrNull<AppLock>(), koin.getOrNull<com.melanoxy.noteelus.core.platform.NoteeManager>())
             },
         ) {
             LaunchedEffect(Unit) {
@@ -522,7 +522,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             }
             LaunchedEffect(window) {
                 DesktopGraphicsConfig.publishWindowRenderer(window)
-                if (com.melanoxy.noteelus.data.services.DesktopGraphicsBridge.stateFlow.value.activeRenderApi == null) {
+                if (com.melanoxy.noteelus.core.platform.DesktopGraphicsBridge.stateFlow.value.activeRenderApi == null) {
                     delay(400L)
                     DesktopGraphicsConfig.publishWindowRenderer(window)
                 }

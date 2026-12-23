@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.core.crypto.SEALED_CHUNK_BYTES
 import com.melanoxy.noteelus.core.crypto.SealedFileDamagedException
 import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.services.LocalVideoStreamServer
+import com.melanoxy.noteelus.core.platform.LocalVideoStreamServer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayInputStream
@@ -912,8 +912,8 @@ class DriveVideoStreamingTest {
 
     @Test
     fun localVideoStreamServerCloseInterruptsBlockedRunBlockingWithoutLoggingRangeError() {
-        val storage = com.melanoxy.noteelus.data.services.InMemoryFileStorageManager()
-        com.melanoxy.noteelus.data.services.AppDiagnostics.install(storage) { false }
+        val storage = com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager()
+        com.melanoxy.noteelus.core.platform.AppDiagnostics.install(storage) { false }
         try {
             val readEntered = java.util.concurrent.CountDownLatch(1)
             val handlerDone = java.util.concurrent.CountDownLatch(1)
@@ -958,7 +958,7 @@ class DriveVideoStreamingTest {
                 "Interrupted handler on server close must not record range_handler_error: ${storage.crashLog}",
             )
         } finally {
-            com.melanoxy.noteelus.data.services.AppDiagnostics.reset()
+            com.melanoxy.noteelus.core.platform.AppDiagnostics.reset()
         }
     }
 
@@ -1012,8 +1012,8 @@ class DriveVideoStreamingTest {
 
     @Test
     fun openVideoStreamWithNullContainerFallsBackToOpenEncryptedContainerWithoutUnavailableLog() = runBlocking<Unit> {
-        val storage = com.melanoxy.noteelus.data.services.InMemoryFileStorageManager()
-        com.melanoxy.noteelus.data.services.AppDiagnostics.install(storage) { false }
+        val storage = com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager()
+        com.melanoxy.noteelus.core.platform.AppDiagnostics.install(storage) { false }
         val drive = FakeDrive()
         val a = SyncDevice(drive)
         try {
@@ -1046,7 +1046,7 @@ class DriveVideoStreamingTest {
             )
         } finally {
             a.close()
-            com.melanoxy.noteelus.data.services.AppDiagnostics.reset()
+            com.melanoxy.noteelus.core.platform.AppDiagnostics.reset()
         }
     }
 }

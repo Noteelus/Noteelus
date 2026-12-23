@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.selftest
 
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
-import com.melanoxy.noteelus.data.services.letGoOfVideos
+import com.melanoxy.noteelus.core.platform.letGoOfVideos
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.core.common.NOTIFICATIONS_SWITCH

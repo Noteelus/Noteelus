@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.keychain
 
+import com.melanoxy.noteelus.core.platform.LinuxX11HotkeySpec
+import com.melanoxy.noteelus.core.platform.LinuxX11Hotkeys
 import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Native

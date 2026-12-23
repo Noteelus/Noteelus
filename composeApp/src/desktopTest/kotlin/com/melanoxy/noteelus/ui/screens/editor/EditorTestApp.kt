@@ -24,22 +24,22 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
-import com.melanoxy.noteelus.data.services.FakePdfDocumentRenderer
-import com.melanoxy.noteelus.data.services.FakeSoundPlayer
-import com.melanoxy.noteelus.data.services.FakeVideoPlayer
-import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.testing.core.FakePdfDocumentRenderer
+import com.melanoxy.noteelus.testing.core.FakeSoundPlayer
+import com.melanoxy.noteelus.testing.core.FakeVideoPlayer
+import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.filekit.FilePicker
-import com.melanoxy.noteelus.data.services.PdfDocumentRenderer
-import com.melanoxy.noteelus.data.services.RecordingFileOpener
+import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
+import com.melanoxy.noteelus.testing.core.RecordingFileOpener
 import com.melanoxy.noteelus.data.services.SealedPdfDocumentRenderer
-import com.melanoxy.noteelus.data.services.SoundPlayer
-import com.melanoxy.noteelus.data.services.VideoPlayer
-import com.melanoxy.noteelus.data.services.FileSaver
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
-import com.melanoxy.noteelus.data.services.NoteSharer
-import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.core.platform.SoundPlayer
+import com.melanoxy.noteelus.core.platform.VideoPlayer
+import com.melanoxy.noteelus.core.platform.FileSaver
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
+import com.melanoxy.noteelus.core.platform.NoteSharer
+import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.noteeSharedBlocksOf
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
@@ -55,8 +55,8 @@ import com.melanoxy.noteelus.core.notee.NoteeApiFetch
 import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import com.melanoxy.noteelus.core.notee.NoteeApiRequest
 import com.melanoxy.noteelus.core.notee.NoteeKey
-import com.melanoxy.noteelus.data.services.NoteeKeyInfo
-import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.core.platform.NoteeKeyInfo
+import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -223,16 +223,16 @@ class InMemoryNoteeKeyStore : NoteeKeyStore {
     override fun delete(name: String) { entries.remove(name.lowercase()) }
 }
 
-class RecordingEmailComposer : com.melanoxy.noteelus.data.services.EmailComposer {
-    val composed = CopyOnWriteArrayList<com.melanoxy.noteelus.data.services.EmailDraft>()
+class RecordingEmailComposer : com.melanoxy.noteelus.core.platform.EmailComposer {
+    val composed = CopyOnWriteArrayList<com.melanoxy.noteelus.core.platform.EmailDraft>()
 
     @Volatile
-    var nextResult: com.melanoxy.noteelus.data.services.EmailComposeResult =
-        com.melanoxy.noteelus.data.services.EmailComposeResult.Opened
+    var nextResult: com.melanoxy.noteelus.core.platform.EmailComposeResult =
+        com.melanoxy.noteelus.core.platform.EmailComposeResult.Opened
 
     override suspend fun compose(
-        draft: com.melanoxy.noteelus.data.services.EmailDraft
-    ): com.melanoxy.noteelus.data.services.EmailComposeResult {
+        draft: com.melanoxy.noteelus.core.platform.EmailDraft
+    ): com.melanoxy.noteelus.core.platform.EmailComposeResult {
         composed += draft
         return nextResult
     }
@@ -260,7 +260,7 @@ class RecordingNoteSharer : NoteSharer {
 }
 
 // Stands for the system's print dialog: keeps each page it is given
-class RecordingPrinter : com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter {
+class RecordingPrinter : com.melanoxy.noteelus.core.platform.RecoveryKeyPrinter {
     val pages = CopyOnWriteArrayList<List<String>>()
     override suspend fun print(jobName: String, lines: List<String>): Boolean {
         pages += lines
@@ -298,9 +298,9 @@ class EditorTestApp(
     // The vault of encrypted containers as the app has it, with a cipher of a small count
     withVault: Boolean = false,
     systemUnlock: com.melanoxy.noteelus.data.lock.SystemUnlock = com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock,
-    biometricStore: com.melanoxy.noteelus.data.services.NoteeKeyStore? = null,
+    biometricStore: com.melanoxy.noteelus.core.platform.NoteeKeyStore? = null,
     val fileStorageManager: InMemoryFileStorageManager = InMemoryFileStorageManager(),
-    val mediaEditorEngine: com.melanoxy.noteelus.data.services.MediaEditorEngine = com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine(),
+    val mediaEditorEngine: com.melanoxy.noteelus.core.platform.MediaEditorEngine = com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine(),
     private val webClipRefresher: com.melanoxy.noteelus.data.capture.WebClipRefresher? = null,
     private val deviceSettings: com.melanoxy.noteelus.core.common.DeviceSettings? = null,
     defaultSpaceName: String? = "Personal",
@@ -349,7 +349,7 @@ class EditorTestApp(
         fileStorageManager, database, documentFileRepository, vault, session = { noteRepository.noteEditorSession },
     )
     val userPreferencesRepository: UserPreferencesRepository = userPreferences(UserPreferencesRepositoryImp(database.userPreferencesDao()))
-    val versionHistory = com.melanoxy.noteelus.data.services.NoteVersionHistoryStore(fileStorageManager)
+    val versionHistory = com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore(fileStorageManager)
     val whiteboardStorageService = com.melanoxy.noteelus.data.services.WhiteboardStorageService(
         fileStorageManager, noteFiles, vault, versionHistory,
     )
@@ -391,7 +391,7 @@ class EditorTestApp(
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }
                 single<NoteSharer> { noteSharer }
-                single<com.melanoxy.noteelus.data.services.EmailComposer> { emailComposer }
+                single<com.melanoxy.noteelus.core.platform.EmailComposer> { emailComposer }
                 single<FileOpener> {
                     if (vault != null) com.melanoxy.noteelus.data.vault.SealedFileOpener(fileOpener) { vault } else fileOpener
                 }
@@ -402,7 +402,7 @@ class EditorTestApp(
                 single<PdfDocumentRenderer> {
                     if (vault != null) SealedPdfDocumentRenderer(pdfRenderer) { vault } else pdfRenderer
                 }
-                single<com.melanoxy.noteelus.data.services.MediaEditorEngine> { mediaEditorEngine }
+                single<com.melanoxy.noteelus.core.platform.MediaEditorEngine> { mediaEditorEngine }
                 webClipRefresher?.let { refresher -> single<com.melanoxy.noteelus.data.capture.WebClipRefresher> { refresher } }
                 deviceSettings?.let { settings -> single<com.melanoxy.noteelus.core.common.DeviceSettings> { settings } }
                 single { noteSnapshotter }

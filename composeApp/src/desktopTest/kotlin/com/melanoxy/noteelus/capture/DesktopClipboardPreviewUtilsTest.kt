@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 private const val FILE_NAME_MAX_LENGTH = 100
 private const val FILE_NAME_MAX_BYTES = 255 // in UTF-8, with the extension: ext4 and f2fs take no more (Android, Linux)

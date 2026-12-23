@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.notee.NoteeApiFetch
 import com.melanoxy.noteelus.core.notee.NoteeApiFetcher

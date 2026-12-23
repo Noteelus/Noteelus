@@ -1,5 +1,8 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.testing.core
 
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.requirePlainFileName
+import com.melanoxy.noteelus.core.platform.storageFileName
 import java.io.File
 import java.io.RandomAccessFile
 

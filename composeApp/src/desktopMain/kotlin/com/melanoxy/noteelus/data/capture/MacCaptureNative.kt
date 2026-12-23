@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.capture
 
+import com.melanoxy.noteelus.core.platform.MacCaptureNativeLoader
+import com.melanoxy.noteelus.core.platform.NoteelusCaptureLib
 import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import com.sun.jna.Native

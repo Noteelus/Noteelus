@@ -7,11 +7,11 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.core.database.model.PastedRow
-import com.melanoxy.noteelus.data.services.FolderFileStorageManager
+import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.NoteSnapshotReason
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.storageFileName
+import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.storageFileName
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

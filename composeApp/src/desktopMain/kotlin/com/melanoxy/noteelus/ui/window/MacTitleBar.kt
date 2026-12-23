@@ -41,7 +41,7 @@ import com.melanoxy.noteelus.core.resources.window_always_on_top
 import com.melanoxy.noteelus.core.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.stringResource
 import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManager
 import java.awt.Desktop
 import java.awt.Frame
 import java.awt.desktop.AppReopenedListener

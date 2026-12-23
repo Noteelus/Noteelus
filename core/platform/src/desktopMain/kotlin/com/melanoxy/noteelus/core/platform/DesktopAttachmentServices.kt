@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,7 +83,7 @@ class JavaSoundPlayer : SoundPlayer {
 
 private val heldSounds = ConcurrentHashMap.newKeySet<ClipSound>()
 
-internal fun letGoOfSounds(path: String? = null) {
+fun letGoOfSounds(path: String? = null) {
     letGoOfMacSounds(path)
     letGoOfJavaFxSounds(path)
     if (heldSounds.isEmpty()) return

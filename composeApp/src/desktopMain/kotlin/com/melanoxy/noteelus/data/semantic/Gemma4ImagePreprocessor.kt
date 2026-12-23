@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.services.applyExifOrientation
-import com.melanoxy.noteelus.data.services.exifOrientationSwapsDimensions
-import com.melanoxy.noteelus.data.services.readImageExifOrientation
+import com.melanoxy.noteelus.core.platform.applyExifOrientation
+import com.melanoxy.noteelus.core.platform.exifOrientationSwapsDimensions
+import com.melanoxy.noteelus.core.platform.readImageExifOrientation
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType

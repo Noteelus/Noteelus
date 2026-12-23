@@ -165,7 +165,7 @@ class ContainerLockTest {
     @Test
     fun theFilesJobOfTheNextUnlockFinishesWhatACrashLeft() = runBlocking<Unit> {
         val containerId = app.container()
-        val names = (1..3).map { com.melanoxy.noteelus.data.services.storageFileName("f$it.txt") }
+        val names = (1..3).map { com.melanoxy.noteelus.core.platform.storageFileName("f$it.txt") }
         names.forEachIndexed { i, name -> java.io.File(app.folder, name).writeText("fichier $i") }
         app.note(NotePlace.Container(containerId), "Titre", names.joinToString("\n") { "![f]($it)" })
         app.encrypt(containerId)

@@ -7,7 +7,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
-import com.melanoxy.noteelus.data.services.webInMemoryFileSystem
+import com.melanoxy.noteelus.core.platform.webInMemoryFileSystem
 import kotlinx.coroutines.delay
 import okio.Path.Companion.toPath
 import org.jetbrains.skia.AnimationDisposalMode

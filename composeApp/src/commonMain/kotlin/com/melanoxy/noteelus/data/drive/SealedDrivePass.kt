@@ -45,7 +45,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import com.melanoxy.noteelus.data.services.platformFileSystem
+import com.melanoxy.noteelus.core.platform.platformFileSystem
 import okio.HashingSink
 import okio.blackholeSink
 import okio.buffer

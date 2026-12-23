@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
@@ -1028,7 +1028,7 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
     }
 }
 
-internal fun applyExifOrientation(canvas: Canvas, orientation: Int) {
+fun applyExifOrientation(canvas: Canvas, orientation: Int) {
     when (orientation) {
         2 -> canvas.scale(-1f, 1f)
         3 -> canvas.rotate(180f)
@@ -1046,7 +1046,7 @@ internal fun applyExifOrientation(canvas: Canvas, orientation: Int) {
     }
 }
 
-internal fun resolveDesktopBinary(name: String): String? {
+fun resolveDesktopBinary(name: String): String? {
     val envOverride = System.getenv("NOTEELUS_${name.uppercase(Locale.US)}")
         ?.trim()
         ?.takeIf { it.isNotEmpty() }

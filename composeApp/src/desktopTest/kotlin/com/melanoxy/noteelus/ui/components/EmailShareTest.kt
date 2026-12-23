@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.components
 
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.services.EmailComposeResult
+import com.melanoxy.noteelus.core.platform.EmailComposeResult
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
@@ -83,8 +83,8 @@ class EmailShareTest {
 
         val draft = app.emailComposer.composed.single()
         assertEquals("Objet personnalisé", draft.subject)
-        assertNotNull(draft.plainBody)
-        assertTrue(draft.plainBody.contains("Contenu de test"))
+        val plainBody = assertNotNull(draft.plainBody)
+        assertTrue(plainBody.contains("Contenu de test"))
         assertNotNull(draft.htmlBody)
         assertEquals(1, draft.attachments.size)
         assertEquals("Annexe.txt", draft.attachments[0].fileName)

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
 import com.melanoxy.noteelus.core.crypto.ByteSink
@@ -21,7 +21,7 @@ enum class ZipProblemKind { Unreadable, Unsafe, TooBig }
 // The bytes this app may still take in memory now (the heap's room on the JVM and Android, a share of
 // the memory on iOS): a zip is read whole, so Importer refuses one this device cannot hold rather
 // than be killed by it (the check of K6)
-internal expect fun memoryForAnImport(): Long
+expect fun memoryForAnImport(): Long
 
 class ZipProblem(val kind: ZipProblemKind, message: String) : Exception(message)
 
@@ -327,7 +327,7 @@ private fun ByteArray.i32(at: Int): Int = u16(at) or (u16(at + 2) shl 16)
 private fun ByteArray.u32(at: Int): Long = i32(at).toLong() and 0xFFFFFFFFL
 
 // CRC-32 as zip writes it, fed in pieces
-internal class Crc32 {
+class Crc32 {
     private var crc = -1
 
     fun update(bytes: ByteArray, offset: Int, length: Int) {

@@ -15,10 +15,10 @@ import com.melanoxy.noteelus.data.mcp.McpSettingsStore
 import com.melanoxy.noteelus.data.mcp.McpUiActionsPort
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.FolderFileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles

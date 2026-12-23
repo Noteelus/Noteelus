@@ -10,8 +10,8 @@ import com.melanoxy.noteelus.data.importing.readImportedFile
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.memoryForAnImport
-import com.melanoxy.noteelus.data.services.noteTitleFor
+import com.melanoxy.noteelus.core.platform.memoryForAnImport
+import com.melanoxy.noteelus.core.platform.noteTitleFor
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.CancellationException

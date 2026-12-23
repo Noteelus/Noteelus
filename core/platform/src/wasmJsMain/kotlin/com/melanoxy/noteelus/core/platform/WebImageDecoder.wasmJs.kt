@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import coil3.ComponentRegistry
 import coil3.EventListener
@@ -256,11 +256,11 @@ private class WebDirectImageDecoder(
     }
 }
 
-internal actual fun ComponentRegistry.Builder.addWebImageDecoder() {
+actual fun ComponentRegistry.Builder.addWebImageDecoder() {
     add(WebDirectImageDecoder.Factory)
 }
 
-internal actual fun ImageLoader.Builder.configureWebImageLoader() {
+actual fun ImageLoader.Builder.configureWebImageLoader() {
     fileSystem(platformFileSystem)
     eventListener(object : EventListener() {
         override fun onError(request: ImageRequest, result: ErrorResult) {
@@ -271,6 +271,6 @@ internal actual fun ImageLoader.Builder.configureWebImageLoader() {
     })
 }
 
-internal actual fun platformLogMediaDiagnostic(message: String) {
+actual fun platformLogMediaDiagnostic(message: String) {
     jsLogMediaDiagnostic(message)
 }

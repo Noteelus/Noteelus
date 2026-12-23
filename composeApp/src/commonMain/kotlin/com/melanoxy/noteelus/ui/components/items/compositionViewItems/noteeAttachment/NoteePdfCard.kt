@@ -39,8 +39,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.services.PdfDocumentInfo
-import com.melanoxy.noteelus.data.services.PdfPageImage
+import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
+import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.mcp
 
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Base64

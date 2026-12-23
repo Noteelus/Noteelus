@@ -5,7 +5,7 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.core.platform.SystemClipboard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

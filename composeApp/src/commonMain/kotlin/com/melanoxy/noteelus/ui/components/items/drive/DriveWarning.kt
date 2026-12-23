@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
-import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle

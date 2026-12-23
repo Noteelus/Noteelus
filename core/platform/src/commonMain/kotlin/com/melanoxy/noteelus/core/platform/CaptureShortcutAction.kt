@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.core.platform
 
 private const val SHORTCUT_MOD_PRIMARY = 1
 private const val SHORTCUT_MOD_SHIFT = 2

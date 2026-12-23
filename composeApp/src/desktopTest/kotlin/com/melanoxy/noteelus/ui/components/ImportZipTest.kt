@@ -1,16 +1,16 @@
 package com.melanoxy.noteelus.ui.components
 
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.services.ZipArchive
-import com.melanoxy.noteelus.data.services.ZipEntry
-import com.melanoxy.noteelus.data.services.javaZip
-import com.melanoxy.noteelus.data.services.rawZip
-import com.melanoxy.noteelus.data.services.deflated
-import com.melanoxy.noteelus.data.services.RawEntry
-import com.melanoxy.noteelus.data.services.FROM_UNIX
-import com.melanoxy.noteelus.data.services.SYMLINK_ATTRIBUTES
-import com.melanoxy.noteelus.data.services.stored
-import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.core.platform.ZipArchive
+import com.melanoxy.noteelus.core.platform.ZipEntry
+import com.melanoxy.noteelus.testing.core.javaZip
+import com.melanoxy.noteelus.testing.core.rawZip
+import com.melanoxy.noteelus.testing.core.deflated
+import com.melanoxy.noteelus.testing.core.RawEntry
+import com.melanoxy.noteelus.testing.core.FROM_UNIX
+import com.melanoxy.noteelus.testing.core.SYMLINK_ATTRIBUTES
+import com.melanoxy.noteelus.testing.core.stored
+import com.melanoxy.noteelus.core.platform.zipOf
 import com.melanoxy.noteelus.data.vault.PASSWORD
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.data.vault.VaultFixture
@@ -277,7 +277,7 @@ class ImportZipTest {
         val file = java.io.File.createTempFile("bound", ".zip").apply { deleteOnExit(); writeBytes(ByteArray(300_000) { (it % 251).toByte() }) }
         kotlin.test.assertNull(zipBytesAtMost(PlatformFile(file), 299_999))
         kotlin.test.assertContentEquals(file.readBytes(), zipBytesAtMost(PlatformFile(file), 300_000))
-        kotlin.test.assertTrue(com.melanoxy.noteelus.data.services.memoryForAnImport() > 0)
+        kotlin.test.assertTrue(com.melanoxy.noteelus.core.platform.memoryForAnImport() > 0)
     }
 
     @Test

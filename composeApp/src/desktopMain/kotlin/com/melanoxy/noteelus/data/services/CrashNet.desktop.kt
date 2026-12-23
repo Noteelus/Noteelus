@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.core.platform.withoutMessages
+
 // The JVM has no handler of its own, it prints the stack trace and only ends the thread
 actual fun chainUncaughtExceptionHandler(crashNet: CrashNet) {
     val previousHandler = Thread.getDefaultUncaughtExceptionHandler()

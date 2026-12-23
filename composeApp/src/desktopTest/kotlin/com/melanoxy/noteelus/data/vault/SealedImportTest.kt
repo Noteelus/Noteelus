@@ -8,10 +8,10 @@ import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.data.services.AutoBackup
-import com.melanoxy.noteelus.data.services.ZipArchive
-import com.melanoxy.noteelus.data.services.ZipEntry
-import com.melanoxy.noteelus.data.services.storageFileName
-import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.core.platform.ZipArchive
+import com.melanoxy.noteelus.core.platform.ZipEntry
+import com.melanoxy.noteelus.core.platform.storageFileName
+import com.melanoxy.noteelus.core.platform.zipOf
 import com.melanoxy.noteelus.ui.screens.editor.InMemoryBackupFolder
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

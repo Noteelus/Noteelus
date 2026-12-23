@@ -4,7 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.isAttachmentOnlineOnly
-import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.vault.PaneFile
 import com.melanoxy.noteelus.data.vault.SealedNoteFiles
 import com.melanoxy.noteelus.core.notee.NoteeEmbed

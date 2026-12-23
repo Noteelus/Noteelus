@@ -1,6 +1,22 @@
 package com.melanoxy.noteelus.data.services
 
 import androidx.compose.ui.graphics.asComposeImageBitmap
+import com.melanoxy.noteelus.core.platform.EditedImageResult
+import com.melanoxy.noteelus.core.platform.EmailComposeResult
+import com.melanoxy.noteelus.core.platform.EmailComposer
+import com.melanoxy.noteelus.core.platform.EmailDraft
+import com.melanoxy.noteelus.core.platform.FileOpener
+import com.melanoxy.noteelus.core.platform.ImageEditSpec
+import com.melanoxy.noteelus.core.platform.ImagePreviewData
+import com.melanoxy.noteelus.core.platform.MediaEditorEngine
+import com.melanoxy.noteelus.core.platform.Video
+import com.melanoxy.noteelus.core.platform.buildEmlDraft
+import com.melanoxy.noteelus.core.platform.jsCreateBlobUrl
+import com.melanoxy.noteelus.core.platform.jsRevokeBlobUrl
+import com.melanoxy.noteelus.core.platform.mimeTypeForFileName
+import com.melanoxy.noteelus.core.platform.sanitizeEmailFileName
+import com.melanoxy.noteelus.core.platform.toJsUint8Array
+import com.melanoxy.noteelus.core.platform.webInMemoryFileSystem
 import com.melanoxy.noteelus.data.agenda.AgendaReminderBatch
 import com.melanoxy.noteelus.data.agenda.AgendaReminderNotifier
 import com.melanoxy.noteelus.core.filekit.core.triggerBrowserDownload

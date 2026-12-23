@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import coil3.ComponentRegistry
 import coil3.ImageLoader
 
-internal actual fun ComponentRegistry.Builder.addWebImageDecoder() = Unit
+actual fun ComponentRegistry.Builder.addWebImageDecoder() = Unit
 
-internal actual fun ImageLoader.Builder.configureWebImageLoader() = Unit
+actual fun ImageLoader.Builder.configureWebImageLoader() = Unit
 
-internal actual fun platformLogMediaDiagnostic(message: String) = Unit
+actual fun platformLogMediaDiagnostic(message: String) = Unit

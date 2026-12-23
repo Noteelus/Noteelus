@@ -10,7 +10,7 @@ import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.map.Mapper
 import coil3.request.Options
-import com.melanoxy.noteelus.data.services.platformFileSystem
+import com.melanoxy.noteelus.core.platform.platformFileSystem
 import okio.Buffer
 import okio.FileSystem
 

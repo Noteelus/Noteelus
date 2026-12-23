@@ -34,7 +34,7 @@ import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureWriteResult
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.lock.AppLock
-import com.melanoxy.noteelus.data.services.isWebUrl
+import com.melanoxy.noteelus.core.platform.isWebUrl
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

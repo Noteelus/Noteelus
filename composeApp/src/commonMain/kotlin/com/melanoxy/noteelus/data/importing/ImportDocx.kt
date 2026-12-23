@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.importing
 
-import com.melanoxy.noteelus.data.services.ZipArchive
-import com.melanoxy.noteelus.data.services.ZipProblem
-import com.melanoxy.noteelus.data.services.ZipProblemKind
+import com.melanoxy.noteelus.core.platform.ZipArchive
+import com.melanoxy.noteelus.core.platform.ZipProblem
+import com.melanoxy.noteelus.core.platform.ZipProblemKind
 
 private const val MAX_DOCX_STYLE_DEPTH = 16
 private const val CONTENT_TYPES_PATH = "[Content_Types].xml"

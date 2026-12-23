@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
+import com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine
+import com.melanoxy.noteelus.core.platform.ImageEditSpec
+import com.melanoxy.noteelus.core.platform.MacAvVideoPlayer
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
 import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil

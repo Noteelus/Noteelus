@@ -44,7 +44,7 @@ private fun goThroughHistoryUnlessLocked(move: KeyShortcut?, lock: AppLock?, ses
 fun takeFilesKeyUnlessLocked(
     event: KeyEvent,
     lock: AppLock?,
-    manager: com.melanoxy.noteelus.data.services.NoteeManager?,
+    manager: com.melanoxy.noteelus.core.platform.NoteeManager?,
     os: PlatformOs = getPlatform().platformOs,
 ): Boolean {
     if (manager == null || event.toShortcut(os) != KeyShortcut.FILES) return false

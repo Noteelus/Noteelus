@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.crypto.md5Hex
-import com.melanoxy.noteelus.data.services.MAX_SNAPSHOTS_PER_NOTE
-import com.melanoxy.noteelus.data.services.NoteSnapshotReason
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.MAX_SNAPSHOTS_PER_NOTE
+import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test

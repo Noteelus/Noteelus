@@ -1,6 +1,11 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
+import com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.MediaEditorEngine
+import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator

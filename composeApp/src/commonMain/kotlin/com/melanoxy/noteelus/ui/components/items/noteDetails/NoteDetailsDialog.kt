@@ -32,7 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
-import com.melanoxy.noteelus.data.services.NoteSnapshotReason
+import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.attachmentLabelWithExtension
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox

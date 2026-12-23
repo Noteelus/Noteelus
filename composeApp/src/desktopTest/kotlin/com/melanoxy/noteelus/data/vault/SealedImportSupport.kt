@@ -3,11 +3,11 @@ package com.melanoxy.noteelus.data.vault
 import androidx.room3.useReaderConnection
 import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.services.ZipArchive
-import com.melanoxy.noteelus.data.services.storageFileName
+import com.melanoxy.noteelus.core.platform.ZipArchive
+import com.melanoxy.noteelus.core.platform.storageFileName
 import kotlin.test.assertTrue
-import com.melanoxy.noteelus.data.services.ZipEntry
-import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.core.platform.ZipEntry
+import com.melanoxy.noteelus.core.platform.zipOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

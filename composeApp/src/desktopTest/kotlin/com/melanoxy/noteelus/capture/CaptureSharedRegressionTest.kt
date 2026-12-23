@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings

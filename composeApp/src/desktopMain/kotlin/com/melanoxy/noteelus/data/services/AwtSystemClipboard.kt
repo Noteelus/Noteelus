@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary

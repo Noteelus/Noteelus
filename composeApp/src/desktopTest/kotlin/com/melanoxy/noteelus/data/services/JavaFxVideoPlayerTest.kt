@@ -15,6 +15,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.core.platform.JavaFxVideoPlayer
+import com.melanoxy.noteelus.core.platform.OPEN_RETRY_MILLIS
+import com.melanoxy.noteelus.core.platform.OPEN_TRIES
+import com.melanoxy.noteelus.core.platform.heldVideoCount
+import com.melanoxy.noteelus.core.platform.letGoOfVideos
+import com.melanoxy.noteelus.core.platform.mp4QuarterTurnOf
+import com.melanoxy.noteelus.core.platform.openedInTries
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

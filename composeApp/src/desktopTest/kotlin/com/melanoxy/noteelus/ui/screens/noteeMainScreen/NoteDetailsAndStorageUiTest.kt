@@ -447,7 +447,7 @@ class NoteDetailsAndStorageUiTest {
                 content = "Original version with links",
                 noteUpdatedMillis = 1_700_000_000_000L,
                 savedAtMillis = 1_700_000_050_000L,
-                reason = com.melanoxy.noteelus.data.services.NoteSnapshotReason.DRIVE_PULL,
+                reason = com.melanoxy.noteelus.core.platform.NoteSnapshotReason.DRIVE_PULL,
             )
 
             // Explorer menu entry visibility depends on hasPreviousVersion

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import android.content.Context
 import io.ktor.utils.io.ByteReadChannel

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 actual fun crashSystemSummary(): String {
     val osName = System.getProperty("os.name")?.takeIf { it.isNotBlank() } ?: "Desktop"

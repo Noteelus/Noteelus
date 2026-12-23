@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import okio.FileSystem
 
-internal val webInMemoryFileSystem = InMemoryFileSystem()
+val webInMemoryFileSystem = InMemoryFileSystem()
 
 actual val platformFileSystem: FileSystem = webInMemoryFileSystem

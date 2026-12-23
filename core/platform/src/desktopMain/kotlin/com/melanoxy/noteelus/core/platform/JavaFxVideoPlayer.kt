@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -57,8 +57,8 @@ private const val OPEN_TIMEOUT_MILLIS = 10_000L
 private const val STREAM_OPEN_TIMEOUT_MILLIS = 30_000L
 
 // How many times a video's opening is tried before it is said unreadable, and the wait between two
-internal const val OPEN_TRIES = 3
-internal const val OPEN_RETRY_MILLIS = 150L
+const val OPEN_TRIES = 3
+const val OPEN_RETRY_MILLIS = 150L
 
 // How long a player may take to let its file go
 private const val LET_GO_TIMEOUT_MILLIS = 5_000L
@@ -243,7 +243,7 @@ class JavaFxVideoPlayer : VideoPlayer {
 // Media Foundation now and then says ERROR_MEDIA_INVALID of a file it reads a moment later. Only a
 // refusal is tried again, never an opening that timed out, which already waited long. After the
 // last try the video cannot be read, and the last refusal says why
-internal suspend fun <T> openedInTries(
+suspend fun <T> openedInTries(
     tries: Int = OPEN_TRIES,
     waitMillis: Long = OPEN_RETRY_MILLIS,
     isRefusal: (Exception) -> Boolean = { it is MediaException },
@@ -267,7 +267,7 @@ internal suspend fun <T> openedInTries(
 private val heldVideos = ConcurrentHashMap.newKeySet<JavaFxVideo>()
 
 // How many players hold a file now
-internal val heldVideoCount: Int get() = heldVideos.size
+val heldVideoCount: Int get() = heldVideos.size
 
 // Before a video's file is deleted, or the folder it is in: every player of that file, or every
 // player when no file is named, is let go, and its disposal waited for. On Windows a file a player
@@ -632,7 +632,7 @@ private class JavaFxVideo(
 // The quarter turns, clockwise, that the matrix of an mp4's or a mov's picture track asks for, as
 // a phone writes for a video filmed upright: 0, 90, 180 or 270. 0 when the file says none or is
 // not read. Only the boxes on the way are read, never the pictures
-internal fun mp4QuarterTurnOf(file: File): Int = try {
+fun mp4QuarterTurnOf(file: File): Int = try {
     RandomAccessFile(file, "r").use { input ->
         mp4QuarterTurnOf(object : Mp4Cursor {
             override val length: Long = input.length()
@@ -646,7 +646,7 @@ internal fun mp4QuarterTurnOf(file: File): Int = try {
     0
 }
 
-internal fun mp4QuarterTurnOf(source: RandomAccessByteSource): Int = try {
+fun mp4QuarterTurnOf(source: RandomAccessByteSource): Int = try {
     mp4QuarterTurnOf(object : Mp4Cursor {
         override val length: Long = source.size
         override fun readFully(position: Long, buffer: ByteArray) {

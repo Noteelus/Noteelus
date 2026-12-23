@@ -19,11 +19,11 @@ import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.mcp.extractAttachmentTextFromBytes
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.services.GalleryKind
-import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.galleryKindOf
-import com.melanoxy.noteelus.data.services.memoryForAnImport
+import com.melanoxy.noteelus.core.platform.memoryForAnImport
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.noteeBoardKindOf

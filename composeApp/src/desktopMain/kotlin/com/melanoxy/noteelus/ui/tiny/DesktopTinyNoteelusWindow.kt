@@ -22,11 +22,11 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
+import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.core.filekit.FilePicker
-import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.core.designsystem.theme.AppLanguageEnvironment
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

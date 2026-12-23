@@ -12,10 +12,10 @@ import com.melanoxy.noteelus.core.database.model.spacesTreeOf
 import com.melanoxy.noteelus.data.search.DeepSearchEngine
 import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
 import com.melanoxy.noteelus.data.semantic.NotesMapEngine
-import com.melanoxy.noteelus.data.services.FolderFileStorageManager
+import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.NoteSnapshotReason
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.data.services.rewriteNoteEmbedDestinations
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement

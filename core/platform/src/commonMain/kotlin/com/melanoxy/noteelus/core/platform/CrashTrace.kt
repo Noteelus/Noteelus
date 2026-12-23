@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 const val CRASH_LOG_FILE_NAME = "crash.log"
 const val CRASH_LOG_MAX_BYTES = 64 * 1024
@@ -11,7 +11,7 @@ internal fun keepCrashLogEnd(log: ByteArray): ByteArray {
 }
 
 // Keeps the start of the latest crash (timestamp, version, OS, exception header, top stack frames)
-internal fun capPendingCrashBytes(bytes: ByteArray): ByteArray {
+fun capPendingCrashBytes(bytes: ByteArray): ByteArray {
     return if (bytes.size <= PENDING_CRASH_MAX_BYTES) bytes else bytes.copyOf(PENDING_CRASH_MAX_BYTES)
 }
 
@@ -25,7 +25,7 @@ expect fun crashSystemSummary(): String
 private val FRAME = Regex("^\\s*(at [A-Za-z0-9_.$<>/\\-]+\\((?:[A-Za-z0-9_.\\-$]+:\\d+|Unknown Source|Native Method|Compiled Code)\\)|\\.\\.\\. \\d+ more)\\s*$")
 private val HEADER = Regex("^(\\s*)(Caused by: |Suppressed: )?([\\w$.]+)(: .*)?$")
 
-internal fun withoutMessages(trace: String): String {
+fun withoutMessages(trace: String): String {
     var isFirst = true
     var afterAFrame = true
     return trace.lines().mapNotNull { line ->

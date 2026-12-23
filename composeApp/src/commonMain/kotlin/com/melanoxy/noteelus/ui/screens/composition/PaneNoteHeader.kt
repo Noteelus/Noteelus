@@ -59,7 +59,7 @@ import com.melanoxy.noteelus.core.database.model.SortMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingMetasFlow
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry

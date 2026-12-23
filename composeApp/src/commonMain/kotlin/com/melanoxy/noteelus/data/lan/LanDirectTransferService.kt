@@ -9,8 +9,8 @@ import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.services.FileSaver
-import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.core.platform.FileSaver
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlin.io.encoding.Base64

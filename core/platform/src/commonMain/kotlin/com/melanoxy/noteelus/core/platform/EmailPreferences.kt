@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
 

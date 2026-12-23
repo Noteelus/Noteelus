@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -95,9 +95,9 @@ private fun dosDateTime(instant: Instant): Int {
 
 // How far the local time is ahead of UTC at that instant, summer time included. Common Kotlin
 // has no time zones
-internal expect fun localOffsetAt(instant: Instant): Duration
+expect fun localOffsetAt(instant: Instant): Duration
 
-internal expect fun localTimeZoneId(): String
+expect fun localTimeZoneId(): String
 
 // CRC-32 as zip computes it, one byte at a time through a table
 internal val CRC_TABLE = IntArray(256) { index ->

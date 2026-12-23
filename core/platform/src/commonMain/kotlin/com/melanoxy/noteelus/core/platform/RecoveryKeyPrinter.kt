@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.vault
+package com.melanoxy.noteelus.core.platform
 
 // The system's print dialog with one page of these lines, the last one in a fixed-width font: the
 // Mac and Windows through Java's PrinterJob, Android through its PrintManager. false when it could

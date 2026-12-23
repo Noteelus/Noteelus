@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.sealed.ContainerKeyEntity
 import com.melanoxy.noteelus.core.database.model.containerColorOf
-import com.melanoxy.noteelus.data.services.ZipProblem
+import com.melanoxy.noteelus.core.platform.ZipProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable

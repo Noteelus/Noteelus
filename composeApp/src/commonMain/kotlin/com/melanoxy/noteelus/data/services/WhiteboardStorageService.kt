@@ -2,6 +2,9 @@ package com.melanoxy.noteelus.data.services
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.PaneFile
 import com.melanoxy.noteelus.data.vault.SealedNoteFiles

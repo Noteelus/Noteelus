@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.semantic
 
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.core.database.dao.DocumentFileDao
@@ -16,9 +16,9 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.search.DeepSearchCorpus
 import com.melanoxy.noteelus.data.search.DeepSearchScope
-import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.services.GalleryFile
-import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.di.getOrNullIfOpen

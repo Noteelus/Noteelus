@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.data.mcp
 
 import com.melanoxy.noteelus.data.agenda.AgendaDate
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.core.crypto.CipherAvailability
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
@@ -23,14 +23,14 @@ import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchHit
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
 import com.melanoxy.noteelus.data.semantic.SemanticSettingsSnapshot
-import com.melanoxy.noteelus.data.services.AppDiagnostics
-import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.FolderFileStorageManager
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
+import com.melanoxy.noteelus.core.platform.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.NoteSnapshotReason
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.readCrashLog
+import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.readCrashLog
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.KeychainCreation

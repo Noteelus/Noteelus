@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
-import com.melanoxy.noteelus.data.services.NoteeKeyInfo
+import com.melanoxy.noteelus.core.platform.NoteeKeyInfo
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor

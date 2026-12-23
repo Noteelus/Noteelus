@@ -1,5 +1,10 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.testing.core.TestZipEntry
+import com.melanoxy.noteelus.testing.core.readFixtureResource
+import com.melanoxy.noteelus.testing.core.runBounded
+import com.melanoxy.noteelus.testing.core.zipFromEntries
+import com.melanoxy.noteelus.testing.core.zipResourceFolder
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals

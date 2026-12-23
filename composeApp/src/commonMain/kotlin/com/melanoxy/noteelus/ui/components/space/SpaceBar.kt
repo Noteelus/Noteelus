@@ -79,9 +79,9 @@ import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.entities.space.displayDriveAccountEmail
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
 import com.melanoxy.noteelus.core.database.model.AccentColor
-import com.melanoxy.noteelus.data.services.InstalledBrowser
-import com.melanoxy.noteelus.data.services.LinkBrowserChoice
-import com.melanoxy.noteelus.data.services.LinkBrowserScope
+import com.melanoxy.noteelus.core.platform.InstalledBrowser
+import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
+import com.melanoxy.noteelus.core.platform.LinkBrowserScope
 import com.melanoxy.noteelus.ui.components.items.menu.linkBrowserSubMenu
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton

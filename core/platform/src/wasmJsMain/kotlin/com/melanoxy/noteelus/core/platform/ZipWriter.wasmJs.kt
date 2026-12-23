@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.js
@@ -13,7 +13,7 @@ private fun jsTimezoneOffsetMinutes(epochMillis: Double): Int = js("new Date(epo
 private fun jsLocalTimeZoneId(): String = js("(function() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } })()")
 
 // JS getTimezoneOffset() returns (UTC - local) in minutes, so local offset is negated.
-internal actual fun localOffsetAt(instant: Instant): Duration =
+actual fun localOffsetAt(instant: Instant): Duration =
     (-jsTimezoneOffsetMinutes(instant.toEpochMilliseconds().toDouble())).minutes
 
-internal actual fun localTimeZoneId(): String = jsLocalTimeZoneId()
+actual fun localTimeZoneId(): String = jsLocalTimeZoneId()

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

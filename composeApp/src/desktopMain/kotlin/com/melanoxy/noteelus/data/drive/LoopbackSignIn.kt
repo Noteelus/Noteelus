@@ -206,7 +206,7 @@ private fun isLinux(): Boolean = System.getProperty("os.name").lowercase(Locale.
 
 // Whether openInBrowser has a way here, for the self-test: nothing is opened
 internal fun canOpenABrowser(): Boolean {
-    val linuxXdg = isLinux() && com.melanoxy.noteelus.data.services.isOnThePath("xdg-open")
+    val linuxXdg = isLinux() && com.melanoxy.noteelus.core.platform.isOnThePath("xdg-open")
     return try {
         canBrowse() || isWindows() || linuxXdg
     } catch (_: Exception) {

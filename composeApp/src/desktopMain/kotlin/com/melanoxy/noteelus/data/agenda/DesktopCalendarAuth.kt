@@ -8,7 +8,7 @@ import com.melanoxy.noteelus.data.drive.driveAccountEmail
 import com.melanoxy.noteelus.data.drive.openInBrowser
 import com.melanoxy.noteelus.data.drive.pkceChallenge
 import com.melanoxy.noteelus.data.drive.randomUrlSafe
-import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm

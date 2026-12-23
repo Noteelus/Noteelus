@@ -7,7 +7,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.core.notee.isNoteeUuid
 import com.melanoxy.noteelus.core.notee.noteeExportedSchemaOf
 import com.melanoxy.noteelus.core.notee.noteeParseProbe
@@ -712,7 +712,7 @@ class DriveAgentEntryPointTest {
         assertTrue(extractInboxReceiptLines(inbox.content).first().contains("| UPDATED |"))
         val snapshots = a.versionHistory.snapshotsFor(uuid)
         assertEquals("v1 initial", snapshots.first().content)
-        assertEquals(com.melanoxy.noteelus.data.services.NoteSnapshotReason.INBOX_UPDATE, snapshots.first().reason)
+        assertEquals(com.melanoxy.noteelus.core.platform.NoteSnapshotReason.INBOX_UPDATE, snapshots.first().reason)
 
         // User edits on device A and syncs cleanly -> v3
         Thread.sleep(5)

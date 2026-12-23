@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.ui.components
 
 import com.melanoxy.noteelus.core.database.dao.NoteDao
-import com.melanoxy.noteelus.data.services.ClipboardSharer
+import com.melanoxy.noteelus.core.platform.ClipboardSharer
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
@@ -336,7 +336,7 @@ class ShareTest {
             com.melanoxy.noteelus.data.drive.driveHttpClient(fakeDrive.engine()),
             authorAuth,
         )
-        val storage = com.melanoxy.noteelus.data.services.InMemoryFileStorageManager()
+        val storage = com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager()
         val storedPic = "22222222-3333-4444-5555-666666666666.png"
         storage.saveFileNamed(storedPic, byteArrayOf(7, 8, 9))
         val syncApp = EditorTestApp(

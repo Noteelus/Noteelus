@@ -13,12 +13,12 @@ import com.melanoxy.noteelus.core.database.model.MoveDirection
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE
-import com.melanoxy.noteelus.data.services.ZipArchive
-import com.melanoxy.noteelus.data.services.ZipEntry
+import com.melanoxy.noteelus.core.platform.ZipArchive
+import com.melanoxy.noteelus.core.platform.ZipEntry
 import com.melanoxy.noteelus.data.services.exportFileBaseName
-import com.melanoxy.noteelus.data.services.noteTextOf
-import com.melanoxy.noteelus.data.services.noteTitleFor
-import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.core.platform.noteTextOf
+import com.melanoxy.noteelus.core.platform.noteTitleFor
+import com.melanoxy.noteelus.core.platform.zipOf
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome

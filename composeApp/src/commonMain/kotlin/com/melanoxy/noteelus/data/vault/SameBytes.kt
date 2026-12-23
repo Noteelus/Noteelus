@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.vault
 
 import com.melanoxy.noteelus.core.crypto.OpenedFileSink
-import com.melanoxy.noteelus.data.services.storedExtensionOf
+import com.melanoxy.noteelus.core.platform.storedExtensionOf
 
 // A file added to a note: the stored name its line is written with, and whether it was there
 // already with these very bytes, so that no second copy was made (docs/design/note-files.md)

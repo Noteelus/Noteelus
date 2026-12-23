@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 
@@ -8,18 +8,18 @@ import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
  * large plain and encrypted Drive files on demand via HTTP Range requests without buffering the
  * file in Wasm memory.
  */
-internal interface DirectUrlByteSource : RandomAccessByteSource {
+interface DirectUrlByteSource : RandomAccessByteSource {
     val streamUrl: String
 }
 
-internal expect suspend fun openWebPlainDriveStream(
+expect suspend fun openWebPlainDriveStream(
     fileId: String,
     storedName: String,
     size: Long,
     tokenProvider: suspend (forceRefresh: Boolean) -> String?,
 ): DirectUrlByteSource?
 
-internal expect suspend fun openWebSealedDriveStream(
+expect suspend fun openWebSealedDriveStream(
     fileId: String,
     storedName: String,
     sealedSize: Long,
@@ -29,6 +29,6 @@ internal expect suspend fun openWebSealedDriveStream(
     tokenProvider: suspend (forceRefresh: Boolean) -> String?,
 ): DirectUrlByteSource?
 
-internal expect fun revokeWebSealedStreams(containerUuid: String)
+expect fun revokeWebSealedStreams(containerUuid: String)
 
-internal expect fun clearAllWebStreams()
+expect fun clearAllWebStreams()

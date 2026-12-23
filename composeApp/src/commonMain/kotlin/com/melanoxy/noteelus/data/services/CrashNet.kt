@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.crashSystemSummary
+import com.melanoxy.noteelus.core.platform.withoutMessages
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.core.common.getAppVersion
 import kotlinx.coroutines.CoroutineExceptionHandler

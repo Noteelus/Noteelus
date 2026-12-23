@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.core.platform
 
 import java.io.File
 import java.nio.file.Files

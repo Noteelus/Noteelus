@@ -4,13 +4,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
-import com.melanoxy.noteelus.data.services.AudioWaveform
-import com.melanoxy.noteelus.data.services.FileOpener
-import com.melanoxy.noteelus.data.services.Sound
-import com.melanoxy.noteelus.data.services.SoundPlayer
-import com.melanoxy.noteelus.data.services.Video
-import com.melanoxy.noteelus.data.services.VideoPlayer
-import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.FileOpener
+import com.melanoxy.noteelus.core.platform.Sound
+import com.melanoxy.noteelus.core.platform.SoundPlayer
+import com.melanoxy.noteelus.core.platform.Video
+import com.melanoxy.noteelus.core.platform.VideoPlayer
+import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.common.FileType
 
 // The files of a note of an encrypted container, as the pane finds them (§3). A picture is given

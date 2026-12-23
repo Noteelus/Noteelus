@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.data.importing
+package com.melanoxy.noteelus.testing.core
 
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -13,7 +13,7 @@ import kotlin.test.fail
 
 internal object ImportTestSupport
 
-internal data class TestZipEntry(
+data class TestZipEntry(
     val path: String,
     val bytes: ByteArray,
     val stored: Boolean = false,
@@ -22,14 +22,15 @@ internal data class TestZipEntry(
 private val ORACLE_LIST_PREFIX = Regex("^\\t\\S+\\t")
 private val ORACLE_WORD_REGEX = Regex("[\\p{L}\\p{N}'’]+")
 
-internal fun readFixtureResource(path: String): ByteArray =
+fun readFixtureResource(path: String): ByteArray =
     ImportTestSupport::class.java.getResourceAsStream(path)?.use { it.readBytes() }
         ?: error("Missing fixture resource: $path")
 
-internal fun zipResourceFolder(resourceFolder: String, mimetypeFirstStored: Boolean = false): ByteArray {
-    val url = ImportTestSupport::class.java.getResource(resourceFolder)
-        ?: error("Missing resource folder: $resourceFolder")
-    val root = File(url.toURI())
+fun zipResourceFolder(resourceFolder: String, mimetypeFirstStored: Boolean = false): ByteArray {
+    // Read in the repository: on the class path these documents are in this module's jar, where
+    // a folder cannot be walked
+    val root = RepoPaths.file("testing/core/src/desktopMain/resources$resourceFolder")
+    if (!root.isDirectory) error("Missing resource folder: $resourceFolder")
     val files = root.walkTopDown()
         .filter { it.isFile }
         .map { file ->
@@ -50,7 +51,7 @@ internal fun zipResourceFolder(resourceFolder: String, mimetypeFirstStored: Bool
     return zipFromEntries(ordered)
 }
 
-internal fun zipFromEntries(entries: List<TestZipEntry>): ByteArray {
+fun zipFromEntries(entries: List<TestZipEntry>): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zos ->
         for (item in entries) {
@@ -73,7 +74,7 @@ internal fun zipFromEntries(entries: List<TestZipEntry>): ByteArray {
     return out.toByteArray()
 }
 
-internal fun extractOracleWordsStrict(oracleText: String): List<String> =
+fun extractOracleWordsStrict(oracleText: String): List<String> =
     oracleText.replace("\r\n", "\n").replace('\r', '\n').replace('\u2028', '\n')
         .lines()
         .flatMap { rawLine ->
@@ -81,7 +82,7 @@ internal fun extractOracleWordsStrict(oracleText: String): List<String> =
             ORACLE_WORD_REGEX.findAll(stripped).map { it.value }.toList()
         }
 
-internal fun extractNoteShownWordsStrict(noteText: String): List<String> =
+fun extractNoteShownWordsStrict(noteText: String): List<String> =
     parseNoteeBlocks(noteText).flatMap { block ->
         val segments = when (block) {
             is NoteeBlock.Title -> listOf(parseNoteeInline(block.text).text)
@@ -101,7 +102,7 @@ internal fun extractNoteShownWordsStrict(noteText: String): List<String> =
         segments.flatMap { seg -> ORACLE_WORD_REGEX.findAll(seg).map { it.value }.toList() }
     }
 
-internal fun <T> runBounded(timeoutMs: Long, block: () -> T): T {
+fun <T> runBounded(timeoutMs: Long, block: () -> T): T {
     var result: Result<T>? = null
     val thread = Thread({
         result = runCatching(block)

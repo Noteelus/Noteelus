@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.common.mimeTypeOf
@@ -18,7 +18,7 @@ private const val STREAM_COPY_BUFFER_BYTES = 256 * 1024
  * Loopback-only HTTP/1.1 Range server exposing a single [RandomAccessByteSource] under a random
  * 128-bit per-session token path for JavaFX `Media` progressive streaming.
  */
-internal class LocalVideoStreamServer(
+class LocalVideoStreamServer(
     name: String,
     private val source: RandomAccessByteSource,
 ) : Closeable {

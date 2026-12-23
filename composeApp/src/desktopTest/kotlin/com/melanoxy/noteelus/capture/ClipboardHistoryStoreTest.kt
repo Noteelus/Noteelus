@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.capture
 
-import com.melanoxy.noteelus.data.capture.CaptureTempCleanup
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.core.platform.CaptureTempCleanup
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test

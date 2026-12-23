@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCa
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
-import com.melanoxy.noteelus.data.services.localTimeZoneId
+import com.melanoxy.noteelus.core.platform.localTimeZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

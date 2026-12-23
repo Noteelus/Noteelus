@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -77,7 +77,7 @@ void main() {
 // EGL/SurfaceTexture pbuffer when Android's platform MediaMetadataRetriever cannot demux or decode
 // a container/codec (e.g. MKV/AVI or certain encrypted streams).
 @OptIn(UnstableApi::class)
-internal object AndroidExoFrameExtractor {
+object AndroidExoFrameExtractor {
 
     suspend fun extractPoster(
         appContext: Context,

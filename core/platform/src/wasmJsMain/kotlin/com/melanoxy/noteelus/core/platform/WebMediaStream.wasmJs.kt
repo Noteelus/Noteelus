@@ -1,10 +1,8 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.FILE_LABEL
 import com.melanoxy.noteelus.core.crypto.PIECE_FORMAT
 import com.melanoxy.noteelus.core.crypto.canonicalUuid
-import com.melanoxy.noteelus.data.services.mimeTypeForFileName
-import com.melanoxy.noteelus.data.services.toJsUint8Array
 import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -267,7 +265,7 @@ private class WebServiceWorkerStreamSource(
     }
 }
 
-internal actual suspend fun openWebPlainDriveStream(
+actual suspend fun openWebPlainDriveStream(
     fileId: String,
     storedName: String,
     size: Long,
@@ -297,7 +295,7 @@ internal actual suspend fun openWebPlainDriveStream(
 }
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal actual suspend fun openWebSealedDriveStream(
+actual suspend fun openWebSealedDriveStream(
     fileId: String,
     storedName: String,
     sealedSize: Long,
@@ -345,11 +343,11 @@ internal actual suspend fun openWebSealedDriveStream(
     )
 }
 
-internal actual fun revokeWebSealedStreams(containerUuid: String) {
+actual fun revokeWebSealedStreams(containerUuid: String) {
     jsRevokeContainerStreams(containerUuid)
 }
 
-internal actual fun clearAllWebStreams() {
+actual fun clearAllWebStreams() {
     activeTokenProviders.clear()
     jsClearAllStreams()
 }

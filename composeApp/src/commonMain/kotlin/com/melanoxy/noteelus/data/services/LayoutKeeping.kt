@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.keptDesktopL
 import com.melanoxy.noteelus.core.database.entities.userPreferences.keptLayoutMode
 import com.melanoxy.noteelus.core.database.model.DesktopLayout
 import com.melanoxy.noteelus.core.database.model.LayoutMode
+import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow

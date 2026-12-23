@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
-import com.melanoxy.noteelus.data.services.storageFileName
+import com.melanoxy.noteelus.core.platform.storageFileName
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

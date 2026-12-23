@@ -67,7 +67,7 @@ import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
 import com.melanoxy.noteelus.ui.components.fileTree.LocalExplorerDrag
@@ -233,7 +233,7 @@ import com.melanoxy.noteelus.ui.components.scroller.ScrollSyncEffect
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollSync
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderSearch
-import com.melanoxy.noteelus.data.services.LinkBrowserScope
+import com.melanoxy.noteelus.core.platform.LinkBrowserScope
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.NoteeUriHandler
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel

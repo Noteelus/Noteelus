@@ -8,7 +8,7 @@ import com.melanoxy.noteelus.core.crypto.platformCipherSuite
 import com.melanoxy.noteelus.core.crypto.sameBytes
 import com.melanoxy.noteelus.core.crypto.lock.pbkdf2HmacSha256
 import com.melanoxy.noteelus.core.crypto.lock.secureRandomBytes
-import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

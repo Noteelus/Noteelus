@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture.clipboard
+package com.melanoxy.noteelus.core.platform.clipboard
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

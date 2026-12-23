@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
-import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.CoroutineScope

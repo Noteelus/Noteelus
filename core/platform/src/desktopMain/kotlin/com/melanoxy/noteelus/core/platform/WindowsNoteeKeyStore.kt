@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.core.notee.NoteeKey
@@ -35,7 +35,7 @@ class WindowsNoteeKeyStore(
 // write over the keys it may still hold, so that a passing failure never costs every other key.
 // A store that fails keeps nothing, says nothing and throws nothing
 open class ProtectedFileNoteeKeyStore(
-    internal val service: String,
+    val service: String,
     private val protector: DataProtector,
     private val extension: String,
     // On a system with file permissions, the file is the user's alone from before its first byte
@@ -44,7 +44,7 @@ open class ProtectedFileNoteeKeyStore(
 ) : NoteeKeyStore {
 
     // Found the first time a key is read or kept: building the store touches no disk
-    internal val file by lazy { File(folder(), "$service.$extension") }
+    val file by lazy { File(folder(), "$service.$extension") }
 
     override fun keyOf(name: String): NoteeKey? = synchronized(this) {
         (read() as? Contents.Keys)?.keys?.get(name.lowercase())

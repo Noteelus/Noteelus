@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.capture
 
+import com.melanoxy.noteelus.core.platform.CaptureTempCleanup
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

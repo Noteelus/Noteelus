@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.common.randomUUID
@@ -13,7 +13,7 @@ private val PLAIN_EXTENSION = Regex("[A-Za-z0-9]{1,16}")
 private val PLAIN_FILE_NAME = Regex("[A-Za-z0-9._-]+")
 
 // Whether a name can only be that of a file right in a folder, never a way out of it
-internal fun isNameInAFolder(name: String) = name.isNotBlank() && '/' !in name && '\\' !in name && name != "." && name != ".."
+fun isNameInAFolder(name: String) = name.isNotBlank() && '/' !in name && '\\' !in name && name != "." && name != ".."
 
 interface FileStorageManager {
     fun getStoragePath(): String
@@ -354,19 +354,19 @@ class WrongSizeException(expected: Long, got: Long) : Exception("expected $expec
 
 // A random name, so that two files never share one, with nothing of the original name but a plain
 // extension, so that no name can lead out of the storage folder
-internal fun storageFileName(fileName: String): String {
+fun storageFileName(fileName: String): String {
     val extension = storedExtensionOf(fileName)
     return if (extension.isNotEmpty()) "$randomUUID.$extension" else randomUUID
 }
 
 // The extension a file of this name is stored with, "" when it has none or one that is not plain
-internal fun storedExtensionOf(fileName: String): String {
+fun storedExtensionOf(fileName: String): String {
     val extension = fileName.substringAfterLast('.', "")
     return if (PLAIN_EXTENSION.matches(extension)) extension else ""
 }
 
 // Refuses any name that could lead out of the storage folder or is not a plain file name
-internal fun requirePlainFileName(fileName: String) {
+fun requirePlainFileName(fileName: String) {
     require(PLAIN_FILE_NAME.matches(fileName) && ".." !in fileName && fileName != ".") {
         "Invalid file name: $fileName"
     }
@@ -379,7 +379,7 @@ private const val WAVEFORM_MAGIC_3 = '1'.code.toByte()
 private const val WAVEFORM_HEADER_BYTES = 16
 private const val WAVEFORM_MAX_BUCKETS = 2048
 
-internal fun encodeAudioWaveform(waveform: AudioWaveform): ByteArray {
+fun encodeAudioWaveform(waveform: AudioWaveform): ByteArray {
     val count = minOf(waveform.peaks.size, waveform.rms.size).coerceIn(1, WAVEFORM_MAX_BUCKETS)
     val out = ByteArray(WAVEFORM_HEADER_BYTES + count * 2)
     out[0] = WAVEFORM_MAGIC_0
@@ -403,7 +403,7 @@ internal fun encodeAudioWaveform(waveform: AudioWaveform): ByteArray {
     return out
 }
 
-internal fun decodeAudioWaveform(bytes: ByteArray): AudioWaveform? {
+fun decodeAudioWaveform(bytes: ByteArray): AudioWaveform? {
     if (bytes.size < WAVEFORM_HEADER_BYTES + 2) return null
     if (bytes[0] != WAVEFORM_MAGIC_0 ||
         bytes[1] != WAVEFORM_MAGIC_1 ||

@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.platform.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.core.platform.FileStorageManagerImpl
+import com.melanoxy.noteelus.core.platform.PENDING_CRASH_FILE_NAME
 import java.awt.AWTError
 import java.io.File
 import java.util.Locale

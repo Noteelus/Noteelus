@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.testing.core.TestZipEntry
+import com.melanoxy.noteelus.testing.core.readFixtureResource
+import com.melanoxy.noteelus.testing.core.zipFromEntries
+import com.melanoxy.noteelus.testing.core.zipResourceFolder
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

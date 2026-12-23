@@ -73,7 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NOTEE_VIDEO_POSTER
 import com.melanoxy.noteelus.core.notee.noteeVideoPosterValue
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton

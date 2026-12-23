@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.letGoOfSounds
+import com.melanoxy.noteelus.core.platform.letGoOfVideos
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncProgress
 import com.melanoxy.noteelus.data.drive.DriveSyncStage

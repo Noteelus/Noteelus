@@ -37,7 +37,7 @@ kotlin {
         }
         desktopTest.dependencies {
             implementation(projects.testing.fixtures)
-            implementation(projects.testing.platform)
+            implementation(projects.testing.core)
             implementation(libs.ktor.client.mock)
             javaFxModules.forEach { implementation("org.openjfx:javafx-$it:${libs.versions.javafx.get()}:$javaFxPlatform") { isTransitive = false } }
         }

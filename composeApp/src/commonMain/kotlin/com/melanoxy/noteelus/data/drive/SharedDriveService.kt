@@ -26,9 +26,9 @@ import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.core.notee.noteToGoogleDocHtml
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.WrongSizeException
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.WrongSizeException
 import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.core.notee.noteeTableEmbedsIn
 import com.melanoxy.noteelus.core.notee.readNoteeEmbeds

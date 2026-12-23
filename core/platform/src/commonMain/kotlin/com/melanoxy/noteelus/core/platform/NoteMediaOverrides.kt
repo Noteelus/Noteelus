@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.common.isAStoredName
 import kotlinx.coroutines.CancellationException
@@ -14,10 +14,10 @@ internal const val STANDALONE_LIBRARY_FILES_FILE = "library-standalone-files.txt
 
 private val overridesLock = Mutex()
 
-internal suspend fun FileStorageManager.pinnedLocalFiles(): Set<String> =
+suspend fun FileStorageManager.pinnedLocalFiles(): Set<String> =
     overridesLock.withLock { readStoredList(MEDIA_LOCAL_PINS_FILE) }
 
-internal suspend fun FileStorageManager.pinLocalFiles(names: Collection<String>) {
+suspend fun FileStorageManager.pinLocalFiles(names: Collection<String>) {
     val clean = names.filter(::isAStoredName).toSet()
     if (clean.isEmpty()) return
     overridesLock.withLock {
@@ -28,7 +28,7 @@ internal suspend fun FileStorageManager.pinLocalFiles(names: Collection<String>)
     }
 }
 
-internal suspend fun FileStorageManager.unpinLocalFiles(names: Collection<String>) {
+suspend fun FileStorageManager.unpinLocalFiles(names: Collection<String>) {
     val clean = names.filter(::isAStoredName).toSet()
     if (clean.isEmpty()) return
     overridesLock.withLock {
@@ -38,10 +38,10 @@ internal suspend fun FileStorageManager.unpinLocalFiles(names: Collection<String
     }
 }
 
-internal suspend fun FileStorageManager.evictedLocalFiles(): Set<String> =
+suspend fun FileStorageManager.evictedLocalFiles(): Set<String> =
     overridesLock.withLock { readStoredList(MEDIA_LOCAL_EVICTS_FILE) }
 
-internal suspend fun FileStorageManager.evictLocalFiles(names: Collection<String>) {
+suspend fun FileStorageManager.evictLocalFiles(names: Collection<String>) {
     val clean = names.filter(::isAStoredName).toSet()
     if (clean.isEmpty()) return
     overridesLock.withLock {
@@ -52,7 +52,7 @@ internal suspend fun FileStorageManager.evictLocalFiles(names: Collection<String
     }
 }
 
-internal suspend fun FileStorageManager.unevictLocalFiles(names: Collection<String>) {
+suspend fun FileStorageManager.unevictLocalFiles(names: Collection<String>) {
     val clean = names.filter(::isAStoredName).toSet()
     if (clean.isEmpty()) return
     overridesLock.withLock {
@@ -62,10 +62,10 @@ internal suspend fun FileStorageManager.unevictLocalFiles(names: Collection<Stri
     }
 }
 
-internal suspend fun FileStorageManager.standaloneLibraryFiles(): Set<String> =
+suspend fun FileStorageManager.standaloneLibraryFiles(): Set<String> =
     overridesLock.withLock { readStoredList(STANDALONE_LIBRARY_FILES_FILE) }
 
-internal suspend fun FileStorageManager.addStandaloneLibraryFiles(names: Collection<String>) {
+suspend fun FileStorageManager.addStandaloneLibraryFiles(names: Collection<String>) {
     val clean = names.filter(::isAStoredName).toSet()
     if (clean.isEmpty()) return
     overridesLock.withLock {
@@ -73,7 +73,7 @@ internal suspend fun FileStorageManager.addStandaloneLibraryFiles(names: Collect
     }
 }
 
-internal suspend fun FileStorageManager.removeStandaloneLibraryFiles(names: Collection<String>) {
+suspend fun FileStorageManager.removeStandaloneLibraryFiles(names: Collection<String>) {
     val dropLower = names.filter(::isAStoredName).mapTo(mutableSetOf()) { it.lowercase() }
     if (dropLower.isEmpty()) return
     overridesLock.withLock {

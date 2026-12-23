@@ -7,7 +7,7 @@ import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
-import com.melanoxy.noteelus.data.services.FolderFileStorageManager
+import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

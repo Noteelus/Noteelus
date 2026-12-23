@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.testing.core.makeTestJpeg
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

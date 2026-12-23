@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.notee.noteToGoogleDocHtml
 import com.melanoxy.noteelus.core.notee.noteeMapEmbedsIn
@@ -136,7 +136,7 @@ internal fun encodeRfc2047Utf8IfNeeded(value: String): String {
     return "=?UTF-8?B?$encoded?="
 }
 
-internal fun sanitizeEmailFileName(raw: String): String {
+fun sanitizeEmailFileName(raw: String): String {
     val stripped = raw
         .replace('\r', ' ')
         .replace('\n', ' ')

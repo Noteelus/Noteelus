@@ -3,11 +3,11 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAtta
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.lan.LanPeer
-import com.melanoxy.noteelus.data.services.AudioWaveform
-import com.melanoxy.noteelus.data.services.PdfDocumentInfo
-import com.melanoxy.noteelus.data.services.PdfPageImage
-import com.melanoxy.noteelus.data.services.Video
-import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
+import com.melanoxy.noteelus.core.platform.PdfPageImage
+import com.melanoxy.noteelus.core.platform.Video
+import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.common.FileType
 import kotlinx.coroutines.flow.MutableStateFlow

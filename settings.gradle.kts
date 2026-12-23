@@ -46,4 +46,4 @@ include(":core:platform")
 
 // What the tests of several modules share: no module's main code uses these
 include(":testing:fixtures")
-include(":testing:platform")
+include(":testing:core")

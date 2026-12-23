@@ -3,9 +3,9 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.agenda.CALENDAR_EVENTS_SCOPE
 import com.melanoxy.noteelus.data.agenda.CALENDAR_LIST_READONLY_SCOPE
 import com.melanoxy.noteelus.data.agenda.GOOGLE_TASKS_SCOPE
-import com.melanoxy.noteelus.data.services.NoteeKeyStore
-import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
-import com.melanoxy.noteelus.data.services.isOnThePath
+import com.melanoxy.noteelus.core.platform.NoteeKeyStore
+import com.melanoxy.noteelus.core.platform.desktopNoteeKeyStore
+import com.melanoxy.noteelus.core.platform.isOnThePath
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm

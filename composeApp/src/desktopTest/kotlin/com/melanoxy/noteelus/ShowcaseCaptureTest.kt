@@ -44,7 +44,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GalleryNote
 import com.melanoxy.noteelus.data.services.GallerySide
-import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.data.services.galleryKindOf
 import com.melanoxy.noteelus.core.notee.NoteeMapStop
 import com.melanoxy.noteelus.core.notee.NoteeMapStyle

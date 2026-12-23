@@ -5,6 +5,9 @@ import com.melanoxy.noteelus.core.notee.NoteeSpan
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
+import com.melanoxy.noteelus.testing.core.extractNoteShownWordsStrict
+import com.melanoxy.noteelus.testing.core.extractOracleWordsStrict
+import com.melanoxy.noteelus.testing.core.readFixtureResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.Sound
+import com.melanoxy.noteelus.core.platform.Video
+import com.melanoxy.noteelus.core.platform.standaloneLibraryFiles
 import com.melanoxy.noteelus.data.drive.DRIVE_KIND_ATTACHMENT
 import com.melanoxy.noteelus.data.drive.DRIVE_KIND_SEALED_FILE
 import com.melanoxy.noteelus.data.drive.DRIVE_STORED_NAME

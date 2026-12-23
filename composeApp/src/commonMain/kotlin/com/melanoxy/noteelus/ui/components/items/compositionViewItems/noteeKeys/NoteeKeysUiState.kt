@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys
 
-import com.melanoxy.noteelus.data.services.NoteeKeyInfo
+import com.melanoxy.noteelus.core.platform.NoteeKeyInfo
 
 // The keys of this device, as the dialog of the keys shows them: each name and the one host it is
 // sent to, never a secret. name and host fill the form in when a note asked for a key it lacks

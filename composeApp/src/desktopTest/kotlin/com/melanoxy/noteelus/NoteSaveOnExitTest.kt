@@ -28,8 +28,8 @@ import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.data.repository.noteRepository.FakeFolderDao
-import com.melanoxy.noteelus.data.repository.noteRepository.FakeNoteDao
+import com.melanoxy.noteelus.testing.core.FakeFolderDao
+import com.melanoxy.noteelus.testing.core.FakeNoteDao
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.ui.components.items.drive.DriveExitSyncDialog

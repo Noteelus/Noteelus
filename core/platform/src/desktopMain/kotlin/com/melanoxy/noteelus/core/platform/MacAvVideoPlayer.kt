@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.melanoxy.noteelus.data.capture.CaptureTempCleanup
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
 import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
@@ -200,7 +199,7 @@ internal object MacAvNativeLoader {
 
 private val heldMacVideos = ConcurrentHashMap.newKeySet<MacAvVideo>()
 
-internal fun letGoOfMacVideos(path: String? = null) {
+fun letGoOfMacVideos(path: String? = null) {
     if (heldMacVideos.isEmpty()) return
     val root = path?.let { File(it).absoluteFile.toPath().normalize() }
     heldMacVideos.filter {

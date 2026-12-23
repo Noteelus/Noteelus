@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.capture.MacLoginItemNative
+import com.melanoxy.noteelus.core.platform.MacLoginItemNative
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.resolveNoteelusExecutablePath
 import com.sun.jna.platform.win32.Advapi32Util

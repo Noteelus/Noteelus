@@ -8,6 +8,12 @@ import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.model.spacesTreeOf
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.platform.DesktopBrowserOpener
+import com.melanoxy.noteelus.core.platform.InstalledBrowser
+import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
+import com.melanoxy.noteelus.core.platform.LinkBrowserPreferences
+import com.melanoxy.noteelus.core.platform.LinkBrowserScope
+import com.melanoxy.noteelus.core.platform.isWebUrl
 import com.melanoxy.noteelus.ui.screens.composition.NoteeUriHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.testing.core
 
 import com.melanoxy.noteelus.core.database.dao.FolderDao
 import com.melanoxy.noteelus.core.database.dao.NoteDao

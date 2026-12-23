@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.tiny
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
-import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.notee.NOTEE_CONTAINER_DIRECTIVES
 import com.melanoxy.noteelus.core.notee.NOTEE_SECTION_OPEN
 import com.melanoxy.noteelus.core.notee.NoteeBlock

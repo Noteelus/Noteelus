@@ -1,5 +1,16 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.testing.core
 
+import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.PENDING_CRASH_FILE_NAME
+import com.melanoxy.noteelus.core.platform.capPendingCrashBytes
+import com.melanoxy.noteelus.core.platform.decodeAudioWaveform
+import com.melanoxy.noteelus.core.platform.encodeAudioWaveform
+import com.melanoxy.noteelus.core.platform.readPosterMillisMarker
+import com.melanoxy.noteelus.core.platform.requirePlainFileName
+import com.melanoxy.noteelus.core.platform.storageFileName
+import com.melanoxy.noteelus.core.platform.withPosterMillisMarker
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 

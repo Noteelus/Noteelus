@@ -4,10 +4,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
+import com.melanoxy.noteelus.core.platform.MacAvVideoPlayer
+import com.melanoxy.noteelus.core.platform.letGoOfMacVideos
 import com.melanoxy.noteelus.data.vault.SealedVideoPlayer
 import com.melanoxy.noteelus.data.vault.VaultFixture
 import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
 import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
+import com.melanoxy.noteelus.testing.core.stored
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.File

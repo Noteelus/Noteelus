@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.capture.clipboard
 
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
 import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings

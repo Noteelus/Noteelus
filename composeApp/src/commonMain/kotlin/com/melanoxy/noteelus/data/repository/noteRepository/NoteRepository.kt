@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.database.model.TrashedNote
 import com.melanoxy.noteelus.core.database.model.inExplorerOrder
 import com.melanoxy.noteelus.data.services.SpacesZipManifest
-import com.melanoxy.noteelus.data.services.ZipEntry
+import com.melanoxy.noteelus.core.platform.ZipEntry
 import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.vault.SealedFolderSource
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome

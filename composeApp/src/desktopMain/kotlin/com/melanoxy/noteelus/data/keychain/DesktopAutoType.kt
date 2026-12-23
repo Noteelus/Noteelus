@@ -444,7 +444,7 @@ object DesktopAutoType {
         !System.getenv("WAYLAND_DISPLAY").isNullOrBlank()
 
     private fun captureLinuxActiveWindowId(): String? {
-        if (!com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) return null
+        if (!com.melanoxy.noteelus.core.platform.isOnThePath("xdotool")) return null
         return runCatching {
             val proc = ProcessBuilder("xdotool", "getactivewindow")
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
@@ -458,7 +458,7 @@ object DesktopAutoType {
 
     private inline fun typeLinux(block: () -> Boolean): Boolean {
         val winId = previousLinuxWindowId
-        if (!winId.isNullOrBlank() && com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) {
+        if (!winId.isNullOrBlank() && com.melanoxy.noteelus.core.platform.isOnThePath("xdotool")) {
             runCatching {
                 ProcessBuilder("xdotool", "windowactivate", "--sync", winId)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
@@ -472,7 +472,7 @@ object DesktopAutoType {
 
     private fun sendLinuxText(text: String): Boolean {
         if (text.isEmpty()) return true
-        if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
+        if (isWaylandSession() && com.melanoxy.noteelus.core.platform.isOnThePath("wtype")) {
             val proc = ProcessBuilder("wtype", "-")
                 .redirectErrorStream(true)
                 .start()
@@ -481,7 +481,7 @@ object DesktopAutoType {
             }
             if (proc.waitFor(5, TimeUnit.SECONDS) && proc.exitValue() == 0) return true
         }
-        if (com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) {
+        if (com.melanoxy.noteelus.core.platform.isOnThePath("xdotool")) {
             val proc = ProcessBuilder("xdotool", "type", "--clearmodifiers", "--delay", "4", "--file", "-")
                 .redirectErrorStream(true)
                 .start()
@@ -494,13 +494,13 @@ object DesktopAutoType {
     }
 
     private fun sendLinuxKey(keyName: String): Boolean {
-        if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
+        if (isWaylandSession() && com.melanoxy.noteelus.core.platform.isOnThePath("wtype")) {
             val proc = ProcessBuilder("wtype", "-k", keyName)
                 .redirectErrorStream(true)
                 .start()
             if (proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0) return true
         }
-        if (com.melanoxy.noteelus.data.services.isOnThePath("xdotool")) {
+        if (com.melanoxy.noteelus.core.platform.isOnThePath("xdotool")) {
             val proc = ProcessBuilder("xdotool", "key", "--clearmodifiers", keyName)
                 .redirectErrorStream(true)
                 .start()
@@ -510,7 +510,7 @@ object DesktopAutoType {
     }
 
     private fun pasteLinuxExternal(): Boolean = runCatching {
-        if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
+        if (isWaylandSession() && com.melanoxy.noteelus.core.platform.isOnThePath("wtype")) {
             val proc = ProcessBuilder("wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl")
                 .redirectErrorStream(true)
                 .start()
@@ -523,7 +523,7 @@ object DesktopAutoType {
     }.getOrDefault(false)
 
     private fun copyLinuxExternal(): Boolean = runCatching {
-        if (isWaylandSession() && com.melanoxy.noteelus.data.services.isOnThePath("wtype")) {
+        if (isWaylandSession() && com.melanoxy.noteelus.core.platform.isOnThePath("wtype")) {
             val proc = ProcessBuilder("wtype", "-M", "ctrl", "-k", "c", "-m", "ctrl")
                 .redirectErrorStream(true)
                 .start()

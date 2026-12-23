@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.testing.core.readFixtureResource
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

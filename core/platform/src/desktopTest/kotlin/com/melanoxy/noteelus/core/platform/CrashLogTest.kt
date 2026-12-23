@@ -1,5 +1,6 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
+import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.io.path.createTempDirectory

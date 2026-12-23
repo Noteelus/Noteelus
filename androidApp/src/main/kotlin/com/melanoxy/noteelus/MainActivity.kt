@@ -21,7 +21,7 @@ import com.melanoxy.noteelus.data.agenda.EXTRA_AGENDA_REMINDER_SUBTASK_ID
 import com.melanoxy.noteelus.data.agenda.EXTRA_AGENDA_REMINDER_TASK_UUID
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.keepWindowSecure
-import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
+import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs

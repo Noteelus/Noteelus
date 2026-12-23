@@ -590,11 +590,11 @@ class NoteMediaStorageSyncTest {
             val rawJpeg = java.io.ByteArrayOutputStream().also {
                 javax.imageio.ImageIO.write(jpegImage, "jpg", it)
             }.toByteArray()
-            val tagged = com.melanoxy.noteelus.data.services.withPosterMillisMarker(rawJpeg, 42_500L)
-            assertEquals(42_500L, com.melanoxy.noteelus.data.services.readPosterMillisMarker(tagged))
+            val tagged = com.melanoxy.noteelus.core.platform.withPosterMillisMarker(rawJpeg, 42_500L)
+            assertEquals(42_500L, com.melanoxy.noteelus.core.platform.readPosterMillisMarker(tagged))
             // Re-tagging replaces the COM segment without duplicating it and stays a valid decodable JPEG
-            val retagged = com.melanoxy.noteelus.data.services.withPosterMillisMarker(tagged, 91_200L)
-            assertEquals(91_200L, com.melanoxy.noteelus.data.services.readPosterMillisMarker(retagged))
+            val retagged = com.melanoxy.noteelus.core.platform.withPosterMillisMarker(tagged, 91_200L)
+            assertEquals(91_200L, com.melanoxy.noteelus.core.platform.readPosterMillisMarker(retagged))
             val decoded = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(retagged))
             assertEquals(32, decoded.width)
             assertEquals(18, decoded.height)

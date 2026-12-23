@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,7 +13,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
-import com.melanoxy.noteelus.data.drive.DirectUrlByteSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okio.Path.Companion.toPath
@@ -34,7 +33,7 @@ private const val MAX_POSTER_WIDTH = 480
 // when an OnlineOnly or encrypted video takes several seconds to download and decrypt, calling
 // video.play() immediately afterward succeeds with sound on the first click across browsers.
 @OptIn(ExperimentalWasmJsInterop::class)
-internal fun installWebVideoUnlockHook(): Unit = js(
+fun installWebVideoUnlockHook(): Unit = js(
     """
     (function() {
         try {

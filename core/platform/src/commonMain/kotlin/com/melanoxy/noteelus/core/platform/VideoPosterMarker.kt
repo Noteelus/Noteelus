@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 private const val POSTER_MILLIS_PREFIX = "NOTEELUS_POSTER_MS="
 private const val JPEG_SOI_0: Byte = 0xFF.toByte()
@@ -11,7 +11,7 @@ private const val JPEG_COM_1: Byte = 0xFE.toByte()
  * marker. For encrypted containers this travels inside the ciphertext (no clear metadata on Drive),
  * and every JPEG decoder skips COM segments natively. Non-JPEG inputs are returned untouched.
  */
-internal fun withPosterMillisMarker(bytes: ByteArray, atMillis: Long): ByteArray {
+fun withPosterMillisMarker(bytes: ByteArray, atMillis: Long): ByteArray {
     if (bytes.size < 2 || bytes[0] != JPEG_SOI_0 || bytes[1] != JPEG_SOI_1) return bytes
     val target = atMillis.coerceAtLeast(0L)
     val payload = "$POSTER_MILLIS_PREFIX$target".encodeToByteArray()
@@ -33,7 +33,7 @@ internal fun withPosterMillisMarker(bytes: ByteArray, atMillis: Long): ByteArray
  * Reads back the poster timestamp embedded by [withPosterMillisMarker], or `null` when absent
  * (legacy poster or non-JPEG bytes).
  */
-internal fun readPosterMillisMarker(bytes: ByteArray): Long? {
+fun readPosterMillisMarker(bytes: ByteArray): Long? {
     val end = existingPosterMarkerEnd(bytes) ?: return null
     val text = bytes.decodeToString(startIndex = 6, endIndex = end)
     return text.removePrefix(POSTER_MILLIS_PREFIX).toLongOrNull()?.takeIf { it >= 0L }

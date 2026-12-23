@@ -1,5 +1,12 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.testing.core.ascii85Encode
+import com.melanoxy.noteelus.testing.core.asciiBytes
+import com.melanoxy.noteelus.testing.core.deflateZlib
+import com.melanoxy.noteelus.testing.core.lzwEncode
+import com.melanoxy.noteelus.testing.core.pngPredictEncode
+import com.melanoxy.noteelus.testing.core.runLengthEncode
+import com.melanoxy.noteelus.testing.core.tiffPredictEncode
 import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

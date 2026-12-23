@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
+import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
+import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.data.vault.ContainerVault
 
 /**

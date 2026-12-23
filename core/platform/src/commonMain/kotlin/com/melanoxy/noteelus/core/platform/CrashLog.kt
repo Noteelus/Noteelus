@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 // Where appendToCrashLog writes across Android, Desktop, and iOS
 private fun crashLogPath(storage: FileStorageManager): String {

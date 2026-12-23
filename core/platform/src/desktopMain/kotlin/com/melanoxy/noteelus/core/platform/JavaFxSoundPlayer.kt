@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import javafx.application.Platform
@@ -258,7 +258,7 @@ private class JavaFxSound(
  * Extracts a downsampled peak/RMS waveform using `javax.sound` for uncompressed PCM formats
  * (`.wav`, `.aif`, `.aiff`, `.au`) and `ffmpeg` when available for compressed formats.
  */
-internal suspend fun extractDesktopAudioWaveform(
+suspend fun extractDesktopAudioWaveform(
     path: String,
     buckets: Int = DEFAULT_AUDIO_WAVEFORM_BUCKETS,
 ): AudioWaveform? = withContext(Dispatchers.IO) {

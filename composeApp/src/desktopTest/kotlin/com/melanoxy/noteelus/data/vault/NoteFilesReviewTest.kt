@@ -7,11 +7,11 @@ import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.PasteOutcome
 import com.melanoxy.noteelus.data.services.FILES_GONE_NAME
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.FolderFileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.goneFileNames
-import com.melanoxy.noteelus.data.services.storageFileName
+import com.melanoxy.noteelus.core.platform.storageFileName
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.AfterTest

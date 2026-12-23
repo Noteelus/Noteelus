@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.core.crypto.KeyFileChange
 import com.melanoxy.noteelus.core.crypto.KeyFileFacts
 import com.melanoxy.noteelus.core.crypto.KeyFileOpening
 import com.melanoxy.noteelus.core.crypto.SealedFileReader
+import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.core.crypto.sealedNoteFile
 import com.melanoxy.noteelus.core.crypto.sha256Hex
@@ -52,15 +53,15 @@ import com.melanoxy.noteelus.data.repository.noteRepository.SealedNotes
 import com.melanoxy.noteelus.data.repository.noteRepository.Writing
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.services.AppDiagnostics
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.lock.SystemUnlock
 import com.melanoxy.noteelus.data.lock.SystemUnlockKind
 import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
-import com.melanoxy.noteelus.data.services.NoteeKeyStore
-import com.melanoxy.noteelus.data.services.canKeepKeys
-import com.melanoxy.noteelus.data.services.storageFileName
+import com.melanoxy.noteelus.core.platform.NoteeKeyStore
+import com.melanoxy.noteelus.core.platform.canKeepKeys
+import com.melanoxy.noteelus.core.platform.storageFileName
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlin.io.encoding.Base64
@@ -2677,7 +2678,7 @@ class ContainerVault(
             if (!files.exists(files.sealedPosterOf(containerUuid, uuid))) {
                 val rawBytes = runCatching { files.readBytes(plainPoster) }.getOrNull()
                 if (rawBytes != null && rawBytes.isNotEmpty()) {
-                    val marker = com.melanoxy.noteelus.data.services.readPosterMillisMarker(rawBytes)
+                    val marker = com.melanoxy.noteelus.core.platform.readPosterMillisMarker(rawBytes)
                     saveSealedPoster(containerUuid, storedName, rawBytes, markDirty = false, posterMillis = marker)
                 }
             }
@@ -2700,7 +2701,7 @@ class ContainerVault(
         return withContext(Dispatchers.Default) {
             runCatching {
                 val payload = if (posterMillis != null) {
-                    com.melanoxy.noteelus.data.services.withPosterMillisMarker(jpegBytes, posterMillis)
+                    com.melanoxy.noteelus.core.platform.withPosterMillisMarker(jpegBytes, posterMillis)
                 } else {
                     jpegBytes
                 }
@@ -2735,7 +2736,7 @@ class ContainerVault(
                 val sealedBytes = files.readBytes(posterPath)
                 val opened = (cipher.open(key, PieceKind.FilePoster, uuid, sealedBytes) as? PieceOpening.Opened)?.bytes
                     ?: return@runCatching null
-                val marker = com.melanoxy.noteelus.data.services.readPosterMillisMarker(opened)
+                val marker = com.melanoxy.noteelus.core.platform.readPosterMillisMarker(opened)
                 files.rememberPosterMillis(containerUuid, uuid, marker ?: -1L)
                 marker
             }.getOrNull()

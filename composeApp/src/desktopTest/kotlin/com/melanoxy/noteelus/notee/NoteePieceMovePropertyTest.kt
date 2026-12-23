@@ -10,8 +10,8 @@ import com.melanoxy.noteelus.core.notee.noteePieceMoveEdits
 import com.melanoxy.noteelus.core.notee.noteePieceMoved
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.withNoteeEdits
-import com.melanoxy.noteelus.data.repository.noteRepository.FakeFolderDao
-import com.melanoxy.noteelus.data.repository.noteRepository.FakeNoteDao
+import com.melanoxy.noteelus.testing.core.FakeFolderDao
+import com.melanoxy.noteelus.testing.core.FakeNoteDao
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.ui.screens.composition.writePanePieceMove
 import kotlinx.coroutines.test.runCurrent

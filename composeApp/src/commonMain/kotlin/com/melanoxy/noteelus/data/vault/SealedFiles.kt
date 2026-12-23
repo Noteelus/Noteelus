@@ -8,7 +8,7 @@ import com.melanoxy.noteelus.core.crypto.OpenedFileSink
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.crypto.SEALED_FILE_EXTENSION
 import com.melanoxy.noteelus.core.crypto.SEALED_POSTER_EXTENSION
-import com.melanoxy.noteelus.data.services.platformFileSystem
+import com.melanoxy.noteelus.core.platform.platformFileSystem
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.FileSystem

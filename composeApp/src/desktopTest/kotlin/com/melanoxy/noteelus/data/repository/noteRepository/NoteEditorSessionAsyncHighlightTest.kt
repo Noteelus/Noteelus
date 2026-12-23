@@ -18,6 +18,8 @@ import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
 import com.melanoxy.noteelus.core.notee.code.utils.patchHighlightedSpans
 import com.melanoxy.noteelus.core.notee.code.theme.codeThemeOf
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
+import com.melanoxy.noteelus.testing.core.FakeFolderDao
+import com.melanoxy.noteelus.testing.core.FakeNoteDao
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent

@@ -1,6 +1,5 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
-import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Font

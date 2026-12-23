@@ -37,6 +37,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.platform.AndroidExoFrameExtractor
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
+import com.melanoxy.noteelus.core.platform.Video
+import com.melanoxy.noteelus.core.platform.VideoPlayer
+import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.CancellationException

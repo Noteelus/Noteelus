@@ -6,7 +6,7 @@ import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.imageio.ImageIO
-import com.melanoxy.noteelus.data.services.MacFileNoteeKeyStore
+import com.melanoxy.noteelus.core.platform.MacFileNoteeKeyStore
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -24,15 +24,15 @@ import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.services.NoteeKeyStore
-import com.melanoxy.noteelus.data.services.SoundPlayer
-import com.melanoxy.noteelus.data.services.SystemTrust
-import com.melanoxy.noteelus.data.services.MacAvVideoPlayer
-import com.melanoxy.noteelus.data.services.VideoPlayer
-import com.melanoxy.noteelus.data.services.WindowsNoteeKeyStore
-import com.melanoxy.noteelus.data.services.canKeepKeys
-import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
-import com.melanoxy.noteelus.data.services.letGoOfVideos
+import com.melanoxy.noteelus.core.platform.NoteeKeyStore
+import com.melanoxy.noteelus.core.platform.SoundPlayer
+import com.melanoxy.noteelus.core.platform.SystemTrust
+import com.melanoxy.noteelus.core.platform.MacAvVideoPlayer
+import com.melanoxy.noteelus.core.platform.VideoPlayer
+import com.melanoxy.noteelus.core.platform.WindowsNoteeKeyStore
+import com.melanoxy.noteelus.core.platform.canKeepKeys
+import com.melanoxy.noteelus.core.platform.desktopNoteeKeyStore
+import com.melanoxy.noteelus.core.platform.letGoOfVideos
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import com.melanoxy.noteelus.core.notee.NoteeTableAligner
 import com.melanoxy.noteelus.core.filekit.core.platform.PlatformFilePicker
@@ -325,7 +325,7 @@ private fun driveSignInParts(): String {
 private fun keyStoreKeptOut(): String {
     val koin = org.koin.mp.KoinPlatform.getKoin()
     val keys = koin.get<NoteeKeyStore>()
-    check(keys is com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore) { "the graph's api keys are in ${keys::class.simpleName}" }
+    check(keys is com.melanoxy.noteelus.core.platform.MemoryNoteeKeyStore) { "the graph's api keys are in ${keys::class.simpleName}" }
     check(koin.get<com.melanoxy.noteelus.data.lock.AppLock>().keepsItsPasswordInMemoryOnly) { "the graph's lock reads the device's key store" }
     return "the api keys and the lock in memory: the graph reads no keychain item"
 }
@@ -801,12 +801,12 @@ private fun keyStore(): String {
         val folder = Files.createTempDirectory("noteelus-self-test-keys").toFile()
         try {
             val secret = UUID.randomUUID().toString()
-            val kept = com.melanoxy.noteelus.data.services.LinuxFileNoteeKeyStore("com.melanoxy.noteelus.self-test") { folder }
+            val kept = com.melanoxy.noteelus.core.platform.LinuxFileNoteeKeyStore("com.melanoxy.noteelus.self-test") { folder }
             val saved = kept.save(name, NoteeKey("example.org", secret))
             if (!saved) {
                 return "${store::class.simpleName} has no key named $name (no machine-id for file fallback in this environment)"
             }
-            check(com.melanoxy.noteelus.data.services.LinuxFileNoteeKeyStore("com.melanoxy.noteelus.self-test") { folder }.keyOf(name)?.secret == secret) {
+            check(com.melanoxy.noteelus.core.platform.LinuxFileNoteeKeyStore("com.melanoxy.noteelus.self-test") { folder }.keyOf(name)?.secret == secret) {
                 "the Linux file key was not read back"
             }
             check(secret !in kept.file.readBytes().toString(Charsets.ISO_8859_1)) { "the Linux key file holds the secret" }

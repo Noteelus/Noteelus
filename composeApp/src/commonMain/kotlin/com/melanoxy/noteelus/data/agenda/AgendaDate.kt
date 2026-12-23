@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.agenda
 
-import com.melanoxy.noteelus.data.services.localOffsetAt
+import com.melanoxy.noteelus.core.platform.localOffsetAt
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant

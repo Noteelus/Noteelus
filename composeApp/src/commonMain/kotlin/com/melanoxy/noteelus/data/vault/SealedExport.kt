@@ -5,7 +5,7 @@ import com.melanoxy.noteelus.core.crypto.sealedFolderOf
 import com.melanoxy.noteelus.core.crypto.sealedNoteFile
 import com.melanoxy.noteelus.core.crypto.sealedNoteOf
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.services.ZipEntry
+import com.melanoxy.noteelus.core.platform.ZipEntry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant

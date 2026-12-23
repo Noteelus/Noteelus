@@ -169,7 +169,7 @@ class SemanticUpgradeAuditTest {
                 noteRepository = fixture.repository,
                 vectorDao = fixture.database.semanticVectorDao(),
                 documentFileDao = fixture.database.documentFileDao(),
-                storage = com.melanoxy.noteelus.data.services.FolderFileStorageManager(fixture.folder),
+                storage = com.melanoxy.noteelus.testing.core.FolderFileStorageManager(fixture.folder),
                 vault = fixture.vault,
                 appLock = null,
                 mediaEditorEngine = null,

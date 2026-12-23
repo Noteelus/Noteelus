@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.notee.NoteeKey
 
@@ -15,7 +15,7 @@ const val NOTEE_KEYS_SERVICE = "com.melanoxy.noteelus.keys"
 // A store that fails keeps nothing, says nothing and throws nothing: a key not saved is a key not listed
 class SecretToolNoteeKeyStore(
     private val runner: CommandRunner = ProcessCommandRunner(),
-    internal val service: String = NOTEE_KEYS_SERVICE,
+    val service: String = NOTEE_KEYS_SERVICE,
     internal val fallback: NoteeKeyStore? = null,
 ) : NoteeKeyStore {
 

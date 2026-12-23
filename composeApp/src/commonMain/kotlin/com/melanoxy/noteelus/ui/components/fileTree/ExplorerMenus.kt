@@ -53,8 +53,8 @@ import com.melanoxy.noteelus.ui.components.space.lanSendToPeerSubMenu
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
-import com.melanoxy.noteelus.data.services.InstalledBrowser
-import com.melanoxy.noteelus.data.services.LinkBrowserScope
+import com.melanoxy.noteelus.core.platform.InstalledBrowser
+import com.melanoxy.noteelus.core.platform.LinkBrowserScope
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.drive.explorerShareSubMenu

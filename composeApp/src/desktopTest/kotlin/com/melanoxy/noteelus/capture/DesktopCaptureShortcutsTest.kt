@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.capture.CaptureAudioSource
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
-import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
+import com.melanoxy.noteelus.core.platform.CaptureShortcutAction
 import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
 import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
 import com.melanoxy.noteelus.data.capture.DesktopCaptureController

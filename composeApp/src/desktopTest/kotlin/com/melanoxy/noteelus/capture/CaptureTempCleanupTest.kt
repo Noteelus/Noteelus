@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.capture
 
-import com.melanoxy.noteelus.data.capture.CaptureTempCleanup
+import com.melanoxy.noteelus.core.platform.CaptureTempCleanup
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test

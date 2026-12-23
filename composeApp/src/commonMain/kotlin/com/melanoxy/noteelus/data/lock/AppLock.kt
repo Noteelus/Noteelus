@@ -4,8 +4,8 @@ import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
 import com.melanoxy.noteelus.core.crypto.lock.PasswordHash
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveAuth
-import com.melanoxy.noteelus.data.services.NoteeKeyStore
-import com.melanoxy.noteelus.data.services.canKeepKeys
+import com.melanoxy.noteelus.core.platform.NoteeKeyStore
+import com.melanoxy.noteelus.core.platform.canKeepKeys
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -430,7 +430,7 @@ private val DriveAccount.email: String?
 class InMemoryLockStore : NoteeKeyStore {
     private val items = mutableMapOf<String, NoteeKey>()
     override fun keyOf(name: String): NoteeKey? = items[name.lowercase()]
-    override fun keys() = items.map { com.melanoxy.noteelus.data.services.NoteeKeyInfo(it.key, it.value.host) }
+    override fun keys() = items.map { com.melanoxy.noteelus.core.platform.NoteeKeyInfo(it.key, it.value.host) }
     override fun save(name: String, key: NoteeKey): Boolean {
         items[name.lowercase()] = key
         return true

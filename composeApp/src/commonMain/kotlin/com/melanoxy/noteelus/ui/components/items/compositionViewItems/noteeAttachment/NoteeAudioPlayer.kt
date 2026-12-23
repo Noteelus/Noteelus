@@ -68,8 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
-import com.melanoxy.noteelus.data.services.AudioWaveform
-import com.melanoxy.noteelus.data.services.DEFAULT_AUDIO_WAVEFORM_BUCKETS
+import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.DEFAULT_AUDIO_WAVEFORM_BUCKETS
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
 import com.melanoxy.noteelus.ui.components.items.drive.AttachmentShareIconButton

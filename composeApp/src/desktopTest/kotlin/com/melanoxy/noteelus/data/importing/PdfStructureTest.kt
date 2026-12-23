@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.testing.core.PdfBuilder
+import com.melanoxy.noteelus.testing.core.asciiBytes
+import com.melanoxy.noteelus.testing.core.buildSinglePagePdf
 import java.nio.charset.Charset
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

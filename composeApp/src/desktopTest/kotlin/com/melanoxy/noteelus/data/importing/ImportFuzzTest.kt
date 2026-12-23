@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.testing.core.runBounded
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals

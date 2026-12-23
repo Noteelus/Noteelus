@@ -33,8 +33,8 @@ import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
 import com.melanoxy.noteelus.data.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.semantic.SemanticModality
 import com.melanoxy.noteelus.data.semantic.SemanticSearchService
-import com.melanoxy.noteelus.data.services.NoteSnapshotReason
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.database.model.NoteIcon
 import com.melanoxy.noteelus.core.notee.NOTEE_1_SYNTAX_REFERENCE

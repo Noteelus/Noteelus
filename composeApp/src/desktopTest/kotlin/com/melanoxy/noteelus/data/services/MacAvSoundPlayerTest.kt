@@ -1,6 +1,12 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.MacAvSoundPlayer
+import com.melanoxy.noteelus.core.platform.MacAvVideoPlayer
+import com.melanoxy.noteelus.core.platform.decodeAudioWaveform
+import com.melanoxy.noteelus.core.platform.encodeAudioWaveform
+import com.melanoxy.noteelus.core.platform.extractDesktopAudioWaveform
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull

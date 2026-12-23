@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import java.io.File
@@ -26,7 +26,7 @@ fun desktopNoteeKeyStore(
 }
 
 // Whether one of the folders of the path holds a program of this name
-internal fun isOnThePath(command: String, path: String? = System.getenv("PATH")): Boolean =
+fun isOnThePath(command: String, path: String? = System.getenv("PATH")): Boolean =
     path.orEmpty().split(File.pathSeparator).any { folder ->
         folder.isNotEmpty() && File(folder, command).let { it.isFile && it.canExecute() }
     }

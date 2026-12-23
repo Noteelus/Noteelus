@@ -48,7 +48,7 @@ class EncryptionTest {
     // A file of the data folder, as the editor stores one, its original name, extension and legend
     // registered beside it
     private suspend fun attachment(originalName: String, bytes: ByteArray): String {
-        val storedName = com.melanoxy.noteelus.data.services.storageFileName(originalName)
+        val storedName = com.melanoxy.noteelus.core.platform.storageFileName(originalName)
         File(app.folder, storedName).writeBytes(bytes)
         app.database.documentFileDao().upsert(
             DocumentFileEntity(filePath = File(app.folder, storedName).path, fileName = originalName, fileExtension = "txt", fileSize = bytes.size.toLong(), fileDescription = "légende $marker")
@@ -442,7 +442,7 @@ class EncryptionTest {
         // And the api answers of a note, which an encryption killed right after its transaction left
         val noteId = checkNotNull(app.database.sealedDao().notesOfContainer(containerId).single()).id
         val answers = File(app.folder, apiAnswersFileName(noteId)).apply { writeText("{\"x\":{\"at\":1,\"json\":\"$marker\"}}") }
-        val download = File(app.folder, "${com.melanoxy.noteelus.data.services.storageFileName("b.txt")}.part").apply { writeText("un autre fichier") }
+        val download = File(app.folder, "${com.melanoxy.noteelus.core.platform.storageFileName("b.txt")}.part").apply { writeText("un autre fichier") }
         app.vault.lock(containerId)
 
         app.vault.cleanUpFiles()

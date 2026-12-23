@@ -1,7 +1,6 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
-import com.melanoxy.noteelus.data.drive.DirectUrlByteSource
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okio.Path.Companion.toPath
 import kotlin.coroutines.resume
@@ -18,7 +17,7 @@ private val WEB_AUDIO_EXTENSIONS = setOf("mp3", "wav", "m4a", "aac", "ogg", "opu
 // audio.play() immediately after download succeeds on the first click across Chrome/Safari/Firefox.
 // Uses a verified 46-byte valid PCM silent WAV (fmt chunk = 16 bytes, data tag at offset 36).
 @OptIn(ExperimentalWasmJsInterop::class)
-internal fun installWebAudioUnlockHook(): Unit = js(
+fun installWebAudioUnlockHook(): Unit = js(
     """
     (function() {
         try {

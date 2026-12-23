@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.data.capture.ActiveBrowserTab
 import com.melanoxy.noteelus.data.capture.BgraFrame
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
-import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
+import com.melanoxy.noteelus.core.platform.CaptureShortcutAction
 import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
 import com.melanoxy.noteelus.data.capture.CaptureWindowInfo
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
@@ -13,7 +13,7 @@ import com.melanoxy.noteelus.data.capture.DesktopTrayController
 import com.melanoxy.noteelus.data.capture.DesktopVideoCaptureService
 import com.melanoxy.noteelus.data.capture.DesktopWebClipService
 import com.melanoxy.noteelus.data.capture.FrontmostAppInfo
-import com.melanoxy.noteelus.data.capture.MacCaptureNativeLoader
+import com.melanoxy.noteelus.core.platform.MacCaptureNativeLoader
 import com.melanoxy.noteelus.data.capture.MacCapturePlatform
 import com.melanoxy.noteelus.data.capture.NativeSelectorOutcome
 import com.melanoxy.noteelus.data.capture.NativeSelectorRequest
@@ -26,12 +26,12 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
 import com.melanoxy.noteelus.ui.capture.CapturedArtifact
@@ -882,7 +882,7 @@ class NativeCaptureOverlayTest {
 
         val editClipboardMethod = coordinator.javaClass.getDeclaredMethod(
             "editClipboardImage",
-            com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry::class.java,
+            com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry::class.java,
         ).apply { isAccessible = true }
         val launchSubCaptureMethod = coordinator.javaClass.getDeclaredMethod(
             "launchEditorOverlaySubCapture",

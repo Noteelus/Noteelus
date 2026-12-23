@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.semantic
 
 import com.melanoxy.noteelus.core.crypto.ByteSink
-import com.melanoxy.noteelus.data.services.inflate
+import com.melanoxy.noteelus.core.platform.inflate
 import kotlin.io.encoding.Base64
 
 private const val DEFLATE_WIRE_PREFIX = "DEFLATE1:"

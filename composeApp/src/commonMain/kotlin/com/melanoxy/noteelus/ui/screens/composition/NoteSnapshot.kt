@@ -45,8 +45,8 @@ import com.melanoxy.noteelus.core.database.model.PaneFont
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
-import com.melanoxy.noteelus.data.services.PdfPage
-import com.melanoxy.noteelus.data.services.pdfOf
+import com.melanoxy.noteelus.core.platform.PdfPage
+import com.melanoxy.noteelus.core.platform.pdfOf
 import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
 import com.melanoxy.noteelus.core.designsystem.theme.LocalEditorFont
 import com.melanoxy.noteelus.core.designsystem.theme.LocalPaneFont

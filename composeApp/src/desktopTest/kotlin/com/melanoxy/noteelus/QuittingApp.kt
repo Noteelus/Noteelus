@@ -12,8 +12,8 @@ import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.NoteeKeyStore
-import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeKeyStore
+import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import kotlinx.coroutines.runBlocking

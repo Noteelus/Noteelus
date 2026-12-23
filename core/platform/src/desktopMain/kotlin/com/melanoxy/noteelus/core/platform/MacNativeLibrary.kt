@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.core.platform
 
 import com.sun.jna.Callback
 import com.sun.jna.Library
@@ -11,7 +11,7 @@ import java.security.MessageDigest
 
 private const val MAC_CAPTURE_RESOURCE_PATH = "macos/libnoteelus_capture.dylib"
 
-internal interface NoteelusCaptureLib : Library {
+interface NoteelusCaptureLib : Library {
     fun interface TrayCallback : Callback {
         fun invoke(action: Int)
     }
@@ -228,7 +228,7 @@ internal interface NoteelusCaptureLib : Library {
     fun ncap_notif_sync_scheduled(prefixUtf8: String, itemsJsonUtf8: String): Int
 }
 
-internal object MacCaptureNativeLoader {
+object MacCaptureNativeLoader {
     val lib: NoteelusCaptureLib? by lazy {
         val os = System.getProperty("os.name").orEmpty().lowercase()
         if ("mac" !in os) return@lazy null

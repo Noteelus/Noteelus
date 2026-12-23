@@ -1,9 +1,11 @@
 package com.melanoxy.noteelus.data.capture
 
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.core.platform.CaptureShortcutAction
+import com.melanoxy.noteelus.core.platform.CaptureTempCleanup
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
-import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardPasteResult
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
@@ -13,10 +15,10 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.services.DesktopAutoStart
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.MediaEditorEngine
-import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.MediaEditorEngine
+import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMode

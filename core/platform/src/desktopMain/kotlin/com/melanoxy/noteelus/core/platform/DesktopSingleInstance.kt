@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import java.io.BufferedReader
 import java.io.File
@@ -23,7 +23,7 @@ private const val IPC_FOCUS = "FOCUS"
 private const val IPC_END = "END"
 private const val IPC_OK = "OK"
 
-internal fun extractFileArguments(args: Array<String>): List<File> {
+fun extractFileArguments(args: Array<String>): List<File> {
     if (args.isEmpty()) return emptyList()
     val seen = LinkedHashSet<String>()
     val result = mutableListOf<File>()
@@ -37,7 +37,7 @@ internal fun extractFileArguments(args: Array<String>): List<File> {
     return result
 }
 
-internal class DesktopSingleInstanceServer(
+class DesktopSingleInstanceServer(
     private val ipcFile: File,
     private val onIncoming: (List<File>) -> Unit,
 ) : AutoCloseable {
@@ -142,7 +142,7 @@ internal class DesktopSingleInstanceServer(
     }
 }
 
-internal fun tryForwardToRunningInstance(ipcFile: File, files: List<File>): Boolean {
+fun tryForwardToRunningInstance(ipcFile: File, files: List<File>): Boolean {
     if (!ipcFile.isFile) return false
     val lines = runCatching { ipcFile.readLines(StandardCharsets.UTF_8) }.getOrNull() ?: return false
     val port = lines.getOrNull(0)?.trim()?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return false

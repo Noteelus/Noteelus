@@ -1,3 +1,3 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 actual fun crashSystemSummary(): String = "Web (wasmJs)"

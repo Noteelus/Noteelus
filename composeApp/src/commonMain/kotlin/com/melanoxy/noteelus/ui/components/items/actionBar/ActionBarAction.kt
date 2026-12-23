@@ -6,8 +6,8 @@ import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.database.model.NotePlace
-import com.melanoxy.noteelus.data.services.LinkBrowserChoice
-import com.melanoxy.noteelus.data.services.LinkBrowserScope
+import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
+import com.melanoxy.noteelus.core.platform.LinkBrowserScope
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 

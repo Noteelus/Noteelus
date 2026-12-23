@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
@@ -93,7 +93,7 @@ internal fun jsCreateBlobUrlFromParts(parts: JsAny, mimeType: String): String = 
 )
 
 @OptIn(ExperimentalWasmJsInterop::class, ExperimentalEncodingApi::class)
-internal fun ByteArray.toJsUint8Array(): JsAny {
+fun ByteArray.toJsUint8Array(): JsAny {
     val arr = jsAllocUint8Array(size)
     if (size <= SMALL_COPY_THRESHOLD) {
         for (i in indices) {
@@ -147,12 +147,12 @@ internal fun JsAny.toKotlinByteArray(): ByteArray {
 }
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal fun jsCreateBlobUrl(bytes: JsAny, mimeType: String): String = js(
+fun jsCreateBlobUrl(bytes: JsAny, mimeType: String): String = js(
     "URL.createObjectURL(new Blob([bytes], { type: mimeType || 'application/octet-stream' }))"
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal fun jsRevokeBlobUrl(url: String): Unit = js(
+fun jsRevokeBlobUrl(url: String): Unit = js(
     "(function() { try { if (url) URL.revokeObjectURL(url); } catch (e) {} })()"
 )
 

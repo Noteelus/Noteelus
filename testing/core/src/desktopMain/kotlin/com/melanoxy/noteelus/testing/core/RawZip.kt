@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.testing.core
 
 import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
@@ -12,7 +12,7 @@ import java.util.zip.ZipOutputStream
 
 // What the central directory and the local header of one entry hold. data is what follows the header
 // as it is: already deflated when method is 8
-internal class RawEntry(
+class RawEntry(
     val name: String,
     val data: ByteArray,
     val method: Int = 0,
@@ -25,9 +25,9 @@ internal class RawEntry(
     val compressedSize: Long = data.size.toLong(),
 )
 
-internal fun crcOf(bytes: ByteArray): Long = CRC32().also { it.update(bytes) }.value
+fun crcOf(bytes: ByteArray): Long = CRC32().also { it.update(bytes) }.value
 
-internal fun deflated(bytes: ByteArray, level: Int = Deflater.DEFAULT_COMPRESSION, strategy: Int = Deflater.DEFAULT_STRATEGY): ByteArray {
+fun deflated(bytes: ByteArray, level: Int = Deflater.DEFAULT_COMPRESSION, strategy: Int = Deflater.DEFAULT_STRATEGY): ByteArray {
     val deflater = Deflater(level, true).also { it.setStrategy(strategy) }
     deflater.setInput(bytes)
     deflater.finish()
@@ -39,13 +39,13 @@ internal fun deflated(bytes: ByteArray, level: Int = Deflater.DEFAULT_COMPRESSIO
 }
 
 // A stored entry with an honest header
-internal fun stored(name: String, bytes: ByteArray) = RawEntry(name, bytes)
+fun stored(name: String, bytes: ByteArray) = RawEntry(name, bytes)
 
 // A deflated entry with an honest header
-internal fun deflatedEntry(name: String, bytes: ByteArray, level: Int = Deflater.DEFAULT_COMPRESSION) =
+fun deflatedEntry(name: String, bytes: ByteArray, level: Int = Deflater.DEFAULT_COMPRESSION) =
     deflated(bytes, level).let { RawEntry(name, it, method = 8, size = bytes.size.toLong(), crc = crcOf(bytes)) }
 
-internal fun rawZip(entries: List<RawEntry>, comment: ByteArray = ByteArray(0), endRecord: (ByteArray) -> ByteArray = { it }): ByteArray {
+fun rawZip(entries: List<RawEntry>, comment: ByteArray = ByteArray(0), endRecord: (ByteArray) -> ByteArray = { it }): ByteArray {
     val out = ByteArrayOutputStream()
     val offsets = mutableListOf<Int>()
     fun short(value: Int) { out.write(value and 0xFF); out.write((value shr 8) and 0xFF) }
@@ -77,13 +77,13 @@ internal fun rawZip(entries: List<RawEntry>, comment: ByteArray = ByteArray(0), 
 }
 
 // What a Unix zip carries for a symbolic link: its mode in the high half of the external attributes
-internal const val SYMLINK_ATTRIBUTES = 0xA1FFL shl 16
-internal const val FILE_ATTRIBUTES = 0x81A4L shl 16
-internal const val FROM_UNIX = 3 shl 8 or 20
+const val SYMLINK_ATTRIBUTES = 0xA1FFL shl 16
+const val FILE_ATTRIBUTES = 0x81A4L shl 16
+const val FROM_UNIX = 3 shl 8 or 20
 
 // Written as the JDK writes them, deflated, with a data descriptor after each entry (what Finder's
 // Compress and `zip -r` produce)
-internal fun javaZip(entries: List<Pair<String, ByteArray>>, level: Int = Deflater.DEFAULT_COMPRESSION): ByteArray {
+fun javaZip(entries: List<Pair<String, ByteArray>>, level: Int = Deflater.DEFAULT_COMPRESSION): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zip ->
         zip.setLevel(level)

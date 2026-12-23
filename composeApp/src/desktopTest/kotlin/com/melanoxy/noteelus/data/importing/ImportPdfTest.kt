@@ -1,7 +1,11 @@
 package com.melanoxy.noteelus.data.importing
 
-import com.melanoxy.noteelus.data.services.PdfPage
-import com.melanoxy.noteelus.data.services.pdfOf
+import com.melanoxy.noteelus.core.platform.PdfPage
+import com.melanoxy.noteelus.core.platform.pdfOf
+import com.melanoxy.noteelus.testing.core.PdfBuilder
+import com.melanoxy.noteelus.testing.core.buildSinglePagePdf
+import com.melanoxy.noteelus.testing.core.deflateZlib
+import com.melanoxy.noteelus.testing.core.makeTestJpeg
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

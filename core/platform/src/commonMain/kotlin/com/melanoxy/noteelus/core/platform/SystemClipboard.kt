@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.core.platform
 
 // What the lock reads and empties of the system's clipboard: its text, where the system lets the
 // app read it. Android does not while the app is in the background

@@ -1,5 +1,10 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.testing.core.PdfBuilder
+import com.melanoxy.noteelus.testing.core.asciiBytes
+import com.melanoxy.noteelus.testing.core.buildSinglePagePdf
+import com.melanoxy.noteelus.testing.core.makeTestJpeg
+import com.melanoxy.noteelus.testing.core.readFixtureResource
 import java.io.ByteArrayOutputStream
 import kotlin.random.Random
 import kotlin.test.Test

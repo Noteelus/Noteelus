@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import java.net.Socket
 import java.security.KeyStore
@@ -60,11 +60,11 @@ object SystemTrust {
     private fun windowsRoots(): KeyStore = KeyStore.getInstance("Windows-ROOT").apply { load(null, null) }
 
     // Java's own PKIX manager over a store, or over the runtime's authorities when there is none
-    internal fun trustManagerOf(store: KeyStore?): X509ExtendedTrustManager =
+    fun trustManagerOf(store: KeyStore?): X509ExtendedTrustManager =
         TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
             .trustManagers.filterIsInstance<X509ExtendedTrustManager>().single()
 
-    internal fun eitherContext(first: X509ExtendedTrustManager, second: X509ExtendedTrustManager): SSLContext =
+    fun eitherContext(first: X509ExtendedTrustManager, second: X509ExtendedTrustManager): SSLContext =
         SSLContext.getInstance("TLS").apply { init(null, arrayOf(EitherTrustManager(first, second)), null) }
 }
 

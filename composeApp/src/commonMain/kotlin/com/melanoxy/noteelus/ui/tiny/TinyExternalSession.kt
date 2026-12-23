@@ -8,11 +8,11 @@ import com.melanoxy.noteelus.data.importing.ImportedNote
 import com.melanoxy.noteelus.data.importing.readImportedFile
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.data.services.memoryForAnImport
-import com.melanoxy.noteelus.data.services.noteTitleFor
+import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.memoryForAnImport
+import com.melanoxy.noteelus.core.platform.noteTitleFor
 import com.melanoxy.noteelus.ui.components.DocumentImportSummary
 import com.melanoxy.noteelus.ui.components.IMPORTED_EXTENSIONS
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile

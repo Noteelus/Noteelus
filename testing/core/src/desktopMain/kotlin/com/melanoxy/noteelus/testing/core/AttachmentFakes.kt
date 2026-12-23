@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.testing.core
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -7,6 +7,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.platform.FileOpener
+import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
+import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
+import com.melanoxy.noteelus.core.platform.PdfPageImage
+import com.melanoxy.noteelus.core.platform.Sound
+import com.melanoxy.noteelus.core.platform.SoundPlayer
+import com.melanoxy.noteelus.core.platform.Video
+import com.melanoxy.noteelus.core.platform.VideoPlayer
+import com.melanoxy.noteelus.core.platform.VideoPoster
 import java.util.concurrent.CopyOnWriteArrayList
 
 // Never the system's app, which would open on the screen: it keeps the paths it was asked to open

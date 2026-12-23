@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.ByteSink
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
@@ -15,7 +15,7 @@ import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 // block that is cut all refuse (InflateException); nothing is ever read past the data given. What a
 // sink was given before a refusal is to be thrown away: the window is given whole, as it fills
 
-internal class InflateException(message: String) : Exception(message)
+class InflateException(message: String) : Exception(message)
 
 private const val MAX_BITS = 15
 private const val WINDOW = 32768
@@ -62,7 +62,7 @@ private val FIXED_DISTANCES = Huffman(MAX_DISTANCE_CODES).also { it.build(IntArr
 // Reads input[from until to] as one DEFLATE stream and writes what it makes to sink, at most
 // maxOutput bytes: the stream that makes more is refused at the byte after the limit. Returns the
 // number of bytes made
-internal fun inflate(input: ByteArray, from: Int, to: Int, maxOutput: Long, sink: ByteSink): Long {
+fun inflate(input: ByteArray, from: Int, to: Int, maxOutput: Long, sink: ByteSink): Long {
     require(from in 0..to && to <= input.size)
     return Inflater(
         source = null,
@@ -78,7 +78,7 @@ internal fun inflate(input: ByteArray, from: Int, to: Int, maxOutput: Long, sink
 
 // Streams from a RandomAccessByteSource[from until to] using a 64 KiB buffer, without loading the
 // compressed entry whole into RAM.
-internal fun inflate(source: RandomAccessByteSource, from: Long, to: Long, maxOutput: Long, sink: ByteSink): Long {
+fun inflate(source: RandomAccessByteSource, from: Long, to: Long, maxOutput: Long, sink: ByteSink): Long {
     require(from in 0L..to && to <= source.size)
     val bufferSize = minOf(65_536L, maxOf(1L, to - from)).toInt()
     return Inflater(

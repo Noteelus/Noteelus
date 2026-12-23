@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.vault
 
+import com.melanoxy.noteelus.core.platform.RecoveryKeyPrinter
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
@@ -8,9 +9,9 @@ import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.services.AutoBackup
-import com.melanoxy.noteelus.data.services.FileSaver
-import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.data.services.localOffsetAt
+import com.melanoxy.noteelus.core.platform.FileSaver
+import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.localOffsetAt
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.ExitPass
@@ -23,7 +24,7 @@ import com.melanoxy.noteelus.data.vault.SystemKeychainPreparation
 import com.melanoxy.noteelus.core.resources.merge_done
 import com.melanoxy.noteelus.data.vault.Preparation
 import com.melanoxy.noteelus.data.vault.PreparedEncryption
-import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.data.vault.SystemExitAnswer
 import com.melanoxy.noteelus.data.vault.SystemPreparation
 import com.melanoxy.noteelus.data.vault.SystemVaultAnswer

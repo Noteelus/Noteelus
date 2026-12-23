@@ -1,6 +1,5 @@
-package com.melanoxy.noteelus.data.keychain
+package com.melanoxy.noteelus.core.platform
 
-import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
 import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Memory
@@ -10,7 +9,7 @@ import com.sun.jna.Pointer
 import java.awt.event.KeyEvent
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal data class LinuxX11HotkeySpec(
+data class LinuxX11HotkeySpec(
     val keyCode: Int,
     val x11ModMask: Int,
     val onTrigger: () -> Unit,
@@ -23,7 +22,7 @@ internal data class LinuxX11HotkeySpec(
  * - Polls `XPending` on a daemon thread so [stop] exits immediately without blocking in `XNextEvent`.
  * - Returns `null` gracefully on pure Wayland or when `libX11.so.6` is unavailable.
  */
-internal object LinuxX11Hotkeys {
+object LinuxX11Hotkeys {
     private const val MOD_SHIFT = 1 shl 0
     private const val MOD_LOCK = 1 shl 1 // CapsLock
     private const val MOD_CONTROL = 1 shl 2

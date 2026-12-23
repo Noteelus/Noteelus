@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.capture
 
-import com.melanoxy.noteelus.data.services.isWebUrl
+import com.melanoxy.noteelus.core.platform.isWebUrl
 import com.melanoxy.noteelus.core.notee.NoteeWebClipCrop
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMode

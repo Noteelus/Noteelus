@@ -41,23 +41,23 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.data.services.AppDiagnostics
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.data.services.CrashNet
-import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
+import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.core.filekit.FileKitPicker
-import com.melanoxy.noteelus.data.services.FileKitSaver
+import com.melanoxy.noteelus.core.platform.FileKitSaver
 import com.melanoxy.noteelus.core.filekit.FilePicker
-import com.melanoxy.noteelus.data.services.FileSaver
-import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.core.platform.FileSaver
+import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.data.services.NoteFiles
-import com.melanoxy.noteelus.data.drive.revokeWebSealedStreams
-import com.melanoxy.noteelus.data.services.addRamPictures
-import com.melanoxy.noteelus.data.services.addWebImageDecoder
-import com.melanoxy.noteelus.data.services.configureWebImageLoader
+import com.melanoxy.noteelus.core.platform.revokeWebSealedStreams
+import com.melanoxy.noteelus.core.platform.addRamPictures
+import com.melanoxy.noteelus.core.platform.addWebImageDecoder
+import com.melanoxy.noteelus.core.platform.configureWebImageLoader
 import com.melanoxy.noteelus.core.common.platformIsWeb
-import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
-import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
+import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.data.services.WhiteboardStorageService
 import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
@@ -81,15 +81,15 @@ import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.core.crypto.CipherAvailability
 import com.melanoxy.noteelus.core.crypto.ContainerCipher
 import com.melanoxy.noteelus.core.common.DeviceSettings
-import com.melanoxy.noteelus.data.services.FileStorageManager
-import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
-import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.data.vault.addSealedPictures
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
-import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
+import com.melanoxy.noteelus.core.platform.RecoveryKeyPrinter
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
@@ -334,7 +334,7 @@ val repositoryModule = module {
             },
         )
     }
-    single { com.melanoxy.noteelus.data.services.EmailPreferences(get()) }
+    single { com.melanoxy.noteelus.core.platform.EmailPreferences(get()) }
     single {
         val koinScope = this
         com.melanoxy.noteelus.data.drive.SharedDriveService(
@@ -386,7 +386,7 @@ val repositoryModule = module {
     // The platform's module gives the store of the settings kept out of the database
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get(), getOrNull() ?: InMemoryDeviceSettings()) }
     single { com.melanoxy.noteelus.core.designsystem.theme.CustomColorPaletteStore(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
-    single { com.melanoxy.noteelus.data.services.LinkBrowserPreferences(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
+    single { com.melanoxy.noteelus.core.platform.LinkBrowserPreferences(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
     single { PaneNoteHeaderController(get(), getOrNull(), get(), get()) }
     single { com.melanoxy.noteelus.data.keychain.KeychainRepository(get(), get()) }
     single {

@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.capture
 
 import com.melanoxy.noteelus.core.common.appDataDirectory
-import com.melanoxy.noteelus.data.services.isOnThePath
+import com.melanoxy.noteelus.core.platform.isOnThePath
 import java.awt.GraphicsEnvironment
 import java.awt.MenuItem
 import java.awt.MouseInfo
