@@ -52,21 +52,6 @@ private const val MOST_INFLATED_PER_BYTE = 1032L
 // The first piece of an entry read whole: grown as its bytes come, never allocated from its size
 private const val FIRST_WHOLE_BYTES = 64 * 1024
 
-// Wraps an in-memory ByteArray as a RandomAccessByteSource.
-internal class ByteArrayRandomAccessSource(private val bytes: ByteArray) : RandomAccessByteSource {
-    override val size: Long = bytes.size.toLong()
-
-    override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
-        if (length <= 0 || position < 0L || position >= size) return 0
-        val pos = position.toInt()
-        val take = minOf(length, bytes.size - pos)
-        bytes.copyInto(buffer, offset, pos, pos + take)
-        return take
-    }
-
-    override fun close() = Unit
-}
-
 // The files of a zip, each as the zip says it: its path cleaned of « . » and empty parts, whether it
 // is a folder, and the size its bytes must have
 class ZipArchive private constructor(
