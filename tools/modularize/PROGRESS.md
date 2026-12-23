@@ -23,6 +23,7 @@ Le plan approuvé est dans `tools/modularize/PLAN.md`. Ce fichier dit où on en 
 | `modules.json` | La carte : les modules dans l'ordre où ils sortent, et les packages que chacun prend |
 | `modtool.py` | `check` (la carte contre le graphe), `plan <module>` (ce qui bloque), `move <module>` (`git mv`, `--force` quand le blocage est un faux positif), `rename` (packages alignés sur les dossiers, imports suivis), `public --apply` (les `internal` de premier niveau qui traversent une frontière), `unseal <journal de build>` (pareil depuis les erreurs du compilateur : membres de classes, constructeurs, types exposés), `uses <nom>` |
 | `reference-captures.sha256` | Les 704 captures (showcase + guide) qui sortent identiques deux fois de suite sur le monolithe : la référence de l'étape 6. Les images sont dans `build/modularize-reference/` du worktree (hors git, 687 Mo) |
+| `compare_captures.py` | compare une ou plusieurs prises de captures à la référence : images fixes strictes, images d'animation tolérantes à l'horloge |
 | `measure.sh` | Les quatre mesures de compilation incrémentale, une ligne ajoutée à `docs/perf/build-times.md` |
 | `build-shape.sh` | La « forme » du build (source sets, options du compilateur, tests, jars, dépendances résolues) dans un dossier, pour comparer deux états |
 | `repo_paths.py` | Passage des tests à `RepoPaths` (fait, gardé pour mémoire) |
@@ -47,9 +48,9 @@ Ce que le compilateur demande en plus, à chaque module :
 
 | Étape | État |
 |---|---|
-| 0 Préparation | faite (reste : fusion sur `main`, avec l'étape 1) |
-| 1 Fondations | modules sortis ; suite complète et self-test de fin d'étape en cours |
-| 2 Données | à faire |
+| 0 Préparation | faite, sur `main` |
+| 1 Fondations | faite, sur `main` (vérification de fin d'étape ci-dessous) |
+| 2 Données | en cours : cycles cassés (commit « declarations the lower layers name… »), modules à sortir |
 | 3 Widgets et whiteboard | à faire |
 | 4 Noyau éditeur | à faire |
 | 5 Features feuilles | à faire |
@@ -88,9 +89,23 @@ Faits (compilés sur les 5 cibles, tests du module et garde-fous verts) :
 
 Mesure après l'étape 1 (8 modules) : écran d'agenda 35,2 s, parser + tests 9,7 s, parser + un test 7,0 s.
 
-À faire, dans l'ordre : `core:platform`, `data:notes`, `data:drive`, `data:lan`, `data:importing`, `data:search`, `data:agenda`, `data:keychain`, `data:mcp`, `data:update`, widgets vers `core:designsystem`, `feature:whiteboard`, `feature:pane`, `feature:shell`, `feature:editor`, `feature:explorer`, `feature:agenda`, `feature:settings`, `feature:keychain`, `feature:notesmap`, `feature:capture`, `feature:tiny`.
+Vérification de fin d'étape 1 (copie de vérification, suite complète une fois) : 4178 tests, 421 classes. Rouges : `ConformanceTest` (sa liste `notee1/conformance-v1.txt` était partie à tort avec `:core:notee`, remise dans les ressources de test de l'app, verte depuis) ; `ExplorerSearchTest.escapeClearsTheFieldOnDesktop` et `PaneTextsTest.aSectionsTitleIsTypedInWithItsBracketEscaped` (tests d'UI à délai, rouges sous charge, verts seuls). `tools/self-test.sh` : passé, 40 lignes, « Drive sign-in parts: set up in this build ».
 
-`modules.json` contient pour la suite la carte grossière de la planification (`data:core` et `feature:editor` pas encore scindés). Elle s'affine module par module ; `modtool.py check` donne les liens qui vont encore dans le mauvais sens.
+Captures : les 54 images fixes sont identiques octet pour octet. Sur les 650 images d'animation, 15 diffèrent à chaque prise, jamais les mêmes d'une prise à l'autre : elles sont dessinées pendant que l'horloge tourne (défilement en cours, barre de défilement qui s'estompe, titre arrivé une image plus tôt). `compare_captures.py <prise> [<prise>...]` tient compte de cela : une image fixe doit être la référence dans chaque prise, une image d'animation dans au moins une.
+
+### Étape 2 : carte des modules de données
+
+Le plan prévoyait `:core:platform` puis `:data:notes`, `:data:drive`... Le graphe a montré qu'une partie de Drive est sous les notes (le coffre attrape `DriveException`, le verrou d'app lit `DriveAuth`, la galerie liste des `DriveFile`). D'où un module de plus, `:core:drive` : le client REST de Drive et le contrat du compte Google, qui ne connaissent pas les notes. `:data:drive` garde son package (noms épinglés) avec la connexion et la synchronisation.
+
+Ordre de sortie (celui de `modules.json`) : `core:platform`, `core:drive`, `data:update` (avec `data.install`), `data:importing`, `data:notes` (`data.vault`, `data.repository`, `data.lock`, `data.demo`, et les services qui connaissent le coffre → `data.notes.services`), `data:drive`, `data:lan`, `data:agenda`, `data:search`, `data:keychain`, `data:mcp`.
+
+Avant chaque nouveau module, les modules déjà sortis reçoivent les fichiers que la carte leur envoie depuis (`modtool.py move <module existant>` puis `rename`) : `core:common` (version de l'app, interrupteurs desktop, types MIME, parties d'un nom stocké, `TextEditSpan`, `FileDeviceSettings`), `core:database` (`LanDirectSettings`), `core:crypto` (`SealedItems`, `DriveMd5`), `core:designsystem` (`NoteeDialogBoxStateItem`, donc dépendance vers `core:filekit`), `core:notee` (`NoteToHtml`, `NoteeAgentSpec`, `AttachmentNames`, états de la barre de recherche).
+
+Restent dans l'app (clé `stay` de la carte) : `SaveOnExit`, `WebPlatformServices`, `AwtSystemClipboard`, `DesktopMcpCoordinator`, `DesktopSemanticCoordinator` : de la colle entre services, lue par la seule injection.
+
+Faux positif connu de `plan` : `NoteeAgentSpec.kt` « utilise » `bool`, `int`, `str` de `McpProtocolModels.kt` (ce sont des mots de son texte) : `move --force`.
+
+Ensuite : widgets vers `core:designsystem`, `feature:whiteboard`, `feature:pane`, `feature:shell`, `feature:editor`, `feature:explorer`, `feature:agenda`, `feature:settings`, `feature:keychain`, `feature:notesmap`, `feature:capture`, `feature:tiny`, puis l'étape 6.
 
 ## Repères
 
