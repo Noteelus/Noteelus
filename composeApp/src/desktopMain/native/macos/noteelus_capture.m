@@ -1584,6 +1584,11 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 @property (nonatomic, strong) NSArray<NSDictionary *> *cachedWindowInfos;
 @property (nonatomic, strong) id keyDownMonitor;
 @property (nonatomic, strong) id keyUpMonitor;
+@property (nonatomic, strong) id mouseMovedGlobalMonitor;
+@property (nonatomic, strong) id mouseMovedLocalMonitor;
+@property (nonatomic, strong) NSTimer *hoverTimer;
+@property (nonatomic, assign) BOOL hasLastHoverMouse;
+@property (nonatomic, assign) NSPoint lastHoverMouse;
 @property (nonatomic, assign) EventHotKeyRef spaceHotKeyRef;
 @property (nonatomic, assign) EventHandlerRef spaceEventHandlerRef;
 - (BOOL)supportsWindowMode;
@@ -1591,6 +1596,7 @@ typedef NS_ENUM(NSInteger, NcapChipAction) {
 - (void)handleSpaceKeyDown;
 - (void)handleSpaceKeyUp;
 - (void)setSubModeAndRefresh:(int32_t)newSubMode;
+- (void)updatePointerHoverForGlobalMouseOnMain:(NSPoint)mouse force:(BOOL)force;
 - (void)refreshPointerHoverOnMain;
 - (void)handleChipAction:(NcapChipAction)action;
 - (void)setActiveScreen:(NSUInteger)index;
@@ -2121,8 +2127,12 @@ static void ncap_capture_screens_async(
 - (void)updateTrackingAreas {
     [super updateTrackingAreas];
     if (self.trackingArea) [self removeTrackingArea:self.trackingArea];
+    NSTrackingAreaOptions opts = (NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingCursorUpdate | NSTrackingActiveAlways | NSTrackingInVisibleRect);
+    if (self.window && NSPointInRect([NSEvent mouseLocation], self.window.frame)) {
+        opts |= NSTrackingAssumeInside;
+    }
     self.trackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
-                                                     options:(NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingCursorUpdate | NSTrackingActiveAlways | NSTrackingInVisibleRect)
+                                                     options:opts
                                                        owner:self
                                                     userInfo:nil];
     [self addTrackingArea:self.trackingArea];
@@ -2294,46 +2304,25 @@ static void ncap_capture_screens_async(
 }
 
 - (void)mouseEntered:(NSEvent *)event {
-    NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
-    self.hasPointer = YES;
-    self.pointerLocal = local;
-    [self.session setActiveScreen:self.screenIndex];
-    if (self.session.subMode == NCAP_SUBMODE_WINDOW) {
-        if ([self isPointOverToolbar:local]) {
-            self.hasHoveredWindow = NO;
-        } else {
-            [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
-        }
+    (void)event;
+    if (!self.session.finished && !self.isDragging) {
+        [self.session updatePointerHoverForGlobalMouseOnMain:[NSEvent mouseLocation] force:YES];
     }
-    [self cursorUpdate:event];
-    [self updateOverlayLayers];
 }
 
 - (void)mouseExited:(NSEvent *)event {
+    (void)event;
     self.hasPointer = NO;
     self.hasHoveredWindow = NO;
+    self.session.hasLastHoverMouse = NO;
     [self updateOverlayLayers];
 }
 
 - (void)mouseMoved:(NSEvent *)event {
-    NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
-    if (self.session.spaceKeyHeld &&
-        !CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, kVK_Space)) {
-        self.session.spaceKeyHeld = NO;
-        self.session.spacePressed = NO;
+    (void)event;
+    if (!self.session.finished && !self.isDragging) {
+        [self.session updatePointerHoverForGlobalMouseOnMain:[NSEvent mouseLocation] force:NO];
     }
-    self.hasPointer = YES;
-    self.pointerLocal = local;
-    [self.session setActiveScreen:self.screenIndex];
-    if (self.session.subMode == NCAP_SUBMODE_WINDOW) {
-        if ([self isPointOverToolbar:local]) {
-            self.hasHoveredWindow = NO;
-        } else {
-            [self.session updateWindowHoverAtGlobalCgPoint:[self localPointToGlobalCg:local] inView:self];
-        }
-    }
-    [self cursorUpdate:event];
-    [self updateOverlayLayers];
 }
 
 - (NSPoint)localPointToGlobalCg:(NSPoint)localPt {
@@ -2450,6 +2439,18 @@ static void ncap_capture_screens_async(
 }
 
 - (void)teardownUiOnMain {
+    if (self.hoverTimer) {
+        [self.hoverTimer invalidate];
+        self.hoverTimer = nil;
+    }
+    if (self.mouseMovedGlobalMonitor) {
+        [NSEvent removeMonitor:self.mouseMovedGlobalMonitor];
+        self.mouseMovedGlobalMonitor = nil;
+    }
+    if (self.mouseMovedLocalMonitor) {
+        [NSEvent removeMonitor:self.mouseMovedLocalMonitor];
+        self.mouseMovedLocalMonitor = nil;
+    }
     if (self.spaceHotKeyRef) {
         UnregisterEventHotKey(self.spaceHotKeyRef);
         self.spaceHotKeyRef = NULL;
@@ -2470,12 +2471,53 @@ static void ncap_capture_screens_async(
         [self.toolbarView removeFromSuperview];
         self.toolbarView = nil;
     }
-    for (NcapSelectorPanel *p in self.panels) {
-        [p orderOut:nil];
-        [p close];
+    NSMutableArray<NcapSelectorPanel *> *panelsToClose = [NSMutableArray arrayWithArray:self.panels];
+    for (NSWindow *win in [NSApp windows]) {
+        if ([win isKindOfClass:[NcapSelectorPanel class]] && (win.isVisible || win.alphaValue > 0.0)) {
+            NcapSelectorPanel *sp = (NcapSelectorPanel *)win;
+            if (![panelsToClose containsObject:sp]) {
+                [panelsToClose addObject:sp];
+            }
+        }
     }
+    NSArray<NcapSelectorView *> *viewsToClear = [self.views copy];
     [self.panels removeAllObjects];
     [self.views removeAllObjects];
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (NcapSelectorView *v in viewsToClear) {
+        v.isDragging = NO;
+        v.hasPointer = NO;
+        v.hasHoveredWindow = NO;
+        v.backdropLayer.contents = nil;
+        v.scrimLayer.path = NULL;
+        v.guidesLayer.path = NULL;
+        v.selectionOuterLayer.path = NULL;
+        v.selectionInnerLayer.path = NULL;
+        v.sizePillView.hidden = YES;
+        v.hidden = YES;
+    }
+    for (NcapSelectorPanel *p in panelsToClose) {
+        p.ignoresMouseEvents = YES;
+        p.alphaValue = 0.0;
+        [p orderOut:nil];
+    }
+    [CATransaction commit];
+    [CATransaction flush];
+
+    // Defer contentView clearing and close past -[NSWindow sendEvent:] unwinding.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        for (NcapSelectorPanel *p in panelsToClose) {
+            p.ignoresMouseEvents = YES;
+            p.alphaValue = 0.0;
+            [p orderOut:nil];
+            p.contentView = nil;
+            [p close];
+        }
+        [CATransaction flush];
+    });
+
     [[NSCursor arrowCursor] set];
     if (gActiveSelectorSession == self) {
         gActiveSelectorSession = nil;
@@ -2514,8 +2556,22 @@ static void ncap_capture_screens_async(
     self.spacePressed = NO;
 }
 
-- (void)refreshPointerHoverOnMain {
-    NSPoint mouse = [NSEvent mouseLocation];
+- (void)updatePointerHoverForGlobalMouseOnMain:(NSPoint)mouse force:(BOOL)force {
+    if (self.finished || [self isAnyViewDragging]) return;
+    if (!force && self.hasLastHoverMouse &&
+        fabs(mouse.x - self.lastHoverMouse.x) < 0.25 &&
+        fabs(mouse.y - self.lastHoverMouse.y) < 0.25) {
+        return;
+    }
+    self.lastHoverMouse = mouse;
+    self.hasLastHoverMouse = YES;
+
+    if (self.spaceKeyHeld &&
+        !CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, kVK_Space)) {
+        self.spaceKeyHeld = NO;
+        self.spacePressed = NO;
+    }
+
     NSScreen *primary = [NSScreen screens].firstObject;
     CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
     NSPoint globalCg = NSMakePoint(mouse.x, primaryH - mouse.y);
@@ -2534,12 +2590,21 @@ static void ncap_capture_screens_async(
                 v.hasHoveredWindow = NO;
             }
             [[v desiredCursorForLocalPoint:local] set];
-        } else {
+            [v updateOverlayLayers];
+        } else if (v.hasPointer || v.hasHoveredWindow) {
             v.hasPointer = NO;
             v.hasHoveredWindow = NO;
+            [v updateOverlayLayers];
         }
-        [p invalidateCursorRectsForView:v];
-        [v updateOverlayLayers];
+    }
+}
+
+- (void)refreshPointerHoverOnMain {
+    if (self.finished) return;
+    self.hasLastHoverMouse = NO;
+    [self updatePointerHoverForGlobalMouseOnMain:[NSEvent mouseLocation] force:YES];
+    for (NSUInteger i = 0; i < self.panels.count && i < self.views.count; i++) {
+        [self.panels[i] invalidateCursorRectsForView:self.views[i]];
     }
 }
 
@@ -2575,7 +2640,7 @@ static void ncap_capture_screens_async(
         CGFloat y = targetView.bounds.size.height - targetView.topBarInset - tb.frame.size.height;
         tb.frame = NSMakeRect(x, fmax(16.0, y), tb.frame.size.width, tb.frame.size.height);
     }
-    if ([NSApp isActive] && index < self.panels.count && targetView) {
+    if (ncap_is_app_frontmost() != 0 && index < self.panels.count && targetView) {
         NcapSelectorPanel *targetPanel = self.panels[index];
         [targetPanel makeKeyWindow];
         [targetPanel makeFirstResponder:targetView];
@@ -2707,6 +2772,9 @@ static void ncap_capture_screens_async(
 - (void)cancel {
     if (self.finished) return;
     self.finished = YES;
+    if (gNextSelectorToken == self.token) {
+        ++gNextSelectorToken;
+    }
     ncap_selector_result_cb cb = self.callback;
     [self teardownUiOnMain];
     if (cb) {
@@ -2721,6 +2789,9 @@ static void ncap_capture_screens_async(
                      windowId:(uint32_t)windowId {
     if (self.finished) return;
     self.finished = YES;
+    if (gNextSelectorToken == self.token) {
+        ++gNextSelectorToken;
+    }
 
     CGRect screenCgFrame = view.screenCgFrame;
     CGFloat viewW = fmax(1.0, view.bounds.size.width);
@@ -2825,7 +2896,10 @@ static void ncap_capture_screens_async(
                                                               styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                 backing:NSBackingStoreBuffered
                                                                   defer:NO];
-                    hud.level = NSScreenSaverWindowLevel;
+                    hud.releasedWhenClosed = NO;
+                    hud.floatingPanel = YES;
+                    // Set level AFTER floatingPanel = YES because AppKit resets level to NSFloatingWindowLevel.
+                    hud.level = ncap_screen_overlay_window_level();
                     hud.opaque = NO;
                     hud.backgroundColor = [NSColor clearColor];
                     hud.hasShadow = YES;
@@ -2863,9 +2937,12 @@ static void ncap_capture_screens_async(
 
                 dispatch_async(dispatch_get_main_queue(), ^{
                     if (progressPanel) {
+                        progressPanel.ignoresMouseEvents = YES;
+                        progressPanel.alphaValue = 0.0;
                         [progressPanel orderOut:nil];
                         [progressPanel close];
                         progressPanel = nil;
+                        [CATransaction flush];
                     }
                 });
 
@@ -2988,9 +3065,12 @@ static void ncap_show_selector_panels_on_main(
                                                                         styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                           backing:NSBackingStoreBuffered
                                                                             defer:NO];
-        // Note: do NOT set panel.floatingPanel = YES because AppKit resets panel.level to NSFloatingWindowLevel (3).
+        panel.releasedWhenClosed = NO;
+        panel.floatingPanel = YES;
+        // Set level AFTER floatingPanel = YES because AppKit resets panel.level to NSFloatingWindowLevel (3).
         panel.level = overlayLevel;
         panel.hidesOnDeactivate = NO;
+        panel.worksWhenModal = YES;
         panel.backgroundColor = [NSColor clearColor];
         panel.opaque = NO;
         panel.hasShadow = NO;
@@ -3017,17 +3097,44 @@ static void ncap_show_selector_panels_on_main(
     sess.toolbarView = tb;
     [sess setActiveScreen:activeIdx];
 
+    BOOL appFrontmost = (ncap_is_app_frontmost() != 0);
     for (NSUInteger i = 0; i < sess.panels.count; i++) {
         NcapSelectorPanel *p = sess.panels[i];
         NcapSelectorView *v = sess.views[i];
         [p orderFrontRegardless];
-        if (i == activeIdx) {
+        if (appFrontmost && i == activeIdx) {
             [p makeKeyWindow];
             [p makeFirstResponder:v];
         }
         [v animateScrimIn];
     }
     [sess refreshPointerHoverOnMain];
+
+    __weak NcapSelectorSession *weakSess = sess;
+    sess.mouseMovedGlobalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskMouseMoved handler:^(__unused NSEvent *ev) {
+        NcapSelectorSession *s = weakSess;
+        if (!s || s.finished || [s isAnyViewDragging]) return;
+        [s updatePointerHoverForGlobalMouseOnMain:[NSEvent mouseLocation] force:NO];
+    }];
+    sess.mouseMovedLocalMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskMouseMoved handler:^NSEvent *(NSEvent *ev) {
+        NcapSelectorSession *s = weakSess;
+        if (s && !s.finished && ![s isAnyViewDragging]) {
+            [s updatePointerHoverForGlobalMouseOnMain:[NSEvent mouseLocation] force:NO];
+        }
+        return ev;
+    }];
+    NSTimer *hoverTimer = [NSTimer timerWithTimeInterval:0.03 repeats:YES block:^(NSTimer *timer) {
+        NcapSelectorSession *s = weakSess;
+        if (!s || s.finished) {
+            [timer invalidate];
+            return;
+        }
+        if (![s isAnyViewDragging]) {
+            [s updatePointerHoverForGlobalMouseOnMain:[NSEvent mouseLocation] force:NO];
+        }
+    }];
+    [[NSRunLoop mainRunLoop] addTimer:hoverTimer forMode:NSRunLoopCommonModes];
+    sess.hoverTimer = hoverTimer;
 
     EventTargetRef appTarget = GetApplicationEventTarget();
     if (appTarget) {
@@ -3048,7 +3155,6 @@ static void ncap_show_selector_panels_on_main(
         }
     }
 
-    __weak NcapSelectorSession *weakSess = sess;
     sess.keyDownMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *ev) {
         NcapSelectorSession *s = weakSess;
         if (!s || s.finished) return ev;
@@ -3234,6 +3340,21 @@ void ncap_selector_cancel(void) {
         }
         if (gActiveSelectorSession) {
             [gActiveSelectorSession cancel];
+        } else {
+            BOOL hidStray = NO;
+            for (NSWindow *win in [NSApp windows]) {
+                if ([win isKindOfClass:[NcapSelectorPanel class]] && (win.isVisible || win.alphaValue > 0.0)) {
+                    win.ignoresMouseEvents = YES;
+                    win.alphaValue = 0.0;
+                    [win orderOut:nil];
+                    win.contentView = nil;
+                    [win close];
+                    hidStray = YES;
+                }
+            }
+            if (hidStray) {
+                [CATransaction flush];
+            }
         }
     });
 }

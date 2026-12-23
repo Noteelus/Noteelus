@@ -507,6 +507,8 @@ class NativeCaptureOverlayTest {
         val mac = MacCapturePlatform()
         assertTrue(mac.isSupported, "libnoteelus_capture.dylib should load on macOS")
         assertTrue(mac.supportsNativeRegionSelector, "Native region selector should be supported on macOS")
+        // Cancelling when no selector session is active must be a safe no-op
+        mac.cancelNativeRegionSelector()
 
         mac.warmupOcr()
         val pngFile = File(tempDir, "ocr-smoke.png")
