@@ -433,6 +433,7 @@ static BOOL ncap_is_capture_window_title(NSString *title) {
             @"Aperçu capture",
             @"Noteelus Toast",
             @"Enregistrement Noteelus",
+            @"Noteelus Compte à rebours",
             @"Capture texte Noteelus",
             @"Noteelus Presse-papiers",
             @"Éditer la vidéo",
@@ -787,6 +788,7 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
         BOOL isScrollCapture = [target isEqualToString:@"Noteelus Scroll Capture"];
         BOOL isScrollOverlay = isScrollBorder || isScrollCapture;
         BOOL isRecorderBar = [target isEqualToString:@"Enregistrement Noteelus"];
+        BOOL isCountdown = [target isEqualToString:@"Noteelus Compte à rebours"];
         BOOL selectorActive = ncap_has_active_or_pending_selector_on_main();
         BOOL addedScrollWin = NO;
         NSMutableSet<NSNumber *> *visibleScrollNums = [NSMutableSet set];
@@ -815,7 +817,7 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
                 win.hasShadow = NO;
                 win.ignoresMouseEvents = YES;
                 win.sharingType = NSWindowSharingNone;
-            } else if (isScrollCapture || isRecorderBar) {
+            } else if (isScrollCapture || isRecorderBar || isCountdown) {
                 win.sharingType = NSWindowSharingNone;
             }
             if (isScrollOverlay && win.windowNumber > 0) {
@@ -844,7 +846,7 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
             }
         }
 
-        if (isRecorderBar) {
+        if (isRecorderBar || isCountdown) {
             ncap_refresh_active_recorders_for_overlay_on_main();
         }
     });
@@ -3694,6 +3696,7 @@ typedef struct {
 @property (nonatomic, strong) id scOutputDelegate;
 @property (nonatomic, strong) NSLock *overlayLock;
 @property (nonatomic, assign) CVPixelBufferRef latestCameraBuffer;
+@property (nonatomic, assign) CVPixelBufferRef prewarmFrame;
 @property (nonatomic, assign) BOOL started;
 @property (nonatomic, assign) BOOL paused;
 @property (nonatomic, assign) BOOL micMuted;
@@ -3937,6 +3940,10 @@ API_AVAILABLE(macos(13.0))
         CVBufferRelease(_latestCameraBuffer);
         _latestCameraBuffer = NULL;
     }
+    if (_prewarmFrame) {
+        CVBufferRelease(_prewarmFrame);
+        _prewarmFrame = NULL;
+    }
 }
 
 - (CVPixelBufferRef)createCompositedBufferFrom:(CVPixelBufferRef)srcBuf
@@ -4150,6 +4157,98 @@ API_AVAILABLE(macos(13.0))
     return dstBuf;
 }
 
+- (void)writePixelBufferOnWriteQueue:(CVPixelBufferRef)imgBuf pts:(CMTime)pts {
+    CVPixelBufferRef composited = NULL;
+    CVPixelBufferRef camSnapshot = NULL;
+    @try {
+        if (!self.started) {
+            if (self.writer.status != AVAssetWriterStatusUnknown) return;
+            if ([self.writer startWriting]) {
+                [self.writer startSessionAtSourceTime:pts];
+                self.sessionStartTime = pts;
+                self.started = YES;
+            } else {
+                return;
+            }
+        }
+
+        if (!self.started || self.writer.status != AVAssetWriterStatusWriting) return;
+        if (!self.videoInput.isReadyForMoreMediaData) return;
+        if (self.hasLastVideoPts && CMTimeCompare(pts, self.lastVideoPts) <= 0) return;
+
+        // Gather active overlay state
+        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        NcapClickRipple activeRipples[NCAP_MAX_CLICK_RIPPLES];
+        int activeRippleCount = 0;
+        NSString *ksText = nil;
+        CGFloat ksAlpha = 0.0;
+        double camNX = 0.12;
+        double camNY = 0.84;
+
+        if (self.captureClicks || self.captureKeystrokes || (self.hasCamera && !self.cameraHidden)) {
+            [self.overlayLock lock];
+            if (self.captureClicks) {
+                for (int i = 0; i < self->_clickRippleCount; i++) {
+                    double age = now - self->_clickRipples[i].timestamp;
+                    if (age >= 0.0 && age <= 0.45 && activeRippleCount < NCAP_MAX_CLICK_RIPPLES) {
+                        activeRipples[activeRippleCount++] = self->_clickRipples[i];
+                    }
+                }
+            }
+            if (self.captureKeystrokes && self.keystrokeText.length > 0) {
+                double age = now - self.keystrokeUpdatedAt;
+                if (age >= 0.0 && age <= 1.9) {
+                    ksText = [self.keystrokeText copy];
+                    ksAlpha = (age <= 1.6) ? 1.0 : (CGFloat)((1.9 - age) / 0.3);
+                }
+            }
+            if (self.hasCamera && !self.cameraHidden && self.latestCameraBuffer) {
+                camSnapshot = self.latestCameraBuffer;
+                CVBufferRetain(camSnapshot);
+                camNX = self.cameraNormX;
+                camNY = self.cameraNormY;
+            }
+            [self.overlayLock unlock];
+        }
+
+        BOOL needsComposite = (activeRippleCount > 0) || (ksText.length > 0 && ksAlpha > 0.01) || (camSnapshot != NULL);
+        CVPixelBufferRef bufToAppend = imgBuf;
+        if (needsComposite) {
+            composited = [self createCompositedBufferFrom:imgBuf
+                                                  ripples:activeRipples
+                                              rippleCount:activeRippleCount
+                                                      now:now
+                                             keystrokeStr:ksText
+                                           keystrokeAlpha:ksAlpha
+                                             cameraBuffer:camSnapshot
+                                              cameraNormX:camNX
+                                              cameraNormY:camNY];
+            if (composited) {
+                bufToAppend = composited;
+            }
+        }
+
+        BOOL ok = NO;
+        if (self.videoAdaptor) {
+            ok = [self.videoAdaptor appendPixelBuffer:bufToAppend withPresentationTime:pts];
+        }
+        if (ok) {
+            self.lastVideoPts = pts;
+            self.hasLastVideoPts = YES;
+            self.videoFramesWritten += 1;
+        }
+    } @catch (NSException *ex) {
+        if (!self.streamError) {
+            self.streamError = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                                  code:-1
+                                              userInfo:@{NSLocalizedDescriptionKey: ex.reason ?: @"Video sample append exception"}];
+        }
+    } @finally {
+        if (composited) CVBufferRelease(composited);
+        if (camSnapshot) CVBufferRelease(camSnapshot);
+    }
+}
+
 - (void)appendVideoSample:(CMSampleBufferRef)sampleBuffer {
     if (!sampleBuffer || !CMSampleBufferDataIsReady(sampleBuffer)) return;
     CVImageBufferRef imgBuf = CMSampleBufferGetImageBuffer(sampleBuffer);
@@ -4159,100 +4258,22 @@ API_AVAILABLE(macos(13.0))
 
     CVBufferRetain(imgBuf);
     dispatch_async(self.writeQueue, ^{
-        CVPixelBufferRef composited = NULL;
-        CVPixelBufferRef camSnapshot = NULL;
         @try {
-            if (self.stopping || self.paused) return;
+            if (self.stopping) return;
+            if (self.paused) {
+                if (!self.started) {
+                    if (self.prewarmFrame) {
+                        CVBufferRelease(self.prewarmFrame);
+                    }
+                    CVBufferRetain(imgBuf);
+                    self.prewarmFrame = (CVPixelBufferRef)imgBuf;
+                }
+                return;
+            }
             CMTime pts = CMTimeSubtract(rawPts, self.pauseOffset);
             if (!CMTIME_IS_VALID(pts) || CMTIME_IS_INDEFINITE(pts)) return;
-
-            if (!self.started) {
-                if (self.writer.status != AVAssetWriterStatusUnknown) return;
-                if ([self.writer startWriting]) {
-                    [self.writer startSessionAtSourceTime:pts];
-                    self.sessionStartTime = pts;
-                    self.started = YES;
-                } else {
-                    return;
-                }
-            }
-
-            if (!self.started || self.writer.status != AVAssetWriterStatusWriting) return;
-            if (!self.videoInput.isReadyForMoreMediaData) return;
-            if (self.hasLastVideoPts && CMTimeCompare(pts, self.lastVideoPts) <= 0) return;
-
-            // Gather active overlay state
-            CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-            NcapClickRipple activeRipples[NCAP_MAX_CLICK_RIPPLES];
-            int activeRippleCount = 0;
-            NSString *ksText = nil;
-            CGFloat ksAlpha = 0.0;
-            double camNX = 0.12;
-            double camNY = 0.84;
-
-            if (self.captureClicks || self.captureKeystrokes || (self.hasCamera && !self.cameraHidden)) {
-                [self.overlayLock lock];
-                if (self.captureClicks) {
-                    for (int i = 0; i < self->_clickRippleCount; i++) {
-                        double age = now - self->_clickRipples[i].timestamp;
-                        if (age >= 0.0 && age <= 0.45 && activeRippleCount < NCAP_MAX_CLICK_RIPPLES) {
-                            activeRipples[activeRippleCount++] = self->_clickRipples[i];
-                        }
-                    }
-                }
-                if (self.captureKeystrokes && self.keystrokeText.length > 0) {
-                    double age = now - self.keystrokeUpdatedAt;
-                    if (age >= 0.0 && age <= 1.9) {
-                        ksText = [self.keystrokeText copy];
-                        ksAlpha = (age <= 1.6) ? 1.0 : (CGFloat)((1.9 - age) / 0.3);
-                    }
-                }
-                if (self.hasCamera && !self.cameraHidden && self.latestCameraBuffer) {
-                    camSnapshot = self.latestCameraBuffer;
-                    CVBufferRetain(camSnapshot);
-                    camNX = self.cameraNormX;
-                    camNY = self.cameraNormY;
-                }
-                [self.overlayLock unlock];
-            }
-
-            BOOL needsComposite = (activeRippleCount > 0) || (ksText.length > 0 && ksAlpha > 0.01) || (camSnapshot != NULL);
-            CVPixelBufferRef bufToAppend = (CVPixelBufferRef)imgBuf;
-            if (needsComposite) {
-                composited = [self createCompositedBufferFrom:(CVPixelBufferRef)imgBuf
-                                                      ripples:activeRipples
-                                                  rippleCount:activeRippleCount
-                                                          now:now
-                                                 keystrokeStr:ksText
-                                               keystrokeAlpha:ksAlpha
-                                                 cameraBuffer:camSnapshot
-                                                  cameraNormX:camNX
-                                                  cameraNormY:camNY];
-                if (composited) {
-                    bufToAppend = composited;
-                }
-            }
-
-            BOOL ok = NO;
-            if (self.videoAdaptor) {
-                ok = [self.videoAdaptor appendPixelBuffer:bufToAppend withPresentationTime:pts];
-            } else {
-                ok = [self.videoInput appendSampleBuffer:sampleBuffer];
-            }
-            if (ok) {
-                self.lastVideoPts = pts;
-                self.hasLastVideoPts = YES;
-                self.videoFramesWritten += 1;
-            }
-        } @catch (NSException *ex) {
-            if (!self.streamError) {
-                self.streamError = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
-                                                      code:-1
-                                                  userInfo:@{NSLocalizedDescriptionKey: ex.reason ?: @"Video sample append exception"}];
-            }
+            [self writePixelBufferOnWriteQueue:(CVPixelBufferRef)imgBuf pts:pts];
         } @finally {
-            if (composited) CVBufferRelease(composited);
-            if (camSnapshot) CVBufferRelease(camSnapshot);
             CVBufferRelease(imgBuf);
         }
     });
@@ -4535,6 +4556,7 @@ int64_t ncap_rec_start(
     int32_t captureClicks,
     int32_t captureKeystrokes,
     int32_t recordCamera,
+    int32_t startPaused,
     char *errBuf,
     int32_t errLen
 ) {
@@ -4626,6 +4648,8 @@ int64_t ncap_rec_start(
     rec.captureKeystrokes = (captureKeystrokes != 0);
     rec.writeQueue = dispatch_queue_create("com.melanoxy.noteelus.capture.write", DISPATCH_QUEUE_SERIAL);
     rec.pauseOffset = kCMTimeZero;
+    rec.paused = (startPaused != 0);
+    rec.hasPauseStart = NO;
 
     BOOL canSystemAudio = NO;
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
@@ -4744,6 +4768,7 @@ int64_t ncap_rec_start(
                 cfg.minimumFrameInterval = CMTimeMake(1, clampedFps);
                 cfg.pixelFormat = kCVPixelFormatType_32BGRA;
                 cfg.showsCursor = YES;
+                cfg.queueDepth = 5;
                 if (windowId == 0 && pickedDisplay) {
                     CGRect targetRect = CGRectMake(x, y, w, h);
                     CGRect rel = CGRectMake(
@@ -5006,6 +5031,13 @@ void ncap_rec_resume(int64_t handle) {
                 rec.hasPauseStart = NO;
             }
             rec.paused = NO;
+            if (!rec.started && rec.scStream != nil && rec.prewarmFrame != NULL) {
+                CVPixelBufferRef seedBuf = rec.prewarmFrame;
+                rec.prewarmFrame = NULL;
+                CMTime seedPts = CMClockGetTime(CMClockGetHostTimeClock());
+                [rec writePixelBufferOnWriteQueue:seedBuf pts:seedPts];
+                CVBufferRelease(seedBuf);
+            }
         }
     });
 }
@@ -5109,6 +5141,10 @@ int32_t ncap_rec_stop(int64_t handle, char *errBuf, int32_t errLen) {
     dispatch_semaphore_t writeSem = dispatch_semaphore_create(0);
     dispatch_async(rec.writeQueue, ^{
         @try {
+            if (rec.prewarmFrame) {
+                CVBufferRelease(rec.prewarmFrame);
+                rec.prewarmFrame = NULL;
+            }
             if (!rec.started || rec.videoFramesWritten == 0) {
                 if (rec.writer.status == AVAssetWriterStatusWriting) {
                     [rec.writer cancelWriting];

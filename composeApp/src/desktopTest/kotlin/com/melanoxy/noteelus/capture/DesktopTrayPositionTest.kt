@@ -494,6 +494,7 @@ class DesktopTrayPositionTest {
     @Test
     fun windowsRecordingBarAndScrollOverlaysAreExcludedFromCapture() {
         assertTrue(shouldExcludeWindowsOverlayFromCapture("Enregistrement Noteelus"))
+        assertTrue(shouldExcludeWindowsOverlayFromCapture("Noteelus Compte à rebours"))
         assertTrue(shouldExcludeWindowsOverlayFromCapture("Noteelus Scroll Border"))
         assertTrue(shouldExcludeWindowsOverlayFromCapture("Noteelus Scroll Capture"))
 

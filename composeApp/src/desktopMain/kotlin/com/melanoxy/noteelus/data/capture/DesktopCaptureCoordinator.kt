@@ -31,10 +31,13 @@ import com.melanoxy.noteelus.ui.capture.DesktopRegionSelectorOverlay
 import com.melanoxy.noteelus.ui.capture.DesktopScrollCaptureOverlay
 import com.melanoxy.noteelus.ui.capture.DesktopSilentToastWindow
 import com.melanoxy.noteelus.ui.capture.DesktopTrayPopoverWindow
+import com.melanoxy.noteelus.ui.capture.DesktopVideoCountdownOverlay
 import com.melanoxy.noteelus.ui.capture.DesktopVideoRecorderBar
 import com.melanoxy.noteelus.ui.capture.DesktopWebClipDialog
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
 import com.melanoxy.noteelus.ui.capture.SilentCaptureToast
+import com.melanoxy.noteelus.ui.capture.VIDEO_COUNTDOWN_WINDOW_TITLE
+import com.melanoxy.noteelus.ui.capture.VideoCountdownState
 import com.melanoxy.noteelus.ui.capture.normalizePreviewUrl
 import com.melanoxy.noteelus.ui.capture.openClipboardExternalUrl
 import com.melanoxy.noteelus.ui.capture.resolveOverlayScreens
@@ -46,9 +49,11 @@ import com.melanoxy.noteelus.utils.NativeText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +63,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.skia.Image as SkiaImage
 import org.koin.core.Koin
 import java.awt.GraphicsEnvironment
@@ -88,6 +94,7 @@ data class DesktopCaptureUiState(
     val selectorScreens: List<SelectorScreenEntry> = emptyList(),
     val selectorInitialActiveScreen: Int = 0,
     val scrollRegion: RegionSelectionResult? = null,
+    val videoCountdown: VideoCountdownState? = null,
     val hudArtifact: CapturedArtifact? = null,
     val editingArtifact: CapturedArtifact? = null,
     val editingHiddenForSubCapture: Boolean = false,
@@ -112,6 +119,9 @@ internal fun shouldAbortLaunchForMissingScreenPermission(
     hasScreenPermission: Boolean,
 ): Boolean = isMacOs && !hasScreenPermission
 
+private const val DEFAULT_VIDEO_COUNTDOWN_SECONDS = 3
+private const val DEFAULT_VIDEO_COUNTDOWN_STEP_MS = 1_000L
+
 class DesktopCaptureCoordinator(
     private val koin: Koin,
     private val scope: CoroutineScope,
@@ -119,6 +129,8 @@ class DesktopCaptureCoordinator(
     private val onOpenSettings: () -> Unit,
     private val onQuitApp: () -> Unit,
     private val autoStart: DesktopAutoStart = DesktopAutoStart(),
+    private val videoCountdownSeconds: Int = DEFAULT_VIDEO_COUNTDOWN_SECONDS,
+    private val videoCountdownStepMs: Long = DEFAULT_VIDEO_COUNTDOWN_STEP_MS,
 ) : DesktopCaptureController {
 
     private val isMacOs = KeychainPlatformActions.isMacOs
@@ -183,6 +195,8 @@ class DesktopCaptureCoordinator(
     private var toastDismissJob: Job? = null
     private var selectorLaunchJob: Job? = null
     private var selectorLaunchToken = AtomicLong(0L)
+    private var videoCountdownJob: Job? = null
+    private val videoCountdownToken = AtomicLong(0L)
     @Volatile
     private var isPreparingSelector: Boolean = false
     @Volatile
@@ -209,6 +223,7 @@ class DesktopCaptureCoordinator(
             isPreparingSelector ||
             isNativeSelectorActive ||
             videoPendingStart ||
+            s.videoCountdown != null ||
             s.scrollRegion != null ||
             s.hudArtifact != null ||
             s.editingArtifact != null ||
@@ -282,13 +297,204 @@ class DesktopCaptureCoordinator(
         backgroundSession.onPopoverDismissed(hasActiveBackgroundOverlay())
     }
 
+    internal fun cancelVideoCountdown(endBgIfIdle: Boolean = true) {
+        val hasCountdown = _uiState.value.videoCountdown != null
+        val hadJob = videoCountdownJob != null
+        val wasPending = videoPendingStart
+        val isPreparing = videoService.state.value.isPreparing
+        if (!hasCountdown && !hadJob && !wasPending && !isPreparing) return
+        videoCountdownToken.incrementAndGet()
+        videoCountdownJob?.cancel()
+        videoCountdownJob = null
+        videoPendingStart = false
+        if (hasCountdown) {
+            _uiState.update { it.copy(videoCountdown = null) }
+        }
+        if (!videoService.state.value.isRecording) {
+            videoService.cancel(
+                onComplete = if (endBgIfIdle) {
+                    { endBackgroundCaptureIfIdle() }
+                } else {
+                    null
+                },
+            )
+        } else if (endBgIfIdle) {
+            endBackgroundCaptureIfIdle()
+        }
+    }
+
+    private fun startVideoWithCountdown(sel: RegionSelectionResult, initialDelayMs: Long = 0L) {
+        cancelVideoCountdown(endBgIfIdle = false)
+        val token = videoCountdownToken.incrementAndGet()
+        videoPendingStart = true
+        backgroundSession.onAuxiliaryOverlayOpening()
+
+        if (videoCountdownSeconds <= 0) {
+            videoCountdownJob = scope.launch(Dispatchers.IO) {
+                var started = false
+                try {
+                    if (initialDelayMs > 0L) delay(initialDelayMs)
+                    if (!isActive || videoCountdownToken.get() != token) return@launch
+                    started = videoService.start(
+                        selection = sel,
+                        fps = settings.videoFps,
+                        quality = settings.videoQuality,
+                        captureClicks = settings.captureClicks,
+                        captureKeystrokes = settings.captureKeystrokes,
+                        recordCamera = settings.recordCamera,
+                        startPaused = false,
+                    ) { err ->
+                        showToast(-1L, "", err)
+                    }
+                } finally {
+                    if (videoCountdownToken.get() == token) {
+                        videoPendingStart = false
+                        videoCountdownJob = null
+                        if (!started && !videoService.state.value.isRecording) {
+                            endBackgroundCaptureIfIdle()
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                videoCountdown = VideoCountdownState(
+                    selection = sel,
+                    remainingSeconds = videoCountdownSeconds,
+                    totalSeconds = videoCountdownSeconds,
+                    stepDurationMs = videoCountdownStepMs,
+                ),
+            )
+        }
+
+        videoCountdownJob = scope.launch(Dispatchers.IO) {
+            try {
+                if (platform.supportsPausedVideoStart) {
+                    val prewarmFailed = CompletableDeferred<String>()
+                    val prewarmDeferred = async(Dispatchers.IO) {
+                        if (initialDelayMs > 0L) delay(initialDelayMs)
+                        if (!isActive || videoCountdownToken.get() != token) return@async false
+                        val ok = videoService.start(
+                            selection = sel,
+                            fps = settings.videoFps,
+                            quality = settings.videoQuality,
+                            captureClicks = settings.captureClicks,
+                            captureKeystrokes = settings.captureKeystrokes,
+                            recordCamera = settings.recordCamera,
+                            startPaused = true,
+                        ) { err ->
+                            prewarmFailed.complete(err)
+                        }
+                        if (!ok && !prewarmFailed.isCompleted) {
+                            prewarmFailed.complete("Impossible de démarrer la capture vidéo")
+                        }
+                        ok
+                    }
+
+                    for (sec in videoCountdownSeconds downTo 1) {
+                        if (!isActive || videoCountdownToken.get() != token) return@launch
+                        _uiState.update {
+                            it.copy(
+                                videoCountdown = VideoCountdownState(
+                                    selection = sel,
+                                    remainingSeconds = sec,
+                                    totalSeconds = videoCountdownSeconds,
+                                    stepDurationMs = videoCountdownStepMs,
+                                ),
+                            )
+                        }
+                        val earlyErr = withTimeoutOrNull(videoCountdownStepMs) { prewarmFailed.await() }
+                        if (earlyErr != null) {
+                            showToast(-1L, "", earlyErr)
+                            return@launch
+                        }
+                    }
+
+                    if (!isActive || videoCountdownToken.get() != token) return@launch
+                    if (!prewarmDeferred.isCompleted) {
+                        _uiState.update {
+                            it.copy(
+                                videoCountdown = VideoCountdownState(
+                                    selection = sel,
+                                    remainingSeconds = 0,
+                                    totalSeconds = videoCountdownSeconds,
+                                    stepDurationMs = videoCountdownStepMs,
+                                    isFinalizingStart = true,
+                                ),
+                            )
+                        }
+                    }
+                    val prewarmOk = prewarmDeferred.await()
+                    _uiState.update { it.copy(videoCountdown = null) }
+                    if (!isActive || videoCountdownToken.get() != token) return@launch
+                    if (!prewarmOk) {
+                        if (prewarmFailed.isCompleted) {
+                            showToast(-1L, "", prewarmFailed.await())
+                        }
+                        return@launch
+                    }
+                    val activated = videoService.activatePreparedRecording()
+                    if (!activated) {
+                        showToast(-1L, "", "Impossible de démarrer la capture vidéo")
+                    }
+                } else {
+                    for (sec in videoCountdownSeconds downTo 1) {
+                        if (!isActive || videoCountdownToken.get() != token) return@launch
+                        _uiState.update {
+                            it.copy(
+                                videoCountdown = VideoCountdownState(
+                                    selection = sel,
+                                    remainingSeconds = sec,
+                                    totalSeconds = videoCountdownSeconds,
+                                    stepDurationMs = videoCountdownStepMs,
+                                ),
+                            )
+                        }
+                        delay(videoCountdownStepMs)
+                    }
+                    _uiState.update { it.copy(videoCountdown = null) }
+                    if (!isActive || videoCountdownToken.get() != token) return@launch
+                    delay(60L)
+                    if (!isActive || videoCountdownToken.get() != token) return@launch
+                    videoService.start(
+                        selection = sel,
+                        fps = settings.videoFps,
+                        quality = settings.videoQuality,
+                        captureClicks = settings.captureClicks,
+                        captureKeystrokes = settings.captureKeystrokes,
+                        recordCamera = settings.recordCamera,
+                        startPaused = false,
+                    ) { err ->
+                        showToast(-1L, "", err)
+                    }
+                }
+            } finally {
+                if (videoCountdownToken.get() == token) {
+                    videoPendingStart = false
+                    videoCountdownJob = null
+                    _uiState.update { it.copy(videoCountdown = null) }
+                    if (videoService.state.value.isPreparing) {
+                        videoService.cancel {
+                            endBackgroundCaptureIfIdle()
+                        }
+                    } else if (!videoService.state.value.isRecording) {
+                        endBackgroundCaptureIfIdle()
+                    }
+                }
+            }
+        }
+    }
+
     private fun cancelSelector() {
         selectorLaunchToken.incrementAndGet()
         selectorLaunchJob?.cancel()
         selectorLaunchJob = null
         isPreparingSelector = false
         isNativeSelectorActive = false
-        videoPendingStart = false
+        cancelVideoCountdown(endBgIfIdle = false)
         platform.cancelNativeRegionSelector()
         _uiState.update {
             it.copy(
@@ -374,7 +580,7 @@ class DesktopCaptureCoordinator(
         selectorLaunchJob = null
         isPreparingSelector = false
         isNativeSelectorActive = false
-        videoPendingStart = false
+        cancelVideoCountdown(endBgIfIdle = false)
         platform.cancelNativeRegionSelector()
         backgroundSession.end(restorePreviousApp = false)
         clipboardMonitor.stop()
@@ -460,6 +666,7 @@ class DesktopCaptureCoordinator(
         state.popoverVisible || state.clipboardPaletteVisible || state.expandedClipboardEntry != null || state.quickTextVisible
 
     private fun cancelActiveSelectorIfNeeded() {
+        cancelVideoCountdown(endBgIfIdle = false)
         val cur = _uiState.value
         if (isNativeSelectorActive ||
             isPreparingSelector ||
@@ -506,7 +713,9 @@ class DesktopCaptureCoordinator(
             CaptureShortcutAction.SCROLL_SCREENSHOT -> launchSelector(CaptureOverlayPurpose.SCROLL_MANUAL)
             CaptureShortcutAction.VIDEO_CAPTURE -> {
                 val recState = videoService.state.value
-                if (recState.isRecording) {
+                if (_uiState.value.videoCountdown != null || recState.isPreparing) {
+                    cancelVideoCountdown()
+                } else if (recState.isRecording) {
                     stopActiveVideoRecording()
                 } else if (!recState.isStopping) {
                     launchSelector(CaptureOverlayPurpose.VIDEO)
@@ -569,6 +778,7 @@ class DesktopCaptureCoordinator(
     ) {
         toastDismissJob?.cancel()
         toastHovered = false
+        cancelVideoCountdown(endBgIfIdle = false)
         _uiState.update { it.copy(silentToast = null) }
 
         val hasPermission = if (isMacOs) {
@@ -952,28 +1162,7 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(scrollRegion = sel) }
             }
             CaptureOverlayPurpose.VIDEO -> {
-                videoPendingStart = true
-                scope.launch {
-                    var started = false
-                    try {
-                        delay(120L)
-                        started = videoService.start(
-                            selection = sel,
-                            fps = settings.videoFps,
-                            quality = settings.videoQuality,
-                            captureClicks = settings.captureClicks,
-                            captureKeystrokes = settings.captureKeystrokes,
-                            recordCamera = settings.recordCamera,
-                        ) { err ->
-                            noteeManager.triggerNoteeSnackBar(NativeText.StringText(err))
-                        }
-                    } finally {
-                        videoPendingStart = false
-                        if (!started) {
-                            endBackgroundCaptureIfIdle()
-                        }
-                    }
-                }
+                startVideoWithCountdown(sel, initialDelayMs = 120L)
             }
             CaptureOverlayPurpose.WEBCLIP_EASEL -> {
                 val cur = _uiState.value
@@ -1257,20 +1446,7 @@ class DesktopCaptureCoordinator(
                         _uiState.update { it.copy(scrollRegion = sel) }
                     }
                     CaptureOverlayPurpose.VIDEO -> {
-                        backgroundSession.onAuxiliaryOverlayOpening()
-                        val started = videoService.start(
-                            selection = sel,
-                            fps = settings.videoFps,
-                            quality = settings.videoQuality,
-                            captureClicks = settings.captureClicks,
-                            captureKeystrokes = settings.captureKeystrokes,
-                            recordCamera = settings.recordCamera,
-                        ) { err ->
-                            showToast(-1L, "", err)
-                        }
-                        if (!started) {
-                            endBackgroundCaptureIfIdle()
-                        }
+                        startVideoWithCountdown(sel, initialDelayMs = 0L)
                     }
                 }
             }
@@ -1629,6 +1805,7 @@ class DesktopCaptureCoordinator(
     internal fun dismissSilentToast() {
         toastDismissJob?.cancel()
         toastHovered = false
+        cancelVideoCountdown(endBgIfIdle = false)
         _uiState.update { it.copy(silentToast = null) }
         endBackgroundCaptureIfIdle()
     }
@@ -2021,6 +2198,13 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(scrollRegion = null) }
                 endBackgroundCaptureIfIdle()
             },
+        )
+
+        DesktopVideoCountdownOverlay(
+            state = state.videoCountdown,
+            appearance = appearance,
+            onCancel = ::cancelVideoCountdown,
+            onConfigureWindow = { platform.configureOverlayWindow(VIDEO_COUNTDOWN_WINDOW_TITLE, isScreenOverlay = false) },
         )
 
         DesktopVideoRecorderBar(

@@ -178,6 +178,7 @@ internal interface NoteelusCaptureLib : Library {
         captureClicks: Int,
         captureKeystrokes: Int,
         recordCamera: Int,
+        startPaused: Int,
         errBuf: ByteArray,
         errLen: Int,
     ): Long
@@ -343,6 +344,7 @@ class MacCapturePlatform : DesktopCapturePlatform {
 
     override val isSupported: Boolean get() = lib != null
     override val supportsNativeRegionSelector: Boolean get() = lib != null
+    override val supportsPausedVideoStart: Boolean get() = lib != null
 
     override fun hasScreenCapturePermission(): Boolean =
         lib?.ncap_has_screen_permission() == 1
@@ -702,6 +704,7 @@ class MacCapturePlatform : DesktopCapturePlatform {
             if (options.captureClicks) 1 else 0,
             if (options.captureKeystrokes) 1 else 0,
             if (options.recordCamera) 1 else 0,
+            if (options.startPaused) 1 else 0,
             errBuf,
             errBuf.size,
         )

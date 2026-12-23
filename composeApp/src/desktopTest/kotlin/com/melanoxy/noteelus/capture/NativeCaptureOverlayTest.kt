@@ -19,6 +19,7 @@ import com.melanoxy.noteelus.data.capture.NativeSelectorOutcome
 import com.melanoxy.noteelus.data.capture.NativeSelectorRequest
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
 import com.melanoxy.noteelus.data.capture.TrayEventAction
+import com.melanoxy.noteelus.data.capture.VideoRecordingOptions
 import com.melanoxy.noteelus.data.capture.shouldAbortLaunchForMissingScreenPermission
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -35,6 +36,7 @@ import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
 import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
 import com.melanoxy.noteelus.ui.capture.CapturedArtifact
 import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
+import com.melanoxy.noteelus.ui.capture.computeCountdownWindowPosition
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +70,7 @@ import kotlin.test.assertTrue
 
 private class FakeNativeSelectorPlatform(
     override val supportsNativeRegionSelector: Boolean = true,
+    override var supportsPausedVideoStart: Boolean = true,
 ) : DesktopCapturePlatform {
     override val isSupported: Boolean = true
     val startedRequests = mutableListOf<NativeSelectorRequest>()
@@ -83,6 +86,8 @@ private class FakeNativeSelectorPlatform(
     var videoStartStartedGate: CompletableDeferred<Unit>? = null
     var videoStartGate: CompletableDeferred<Unit>? = null
     val startedMp4Paths = mutableListOf<String>()
+    var lastVideoStartOptions: VideoRecordingOptions? = null
+    var resumeVideoCalls = 0
     var videoStopDelayGate: CompletableDeferred<Unit>? = null
     var videoStopCalls = 0
     var trayAction: ((TrayEventAction) -> Unit)? = null
@@ -146,7 +151,30 @@ private class FakeNativeSelectorPlatform(
         fps: Int,
         captureMic: Boolean,
         captureSystemAudio: Boolean,
+    ): Result<Long> = startVideoRecording(
+        outputMp4Path = outputMp4Path,
+        x = x,
+        y = y,
+        w = w,
+        h = h,
+        windowId = windowId,
+        options = VideoRecordingOptions(
+            fps = fps,
+            captureMic = captureMic,
+            captureSystemAudio = captureSystemAudio,
+        ),
+    )
+
+    override fun startVideoRecording(
+        outputMp4Path: String,
+        x: Double,
+        y: Double,
+        w: Double,
+        h: Double,
+        windowId: Long,
+        options: VideoRecordingOptions,
     ): Result<Long> {
+        lastVideoStartOptions = options
         startedMp4Paths += outputMp4Path
         videoStartStartedGate?.complete(Unit)
         videoStartGate?.let { gate -> runBlocking { gate.await() } }
@@ -160,7 +188,9 @@ private class FakeNativeSelectorPlatform(
         return Result.success(101L)
     }
     override fun pauseVideoRecording(handle: Long) = Unit
-    override fun resumeVideoRecording(handle: Long) = Unit
+    override fun resumeVideoRecording(handle: Long) {
+        resumeVideoCalls++
+    }
     override fun setVideoMicMuted(handle: Long, muted: Boolean) = Unit
     override fun stopVideoRecording(handle: Long): Result<Unit> {
         videoStopCalls++
@@ -275,6 +305,7 @@ class NativeCaptureOverlayTest {
             onOpenMainWindow = {},
             onOpenSettings = {},
             onQuitApp = {},
+            videoCountdownStepMs = 25L,
         )
         coordinator.settings.defaultDestinationKind = CaptureDestinationKind.INBOX
         coordinator.settings.directSilentSave = false
@@ -824,6 +855,7 @@ class NativeCaptureOverlayTest {
         // Overlay & cancel functions are safe no-ops when idle / without matching window
         native.ncap_selector_cancel()
         native.ncap_configure_overlay_window("Enregistrement Noteelus", 0)
+        native.ncap_configure_overlay_window("Noteelus Compte à rebours", 0)
 
         // Blank PNG OCR succeeds cleanly; invalid path returns 0 with error message
         val blankPng = makeSamplePngBytes(text = null)
@@ -934,5 +966,177 @@ class NativeCaptureOverlayTest {
         assertFalse(videoService.state.value.isRecording)
         assertFalse(videoService.state.value.isBusy)
         assertNull(videoService.state.value.outputPath)
+    }
+
+    @Test
+    fun videoCountdownPrewarmsPausedOnSupportedPlatformThenActivatesRecording() = runBlocking {
+        fakePlatform.supportsPausedVideoStart = true
+        val startedGate = CompletableDeferred<Unit>()
+        fakePlatform.videoStartStartedGate = startedGate
+
+        coordinator.triggerCapture(CaptureShortcutAction.VIDEO_CAPTURE)
+        fakePlatform.pendingCallback!!(
+            NativeSelectorOutcome.Selected(
+                RegionSelectionResult(
+                    x = 100.0,
+                    y = 120.0,
+                    width = 640.0,
+                    height = 480.0,
+                    videoFormat = CaptureVideoFormat.MP4,
+                ),
+            ),
+        )
+
+        startedGate.await()
+        assertEquals(true, fakePlatform.lastVideoStartOptions?.startPaused)
+        awaitCondition { coordinator.videoService.state.value.isPreparing || coordinator.videoService.state.value.isRecording }
+
+        // Wait for the short 3 x 25ms countdown to complete
+        awaitCondition { coordinator.videoService.state.value.isRecording }
+        assertNull(coordinator.uiState.value.videoCountdown)
+        assertFalse(coordinator.videoService.state.value.isPreparing)
+        assertEquals(1, fakePlatform.resumeVideoCalls)
+
+        coordinator.videoService.cancel()
+        awaitCondition { !coordinator.videoService.state.value.isBusy }
+    }
+
+    @Test
+    fun videoCountdownCancelStopsPrewarmedHandleDeletesFileAndEndsBackgroundSession() = runBlocking {
+        // Use a dedicated coordinator with a long countdown step so we can inspect preparing state deterministically
+        val localCoordinator = DesktopCaptureCoordinator(
+            koin = org.koin.core.context.GlobalContext.get(),
+            scope = scope,
+            onOpenMainWindow = {},
+            onOpenSettings = {},
+            onQuitApp = {},
+            videoCountdownStepMs = 5_000L,
+        )
+        try {
+            fakePlatform.supportsPausedVideoStart = true
+            fakePlatform.appFrontmost = false
+            fakePlatform.bgEvents.clear()
+            localCoordinator.triggerCapture(CaptureShortcutAction.VIDEO_CAPTURE)
+            fakePlatform.pendingCallback!!(
+                NativeSelectorOutcome.Selected(
+                    RegionSelectionResult(20.0, 20.0, 320.0, 240.0, videoFormat = CaptureVideoFormat.MP4),
+                ),
+            )
+            awaitCondition { localCoordinator.videoService.state.value.isPreparing && localCoordinator.uiState.value.videoCountdown != null }
+            assertFalse(localCoordinator.videoService.state.value.isRecording)
+            assertEquals(true, fakePlatform.lastVideoStartOptions?.startPaused)
+            val prewarmPath = assertNotNull(localCoordinator.videoService.state.value.outputPath)
+            assertTrue(File(prewarmPath).isFile)
+
+            // Second VIDEO_CAPTURE trigger during countdown cancels instead of opening selector
+            val selectorCallsBefore = fakePlatform.startedRequests.size
+            localCoordinator.triggerCapture(CaptureShortcutAction.VIDEO_CAPTURE)
+            assertEquals(selectorCallsBefore, fakePlatform.startedRequests.size)
+
+            assertNull(localCoordinator.uiState.value.videoCountdown)
+            awaitCondition {
+                fakePlatform.videoStopCalls == 1 &&
+                    !localCoordinator.videoService.state.value.isBusy &&
+                    fakePlatform.bgEvents.contains("endBg:true")
+            }
+            assertEquals(0, fakePlatform.resumeVideoCalls)
+            assertFalse(File(prewarmPath).exists())
+            assertTrue(fakePlatform.bgEvents.contains("endBg:true"))
+        } finally {
+            localCoordinator.stop()
+        }
+    }
+
+    @Test
+    fun videoCountdownPrewarmFailureAbortsImmediatelyShowsToastAndEndsBackgroundSession() = runBlocking {
+        val localCoordinator = DesktopCaptureCoordinator(
+            koin = org.koin.core.context.GlobalContext.get(),
+            scope = scope,
+            onOpenMainWindow = {},
+            onOpenSettings = {},
+            onQuitApp = {},
+            videoCountdownStepMs = 5_000L,
+        )
+        try {
+            fakePlatform.supportsPausedVideoStart = true
+            fakePlatform.videoStartSucceeds = false
+            fakePlatform.appFrontmost = false
+            fakePlatform.bgEvents.clear()
+
+            localCoordinator.triggerCapture(CaptureShortcutAction.VIDEO_CAPTURE)
+            fakePlatform.pendingCallback!!(
+                NativeSelectorOutcome.Selected(
+                    RegionSelectionResult(10.0, 10.0, 320.0, 240.0, videoFormat = CaptureVideoFormat.MP4),
+                ),
+            )
+
+            // Must abort well before the 5_000ms step expires
+            awaitCondition(timeoutMs = 1_500L) {
+                localCoordinator.uiState.value.silentToast != null && localCoordinator.uiState.value.videoCountdown == null
+            }
+            assertEquals("Video start denied", localCoordinator.uiState.value.silentToast?.summary)
+            assertFalse(localCoordinator.videoService.state.value.isBusy)
+            assertEquals(0, fakePlatform.resumeVideoCalls)
+
+            localCoordinator.dismissSilentToast()
+            assertTrue(fakePlatform.bgEvents.contains("endBg:true"))
+        } finally {
+            localCoordinator.stop()
+        }
+    }
+
+    @Test
+    fun videoCountdownNonPrewarmPlatformStartsAfterCountdownWithoutPausedFlag() = runBlocking {
+        fakePlatform.supportsPausedVideoStart = false
+        coordinator.triggerCapture(CaptureShortcutAction.VIDEO_CAPTURE)
+        fakePlatform.pendingCallback!!(
+            NativeSelectorOutcome.Selected(
+                RegionSelectionResult(50.0, 60.0, 400.0, 300.0, videoFormat = CaptureVideoFormat.MP4),
+            ),
+        )
+
+        // Immediately after selection, countdown is visible and native start has not been called yet
+        awaitCondition { coordinator.uiState.value.videoCountdown != null }
+        assertTrue(fakePlatform.startedMp4Paths.isEmpty())
+
+        awaitCondition { coordinator.videoService.state.value.isRecording }
+        assertNull(coordinator.uiState.value.videoCountdown)
+        assertEquals(false, fakePlatform.lastVideoStartOptions?.startPaused)
+        assertEquals(0, fakePlatform.resumeVideoCalls)
+        assertEquals(1, fakePlatform.startedMp4Paths.size)
+
+        coordinator.videoService.cancel()
+        awaitCondition { !coordinator.videoService.state.value.isBusy }
+    }
+
+    @Test
+    fun computeCountdownWindowPositionCentersAndClampsWithinDisplayBounds() {
+        val display = Rectangle(0, 0, 1440, 900)
+        // Centered large region
+        val centered = computeCountdownWindowPosition(
+            selection = RegionSelectionResult(200.0, 150.0, 600.0, 400.0, displayBounds = display),
+            windowWidth = 164,
+            windowHeight = 164,
+        )
+        assertEquals(418 to 268, centered)
+
+        // Tiny region at top-left corner clamps inside margin
+        val topLeft = computeCountdownWindowPosition(
+            selection = RegionSelectionResult(0.0, 0.0, 40.0, 40.0, displayBounds = display),
+            windowWidth = 164,
+            windowHeight = 164,
+            margin = 16,
+        )
+        assertEquals(16 to 16, topLeft)
+
+        // Tiny region at bottom-right corner on a secondary monitor clamps safely
+        val secondary = Rectangle(1440, 100, 1280, 720)
+        val bottomRight = computeCountdownWindowPosition(
+            selection = RegionSelectionResult(2700.0, 800.0, 20.0, 20.0, displayBounds = secondary),
+            windowWidth = 164,
+            windowHeight = 164,
+            margin = 16,
+        )
+        assertEquals((1440 + 1280 - 164 - 16) to (100 + 720 - 164 - 16), bottomRight)
     }
 }

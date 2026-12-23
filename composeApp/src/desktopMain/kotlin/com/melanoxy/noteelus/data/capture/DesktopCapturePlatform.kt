@@ -56,6 +56,7 @@ data class VideoRecordingOptions(
     val captureClicks: Boolean = false,
     val captureKeystrokes: Boolean = false,
     val recordCamera: Boolean = false,
+    val startPaused: Boolean = false,
 )
 
 interface DesktopCapturePlatform {
@@ -156,6 +157,7 @@ interface DesktopCapturePlatform {
     ): Result<String?>
 
     val supportsNativeRegionSelector: Boolean get() = false
+    val supportsPausedVideoStart: Boolean get() = false
     fun warmupOcr() {}
     fun startNativeRegionSelector(
         request: NativeSelectorRequest,

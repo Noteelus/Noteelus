@@ -44,6 +44,7 @@ private const val TRAY_POPOVER_WINDOW_TITLE = "Noteelus Tray"
 private const val SCROLL_BORDER_WINDOW_TITLE = "Noteelus Scroll Border"
 private const val SCROLL_CAPTURE_WINDOW_TITLE = "Noteelus Scroll Capture"
 private const val VIDEO_RECORDER_BAR_WINDOW_TITLE = "Enregistrement Noteelus"
+private const val VIDEO_COUNTDOWN_WINDOW_TITLE = "Noteelus Compte à rebours"
 
 internal data class WindowsMonitorTransform(
     val logicalBounds: Rectangle,
@@ -109,7 +110,8 @@ internal fun computeWindowsScrollBorderExStyle(currentExStyle: Int): Int =
 internal fun shouldExcludeWindowsOverlayFromCapture(windowTitle: String): Boolean =
     windowTitle == SCROLL_BORDER_WINDOW_TITLE ||
         windowTitle == SCROLL_CAPTURE_WINDOW_TITLE ||
-        windowTitle == VIDEO_RECORDER_BAR_WINDOW_TITLE
+        windowTitle == VIDEO_RECORDER_BAR_WINDOW_TITLE ||
+        windowTitle == VIDEO_COUNTDOWN_WINDOW_TITLE
 
 class WindowsCapturePlatform : DesktopCapturePlatform {
     override val isSupported: Boolean = true

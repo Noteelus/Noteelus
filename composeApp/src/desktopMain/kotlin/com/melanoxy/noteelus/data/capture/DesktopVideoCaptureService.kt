@@ -17,6 +17,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class VideoRecordingState(
+    val isPreparing: Boolean = false,
     val isRecording: Boolean = false,
     val isStopping: Boolean = false,
     val isPaused: Boolean = false,
@@ -28,7 +29,7 @@ data class VideoRecordingState(
     val isCameraHidden: Boolean = false,
     val outputPath: String? = null,
 ) {
-    val isBusy: Boolean get() = isRecording || isStopping
+    val isBusy: Boolean get() = isPreparing || isRecording || isStopping
 }
 
 class DesktopVideoCaptureService(
@@ -48,6 +49,8 @@ class DesktopVideoCaptureService(
     private var activeHandle: Long = 0L
     @Volatile
     private var gifFrames: MutableList<BgraFrame>? = null
+    @Volatile
+    private var pendingGifSelection: RegionSelectionResult? = null
     private var timerJob: Job? = null
     private var gifSampleJob: Job? = null
     private var targetFile: File? = null
@@ -60,6 +63,7 @@ class DesktopVideoCaptureService(
         captureClicks: Boolean = false,
         captureKeystrokes: Boolean = false,
         recordCamera: Boolean = false,
+        startPaused: Boolean = false,
         onError: (String) -> Unit,
     ): Boolean {
         synchronized(stateLock) {
@@ -87,7 +91,24 @@ class DesktopVideoCaptureService(
                     gifFrames = list
                     targetFile = finalTarget
                     activeHandle = -1L
+                    if (startPaused) {
+                        pendingGifSelection = selection
+                        _state.value = VideoRecordingState(
+                            isPreparing = true,
+                            isRecording = false,
+                            isStopping = false,
+                            isPaused = false,
+                            isMicMuted = false,
+                            elapsedSeconds = 0,
+                            isGif = true,
+                            hasMic = false,
+                            outputPath = finalTarget.absolutePath,
+                        )
+                        return true
+                    }
+                    pendingGifSelection = null
                     _state.value = VideoRecordingState(
+                        isPreparing = false,
                         isRecording = true,
                         isStopping = false,
                         isPaused = false,
@@ -98,16 +119,7 @@ class DesktopVideoCaptureService(
                         outputPath = finalTarget.absolutePath,
                     )
                     startTimerLoop()
-                    gifSampleJob = scope.launch(Dispatchers.IO) {
-                        while (isActive && _state.value.isRecording) {
-                            if (!_state.value.isPaused && list.size < 300) {
-                                platform.captureRectBgra(selection.x, selection.y, selection.width, selection.height)?.let { frame ->
-                                    synchronized(list) { list += frame }
-                                }
-                            }
-                            delay(100L)
-                        }
-                    }
+                    startGifSampleLoop(selection, list)
                 }
                 trayController.setRecording(true)
                 return true
@@ -128,6 +140,7 @@ class DesktopVideoCaptureService(
                     captureClicks = captureClicks,
                     captureKeystrokes = captureKeystrokes,
                     recordCamera = recordCamera,
+                    startPaused = startPaused,
                 ),
             )
             if (startRes.isFailure) {
@@ -143,8 +156,10 @@ class DesktopVideoCaptureService(
                     activeHandle = newHandle
                     targetFile = tempMp4
                     gifFrames = null
+                    pendingGifSelection = null
                     _state.value = VideoRecordingState(
-                        isRecording = true,
+                        isPreparing = startPaused,
+                        isRecording = !startPaused,
                         isStopping = false,
                         isPaused = false,
                         isMicMuted = false,
@@ -155,7 +170,9 @@ class DesktopVideoCaptureService(
                         isCameraHidden = false,
                         outputPath = finalTarget.absolutePath,
                     )
-                    startTimerLoop()
+                    if (!startPaused) {
+                        startTimerLoop()
+                    }
                 }
             }
             if (cancelledDuringStart) {
@@ -163,7 +180,9 @@ class DesktopVideoCaptureService(
                 runCatching { tempMp4.delete() }
                 return false
             }
-            trayController.setRecording(true)
+            if (!startPaused) {
+                trayController.setRecording(true)
+            }
             return true
         } finally {
             synchronized(stateLock) {
@@ -171,6 +190,33 @@ class DesktopVideoCaptureService(
                 cancelRequestedWhileStarting = false
             }
         }
+    }
+
+    fun activatePreparedRecording(): Boolean {
+        val handle: Long
+        synchronized(stateLock) {
+            val cur = _state.value
+            if (!cur.isPreparing || cur.isStopping || activeHandle == 0L) return false
+            handle = activeHandle
+            val gifSel = pendingGifSelection
+            val frames = gifFrames
+            pendingGifSelection = null
+            _state.value = cur.copy(
+                isPreparing = false,
+                isRecording = true,
+                isPaused = false,
+                elapsedSeconds = 0,
+            )
+            startTimerLoop()
+            if (handle == -1L && gifSel != null && frames != null) {
+                startGifSampleLoop(gifSel, frames)
+            }
+        }
+        if (handle > 0L) {
+            platform.resumeVideoRecording(handle)
+        }
+        trayController.setRecording(true)
+        return true
     }
 
     fun togglePause() {
@@ -292,41 +338,65 @@ class DesktopVideoCaptureService(
         }
     }
 
-    fun cancel() {
+    fun cancel(onComplete: (() -> Unit)? = null) {
+        synchronized(stateLock) {
+            if (isStarting) {
+                cancelRequestedWhileStarting = true
+            }
+        }
         scope.launch(Dispatchers.IO) {
-            lifecycleMutex.withLock {
-                val handle: Long
-                val srcFile: File?
-                synchronized(stateLock) {
-                    val cur = _state.value
-                    if (isStarting) {
-                        cancelRequestedWhileStarting = true
-                    }
-                    handle = activeHandle
-                    srcFile = targetFile
-                    if (handle == 0L && srcFile == null && !cur.isRecording) {
-                        return@withLock
-                    }
-                    activeHandle = 0L
-                    targetFile = null
-                    gifFrames = null
-                    timerJob?.cancel()
-                    gifSampleJob?.cancel()
-                    timerJob = null
-                    gifSampleJob = null
-                    _state.value = cur.copy(isRecording = false, isStopping = true)
-                }
-                trayController.setRecording(false)
-                try {
-                    if (handle > 0L) {
-                        runCatching { platform.stopVideoRecording(handle) }
-                    }
-                    srcFile?.let { runCatching { it.delete() } }
-                } finally {
+            try {
+                lifecycleMutex.withLock {
+                    val handle: Long
+                    val srcFile: File?
                     synchronized(stateLock) {
-                        _state.value = VideoRecordingState()
+                        val cur = _state.value
+                        if (isStarting) {
+                            cancelRequestedWhileStarting = true
+                        }
+                        handle = activeHandle
+                        srcFile = targetFile
+                        if (handle == 0L && srcFile == null && !cur.isRecording && !cur.isPreparing) {
+                            return@withLock
+                        }
+                        activeHandle = 0L
+                        targetFile = null
+                        gifFrames = null
+                        pendingGifSelection = null
+                        timerJob?.cancel()
+                        gifSampleJob?.cancel()
+                        timerJob = null
+                        gifSampleJob = null
+                        _state.value = cur.copy(isPreparing = false, isRecording = false, isStopping = true)
+                    }
+                    trayController.setRecording(false)
+                    try {
+                        if (handle > 0L) {
+                            runCatching { platform.stopVideoRecording(handle) }
+                        }
+                        srcFile?.let { runCatching { it.delete() } }
+                    } finally {
+                        synchronized(stateLock) {
+                            _state.value = VideoRecordingState()
+                        }
                     }
                 }
+            } finally {
+                onComplete?.invoke()
+            }
+        }
+    }
+
+    private fun startGifSampleLoop(selection: RegionSelectionResult, list: MutableList<BgraFrame>) {
+        gifSampleJob?.cancel()
+        gifSampleJob = scope.launch(Dispatchers.IO) {
+            while (isActive && _state.value.isRecording) {
+                if (!_state.value.isPaused && list.size < 300) {
+                    platform.captureRectBgra(selection.x, selection.y, selection.width, selection.height)?.let { frame ->
+                        synchronized(list) { list += frame }
+                    }
+                }
+                delay(100L)
             }
         }
     }

@@ -47,6 +47,7 @@ object DesktopAutoType {
         "Aperçu capture",
         "Noteelus Toast",
         "Enregistrement Noteelus",
+        "Noteelus Compte à rebours",
         "Capture texte Noteelus",
         "Noteelus Presse-papiers",
         "Éditer la vidéo",
