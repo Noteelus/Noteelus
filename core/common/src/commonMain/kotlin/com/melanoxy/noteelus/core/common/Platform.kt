@@ -45,4 +45,7 @@ enum class PlatformOs {
     WINDOWS,
 }
 
+// The Mac and an iPad with a keyboard: Cmd is their command key, and the keys keep Apple's habits
+val PlatformOs.isApple: Boolean get() = this == PlatformOs.MAC || this == PlatformOs.IOS
+
 expect fun getPlatform(): Platform

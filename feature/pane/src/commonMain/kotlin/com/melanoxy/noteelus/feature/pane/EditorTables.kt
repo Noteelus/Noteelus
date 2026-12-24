@@ -20,8 +20,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.ResolvedTextDirection
-import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.common.isApple
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -477,7 +477,7 @@ private enum class EditorKeyCommand {
     LineStart, LineEnd, SelectLineStart, SelectLineEnd,
 }
 
-private val isApple by lazy { getPlatform().platformOs.let { it == PlatformOs.MAC || it == PlatformOs.IOS } }
+private val platformOs by lazy { getPlatform().platformOs }
 
 // A letter a window's key typed event brings, as the field types it: none for a control character,
 // nor with Cmd or Ctrl, which make a shortcut
@@ -507,7 +507,7 @@ private fun editorKeyCommandOf(event: KeyEvent): EditorKeyCommand? {
         Key.MoveEnd -> return if (shift) EditorKeyCommand.SelectLineEnd else EditorKeyCommand.LineEnd
         else -> {}
     }
-    if (isApple) {
+    if (platformOs.isApple) {
         // Cmd+← and Cmd+→, the start and the end of the line
         if (event.isMetaPressed && !event.isAltPressed && !event.isCtrlPressed) return when (key) {
             Key.DirectionLeft -> if (shift) EditorKeyCommand.SelectLineStart else EditorKeyCommand.LineStart

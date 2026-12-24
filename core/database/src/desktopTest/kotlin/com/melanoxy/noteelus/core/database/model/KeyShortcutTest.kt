@@ -75,11 +75,33 @@ class KeyShortcutTest {
         assertEquals(null, keyDown(Key.U, ctrl = true).toShortcut(PlatformOs.MAC))
     }
 
-    // Ctrl on Windows and with the keyboard of a phone or an iPad. Cmd too, as for Find: an iPad
-    // user types it
+    // An iPad with a keyboard takes the same keys as the Mac
+    @Test
+    fun anIpadFormatsAndLinksWithCmdAndLeavesCtrlToTheField() {
+        listOf(Key.B to KeyShortcut.BOLD, Key.I to KeyShortcut.ITALIC, Key.U to KeyShortcut.UNDERLINE, Key.K to KeyShortcut.LINK)
+            .forEach { (key, shortcut) ->
+                assertEquals(shortcut, keyDown(key, cmd = true).toShortcut(PlatformOs.IOS), "$key")
+                assertEquals(null, keyDown(key, ctrl = true).toShortcut(PlatformOs.IOS), "$key")
+            }
+        assertEquals(true, keyDown(Key.V, cmd = true).isPasteKey(PlatformOs.IOS))
+        assertEquals(false, keyDown(Key.V, ctrl = true).isPasteKey(PlatformOs.IOS))
+    }
+
+    @Test
+    fun theShiftedShortcutsTakeCmdOnAnIpadAndCtrlOnAndroidAndWindows() {
+        listOf(Key.F to KeyShortcut.FILES, Key.J to KeyShortcut.AGENDA, Key.G to KeyShortcut.NOTES_MAP).forEach { (key, shortcut) ->
+            assertEquals(shortcut, keyDown(key, cmd = true, shift = true).toShortcut(PlatformOs.IOS), "$key")
+            assertEquals(null, keyDown(key, ctrl = true, shift = true).toShortcut(PlatformOs.IOS), "$key")
+            listOf(PlatformOs.ANDROID, PlatformOs.WINDOWS).forEach { os ->
+                assertEquals(shortcut, keyDown(key, ctrl = true, shift = true).toShortcut(os), "$key on $os")
+            }
+        }
+    }
+
+    // Ctrl on Windows and with the keyboard of a phone. Cmd too, as for Find
     @Test
     fun ctrlOrCmdWithBIOrUFormatsElsewhere() {
-        listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID, PlatformOs.IOS).forEach { os ->
+        listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID).forEach { os ->
             assertEquals(KeyShortcut.BOLD, keyDown(Key.B, ctrl = true).toShortcut(os), "$os")
             assertEquals(KeyShortcut.ITALIC, keyDown(Key.I, ctrl = true).toShortcut(os), "$os")
             assertEquals(KeyShortcut.UNDERLINE, keyDown(Key.U, ctrl = true).toShortcut(os), "$os")
@@ -118,6 +140,13 @@ class KeyShortcutTest {
         assertEquals(null, keyDown(Key.H, ctrl = true).toShortcut(PlatformOs.MAC))
     }
 
+    @Test
+    fun cmdOptionFReplacesOnAnIpadToo() {
+        assertEquals(KeyShortcut.REPLACE, keyDown(Key.F, cmd = true, alt = true).toShortcut(PlatformOs.IOS))
+        assertEquals(KeyShortcut.FIND, keyDown(Key.F, cmd = true).toShortcut(PlatformOs.IOS))
+        assertEquals(null, keyDown(Key.H, ctrl = true).toShortcut(PlatformOs.IOS))
+    }
+
     // Whatever the order the rules are tried in
     @Test
     fun replaceOnTheMacNeedsOption() {
@@ -127,7 +156,7 @@ class KeyShortcutTest {
 
     @Test
     fun ctrlHReplacesElsewhere() {
-        listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID, PlatformOs.IOS).forEach { os ->
+        listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID).forEach { os ->
             assertEquals(KeyShortcut.REPLACE, keyDown(Key.H, ctrl = true).toShortcut(os), "$os")
             assertEquals(KeyShortcut.FIND, keyDown(Key.F, ctrl = true).toShortcut(os), "$os")
         }
@@ -147,6 +176,23 @@ class KeyShortcutTest {
         assertEquals("Ctrl+U", KeyShortcut.UNDERLINE.keysName(PlatformOs.WINDOWS))
         assertEquals("Ctrl+Z", KeyShortcut.UNDO.keysName(PlatformOs.WINDOWS))
         assertEquals("Ctrl+Y", KeyShortcut.REDO.keysName(PlatformOs.WINDOWS))
+    }
+
+    @Test
+    fun anIpadNamesItsKeysAsTheMacDoes() {
+        KeyShortcut.entries.forEach { assertEquals(it.keysName(PlatformOs.MAC), it.keysName(PlatformOs.IOS), "$it") }
+        KeyShortcut.entries.forEach { assertEquals(it.keysName(PlatformOs.WINDOWS), it.keysName(PlatformOs.ANDROID), "$it") }
+    }
+
+    // ---- SPACES ----
+
+    @Test
+    fun aSpaceIsReachedWithCtrlAndADigitOnAnIpadAsOnTheMac() {
+        fun target(event: KeyEvent, os: PlatformOs) = spaceShortcutTarget(event, os, currentIndex = 0, spaceCount = 3)
+        assertEquals(1, target(keyDown(Key.Two, ctrl = true), PlatformOs.IOS))
+        assertEquals(null, target(keyDown(Key.Two, alt = true), PlatformOs.IOS))
+        assertEquals(1, target(keyDown(Key.Two, alt = true), PlatformOs.ANDROID))
+        assertEquals(1, target(keyDown(Key.Two, alt = true), PlatformOs.WINDOWS))
     }
 
     // ---- PRÉCÉDENT, SUIVANT ----

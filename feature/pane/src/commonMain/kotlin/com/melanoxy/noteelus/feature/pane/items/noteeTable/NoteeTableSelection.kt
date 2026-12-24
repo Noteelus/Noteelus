@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.common.isApple
 import com.melanoxy.noteelus.core.notee.NoteeCellRect
 import com.melanoxy.noteelus.core.notee.NoteeColor
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
@@ -178,9 +179,10 @@ internal fun Modifier.cellSelectionDrawn(lines: GridLines, selection: () -> Cell
         drawPath(Path().apply { addRoundRect(outline) }, accent, style = Stroke(stroke))
     }
 
-// Cmd on the Mac, where Ctrl+D deletes the next letter, Ctrl elsewhere, as for the format keys
-internal fun KeyEvent.isCommandKey(letter: Key): Boolean {
-    val withTheCommandKey = if (getPlatform().platformOs == PlatformOs.MAC) isMetaPressed && !isCtrlPressed else isCtrlPressed || isMetaPressed
+// Cmd on the Mac and an iPad, where Ctrl+D deletes the next letter, Ctrl elsewhere, as for the format
+// keys
+internal fun KeyEvent.isCommandKey(letter: Key, os: PlatformOs = getPlatform().platformOs): Boolean {
+    val withTheCommandKey = if (os.isApple) isMetaPressed && !isCtrlPressed else isCtrlPressed || isMetaPressed
     return key == letter && withTheCommandKey && !isShiftPressed && !isAltPressed
 }
 
@@ -205,7 +207,7 @@ internal fun cellSelectionMenuEntries(
     onColour: (NoteeCellRect, NoteeColor?) -> Unit,
 ): List<NoteeMenuEntry> {
     val rect = selection.rect
-    val clearKeys = if (getPlatform().platformOs == PlatformOs.MAC) "⌫" else stringResource(Res.string.composition_table_clear_keys)
+    val clearKeys = if (getPlatform().platformOs.isApple) "⌫" else stringResource(Res.string.composition_table_clear_keys)
     return listOf(
         NoteeMenuEntry.Action(stringResource(Res.string.menu_text_copy), ActionbarIconPack.Files, commandKeysName('C')) { onCopy(rect) },
         NoteeMenuEntry.Action(stringResource(Res.string.menu_text_cut), ActionbarIconPack.Cut, commandKeysName('X')) { onCut(rect) },

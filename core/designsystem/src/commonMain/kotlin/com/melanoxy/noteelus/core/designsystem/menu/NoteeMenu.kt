@@ -88,8 +88,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.core.common.PlatformCategory
-import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.common.isApple
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
@@ -164,10 +164,10 @@ private val NoteeMenuEntry.icon: ImageVector?
         NoteeMenuEntry.Divider -> null
     }
 
-// The keys of a shortcut as a menu names them: Cmd's symbol on the Mac, Ctrl elsewhere. Copy, cut
+// The keys of a shortcut as a menu names them: Cmd's symbol on a Mac and an iPad, Ctrl elsewhere. Copy, cut
 // and paste are not KeyShortcuts, since the text fields handle those keys themselves
 fun commandKeysName(letter: Char): String =
-    if (getPlatform().platformOs == PlatformOs.MAC) "⌘$letter" else "Ctrl+$letter"
+    if (getPlatform().platformOs.isApple) "⌘$letter" else "Ctrl+$letter"
 
 // ---- THE LOOK ----
 

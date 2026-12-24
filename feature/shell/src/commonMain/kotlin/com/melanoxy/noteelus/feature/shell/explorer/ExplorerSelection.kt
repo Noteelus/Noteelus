@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.core.database.model.PastedRow
 import com.melanoxy.noteelus.core.database.model.RowsPaste
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.common.isApple
 import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
 import com.melanoxy.noteelus.core.designsystem.tree.node.Node
 import com.melanoxy.noteelus.core.resources.Res
@@ -30,12 +31,12 @@ import org.jetbrains.compose.resources.pluralStringResource
 // row keys beside the highlight: empty, the explorer acts on the highlighted row as before; else on
 // the rows of the set, as the rows show them
 
-// Cmd on the Mac, where Ctrl+click is a right click, Ctrl elsewhere
+// Cmd on the Mac and an iPad, where Ctrl+click is a right click, Ctrl elsewhere
 fun PointerKeyboardModifiers.isCommandPressed(): Boolean =
-    if (getPlatform().platformOs == PlatformOs.MAC) isMetaPressed else isCtrlPressed || isMetaPressed
+    if (getPlatform().platformOs.isApple) isMetaPressed else isCtrlPressed || isMetaPressed
 
-fun KeyEvent.isCommandPressed(): Boolean =
-    if (getPlatform().platformOs == PlatformOs.MAC) isMetaPressed && !isCtrlPressed else isCtrlPressed || isMetaPressed
+fun KeyEvent.isCommandPressed(os: PlatformOs = getPlatform().platformOs): Boolean =
+    if (os.isApple) isMetaPressed && !isCtrlPressed else isCtrlPressed || isMetaPressed
 
 // Every row of the tree, each before what it holds
 fun List<ExplorerElement>.allRows(): List<ExplorerElement> = flatMap { listOf(it) + it.children.orEmpty().allRows() }
