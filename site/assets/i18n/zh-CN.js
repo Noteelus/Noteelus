@@ -20,7 +20,7 @@
     "nav.dl.web.sub": "轻量网页版 Anywhere（Drive）",
     "dl.web.arch": "通过 Google Drive 在浏览器中访问（无需安装）",
     "dl.web.open": "打开",
-    "hero.platforms": "支持 macOS · Windows · Linux · Android · Web",
+    "hero.platforms": "支持 macOS · Windows · Linux · Android · <a href=\"/anywhere/\" title=\"Noteelus Anywhere\">Web</a>",
     "hero.title": "纯文本笔记，悄然<em>焕发生机</em>。",
     "hero.sub": "一个安静、私密的笔记空间，容纳日常笔记、每周日程、预算、旅行地图与照片。数据保存在你自己的设备上，无需账号，无需服务器。",
     "hero.cta": "免费下载",

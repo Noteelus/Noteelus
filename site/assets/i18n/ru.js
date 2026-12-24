@@ -20,7 +20,7 @@
     "nav.dl.web.sub": "Облегчённая веб-версия «Anywhere» (Диск)",
     "dl.web.arch": "Доступ из браузера через Google Диск (без установки)",
     "dl.web.open": "Открыть",
-    "hero.platforms": "macOS · Windows · Linux · Android · Web",
+    "hero.platforms": "macOS · Windows · Linux · Android · <a href=\"/anywhere/\" title=\"Noteelus Anywhere\">Web</a>",
     "hero.title": "Обычный текст, который <em>оживает</em>.",
     "hero.sub": "Спокойное и приватное пространство для заметок, еженедельника, бюджетов, карт поездок и фото. Всё хранится на ваших устройствах. Без аккаунта и серверов.",
     "hero.cta": "Скачать бесплатно",

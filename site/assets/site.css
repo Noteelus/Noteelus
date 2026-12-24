@@ -467,6 +467,19 @@ picture { display: block; }
   letter-spacing: 0;
   color: var(--faint);
 }
+.platforms-line a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: color .15s, text-decoration-color .15s;
+}
+.platforms-line a:hover,
+.platforms-line a:focus-visible {
+  color: var(--coral);
+  text-decoration-color: var(--coral);
+}
 .actions {
   margin-top: 20px;
   display: flex;

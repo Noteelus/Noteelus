@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "28";
+  var BUNDLE_VER = "29";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },
@@ -44,7 +44,7 @@
       "nav.dl.app.sub": "macOS, Windows, Linux, Android",
       "nav.dl.web": "Open in browser",
       "nav.dl.web.sub": "Lightweight 'Anywhere' version (Drive)",
-      "hero.platforms": "macOS · Windows · Linux · Android · Web",
+      "hero.platforms": "macOS · Windows · Linux · Android · <a href=\"/anywhere/\" title=\"Noteelus Anywhere\">Web</a>",
       "dl.web.arch": "Browser access via Google Drive (no install)",
       "dl.web.open": "Open",
       "hero.title": "Plain text, quietly <em>coming alive</em>.",

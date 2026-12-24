@@ -20,7 +20,7 @@
     "nav.dl.web.sub": "Hafif «Anywhere» web sürümü (Drive)",
     "dl.web.arch": "Google Drive ile tarayıcıdan erişim (kurulum gerektirmez)",
     "dl.web.open": "Aç",
-    "hero.platforms": "macOS · Windows · Linux · Android · Web",
+    "hero.platforms": "macOS · Windows · Linux · Android · <a href=\"/anywhere/\" title=\"Noteelus Anywhere\">Web</a>",
     "hero.title": "Düz metin, sessizce <em>canlanıyor</em>.",
     "hero.sub": "Notlarınız, haftalık ajandanız, bütçeleriniz, seyahat haritalarınız ve fotoğraflarınız için sakin ve özel bir alan. Kendi cihazlarınızda saklanır. Hesap yok. Sunucu yok.",
     "hero.cta": "Ücretsiz İndir",

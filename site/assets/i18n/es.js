@@ -20,7 +20,7 @@
     "nav.dl.web.sub": "Versión ligera «Anywhere» (Drive)",
     "dl.web.arch": "Acceso desde el navegador vía Google Drive (sin instalar)",
     "dl.web.open": "Abrir",
-    "hero.platforms": "macOS · Windows · Linux · Android · Web",
+    "hero.platforms": "macOS · Windows · Linux · Android · <a href=\"/anywhere/\" title=\"Noteelus Anywhere\">Web</a>",
     "hero.title": "Texto plano que <em>cobra vida</em>.",
     "hero.sub": "Un espacio tranquilo y privado para tus notas, agenda semanal, presupuestos, mapas de viaje y fotos. Guardado en tus dispositivos. Sin cuenta. Sin servidor.",
     "hero.cta": "Descargar gratis",
