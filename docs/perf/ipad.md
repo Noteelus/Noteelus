@@ -90,7 +90,8 @@ so they wait for the owner's word (see the backlog).
 ## On the iPad itself
 
 Only what needs no gesture, the same day, on the owner's iPad over the cable (release builds, the
-app started cold by `xcrun xctrace record --device <the iPad's name> --launch`): the first frame
+app started cold by `xcrun xctrace record --template 'App Launch' --device <the iPad's name>
+--launch -- com.melanoxy.noteelus.Noteelus`): the first frame
 comes 163 to 206 ms after the launch, 1.0.283 no slower than 1.0.282, and an `Animation Hitches`
 recording of the app at rest shows no frame drawn. Gestures on a real iPad are the owner's to make:
 `xcrun xctrace record --template 'Animation Hitches' --device <the iPad's name> --attach Noteelus`
