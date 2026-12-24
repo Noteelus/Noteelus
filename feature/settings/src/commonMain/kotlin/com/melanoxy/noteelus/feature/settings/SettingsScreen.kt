@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,8 @@ import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.common.platformIsWeb
 import com.melanoxy.noteelus.core.common.window.TabletModePreference
 import com.melanoxy.noteelus.core.common.window.TabletSettings
+import com.melanoxy.noteelus.core.common.window.WindowClass
+import com.melanoxy.noteelus.core.designsystem.window.LocalWindowClass
 import com.melanoxy.noteelus.core.common.window.platformFollowsTheWindow
 import com.melanoxy.noteelus.core.resources.settings_tablet_mode_auto
 import com.melanoxy.noteelus.core.resources.settings_tablet_mode_description
@@ -554,6 +557,8 @@ fun SettingsScreen(
     var secondaryToDisconnect by remember { mutableStateOf<com.melanoxy.noteelus.data.drive.SecondaryDriveStatus?>(null) }
 
     val isMac = getPlatform().platformOs == PlatformOs.MAC
+    // Cmd+F or Ctrl+F for the search: a keyboard on an iPad has Cmd, as a Mac's
+    val searchWithCommand = getPlatform().platformOs.let { it == PlatformOs.MAC || it == PlatformOs.IOS }
     val captureState by DesktopCaptureBridge.settingsFlow.collectAsState()
     val graphicsState by DesktopGraphicsBridge.stateFlow.collectAsState()
     val hasVaultLock = containerVault?.isAvailable == true
@@ -738,14 +743,16 @@ fun SettingsScreen(
         focusRequester.requestFocus()
     }
 
-    Box(
+    val isTabletWindow = LocalWindowClass.current == WindowClass.Tablet
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(background)
             .onPreviewKeyEvent { event ->
                 if (DesktopCaptureBridge.isRecordingShortcut || event.type != KeyEventType.KeyDown) {
                     false
-                } else if (event.key == Key.F && ((isMac && event.isMetaPressed) || (!isMac && event.isCtrlPressed))) {
+                } else if (event.key == Key.F && ((searchWithCommand && event.isMetaPressed) || (!searchWithCommand && event.isCtrlPressed))) {
                     searchFocusRequester.requestFocus()
                     true
                 } else if (event.key == Key.Escape) {
@@ -762,6 +769,8 @@ fun SettingsScreen(
             .focusRequester(focusRequester)
             .focusable()
     ) {
+        // The screen's own width, not the window's: a tablet's wide screen takes two columns of groups
+        val twoColumns = isTabletWindow && !inSidePanel && maxWidth >= 840.dp
         Column(modifier = Modifier.fillMaxSize()) {
             // The title, and the way out
             Row(
@@ -834,6 +843,7 @@ fun SettingsScreen(
                 }
 
                 // Group 1: Général + Google Drive & Agenda
+                val generalGroup: @Composable () -> Unit = {
                 val googleBadgeColor = when {
                     driveConflicts.isNotEmpty() -> SettingsStatusAmber
                     driveAccount is DriveAccount.SignedIn -> SettingsStatusGreen
@@ -1106,7 +1116,10 @@ fun SettingsScreen(
                 }
                 }
 
+                }
+
                 // Group 2: Sécurité & Outils (Verrouillage, Trousseau, Captures, MCP)
+                val securityGroup: @Composable () -> Unit = {
                 if (hasLaterVisibleSection(
                         SettingsSection.LOCK to showLockSection,
                         SettingsSection.KEYCHAIN to showKeychainSection,
@@ -1233,8 +1246,10 @@ fun SettingsScreen(
                         }
                     }
                 }
+                }
 
                 // Group 3: Interface & Édition (Apparence, Éditeur, Fenêtre)
+                val interfaceGroup: @Composable () -> Unit = {
                 val themeOptions = listOf(
                     stringResource(Res.string.settings_theme_system),
                     stringResource(Res.string.settings_theme_light),
@@ -1497,8 +1512,10 @@ fun SettingsScreen(
                     }
                 }
                 }
+                }
 
                 // Group 4: Données & Application (Notes et données, Raccourcis, À propos)
+                val dataGroup: @Composable () -> Unit = {
                 if (hasLaterVisibleSection(
                         SettingsSection.NOTES_AND_DATA to true,
                         SettingsSection.SHORTCUTS to platformIsDesktop(),
@@ -1767,6 +1784,25 @@ fun SettingsScreen(
                     }
                     }
                 }
+                }
+                }
+
+                if (twoColumns) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            generalGroup()
+                            securityGroup()
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            interfaceGroup()
+                            dataGroup()
+                        }
+                    }
+                } else {
+                    generalGroup()
+                    securityGroup()
+                    interfaceGroup()
+                    dataGroup()
                 }
             }
         }
