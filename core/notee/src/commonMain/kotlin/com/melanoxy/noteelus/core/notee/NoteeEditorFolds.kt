@@ -24,6 +24,7 @@ data class NoteeFold(
     val idEnd: Int,
     val areaStart: Int = start,
     val kind: NoteeFoldKind = NoteeFoldKind.Identifier,
+    val tooltip: String? = null,
 )
 
 // An identifier shown again by a click, from the start of what the click covers to the end of its

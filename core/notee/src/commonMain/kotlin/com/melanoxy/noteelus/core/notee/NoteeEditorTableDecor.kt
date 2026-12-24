@@ -1,8 +1,11 @@
 package com.melanoxy.noteelus.core.notee
 
+import com.melanoxy.noteelus.core.notee.format.PENDING_IMPORT_PREFIX
+
 // Visual metadata and non-destructive folds for tables in the raw editor:
 // - Background colour tags (`{bg=...}`) fold away while cell tints paint the background behind text.
-// - Web URLs inside Markdown links (`[label](https://...)`) fold to `(…)` inside table cells.
+// - Web URLs and image/file targets inside Markdown links/embeds (`[label](target)` / `![alt](target)`)
+//   fold to `(…)` inside table cells when the label/alt is non-empty.
 // - Checkbox cells (`[ ]` / `[x]` / `[X]`) expose bounds for subtle pill drawing without altering text.
 
 data class NoteeEditorTableCellVisual(
@@ -137,7 +140,7 @@ fun noteeTableDecorFoldsOf(text: String): List<NoteeFold> {
                             )
                         } else null
                         val contentEnd = bgFold?.start ?: textEnd
-                        collectTableWebLinkFolds(text, textStart, contentEnd, folds)
+                        collectTableTargetFolds(text, textStart, contentEnd, folds)
                         if (bgFold != null) folds += bgFold
                     }
                 }
@@ -148,6 +151,69 @@ fun noteeTableDecorFoldsOf(text: String): List<NoteeFold> {
         lineCursor = l
     }
     return folds
+}
+
+// Compresses stored-UUID file/image embeds that live inside non-delimiter table rows (with non-empty
+// alt/label text) to `(…)`, preserving the original human filename as a hover tooltip while keeping
+// `kind = Identifier` so click-to-unfold, double-click copy, and the UUID guard work unchanged.
+fun noteeCompactTableIdentifierFolds(text: String, idFolds: List<NoteeFold>): List<NoteeFold> {
+    if (idFolds.isEmpty() || '|' !in text) return idFolds
+    val tables = noteeEditorTablesOf(text)
+    if (tables.isEmpty()) return idFolds
+    val lines = EditorLines(text)
+    val rowRanges = ArrayList<IntRange>()
+    var lineCursor = 0
+    for (table in tables) {
+        while (lineCursor < lines.count && lines.start(lineCursor) < table.start) lineCursor++
+        if (lineCursor >= lines.count || lines.start(lineCursor) != table.start) continue
+        var tableLineIdx = 0
+        var l = lineCursor
+        while (l < lines.count && lines.end(l) <= table.end) {
+            if (tableLineIdx != 1) {
+                rowRanges += lines.start(l)..lines.end(l)
+            }
+            tableLineIdx++
+            l++
+        }
+        lineCursor = l
+    }
+    if (rowRanges.isEmpty()) return idFolds
+    var rangeIdx = 0
+    var changed = false
+    val out = ArrayList<NoteeFold>(idFolds.size)
+    for (fold in idFolds) {
+        while (rangeIdx < rowRanges.size && rowRanges[rangeIdx].last < fold.start) rangeIdx++
+        val row = rowRanges.getOrNull(rangeIdx)
+        val inTableRow = row != null && fold.start in row.first..row.last && fold.end <= row.last
+        val isFileFold = fold.start >= 2 && fold.start < text.length && text[fold.start] == '(' && text[fold.start - 1] == ']'
+        if (inTableRow && isFileFold && row != null && hasNonEmptyBracketLabel(text, row.first, fold.start - 1)) {
+            val tip = fold.shown.removePrefix("(").removeSuffix(")").takeIf { it.isNotEmpty() }
+            out += fold.copy(shown = "(…)", tooltip = tip)
+            changed = true
+        } else {
+            out += fold
+        }
+    }
+    return if (changed) out else idFolds
+}
+
+private fun hasNonEmptyBracketLabel(text: String, lineStart: Int, closeBracket: Int): Boolean {
+    var depth = 0
+    var i = closeBracket - 1
+    while (i >= lineStart) {
+        val ch = text[i]
+        val escaped = i > lineStart && text[i - 1] == '\\'
+        if (!escaped) {
+            if (ch == ']') {
+                depth++
+            } else if (ch == '[') {
+                if (depth == 0) return closeBracket > i + 1
+                depth--
+            }
+        }
+        i--
+    }
+    return false
 }
 
 private fun closedTableRowCells(text: String, lineStart: Int, lineEnd: Int): List<Pair<Int, Int>>? {
@@ -176,7 +242,7 @@ private fun trimSpacesEnd(text: String, start: Int, end: Int): Int {
     return i
 }
 
-private fun collectTableWebLinkFolds(text: String, from: Int, to: Int, folds: MutableList<NoteeFold>) {
+private fun collectTableTargetFolds(text: String, from: Int, to: Int, folds: MutableList<NoteeFold>) {
     var p = from
     while (p < to) {
         val ch = text[p]
@@ -190,17 +256,20 @@ private fun collectTableWebLinkFolds(text: String, from: Int, to: Int, folds: Mu
             p = if (e < to) e + 1 else to
             continue
         }
-        if (ch == '[' && !(p > from && text[p - 1] == '!')) {
+        if (ch == '[') {
             val closeBracket = findMatchingLinkBracket(text, p, to)
             if (closeBracket > p + 1 && closeBracket + 1 < to && text[closeBracket + 1] == '(') {
-                val urlStart = closeBracket + 2
-                val closeParen = findLinkClosingParen(text, urlStart, to)
-                if (closeParen > urlStart && isHttpUrl(text, urlStart, closeParen)) {
+                val targetStart = closeBracket + 2
+                val closeParen = findLinkClosingParen(text, targetStart, to)
+                if (closeParen - targetStart > 1 &&
+                    !hasQuoteOrWhitespace(text, targetStart, closeParen) &&
+                    !isStoredUuidOrPendingTarget(text, targetStart, closeParen)
+                ) {
                     folds += NoteeFold(
                         start = closeBracket + 1,
                         end = closeParen + 1,
                         shown = "(…)",
-                        idStart = urlStart,
+                        idStart = targetStart,
                         idEnd = closeParen,
                         areaStart = closeBracket + 1,
                         kind = NoteeFoldKind.TableUrl,
@@ -234,7 +303,7 @@ private fun findLinkClosingParen(text: String, start: Int, to: Int): Int {
     var i = start
     while (i < to) {
         val ch = text[i]
-        if (ch.isWhitespace()) return -1
+        if (ch.isWhitespace() || ch == '"') return -1
         if (ch == '(') {
             depth++
         } else if (ch == ')') {
@@ -246,8 +315,40 @@ private fun findLinkClosingParen(text: String, start: Int, to: Int): Int {
     return -1
 }
 
-private fun isHttpUrl(text: String, start: Int, end: Int): Boolean {
+private fun hasQuoteOrWhitespace(text: String, start: Int, end: Int): Boolean {
+    for (i in start until end) {
+        val ch = text[i]
+        if (ch.isWhitespace() || ch == '"') return true
+    }
+    return false
+}
+
+// Stored UUID targets (`<uuid>`, `<uuid>.<ext>`, or `~pending-import-<id>[.<ext>]`) are owned by
+// `noteeFoldsOf` and compacted separately by `noteeCompactTableIdentifierFolds`, so they remain
+// visible when "Afficher les identifiants" is enabled.
+private fun isStoredUuidOrPendingTarget(text: String, start: Int, end: Int): Boolean {
+    if (text.startsWith(PENDING_IMPORT_PREFIX, start)) {
+        var digitEnd = start + PENDING_IMPORT_PREFIX.length
+        while (digitEnd < end && text[digitEnd] in '0'..'9') digitEnd++
+        if (digitEnd > start + PENDING_IMPORT_PREFIX.length) {
+            if (digitEnd == end) return true
+            if (text[digitEnd] == '.' && end - digitEnd in 2..17) {
+                var ok = true
+                for (i in digitEnd + 1 until end) {
+                    val c = text[i]
+                    if (!(c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9')) { ok = false; break }
+                }
+                if (ok) return true
+            }
+        }
+    }
     val len = end - start
-    return (len > 8 && text.regionMatches(start, "https://", 0, 8, ignoreCase = true)) ||
-        (len > 7 && text.regionMatches(start, "http://", 0, 7, ignoreCase = true))
+    if (len < 36) return false
+    if (!isNoteeUuid(text.substring(start, start + 36))) return false
+    if (len == 36) return true
+    if (text[start + 36] != '.') return false
+    val extLen = len - 37
+    if (extLen !in 1..10) return false
+    for (i in start + 37 until end) if (!text[i].isLetterOrDigit()) return false
+    return true
 }

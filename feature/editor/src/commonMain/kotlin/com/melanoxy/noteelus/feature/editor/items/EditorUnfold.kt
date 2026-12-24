@@ -60,7 +60,11 @@ internal fun editorFoldHitAt(layout: TextLayoutResult, shown: NoteeShownText, te
     val line = layout.getLineForVerticalPosition(at.y)
     val lineStart = layout.getLineStart(line)
     val lineEnd = layout.getLineEnd(line)
+    val noteLineStart = shown.toNote(lineStart)
+    val noteLineEnd = shown.toNote(lineEnd)
     for (fold in folds) {
+        if (fold.areaStart > noteLineEnd) break
+        if (fold.shown.isEmpty() || fold.end < noteLineStart) continue
         // What the fold shows ends where the caret after it is drawn
         val end = shown.toShown(fold.end)
         val foldStart = end - fold.shown.length
@@ -181,11 +185,14 @@ internal fun EditorFoldTooltip(hit: EditorFoldHit, startX: Float) {
                 properties = PopupProperties(focusable = false),
             ) {
                 AnimatedVisibility(visibleState = shown, enter = fadeIn(tween(NoteeTooltipLook.FadeMillis)), exit = fadeOut(tween(0))) {
-                    val label = if (hit.fold.kind == NoteeFoldKind.TableUrl) {
-                        val url = hit.text.substring(hit.fold.idStart, hit.fold.idEnd)
-                        if (url.length <= 72) url else url.take(71) + "…"
-                    } else {
-                        stringResource(Res.string.editor_fold_click_hint)
+                    val tooltip = hit.fold.tooltip
+                    val label = when {
+                        tooltip != null -> tooltip
+                        hit.fold.kind == NoteeFoldKind.TableUrl -> {
+                            val target = hit.text.substring(hit.fold.idStart, hit.fold.idEnd)
+                            if (target.length <= 72) target else target.take(71) + "…"
+                        }
+                        else -> stringResource(Res.string.editor_fold_click_hint)
                     }
                     TooltipCard(label, null)
                 }

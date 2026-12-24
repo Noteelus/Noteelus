@@ -188,7 +188,7 @@ class EditorUnfoldTest {
         assertEquals(TextRange(fold.idStart + 3), app.selection)
         val shown = scene.shownText()
         assertTrue("![oui]($video.mp4){w=33%}" in shown, shown)
-        assertTrue("::note[Projet Atlas : suivi]{suivi}" in shown && "![façade](image.jpg)" in shown, shown)
+        assertTrue("::note[Projet Atlas : suivi]{suivi}" in shown && "![façade](…)" in shown, shown)
         assertEquals(note, app.editorText)
         // ← and → walk in it one character at a time
         scene.pressKey(Key.DirectionRight)
@@ -207,7 +207,7 @@ class EditorUnfoldTest {
         scene.waitShown("after Esc", emptyList())
         app.waitUntil("the selection out of the fold") { scene.frames(1); !inside(fold, app.selection.start) && !inside(fold, app.selection.end) }
         // Another fold: the photo in the table, whose rows stay lined up with its uuid
-        val photoName = scene.shownText().indexOf("image.jpg")
+        val photoName = scene.shownText().indexOf("(…)") + 1
         scene.click(scene.pointOf(photoName, part = 0.2f))
         scene.waitShown("a click on the photo's name", listOf(photo))
         assertEquals(TextRange(photoFold.idStart), app.selection)
@@ -413,9 +413,9 @@ class EditorUnfoldTest {
         val fold = foldsOf(wide).single()
         // Scrolled to the photo by the caret, then clicked
         app.select(TextRange(fold.end))
-        app.waitUntil("the photo's name in sight") { scene.frames(1); "image.jpg" in scene.shownText() }
-        scene.click(scene.pointOf(scene.shownText().indexOf("image.jpg") + 2, part = 0.2f))
-        app.waitUntil("its identifier in sight") { scene.frames(1); app.selection == TextRange(fold.idStart + 2) && photo.substring(0, 4) in scene.shownText() }
+        app.waitUntil("the photo's name in sight") { scene.frames(1); "(…)" in scene.shownText() }
+        scene.click(scene.pointOf(scene.shownText().indexOf("(…)") + 1, part = 0.2f))
+        app.waitUntil("its identifier in sight") { scene.frames(1); app.selection == TextRange(fold.idStart) && photo.substring(0, 4) in scene.shownText() }
         assertEquals(wide, app.editorText)
     }
 

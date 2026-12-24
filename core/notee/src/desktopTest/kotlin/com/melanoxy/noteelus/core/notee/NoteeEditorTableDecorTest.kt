@@ -95,27 +95,58 @@ class NoteeEditorTableDecorTest {
     }
 
     @Test
-    fun webUrlsFoldOnlyInsideTableCellsAndSkipImagesCodeAndUuids() {
+    fun webUrlsAndImageEmbedsFoldOnlyInsideTableCellsAndRespectEmptyAltCodeAndUuids() {
         val uuid = "4a64d4e1-40cf-4a04-b7ed-84bf9f36f831"
         val note = """
-            Hors tableau : [Site](https://example.com)
+            Hors tableau : [Site](https://example.com) ![couv](023_nains_t07.jpeg)
 
             | Titre | Lien |
             |---|---|
             | [La Poisse](https://www.monde-aquilon.com/livre/orcs-et-gobelins-t05/) | [Wiki](https://fr.wikipedia.org/wiki/Elfes_(bande_dessinée)) |
-            | ![couv](https://example.com/a.png) | `[code](https://example.com)` |
-            | [doc]($uuid.pdf) | simple |
+            | ![Nains T07](023_nains_t07.jpeg) | ![couv](https://example.com/a.png) |
+            | ![](023_nains_t07.jpeg) | `[code](https://example.com)` |
+            | [doc]($uuid.pdf) | ![a](file.mp4 "titre") |
         """.trimIndent()
         val folds = noteeTableDecorFoldsOf(note)
-        assertEquals(2, folds.size, "Only the 2 real web links in table cells should fold: $folds")
+        assertEquals(4, folds.size, "Only the 4 non-UUID table links/embeds should fold: $folds")
         assertTrue(folds.all { it.kind == NoteeFoldKind.TableUrl && it.shown == "(…)" })
         val shown = shownTextOf(note)
         assertTrue("[Site](https://example.com)" in shown)
+        assertTrue("![couv](023_nains_t07.jpeg)" in shown)
         assertTrue("[La Poisse](…)" in shown)
         assertTrue("[Wiki](…)" in shown)
-        assertTrue("![couv](https://example.com/a.png)" in shown)
+        assertTrue("![Nains T07](…)" in shown)
+        assertTrue("![couv](…)" in shown)
+        assertTrue("![](023_nains_t07.jpeg)" in shown)
         assertTrue("`[code](https://example.com)`" in shown)
         assertTrue("[doc]($uuid.pdf)" in shown)
+        assertTrue("![a](file.mp4 \"titre\")" in shown)
+    }
+
+    @Test
+    fun compactTableIdentifierFoldsShrinksUuidEmbedsAndKeepsTooltip() {
+        val uuid = "4a64d4e1-40cf-4a04-b7ed-84bf9f36f831"
+        val words = NoteeFoldWords("image", "vidéo", "son", "fichier")
+        val note = """
+            Hors tableau : ![Nains]($uuid.jpeg)
+
+            | Couverture | Autre |
+            |---|---|
+            | ![Nains T07]($uuid.jpeg) | ![]($uuid.jpeg) |
+        """.trimIndent()
+        val raw = noteeFoldsOf(note, { "023_nains_t07.jpeg" }, words)
+        val compacted = noteeCompactTableIdentifierFolds(note, raw)
+        assertEquals(3, compacted.size)
+        // Outside table: untouched
+        assertEquals("(023_nains_t07.jpeg)", compacted[0].shown)
+        assertNull(compacted[0].tooltip)
+        // Inside table with non-empty alt: compacted with filename tooltip
+        assertEquals("(…)", compacted[1].shown)
+        assertEquals("023_nains_t07.jpeg", compacted[1].tooltip)
+        assertEquals(NoteeFoldKind.Identifier, compacted[1].kind)
+        // Inside table with empty alt: untouched
+        assertEquals("(023_nains_t07.jpeg)", compacted[2].shown)
+        assertNull(compacted[2].tooltip)
     }
 
     @Test

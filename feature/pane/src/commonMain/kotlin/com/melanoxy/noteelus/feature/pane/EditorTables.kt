@@ -31,6 +31,7 @@ import com.melanoxy.noteelus.core.notee.NoteeEditorTableVisual
 import com.melanoxy.noteelus.core.notee.NoteeFold
 import com.melanoxy.noteelus.core.notee.NoteeFoldWords
 import com.melanoxy.noteelus.core.notee.NoteeUnfold
+import com.melanoxy.noteelus.core.notee.noteeCompactTableIdentifierFolds
 import com.melanoxy.noteelus.core.notee.noteeFoldsOf
 import com.melanoxy.noteelus.core.notee.noteeTableDecorFoldsOf
 import com.melanoxy.noteelus.core.notee.without
@@ -198,7 +199,8 @@ class EditorFolds(
     // Every fold of the text, the one shown again too
     fun all(text: String): List<NoteeFold> {
         if (text === lastText) return lastFolds
-        val idFolds = if (foldIdentifiers) noteeFoldsOf(text, nameOf, words) else emptyList()
+        val rawIdFolds = if (foldIdentifiers) noteeFoldsOf(text, nameOf, words) else emptyList()
+        val idFolds = if (foldTableDecor && rawIdFolds.isNotEmpty()) noteeCompactTableIdentifierFolds(text, rawIdFolds) else rawIdFolds
         val decorFolds = if (foldTableDecor) noteeTableDecorFoldsOf(text) else emptyList()
         val merged = when {
             decorFolds.isEmpty() -> idFolds
@@ -357,11 +359,48 @@ fun shownAnnotated(
     val mapper = shown.rangeMapper()
     fun startOf(start: Int, end: Int) = if (start < end) mapper.startToShown(start) else mapper.toShown(start)
     fun endOf(start: Int, end: Int) = if (start < end) mapper.endToShown(end) else mapper.toShown(start)
+
+    val pipe = tablePipeStyle.takeIf { tableVisuals.isNotEmpty() }
+    val sourceText = source.text
+    var tableIdx = 0
+    var rowIdx = 0
+    var lastPipeCheck = -1
+    fun isInNonDelimiterTableRow(offset: Int): Boolean {
+        if (offset < lastPipeCheck) {
+            tableIdx = 0
+            rowIdx = 0
+        }
+        lastPipeCheck = offset
+        while (tableIdx < tableVisuals.size && tableVisuals[tableIdx].end < offset) {
+            tableIdx++
+            rowIdx = 0
+        }
+        if (tableIdx >= tableVisuals.size) return false
+        val table = tableVisuals[tableIdx]
+        if (offset < table.start) return false
+        val rows = table.rows
+        while (rowIdx < rows.size && rows[rowIdx].lineEnd < offset) rowIdx++
+        if (rowIdx >= rows.size) return false
+        val row = rows[rowIdx]
+        return !row.isDelimiter && offset in row.lineStart..row.lineEnd
+    }
+
     for (span in source.spanStyles) {
         val s = startOf(span.start, span.end)
         val e = endOf(span.start, span.end)
         if (span.start < span.end && s >= e) continue
-        builder.addStyle(span.item, s, e)
+        val item = if (
+            pipe != null &&
+            span.end == span.start + 1 &&
+            span.start < sourceText.length &&
+            sourceText[span.start] == '|' &&
+            isInNonDelimiterTableRow(span.start)
+        ) {
+            pipe
+        } else {
+            span.item
+        }
+        builder.addStyle(item, s, e)
     }
     for (paragraph in source.paragraphStyles) {
         val s = startOf(paragraph.start, paragraph.end)
@@ -372,34 +411,12 @@ fun shownAnnotated(
     for (mark in source.getStringAnnotations(0, source.length)) {
         builder.addStringAnnotation(mark.tag, mark.item, startOf(mark.start, mark.end), endOf(mark.start, mark.end))
     }
-    if ((tablePipeStyle != null || tableHeaderStyle != null) && tableVisuals.isNotEmpty()) {
+    if (tableHeaderStyle != null && tableVisuals.isNotEmpty()) {
         for (table in tableVisuals) {
-            for (row in table.rows) {
-                if (row.cells.isEmpty()) continue
-                if (row.isHeader && tableHeaderStyle != null) {
-                    for (cell in row.cells) {
-                        val s = mapper.startToShown(cell.start)
-                        val e = mapper.endToShown(cell.end)
-                        if (e > s) builder.addStyle(tableHeaderStyle, s, e)
-                    }
-                }
-                if (tablePipeStyle != null && !row.isDelimiter) {
-                    val firstPipe = row.cells.first().start - 1
-                    if (!shown.isHidden(firstPipe)) {
-                        val ps = mapper.startToShown(firstPipe)
-                        val pe = mapper.endToShown(firstPipe + 1)
-                        if (pe > ps) builder.addStyle(tablePipeStyle, ps, pe)
-                    }
-                    for (cell in row.cells) {
-                        val pipeOffset = cell.end
-                        if (!shown.isHidden(pipeOffset)) {
-                            val ps = mapper.startToShown(pipeOffset)
-                            val pe = mapper.endToShown(pipeOffset + 1)
-                            if (pe > ps) builder.addStyle(tablePipeStyle, ps, pe)
-                        }
-                    }
-                }
-            }
+            val headerRow = table.rows.firstOrNull { it.isHeader } ?: continue
+            val s = mapper.startToShown(headerRow.lineStart)
+            val e = mapper.endToShown(headerRow.lineEnd)
+            if (e > s) builder.addStyle(tableHeaderStyle, s, e)
         }
     }
     shown.forEachResult { start, end, isError -> builder.addStyle(if (isError) errorStyle else resultStyle, start, end) }

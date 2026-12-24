@@ -217,8 +217,19 @@ private data class CaretLanding(
 // marks, ask for the same text again and again, and reading its tables reads the whole note
 private class TablesOfAText(val text: String, val tables: List<NoteeEditorTable>)
 
+private class ParsedTableCache(
+    val text: String,
+    val blockStart: Int,
+    val end: Int,
+    val tableText: String,
+    val parsed: NoteeBlock.Table,
+)
+
 @Volatile
 private var lastTables: TablesOfAText? = null
+
+@Volatile
+private var lastParsedTable: ParsedTableCache? = null
 
 private fun tablesOf(text: String): List<NoteeEditorTable> {
     lastTables?.takeIf { it.text === text }?.let { return it.tables }
@@ -235,8 +246,17 @@ private fun resolveTarget(text: String, offset: Int): ResolvedTarget? {
 
     val editorTable = tablesOf(text).firstOrNull { pos in it.start..it.end } ?: return null
     val blockStart = captionLineStartAbove(text, first, editorTable) ?: editorTable.start
-    val tableText = text.substring(blockStart, editorTable.end)
-    val parsed = tableOf(tableText) ?: return null
+    val cached = lastParsedTable?.takeIf { it.text === text && it.blockStart == blockStart && it.end == editorTable.end }
+    val tableText: String
+    val parsed: NoteeBlock.Table
+    if (cached != null) {
+        tableText = cached.tableText
+        parsed = cached.parsed
+    } else {
+        tableText = text.substring(blockStart, editorTable.end)
+        parsed = tableOf(tableText) ?: return null
+        lastParsedTable = ParsedTableCache(text, blockStart, editorTable.end, tableText, parsed)
+    }
     val columnCount = parsed.columns.size
     if (columnCount == 0) return null
 

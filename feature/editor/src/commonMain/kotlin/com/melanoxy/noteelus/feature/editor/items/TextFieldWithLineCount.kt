@@ -234,6 +234,10 @@ fun TextFieldWithLineCount(
     val (lineHeight, setLineHeight) = remember { mutableStateOf(0f) }
     val (currentLine, setCurrentLine) = remember { mutableStateOf(0) }
     val latestLayoutRef = remember { arrayOfNulls<TextLayoutResult>(1) }
+    val layoutPairState = remember(bufferId) { mutableStateOf<Pair<TextLayoutResult, NoteeShownText?>?>(null) }
+    val lastAutoScrollText = remember(bufferId) { arrayOfNulls<String>(1) }
+    val lastNoteLineStartsKey = remember(bufferId) { arrayOfNulls<Triple<String, Int, Int>>(1) }
+    val lastCaretScrollTarget = remember(bufferId) { arrayOfNulls<Pair<String, TextRange>>(1) }
     var hasLayout by remember { mutableStateOf(false) }
     var popupLayoutVersion by remember { mutableIntStateOf(0) }
     val hasLayoutPopup = rememberUpdatedState((suggestions != null && !suggestions.asChips) || linkField != null)
@@ -355,7 +359,6 @@ fun TextFieldWithLineCount(
     }
     val tablePipeColor = scheme.onPrimaryContainer.copy(alpha = if (noteeColors.isDark) 0.24f else 0.22f)
     val tablePipeStyle = remember(tablePipeColor) { SpanStyle(color = tablePipeColor) }
-    val tableHeaderStyle = remember { SpanStyle(fontWeight = FontWeight.SemiBold) }
     // Every change the field, its keys or a screen reader make, no identifier cut by it but the one
     // shown again, which stays shown while the selection is in it.
     // Track the latest field value across rapid synchronous onValueChange calls within a frame
@@ -415,7 +418,7 @@ fun TextFieldWithLineCount(
         resultStyle = resultStyle,
         errorStyle = errorStyle,
         tablePipeStyle = if (alignTables) tablePipeStyle else null,
-        tableHeaderStyle = if (alignTables) tableHeaderStyle else null,
+        tableHeaderStyle = null,
         tableVisuals = tableVisuals,
     )
     val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, viewNow())) }
@@ -433,7 +436,7 @@ fun TextFieldWithLineCount(
     // What the wheel and the finger over a table cut to the width read, as now
     val tableScrollInput = remember { EditorTableScrollInput() }
     tableScrollInput.columnWidth = columnWidth
-    tableScrollInput.tableAt = { y -> wideTableAt(latestLayoutRef[0]?.takeIf { it.layoutInput.text.text == shownText }, shown, wideTables, y) }
+    tableScrollInput.tableAt = { y -> layoutPairState.value?.let { (l, s) -> wideTableAt(l, s, wideTables, y) } }
     tableScrollInput.onScroll = { table, by -> tableScrolls.scrollBy(table, by) }
     // Where an offset of the note is in the text shown, and back
     fun toShown(offset: Int, layout: TextLayoutResult) = (shown?.toShown(offset) ?: offset).coerceIn(0, layout.layoutInput.text.length)
@@ -493,7 +496,7 @@ fun TextFieldWithLineCount(
     // scroll for it
     val unfoldOfLastLayout = remember { arrayOfNulls<EditorUnfolded>(1) }
 
-    latestLayoutRef[0]?.let { textLayoutResult ->
+    currentLayout()?.let { textLayoutResult ->
         val cursorPosition = textFieldValue.selection.end
         setCurrentLine(textLayoutResult.getLineForOffset(toShown(cursorPosition, textLayoutResult)))
     }
@@ -505,8 +508,11 @@ fun TextFieldWithLineCount(
     val startsScrolled = remember { platformIsDesktop() && scrollState.value > 0 }
     val startedWith = remember { textFieldValue.text to textFieldValue.selection }
     LaunchedEffect(textFieldValue.selection, hasLayout, currentLine, lineCount) {
-        latestLayoutRef[0]?.let { textLayoutResult ->
+        currentLayout()?.let { textLayoutResult ->
             if (startsScrolled && startedWith == (textFieldValue.text to textFieldValue.selection)) return@let
+            val caretKey = textFieldValue.text to textFieldValue.selection
+            if (lastCaretScrollTarget[0] == caretKey) return@let
+            lastCaretScrollTarget[0] = caretKey
             val isAllSelected = !textFieldValue.selection.collapsed &&
                 textFieldValue.selection.min == 0 &&
                 textFieldValue.selection.max == textFieldValue.text.length
@@ -734,6 +740,28 @@ fun TextFieldWithLineCount(
                         }
                     }
                     SideEffect { tableKeys.composed() }
+                    if (tableVisuals.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .drawBehind {
+                                    val pair = layoutPairState.value ?: return@drawBehind
+                                    drawEditorTableVisuals(
+                                        layout = pair.first,
+                                        shown = pair.second,
+                                        tables = tableVisuals,
+                                        xStart = linePadding.toPx(),
+                                        scrollTopPx = scrollState.value.toFloat(),
+                                        viewportHeightPx = scrollState.viewportSize.toFloat(),
+                                        caretOffset = textFieldValue.selection.takeIf { isFieldFocused && it.collapsed }?.end,
+                                        isDark = noteeColors.isDark,
+                                        onBackgroundColor = onBackgroundColor,
+                                        accentColor = accentColor,
+                                        checkboxCheckedColor = ForestGreenColor,
+                                    )
+                                }
+                        )
+                    }
                     NoSuggestions {
                     CompositionLocalProvider(LocalEditorTextMenus provides remember(tableHelp, mapHelp) { { tableHelp.contextMenuEntries() + mapHelp.contextMenuEntries() } }) {
                     EditorTableMenuKeepsTheSystemAway(tableHelp) {
@@ -758,21 +786,6 @@ fun TextFieldWithLineCount(
                                             topLeft = Offset(linePadding.toPx(), top),
                                             size = Size(size.width - linePadding.toPx(), bottom - top),
                                             cornerRadius = CornerRadius(4f, 4f),
-                                        )
-                                    }
-                                    if (tableVisuals.isNotEmpty()) {
-                                        drawEditorTableVisuals(
-                                            layout = layout,
-                                            shown = shown,
-                                            tables = tableVisuals,
-                                            xStart = linePadding.toPx(),
-                                            scrollTopPx = scrollState.value.toFloat(),
-                                            viewportHeightPx = scrollState.viewportSize.toFloat(),
-                                            caretOffset = textFieldValue.selection.takeIf { isFieldFocused && it.collapsed }?.end,
-                                            isDark = noteeColors.isDark,
-                                            onBackgroundColor = onBackgroundColor,
-                                            accentColor = accentColor,
-                                            checkboxCheckedColor = ForestGreenColor,
                                         )
                                     }
                                 }
@@ -805,17 +818,7 @@ fun TextFieldWithLineCount(
                             // while drawing only: the field is not composed again as they move
                             .drawWithContent {
                                 drawContent()
-                                // A table cut to the width: a fade at the edge more of it is beyond,
-                                // and the bar of what shows of it
                                 val layout = currentLayout()
-                                if (layout != null) for (table in wideTables) {
-                                    drawWideTableEdges(
-                                        layout, shown, table, linePadding.toPx(), columnWidth, editorBackground, tableBarColor,
-                                        currentLine = currentLine,
-                                        currentBackground = onBackgroundColor.copy(alpha = 0.02f).compositeOver(editorBackground),
-                                        viewportBottom = scrollState.viewportSize.takeIf { it > 0 }?.let { (scrollState.value + it).toFloat() },
-                                    )
-                                }
                                 if (layout != null) {
                                     drawRemoteCursorCarets(layout, drawnRemoteCursors(layout), xOffset = linePadding.toPx())
                                 }
@@ -886,20 +889,28 @@ fun TextFieldWithLineCount(
                         },
                         textStyle = editorStyle,
                         onTextLayout = { result ->
-                            onTextLayout(EditorLayout(result, shown?.takeIf { it.text == result.layoutInput.text.text }))
+                            val matchedShown = shown?.takeIf { it.text == result.layoutInput.text.text }
+                            onTextLayout(EditorLayout(result, matchedShown))
                             if (result.lineCount > 0) {
                                 setLineCount(result.lineCount)
-                                setNoteLineStarts(noteLineStartsOf(result))
+                                val startsKey = Triple(textFieldValue.text, columns, result.lineCount)
+                                if (lastNoteLineStartsKey[0] != startsKey) {
+                                    lastNoteLineStartsKey[0] = startsKey
+                                    setNoteLineStarts(noteLineStartsOf(result))
+                                }
                                 setLineHeight(result.multiParagraph.height / result.lineCount)
                                 latestLayoutRef[0] = result
+                                layoutPairState.value = result to matchedShown
                                 if (!hasLayout) hasLayout = true
                                 if (hasLayoutPopup.value) popupLayoutVersion++
                                 val cursorPosition = textFieldValue.selection.end
                                 setCurrentLine(result.getLineForOffset(toShown(cursorPosition, result)))
+                                val textChanged = lastAutoScrollText[0] != textFieldValue.text
+                                lastAutoScrollText[0] = textFieldValue.text
                                 val isNearBottom = currentLine >= result.lineCount - 3
                                 val isAnUnfold = unfoldOfLastLayout[0] !== unfolded
                                 unfoldOfLastLayout[0] = unfolded
-                                if (isFieldFocused && isNearBottom && !isAnUnfold && textFieldValue.selection.collapsed) {
+                                if (textChanged && isFieldFocused && isNearBottom && !isAnUnfold && textFieldValue.selection.collapsed) {
                                     scope.launch {
                                         scrollState.animateScrollTo(scrollState.maxValue)
                                     }
@@ -922,6 +933,32 @@ fun TextFieldWithLineCount(
                     )
                     }
                     }
+                    }
+
+                    if (wideTables.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .drawBehind {
+                                    val pair = layoutPairState.value ?: return@drawBehind
+                                    val curBg = onBackgroundColor.copy(alpha = 0.02f).compositeOver(editorBackground)
+                                    val vpBottom = scrollState.viewportSize.takeIf { it > 0 }?.let { (scrollState.value + it).toFloat() }
+                                    for (table in wideTables) {
+                                        drawWideTableEdges(
+                                            layout = pair.first,
+                                            shown = pair.second,
+                                            table = table,
+                                            left = linePadding.toPx(),
+                                            columnWidth = columnWidth,
+                                            background = editorBackground,
+                                            bar = tableBarColor,
+                                            currentLine = currentLine,
+                                            currentBackground = curBg,
+                                            viewportBottom = vpBottom,
+                                        )
+                                    }
+                                }
+                        )
                     }
 
                     // The menu of choices opens under the word being typed, or above its line near the
@@ -952,8 +989,7 @@ fun TextFieldWithLineCount(
 
                     if (alignTables && tableVisuals.isNotEmpty()) {
                         EditorTableStickyHeader(
-                            layout = currentLayout(),
-                            shown = shown,
+                            layoutPairState = layoutPairState,
                             tables = tableVisuals,
                             scrollState = scrollState,
                             noteLineStarts = noteLineStarts,

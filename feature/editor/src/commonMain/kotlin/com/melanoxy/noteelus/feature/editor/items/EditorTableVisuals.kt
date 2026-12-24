@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -80,7 +81,15 @@ internal fun DrawScope.drawEditorTableVisuals(
         val lastLine = layout.getLineForOffset(toShown(table.end))
         if (layout.getLineBottom(lastLine) < visTop || layout.getLineTop(firstLine) > visBottom) continue
 
-        for (row in table.rows) {
+        val rows = table.rows
+        if (rows.isEmpty()) continue
+        val visStartLine = layout.getLineForVerticalPosition(visTop)
+        var startRowIdx = (visStartLine - firstLine).coerceIn(0, rows.lastIndex)
+        while (startRowIdx > 0 && layout.getLineBottom(layout.getLineForOffset(toShown(rows[startRowIdx - 1].lineStart))) >= visTop) {
+            startRowIdx--
+        }
+        for (rowIdx in startRowIdx..rows.lastIndex) {
+            val row = rows[rowIdx]
             if (row.cells.isEmpty()) continue
             val line = layout.getLineForOffset(toShown(row.lineStart))
             val rowTop = layout.getLineTop(line)
@@ -225,7 +234,7 @@ private fun cellHorizontalBounds(
     return if (right > left + 0.5f) left to right else null
 }
 
-private class StickyTableHeaderState(
+private data class StickyTableHeaderState(
     val headerRow: NoteeEditorTableRowVisual,
     val headerLine: Int,
     val headerTop: Float,
@@ -241,8 +250,7 @@ private class StickyTableHeaderState(
 // positioned with graphicsLayer so pointer/wheel scrolling passes directly to the editor below.
 @Composable
 internal fun EditorTableStickyHeader(
-    layout: TextLayoutResult?,
-    shown: NoteeShownText?,
+    layoutPairState: State<Pair<TextLayoutResult, NoteeShownText?>?>,
     tables: List<NoteeEditorTableVisual>,
     scrollState: ScrollState,
     noteLineStarts: List<Int>,
@@ -254,9 +262,12 @@ internal fun EditorTableStickyHeader(
     lineNumberColor: Color,
     isDark: Boolean,
 ) {
-    val active by remember(layout, shown, tables, scrollState, noteLineStarts) {
+    val active by remember(layoutPairState, tables, scrollState, noteLineStarts) {
         derivedStateOf {
-            if (layout == null || layout.lineCount == 0 || tables.isEmpty()) return@derivedStateOf null
+            val pair = layoutPairState.value ?: return@derivedStateOf null
+            val layout = pair.first
+            val shown = pair.second
+            if (layout.lineCount == 0 || tables.isEmpty()) return@derivedStateOf null
             val maxLen = layout.layoutInput.text.length
             fun toShown(offset: Int): Int = (shown?.toShown(offset) ?: offset).coerceIn(0, maxLen)
             val scrollY = scrollState.value.toFloat()
@@ -294,7 +305,6 @@ internal fun EditorTableStickyHeader(
     }
 
     val sticky = active ?: return
-    val currentLayout = layout ?: return
     val density = LocalDensity.current
     val headerBg = onBackgroundColor.copy(alpha = if (isDark) 0.06f else 0.04f)
     val backdrop = editorBackground.copy(alpha = 0.96f)
@@ -309,6 +319,9 @@ internal fun EditorTableStickyHeader(
                 translationY = minOf(scrollState.value.toFloat(), sticky.lastRowBottom - sticky.headerHeight)
             }
             .drawBehind {
+                val pair = layoutPairState.value ?: return@drawBehind
+                val currentLayout = pair.first
+                val currentShown = pair.second
                 val xStart = linePadding.toPx()
                 val tableLeft = xStart + sticky.tableLeftOffset
                 val tableRight = xStart + sticky.tableRightOffset
@@ -324,7 +337,7 @@ internal fun EditorTableStickyHeader(
                 }
                 for (cell in sticky.headerRow.cells) {
                     val bg = cell.background ?: continue
-                    val bounds = cellHorizontalBounds(currentLayout, shown, cell.start, cell.end, xStart, tableLeft, tableRight) ?: continue
+                    val bounds = cellHorizontalBounds(currentLayout, currentShown, cell.start, cell.end, xStart, tableLeft, tableRight) ?: continue
                     drawRect(
                         color = bg.tint().copy(alpha = tintAlpha),
                         topLeft = Offset(bounds.first, 0f),

@@ -27,7 +27,73 @@ import kotlin.math.abs
 // over it on a phone. The rest of the note is not moved, and the line numbers stay
 
 // How many columns one step of a wheel scrolls
-private const val COLUMNS_PER_WHEEL_STEP = 3f
+private const val COLUMNS_PER_WHEEL_STEP = 2f
+private const val AXIS_LOCK_TIMEOUT_MS = 160L
+
+// Locks a wheel/trackpad gesture onto either the horizontal table axis or the vertical note axis
+// with hysteresis so minor diagonal wobble never bounces between the two scrollers.
+internal class TableScrollAxisLock {
+    enum class Axis { None, Horizontal, Vertical }
+    data class ScrollDecision(val consume: Boolean, val sideways: Float)
+
+    private var lockedAxis = Axis.None
+    private var lastMs = Long.MIN_VALUE
+
+    fun decide(
+        deltaX: Float,
+        deltaY: Float,
+        isShift: Boolean,
+        nowMs: Long,
+        overWideTable: Boolean,
+    ): ScrollDecision {
+        if (isShift) {
+            if (!overWideTable) {
+                lockedAxis = Axis.None
+                return ScrollDecision(consume = false, sideways = 0f)
+            }
+            lockedAxis = Axis.Horizontal
+            lastMs = nowMs
+            val sideways = if (deltaX != 0f) deltaX else deltaY
+            return ScrollDecision(consume = sideways != 0f, sideways = sideways)
+        }
+        if (lastMs == Long.MIN_VALUE || nowMs - lastMs > AXIS_LOCK_TIMEOUT_MS) {
+            lockedAxis = Axis.None
+        }
+        lastMs = nowMs
+        val ax = abs(deltaX)
+        val ay = abs(deltaY)
+        return when (lockedAxis) {
+            Axis.None -> {
+                if (overWideTable && ax > 0.001f && ax > ay * 1.25f) {
+                    lockedAxis = Axis.Horizontal
+                    ScrollDecision(consume = true, sideways = deltaX)
+                } else {
+                    lockedAxis = Axis.Vertical
+                    ScrollDecision(consume = false, sideways = 0f)
+                }
+            }
+            Axis.Horizontal -> {
+                if (!overWideTable) {
+                    lockedAxis = Axis.None
+                    ScrollDecision(consume = false, sideways = 0f)
+                } else if (ay > 0.6f && ay > ax * 3f) {
+                    lockedAxis = Axis.Vertical
+                    ScrollDecision(consume = false, sideways = 0f)
+                } else {
+                    ScrollDecision(consume = true, sideways = deltaX)
+                }
+            }
+            Axis.Vertical -> {
+                if (overWideTable && ax > 0.6f && ax > ay * 3f) {
+                    lockedAxis = Axis.Horizontal
+                    ScrollDecision(consume = true, sideways = deltaX)
+                } else {
+                    ScrollDecision(consume = false, sideways = 0f)
+                }
+            }
+        }
+    }
+}
 
 // What the scroll needs, as the editor was last composed: the width of a column, the table cut to
 // the width under a point of the text (null when there is none), and what scrolls it. Plain fields,
@@ -42,9 +108,10 @@ internal fun Modifier.editorTableScroll(input: EditorTableScrollInput): Modifier
     val currentTableAt = { y: Float -> input.tableAt(y) }
     val currentOnScroll = { table: NoteeWideTable, columns: Float -> input.onScroll(table, columns) }
     return this
-        // The wheel and the trackpad: a move more sideways than up or down, or any with ⇧, is the
-        // table's, and the editor does not scroll up or down with it
+        // The wheel and the trackpad: locked to one axis per gesture so diagonal wobble never
+        // leaks between the table's horizontal scroll and the note's vertical scroll.
         .pointerInput(Unit) {
+            val axisLock = TableScrollAxisLock()
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent()
@@ -52,16 +119,18 @@ internal fun Modifier.editorTableScroll(input: EditorTableScrollInput): Modifier
                     val change = event.changes.firstOrNull() ?: continue
                     if (change.isConsumed) continue
                     val delta = change.scrollDelta
-                    val isShift = event.keyboardModifiers.isShiftPressed
-                    val sideways = when {
-                        abs(delta.x) > abs(delta.y) -> delta.x
-                        isShift -> if (delta.x != 0f) delta.x else delta.y
-                        else -> 0f
+                    val table = currentTableAt(change.position.y)
+                    val decision = axisLock.decide(
+                        deltaX = delta.x,
+                        deltaY = delta.y,
+                        isShift = event.keyboardModifiers.isShiftPressed,
+                        nowMs = change.uptimeMillis,
+                        overWideTable = table != null,
+                    )
+                    if (table != null && decision.sideways != 0f) {
+                        currentOnScroll(table, decision.sideways * COLUMNS_PER_WHEEL_STEP)
                     }
-                    if (sideways == 0f) continue
-                    val table = currentTableAt(change.position.y) ?: continue
-                    currentOnScroll(table, sideways * COLUMNS_PER_WHEEL_STEP)
-                    change.consume()
+                    if (decision.consume) change.consume()
                 }
             }
         }

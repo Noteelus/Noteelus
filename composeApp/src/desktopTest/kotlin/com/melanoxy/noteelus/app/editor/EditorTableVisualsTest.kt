@@ -13,9 +13,18 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import com.melanoxy.noteelus.app.perf.SyntheticArranNote
+import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
+import com.melanoxy.noteelus.core.notee.NoteeTableAligner
+import com.melanoxy.noteelus.core.notee.code.theme.codeThemeOf
+import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
+import com.melanoxy.noteelus.core.notee.noteeEditorTableVisualsOf
 import com.melanoxy.noteelus.feature.editor.EditorScreen
+import com.melanoxy.noteelus.feature.pane.shownAnnotated
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -182,5 +191,53 @@ class EditorTableVisualsTest {
             scene.renderFrame()
             scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "editor_table_sticky_header" } != null
         }
+    }
+
+    @Test
+    fun imageEmbedsAndUuidEmbedsFoldInTableCellsAndRespectShowIdentifiers() = runBlocking {
+        val uuid = "4a64d4e1-40cf-4a04-b7ed-84bf9f36f831"
+        val note = """
+            | Couv | Fichier |
+            |---|---|
+            | ![Nains T07](023_nains_t07.jpeg) {bg=red} | ![Elfes T17]($uuid.jpeg) {bg=blue} |
+        """.trimIndent()
+        val scene = openNote(note)
+        app.waitUntil("both embeds compacted") {
+            scene.renderFrame()
+            val shown = scene.shownText()
+            "![Nains T07](…)" in shown && "![Elfes T17](…)" in shown && "023_nains_t07.jpeg" !in shown && uuid !in shown
+        }
+        // Click first `(…)` to unfold filename inline, Escape to re-fold
+        val firstEllipsis = scene.shownText().indexOf("(…)")
+        Thread.sleep(350)
+        scene.clickAt(scene.pointOf(firstEllipsis + 1).x, scene.pointOf(firstEllipsis + 1).y)
+        app.waitUntil("filename unfolded on click") {
+            scene.frames(1)
+            "023_nains_t07.jpeg" in scene.shownText()
+        }
+        scene.pressKey(Key.Escape)
+        app.waitUntil("filename refolded on Escape") {
+            scene.frames(1)
+            "023_nains_t07.jpeg" !in scene.shownText()
+        }
+        // Enabling showIdentifiers shows the UUID target again
+        app.userPreferencesRepository.setShowIdentifiers(true)
+        app.waitUntil("UUID visible when showIdentifiers is on") {
+            scene.frames(1)
+            uuid in scene.shownText()
+        }
+    }
+
+    @Test
+    fun shownAnnotatedReplacesPipeSpansWithoutAddingDuplicates() {
+        val note = SyntheticArranNote.generate(SyntheticArranNote.defaultImageNames())
+        val colors = lightNoteeColors()
+        val source = highlightNotee(note, colors, codeThemeOf(colors))
+        val visuals = noteeEditorTableVisualsOf(note)
+        val shown = NoteeTableAligner().shownOf(note, 120)!!
+        val pipeStyle = SpanStyle(color = Color.Gray.copy(alpha = 0.25f))
+        val transformed = shownAnnotated(source, shown, tablePipeStyle = pipeStyle, tableVisuals = visuals)
+        assertTrue(transformed.spanStyles.size <= source.spanStyles.size, "Expected no extra pipe spans: ${transformed.spanStyles.size} vs ${source.spanStyles.size}")
+        assertTrue(transformed.spanStyles.any { it.item == pipeStyle })
     }
 }
