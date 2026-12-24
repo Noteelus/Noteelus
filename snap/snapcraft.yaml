@@ -1,0 +1,133 @@
+name: noteelus
+title: Noteelus
+base: core24
+version: "1.0.280"
+summary: Minimalist offline notebook with live budgets, maps & vaults
+description: |
+  Noteelus is a quiet, minimalist offline notebook for everyday notes, budgets,
+  trips, media, and private documents. No account, no ads, and no subscription.
+
+  Key features:
+  - Live budgets and numbers that calculate totals and charts as you type
+  - Offline 2D route maps and a 3D travel globe built from your trip notes
+  - Separate Spaces with optional per-Space web browser routing
+  - Calm weekly agenda with reusable magnets, tasks, and day notes
+  - Infinite whiteboards (standalone or embedded inside any note)
+  - Unified gallery for photos, videos, audio memos, and PDFs
+  - Local semantic search across notes and media, plus a visual Notes Map
+  - Local Wi-Fi co-editing and direct file sending without the cloud
+  - Password-locked encrypted folders with recovery key and built-in Keychain
+  - Optional sync through your own Google Drive and Noteelus Anywhere web access
+license: AGPL-3.0-only
+website: https://noteelus.github.io/
+source-code: https://github.com/Noteelus/Noteelus
+issues: https://github.com/Noteelus/noteelus.github.io/issues
+contact: mailto:noteelus-support@googlegroups.com
+icon: snap/gui/icon.png
+grade: stable
+confinement: strict
+
+platforms:
+  amd64:
+
+apps:
+  noteelus:
+    command: bin/noteelus-launch
+    extensions: [gnome]
+    desktop: usr/share/applications/noteelus.desktop
+    plugs:
+      - home
+      - network
+      - network-bind
+      - audio-playback
+      - audio-record
+      - password-manager-service
+      - removable-media
+
+parts:
+  noteelus:
+    plugin: nil
+    source: https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.280/Noteelus-1.0.280-linux-x86_64.AppImage
+    source-type: file
+    source-checksum: sha256/a58a8e3f15955ea196909c77b60bb462632a085482b39d3d93b5f212c61746a2
+    stage-packages:
+      - libasound2t64
+      - libgomp1
+      - libxtst6
+      - libxi6
+      - libxrender1
+      - libxrandr2
+      - libxcursor1
+      - libxinerama1
+      - libglu1-mesa
+      - libgl1
+      - libegl1
+      - libsecret-tools
+    override-build: |
+      cp "$CRAFT_PART_SRC/Noteelus-1.0.280-linux-x86_64.AppImage" "$CRAFT_PART_BUILD/Noteelus.AppImage"
+      chmod +x "$CRAFT_PART_BUILD/Noteelus.AppImage"
+      cd "$CRAFT_PART_BUILD"
+      ./Noteelus.AppImage --appimage-extract >/dev/null
+
+      mkdir -p \
+        "$CRAFT_PART_INSTALL/usr/lib" \
+        "$CRAFT_PART_INSTALL/bin" \
+        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/256x256/apps" \
+        "$CRAFT_PART_INSTALL/usr/share/applications"
+
+      cp -a "$CRAFT_PART_BUILD/squashfs-root/usr/lib/app" "$CRAFT_PART_INSTALL/usr/lib/app"
+      cp -a "$CRAFT_PART_BUILD/squashfs-root/usr/lib/runtime" "$CRAFT_PART_INSTALL/usr/lib/runtime"
+      cp "$CRAFT_PART_BUILD/squashfs-root/usr/share/icons/hicolor/256x256/apps/noteelus.png" \
+        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/256x256/apps/noteelus.png"
+
+      cat > "$CRAFT_PART_INSTALL/usr/share/applications/noteelus.desktop" <<'DESKTOP'
+      [Desktop Entry]
+      Type=Application
+      Name=Noteelus
+      Comment=Minimalist offline notebook with live budgets, maps and locked vaults
+      Exec=noteelus %F
+      Icon=/usr/share/icons/hicolor/256x256/apps/noteelus.png
+      Categories=Office;Utility;
+      Terminal=false
+      StartupWMClass=com-melanoxy-noteelus-MainKt
+      MimeType=text/markdown;text/plain;
+      DESKTOP
+
+      cat > "$CRAFT_PART_INSTALL/bin/noteelus-launch" <<'LAUNCH'
+      #!/bin/sh
+      set -eu
+      APP_DIR="$SNAP/usr/lib/app"
+      JAVA_BIN="$SNAP/usr/lib/runtime/bin/java"
+
+      CP=""
+      MAIN_JAR=""
+      for jar in "$APP_DIR"/composeApp-desktop*.jar; do
+          if [ -f "$jar" ]; then
+              MAIN_JAR="$jar"
+              CP="$jar"
+              break
+          fi
+      done
+      for jar in "$APP_DIR"/*.jar; do
+          if [ "$jar" = "$MAIN_JAR" ]; then
+              continue
+          fi
+          if [ -z "$CP" ]; then
+              CP="$jar"
+          else
+              CP="$CP:$jar"
+          fi
+      done
+
+      exec "$JAVA_BIN" \
+          -Djpackage.app-version=1.0.280 \
+          -Dcompose.application.resources.dir="$APP_DIR/resources" \
+          -Dcompose.application.configure.swing.globals=true \
+          -Dskiko.library.path="$APP_DIR" \
+          -Dskiko.gpu.resourceCacheLimit=256m \
+          -XX:+ExplicitGCInvokesConcurrent \
+          -cp "$CP" \
+          com.melanoxy.noteelus.MainKt \
+          "$@"
+      LAUNCH
+      chmod +x "$CRAFT_PART_INSTALL/bin/noteelus-launch"
