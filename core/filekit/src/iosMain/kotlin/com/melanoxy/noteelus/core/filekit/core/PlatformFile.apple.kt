@@ -21,13 +21,51 @@ import okio.Path.Companion.toPath
 import platform.Foundation.NSData
 import platform.Foundation.NSDataReadingUncached
 import platform.Foundation.NSError
+import platform.Foundation.NSFileCoordinator
 import platform.Foundation.NSInputStream
+import platform.Foundation.NSNumber
+import platform.Foundation.NSStreamStatusError
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLFileSizeKey
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.writeToURL
 import platform.posix.memcpy
+
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private fun <T> coordinateReading(nsUrl: NSURL, block: (NSURL) -> T): T {
+    if (!nsUrl.isFileURL()) return block(nsUrl)
+    val coordinator = NSFileCoordinator(filePresenter = null)
+    var hasResult = false
+    var result: T? = null
+    var blockFailure: Throwable? = null
+    memScoped {
+        val errorPtr = alloc<ObjCObjectVar<NSError?>>().ptr
+        coordinator.coordinateReadingItemAtURL(
+            url = nsUrl,
+            options = 0u,
+            error = errorPtr,
+        ) { coordinatedUrl ->
+            if (coordinatedUrl != null) {
+                try {
+                    result = block(coordinatedUrl)
+                    hasResult = true
+                } catch (t: Throwable) {
+                    blockFailure = t
+                }
+            }
+        }
+    }
+    blockFailure?.let { throw it }
+    if (hasResult) {
+        @Suppress("UNCHECKED_CAST")
+        return result as T
+    }
+    // Fall back to direct access when filecoordinationd declines/fails to coordinate
+    // (for example, uncoordinated temp URLs in standalone simulator test runners).
+    // Missing or unreadable files still throw inside block(nsUrl).
+    return block(nsUrl)
+}
 
 actual data class PlatformFile(
     val nsUrl: NSURL,
@@ -40,38 +78,57 @@ actual data class PlatformFile(
 
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
     actual suspend fun readBytes(): ByteArray = withContext(Dispatchers.IO) {
-        memScoped {
-            // Start accessing the security scoped resource
-            nsUrl.startAccessingSecurityScopedResource()
+        val accessed = nsUrl.startAccessingSecurityScopedResource()
+        try {
+            coordinateReading(nsUrl) { targetUrl ->
+                memScoped {
+                    val error: CPointer<ObjCObjectVar<NSError?>> = alloc<ObjCObjectVar<NSError?>>().ptr
+                    val nsData = NSData.dataWithContentsOfURL(targetUrl, NSDataReadingUncached, error)
+                        ?: throw IllegalStateException("Failed to read data from $targetUrl. Error: ${error.pointed.value}")
 
-            // Read the data
-            val error: CPointer<ObjCObjectVar<NSError?>> = alloc<ObjCObjectVar<NSError?>>().ptr
-            val nsData = NSData.dataWithContentsOfURL(nsUrl, NSDataReadingUncached, error)
-                ?: throw IllegalStateException("Failed to read data from $nsUrl. Error: ${error.pointed.value}")
-
-            // Stop accessing the security scoped resource
-            nsUrl.stopAccessingSecurityScopedResource()
-
-            // Copy the data to a ByteArray. An empty file has no first byte for refTo(0) to point
-            // at, which throws
-            if (nsData.length == 0UL) ByteArray(0) else ByteArray(nsData.length.toInt()).apply {
-                memcpy(this.refTo(0), nsData.bytes, nsData.length)
+                    // Copy the data to a ByteArray. An empty file has no first byte for refTo(0) to point
+                    // at, which throws
+                    if (nsData.length == 0UL) ByteArray(0) else ByteArray(nsData.length.toInt()).apply {
+                        memcpy(this.refTo(0), nsData.bytes, nsData.length)
+                    }
+                }
             }
+        } finally {
+            if (accessed) nsUrl.stopAccessingSecurityScopedResource()
         }
     }
 
     actual fun getStream(): PlatformInputStream {
-        return PlatformInputStream(NSInputStream(nsUrl))
+        val accessed = nsUrl.startAccessingSecurityScopedResource()
+        val stream = try {
+            coordinateReading(nsUrl) { targetUrl ->
+                val s = NSInputStream(targetUrl)
+                s.open()
+                if (s.streamStatus == NSStreamStatusError) {
+                    val msg = s.streamError?.localizedDescription ?: "unknown error"
+                    s.close()
+                    throw IllegalStateException("Failed to open stream for $targetUrl: $msg")
+                }
+                s
+            }
+        } catch (t: Throwable) {
+            if (accessed) nsUrl.stopAccessingSecurityScopedResource()
+            throw t
+        }
+        return PlatformInputStream(
+            nsInputStream = stream,
+            onClose = if (accessed) ({ nsUrl.stopAccessingSecurityScopedResource() }) else null,
+        )
     }
 
     actual suspend fun openRandomAccess(): RandomAccessByteSource? = withContext(Dispatchers.IO) {
         val accessed = nsUrl.startAccessingSecurityScopedResource()
-        val filePath = nsUrl.path
-        if (filePath == null) {
-            if (accessed) nsUrl.stopAccessingSecurityScopedResource()
-            return@withContext null
-        }
         try {
+            val filePath = coordinateReading(nsUrl) { it.path }
+            if (filePath == null) {
+                if (accessed) nsUrl.stopAccessingSecurityScopedResource()
+                return@withContext null
+            }
             val handle = FileSystem.SYSTEM.openReadOnly(filePath.toPath())
             val totalSize = try {
                 handle.size()
@@ -98,12 +155,18 @@ actual data class PlatformFile(
 
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
     actual fun getSize(): Long? {
-        memScoped {
-            val valuePointer: CPointer<ObjCObjectVar<Any?>> = alloc<ObjCObjectVar<Any?>>().ptr
-            val errorPointer: CPointer<ObjCObjectVar<NSError?>> =
-                alloc<ObjCObjectVar<NSError?>>().ptr
-            nsUrl.getResourceValue(valuePointer, NSURLFileSizeKey, errorPointer)
-            return valuePointer.pointed.value as? Long?
+        val accessed = nsUrl.startAccessingSecurityScopedResource()
+        return try {
+            memScoped {
+                val valuePointer: CPointer<ObjCObjectVar<Any?>> = alloc<ObjCObjectVar<Any?>>().ptr
+                val errorPointer: CPointer<ObjCObjectVar<NSError?>> =
+                    alloc<ObjCObjectVar<NSError?>>().ptr
+                nsUrl.getResourceValue(valuePointer, NSURLFileSizeKey, errorPointer)
+                (valuePointer.pointed.value as? Long)
+                    ?: (valuePointer.pointed.value as? NSNumber)?.longValue
+            }
+        } finally {
+            if (accessed) nsUrl.stopAccessingSecurityScopedResource()
         }
     }
 

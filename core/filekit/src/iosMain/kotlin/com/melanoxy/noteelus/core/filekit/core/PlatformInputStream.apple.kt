@@ -1,17 +1,31 @@
 package com.melanoxy.noteelus.core.filekit.core
 
-import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.allocArray
-import kotlinx.cinterop.get
-import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import platform.Foundation.NSInputStream
-import platform.posix.uint8_tVar
+import platform.Foundation.NSStreamStatusError
+import platform.Foundation.NSStreamStatusNotOpen
 
-actual class PlatformInputStream(private val nsInputStream: NSInputStream) : AutoCloseable {
+actual class PlatformInputStream(
+    private val nsInputStream: NSInputStream,
+    private val onClose: (() -> Unit)? = null,
+) : AutoCloseable {
+    private var closed = false
 
     init {
-        nsInputStream.open()
+        if (nsInputStream.streamStatus == NSStreamStatusNotOpen) {
+            nsInputStream.open()
+        }
+        if (nsInputStream.streamStatus == NSStreamStatusError) {
+            val description = nsInputStream.streamError?.localizedDescription ?: "unknown error"
+            close()
+            throw IllegalStateException("Failed to open input stream: $description")
+        }
     }
 
     actual fun hasBytesAvailable(): Boolean {
@@ -20,17 +34,29 @@ actual class PlatformInputStream(private val nsInputStream: NSInputStream) : Aut
 
     @OptIn(ExperimentalForeignApi::class)
     actual suspend fun readInto(buffer: ByteArray, maxBytes: Int): Int {
-        return memScoped {
-            val pointerBuffer: CPointer<uint8_tVar> = allocArray(maxBytes)
-            val numRead = nsInputStream.read(pointerBuffer, maxBytes.toULong()).toInt()
-            for (i in 0 until numRead) {
-                buffer[i] = pointerBuffer[i].toByte()
+        val limit = minOf(maxBytes, buffer.size)
+        if (limit <= 0) return 0
+        return withContext(Dispatchers.IO) {
+            val numRead = buffer.usePinned { pinned ->
+                nsInputStream.read(pinned.addressOf(0).reinterpret(), limit.toULong()).toInt()
             }
-            numRead
+            when {
+                numRead < 0 -> throw IllegalStateException(
+                    "Failed to read input stream: ${nsInputStream.streamError?.localizedDescription ?: "unknown error"}"
+                )
+                numRead == 0 -> -1
+                else -> numRead
+            }
         }
     }
 
     actual override fun close() {
-        nsInputStream.close()
+        if (closed) return
+        closed = true
+        try {
+            nsInputStream.close()
+        } finally {
+            onClose?.invoke()
+        }
     }
 }
