@@ -1,6 +1,13 @@
 name: Build and Publish Snap
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - site/update.json
+      - snap/snapcraft.yaml
+      - snap/gui/**
   workflow_dispatch:
     inputs:
       release_channel:
@@ -12,9 +19,17 @@ on:
           - beta
           - candidate
           - stable
+      force_publish:
+        description: "Rebuild and publish even if this version is already live on the channel"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+concurrency:
+  group: snap-publish
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -22,17 +37,80 @@ jobs:
     timeout-minutes: 25
     env:
       HAS_SNAP_CREDS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
+      RELEASE_CHANNEL: ${{ inputs.release_channel || 'stable' }}
+      FORCE_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.force_publish || false }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Sync snapcraft.yaml and check release state
+        id: prepare
+        run: |
+          python3 tools/installer/sync_snapcraft_yaml.py
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          manifest = json.load(open("site/update.json", encoding="utf-8"))
+          version = manifest["version"]
+          appimage_url = manifest["assets"]["linux-x64"]["url"]
+          channel = os.environ["RELEASE_CHANNEL"]
+          force = os.environ.get("FORCE_PUBLISH", "false").lower() == "true"
+          output_path = os.environ["GITHUB_OUTPUT"]
+
+          def emit(should_build: bool) -> None:
+              with open(output_path, "a", encoding="utf-8") as fh:
+                  fh.write(f"should_build={'true' if should_build else 'false'}\n")
+                  fh.write(f"version={version}\n")
+
+          if not force:
+              req = urllib.request.Request(
+                  "https://api.snapcraft.io/v2/snaps/info/noteelus?fields=version",
+                  headers={"Snap-Device-Series": "16"},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      data = json.loads(resp.read().decode("utf-8"))
+                  for entry in data.get("channel-map", []):
+                      ch = entry.get("channel", {})
+                      if (
+                          ch.get("architecture") == "amd64"
+                          and ch.get("track") == "latest"
+                          and ch.get("risk") == channel
+                          and entry.get("version") == version
+                      ):
+                          print(f"Snap Store latest/{channel} (amd64) is already at {version}; skipping build.")
+                          emit(False)
+                          sys.exit(0)
+              except Exception as exc:
+                  print(f"Warning: could not query Snap Store API ({exc}); continuing with build.")
+
+          head_req = urllib.request.Request(appimage_url, method="HEAD")
+          try:
+              with urllib.request.urlopen(head_req, timeout=20) as resp:
+                  if resp.status != 200:
+                      print(f"ERROR: expected HTTP 200 for {appimage_url}, got {resp.status}", file=sys.stderr)
+                      sys.exit(1)
+          except urllib.error.HTTPError as exc:
+              print(f"ERROR: GitHub Release asset not ready ({exc.code}) at {appimage_url}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Proceeding to build and publish Noteelus {version} to {channel}.")
+          emit(True)
+          PY
+
       - name: Build snap package
+        if: steps.prepare.outputs.should_build == 'true'
         id: snap
         uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1.3.0
         with:
           snapcraft-channel: stable
 
       - name: Upload snap artifact
+        if: steps.prepare.outputs.should_build == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: noteelus-snap
@@ -40,9 +118,8 @@ jobs:
           retention-days: 7
 
       - name: Publish snap to Snap Store
-        if: env.HAS_SNAP_CREDS == 'true'
+        if: steps.prepare.outputs.should_build == 'true' && env.HAS_SNAP_CREDS == 'true'
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
           SNAP_FILE: ${{ steps.snap.outputs.snap }}
-          RELEASE_CHANNEL: ${{ inputs.release_channel || 'stable' }}
         run: /snap/bin/snapcraft upload --release="$RELEASE_CHANNEL" "$SNAP_FILE"

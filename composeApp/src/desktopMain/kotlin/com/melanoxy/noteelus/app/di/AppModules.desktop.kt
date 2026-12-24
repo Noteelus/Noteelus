@@ -88,6 +88,7 @@ import com.melanoxy.noteelus.data.update.DesktopAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.DisabledAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
 import com.melanoxy.noteelus.data.update.UpdateFetchResult
+import com.melanoxy.noteelus.data.update.isRunningInSnap
 import com.melanoxy.noteelus.data.update.updateDownloadHttpClient
 import com.melanoxy.noteelus.data.update.updateHttpClient
 import com.melanoxy.noteelus.core.common.getAppVersion
@@ -208,16 +209,18 @@ actual fun platformModule() = module {
         val store = if (inMemory) InMemoryLockStore() else desktopNoteeKeyStore(service = LAN_ROOM_KEYCHAIN_SERVICE)
         LanRoomKeyStore(store)
     }
-    single {
-        val updatesEnabled = System.getProperty(UPDATE_SWITCH) != "off"
-        AppUpdater(
-            currentVersion = getAppVersion(),
-            fetcher = KtorUpdateManifestFetcher(updateHttpClient(Java)),
-            platform = if (updatesEnabled) DesktopAppUpdatePlatform(updateDownloadHttpClient(Java)) else DisabledAppUpdatePlatform,
-            settings = get(),
-            scope = get(),
-            enabled = updatesEnabled,
-        )
+    if (!isRunningInSnap()) {
+        single {
+            val updatesEnabled = System.getProperty(UPDATE_SWITCH) != "off"
+            AppUpdater(
+                currentVersion = getAppVersion(),
+                fetcher = KtorUpdateManifestFetcher(updateHttpClient(Java)),
+                platform = if (updatesEnabled) DesktopAppUpdatePlatform(updateDownloadHttpClient(Java)) else DisabledAppUpdatePlatform,
+                settings = get(),
+                scope = get(),
+                enabled = updatesEnabled,
+            )
+        }
     }
     single {
         val crashReportingEnabled = System.getProperty(CRASH_REPORT_SWITCH) != "off" &&

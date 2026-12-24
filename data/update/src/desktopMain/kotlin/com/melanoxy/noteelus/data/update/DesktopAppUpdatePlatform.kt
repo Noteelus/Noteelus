@@ -44,6 +44,11 @@ fun detectDesktopUpdatePlatform(
     }
 }
 
+fun isRunningInSnap(
+    snapEnv: String? = System.getenv("SNAP"),
+    snapNameEnv: String? = System.getenv("SNAP_NAME"),
+): Boolean = !snapEnv.isNullOrBlank() || !snapNameEnv.isNullOrBlank()
+
 class DesktopAppUpdatePlatform(
     private val downloadClient: HttpClient,
     private val osName: String = System.getProperty("os.name").orEmpty(),
@@ -70,13 +75,14 @@ class DesktopAppUpdatePlatform(
     },
     private val currentPidProvider: () -> Long = { ProcessHandle.current().pid() },
     private val logWarning: (String) -> Unit = { System.err.println(it) },
+    private val snapManaged: Boolean = isRunningInSnap(),
 ) : AppUpdatePlatform {
 
     private val stagingMutex = Mutex()
 
     override val platformKey: UpdatePlatformKey = detectDesktopUpdatePlatform(osName, osArch)
-    override val supportsInAppInstall: Boolean = platformKey != UpdatePlatformKey.UNSUPPORTED
-    override val supportsSilentUpdate: Boolean = platformKey != UpdatePlatformKey.UNSUPPORTED
+    override val supportsInAppInstall: Boolean = platformKey != UpdatePlatformKey.UNSUPPORTED && !snapManaged
+    override val supportsSilentUpdate: Boolean = platformKey != UpdatePlatformKey.UNSUPPORTED && !snapManaged
 
     override suspend fun downloadToStaging(
         url: String,
@@ -122,6 +128,7 @@ class DesktopAppUpdatePlatform(
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): UpdateDownloadResult? = withContext(Dispatchers.IO) {
         stagingMutex.withLock {
+            if (snapManaged) return@withLock null
             val safeDeltaName = sanitizeUpdateFileName(delta.name, DELTA_EXTENSIONS) ?: return@withLock null
             val safeFullName = sanitizeUpdateFileName(asset.name, ALLOWED_EXTENSIONS) ?: return@withLock null
             val deltaSha = delta.sha256?.trim()?.takeIf { isValidSha256(it) } ?: return@withLock null
@@ -719,6 +726,7 @@ class DesktopAppUpdatePlatform(
     }
 
     private fun launchLinuxInstaller(appImageFile: File): UpdateInstallResult {
+        if (snapManaged) return UpdateInstallResult.Failed("Updates are managed by Snap")
         runCatching { appImageFile.setExecutable(true, true) }
         val targetAppImage = linuxAppImageProvider()
         if (targetAppImage == null || !linuxAppImageWritableCheck(targetAppImage)) {

@@ -30,6 +30,9 @@ fi
 python3 "$SITE_SRC/scripts/build_guide.py"
 python3 "$SITE_SRC/scripts/build_release_notes.py"
 python3 "$SITE_SRC/scripts/build_update_manifest.py"
+if [ -f "tools/installer/sync_snapcraft_yaml.py" ] && [ -f "snap/snapcraft.yaml" ]; then
+    python3 tools/installer/sync_snapcraft_yaml.py
+fi
 
 # Non-blocking reminder when site visuals may be lagging behind UI commits
 python3 - <<'PY' || true

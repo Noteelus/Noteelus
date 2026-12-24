@@ -100,6 +100,61 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun detectsSnapEnvironmentAndDisablesInAppLinuxUpdates() = runTest {
+        assertFalse(isRunningInSnap(null, null))
+        assertFalse(isRunningInSnap("", "   "))
+        assertTrue(isRunningInSnap("/snap/noteelus/1", null))
+        assertTrue(isRunningInSnap(null, "noteelus"))
+
+        val root = Files.createTempDirectory("noteelus-snap-update-test").toFile()
+        try {
+            val fakeAppImage = File(root, "Noteelus-1.0.281-linux-x86_64.AppImage").apply { writeText("appimage") }
+            var processStarted = false
+            val platform = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(MockEngine { error("unexpected download") }),
+                osName = "Linux",
+                osArch = "amd64",
+                stagingDirProvider = { File(root, "staging") },
+                processStarter = {
+                    processStarted = true
+                    error("processStarter must not be invoked when snapManaged=true")
+                },
+                snapManaged = true,
+            )
+
+            assertEquals(UpdatePlatformKey.LINUX_X64, platform.platformKey)
+            assertFalse(platform.supportsInAppInstall)
+            assertFalse(platform.supportsSilentUpdate)
+
+            val deltaResult = platform.downloadDeltaToStaging(
+                asset = UpdateAsset(
+                    name = fakeAppImage.name,
+                    url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.281/${fakeAppImage.name}",
+                    size = 8L,
+                    sha256 = "a".repeat(64),
+                ),
+                delta = UpdateDelta(
+                    fromVersion = "1.0.280",
+                    kind = "file",
+                    name = "Noteelus-delta-1.0.280-to-1.0.281-linux-x64.ndelta",
+                    url = "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.281/Noteelus-delta-1.0.280-to-1.0.281-linux-x64.ndelta",
+                    size = 4L,
+                    sha256 = "b".repeat(64),
+                ),
+                targetVersion = "1.0.281",
+                onProgress = { _, _ -> },
+            )
+            assertNull(deltaResult)
+
+            val installResult = platform.launchInstaller(fakeAppImage.absolutePath)
+            assertIs<UpdateInstallResult.Failed>(installResult)
+            assertFalse(processStarted)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun fetcherReadsManifestAndFallsBackToGitHubApiOn404() = runTest {
         val manifestJson = """
             {
