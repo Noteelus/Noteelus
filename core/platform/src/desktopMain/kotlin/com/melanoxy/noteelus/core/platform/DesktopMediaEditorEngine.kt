@@ -20,11 +20,17 @@ import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
+import java.awt.Color as AwtColor
+import java.awt.Font as AwtFont
+import java.awt.RenderingHints
+import java.awt.geom.RoundRectangle2D
+import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -478,6 +484,118 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         return parts.joinToString(",")
     }
 
+    private fun renderTextEffectOverlayPng(
+        eff: VideoEffectSpan,
+        videoW: Int,
+        videoH: Int,
+        outFile: File,
+    ): Pair<Int, Int>? {
+        val rawText = eff.text
+        if (rawText.isBlank() || videoW <= 2 || videoH <= 2) return null
+        val scale = eff.intensity.coerceIn(0.5f, 2.0f)
+        val fontSizePx = (videoH * 0.052f * scale).coerceAtLeast(12f)
+        val font = AwtFont(AwtFont.SANS_SERIF, AwtFont.BOLD, fontSizePx.roundToInt().coerceAtLeast(12))
+        val hPad = fontSizePx * 0.52f
+        val vPad = fontSizePx * 0.24f
+        val cornerRadius = fontSizePx * 0.32f
+        val margin = (videoH * 0.03f).coerceAtLeast(4f)
+        val maxTextW = (videoW - 2f * (margin + hPad)).coerceAtLeast(40f)
+
+        val scratch = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
+        val scratchG = scratch.createGraphics()
+        val lines = mutableListOf<String>()
+        val fm = try {
+            scratchG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            scratchG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            scratchG.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            scratchG.font = font
+            val metrics = scratchG.fontMetrics
+            for (para in rawText.replace("\r\n", "\n").split('\n')) {
+                if (para.isEmpty()) {
+                    lines += ""
+                    continue
+                }
+                val words = para.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                if (words.isEmpty()) {
+                    lines += ""
+                    continue
+                }
+                var current = ""
+                for (word in words) {
+                    val candidate = if (current.isEmpty()) word else "$current $word"
+                    if (current.isEmpty() || metrics.stringWidth(candidate) <= maxTextW) {
+                        current = candidate
+                    } else {
+                        lines += current
+                        current = word
+                    }
+                }
+                if (current.isNotEmpty()) lines += current
+            }
+            metrics
+        } finally {
+            scratchG.dispose()
+        }
+        if (lines.isEmpty()) return null
+
+        val textW = lines.maxOf { fm.stringWidth(it) }.toFloat().coerceAtLeast(4f).coerceAtMost(maxTextW)
+        val lineH = fm.height.toFloat().coerceAtLeast(fontSizePx)
+        val textH = lineH * lines.size
+        val boxW = textW + 2f * hPad
+        val boxH = textH + 2f * vPad
+        val shadowPad = if (eff.textBackground) 2 else (fontSizePx * 0.36f).coerceAtLeast(4f).roundToInt()
+        val imgW = (kotlin.math.ceil(boxW).toInt() + shadowPad * 2).coerceIn(1, videoW)
+        val imgH = (kotlin.math.ceil(boxH).toInt() + shadowPad * 2).coerceIn(1, videoH)
+
+        val argb = eff.textColorArgb
+        val a = ((argb ushr 24) and 0xFF).let { if (it <= 2) 255 else it }
+        val r = (argb ushr 16) and 0xFF
+        val g = (argb ushr 8) and 0xFF
+        val b = argb and 0xFF
+        val lum = 0.299 * (r / 255.0) + 0.587 * (g / 255.0) + 0.114 * (b / 255.0)
+        val isDark = lum < 0.35
+
+        val img = BufferedImage(imgW, imgH, BufferedImage.TYPE_INT_ARGB)
+        val g2 = img.createGraphics()
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            g2.font = font
+            if (eff.textBackground) {
+                g2.color = if (isDark) AwtColor(255, 255, 255, 224) else AwtColor(17, 24, 39, 189)
+                val arc = (cornerRadius * 2f).coerceAtMost(minOf(boxW, boxH))
+                g2.fill(RoundRectangle2D.Float(shadowPad.toFloat(), shadowPad.toFloat(), boxW, boxH, arc, arc))
+            }
+            val fgColor = AwtColor(r, g, b, a)
+            val shColor = if (isDark) AwtColor(255, 255, 255, 217) else AwtColor(0, 0, 0, 217)
+            val shOffset = (fontSizePx * 0.06f).coerceAtLeast(1f)
+            val baselineStart = shadowPad + vPad + fm.ascent
+            lines.forEachIndexed { idx, line ->
+                val lw = fm.stringWidth(line)
+                val lx = shadowPad + (boxW - lw) * 0.5f
+                val ly = baselineStart + idx * lineH
+                if (!eff.textBackground) {
+                    g2.color = shColor
+                    g2.drawString(line, lx, ly + shOffset)
+                }
+                g2.color = fgColor
+                g2.drawString(line, lx, ly)
+            }
+        } finally {
+            g2.dispose()
+        }
+
+        if (!ImageIO.write(img, "png", outFile)) return null
+        val maxLeft = (videoW - boxW - margin).coerceAtLeast(margin)
+        val maxTop = (videoH - boxH - margin).coerceAtLeast(margin)
+        val boxLeft = (eff.focusX * videoW - boxW * 0.5f).coerceIn(margin, maxLeft)
+        val boxTop = (eff.focusY * videoH - boxH * 0.5f).coerceIn(margin, maxTop)
+        val overlayX = (boxLeft - shadowPad).roundToInt().coerceIn(0, (videoW - imgW).coerceAtLeast(0))
+        val overlayY = (boxTop - shadowPad).roundToInt().coerceIn(0, (videoH - imgH).coerceAtLeast(0))
+        return overlayX to overlayY
+    }
+
     private suspend fun exportWithEffectsFfmpeg(
         ffmpeg: String,
         sourcePath: String,
@@ -675,6 +793,20 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
                 cur = "[$out]"
                 stage++
             }
+            val extraInputFiles = mutableListOf<File>()
+            val texts = plan.visualEffects.filter { it.type == VideoEffectType.TEXT && it.text.isNotBlank() }
+            texts.forEachIndexed { idx, eff ->
+                val pngFile = File(workDir, "text_${idx}.png")
+                val pos = renderTextEffectOverlayPng(eff, w, h, pngFile) ?: return@forEachIndexed
+                extraInputFiles += pngFile
+                val inputIndex = extraInputFiles.size
+                val s = formatSec(eff.startMs)
+                val e = formatSec(eff.endMs)
+                val out = "v${stage}"
+                chains += "${cur}[${inputIndex}:v]overlay=${pos.first}:${pos.second}:eof_action=repeat:enable='between(t,$s,$e)'[$out]"
+                cur = "[$out]"
+                stage++
+            }
             val filterComplex = chains.joinToString(";")
             val finalVideoPad = cur
             val vcCandidates = if (PlatformUtil.current == Platform.MacOS) {
@@ -689,6 +821,9 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
             for (vc in vcCandidates) {
                 val cmd = buildList {
                     addAll(listOf(ffmpeg, "-y", "-v", "error", "-i", baseVideo.absolutePath))
+                    extraInputFiles.forEach { png ->
+                        addAll(listOf("-i", png.absolutePath))
+                    }
                     addAll(listOf("-filter_complex", filterComplex, "-map", finalVideoPad, "-map", "0:a?"))
                     addAll(vc)
                     addAll(listOf("-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", outputPath))

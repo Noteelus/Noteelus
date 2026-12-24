@@ -233,6 +233,12 @@
     <string name="media_editor_video_effect_strength_soft">Слабо</string>
     <string name="media_editor_video_effect_strength_medium">Средне</string>
     <string name="media_editor_video_effect_strength_strong">Сильно</string>
+    <string name="media_editor_video_effect_text">Текст</string>
+    <string name="media_editor_video_effect_text_placeholder">Введите текст…</string>
+    <string name="media_editor_video_effect_text_default">Текст</string>
+    <string name="media_editor_video_effect_text_hint">Перетащите текст на видео для размещения</string>
+    <string name="media_editor_video_effect_text_bg">Фон текста</string>
+    <string name="media_editor_video_effect_done">Готово</string>
     <string name="media_editor_video_effects_track_hint">Двойной клик по дорожке для добавления Зума</string>
     <string name="a11y_media_editor_effects_track">Дорожка видеоэффектов</string>
     <string name="media_editor_image_export_failed">Не удалось обработать изменённое изображение.</string>

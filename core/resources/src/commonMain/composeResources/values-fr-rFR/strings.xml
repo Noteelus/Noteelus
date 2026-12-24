@@ -208,6 +208,12 @@
     <string name="media_editor_video_effect_strength_soft">Doux</string>
     <string name="media_editor_video_effect_strength_medium">Moyen</string>
     <string name="media_editor_video_effect_strength_strong">Fort</string>
+    <string name="media_editor_video_effect_text">Texte</string>
+    <string name="media_editor_video_effect_text_placeholder">Saisir un texte…</string>
+    <string name="media_editor_video_effect_text_default">Texte</string>
+    <string name="media_editor_video_effect_text_hint">Glissez le texte sur la vidéo pour le positionner</string>
+    <string name="media_editor_video_effect_text_bg">Fond du texte</string>
+    <string name="media_editor_video_effect_done">Fermer</string>
     <string name="media_editor_video_effects_track_hint">Double-cliquez sur la piste pour ajouter un Zoom</string>
     <string name="a11y_media_editor_effects_track">Piste d’effets vidéo</string>
     <string name="media_editor_image_export_failed">Impossible de traiter l'image modifiée.</string>

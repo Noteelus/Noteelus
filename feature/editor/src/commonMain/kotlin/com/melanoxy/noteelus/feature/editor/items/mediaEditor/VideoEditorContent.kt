@@ -1,12 +1,13 @@
 package com.melanoxy.noteelus.feature.editor.items.mediaEditor
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -34,12 +35,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
@@ -50,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +66,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -68,12 +78,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isCtrlPressed
@@ -89,12 +106,17 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -103,6 +125,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.DeleteEffectIcon
 import com.melanoxy.noteelus.core.designsystem.icons.EffectBlurIcon
 import com.melanoxy.noteelus.core.designsystem.icons.EffectSpeedIcon
 import com.melanoxy.noteelus.core.designsystem.icons.EffectSpotlightIcon
+import com.melanoxy.noteelus.core.designsystem.icons.EffectTextBgIcon
+import com.melanoxy.noteelus.core.designsystem.icons.EffectTextIcon
 import com.melanoxy.noteelus.core.designsystem.icons.EffectZoomIcon
 import com.melanoxy.noteelus.core.designsystem.icons.EffectsSparkleIcon
 import com.melanoxy.noteelus.core.designsystem.icons.KeepCheckIcon
@@ -133,6 +157,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.VolumeOff
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.VolumeUp
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.resources.Res
@@ -145,12 +170,18 @@ import com.melanoxy.noteelus.core.resources.media_editor_video_audio_track_numbe
 import com.melanoxy.noteelus.core.resources.media_editor_video_cut_segment
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_blur
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_delete
+import com.melanoxy.noteelus.core.resources.media_editor_video_effect_done
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_region_hint
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_speed
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_spotlight
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_strength_medium
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_strength_soft
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_strength_strong
+import com.melanoxy.noteelus.core.resources.media_editor_video_effect_text
+import com.melanoxy.noteelus.core.resources.media_editor_video_effect_text_bg
+import com.melanoxy.noteelus.core.resources.media_editor_video_effect_text_default
+import com.melanoxy.noteelus.core.resources.media_editor_video_effect_text_hint
+import com.melanoxy.noteelus.core.resources.media_editor_video_effect_text_placeholder
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_zoom
 import com.melanoxy.noteelus.core.resources.media_editor_video_effect_zoom_hint
 import com.melanoxy.noteelus.core.resources.media_editor_video_effects_track_hint
@@ -189,6 +220,16 @@ private val EffectZoomBlueDark = Color(0xFF3A96E8)
 private val EffectSpotlightAmber = Color(0xFFD97706)
 private val EffectBlurPurple = Color(0xFF7C3AED)
 private val EffectSpeedEmerald = Color(0xFF059669)
+private val EffectTextRoseLight = Color(0xFFDB2777)
+private val EffectTextRoseDark = Color(0xFFEC4899)
+
+private val TextEffectColorPresets = listOf(
+    0xFFFFFFFF.toInt(),
+    0xFF111827.toInt(),
+    0xFFFACC15.toInt(),
+    0xFF38BDF8.toInt(),
+    0xFFFB7185.toInt(),
+)
 
 private fun effectZoomBlue(isDark: Boolean): Color =
     if (isDark) EffectZoomBlueDark else EffectZoomBlueLight
@@ -198,6 +239,7 @@ private fun effectColorOf(type: VideoEffectType, isDark: Boolean): Color = when 
     VideoEffectType.SPOTLIGHT -> EffectSpotlightAmber
     VideoEffectType.BLUR -> EffectBlurPurple
     VideoEffectType.SPEED -> EffectSpeedEmerald
+    VideoEffectType.TEXT -> if (isDark) EffectTextRoseDark else EffectTextRoseLight
 }
 
 internal data class PendingEffectDrop(
@@ -358,6 +400,7 @@ internal fun VideoEditorContent(
     onTimelineChange: (VideoCutTimeline) -> Unit,
     onEffectsChange: (VideoEffectTimeline) -> Unit = {},
     onSelectEffect: (Long?) -> Unit = {},
+    onEffectTextFocusChanged: (Boolean) -> Unit = {},
     onSelectSegment: (Long) -> Unit,
     onSeek: (Long) -> Unit,
     onStepSeek: (Long) -> Unit,
@@ -398,10 +441,39 @@ internal fun VideoEditorContent(
     var zoomLevel by remember(durationMs) { mutableStateOf(1f) }
     val maxZoom = remember(durationMs) { (durationMs.toFloat() / 10_000f).coerceIn(4f, 512f) }
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+    var addEffectBtnBounds by remember { mutableStateOf(Rect.Zero) }
+    val triggerHoverInteraction = remember { MutableInteractionSource() }
+    val isTriggerHovered by triggerHoverInteraction.collectIsHoveredAsState()
+    val trayHoverInteraction = remember { MutableInteractionSource() }
+    val isTrayHovered by trayHoverInteraction.collectIsHoveredAsState()
+    var isEffectsTrayPinned by remember { mutableStateOf(false) }
+    var isEffectsTrayVisible by remember { mutableStateOf(false) }
+    var dismissedWhileHovered by remember { mutableStateOf(false) }
+    var pendingAutoFocusTextEffectId by remember { mutableStateOf<Long?>(null) }
+    val defaultEffectText = stringResource(Res.string.media_editor_video_effect_text_default)
     val timelineDropGeometry = remember { TimelineDropGeometry() }
     var activeEffectDrag by remember { mutableStateOf<ActiveEffectDrag?>(null) }
+    val textOverlaySizes = remember { mutableStateMapOf<Long, IntSize>() }
     val density = LocalDensity.current
     val dropVerticalSlopPx = with(density) { 18.dp.toPx() }
+
+    LaunchedEffect(isTriggerHovered, isTrayHovered) {
+        if (!isTriggerHovered && !isTrayHovered) {
+            dismissedWhileHovered = false
+        }
+    }
+    LaunchedEffect(isTriggerHovered, isTrayHovered, isEffectsTrayPinned, dismissedWhileHovered, activeEffectDrag) {
+        if (activeEffectDrag != null || isEffectsTrayPinned) {
+            isEffectsTrayVisible = true
+        } else if ((isTriggerHovered || isTrayHovered) && !dismissedWhileHovered) {
+            if (!isEffectsTrayVisible) delay(45L)
+            isEffectsTrayVisible = true
+        } else {
+            delay(180L)
+            isEffectsTrayVisible = false
+        }
+    }
     val pendingDropMs: Long? = activeEffectDrag?.let { drag ->
         mapRootPointerToTimelineMs(
             pointerInRoot = drag.pointerInRoot,
@@ -438,10 +510,26 @@ internal fun VideoEditorContent(
             .map { it to evaluateVideoEffectProgress(it, positionMs) }
             .filter { it.second > 0.001f }
     }
+    val activeTexts = remember(effects, positionMs, selectedEffect, isPlaying) {
+        val list = effects.effects
+            .filter { it.type == VideoEffectType.TEXT && it.text.isNotBlank() }
+            .map { it to evaluateVideoEffectProgress(it, positionMs) }
+            .filter { it.second > 0.001f }
+            .toMutableList()
+        val sel = selectedEffect
+        if (sel?.type == VideoEffectType.TEXT && !isPlaying && sel.text.isNotBlank() &&
+            list.none { it.first.id == sel.id }
+        ) {
+            list += sel to 0.7f
+        }
+        list
+    }
     val activeSpeed = remember(effects, positionMs) { effects.speedAt(positionMs) }
 
     Box(
-        modifier = modifier.onGloballyPositioned { rootCoords = it },
+        modifier = modifier
+            .onGloballyPositioned { if (it.isAttached) rootCoords = it }
+            .onSizeChanged { rootSize = it },
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -461,6 +549,7 @@ internal fun VideoEditorContent(
             val selEff = selectedEffect
             val editZoomFocus = selEff?.type == VideoEffectType.ZOOM && !isPlaying
             val editRegion = (selEff?.type == VideoEffectType.SPOTLIGHT || selEff?.type == VideoEffectType.BLUR) && !isPlaying
+            val editText = selEff?.type == VideoEffectType.TEXT && !isPlaying
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -474,7 +563,7 @@ internal fun VideoEditorContent(
                         .clip(RoundedCornerShape(6.dp))
                         .onSizeChanged { videoBoxSize = it }
                         .then(
-                            if (canPlay && !editZoomFocus && !editRegion) {
+                            if (canPlay && !editZoomFocus && !editRegion && !editText) {
                                 Modifier
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .clickable(onClick = onTogglePlay)
@@ -671,7 +760,100 @@ internal fun VideoEditorContent(
                         }
                     }
 
-                    if (isPreparingPreview || (!isPlaying && canPlay && !editZoomFocus && !editRegion)) {
+                    // Live Text Overlays (outside zoomed Box so they stay in unzoomed output screen coordinates)
+                    if (activeTexts.isNotEmpty() && videoBoxSize.width > 0 && videoBoxSize.height > 0) {
+                        val textAccent = effectColorOf(VideoEffectType.TEXT, Notee.colors.isDark)
+                        Box(Modifier.fillMaxSize()) {
+                            activeTexts.forEach { (span, p) ->
+                                val scale = span.intensity.coerceIn(0.5f, 2.0f)
+                                val fontSizePx = (videoBoxSize.height * 0.052f * scale).coerceAtLeast(11f)
+                                val hPadPx = fontSizePx * 0.52f
+                                val vPadPx = fontSizePx * 0.24f
+                                val cornerPx = fontSizePx * 0.32f
+                                val marginPx = (videoBoxSize.height * 0.03f).coerceAtLeast(4f)
+                                val maxTextW = (videoBoxSize.width - 2f * (marginPx + hPadPx)).coerceAtLeast(40f)
+                                val argb = span.textColorArgb
+                                val a = ((argb ushr 24) and 0xFF).let { if (it <= 2) 255 else it } / 255f
+                                val r = ((argb ushr 16) and 0xFF) / 255f
+                                val g = ((argb ushr 8) and 0xFF) / 255f
+                                val b = (argb and 0xFF) / 255f
+                                val fgColor = Color(red = r, green = g, blue = b, alpha = a)
+                                val lum = 0.299f * r + 0.587f * g + 0.114f * b
+                                val isDarkFg = lum < 0.35f
+                                val bgColor = if (span.textBackground) {
+                                    if (isDarkFg) Color.White.copy(alpha = 0.88f)
+                                    else Color(0xFF111827).copy(alpha = 0.74f)
+                                } else Color.Transparent
+                                val textShadow = if (!span.textBackground) {
+                                    Shadow(
+                                        color = if (isDarkFg) Color.White.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.85f),
+                                        offset = Offset(0f, (fontSizePx * 0.06f).coerceAtLeast(1f)),
+                                        blurRadius = (fontSizePx * 0.16f).coerceAtLeast(2f),
+                                    )
+                                } else null
+                                val measured = textOverlaySizes[span.id] ?: IntSize.Zero
+                                val maxLeft = (videoBoxSize.width - measured.width - marginPx).coerceAtLeast(marginPx)
+                                val maxTop = (videoBoxSize.height - measured.height - marginPx).coerceAtLeast(marginPx)
+                                val leftPx = (span.focusX * videoBoxSize.width - measured.width * 0.5f).coerceIn(marginPx, maxLeft)
+                                val topPx = (span.focusY * videoBoxSize.height - measured.height * 0.5f).coerceIn(marginPx, maxTop)
+                                val isSelectedText = span.id == selEff?.id && !isPlaying
+                                val cornerDp = with(density) { cornerPx.toDp() }
+                                val hPadDp = with(density) { hPadPx.toDp() }
+                                val vPadDp = with(density) { vPadPx.toDp() }
+                                val maxTextWDp = with(density) { maxTextW.toDp() }
+                                val fontSp = with(density) { fontSizePx.toSp() }
+                                Box(
+                                    modifier = Modifier
+                                        .offset { IntOffset(leftPx.roundToInt(), topPx.roundToInt()) }
+                                        .onSizeChanged { textOverlaySizes[span.id] = it }
+                                        .graphicsLayer { alpha = p.coerceIn(0f, 1f) }
+                                        .clip(RoundedCornerShape(cornerDp))
+                                        .background(bgColor)
+                                        .then(
+                                            if (isSelectedText) Modifier.border(1.5.dp, textAccent, RoundedCornerShape(cornerDp))
+                                            else Modifier
+                                        )
+                                        .padding(horizontal = hPadDp, vertical = vPadDp),
+                                ) {
+                                    Text(
+                                        text = span.text,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.widthIn(max = maxTextWDp),
+                                        style = words(fontSp, FontWeight.Bold, fgColor).copy(shadow = textShadow),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Interactive positioning overlay when a Text effect is selected & paused
+                    if (editText && selEff != null && videoBoxSize.width > 0 && videoBoxSize.height > 0) {
+                        val curEff by rememberUpdatedState(selEff)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .pointerInput(selEff.id) {
+                                    detectTapGestures { offset ->
+                                        val fx = (offset.x / size.width.toFloat()).coerceIn(0.06f, 0.94f)
+                                        val fy = (offset.y / size.height.toFloat()).coerceIn(0.06f, 0.94f)
+                                        onEffectsChange(currentEffects.updateEffect(curEff.id) { it.copy(focusX = fx, focusY = fy) })
+                                    }
+                                }
+                                .pointerInput(selEff.id) {
+                                    detectDragGestures { change, dragAmount ->
+                                        change.consume()
+                                        val w = size.width.toFloat().coerceAtLeast(1f)
+                                        val h = size.height.toFloat().coerceAtLeast(1f)
+                                        val nx = (curEff.focusX + dragAmount.x / w).coerceIn(0.06f, 0.94f)
+                                        val ny = (curEff.focusY + dragAmount.y / h).coerceIn(0.06f, 0.94f)
+                                        onEffectsChange(currentEffects.updateEffect(curEff.id) { it.copy(focusX = nx, focusY = ny) })
+                                    }
+                                },
+                        )
+                    }
+
+                    if (isPreparingPreview || (!isPlaying && canPlay && !editZoomFocus && !editRegion && !editText)) {
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
@@ -836,92 +1018,91 @@ internal fun VideoEditorContent(
                     )
                 }
                 if (supportsEffects && durationMs > 0L) {
-                    val addEffectOf: (VideoEffectType) -> Unit = { type ->
-                        val (next, addedId) = currentEffects.addEffect(
-                            type = type,
-                            atMs = currentPositionMs,
-                            totalDurationMs = durationMs,
-                        )
-                        if (addedId != null) {
-                            onEffectsChange(next)
-                            onSelectEffect(addedId)
-                        }
-                    }
-                    ExpandableEffectsActionPill(
-                        draggingType = activeEffectDrag?.type,
-                        onClickEffect = addEffectOf,
-                        onStartDrag = { type, rootPt ->
-                            if (rootPt != null) {
-                                activeEffectDrag = ActiveEffectDrag(type = type, pointerInRoot = rootPt)
-                            }
+                    val triggerColors = Notee.colors
+                    val triggerShape = RoundedCornerShape(CornerShapeInSize)
+                    val triggerRestBg = triggerColors.insetBg.compositeOver(triggerColors.dialogBg)
+                    val triggerBg by animateColorAsState(
+                        when {
+                            isEffectsTrayVisible -> triggerColors.menuLit.compositeOver(triggerRestBg)
+                            else -> triggerRestBg
                         },
-                        onUpdateDrag = { rootPt ->
-                            if (rootPt != null) {
-                                activeEffectDrag = activeEffectDrag?.copy(pointerInRoot = rootPt)
-                            }
-                        },
-                        onFinishDrag = { type, rootPt ->
-                            val dropMs = rootPt?.let { pt ->
-                                mapRootPointerToTimelineMs(
-                                    pointerInRoot = pt,
-                                    viewportBoundsInRoot = timelineDropGeometry.viewportBoundsInRoot,
-                                    padPx = timelineDropGeometry.padPx,
-                                    trackWidthPx = timelineDropGeometry.trackWidthPx,
-                                    scrollX = timelineDropGeometry.scrollX,
-                                    durationMs = durationMs,
-                                    verticalSlopPx = dropVerticalSlopPx,
-                                )
-                            }
-                            activeEffectDrag = null
-                            if (dropMs != null) {
-                                val startMs = computeDroppedEffectStartMs(dropMs, durationMs)
-                                val (next, addedId) = currentEffects.addEffect(
-                                    type = type,
-                                    atMs = startMs,
-                                    totalDurationMs = durationMs,
-                                )
-                                if (addedId != null) {
-                                    onEffectsChange(next)
-                                    onSelectEffect(addedId)
-                                    onSeek(dropMs)
-                                }
-                            }
-                        },
-                        onCancelDrag = { activeEffectDrag = null },
+                        tween(120),
                     )
+                    val triggerBorder by animateColorAsState(
+                        if (isEffectsTrayVisible) triggerColors.accent.copy(alpha = 0.55f) else triggerColors.dividerSoft,
+                        tween(120),
+                    )
+                    val addEffectLabel = stringResource(Res.string.media_editor_video_add_effect)
+                    Row(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .onGloballyPositioned { if (it.isAttached) addEffectBtnBounds = it.boundsInRoot() }
+                            .clip(triggerShape)
+                            .background(triggerBg)
+                            .border(1.dp, triggerBorder, triggerShape)
+                            .hoverable(triggerHoverInteraction)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics { contentDescription = addEffectLabel }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = {
+                                    when {
+                                        isEffectsTrayPinned -> {
+                                            isEffectsTrayPinned = false
+                                            isEffectsTrayVisible = false
+                                            dismissedWhileHovered = true
+                                        }
+                                        isEffectsTrayVisible -> {
+                                            isEffectsTrayPinned = true
+                                        }
+                                        else -> {
+                                            dismissedWhileHovered = false
+                                            isEffectsTrayPinned = true
+                                            isEffectsTrayVisible = true
+                                        }
+                                    }
+                                },
+                            )
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = EffectsSparkleIcon,
+                            contentDescription = null,
+                            tint = if (isEffectsTrayVisible) triggerColors.accent else triggerColors.textFaded,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = addEffectLabel,
+                            maxLines = 1,
+                            style = words(12.5.sp, FontWeight.Medium, triggerColors.textDefault),
+                        )
+                    }
                 }
             }
         }
 
-        if (selectedEffect != null && supportsEffects) {
-            Spacer(Modifier.height(8.dp))
-            VideoEffectInspectorBar(
-                effect = selectedEffect,
-                isNarrow = isNarrow,
-                onUpdate = { transform ->
-                    onEffectsChange(currentEffects.updateEffect(selectedEffect.id, transform))
-                },
-                onDelete = {
-                    onEffectsChange(currentEffects.removeEffect(selectedEffect.id))
-                    onSelectEffect(null)
-                },
-            )
-        }
-
         Spacer(Modifier.height(8.dp))
 
-        // Multi-track Effects + Filmstrip Timeline with zoom & horizontal scroll
+        // Multi-track Effects + Filmstrip Timeline with integrated contextual effect editor
         VideoCutFilmstripTimeline(
             durationMs = durationMs,
             thumbnails = thumbnails,
             timeline = timeline,
             effects = effects,
             selectedEffectId = selectedEffectId,
+            pendingAutoFocusTextEffectId = pendingAutoFocusTextEffectId,
+            onClearAutoFocusText = { pendingAutoFocusTextEffectId = null },
+            onEffectTextFocusChanged = onEffectTextFocusChanged,
             supportsEffects = supportsEffects,
             selectedSegmentId = selectedSegment?.id ?: -1L,
             positionMs = positionMs,
             isPlaying = isPlaying,
             supportsExport = supportsExport,
+            isNarrow = isNarrow,
             zoomLevel = zoomLevel,
             maxZoom = maxZoom,
             onZoomChange = { zoomLevel = it.coerceIn(1f, maxZoom) },
@@ -950,6 +1131,15 @@ internal fun VideoEditorContent(
 
         val hintText = when {
             !supportsExport -> stringResource(Res.string.media_editor_video_export_unavailable)
+            selectedEffect != null && supportsEffects -> {
+                val effectHint = when (selectedEffect.type) {
+                    VideoEffectType.ZOOM -> stringResource(Res.string.media_editor_video_effect_zoom_hint)
+                    VideoEffectType.SPOTLIGHT, VideoEffectType.BLUR -> stringResource(Res.string.media_editor_video_effect_region_hint)
+                    VideoEffectType.TEXT -> stringResource(Res.string.media_editor_video_effect_text_hint)
+                    VideoEffectType.SPEED -> effectLabelOf(VideoEffectType.SPEED)
+                }
+                "$effectHint · ${formatVideoTimeMs(selectedEffect.startMs)} – ${formatVideoTimeMs(selectedEffect.endMs)}"
+            }
             video == null && durationMs > 0L -> stringResource(Res.string.media_editor_video_frame_preview_hint)
             !isNarrow -> stringResource(Res.string.media_editor_video_hint)
             else -> null
@@ -957,6 +1147,8 @@ internal fun VideoEditorContent(
         if (hintText != null) {
             Text(
                 text = hintText,
+                maxLines = if (!supportsExport) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
                 style = if (!supportsExport) {
                     words(12.sp, FontWeight.Medium, Notee.colors.error)
                 } else {
@@ -967,10 +1159,125 @@ internal fun VideoEditorContent(
         }
         }
 
+        // Out-of-flow floating effects tray anchored directly above "Ajouter un effet"
+        val validRootCoords = rootCoords?.takeIf { it.isAttached }
+        if (supportsEffects && durationMs > 0L && validRootCoords != null && !addEffectBtnBounds.isEmpty) {
+            var traySize by remember { mutableStateOf(IntSize.Zero) }
+            val rootPos = validRootCoords.positionInRoot()
+            val btnLocalTop = addEffectBtnBounds.top - rootPos.y
+            val btnLocalRight = addEffectBtnBounds.right - rootPos.x
+            val rawX = (btnLocalRight - traySize.width).roundToInt()
+            val clampedX = rawX.coerceIn(0, (rootSize.width - traySize.width).coerceAtLeast(0))
+            val clampedY = (btnLocalTop - traySize.height).roundToInt().coerceAtLeast(0)
+            val maxTrayWidthDp = with(density) { rootSize.width.coerceAtLeast(160).toDp() }
+            val trayShape = RoundedCornerShape(CornerShapeInSize)
+            val colors = Notee.colors
+
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(clampedX, clampedY) }
+                    .onSizeChanged { traySize = it }
+                    .hoverable(trayHoverInteraction)
+                    .graphicsLayer { alpha = if (activeEffectDrag != null) 0f else 1f },
+            ) {
+                AnimatedVisibility(
+                    visible = isEffectsTrayVisible,
+                    enter = fadeIn(tween(130)) + slideInVertically(tween(130)) { it / 4 },
+                    exit = fadeOut(tween(100)),
+                ) {
+                    Box(modifier = Modifier.padding(bottom = 6.dp)) {
+                        FlowRow(
+                            modifier = Modifier
+                                .widthIn(max = maxTrayWidthDp)
+                                .shadow(8.dp, trayShape)
+                                .clip(trayShape)
+                                .background(colors.dialogBg)
+                                .border(1.dp, colors.dividerSoft, trayShape)
+                                .padding(horizontal = 5.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            VideoEffectType.entries.forEach { type ->
+                                ExpandableEffectDraggableChip(
+                                    type = type,
+                                    isDragging = activeEffectDrag?.type == type,
+                                    onClick = {
+                                        isEffectsTrayPinned = false
+                                        isEffectsTrayVisible = false
+                                        dismissedWhileHovered = true
+                                        val (next, addedId) = currentEffects.addEffect(
+                                            type = type,
+                                            atMs = currentPositionMs,
+                                            totalDurationMs = durationMs,
+                                            defaultText = if (type == VideoEffectType.TEXT) defaultEffectText else "",
+                                        )
+                                        if (addedId != null) {
+                                            onEffectsChange(next)
+                                            onSelectEffect(addedId)
+                                            if (type == VideoEffectType.TEXT) {
+                                                pendingAutoFocusTextEffectId = addedId
+                                            }
+                                        }
+                                    },
+                                    onStartDrag = { pt ->
+                                        if (pt != null) {
+                                            activeEffectDrag = ActiveEffectDrag(type = type, pointerInRoot = pt)
+                                        }
+                                    },
+                                    onUpdateDrag = { pt ->
+                                        if (pt != null) {
+                                            activeEffectDrag = activeEffectDrag?.copy(pointerInRoot = pt)
+                                        }
+                                    },
+                                    onFinishDrag = { pt ->
+                                        val dropMs = pt?.let { dropPt ->
+                                            mapRootPointerToTimelineMs(
+                                                pointerInRoot = dropPt,
+                                                viewportBoundsInRoot = timelineDropGeometry.viewportBoundsInRoot,
+                                                padPx = timelineDropGeometry.padPx,
+                                                trackWidthPx = timelineDropGeometry.trackWidthPx,
+                                                scrollX = timelineDropGeometry.scrollX,
+                                                durationMs = durationMs,
+                                                verticalSlopPx = dropVerticalSlopPx,
+                                            )
+                                        }
+                                        activeEffectDrag = null
+                                        isEffectsTrayPinned = false
+                                        isEffectsTrayVisible = false
+                                        dismissedWhileHovered = true
+                                        if (dropMs != null) {
+                                            val startMs = computeDroppedEffectStartMs(dropMs, durationMs)
+                                            val (next, addedId) = currentEffects.addEffect(
+                                                type = type,
+                                                atMs = startMs,
+                                                totalDurationMs = durationMs,
+                                                defaultText = if (type == VideoEffectType.TEXT) defaultEffectText else "",
+                                            )
+                                            if (addedId != null) {
+                                                onEffectsChange(next)
+                                                onSelectEffect(addedId)
+                                                onSeek(dropMs)
+                                                if (type == VideoEffectType.TEXT) {
+                                                    pendingAutoFocusTextEffectId = addedId
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onCancelDrag = {
+                                        activeEffectDrag = null
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Floating drag ghost pill while dragging an effect onto the timeline
         val drag = activeEffectDrag
         if (drag != null) {
-            val localPt = rootCoords?.let { drag.pointerInRoot - it.positionInRoot() }
+            val localPt = rootCoords?.takeIf { it.isAttached }?.let { drag.pointerInRoot - it.positionInRoot() }
             if (localPt != null) {
                 var ghostSize by remember { mutableStateOf(IntSize.Zero) }
                 val ghostColor = effectColorOf(drag.type, Notee.colors.isDark)
@@ -1017,6 +1324,7 @@ private fun effectIconOf(type: VideoEffectType): ImageVector = when (type) {
     VideoEffectType.SPOTLIGHT -> EffectSpotlightIcon
     VideoEffectType.BLUR -> EffectBlurIcon
     VideoEffectType.SPEED -> EffectSpeedIcon
+    VideoEffectType.TEXT -> EffectTextIcon
 }
 
 @Composable
@@ -1025,124 +1333,7 @@ private fun effectLabelOf(type: VideoEffectType): String = when (type) {
     VideoEffectType.SPOTLIGHT -> stringResource(Res.string.media_editor_video_effect_spotlight)
     VideoEffectType.BLUR -> stringResource(Res.string.media_editor_video_effect_blur)
     VideoEffectType.SPEED -> stringResource(Res.string.media_editor_video_effect_speed)
-}
-
-@Composable
-private fun ExpandableEffectsActionPill(
-    draggingType: VideoEffectType?,
-    onClickEffect: (VideoEffectType) -> Unit,
-    onStartDrag: (VideoEffectType, Offset?) -> Unit,
-    onUpdateDrag: (Offset?) -> Unit,
-    onFinishDrag: (VideoEffectType, Offset?) -> Unit,
-    onCancelDrag: () -> Unit,
-) {
-    val colors = Notee.colors
-    val pillInteraction = remember { MutableInteractionSource() }
-    val isHovered by pillInteraction.collectIsHoveredAsState()
-    var isPinnedOpen by remember { mutableStateOf(false) }
-    var isExpanded by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isHovered, isPinnedOpen, draggingType) {
-        if (isHovered || isPinnedOpen || draggingType != null) {
-            isExpanded = true
-        } else {
-            delay(220L)
-            isExpanded = false
-        }
-    }
-
-    val shape = RoundedCornerShape(CornerShapeInSize)
-    val restBg = colors.insetBg.compositeOver(colors.dialogBg)
-    val bg by animateColorAsState(
-        if (isExpanded) colors.menuLit.compositeOver(restBg) else restBg,
-        tween(140),
-    )
-    val borderColor by animateColorAsState(
-        if (isExpanded) colors.accent.copy(alpha = 0.55f) else colors.dividerSoft,
-        tween(140),
-    )
-    val addEffectLabel = stringResource(Res.string.media_editor_video_add_effect)
-
-    Row(
-        modifier = Modifier
-            .height(34.dp)
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, borderColor, shape)
-            .hoverable(pillInteraction),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .pointerHoverIcon(PointerIcon.Hand)
-                .semantics { contentDescription = addEffectLabel }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = { isPinnedOpen = !isPinnedOpen },
-                )
-                .padding(horizontal = if (isExpanded) 9.dp else 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = EffectsSparkleIcon,
-                contentDescription = null,
-                tint = if (isExpanded) colors.accent else colors.textFaded,
-                modifier = Modifier.size(15.dp),
-            )
-            AnimatedVisibility(
-                visible = !isExpanded,
-                enter = expandHorizontally(tween(140)) + fadeIn(tween(120)),
-                exit = shrinkHorizontally(tween(120)) + fadeOut(tween(90)),
-            ) {
-                Text(
-                    text = addEffectLabel,
-                    maxLines = 1,
-                    style = words(12.5.sp, FontWeight.Medium, colors.textDefault),
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = isExpanded,
-            enter = expandHorizontally(tween(180)) + fadeIn(tween(140)),
-            exit = shrinkHorizontally(tween(150)) + fadeOut(tween(100)),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(end = 5.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(16.dp)
-                        .background(colors.dividerSoft),
-                )
-                Spacer(Modifier.width(1.dp))
-                VideoEffectType.entries.forEach { type ->
-                    ExpandableEffectDraggableChip(
-                        type = type,
-                        isDragging = draggingType == type,
-                        onClick = {
-                            isPinnedOpen = false
-                            onClickEffect(type)
-                        },
-                        onStartDrag = { pt -> onStartDrag(type, pt) },
-                        onUpdateDrag = onUpdateDrag,
-                        onFinishDrag = { pt ->
-                            isPinnedOpen = false
-                            onFinishDrag(type, pt)
-                        },
-                        onCancelDrag = onCancelDrag,
-                    )
-                }
-            }
-        }
-    }
+    VideoEffectType.TEXT -> stringResource(Res.string.media_editor_video_effect_text)
 }
 
 @Composable
@@ -1182,25 +1373,25 @@ private fun ExpandableEffectDraggableChip(
 
     Row(
         modifier = Modifier
-            .height(26.dp)
+            .height(28.dp)
             .graphicsLayer { alpha = if (isDragging) 0.45f else 1f }
             .clip(chipShape)
             .background(chipBg)
             .border(1.dp, chipBorder, chipShape)
             .hoverable(chipInteraction)
             .pointerHoverIcon(PointerIcon.Hand)
-            .onGloballyPositioned { chipCoords = it }
+            .onGloballyPositioned { if (it.isAttached) chipCoords = it }
             .pointerInput(type) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var dragging = false
                     var finished = false
-                    var lastRoot = chipCoords?.localToRoot(down.position)
+                    var lastRoot = chipCoords?.takeIf { it.isAttached }?.localToRoot(down.position)
                     try {
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            lastRoot = chipCoords?.localToRoot(change.position) ?: lastRoot
+                            lastRoot = chipCoords?.takeIf { it.isAttached }?.localToRoot(change.position) ?: lastRoot
                             if (!change.pressed) {
                                 finished = true
                                 if (dragging) {
@@ -1232,148 +1423,336 @@ private fun ExpandableEffectDraggableChip(
                     }
                 }
             }
-            .padding(horizontal = 7.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = effectColor,
-            modifier = Modifier.size(13.dp),
+            modifier = Modifier.size(14.dp),
         )
         Text(
             text = label,
             maxLines = 1,
-            style = words(11.5.sp, FontWeight.Medium, colors.textDefault),
+            style = words(12.sp, FontWeight.Medium, colors.textDefault),
         )
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun VideoEffectInspectorBar(
+private fun VideoEffectInspectorPill(
     effect: VideoEffectSpan,
     isNarrow: Boolean,
+    autoFocusText: Boolean,
+    onAutoFocusConsumed: () -> Unit,
+    onTextFocusChanged: (Boolean) -> Unit,
     onUpdate: ((VideoEffectSpan) -> VideoEffectSpan) -> Unit,
     onDelete: () -> Unit,
+    onDone: () -> Unit,
 ) {
     val colors = Notee.colors
     val accentColor = effectColorOf(effect.type, colors.isDark)
-    val typeLabel = when (effect.type) {
-        VideoEffectType.ZOOM -> stringResource(Res.string.media_editor_video_effect_zoom)
-        VideoEffectType.SPOTLIGHT -> stringResource(Res.string.media_editor_video_effect_spotlight)
-        VideoEffectType.BLUR -> stringResource(Res.string.media_editor_video_effect_blur)
-        VideoEffectType.SPEED -> stringResource(Res.string.media_editor_video_effect_speed)
-    }
-    val typeIcon = when (effect.type) {
-        VideoEffectType.ZOOM -> EffectZoomIcon
-        VideoEffectType.SPOTLIGHT -> EffectSpotlightIcon
-        VideoEffectType.BLUR -> EffectBlurIcon
-        VideoEffectType.SPEED -> EffectSpeedIcon
-    }
+    val typeLabel = effectLabelOf(effect.type)
+    val typeIcon = effectIconOf(effect.type)
     val shape = RoundedCornerShape(CornerShapeInSize)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.insetBg.compositeOver(colors.dialogBg))
-            .border(1.dp, accentColor.copy(alpha = 0.45f), shape)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        FlowRow(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.padding(end = 4.dp),
-            ) {
-                Icon(
-                    imageVector = typeIcon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = typeLabel,
-                    style = words(12.sp, FontWeight.SemiBold, colors.textDefault),
-                )
-            }
-            when (effect.type) {
-                VideoEffectType.ZOOM -> {
-                    listOf(1.25f to "125%", 1.5f to "150%", 2.0f to "200%", 2.5f to "250%").forEach { (value, label) ->
-                        val active = abs(effect.intensity - value) < 0.06f
-                        InspectorPresetChip(label = label, active = active, accentColor = accentColor) {
-                            onUpdate { it.copy(intensity = value) }
-                        }
-                    }
-                }
-                VideoEffectType.SPOTLIGHT -> {
-                    val presets = listOf(
-                        0.45f to stringResource(Res.string.media_editor_video_effect_strength_soft),
-                        0.65f to stringResource(Res.string.media_editor_video_effect_strength_medium),
-                        0.82f to stringResource(Res.string.media_editor_video_effect_strength_strong),
-                    )
-                    presets.forEach { (value, label) ->
-                        val active = abs(effect.intensity - value) < 0.06f
-                        InspectorPresetChip(label = label, active = active, accentColor = accentColor) {
-                            onUpdate { it.copy(intensity = value) }
-                        }
-                    }
-                }
-                VideoEffectType.BLUR -> {
-                    val presets = listOf(
-                        0.4f to stringResource(Res.string.media_editor_video_effect_strength_soft),
-                        0.7f to stringResource(Res.string.media_editor_video_effect_strength_medium),
-                        1.0f to stringResource(Res.string.media_editor_video_effect_strength_strong),
-                    )
-                    presets.forEach { (value, label) ->
-                        val active = abs(effect.intensity - value) < 0.06f
-                        InspectorPresetChip(label = label, active = active, accentColor = accentColor) {
-                            onUpdate { it.copy(intensity = value) }
-                        }
-                    }
-                }
-                VideoEffectType.SPEED -> {
-                    listOf(0.5f to "0.5×", 1.5f to "1.5×", 2.0f to "2×", 3.0f to "3×").forEach { (value, label) ->
-                        val active = abs(effect.intensity - value) < 0.06f
-                        InspectorPresetChip(label = label, active = active, accentColor = accentColor) {
-                            onUpdate { it.copy(intensity = value) }
-                        }
-                    }
-                }
-            }
-            if (!isNarrow) {
-                val hint = when (effect.type) {
-                    VideoEffectType.ZOOM -> stringResource(Res.string.media_editor_video_effect_zoom_hint)
-                    VideoEffectType.SPOTLIGHT, VideoEffectType.BLUR -> stringResource(Res.string.media_editor_video_effect_region_hint)
-                    VideoEffectType.SPEED -> "${formatVideoTimeMs(effect.startMs)} – ${formatVideoTimeMs(effect.endMs)}"
-                }
-                Text(
-                    text = hint,
-                    style = quiet(11.sp),
-                    modifier = Modifier.padding(start = 6.dp, top = 4.dp),
-                )
-            }
-        }
-        val deleteTooltip = stringResource(Res.string.media_editor_video_effect_delete)
-        EditorPillChip(
-            modifier = Modifier.size(28.dp),
-            tooltip = deleteTooltip,
-            onClick = onDelete,
+    val bg = colors.insetBg.compositeOver(colors.dialogBg)
+
+    val inspectorDivider: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 3.dp)
+                .width(1.dp)
+                .height(16.dp)
+                .background(colors.dividerSoft),
+        )
+    }
+
+    val controls: @Composable () -> Unit = {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 2.dp),
         ) {
             Icon(
-                imageVector = DeleteEffectIcon,
+                imageVector = typeIcon,
                 contentDescription = null,
-                tint = colors.error,
+                tint = accentColor,
                 modifier = Modifier.size(14.dp),
             )
+            if (effect.type != VideoEffectType.TEXT) {
+                Text(
+                    text = typeLabel,
+                    maxLines = 1,
+                    style = words(11.5.sp, FontWeight.SemiBold, colors.textDefault),
+                )
+            }
         }
+        if (effect.type != VideoEffectType.TEXT) {
+            inspectorDivider()
+        }
+        when (effect.type) {
+            VideoEffectType.ZOOM -> {
+                listOf(1.25f to "125%", 1.5f to "150%", 2.0f to "200%", 2.5f to "250%").forEach { (value, label) ->
+                    InspectorPresetChip(
+                        label = label,
+                        active = abs(effect.intensity - value) < 0.06f,
+                        accentColor = accentColor,
+                    ) { onUpdate { it.copy(intensity = value) } }
+                }
+            }
+            VideoEffectType.SPOTLIGHT -> {
+                listOf(
+                    0.45f to stringResource(Res.string.media_editor_video_effect_strength_soft),
+                    0.65f to stringResource(Res.string.media_editor_video_effect_strength_medium),
+                    0.82f to stringResource(Res.string.media_editor_video_effect_strength_strong),
+                ).forEach { (value, label) ->
+                    InspectorPresetChip(
+                        label = label,
+                        active = abs(effect.intensity - value) < 0.06f,
+                        accentColor = accentColor,
+                    ) { onUpdate { it.copy(intensity = value) } }
+                }
+            }
+            VideoEffectType.BLUR -> {
+                listOf(
+                    0.4f to stringResource(Res.string.media_editor_video_effect_strength_soft),
+                    0.7f to stringResource(Res.string.media_editor_video_effect_strength_medium),
+                    1.0f to stringResource(Res.string.media_editor_video_effect_strength_strong),
+                ).forEach { (value, label) ->
+                    InspectorPresetChip(
+                        label = label,
+                        active = abs(effect.intensity - value) < 0.06f,
+                        accentColor = accentColor,
+                    ) { onUpdate { it.copy(intensity = value) } }
+                }
+            }
+            VideoEffectType.SPEED -> {
+                listOf(0.5f to "0.5×", 1.5f to "1.5×", 2.0f to "2×", 3.0f to "3×").forEach { (value, label) ->
+                    InspectorPresetChip(
+                        label = label,
+                        active = abs(effect.intensity - value) < 0.06f,
+                        accentColor = accentColor,
+                    ) { onUpdate { it.copy(intensity = value) } }
+                }
+            }
+            VideoEffectType.TEXT -> {
+                val focusRequester = remember(effect.id) { FocusRequester() }
+                val focusManager = LocalFocusManager.current
+                val placeholder = stringResource(Res.string.media_editor_video_effect_text_placeholder)
+                var textFieldValue by remember(effect.id) {
+                    mutableStateOf(
+                        TextFieldValue(
+                            text = effect.text,
+                            selection = if (autoFocusText) TextRange(0, effect.text.length) else TextRange(effect.text.length),
+                        )
+                    )
+                }
+                LaunchedEffect(effect.text) {
+                    if (textFieldValue.text != effect.text) {
+                        textFieldValue = textFieldValue.copy(text = effect.text)
+                    }
+                }
+                LaunchedEffect(effect.id, autoFocusText) {
+                    if (autoFocusText) {
+                        textFieldValue = textFieldValue.copy(selection = TextRange(0, textFieldValue.text.length))
+                        runCatching { focusRequester.requestFocus() }
+                        onAutoFocusConsumed()
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .widthIn(min = 112.dp, max = 185.dp)
+                        .height(24.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.dialogBg)
+                        .border(1.dp, colors.dividerSoft, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 7.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (textFieldValue.text.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = words(11.5.sp, FontWeight.Normal, colors.textHint),
+                        )
+                    }
+                    BasicTextField(
+                        value = textFieldValue,
+                        onValueChange = { next ->
+                            textFieldValue = next
+                            if (next.text != effect.text) {
+                                onUpdate { it.copy(text = next.text) }
+                            }
+                        },
+                        singleLine = true,
+                        textStyle = words(11.5.sp, FontWeight.Medium, colors.textDefault),
+                        cursorBrush = SolidColor(accentColor),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { onTextFocusChanged(it.isFocused) }
+                            .onPreviewKeyEvent { keyEvent ->
+                                if (keyEvent.type == KeyEventType.KeyDown &&
+                                    (keyEvent.key == Key.Escape || keyEvent.key == Key.Enter)
+                                ) {
+                                    focusManager.clearFocus()
+                                    true
+                                } else false
+                            },
+                    )
+                }
+                inspectorDivider()
+                listOf(0.75f to "S", 1.0f to "M", 1.4f to "L").forEach { (value, label) ->
+                    InspectorPresetChip(
+                        label = label,
+                        active = abs(effect.intensity - value) < 0.1f,
+                        accentColor = accentColor,
+                    ) { onUpdate { it.copy(intensity = value) } }
+                }
+                inspectorDivider()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    TextEffectColorPresets.forEach { swatchArgb ->
+                        val active = effect.textColorArgb == swatchArgb
+                        val swatchColor = Color(swatchArgb)
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = if (active) 1.5.dp else 0.dp,
+                                    color = if (active) accentColor else Color.Transparent,
+                                    shape = CircleShape,
+                                )
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button) {
+                                    onUpdate { it.copy(textColorArgb = swatchArgb) }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(13.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .border(1.dp, colors.dividerSoft, CircleShape),
+                            )
+                        }
+                    }
+                }
+                val bgTooltip = stringResource(Res.string.media_editor_video_effect_text_bg)
+                NoteeTooltip(labelResourceId = null, label = bgTooltip) {
+                    val bgHover = remember { MutableInteractionSource() }
+                    val hovered by bgHover.collectIsHoveredAsState()
+                    val active = effect.textBackground
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(
+                                when {
+                                    active -> accentColor
+                                    hovered -> colors.menuLit
+                                    else -> Color.Transparent
+                                }
+                            )
+                            .hoverable(bgHover)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics { contentDescription = bgTooltip }
+                            .clickable(interactionSource = bgHover, indication = null, role = Role.Button) {
+                                onUpdate { it.copy(textBackground = !it.textBackground) }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = EffectTextBgIcon,
+                            contentDescription = null,
+                            tint = if (active) Color.White else colors.textFaded,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+        }
+        inspectorDivider()
+        val deleteTooltip = stringResource(Res.string.media_editor_video_effect_delete)
+        NoteeTooltip(labelResourceId = null, label = deleteTooltip) {
+            val delHover = remember { MutableInteractionSource() }
+            val hovered by delHover.collectIsHoveredAsState()
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (hovered) colors.error.copy(alpha = 0.12f) else Color.Transparent)
+                    .hoverable(delHover)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { contentDescription = deleteTooltip }
+                    .clickable(interactionSource = delHover, indication = null, role = Role.Button, onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = DeleteEffectIcon,
+                    contentDescription = null,
+                    tint = if (hovered) colors.error else colors.textFaded,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        val doneTooltip = stringResource(Res.string.media_editor_video_effect_done)
+        NoteeTooltip(labelResourceId = null, label = doneTooltip) {
+            val doneHover = remember { MutableInteractionSource() }
+            val hovered by doneHover.collectIsHoveredAsState()
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (hovered) colors.menuLit else Color.Transparent)
+                    .hoverable(doneHover)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { contentDescription = doneTooltip }
+                    .clickable(interactionSource = doneHover, indication = null, role = Role.Button, onClick = onDone),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = NoteeIconPack.X,
+                    contentDescription = null,
+                    tint = if (hovered) colors.textDefault else colors.textFaded,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
+        }
+    }
+
+    if (isNarrow) {
+        FlowRow(
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .clip(shape)
+                .background(bg)
+                .border(1.dp, colors.dividerSoft, shape)
+                .padding(horizontal = 4.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) { controls() }
+    } else {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .clip(shape)
+                .background(bg)
+                .border(1.dp, colors.dividerSoft, shape)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) { controls() }
     }
 }
 
@@ -1385,21 +1764,36 @@ private fun InspectorPresetChip(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     val shape = RoundedCornerShape(6.dp)
+    val bg by animateColorAsState(
+        when {
+            active -> accentColor
+            hovered -> colors.menuLit
+            else -> Color.Transparent
+        },
+        tween(110),
+    )
     Box(
         modifier = Modifier
             .height(24.dp)
             .clip(shape)
-            .background(if (active) accentColor else colors.dialogBg)
-            .border(1.dp, if (active) accentColor else colors.dividerSoft, shape)
+            .background(bg)
+            .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = words(11.sp, if (active) FontWeight.SemiBold else FontWeight.Medium, if (active) Color.White else colors.textDefault),
+            maxLines = 1,
+            style = words(
+                size = 11.sp,
+                weight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (active) Color.White else colors.textDefault,
+            ),
         )
     }
 }
@@ -1412,11 +1806,15 @@ private fun VideoCutFilmstripTimeline(
     timeline: VideoCutTimeline,
     effects: VideoEffectTimeline = VideoEffectTimeline(),
     selectedEffectId: Long? = null,
+    pendingAutoFocusTextEffectId: Long? = null,
+    onClearAutoFocusText: () -> Unit = {},
+    onEffectTextFocusChanged: (Boolean) -> Unit = {},
     supportsEffects: Boolean = false,
     selectedSegmentId: Long,
     positionMs: Long,
     isPlaying: Boolean,
     supportsExport: Boolean,
+    isNarrow: Boolean = false,
     zoomLevel: Float,
     maxZoom: Float,
     onZoomChange: (Float) -> Unit,
@@ -1434,6 +1832,7 @@ private fun VideoCutFilmstripTimeline(
     val effectsTrackHint = stringResource(Res.string.media_editor_video_effects_track_hint)
     val spotlightLabel = stringResource(Res.string.media_editor_video_effect_spotlight)
     val blurLabel = stringResource(Res.string.media_editor_video_effect_blur)
+    val textEffectLabel = stringResource(Res.string.media_editor_video_effect_text)
     val accent = Notee.colors.accent
     val colors = Notee.colors
     val handleHitPx = with(density) { 12.dp.toPx() }
@@ -1523,47 +1922,75 @@ private fun VideoCutFilmstripTimeline(
                 },
         ) {
             if (durationMs > 0L) {
+                val activeSelectedEffectId = if (supportsEffects) effects.effectById(selectedEffectId)?.id else null
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val canSetStart = supportsExport && timeline.trimStart(positionMs) != timeline
-                        val canSetEnd = supportsExport && timeline.trimEnd(positionMs) != timeline
-                        TimelineSmallChip(
-                            icon = TrimStartIcon,
-                            label = stringResource(Res.string.media_editor_video_set_start),
-                            tooltip = stringResource(Res.string.media_editor_video_set_start_tooltip),
-                            enabled = canSetStart,
-                            onClick = { applyVideoTrimStart(timeline, positionMs, onTimelineChange, onSelectSegment) },
-                        )
-                        TimelineSmallChip(
-                            icon = TrimEndIcon,
-                            label = stringResource(Res.string.media_editor_video_set_end),
-                            tooltip = stringResource(Res.string.media_editor_video_set_end_tooltip),
-                            enabled = canSetEnd,
-                            onClick = { applyVideoTrimEnd(timeline, positionMs, onTimelineChange, onSelectSegment) },
-                        )
-                        if (zoomLevel > 1.01f && trackWidthPx > 0f) {
-                            val totalSpanPx = trackWidthPx + with(density) { 16.dp.toPx() }
-                            val visStartMs = ((scrollState.value.toFloat() / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
-                            val visEndMs = (((scrollState.value.toFloat() + viewportWidthPx) / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
-                            Text(
-                                text = "${noteeTimeOf(visStartMs)} – ${noteeTimeOf(visEndMs)}",
-                                style = quiet(11.5.sp),
+                    AnimatedContent(
+                        targetState = activeSelectedEffectId,
+                        transitionSpec = { fadeIn(tween(130)) togetherWith fadeOut(tween(90)) },
+                        label = "timelineHeaderInspector",
+                    ) { targetEffId ->
+                        val targetEff = targetEffId?.let { currentEffects.effectById(it) }
+                        if (targetEff != null && supportsEffects) {
+                            VideoEffectInspectorPill(
+                                effect = targetEff,
+                                isNarrow = isNarrow,
+                                autoFocusText = pendingAutoFocusTextEffectId == targetEff.id,
+                                onAutoFocusConsumed = onClearAutoFocusText,
+                                onTextFocusChanged = onEffectTextFocusChanged,
+                                onUpdate = { transform ->
+                                    currentOnEffectsChange(currentEffects.updateEffect(targetEff.id, transform))
+                                },
+                                onDelete = {
+                                    currentOnEffectsChange(currentEffects.removeEffect(targetEff.id))
+                                    currentOnSelectEffect(null)
+                                },
+                                onDone = { currentOnSelectEffect(null) },
                             )
+                        } else {
+                            Row(
+                                modifier = Modifier.height(32.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val canSetStart = supportsExport && timeline.trimStart(positionMs) != timeline
+                                val canSetEnd = supportsExport && timeline.trimEnd(positionMs) != timeline
+                                TimelineSmallChip(
+                                    icon = TrimStartIcon,
+                                    label = stringResource(Res.string.media_editor_video_set_start),
+                                    tooltip = stringResource(Res.string.media_editor_video_set_start_tooltip),
+                                    enabled = canSetStart,
+                                    onClick = { applyVideoTrimStart(timeline, positionMs, onTimelineChange, onSelectSegment) },
+                                )
+                                TimelineSmallChip(
+                                    icon = TrimEndIcon,
+                                    label = stringResource(Res.string.media_editor_video_set_end),
+                                    tooltip = stringResource(Res.string.media_editor_video_set_end_tooltip),
+                                    enabled = canSetEnd,
+                                    onClick = { applyVideoTrimEnd(timeline, positionMs, onTimelineChange, onSelectSegment) },
+                                )
+                                if (zoomLevel > 1.01f && trackWidthPx > 0f) {
+                                    val totalSpanPx = trackWidthPx + with(density) { 16.dp.toPx() }
+                                    val visStartMs = ((scrollState.value.toFloat() / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
+                                    val visEndMs = (((scrollState.value.toFloat() + viewportWidthPx) / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
+                                    Text(
+                                        text = "${noteeTimeOf(visStartMs)} – ${noteeTimeOf(visEndMs)}",
+                                        style = quiet(11.5.sp),
+                                    )
+                                }
+                            }
                         }
                     }
                     Row(
+                        modifier = Modifier.height(32.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val zoomLabel = "${zoomLevel.roundToInt().coerceAtLeast(1)}×"
-                        StepSmallButton(
+                        TimelineZoomButton(
                             label = "−",
                             tooltip = stringResource(Res.string.media_editor_video_zoom_out),
                             enabled = zoomLevel > 1.01f,
@@ -1572,13 +1999,13 @@ private fun VideoCutFilmstripTimeline(
                                 onZoomChange(if (next < 1.05f) 1f else next)
                             },
                         )
-                        StepSmallButton(
+                        TimelineZoomButton(
                             label = zoomLabel,
                             tooltip = stringResource(Res.string.media_editor_video_zoom_reset),
                             enabled = zoomLevel > 1.01f,
                             onClick = { onZoomChange(1f) },
                         )
-                        StepSmallButton(
+                        TimelineZoomButton(
                             label = "+",
                             tooltip = stringResource(Res.string.media_editor_video_zoom_in),
                             enabled = zoomLevel < maxZoom - 0.01f,
@@ -1816,6 +2243,7 @@ private fun VideoCutFilmstripTimeline(
                                             VideoEffectType.SPOTLIGHT -> spotlightLabel
                                             VideoEffectType.BLUR -> blurLabel
                                             VideoEffectType.SPEED -> formatSpeedMultiplier(eff.intensity)
+                                            VideoEffectType.TEXT -> eff.text.trim().ifBlank { textEffectLabel }
                                         }
                                         val pillW = with(density) { widthPx.toDp() }
                                         Box(
@@ -2389,13 +2817,13 @@ private fun TimelineSmallChip(
 ) {
     val colors = Notee.colors
     EditorPillChip(
-        modifier = Modifier.height(28.dp),
+        modifier = Modifier.height(32.dp),
         enabled = enabled,
         tooltip = tooltip,
         onClick = onClick,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
+            modifier = Modifier.padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -2411,6 +2839,28 @@ private fun TimelineSmallChip(
                 style = words(11.5.sp, FontWeight.Medium, if (enabled) colors.textDefault else colors.textHint),
             )
         }
+    }
+}
+
+@Composable
+private fun TimelineZoomButton(
+    label: String,
+    tooltip: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = Notee.colors
+    EditorPillChip(
+        modifier = Modifier.height(32.dp),
+        enabled = enabled,
+        tooltip = tooltip,
+        onClick = onClick,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 9.dp),
+            style = words(12.sp, FontWeight.Medium, if (enabled) colors.textDefault else colors.textHint),
+        )
     }
 }
 

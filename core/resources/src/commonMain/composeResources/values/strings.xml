@@ -211,6 +211,12 @@
     <string name="media_editor_video_effect_strength_soft">Soft</string>
     <string name="media_editor_video_effect_strength_medium">Medium</string>
     <string name="media_editor_video_effect_strength_strong">Strong</string>
+    <string name="media_editor_video_effect_text">Text</string>
+    <string name="media_editor_video_effect_text_placeholder">Add text…</string>
+    <string name="media_editor_video_effect_text_default">Text</string>
+    <string name="media_editor_video_effect_text_hint">Drag the text on the video to position it</string>
+    <string name="media_editor_video_effect_text_bg">Text background</string>
+    <string name="media_editor_video_effect_done">Done</string>
     <string name="media_editor_video_effects_track_hint">Double-click track to add Zoom</string>
     <string name="a11y_media_editor_effects_track">Video effects track</string>
     <string name="media_editor_image_export_failed">Could not process the edited image.</string>

@@ -5,6 +5,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreImage/CoreImage.h>
 #import <QuartzCore/QuartzCore.h>
+#import <CoreText/CoreText.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -1171,7 +1172,7 @@ int32_t nav_export_segments(
 }
 
 typedef struct {
-    int32_t type; // 0=ZOOM, 1=SPOTLIGHT, 2=BLUR
+    int32_t type; // 0=ZOOM, 1=SPOTLIGHT, 2=BLUR, 4=TEXT
     int64_t startMs;
     int64_t endMs;
     float intensity;
@@ -1180,7 +1181,185 @@ typedef struct {
     float regionW;
     float regionH;
     int64_t transitionMs;
+    int32_t textOffset;
+    int32_t textLength;
+    int32_t textColorArgb;
+    int32_t textBg;
 } NavVideoEffect;
+
+static CIImage *nav_render_text_effect_ci(
+    NSString *text,
+    float intensity,
+    float focusX,
+    float focusY,
+    int32_t colorArgb,
+    BOOL withBg,
+    CGRect extent
+) {
+    if (!text || text.length == 0) return nil;
+    CGFloat ox = extent.origin.x;
+    CGFloat oy = extent.origin.y;
+    CGFloat W = extent.size.width;
+    CGFloat H = extent.size.height;
+    if (W <= 1.0 || H <= 1.0) return nil;
+
+    double scale = fmax(0.5, fmin(2.0, (double)intensity));
+    CGFloat fontSize = (CGFloat)fmax(12.0, (double)H * 0.052 * scale);
+    CGFloat hPad = fontSize * 0.52;
+    CGFloat vPad = fontSize * 0.24;
+    CGFloat cornerRadius = fontSize * 0.32;
+    CGFloat margin = (CGFloat)fmax(4.0, (double)H * 0.03);
+    CGFloat maxTextW = (CGFloat)fmax(40.0, (double)W - 2.0 * (double)(margin + hPad));
+
+    CGFloat a = ((colorArgb >> 24) & 0xFF) / 255.0;
+    if (a <= 0.01) a = 1.0;
+    CGFloat r = ((colorArgb >> 16) & 0xFF) / 255.0;
+    CGFloat g = ((colorArgb >> 8) & 0xFF) / 255.0;
+    CGFloat b = (colorArgb & 0xFF) / 255.0;
+    double lum = 0.299 * (double)r + 0.587 * (double)g + 0.114 * (double)b;
+    BOOL isDark = lum < 0.35;
+
+    CTFontRef baseFont = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, fontSize, NULL);
+    if (!baseFont) {
+        baseFont = CTFontCreateWithName(CFSTR("HelveticaNeue-Bold"), fontSize, NULL);
+    }
+    if (!baseFont) return nil;
+    CTFontRef boldFont = CTFontCreateCopyWithSymbolicTraits(baseFont, fontSize, NULL, kCTFontBoldTrait, kCTFontBoldTrait);
+    CTFontRef useFont = boldFont ? boldFont : (CTFontRef)CFRetain(baseFont);
+    CFRelease(baseFont);
+
+    CTTextAlignment align = kCTTextAlignmentCenter;
+    CTParagraphStyleSetting setting = {
+        kCTParagraphStyleSpecifierAlignment,
+        sizeof(CTTextAlignment),
+        &align
+    };
+    CTParagraphStyleRef pStyle = CTParagraphStyleCreate(&setting, 1);
+
+    CGFloat fgComps[4] = { r, g, b, a };
+    CGColorRef fgColor = CGColorCreate(nav_srgb_colorspace(), fgComps);
+    CFStringRef keys[] = { kCTFontAttributeName, kCTForegroundColorAttributeName, kCTParagraphStyleAttributeName };
+    CFTypeRef values[] = { useFont, fgColor, pStyle };
+    CFDictionaryRef attrs = CFDictionaryCreate(
+        kCFAllocatorDefault,
+        (const void **)keys,
+        (const void **)values,
+        3,
+        &kCFTypeDictionaryKeyCallBacks,
+        &kCFTypeDictionaryValueCallBacks
+    );
+
+    CFAttributedStringRef attrStr = CFAttributedStringCreate(kCFAllocatorDefault, (__bridge CFStringRef)text, attrs);
+    CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString(attrStr);
+
+    CGSize constraints = CGSizeMake(maxTextW, (CGFloat)H);
+    CFRange fitRange = CFRangeMake(0, 0);
+    CGSize suggested = CTFramesetterSuggestFrameSizeWithConstraints(framesetter, CFRangeMake(0, 0), NULL, constraints, &fitRange);
+    CGFloat textW = fmin(maxTextW, ceil(suggested.width)) + 2.0;
+    CGFloat textH = fmin((CGFloat)H, ceil(suggested.height)) + 2.0;
+    if (textW < 2.0) textW = 2.0;
+    if (textH < 2.0) textH = 2.0;
+
+    CGFloat boxW = textW + 2.0 * hPad;
+    CGFloat boxH = textH + 2.0 * vPad;
+    CGFloat shadowPad = withBg ? 2.0 : (CGFloat)ceil(fmax(4.0, (double)fontSize * 0.36));
+    size_t bmpW = (size_t)ceil(boxW + shadowPad * 2.0);
+    size_t bmpH = (size_t)ceil(boxH + shadowPad * 2.0);
+    if (bmpW == 0) bmpW = 1;
+    if (bmpH == 0) bmpH = 1;
+
+    CGContextRef ctx = CGBitmapContextCreate(
+        NULL,
+        bmpW,
+        bmpH,
+        8,
+        bmpW * 4,
+        nav_srgb_colorspace(),
+        (CGBitmapInfo)kCGImageAlphaPremultipliedLast
+    );
+
+    CIImage *result = nil;
+    if (ctx) {
+        CGContextClearRect(ctx, CGRectMake(0, 0, (CGFloat)bmpW, (CGFloat)bmpH));
+        CGContextSetAllowsAntialiasing(ctx, true);
+        CGContextSetShouldAntialias(ctx, true);
+        CGContextSetAllowsFontSmoothing(ctx, true);
+        CGContextSetShouldSmoothFonts(ctx, true);
+
+        if (withBg) {
+            CGFloat bgComps[4] = {
+                isDark ? 1.0 : 17.0 / 255.0,
+                isDark ? 1.0 : 24.0 / 255.0,
+                isDark ? 1.0 : 39.0 / 255.0,
+                isDark ? 0.88 : 0.74
+            };
+            CGColorRef bgColor = CGColorCreate(nav_srgb_colorspace(), bgComps);
+            CGFloat maxRad = fmin(cornerRadius, fmin(boxW, boxH) * 0.5);
+            CGPathRef pillPath = CGPathCreateWithRoundedRect(
+                CGRectMake(shadowPad, shadowPad, boxW, boxH),
+                maxRad,
+                maxRad,
+                NULL
+            );
+            CGContextAddPath(ctx, pillPath);
+            CGContextSetFillColorWithColor(ctx, bgColor);
+            CGContextFillPath(ctx);
+            CGPathRelease(pillPath);
+            CGColorRelease(bgColor);
+        }
+
+        CGPathRef textPath = CGPathCreateWithRect(
+            CGRectMake(shadowPad + hPad, shadowPad + vPad, textW, textH),
+            NULL
+        );
+        CTFrameRef frame = CTFramesetterCreateFrame(framesetter, CFRangeMake(0, 0), textPath, NULL);
+        if (!withBg) {
+            CGContextSaveGState(ctx);
+            CGFloat shComps[4] = {
+                isDark ? 1.0 : 0.0,
+                isDark ? 1.0 : 0.0,
+                isDark ? 1.0 : 0.0,
+                0.85
+            };
+            CGColorRef shColor = CGColorCreate(nav_srgb_colorspace(), shComps);
+            CGContextSetShadowWithColor(
+                ctx,
+                CGSizeMake(0.0, -(CGFloat)fmax(1.0, (double)fontSize * 0.06)),
+                (CGFloat)fmax(2.0, (double)fontSize * 0.16),
+                shColor
+            );
+            CTFrameDraw(frame, ctx);
+            CGColorRelease(shColor);
+            CGContextRestoreGState(ctx);
+        } else {
+            CTFrameDraw(frame, ctx);
+        }
+        CFRelease(frame);
+        CGPathRelease(textPath);
+
+        CGImageRef cgImg = CGBitmapContextCreateImage(ctx);
+        if (cgImg) {
+            CIImage *base = [CIImage imageWithCGImage:cgImg];
+            CGFloat maxLeft = (CGFloat)fmax((double)margin, (double)(W - boxW - margin));
+            CGFloat maxTop = (CGFloat)fmax((double)margin, (double)(H - boxH - margin));
+            CGFloat boxLeft = (CGFloat)fmax((double)margin, fmin((double)maxLeft, (double)(focusX * W - boxW * 0.5)));
+            CGFloat boxTopDown = (CGFloat)fmax((double)margin, fmin((double)maxTop, (double)(focusY * H - boxH * 0.5)));
+            CGFloat boxBottom = H - boxTopDown - boxH;
+            CGAffineTransform translate = CGAffineTransformMakeTranslation(ox + boxLeft - shadowPad, oy + boxBottom - shadowPad);
+            result = [base imageByApplyingTransform:translate];
+            CGImageRelease(cgImg);
+        }
+        CGContextRelease(ctx);
+    }
+
+    CFRelease(framesetter);
+    CFRelease(attrStr);
+    CFRelease(attrs);
+    CGColorRelease(fgColor);
+    CFRelease(pStyle);
+    CFRelease(useFont);
+    return result;
+}
 
 static double nav_effect_progress(const NavVideoEffect *eff, double posMs) {
     if (!eff || posMs < (double)eff->startMs || posMs > (double)eff->endMs) return 0.0;
@@ -1217,6 +1396,12 @@ int32_t nav_export_with_effects(
     const float *effRegionH,
     const int64_t *effTransitionMs,
     int32_t effectCount,
+    const uint8_t *effTextsUtf8,
+    int32_t effTextsUtf8Len,
+    const int32_t *effTextOffsets,
+    const int32_t *effTextLengths,
+    const int32_t *effTextColors,
+    const int32_t *effTextBgs,
     int32_t audioTrackIndex,
     char *errBuf,
     int32_t errBufLen
@@ -1336,9 +1521,13 @@ int32_t nav_export_with_effects(
         }
 
         NSData *effectsData = nil;
+        NSData *textsData = nil;
         int32_t validEffectCount = 0;
         if (effectCount > 0 && effTypes && effStartsMs && effEndsMs && effIntensities &&
             effFocusX && effFocusY && effRegionW && effRegionH && effTransitionMs) {
+            if (effTextsUtf8 && effTextsUtf8Len > 0) {
+                textsData = [NSData dataWithBytes:effTextsUtf8 length:(NSUInteger)effTextsUtf8Len];
+            }
             NSMutableData *buf = [NSMutableData dataWithLength:(NSUInteger)effectCount * sizeof(NavVideoEffect)];
             NavVideoEffect *arr = (NavVideoEffect *)buf.mutableBytes;
             for (int32_t i = 0; i < effectCount; i++) {
@@ -1351,6 +1540,10 @@ int32_t nav_export_with_effects(
                 arr[i].regionW = effRegionW[i];
                 arr[i].regionH = effRegionH[i];
                 arr[i].transitionMs = effTransitionMs[i];
+                arr[i].textOffset = effTextOffsets ? effTextOffsets[i] : 0;
+                arr[i].textLength = effTextLengths ? effTextLengths[i] : 0;
+                arr[i].textColorArgb = effTextColors ? effTextColors[i] : (int32_t)0xFFFFFFFF;
+                arr[i].textBg = effTextBgs ? effTextBgs[i] : 1;
             }
             effectsData = [buf copy];
             validEffectCount = effectCount;
@@ -1376,6 +1569,7 @@ int32_t nav_export_with_effects(
         exporter.shouldOptimizeForNetworkUse = YES;
 
         if (validEffectCount > 0 && effectsData) {
+            NSMutableDictionary<NSNumber *, NSDictionary *> *textCache = [NSMutableDictionary dictionary];
             AVVideoComposition *videoComp = [AVVideoComposition videoCompositionWithAsset:composition
                                                              applyingCIFiltersWithHandler:^(AVAsynchronousCIImageFilteringRequest *request) {
                 CIImage *img = request.sourceImage;
@@ -1486,6 +1680,63 @@ int32_t nav_export_with_effects(
                     tf = CGAffineTransformScale(tf, (CGFloat)bestZ, (CGFloat)bestZ);
                     tf = CGAffineTransformTranslate(tf, -vx, -vy);
                     img = [[img imageByApplyingTransform:tf] imageByCroppingToRect:extent];
+                }
+
+                // Pass 4: TEXT (type == 4) — rendered in unzoomed output screen coordinates
+                for (int32_t i = 0; i < validEffectCount; i++) {
+                    if (effs[i].type != 4) continue;
+                    double p = nav_effect_progress(&effs[i], tMs);
+                    if (p <= 0.001) continue;
+                    if (!textsData || effs[i].textOffset < 0 || effs[i].textLength <= 0) continue;
+                    if (effs[i].textOffset > (int32_t)textsData.length ||
+                        effs[i].textLength > (int32_t)textsData.length - effs[i].textOffset) continue;
+
+                    CIImage *textImg = nil;
+                    NSNumber *key = @(i);
+                    @synchronized (textCache) {
+                        NSDictionary *cached = textCache[key];
+                        if (cached &&
+                            fabs([cached[@"w"] doubleValue] - (double)W) < 0.5 &&
+                            fabs([cached[@"h"] doubleValue] - (double)H) < 0.5) {
+                            textImg = cached[@"img"];
+                        }
+                    }
+                    if (!textImg) {
+                        NSData *slice = [textsData subdataWithRange:NSMakeRange((NSUInteger)effs[i].textOffset, (NSUInteger)effs[i].textLength)];
+                        NSString *str = [[NSString alloc] initWithData:slice encoding:NSUTF8StringEncoding];
+                        if (str.length > 0) {
+                            textImg = nav_render_text_effect_ci(
+                                str,
+                                effs[i].intensity,
+                                effs[i].focusX,
+                                effs[i].focusY,
+                                effs[i].textColorArgb,
+                                effs[i].textBg != 0,
+                                extent
+                            );
+                            if (textImg) {
+                                @synchronized (textCache) {
+                                    textCache[key] = @{
+                                        @"w": @((double)W),
+                                        @"h": @((double)H),
+                                        @"img": textImg,
+                                    };
+                                }
+                            }
+                        }
+                    }
+                    if (!textImg) continue;
+                    if (p < 0.999) {
+                        CIFilter *fade = [CIFilter filterWithName:@"CIColorMatrix"
+                                              withInputParameters:@{
+                                                  kCIInputImageKey: textImg,
+                                                  @"inputAVector": [CIVector vectorWithX:0 Y:0 Z:0 W:(CGFloat)p],
+                                              }];
+                        if (fade.outputImage) {
+                            textImg = fade.outputImage;
+                        }
+                    }
+                    img = [[textImg imageByCompositingOverImage:img] imageByCroppingToRect:extent];
                 }
 
                 [request finishWithImage:img context:nil];

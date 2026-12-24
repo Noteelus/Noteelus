@@ -64,7 +64,7 @@ val compileMacAvPlayerDylib = tasks.register<Exec>("compileMacAvPlayerDylib") {
         """
         clang -Wall -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -shared -fobjc-arc -O2 \
             -framework Foundation -framework AVFoundation -framework CoreMedia -framework CoreVideo \
-            -framework CoreGraphics -framework CoreImage -framework QuartzCore \
+            -framework CoreGraphics -framework CoreImage -framework QuartzCore -framework CoreText \
             -install_name @rpath/libnoteelus_avplayer.dylib \
             "${macAvSource.absolutePath}" -o "$outDylib" && \
         codesign --force --sign - "$outDylib"

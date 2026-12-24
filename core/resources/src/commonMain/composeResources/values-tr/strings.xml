@@ -215,6 +215,12 @@
     <string name="media_editor_video_effect_strength_soft">Hafif</string>
     <string name="media_editor_video_effect_strength_medium">Orta</string>
     <string name="media_editor_video_effect_strength_strong">Güçlü</string>
+    <string name="media_editor_video_effect_text">Metin</string>
+    <string name="media_editor_video_effect_text_placeholder">Metin yazın…</string>
+    <string name="media_editor_video_effect_text_default">Metin</string>
+    <string name="media_editor_video_effect_text_hint">Konumlandırmak için metni video üzerinde sürükleyin</string>
+    <string name="media_editor_video_effect_text_bg">Metin arka planı</string>
+    <string name="media_editor_video_effect_done">Bitti</string>
     <string name="media_editor_video_effects_track_hint">Yakınlaştırma eklemek için parçaya çift tıklayın</string>
     <string name="a11y_media_editor_effects_track">Video efektleri parçası</string>
     <string name="media_editor_image_export_failed">Düzenlenen resim işlenemedi.</string>

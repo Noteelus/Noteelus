@@ -215,6 +215,12 @@
     <string name="media_editor_video_effect_strength_soft">Suave</string>
     <string name="media_editor_video_effect_strength_medium">Médio</string>
     <string name="media_editor_video_effect_strength_strong">Forte</string>
+    <string name="media_editor_video_effect_text">Texto</string>
+    <string name="media_editor_video_effect_text_placeholder">Adicionar texto…</string>
+    <string name="media_editor_video_effect_text_default">Texto</string>
+    <string name="media_editor_video_effect_text_hint">Arraste o texto no vídeo para posicioná-lo</string>
+    <string name="media_editor_video_effect_text_bg">Fundo do texto</string>
+    <string name="media_editor_video_effect_done">Concluir</string>
     <string name="media_editor_video_effects_track_hint">Duplo clique na faixa para adicionar Zoom</string>
     <string name="a11y_media_editor_effects_track">Faixa de efeitos de vídeo</string>
     <string name="media_editor_image_export_failed">Não foi possível processar a imagem editada.</string>

@@ -206,6 +206,12 @@
     <string name="media_editor_video_effect_strength_soft">轻度</string>
     <string name="media_editor_video_effect_strength_medium">中度</string>
     <string name="media_editor_video_effect_strength_strong">强度</string>
+    <string name="media_editor_video_effect_text">文字</string>
+    <string name="media_editor_video_effect_text_placeholder">输入文字…</string>
+    <string name="media_editor_video_effect_text_default">文字</string>
+    <string name="media_editor_video_effect_text_hint">在视频上拖动文字以调整位置</string>
+    <string name="media_editor_video_effect_text_bg">文字背景</string>
+    <string name="media_editor_video_effect_done">完成</string>
     <string name="media_editor_video_effects_track_hint">双击轨道添加缩放</string>
     <string name="a11y_media_editor_effects_track">视频效果轨道</string>
     <string name="media_editor_image_export_failed">无法处理编辑后的图片。</string>

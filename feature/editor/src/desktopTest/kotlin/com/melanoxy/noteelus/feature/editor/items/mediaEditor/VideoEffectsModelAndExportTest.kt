@@ -88,6 +88,40 @@ class VideoEffectsModelAndExportTest {
         tl = tl.removeEffect(z1Id)
         assertNull(tl.effectById(z1Id))
         assertEquals(2, tl.effects.size)
+
+        // TEXT effect add (with defaultText), update, non-overlap clamp, and resize
+        val (afterT1, t1Id) = tl.addEffect(
+            type = VideoEffectType.TEXT,
+            atMs = 1_000L,
+            totalDurationMs = 10_000L,
+            defaultSpanMs = 2_000L,
+            defaultText = "Bonjour",
+        )
+        assertNotNull(t1Id)
+        tl = afterT1
+        val t1 = tl.effectById(t1Id)!!
+        assertEquals("Bonjour", t1.text)
+        assertEquals(0xFFFFFFFF.toInt(), t1.textColorArgb)
+        assertTrue(t1.textBackground)
+
+        tl = tl.updateEffect(t1Id) {
+            it.copy(text = "Café !", textColorArgb = 0xFFFACC15.toInt(), textBackground = false)
+        }
+        assertEquals("Café !", tl.effectById(t1Id)!!.text)
+        assertEquals(0xFFFACC15.toInt(), tl.effectById(t1Id)!!.textColorArgb)
+        assertEquals(false, tl.effectById(t1Id)!!.textBackground)
+
+        val (afterT2, t2Id) = tl.addEffect(
+            type = VideoEffectType.TEXT,
+            atMs = 4_000L,
+            totalDurationMs = 10_000L,
+            defaultSpanMs = 2_000L,
+            defaultText = "Suite",
+        )
+        assertNotNull(t2Id)
+        tl = afterT2.moveEffect(t2Id, newStartMs = 2_000L, totalDurationMs = 10_000L)
+        assertEquals(3_000L, tl.effectById(t2Id)!!.startMs)
+        assertEquals(5_000L, tl.effectById(t2Id)!!.endMs)
     }
 
     @Test
@@ -99,8 +133,10 @@ class VideoEffectsModelAndExportTest {
                 VideoEffectSpan(id = 1L, type = VideoEffectType.SPEED, startMs = 2_000L, endMs = 4_000L, intensity = 2.0f, transitionMs = 0L),
                 VideoEffectSpan(id = 2L, type = VideoEffectType.ZOOM, startMs = 1_000L, endMs = 4_000L, intensity = 1.5f, focusX = 0.25f, focusY = 0.75f, transitionMs = 300L),
                 VideoEffectSpan(id = 3L, type = VideoEffectType.BLUR, startMs = 4_500L, endMs = 5_500L, intensity = 0.7f, transitionMs = 150L),
+                VideoEffectSpan(id = 4L, type = VideoEffectType.TEXT, startMs = 1_500L, endMs = 3_500L, intensity = 1.0f, focusX = 0.5f, focusY = 0.8f, transitionMs = 180L, text = "Titre café"),
+                VideoEffectSpan(id = 5L, type = VideoEffectType.TEXT, startMs = 4_500L, endMs = 5_500L, intensity = 1.0f, text = "   "),
             ),
-            nextId = 4L,
+            nextId = 6L,
         )
         // Kept range removes 4s..4.5s (only 0..4s and 4.5..6s kept)
         val plan = buildVideoExportPlan(
@@ -127,6 +163,26 @@ class VideoEffectsModelAndExportTest {
         // Blur covered source 4500..5500 -> output starts right after 3000ms -> 3000..4000
         assertEquals(3_000L, blur.startMs)
         assertEquals(4_000L, blur.endMs)
+
+        // Blank TEXT effect must be filtered out; non-blank TEXT projects across speed change:
+        // source 1500..2000 (1x -> 1500..2000) + source 2000..3500 (2x -> 2000..2750) = 1500..2750
+        val texts = plan.visualEffects.filter { it.type == VideoEffectType.TEXT }
+        assertEquals(1, texts.size)
+        assertEquals("Titre café", texts[0].text)
+        assertEquals(1_500L, texts[0].startMs)
+        assertEquals(2_750L, texts[0].endMs)
+
+        // Only blank text -> plan.hasVisualEffects must be false
+        val blankOnlyPlan = buildVideoExportPlan(
+            keptRanges = listOf(0L..3_000L),
+            effects = VideoEffectTimeline(
+                effects = listOf(
+                    VideoEffectSpan(id = 1L, type = VideoEffectType.TEXT, startMs = 0L, endMs = 2_000L, text = "   ")
+                ),
+                nextId = 2L,
+            ),
+        )
+        assertEquals(false, blankOnlyPlan.hasVisualEffects)
     }
 
     @Test
@@ -146,8 +202,9 @@ class VideoEffectsModelAndExportTest {
                     VideoEffectSpan(id = 2L, type = VideoEffectType.SPOTLIGHT, startMs = 800L, endMs = 1_800L, intensity = 0.65f, focusX = 0.5f, focusY = 0.5f, regionWidth = 0.4f, regionHeight = 0.35f, transitionMs = 200L),
                     VideoEffectSpan(id = 3L, type = VideoEffectType.BLUR, startMs = 300L, endMs = 1_100L, intensity = 0.8f, focusX = 0.25f, focusY = 0.25f, regionWidth = 0.25f, regionHeight = 0.2f, transitionMs = 120L),
                     VideoEffectSpan(id = 4L, type = VideoEffectType.SPEED, startMs = 1_000L, endMs = 2_200L, intensity = 2.0f, transitionMs = 0L),
+                    VideoEffectSpan(id = 5L, type = VideoEffectType.TEXT, startMs = 200L, endMs = 1_600L, intensity = 1.0f, focusX = 0.5f, focusY = 0.82f, transitionMs = 180L, text = "Bonjour café !", textColorArgb = 0xFFFFFFFF.toInt(), textBackground = true),
                 ),
-                nextId = 5L,
+                nextId = 6L,
             )
             val outFile = File(tempDir, "fx-out.mp4")
             val res = engine.exportVideoWithEffects(
@@ -199,8 +256,9 @@ class VideoEffectsModelAndExportTest {
                     VideoEffectSpan(id = 2L, type = VideoEffectType.SPOTLIGHT, startMs = 1_000L, endMs = 2_400L, intensity = 0.6f, focusX = 0.5f, focusY = 0.5f, regionWidth = 0.4f, regionHeight = 0.35f, transitionMs = 200L),
                     VideoEffectSpan(id = 3L, type = VideoEffectType.ZOOM, startMs = 500L, endMs = 2_200L, intensity = 1.5f, focusX = 0.6f, focusY = 0.4f, transitionMs = 300L),
                     VideoEffectSpan(id = 4L, type = VideoEffectType.SPEED, startMs = 2_000L, endMs = 4_000L, intensity = 2.0f, transitionMs = 0L),
+                    VideoEffectSpan(id = 5L, type = VideoEffectType.TEXT, startMs = 400L, endMs = 2_600L, intensity = 1.2f, focusX = 0.5f, focusY = 0.82f, transitionMs = 180L, text = "Bonjour café !", textColorArgb = 0xFFFACC15.toInt(), textBackground = false),
                 ),
-                nextId = 5L,
+                nextId = 6L,
             )
             val outMp4 = File(tempDir, "fx-ffmpeg.mp4")
             val res = engine.exportVideoWithEffects(

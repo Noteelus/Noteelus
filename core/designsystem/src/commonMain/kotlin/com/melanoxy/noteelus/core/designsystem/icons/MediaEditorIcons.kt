@@ -281,6 +281,38 @@ val EffectSpeedIcon: ImageVector by lazy {
     }
 }
 
+val EffectTextIcon: ImageVector by lazy {
+    editorLineIcon("EffectText") {
+        moveTo(5f, 8.5f)
+        lineTo(5f, 6f)
+        lineTo(19f, 6f)
+        lineTo(19f, 8.5f)
+        moveTo(12f, 6f)
+        lineTo(12f, 19f)
+        moveTo(9f, 19f)
+        lineTo(15f, 19f)
+    }
+}
+
+val EffectTextBgIcon: ImageVector by lazy {
+    editorLineIcon("EffectTextBg") {
+        moveTo(6f, 5f)
+        lineTo(18f, 5f)
+        arcTo(3f, 3f, 0f, false, true, 21f, 8f)
+        lineTo(21f, 16f)
+        arcTo(3f, 3f, 0f, false, true, 18f, 19f)
+        lineTo(6f, 19f)
+        arcTo(3f, 3f, 0f, false, true, 3f, 16f)
+        lineTo(3f, 8f)
+        arcTo(3f, 3f, 0f, false, true, 6f, 5f)
+        close()
+        moveTo(8.5f, 9.5f)
+        lineTo(15.5f, 9.5f)
+        moveTo(12f, 9.5f)
+        lineTo(12f, 15f)
+    }
+}
+
 val EffectsSparkleIcon: ImageVector by lazy {
     editorLineIcon("EffectsSparkle") {
         moveTo(12f, 3f)

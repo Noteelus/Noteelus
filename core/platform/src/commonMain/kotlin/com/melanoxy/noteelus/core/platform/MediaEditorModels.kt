@@ -14,7 +14,8 @@ enum class VideoEffectType(val code: Int) {
     ZOOM(0),
     SPOTLIGHT(1),
     BLUR(2),
-    SPEED(3);
+    SPEED(3),
+    TEXT(4);
 }
 
 data class VideoEffectSpan(
@@ -28,6 +29,9 @@ data class VideoEffectSpan(
     val regionWidth: Float = 0.34f,
     val regionHeight: Float = 0.24f,
     val transitionMs: Long = 300L,
+    val text: String = "",
+    val textColorArgb: Int = 0xFFFFFFFF.toInt(),
+    val textBackground: Boolean = true,
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(0L)
 }
@@ -60,6 +64,7 @@ data class VideoEffectTimeline(
         atMs: Long,
         totalDurationMs: Long,
         defaultSpanMs: Long = 2_500L,
+        defaultText: String = "",
     ): Pair<VideoEffectTimeline, Long?> {
         if (totalDurationMs < MIN_VIDEO_EFFECT_MS) return this to null
         val sameType = effects.filter { it.type == type }.sortedBy { it.startMs }
@@ -140,6 +145,19 @@ data class VideoEffectTimeline(
                 endMs = end,
                 intensity = 2.0f,
                 transitionMs = 0L,
+            )
+            VideoEffectType.TEXT -> VideoEffectSpan(
+                id = newId,
+                type = type,
+                startMs = start,
+                endMs = end,
+                intensity = 1.0f,
+                focusX = 0.5f,
+                focusY = 0.82f,
+                transitionMs = 180L,
+                text = defaultText,
+                textColorArgb = 0xFFFFFFFF.toInt(),
+                textBackground = true,
             )
         }
         val updated = (effects + span).sortedWith(compareBy({ it.startMs }, { it.type.code }, { it.id }))
@@ -273,7 +291,11 @@ fun buildVideoExportPlan(
         entry
     }
 
-    val visualSources = effects.effects.filter { it.type != VideoEffectType.SPEED && it.durationMs > 0L }
+    val visualSources = effects.effects.filter {
+        it.type != VideoEffectType.SPEED &&
+            it.durationMs > 0L &&
+            (it.type != VideoEffectType.TEXT || it.text.isNotBlank())
+    }
     val projected = mutableListOf<VideoEffectSpan>()
     var nextProjId = 1L
     for (eff in visualSources) {

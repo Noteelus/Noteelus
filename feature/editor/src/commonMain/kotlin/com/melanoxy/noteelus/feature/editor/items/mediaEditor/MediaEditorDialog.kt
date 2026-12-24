@@ -292,6 +292,7 @@ fun MediaEditorDialog(
     val dialogFocusRequester = remember(source) { FocusRequester() }
     var hasDialogFocus by remember(source) { mutableStateOf(false) }
     var isLegendFocused by remember(source) { mutableStateOf(false) }
+    var isEffectTextFocused by remember(source) { mutableStateOf(false) }
 
     var lastDecodedFrameMs by remember(source) { mutableStateOf<Long?>(null) }
     val initialLegend = remember(source) { legend.value }
@@ -346,10 +347,17 @@ fun MediaEditorDialog(
         loadedVideo?.setMuted(selectedAudioTrackIndex == -1)
     }
 
-    LaunchedEffect(hasDialogFocus, isVideo, isLoading, isExporting, isLegendFocused) {
-        if (isVideo && !isLoading && !isExporting && !isLegendFocused && !hasDialogFocus) {
+    LaunchedEffect(selectedEffectId, videoEffects) {
+        val sel = videoEffects.effectById(selectedEffectId)
+        if (sel == null || sel.type != com.melanoxy.noteelus.core.platform.VideoEffectType.TEXT) {
+            isEffectTextFocused = false
+        }
+    }
+
+    LaunchedEffect(hasDialogFocus, isVideo, isLoading, isExporting, isLegendFocused, isEffectTextFocused) {
+        if (isVideo && !isLoading && !isExporting && !isLegendFocused && !isEffectTextFocused && !hasDialogFocus) {
             withFrameNanos { }
-            if (!hasDialogFocus && !isLegendFocused) {
+            if (!hasDialogFocus && !isLegendFocused && !isEffectTextFocused) {
                 runCatching { dialogFocusRequester.requestFocus() }
             }
         }
@@ -759,8 +767,12 @@ fun MediaEditorDialog(
                     .focusRequester(dialogFocusRequester)
                     .focusable()
                     .onPreviewKeyEvent { event ->
-                        if (!isVideo || isLoading || isExporting || isLegendFocused) return@onPreviewKeyEvent false
+                        if (!isVideo || isLoading || isExporting || isLegendFocused || isEffectTextFocused) return@onPreviewKeyEvent false
                         when (event.key) {
+                            Key.Escape -> if (event.type == KeyEventType.KeyDown && selectedEffectId != null) {
+                                selectedEffectId = null
+                                true
+                            } else false
                             Key.Spacebar -> {
                                 if (event.type == KeyEventType.KeyDown) {
                                     togglePlay()
@@ -824,6 +836,7 @@ fun MediaEditorDialog(
                                 videoTimeline = VideoCutTimeline.full(videoDurationMs)
                                 videoEffects = VideoEffectTimeline()
                                 selectedEffectId = null
+                                isEffectTextFocused = false
                                 selectedSegmentId = videoTimeline.segments.firstOrNull()?.id ?: 1L
                                 loadedVideo?.setPlaybackRate(1f)
                                 loadedVideo?.seekTo(0L)
@@ -886,6 +899,7 @@ fun MediaEditorDialog(
                                     }
                                 },
                                 onSelectEffect = { selectedEffectId = it },
+                                onEffectTextFocusChanged = { isEffectTextFocused = it },
                                 onSelectSegment = { selectedSegmentId = it },
                                 onSeek = ::seekToMs,
                                 onStepSeek = ::stepSeek,

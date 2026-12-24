@@ -147,6 +147,12 @@ internal interface NoteelusAvPlayerLib : Library {
         effRegionH: FloatArray,
         effTransitionMs: LongArray,
         effectCount: Int,
+        effTextsUtf8: ByteArray,
+        effTextsUtf8Len: Int,
+        effTextOffsets: IntArray,
+        effTextLengths: IntArray,
+        effTextColors: IntArray,
+        effTextBgs: IntArray,
         audioTrackIndex: Int,
         errBuf: ByteArray,
         errBufLen: Int,
@@ -278,6 +284,24 @@ class MacAvVideoPlayer : VideoPlayer {
             val eRw = FloatArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].regionWidth else 0.3f }
             val eRh = FloatArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].regionHeight else 0.2f }
             val eTr = LongArray(eCount.coerceAtLeast(1)) { if (it < eCount) effs[it].transitionMs else 0L }
+            val textOut = java.io.ByteArrayOutputStream()
+            val eTextOffsets = IntArray(eCount.coerceAtLeast(1))
+            val eTextLengths = IntArray(eCount.coerceAtLeast(1))
+            val eTextColors = IntArray(eCount.coerceAtLeast(1)) { 0xFFFFFFFF.toInt() }
+            val eTextBgs = IntArray(eCount.coerceAtLeast(1)) { 1 }
+            for (i in 0 until eCount) {
+                val eff = effs[i]
+                eTextColors[i] = eff.textColorArgb
+                eTextBgs[i] = if (eff.textBackground) 1 else 0
+                if (eff.type == VideoEffectType.TEXT && eff.text.isNotEmpty()) {
+                    val utf8 = eff.text.encodeToByteArray()
+                    eTextOffsets[i] = textOut.size()
+                    eTextLengths[i] = utf8.size
+                    textOut.write(utf8)
+                }
+            }
+            val rawTexts = textOut.toByteArray()
+            val eTextsUtf8 = if (rawTexts.isEmpty()) ByteArray(1) else rawTexts
 
             val errBuf = ByteArray(512)
             val rc = lib.nav_export_with_effects(
@@ -297,6 +321,12 @@ class MacAvVideoPlayer : VideoPlayer {
                 effRegionH = eRh,
                 effTransitionMs = eTr,
                 effectCount = eCount,
+                effTextsUtf8 = eTextsUtf8,
+                effTextsUtf8Len = rawTexts.size,
+                effTextOffsets = eTextOffsets,
+                effTextLengths = eTextLengths,
+                effTextColors = eTextColors,
+                effTextBgs = eTextBgs,
                 audioTrackIndex = selectedAudioTrackIndex ?: 0,
                 errBuf = errBuf,
                 errBufLen = errBuf.size,
