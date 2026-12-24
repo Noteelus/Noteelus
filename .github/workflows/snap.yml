@@ -1,0 +1,28 @@
+name: Build Snap
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build snap package
+        id: snap
+        uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1.3.0
+        with:
+          snapcraft-channel: stable
+
+      - name: Upload snap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: noteelus-snap
+          path: ${{ steps.snap.outputs.snap }}
+          retention-days: 7
