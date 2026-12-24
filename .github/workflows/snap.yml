@@ -1,7 +1,17 @@
-name: Build Snap
+name: Build and Publish Snap
 
 on:
   workflow_dispatch:
+    inputs:
+      release_channel:
+        description: "Snap Store channel to release to (when SNAPCRAFT_STORE_CREDENTIALS is set)"
+        type: choice
+        default: stable
+        options:
+          - edge
+          - beta
+          - candidate
+          - stable
 
 permissions:
   contents: read
@@ -26,3 +36,13 @@ jobs:
           name: noteelus-snap
           path: ${{ steps.snap.outputs.snap }}
           retention-days: 7
+
+      - name: Publish snap to Snap Store
+        if: env.HAS_SNAP_CREDS == 'true'
+        env:
+          HAS_SNAP_CREDS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
+        uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1.2.0
+        with:
+          store_login: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          snap: ${{ steps.snap.outputs.snap }}
+          release: ${{ inputs.release_channel || 'stable' }}
