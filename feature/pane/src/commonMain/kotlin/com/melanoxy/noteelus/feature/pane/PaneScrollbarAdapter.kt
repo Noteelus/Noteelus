@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +67,46 @@ private class DragHeightSnapshot(
     val maxScrollOffset: Double get() = (contentSize - viewportSize).coerceAtLeast(0.0)
 }
 
+// The content's size and the heights before the first item shown, with all they were summed from.
+// The thumb's size, its place and its range each ask for them, some ten times in a frame, and each
+// sum is a pass over the items of the note: one layout of one note sums them once
+private class KeptContentSize {
+    private var info: LazyListLayoutInfo? = null
+    private var items: List<CompositionItem>? = null
+    private var version = -1
+    private var isScrollable = false
+    private var density = 0f
+    private var lineSpacing = 0f
+    private var viewportWidth = 0
+    var contentSize = 0.0
+        private set
+    // Not a number until it is summed, and the first item it was summed up to
+    var beforeFirst = Double.NaN
+    var beforeFirstIndex = -1
+
+    fun isOf(
+        info: LazyListLayoutInfo, items: List<CompositionItem>, version: Int, isScrollable: Boolean,
+        density: Float, lineSpacing: Float, viewportWidth: Int,
+    ): Boolean = info === this.info && items === this.items && version == this.version &&
+        isScrollable == this.isScrollable && density == this.density && lineSpacing == this.lineSpacing &&
+        viewportWidth == this.viewportWidth
+
+    fun keep(
+        info: LazyListLayoutInfo, items: List<CompositionItem>, version: Int, isScrollable: Boolean,
+        density: Float, lineSpacing: Float, viewportWidth: Int, contentSize: Double,
+    ) {
+        this.info = info
+        this.items = items
+        this.version = version
+        this.isScrollable = isScrollable
+        this.density = density
+        this.lineSpacing = lineSpacing
+        this.viewportWidth = viewportWidth
+        this.contentSize = contentSize
+        beforeFirst = Double.NaN
+    }
+}
+
 internal class PaneScrollbarAdapter(
     private val scrollState: LazyListState,
 ) : ScrollbarAdapter, DraggableScrollbarAdapter {
@@ -80,6 +121,7 @@ internal class PaneScrollbarAdapter(
     private val measuredHeights = HashMap<String, Int>()
     private var heightCacheVersion by mutableIntStateOf(0)
     private var dragSnapshot: DragHeightSnapshot? = null
+    private val kept = KeptContentSize()
 
     fun update(items: List<CompositionItem>, bufferId: Long?, density: Float, lineSpacing: Float) {
         this.items = items
@@ -171,26 +213,34 @@ internal class PaneScrollbarAdapter(
     override val contentSize: Double
         get() {
             dragSnapshot?.let { return it.contentSize }
-            // Subscribe to cached height updates outside drag
-            @Suppress("UNUSED_VARIABLE")
+            // Read first, the kept height or not: what reads it hears of cached heights that
+            // change outside a drag, of a new layout and of an end reached
             val version = heightCacheVersion
             val info = scrollState.layoutInfo
-            val viewport = info.viewportSize.height.toDouble()
-            if (viewport <= 0.0) return 0.0
-            if (!scrollState.canScrollBackward && !scrollState.canScrollForward) return viewport
-
-            val count = info.totalItemsCount.coerceAtMost(items.size)
-            if (count <= 0) return viewport
-
-            val visible = info.visibleItemsInfo
-            val width = info.viewportSize.width.takeIf { it > 0 } ?: lastViewportWidth
-            var total = info.beforeContentPadding.toDouble() + info.afterContentPadding.toDouble()
-            if (count > 1) total += info.mainAxisItemSpacing.toDouble() * (count - 1)
-            for (i in 0 until count) {
-                total += itemHeightPx(i, visible, width).toDouble()
-            }
-            return total.coerceAtLeast(viewport + 1.0)
+            val isScrollable = scrollState.canScrollBackward || scrollState.canScrollForward
+            if (kept.isOf(info, items, version, isScrollable, density, lineSpacing, lastViewportWidth)) return kept.contentSize
+            val content = contentSizeOf(info, isScrollable)
+            kept.keep(info, items, version, isScrollable, density, lineSpacing, lastViewportWidth, content)
+            return content
         }
+
+    private fun contentSizeOf(info: LazyListLayoutInfo, isScrollable: Boolean): Double {
+        val viewport = info.viewportSize.height.toDouble()
+        if (viewport <= 0.0) return 0.0
+        if (!isScrollable) return viewport
+
+        val count = info.totalItemsCount.coerceAtMost(items.size)
+        if (count <= 0) return viewport
+
+        val visible = info.visibleItemsInfo
+        val width = info.viewportSize.width.takeIf { it > 0 } ?: lastViewportWidth
+        var total = info.beforeContentPadding.toDouble() + info.afterContentPadding.toDouble()
+        if (count > 1) total += info.mainAxisItemSpacing.toDouble() * (count - 1)
+        for (i in 0 until count) {
+            total += itemHeightPx(i, visible, width).toDouble()
+        }
+        return total.coerceAtLeast(viewport + 1.0)
+    }
 
     override val scrollOffset: Double
         get() {
@@ -210,15 +260,21 @@ internal class PaneScrollbarAdapter(
                 val idx = first.index.coerceIn(0, snap.count)
                 snap.prefixSum[idx].toDouble()
             } else {
-                val count = info.totalItemsCount.coerceAtMost(items.size)
-                val width = info.viewportSize.width.takeIf { it > 0 } ?: lastViewportWidth
-                val spacing = info.mainAxisItemSpacing
-                var acc = 0.0
-                val limit = first.index.coerceAtMost(count)
-                for (i in 0 until limit) {
-                    acc += itemHeightPx(i, visible, width).toDouble() + spacing.toDouble()
+                // The content's size, asked just above, kept what this layout is: the heights
+                // before its first item are summed once for it too
+                if (kept.beforeFirst.isNaN() || kept.beforeFirstIndex != first.index) {
+                    val count = info.totalItemsCount.coerceAtMost(items.size)
+                    val width = info.viewportSize.width.takeIf { it > 0 } ?: lastViewportWidth
+                    val spacing = info.mainAxisItemSpacing
+                    var acc = 0.0
+                    val limit = first.index.coerceAtMost(count)
+                    for (i in 0 until limit) {
+                        acc += itemHeightPx(i, visible, width).toDouble() + spacing.toDouble()
+                    }
+                    kept.beforeFirst = acc
+                    kept.beforeFirstIndex = first.index
                 }
-                acc
+                kept.beforeFirst
             }
             return (beforeFirst - first.offset.toDouble()).coerceIn(0.0, maxOffset)
         }

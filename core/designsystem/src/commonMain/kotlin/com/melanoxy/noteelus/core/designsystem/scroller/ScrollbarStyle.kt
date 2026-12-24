@@ -11,7 +11,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -19,9 +18,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Defines visual style of scrollbars (thickness, shapes, colors, etc).
@@ -82,13 +86,15 @@ fun rememberAutoHideScrollbarAlpha(
     val isPressed by interactionSource.collectIsPressedAsState()
     val alpha = remember { Animatable(0f) }
 
-    var scrollPulse by remember(resetKey) { mutableIntStateOf(0) }
-    var lastHandledPulse by remember(resetKey) { mutableIntStateOf(0) }
+    // A scroll step wakes the fade through a channel that keeps one. A step is not a state the
+    // caller reads: a scrolled frame neither composes the caller again nor starts the fade anew,
+    // which cancelled an animation, an exception thrown, on every frame of a scroll
+    val steps = remember(resetKey) { Channel<Unit>(Channel.CONFLATED) }
     LaunchedEffect(resetKey) {
         snapshotFlow { scrollPosition() }
             .distinctUntilChanged()
             .drop(1)
-            .collect { scrollPulse++ }
+            .collect { steps.trySend(Unit) }
     }
 
     var scrolling by remember { mutableStateOf(false) }
@@ -99,20 +105,31 @@ fun rememberAutoHideScrollbarAlpha(
     }
 
     val keepVisible = isHovered || isDragged || isPressed || scrolling
-    LaunchedEffect(resetKey, keepVisible, scrollPulse) {
-        val hasNewScroll = scrollPulse != lastHandledPulse
-        lastHandledPulse = scrollPulse
+    LaunchedEffect(resetKey, keepVisible) {
         if (keepVisible) {
             alpha.animateTo(1f, tween(durationMillis = fadeInMillis))
-        } else if (hasNewScroll) {
-            if (alpha.value < 1f) {
-                alpha.animateTo(1f, tween(durationMillis = fadeInMillis))
+            return@LaunchedEffect
+        }
+        // Left alone: a step shows the bar, and it leaves once nothing has moved for the hold
+        var stepped = steps.tryReceive().isSuccess
+        while (true) {
+            if (!stepped && alpha.value <= 0f) {
+                steps.receive()
+                stepped = true
             }
-            delay(holdMillis)
-            alpha.animateTo(0f, tween(durationMillis = fadeOutMillis))
-        } else if (alpha.value > 0f) {
-            delay(holdMillis)
-            alpha.animateTo(0f, tween(durationMillis = fadeOutMillis))
+            if (stepped && alpha.value < 1f) alpha.animateTo(1f, tween(durationMillis = fadeInMillis))
+            stepped = withTimeoutOrNull(holdMillis) { steps.receive() } != null
+            if (stepped) continue
+            // A step during the fade stops it where it is, and the bar comes back
+            stepped = coroutineScope {
+                val fade = launch { alpha.animateTo(0f, tween(durationMillis = fadeOutMillis)) }
+                val steppedFirst = select {
+                    fade.onJoin { false }
+                    steps.onReceive { true }
+                }
+                if (steppedFirst) fade.cancelAndJoin()
+                steppedFirst
+            }
         }
     }
 

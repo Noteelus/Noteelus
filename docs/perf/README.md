@@ -1,5 +1,8 @@
 # The perf run: the real window, measured
 
+The iPad and the iPhone have no such run: how their app is measured on the simulator, and what
+the pass of 24 December found, is in [ipad.md](ipad.md).
+
 `Noteelus --perf-run [report.md]` opens the app's real window on the Mac, on the demo notes of a
 temporary folder (Drive off, keys and lock in memory: the real notes, Drive and the keychain are
 never reached), plays a scripted session of about two minutes and writes a report. The window
