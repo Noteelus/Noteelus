@@ -186,6 +186,8 @@ Vérifications de fin d'étape (copie de vérification, suite complète de tous 
 | `tools/installer/test-linux.sh` (Ubuntu 22.04 dans Docker) | passé : self-test et poignée de main MCP ; Docker refermé |
 | Mesures finales (`docs/perf/build-times.md`) | écran d'agenda 6,2 s (49,5 avant), parser + tests 9,3 s (53,9), parser + un test 7,5 s (53,9), sans changement 2,4 s (1,6) |
 
-Non fait : l'installeur Windows n'a pas été lancé (pas de Windows ici) ; `/Applications/Noteelus.app` n'a pas été remplacée, Noteelus y tournait en `--mcp` (les installeurs sont dans `dist/` du dépôt principal) ; rien n'est publié sur le site.
+Non fait : l'installeur Windows n'a pas été lancé (pas de Windows ici) ; les installeurs sont dans `dist/` du dépôt principal ; rien n'est publié sur le site.
+
+`/Applications/Noteelus.app` : remplacée le 24 décembre par l'app du `.pkg` Apple silicon 1.0.280, à la demande de Mathieu, la fenêtre fermée. Le pont `Noteelus --mcp` lancé par Antigravity tournait encore : l'ancienne app a été déplacée puis supprimée (ses fichiers restent ouverts pour lui), il passera à la 1.0.280 au prochain démarrage d'Antigravity. Self-test de l'app installée : 38 contrôles, réussi, Drive présent.
 
 Dans ce terminal, `pkgbuild` écrit « write: Permission denied » sur sa sortie d'erreur, même pour un paquet d'essai vide : sans effet sur le paquet.
