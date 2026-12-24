@@ -162,6 +162,9 @@ kotlin {
             implementation(projects.feature.whiteboard)
             implementation(projects.feature.pane)
             implementation(projects.feature.editor)
+            implementation(projects.feature.keychain)
+            implementation(projects.feature.agenda)
+            implementation(projects.feature.notesmap)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
