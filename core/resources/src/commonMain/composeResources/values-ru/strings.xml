@@ -718,7 +718,7 @@
     <string name="explorer_no_favourite">Нет избранных заметок</string>
     <string name="explorer_search_no_result">Ничего не найдено</string>
     <string name="about_app_name">Noteelus</string>
-    <string name="about_support_kofi">Угостить кофе</string>
+    <string name="about_support_kofi">Угостить разработчика кофе</string>
     <string name="about_licences">Лицензии</string>
     <string name="about_crash_log">Журнал сбоев</string>
     <string name="about_no_crash">Сбоев не зафиксировано</string>

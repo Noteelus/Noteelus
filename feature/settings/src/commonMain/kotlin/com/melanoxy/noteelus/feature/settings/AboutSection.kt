@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.feature.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,13 +119,11 @@ fun AboutSection(
                 )
             }
             if (onOpenSupport != null) {
-                val buttonBg = if (Notee.colors.isDark) Notee.colors.selectedBg else Color(0xFFECEEF2)
                 NoteeTooltip(labelResourceId = Res.string.about_support_kofi) {
                     Surface(
                         onClick = onOpenSupport,
                         shape = RoundedCornerShape(CornerShapeInSize),
-                        color = buttonBg,
-                        border = BorderStroke(1.dp, Notee.colors.border),
+                        color = Notee.colors.border,
                         modifier = Modifier
                             .size(32.dp)
                             .pointerHoverIcon(PointerIcon.Hand),
