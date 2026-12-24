@@ -54,6 +54,11 @@ import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
+import com.melanoxy.noteelus.core.resources.agenda_a11y_close
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Settings
@@ -220,6 +225,18 @@ fun AgendaMobileContent(
                     selected = mobileMode == AgendaMobileMode.Week,
                     onClick = { onMobileModeChange(AgendaMobileMode.Week) },
                     comfortable = true,
+                )
+            }
+
+            // Android closes the Agenda with its back button. An iPhone or an iPad has none, and in a
+            // floating iPad window the swipe from the edge resizes the window instead of going back
+            if (getPlatform().platformOs == PlatformOs.IOS) {
+                NoteeIconButton(
+                    icon = NoteeIconPack.X,
+                    onClick = callbacks.onClose,
+                    tooltip = Res.string.agenda_a11y_close,
+                    size = 36.dp,
+                    iconSize = 18.dp,
                 )
             }
         }
