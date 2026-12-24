@@ -75,14 +75,17 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -118,9 +121,13 @@ import com.melanoxy.noteelus.feature.capture.data.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.feature.capture.data.computeAnnotationBackgroundLayout
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
+import com.melanoxy.noteelus.core.platform.DesktopImageTextLayoutReader
 import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.ImageTextLine
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.VideoPlayer
+import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
+import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
 import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
@@ -276,7 +283,23 @@ internal fun DesktopAnnotationEditorWindow(
     var hostWindow by remember(imageArtifact) { mutableStateOf<java.awt.Window?>(null) }
     var backgroundSpec by remember(imageArtifact) { mutableStateOf(AnnotationBackgroundSpec()) }
     var showBackgroundPanel by remember(imageArtifact) { mutableStateOf(false) }
+    var detectedTextLines by remember(currentPng) { mutableStateOf<List<ImageTextLine>>(emptyList()) }
+    var hoverOverText by remember(currentPng) { mutableStateOf(false) }
+    var isAltHeld by remember { mutableStateOf(false) }
+    var smartHighlightAnchorLine by remember { mutableStateOf<Int?>(null) }
+    var smartHighlightStartNorm by remember { mutableStateOf<Offset?>(null) }
+    var draftSmartHighlights by remember { mutableStateOf<List<ScreenshotAnnotation.Highlight>>(emptyList()) }
+    var lastHighlightTapMs by remember(imageArtifact) { mutableLongStateOf(0L) }
+    var lastHighlightTapPos by remember(imageArtifact) { mutableStateOf<Offset?>(null) }
     val editorScope = rememberCoroutineScope()
+
+    LaunchedEffect(currentPng) {
+        detectedTextLines = withContext(Dispatchers.IO) {
+            runCatching {
+                normalizeTextLinesForHighlighting(DesktopImageTextLayoutReader().readLayout(currentPng))
+            }.getOrDefault(emptyList())
+        }
+    }
 
     fun pushUndoSnapshot(snapshot: List<ScreenshotAnnotation>) {
         if (undoHistory.size >= MAX_ANNOTATION_UNDO_HISTORY) {
@@ -468,6 +491,7 @@ internal fun DesktopAnnotationEditorWindow(
         alwaysOnTop = true,
         state = imageWindowState,
         onPreviewKeyEvent = { ev ->
+            isAltHeld = ev.isAltPressed
             if (ev.type != KeyEventType.KeyDown) return@Window false
             // The crop dialog is on top: no shortcut may reach the editor hidden behind it
             if (showCropRotate) return@Window false
@@ -752,6 +776,13 @@ internal fun DesktopAnnotationEditorWindow(
                             val latestScale by rememberUpdatedState(scale)
                             val latestOriginX by rememberUpdatedState(originX)
                             val latestOriginY by rememberUpdatedState(originY)
+                            val latestDetectedTextLines by rememberUpdatedState(detectedTextLines)
+                            val latestIsAltHeld by rememberUpdatedState(isAltHeld)
+                            val canvasCursor = when {
+                                activeTool == AnnotationTool.HIGHLIGHT && hoverOverText && !isAltHeld -> PointerIcon.Text
+                                activeTool == AnnotationTool.HIGHLIGHT -> PointerIcon.Crosshair
+                                else -> PointerIcon.Default
+                            }
 
                             fun latestScreenToNorm(sx: Float, sy: Float): Offset =
                                 Offset(
@@ -771,6 +802,30 @@ internal fun DesktopAnnotationEditorWindow(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .pointerHoverIcon(canvasCursor)
+                                    .pointerInput(imageArtifact, baseW, baseH) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                isAltHeld = event.keyboardModifiers.isAltPressed
+                                                when (event.type) {
+                                                    PointerEventType.Move,
+                                                    PointerEventType.Enter,
+                                                    PointerEventType.Press -> {
+                                                        val pos = event.changes.firstOrNull()?.position
+                                                        hoverOverText = if (pos != null && latestDetectedTextLines.isNotEmpty()) {
+                                                            val norm = latestScreenToNorm(pos.x, pos.y)
+                                                            findTextLineAt(norm.x, norm.y, latestDetectedTextLines) != null
+                                                        } else {
+                                                            false
+                                                        }
+                                                    }
+                                                    PointerEventType.Exit -> hoverOverText = false
+                                                    else -> Unit
+                                                }
+                                            }
+                                        }
+                                    }
                                     .pointerInput(imageArtifact, baseW, baseH) {
                                         detectDragGestures(
                                             onDragStart = { startPx ->
@@ -828,6 +883,29 @@ internal fun DesktopAnnotationEditorWindow(
                                                     return@detectDragGestures
                                                 }
 
+                                                if (curTool == AnnotationTool.HIGHLIGHT && !latestIsAltHeld) {
+                                                    val anchorIdx = findTextLineAt(startNorm.x, startNorm.y, latestDetectedTextLines)
+                                                    if (anchorIdx != null) {
+                                                        selectedItemId = null
+                                                        lockedWorldBounds = latestWorld
+                                                        smartHighlightAnchorLine = anchorIdx
+                                                        smartHighlightStartNorm = startNorm
+                                                        draftAnnotation = null
+                                                        draftSmartHighlights = computeSmartTextHighlights(
+                                                            startX = startNorm.x,
+                                                            startY = startNorm.y,
+                                                            endX = startNorm.x,
+                                                            endY = startNorm.y,
+                                                            anchorLineIndex = anchorIdx,
+                                                            lines = latestDetectedTextLines,
+                                                            colorArgb = latestColorArgb,
+                                                            strokeRatio = latestStrokeSize.strokeRatioFor(AnnotationTool.HIGHLIGHT),
+                                                            baseId = nextItemId,
+                                                        )
+                                                        return@detectDragGestures
+                                                    }
+                                                }
+
                                                 selectedItemId = null
                                                 lockedWorldBounds = latestWorld
                                                 draftAnnotation = makeAnnotation(
@@ -861,6 +939,23 @@ internal fun DesktopAnnotationEditorWindow(
                                                     }
                                                     return@detectDragGestures
                                                 }
+                                                val anchorIdx = smartHighlightAnchorLine
+                                                val startNorm = smartHighlightStartNorm
+                                                if (anchorIdx != null && startNorm != null) {
+                                                    val endNorm = latestScreenToNorm(change.position.x, change.position.y)
+                                                    draftSmartHighlights = computeSmartTextHighlights(
+                                                        startX = startNorm.x,
+                                                        startY = startNorm.y,
+                                                        endX = endNorm.x,
+                                                        endY = endNorm.y,
+                                                        anchorLineIndex = anchorIdx,
+                                                        lines = latestDetectedTextLines,
+                                                        colorArgb = latestColorArgb,
+                                                        strokeRatio = latestStrokeSize.strokeRatioFor(AnnotationTool.HIGHLIGHT),
+                                                        baseId = nextItemId,
+                                                    )
+                                                    return@detectDragGestures
+                                                }
                                                 val cur = draftAnnotation ?: return@detectDragGestures
                                                 val endNorm = latestScreenToNorm(change.position.x, change.position.y)
                                                 draftAnnotation = updateAnnotationEnd(cur, endNorm.x, endNorm.y)
@@ -873,6 +968,22 @@ internal fun DesktopAnnotationEditorWindow(
                                                     }
                                                     activeItemDrag = null
                                                     dragUndoSnapshot = null
+                                                    lockedWorldBounds = null
+                                                    return@detectDragGestures
+                                                }
+                                                if (smartHighlightAnchorLine != null) {
+                                                    val candidates = draftSmartHighlights.filter { hl ->
+                                                        kotlin.math.abs(hl.right - hl.left) * baseW * latestScale >= 4f
+                                                    }
+                                                    if (candidates.isNotEmpty()) {
+                                                        pushUndoSnapshot(annotations.toList())
+                                                        val added = candidates.map { it.copy(id = nextItemId++) }
+                                                        annotations.addAll(added)
+                                                        selectedItemId = added.last().id
+                                                    }
+                                                    smartHighlightAnchorLine = null
+                                                    smartHighlightStartNorm = null
+                                                    draftSmartHighlights = emptyList()
                                                     lockedWorldBounds = null
                                                     return@detectDragGestures
                                                 }
@@ -917,6 +1028,9 @@ internal fun DesktopAnnotationEditorWindow(
                                             onDragCancel = {
                                                 activeItemDrag = null
                                                 dragUndoSnapshot = null
+                                                smartHighlightAnchorLine = null
+                                                smartHighlightStartNorm = null
+                                                draftSmartHighlights = emptyList()
                                                 draftAnnotation = null
                                                 lockedWorldBounds = null
                                             },
@@ -926,6 +1040,52 @@ internal fun DesktopAnnotationEditorWindow(
                                         detectTapGestures { offset ->
                                             val norm = latestScreenToNorm(offset.x, offset.y)
                                             when (latestActiveTool) {
+                                                AnnotationTool.HIGHLIGHT -> {
+                                                    val nowMs = System.currentTimeMillis()
+                                                    val prevPos = lastHighlightTapPos
+                                                    val isDoubleTap = !latestIsAltHeld &&
+                                                        prevPos != null &&
+                                                        nowMs - lastHighlightTapMs <= 350L &&
+                                                        (offset - prevPos).getDistance() <= 12f * density
+                                                    if (isDoubleTap) {
+                                                        val wordHl = computeWordHighlightAt(
+                                                            nx = norm.x,
+                                                            ny = norm.y,
+                                                            lines = latestDetectedTextLines,
+                                                            colorArgb = latestColorArgb,
+                                                            strokeRatio = latestStrokeSize.strokeRatioFor(AnnotationTool.HIGHLIGHT),
+                                                            id = nextItemId++,
+                                                        )
+                                                        if (wordHl != null) {
+                                                            pushUndoSnapshot(annotations.toList())
+                                                            annotations.add(wordHl)
+                                                            selectedItemId = wordHl.id
+                                                            lastHighlightTapMs = 0L
+                                                            lastHighlightTapPos = null
+                                                            return@detectTapGestures
+                                                        }
+                                                    }
+                                                    lastHighlightTapMs = nowMs
+                                                    lastHighlightTapPos = offset
+                                                    val curSelected = latestSelectedItemId
+                                                    if (curSelected != null) {
+                                                        val hit = hitTestAnyAnnotation(
+                                                            screenPt = offset,
+                                                            annotations = annotations,
+                                                            selectedId = curSelected,
+                                                            baseW = baseW,
+                                                            baseH = baseH,
+                                                            baseMinDim = baseMinDim,
+                                                            scale = latestScale,
+                                                            originX = latestOriginX,
+                                                            originY = latestOriginY,
+                                                            handleHitPx = handleHitPx,
+                                                            strokeHitPadPx = strokeHitPadPx,
+                                                            textLabelBounds = textLabelBounds,
+                                                        )
+                                                        selectedItemId = resolveSelectionAfterCanvasTap(latestActiveTool, curSelected, hit)
+                                                    }
+                                                }
                                                 AnnotationTool.FREEHAND -> {
                                                     selectedItemId = null
                                                     pushUndoSnapshot(annotations.toList())
@@ -1136,11 +1296,12 @@ internal fun DesktopAnnotationEditorWindow(
 
                                 // 3. Vector annotations (arrows, rectangles, highlights, blur, freehand)
                                 Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val all = annotations.toList() + listOfNotNull(draftAnnotation)
+                                    val all = annotations.toList() + listOfNotNull(draftAnnotation) + draftSmartHighlights
                                     for (ann in all) {
+                                        val isSmartDraft = draftSmartHighlights.any { it === ann }
                                         drawPreviewAnnotation(
                                             ann = ann,
-                                            isSelected = selectedItemId != null && ann.id == selectedItemId && ann !== draftAnnotation,
+                                            isSelected = selectedItemId != null && ann.id == selectedItemId && ann !== draftAnnotation && !isSmartDraft,
                                             density = density,
                                             baseW = baseW,
                                             baseH = baseH,
@@ -1375,6 +1536,10 @@ internal fun DesktopAnnotationEditorWindow(
                             "Glisser pour déplacer · Double-clic pour modifier le texte · Suppr"
                         selectedForHint != null ->
                             "Glisser pour déplacer · Couleur/épaisseur en direct · Suppr pour retirer"
+                        activeTool == AnnotationTool.HIGHLIGHT && detectedTextLines.isNotEmpty() -> {
+                            val altKey = if (PlatformUtil.current == Platform.MacOS) "⌥ Option" else "Alt"
+                            "Glissez sur le texte pour surligner · Double-clic : mot · $altKey : rectangle libre"
+                        }
                         activeTool == AnnotationTool.STEP_BADGE -> "Cliquez pour placer un numéro (1, 2, 3…)"
                         else -> "${annotations.size} élément(s) · ⌘V pour coller une image"
                     }
@@ -2659,11 +2824,12 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPreviewAnnotat
             val t = sy(min(ann.top, ann.bottom))
             val r = sx(max(ann.left, ann.right))
             val b = sy(max(ann.top, ann.bottom))
+            val cr = (min(r - l, b - t) * 0.16f).coerceIn(3f * density, 10f * density)
             drawRoundRect(
-                color = Color(ann.colorArgb).copy(alpha = 0.35f),
+                color = Color(ann.colorArgb).copy(alpha = 0.40f),
                 topLeft = Offset(l, t),
                 size = Size(r - l, b - t),
-                cornerRadius = CornerRadius(4f, 4f),
+                cornerRadius = CornerRadius(cr, cr),
             )
             if (isSelected) {
                 drawRect(

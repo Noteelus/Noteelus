@@ -1563,6 +1563,121 @@ static NSString *ncap_perform_ocr_on_cgimage(CGImageRef cgImg, NSError **outErr)
     return ncap_perform_ocr(cgImg, kCGImagePropertyOrientationUp, outErr);
 }
 
+static NSString *ncap_perform_ocr_layout(CGImageRef cgImg, CGImagePropertyOrientation orientation, int32_t outCap, NSError **outErr) {
+    if (!cgImg || outCap <= 1) {
+        if (outErr) {
+            *outErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
+                                          code:-10
+                                      userInfo:@{NSLocalizedDescriptionKey: @"Invalid image for OCR layout"}];
+        }
+        return nil;
+    }
+    __block NSString *resultText = nil;
+    __block NSError *resultErr = nil;
+    dispatch_sync(ncap_ocr_queue(), ^{
+        @autoreleasepool {
+            __block NSError *reqErr = nil;
+            __block NSMutableString *out = [NSMutableString string];
+            NSCharacterSet *ws = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+
+            VNRecognizeTextRequest *req = [[VNRecognizeTextRequest alloc] initWithCompletionHandler:^(VNRequest *request, NSError *error) {
+                if (error) {
+                    reqErr = error;
+                    return;
+                }
+                for (VNRecognizedTextObservation *obs in request.results) {
+                    if ((int32_t)out.length + 128 >= outCap) break;
+                    VNRecognizedText *top = [obs topCandidates:1].firstObject;
+                    if (!top || top.string.length == 0) continue;
+
+                    CGRect lb = obs.boundingBox;
+                    if (lb.size.width <= 0.0 || lb.size.height <= 0.0) continue;
+                    double ll = fmax(0.0, fmin(1.0, lb.origin.x));
+                    double lr = fmax(0.0, fmin(1.0, lb.origin.x + lb.size.width));
+                    double lt = fmax(0.0, fmin(1.0, 1.0 - (lb.origin.y + lb.size.height)));
+                    double lbBottom = fmax(0.0, fmin(1.0, 1.0 - lb.origin.y));
+                    if (lr <= ll || lbBottom <= lt) continue;
+                    [out appendFormat:@"L\t%.4f\t%.4f\t%.4f\t%.4f\n", ll, lt, lr, lbBottom];
+
+                    NSString *str = top.string;
+                    NSUInteger strLen = str.length;
+                    NSUInteger idx = 0;
+                    int wordIdx = 0;
+                    BOOL inWord = NO;
+                    while (idx < strLen) {
+                        if ((int32_t)out.length + 64 >= outCap) break;
+                        NSRange chRange = [str rangeOfComposedCharacterSequenceAtIndex:idx];
+                        idx = NSMaxRange(chRange);
+                        NSString *sub = [str substringWithRange:chRange];
+                        BOOL isSpace = ([[sub stringByTrimmingCharactersInSet:ws] length] == 0);
+                        if (isSpace) {
+                            if (inWord) {
+                                wordIdx++;
+                                inWord = NO;
+                            }
+                            continue;
+                        }
+                        inWord = YES;
+                        NSError *boxErr = nil;
+                        VNRectangleObservation *box = [top boundingBoxForRange:chRange error:&boxErr];
+                        if (!box) continue;
+                        CGRect cb = box.boundingBox;
+                        if (cb.size.width <= 0.0 || cb.size.height <= 0.0) continue;
+                        double cl = fmax(0.0, fmin(1.0, cb.origin.x));
+                        double cr = fmax(0.0, fmin(1.0, cb.origin.x + cb.size.width));
+                        double ct = fmax(0.0, fmin(1.0, 1.0 - (cb.origin.y + cb.size.height)));
+                        double cbBottom = fmax(0.0, fmin(1.0, 1.0 - cb.origin.y));
+                        if (cr > cl && cbBottom > ct) {
+                            [out appendFormat:@"C\t%.4f\t%.4f\t%.4f\t%.4f\t%d\n", cl, ct, cr, cbBottom, wordIdx];
+                        }
+                    }
+                }
+            }];
+            ncap_set_ocr_languages(req);
+
+            VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:cgImg orientation:orientation options:@{}];
+            NSError *performErr = nil;
+            BOOL performed = [handler performRequests:@[req] error:&performErr];
+            if (!performed || reqErr || performErr) {
+                resultErr = reqErr ?: performErr;
+                return;
+            }
+            resultText = [out copy];
+        }
+    });
+    if (!resultText && outErr) {
+        *outErr = resultErr;
+    }
+    return resultText;
+}
+
+int32_t ncap_ocr_image_layout(const uint8_t *bytes, int32_t len, char *outUtf8, int32_t outCap, char *errBuf, int32_t errLen) {
+    if (!bytes || len <= 0 || !outUtf8 || outCap <= 1) return 0;
+    @autoreleasepool {
+        NSData *data = [NSData dataWithBytesNoCopy:(void *)bytes length:(NSUInteger)len freeWhenDone:NO];
+        CGImageSourceRef src = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
+        CGImageRef cgImg = src ? CGImageSourceCreateImageAtIndex(src, 0, NULL) : NULL;
+        if (!cgImg) {
+            if (src) CFRelease(src);
+            ncap_write_err(nil, "Failed to decode image for OCR layout", errBuf, errLen);
+            return 0;
+        }
+        NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src, 0, NULL));
+        CFRelease(src);
+        int orientation = [props[(__bridge NSString *)kCGImagePropertyOrientation] intValue];
+        if (orientation < 1 || orientation > 8) orientation = 1;
+        NSError *err = nil;
+        NSString *layout = ncap_perform_ocr_layout(cgImg, (CGImagePropertyOrientation)orientation, outCap, &err);
+        CGImageRelease(cgImg);
+        if (!layout) {
+            ncap_write_err(err, "Vision OCR layout failed", errBuf, errLen);
+            return 0;
+        }
+        strlcpy(outUtf8, layout.UTF8String ?: "", (size_t)outCap);
+        return 1;
+    }
+}
+
 // The text of an encoded picture held in memory, turned as its Exif says: a picture of an encrypted
 // container is read without a file of it on the disk
 int32_t ncap_ocr_image(const uint8_t *bytes, int32_t len, char *outUtf8, int32_t outCap, char *errBuf, int32_t errLen) {

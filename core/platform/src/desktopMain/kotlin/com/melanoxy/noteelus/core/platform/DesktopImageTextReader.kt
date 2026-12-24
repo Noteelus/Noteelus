@@ -57,7 +57,7 @@ class DesktopImageTextReader : ImageTextReader {
     }
 
     // The picture as its Exif turns it, no side longer than maxSide, as a PNG that every reader takes
-    private suspend fun uprightPng(picture: ByteArray, maxSide: Int): ByteArray {
+    internal suspend fun uprightPng(picture: ByteArray, maxSide: Int): ByteArray {
         val upright = checkNotNull(DesktopMediaEditorEngine().decodeImagePreview(picture, maxSide)) { "The picture does not decode" }
         return withContext(Dispatchers.Default) {
             Image.makeFromBitmap(upright.bitmap.asSkiaBitmap()).use { image ->
@@ -79,12 +79,12 @@ internal fun tesseractLanguages(appLanguage: String, installed: Set<String>): Li
     return listOfNotNull(names[appLanguage], "eng", "fra").distinct().filter { it in installed }
 }
 
-private fun cStringOf(bytes: ByteArray): String {
+internal fun cStringOf(bytes: ByteArray): String {
     val end = bytes.indexOf(0)
     return String(bytes, 0, if (end < 0) bytes.size else end, Charsets.UTF_8)
 }
 
-private fun resolveProgram(name: String): String? =
+internal fun resolveProgram(name: String): String? =
     (listOf("/usr/local/bin", "/usr/bin", "/snap/bin") + System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator))
         .filter { it.isNotBlank() }
         .map { java.io.File(it, name) }
@@ -93,7 +93,7 @@ private fun resolveProgram(name: String): String? =
 
 // What a program writes on its standard output once it has read input, its text in UTF-8. The
 // program is stopped when the reading is given up, or after a minute
-private suspend fun runProgram(command: List<String>, input: ByteArray): String = runInterruptible(Dispatchers.IO) {
+internal suspend fun runProgram(command: List<String>, input: ByteArray): String = runInterruptible(Dispatchers.IO) {
     val process = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
     try {
         val output = ByteArrayOutputStream()
