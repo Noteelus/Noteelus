@@ -1103,6 +1103,9 @@
     <string name="tab_menu_reveal">Show in the explorer</string>
     <string name="action_bar_drawer">Open the notes list</string>
     <string name="action_bar_switch_view">Switch between the editor and the note</string>
+    <string name="tablet_handle_editor_alone">Editor alone</string>
+    <string name="tablet_handle_note_alone">Note alone</string>
+    <string name="tablet_handle_show_both">Show the editor and the note side by side</string>
     <string name="composition_back_to_previous_note">Back</string>
 
 <!-- ENCRYPTED CONTAINERS (docs/design/encrypted-containers.md, §7) -->

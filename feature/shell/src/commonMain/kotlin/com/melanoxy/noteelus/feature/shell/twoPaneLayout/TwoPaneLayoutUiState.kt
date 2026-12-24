@@ -23,6 +23,9 @@ data class TwoPaneLayoutUiState (
     val onSplitPositionChange: (Float) -> Unit = {},
     // ---- MOBILE ----
     val paneIndexStateFlow: StateFlow<Int>,
+    // A tablet shows both panes: its layout says here which one the user is in (0 the editor,
+    // 1 the rendered note), the one a window made narrow again will show
+    val onPaneIndexChange: (Int) -> Unit = {},
     // ---- DESKTOP FOOTER ----
     val noteCountsStateFlow: StateFlow<NoteCounts> = MutableStateFlow(NoteCounts(0, 0, 0, 0)),
     )

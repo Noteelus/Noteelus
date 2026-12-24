@@ -645,10 +645,15 @@ fun CompositionScreen(
         }
         // When a blank note opens in the standalone pane (or Pretty view takes over from the editor),
         // focus its first paragraph right away instead of drawing a fake cursor.
+        // On a tablet with the editor beside it, only when the user is in the note: the editor
+        // being typed in (a note just emptied there) or just touched keeps the caret
         var autoOpenedBlank by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
-        LaunchedEffect(builtBufferId, isNoteEmpty, isStandalonePane, canMoveBlocks, compositionItems.isEmpty(), endParagraph, isDrawerOpen) {
+        val paneInUseOfTwo = LocalPaneInUseOfTwo.current
+        LaunchedEffect(builtBufferId, isNoteEmpty, isStandalonePane, canMoveBlocks, compositionItems.isEmpty(), endParagraph, isDrawerOpen, paneInUseOfTwo) {
             val bufferId = builtBufferId?.takeIf { it >= 0 }
-            if (isDrawerOpen || !isStandalonePane || !isNoteEmpty || !canMoveBlocks || compositionItems.isNotEmpty() || bufferId == null) {
+            val isTheEditorsTurn = paneInUseOfTwo == PaneInUse.Editor ||
+                (paneInUseOfTwo != null && searchBarEditorUiState?.editorHasFocus == true)
+            if (isDrawerOpen || !isStandalonePane || isTheEditorsTurn || !isNoteEmpty || !canMoveBlocks || compositionItems.isNotEmpty() || bufferId == null) {
                 if (!isStandalonePane || !isNoteEmpty) autoOpenedBlank = null
                 return@LaunchedEffect
             }

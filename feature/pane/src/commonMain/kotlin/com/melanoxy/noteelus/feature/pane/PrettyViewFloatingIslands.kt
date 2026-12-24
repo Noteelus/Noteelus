@@ -329,6 +329,8 @@ fun PrettyViewFloatingIslands(
     state: PrettyViewFloatingBarState,
     actionBarUiState: ActionBarUiState,
     modifier: Modifier = Modifier,
+    // The pill that switches to the editor. A tablet leaves it out: its handle does that
+    hasSwitchPill: Boolean = true,
 ) {
     val isExpanded = state.islandMode != PrettyIslandMode.Compact
     if (isExpanded) {
@@ -513,7 +515,7 @@ fun PrettyViewFloatingIslands(
         // Right draggable PiP accent pill — disappears completely when white island expands
         val vanish = tExpand
         val pillAlpha = (1f - vanish * 1.25f).coerceIn(0f, 1f)
-        if (hasInitializedPos && pillAlpha > 0.01f) {
+        if (hasSwitchPill && hasInitializedPos && pillAlpha > 0.01f) {
             val vanishOffsetX = if (pillSide == PillEdgeSide.Right) {
                 vanish * with(density) { 48.dp.toPx() }
             } else {

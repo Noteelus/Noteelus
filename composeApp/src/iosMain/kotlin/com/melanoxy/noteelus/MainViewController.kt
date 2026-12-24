@@ -1,12 +1,14 @@
 package com.melanoxy.noteelus
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
@@ -50,6 +52,10 @@ fun handleIncomingFileUrl(url: NSURL) {
 @OptIn(ExperimentalForeignApi::class)
 fun MainViewController() = ComposeUIViewController(
     configure = {
+        // The app makes room for the keyboard itself (safeDrawingPadding, as on Android). Left to
+        // iOS, the whole view was pushed up as well: the top went under the status bar and a gap
+        // stayed above the keyboard
+        onFocusBehavior = OnFocusBehavior.DoNothing
         // Once for the process: SwiftUI may make this controller again, and Koin starts only once
         if (!iosKoinStarted) {
             // Read before the database is opened, which makes its file
@@ -79,8 +85,9 @@ fun MainViewController() = ComposeUIViewController(
 
     val navigationBars = WindowInsets.navigationBars
     val statusBars = WindowInsets.statusBars
-    val backdrop = remember(navigationBars, statusBars) {
-        NavigationBarBackdrop(insets = navigationBars, statusBars = statusBars, allowBarSlide = false)
+    val ime = WindowInsets.ime
+    val backdrop = remember(navigationBars, statusBars, ime) {
+        NavigationBarBackdrop(insets = navigationBars, ime = ime, statusBars = statusBars, allowBarSlide = false)
     }
 
     // A phone has a soft keyboard: the editor keeps its focus only while it is open

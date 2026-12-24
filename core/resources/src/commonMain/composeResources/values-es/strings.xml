@@ -1091,6 +1091,9 @@
     <string name="tab_menu_reveal">Mostrar en el explorador</string>
     <string name="action_bar_drawer">Abrir la lista de notas</string>
     <string name="action_bar_switch_view">Alternar entre el editor y la nota</string>
+    <string name="tablet_handle_editor_alone">Solo el editor</string>
+    <string name="tablet_handle_note_alone">Solo la nota</string>
+    <string name="tablet_handle_show_both">Mostrar el editor y la nota lado a lado</string>
     <string name="composition_back_to_previous_note">Atrás</string>
     <string name="container_encrypt">Cifrar este contenedor…</string>
     <string name="container_lock">Bloquear</string>

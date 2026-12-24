@@ -77,6 +77,7 @@ import com.melanoxy.noteelus.feature.editor.whiteboard.StandaloneWhiteboardWorks
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardPeekNote
 import com.melanoxy.noteelus.feature.settings.SettingsScreen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalKeptScroll
+import com.melanoxy.noteelus.core.designsystem.window.LocalWindowClass
 import com.melanoxy.noteelus.core.designsystem.components.LeftRightSide
 import com.melanoxy.noteelus.feature.editor.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.core.common.PlatformOs
@@ -601,6 +602,14 @@ fun NoteeMainScreen(
             searchBarEditorUiState = { editorViewModel.editorUiState.searchBarEditorUiState },
             onOpenLink = sharedComponentViewModel::openLinkForCurrentNote,
         )
+    }
+    // A window that turns from a tablet's into a phone's, or back, moves the two panes, and a field
+    // that moves gives up the focus: the editor being typed in takes it again (read while composing,
+    // before the panes move)
+    val windowClass = LocalWindowClass.current
+    val editorHadTheFocus = remember(windowClass) { editorViewModel.editorUiState.searchBarEditorUiState.editorHasFocus }
+    LaunchedEffect(windowClass) {
+        if (editorHadTheFocus) editorFocusRequests++
     }
     LaunchedEffect(editorFocusRequests) {
         if (editorFocusRequests == 0) return@LaunchedEffect

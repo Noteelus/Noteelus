@@ -46,11 +46,12 @@ Found on the web the same day (to check again on the day of the install):
 
 ### 2.2 One shared layout, one composition
 
-- `TwoPaneLayout` becomes common code that picks by window class: `Compact` → `MobileTwoPaneLayout` (unchanged), `Tablet` → new `TabletTwoPaneLayout`, `Desktop` → the platform's own split (the desktop and web actuals, untouched).
-- `TabletTwoPaneLayout` is built on the web actual's library-free split (no `java.awt`, no splitpane dependency), with a 32 dp wide touch zone on the handle.
-- The editor and the rendered pane are wrapped once in `movableContentOf` in `NoteeMainScreen`, so a change of class moves them instead of rebuilding them: text, scroll and folds stay. If the field had focus, focus is asked again with the retry loop that already exists.
+- As built (lot 3): `TwoPaneLayout` stays an `expect` with its four actuals. The Android and iOS actuals are thin and call one shared `TouchTwoPaneLayout`, which hands `MobileTwoPaneLayout` what the window class says; `MobileTwoPaneLayout` shows `TabletTwoPanes` (`TabletPanes.kt`) while the class is `Tablet`, and the phone's one pane otherwise. The desktop and web actuals are untouched (the web's narrow path passes no tablet).
+- `TabletTwoPanes` is library-free (one custom `Layout`, no `java.awt`, no splitpane dependency), with a 32 dp wide touch strip on the handle's bar and a knob as tall as a finger.
+- The editor and the rendered pane are wrapped once in `movableContentOf` in `MobileTwoPaneLayout`, so a change of class moves them instead of rebuilding them: text, scroll and folds stay. A field that moves gives up the focus: if the editor had it, `NoteeMainScreen` asks for it again with the retry loop that already exists. A paragraph being typed in the rendered note does not take it back (the user taps again).
+- Side by side, the panes know it (`LocalPaneInUseOfTwo`): a note just emptied in the editor does not send the caret to the rendered note, and the search opened from the note's island shows once, in the island.
 - Tablet view state (Editor / Both / Rendered, split ratio, explorer docked, forced mode) lives in `DeviceSettings`, apart from the desktop's `desktopLayout`. No Room change.
-- Crossing the breakpoint: going to `Compact` shows the pane the owner was in; going to `Tablet` restores the tablet's last view, widened to « Both » if that view would hide the pane he was in.
+- Crossing the breakpoint: going to `Compact` shows the pane the owner was in (the last one touched); going to `Tablet` restores the tablet's last view, widened to « Both » if that view would hide the pane he was in. The app opening on a tablet shows the view as it was left, the editor alone included.
 
 ### 2.3 Keyboard
 

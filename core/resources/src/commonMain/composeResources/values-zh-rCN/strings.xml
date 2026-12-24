@@ -1071,6 +1071,9 @@
     <string name="tab_menu_reveal">在文件树中显示</string>
     <string name="action_bar_drawer">打开笔记列表</string>
     <string name="action_bar_switch_view">在编辑器与笔记视图间切换</string>
+    <string name="tablet_handle_editor_alone">仅显示编辑器</string>
+    <string name="tablet_handle_note_alone">仅显示笔记</string>
+    <string name="tablet_handle_show_both">并排显示编辑器和笔记</string>
     <string name="composition_back_to_previous_note">返回</string>
     <string name="container_encrypt">加密此容器…</string>
     <string name="container_lock">锁定</string>

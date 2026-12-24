@@ -1131,6 +1131,9 @@
     <string name="tab_menu_reveal">Показать в проводнике</string>
     <string name="action_bar_drawer">Открыть список заметок</string>
     <string name="action_bar_switch_view">Переключиться между редактором и заметкой</string>
+    <string name="tablet_handle_editor_alone">Только редактор</string>
+    <string name="tablet_handle_note_alone">Только заметка</string>
+    <string name="tablet_handle_show_both">Показать редактор и заметку рядом</string>
     <string name="composition_back_to_previous_note">Назад</string>
     <string name="container_encrypt">Зашифровать этот контейнер…</string>
     <string name="container_lock">Заблокировать</string>

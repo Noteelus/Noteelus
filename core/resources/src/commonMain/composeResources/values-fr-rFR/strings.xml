@@ -1098,6 +1098,9 @@
     <string name="dialog_box_text_as_it_is" translatable="false">%1$s</string>
     <string name="action_bar_drawer">Ouvrir la liste des notes</string>
     <string name="action_bar_switch_view">Passer de l'éditeur à la note</string>
+    <string name="tablet_handle_editor_alone">Éditeur seul</string>
+    <string name="tablet_handle_note_alone">Note seule</string>
+    <string name="tablet_handle_show_both">Afficher l'éditeur et la note côte à côte</string>
     <string name="composition_back_to_previous_note">Retour</string>
 
 <!-- CONTENEURS CHIFFRÉS (docs/design/encrypted-containers.md, §7) -->

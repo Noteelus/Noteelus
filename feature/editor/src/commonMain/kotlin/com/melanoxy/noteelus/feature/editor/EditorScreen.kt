@@ -44,6 +44,9 @@ import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.dialog_box_edit_before_import
 import com.melanoxy.noteelus.feature.pane.searchBar.SearchBarEditor
+import com.melanoxy.noteelus.feature.pane.LocalPaneInUseOfTwo
+import com.melanoxy.noteelus.feature.pane.LocalPrettyViewFloatingBarState
+import com.melanoxy.noteelus.feature.pane.PrettyIslandMode
 import com.melanoxy.noteelus.feature.pane.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.feature.editor.items.TextFieldWithLineCount
 import com.melanoxy.noteelus.feature.pane.EditorResultsWay
@@ -190,7 +193,11 @@ fun EditorScreen(
 
         // ---- SEARCH BAR & REPLACE BAR ----
 
-        AnimatedVisibility(isSearchBarForEditorVisible) {
+        // On a tablet with the note beside it, the search opened from the note's island shows
+        // there: one bar, not two asking for the focus
+        val isSearchInTheIsland = LocalPaneInUseOfTwo.current != null &&
+            LocalPrettyViewFloatingBarState.current?.islandMode == PrettyIslandMode.Search
+        AnimatedVisibility(isSearchBarForEditorVisible && !isSearchInTheIsland) {
             SearchBarEditor(
                 modifier = Modifier.padding(SmallPadding),
                 searchBarEditorUiState = editorUiState.searchBarEditorUiState,

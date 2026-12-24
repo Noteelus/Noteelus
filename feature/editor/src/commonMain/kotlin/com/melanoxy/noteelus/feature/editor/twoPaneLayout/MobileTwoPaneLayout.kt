@@ -24,14 +24,35 @@ import androidx.compose.material.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.core.common.CONTENT_ANIMATION_DURATION
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeMaxSize
+import com.melanoxy.noteelus.core.designsystem.theme.LocalNavigationBarBackdrop
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.clearOfTheBottomEdge
+import com.melanoxy.noteelus.core.designsystem.theme.reachingTheBottomEdge
+import com.melanoxy.noteelus.core.designsystem.theme.slidingIntoTheNavigationStrip
+import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.designsystem.utils.keyboardLeavesNoRoom
+import com.melanoxy.noteelus.feature.pane.LocalPrettyViewFloatingBarState
+import com.melanoxy.noteelus.feature.pane.PrettyIslandMode
+import com.melanoxy.noteelus.feature.pane.PrettyViewDockedBar
+import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingBarState
+import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingIslands
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.ClearFocusWhenDrawerOpens
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.CloseDrawerOnBack
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.LocalIsDrawerOpen
@@ -42,21 +63,6 @@ import com.melanoxy.noteelus.feature.shell.twoPaneLayout.keepDrawerOnResize
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.noFocusWhileDrawerClosed
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.noFocusWhileDrawerOpen
 import com.melanoxy.noteelus.feature.shell.update.SuppressAppUpdateBanner
-import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.feature.pane.LocalPrettyViewFloatingBarState
-import com.melanoxy.noteelus.feature.pane.PrettyIslandMode
-import com.melanoxy.noteelus.feature.pane.PrettyViewDockedBar
-import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingBarState
-import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingIslands
-import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
-import com.melanoxy.noteelus.core.designsystem.utils.keyboardLeavesNoRoom
-import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeMaxSize
-import com.melanoxy.noteelus.core.designsystem.theme.LocalNavigationBarBackdrop
-import com.melanoxy.noteelus.core.designsystem.theme.Notee
-import com.melanoxy.noteelus.core.designsystem.theme.clearOfTheBottomEdge
-import com.melanoxy.noteelus.core.designsystem.theme.reachingTheBottomEdge
-import com.melanoxy.noteelus.core.designsystem.theme.slidingIntoTheNavigationStrip
-import com.melanoxy.noteelus.core.common.CONTENT_ANIMATION_DURATION
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -72,9 +78,14 @@ internal fun MobileTwoPaneLayout(
     actionBar: @Composable (ActionBarUiState) -> Unit,
     adaptToSoftKeyboard: Boolean,
     singlePaneContent: (@Composable () -> Unit)? = null,
-    barBackdrop: @Composable (DrawerState, Int) -> Unit = { _, _ -> },
+    // The colours behind the system's bars, from the drawer, the pane shown, and whether a tablet's
+    // two panes are what is shown
+    barBackdrop: @Composable (DrawerState, Int, Boolean) -> Unit = { _, _, _ -> },
     beforeFilesIcon: @Composable RowScope.() -> Unit = {},
     beforeSettingsIcon: @Composable RowScope.() -> Unit = {},
+    // The apps that follow their window (Android, iOS) give this: in a tablet's window the two panes
+    // show side by side. None (the web's narrow window) is the phone's one view at a time
+    tablet: TabletLayout? = null,
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -139,8 +150,10 @@ internal fun MobileTwoPaneLayout(
                 }
             }
             SuppressAppUpdateBanner(active = isDrawerOpen)
-            LaunchedEffect(index) {
-                if (index != 1) floatingBarState.collapse()
+            // A tablet's two panes: the note stays in sight while the editor is the pane in use
+            val areTabletPanes = tablet?.isTablet == true && singlePaneContent == null
+            LaunchedEffect(index, areTabletPanes) {
+                if (index != 1 && !areTabletPanes) floatingBarState.collapse()
             }
             LaunchedEffect(isSoftKeyboardOpen) {
                 floatingBarState.isWhiteHiddenByScroll = false
@@ -149,24 +162,50 @@ internal fun MobileTwoPaneLayout(
             val hasRoomForPrettyBar = !adaptToSoftKeyboard || !keyboardLeavesNoRoom()
             val shouldDockPrettyBar = isSoftKeyboardOpen || floatingBarState.islandMode != PrettyIslandMode.Compact
 
+            // Where the window can turn from a phone's into a tablet's and back, the two panes go
+            // from one arrangement to the other with all they remember
+            // Whether this window has been a phone's since the layout opened: until then a tablet
+            // opens as it was left (a window not yet measured counts as nothing)
+            val windowInfo = LocalWindowInfo.current
+            var wasPhone by remember { mutableStateOf(false) }
+            if (tablet != null && !tablet.isTablet && !wasPhone) SideEffect {
+                if (windowInfo.containerSize.width > 0) wasPhone = true
+            }
+
+            val editorPane = if (tablet == null) firstContent else rememberMovable(firstContent)
+            val renderedPane = if (tablet == null) secondContent else rememberMovable(secondContent)
+
             CompositionLocalProvider(LocalIsDrawerOpen provides isDrawerOpen) {
                 Column(
                     modifier = Modifier
                         .slidingIntoTheNavigationStrip(backdrop)
                         .noFocusWhileDrawerOpen(drawerState),
                 ) {
-                    barBackdrop(drawerState, index)
+                    barBackdrop(drawerState, index, areTabletPanes)
 
                     CompositionLocalProvider(LocalPrettyViewFloatingBarState provides floatingBarState) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             if (singlePaneContent != null) {
                                 singlePaneContent()
+                            } else if (areTabletPanes && tablet != null) {
+                                TabletTwoPanes(
+                                    settings = tablet.settings,
+                                    paneIndex = index,
+                                    onPaneIndexChange = twoPaneLayoutUiState.onPaneIndexChange,
+                                    actionBarUiState = actionBarUiState,
+                                    floatingBarState = floatingBarState,
+                                    hasRoomForBars = hasRoomForPrettyBar,
+                                    editor = editorPane,
+                                    rendered = renderedPane,
+                                    actionBar = actionBar,
+                                    opensAsLeft = !wasPhone,
+                                )
                             } else {
                                 SwitchPaneContent(
                                     modifier = Modifier.fillMaxSize(),
                                     index = index,
-                                    firstContent = firstContent,
-                                    secondContent = secondContent,
+                                    firstContent = editorPane,
+                                    secondContent = renderedPane,
                                 )
 
                                 if (index == 1 && hasRoomForPrettyBar && !shouldDockPrettyBar) {
@@ -178,7 +217,7 @@ internal fun MobileTwoPaneLayout(
                             }
                         }
 
-                        if (singlePaneContent == null && index == 1 && hasRoomForPrettyBar && shouldDockPrettyBar) {
+                        if (singlePaneContent == null && !areTabletPanes && index == 1 && hasRoomForPrettyBar && shouldDockPrettyBar) {
                             PrettyViewDockedBar(
                                 state = floatingBarState,
                                 actionBarUiState = actionBarUiState,
@@ -189,7 +228,7 @@ internal fun MobileTwoPaneLayout(
 
                     // On its side with the keyboard up, the phone has no height to spare for it.
                     // Pretty view uses the floating islands / docked bar above instead of this bottom slab.
-                    if (singlePaneContent == null && index == 0 && hasRoomForPrettyBar) Box(
+                    if (singlePaneContent == null && !areTabletPanes && index == 0 && hasRoomForPrettyBar) Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
@@ -200,6 +239,14 @@ internal fun MobileTwoPaneLayout(
             }
         },
     )
+}
+
+// The same content wherever it is called from: moved, it keeps what it remembers (a scroll, a
+// field being typed in), where composing it anew would start it again
+@Composable
+private fun rememberMovable(content: @Composable () -> Unit): @Composable () -> Unit {
+    val latest by rememberUpdatedState(content)
+    return remember { movableContentOf { latest() } }
 }
 
 @Composable

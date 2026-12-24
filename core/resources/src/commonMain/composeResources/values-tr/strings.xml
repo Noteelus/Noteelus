@@ -1091,6 +1091,9 @@
     <string name="tab_menu_reveal">Gezginde göster</string>
     <string name="action_bar_drawer">Not listesini aç</string>
     <string name="action_bar_switch_view">Düzenleyici ve not arasında geçiş yap</string>
+    <string name="tablet_handle_editor_alone">Yalnızca düzenleyici</string>
+    <string name="tablet_handle_note_alone">Yalnızca not</string>
+    <string name="tablet_handle_show_both">Düzenleyiciyi ve notu yan yana göster</string>
     <string name="composition_back_to_previous_note">Geri</string>
     <string name="container_encrypt">Bu kapsayıcıyı şifrele…</string>
     <string name="container_lock">Kilitle</string>

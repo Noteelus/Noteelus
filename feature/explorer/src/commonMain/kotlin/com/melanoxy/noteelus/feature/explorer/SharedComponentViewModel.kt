@@ -689,6 +689,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         splitPositionStateFlow = noteeManager.splitPositionStateFlow,
         onSplitPositionChange = noteeManager::setSplitPosition,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
+        onPaneIndexChange = { index -> indexTwoPaneViewMutableStateFlow.value = index },
         twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow,
         noteCountsStateFlow = noteCountsStateFlow,
     )
