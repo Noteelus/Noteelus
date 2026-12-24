@@ -118,6 +118,7 @@ Ce qui est là : le mode Tablette (la note et son éditeur côte à côte, **Ré
 | « Développeur non approuvé » | Réglages → Général → VPN et gestion de l'appareil → faire confiance. |
 | L'app ne s'ouvre plus après quelques jours | Profil expiré : relancez `tools/ios/build-ipa.sh device`, sans supprimer l'app. |
 | « no team », « requires a development team » ou « No Account for Team » | Refaites le 2.2. Vérifiez la ligne `TEAM_ID=` de `iosApp/Configuration/Local.xcconfig` (le `OU=`, pas le code entre parenthèses). Pour la corriger, relancez avec `TEAM_ID=` suivi du bon identifiant : il remplace l'ancien. |
+| « Unable to log in with account », « login details … were rejected » | La session de Xcode a expiré : Xcode → Settings → Accounts, sélectionnez le compte et reconnectez-vous, puis relancez le script. |
 | Appareil introuvable | Câble, iPad déverrouillé, « Se fier à cet ordinateur », puis `xcrun devicectl list devices`. |
 | Identifiant d'app refusé (« bundle identifier is not available ») | Voir ci-dessous. |
 | « maximum number of apps » ou « App IDs » | Supprimez une autre app installée avec ce compte, ou attendez 7 jours pour les App ID. |

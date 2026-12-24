@@ -2,7 +2,8 @@
 <!-- Mockup source for docs/design/tablet-ios.md. To draw it again: put inter_{regular,medium,semi_bold,bold}.ttf and
      jetbrains_mono_regular.ttf (core/resources/src/commonMain/composeResources/font) in fonts/ and files/demo/lisbonne.png
      beside this file, then open it with ?v=sheet&t=light or t=dark (s=2 doubles the size). Other views: v=a-paysage,
-     a-portrait, a-portrait-explorer, b-paysage, b-portrait, split. -->
+     a-portrait, a-portrait-explorer, b-paysage, b-portrait, split. v=sheet2 is the second proposal (24 Dec, after the
+     owner saw look B on the simulator): the desktop's own arrangement, sized for fingers. Views d-*. -->
 <html lang="fr"><head><meta charset="utf-8"><title>Noteelus, mode Tablette : maquettes</title>
 <style>
 @font-face{font-family:"Inter";src:url(fonts/inter_regular.ttf);font-weight:400}
@@ -137,6 +138,31 @@ svg{display:block;flex:none}
 .other .sk{margin:14px 16px 0;height:16px;border-radius:6px;background:var(--sk)}
 .other .ph{margin:18px 16px 4px;height:150px;border-radius:12px;background:var(--sk)}
 
+.ecol{flex:1;min-width:0;display:flex;flex-direction:column}
+.ecol>.card{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.ecol .top{height:46px;padding-right:2px}
+.ecol .top>.ibtn{width:38px;height:38px;border-radius:19px;margin-bottom:4px}
+.ecol .foot{justify-content:center}.ecol .foot span{width:auto}
+.dv .panes>.render{margin-top:6px;margin-bottom:22px}
+.dv .rh{height:44px;font-size:14.5px}
+.dv .dots{gap:14px}.dv .dots i{width:16px;height:16px;display:grid;place-items:center;color:rgba(0,0,0,.5)}
+.dv.full .panes>.render{margin:0}
+.dv.full .rc{padding:30px 40px;font-size:17px}
+.dv.full .col{max-width:680px;margin:0 auto}
+.dv .explorer.over{left:8px;top:28px;width:320px}
+.dv .scrim{left:0}
+.handle.desk{width:26px}
+.handle.desk>i{width:8px;height:46%;opacity:.9;gap:4px}
+.handle.desk>i b{width:3px;height:7px}
+.handle.pill{width:30px}
+.handle.pill>i{width:5px;height:54%;opacity:.5}
+.handle.pill>em{position:absolute;width:28px;height:54px;border-radius:14px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;top:50%;left:50%;transform:translate(-50%,-50%)}
+.handle.pill>em svg{margin:0 -5px}
+.unfold{width:22px;flex:none;display:grid;place-items:center}
+.unfold>i{width:20px;height:72px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;opacity:.92}
+.crop{position:relative}
+.crop>div{position:absolute;left:0;top:0}
+
 .sheet{padding:34px 40px 12px;width:max-content;min-width:100%}
 .sheet.light{color:#2b2d31}.sheet.dark{color:#e6e6e8}
 .sheet h2{font-size:23px;font-weight:700;letter-spacing:-.01em}
@@ -177,6 +203,11 @@ const I={
  list:'<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.6" cy="7" r=".9"/><circle cx="4.6" cy="12" r=".9"/><circle cx="4.6" cy="17" r=".9"/>',
  dots:'<circle cx="12" cy="5.5" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="12" cy="18.5" r="1.1"/>',
  check:'<path d="M5.5 12.5l4 4 9-9.5"/>',
+ x:'<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+ lock:'<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+ box:'<path d="M12 3l7.5 4.2v9.6L12 21l-7.5-4.2V7.2z"/><path d="M4.5 7.2L12 11.5l7.5-4.3M12 11.5V21"/>',
+ sort:'<path d="M8 5v14M5 8l3-3 3 3M16 19V5M13 16l3 3 3-3"/>',
+ more:'<circle cx="5.5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18.5" cy="12" r="1.1"/>',
 };
 const ic=(n,s=24,w=1.7)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
 const BAT='<svg width="27" height="12" viewBox="0 0 27 12"><rect x=".6" y=".6" width="22" height="10.8" rx="3.4" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.1"/><rect x="2.2" y="2.2" width="18.8" height="7.6" rx="2" fill="currentColor"/><rect x="24" y="4" width="2.2" height="4" rx="1" fill="currentColor" fill-opacity=".45"/></svg>';
@@ -231,7 +262,24 @@ const island=()=>`<div class="island">${ic('menu',27,2)}<i class="d"></i>${ic('s
 const edge=()=>`<div class="edge">${ic('chevL',24,2.6)}</div>`;
 const screen=(w,h,inner,cls='')=>`<div class="screen ${theme} ${cls}" style="width:${w}px;height:${h}px">${inner}</div>`;
 const other=()=>`<div class="other ${theme}"><div class="addr">Autre app (Safari, Fichiers…)</div><div class="ph"></div>${[78,92,64,88,40].map(p=>`<div class="sk" style="width:${p*1.6}px"></div>`).join('')}</div>`;
+// Second proposal: the desktop's arrangement. The left panel (rail and explorer), the note's tabs over the
+// editor on the left, the rendered note on the right under its header with the three dots
+const tabsRow=()=>`<div class="top"><div class="tabs"><span class="tab on">Lisbonne</span><span class="tab">Valises</span><span class="tab">Budget</span><span class="tab plus">${ic('plus',18,2)}</span></div><span class="g"></span><span class="ibtn round">${ic('search',20)}</span></div>`;
+const ecol=()=>`<div class="ecol">${tabsRow()}${editorCard('tabbed')}<div class="foot"><span>58 mots • 281 caractères • 16 lignes</span></div></div>`;
+const dotsD=()=>`<span class="dots"><i style="background:#74c579">${ic('chevL',11,3.2)}</i><i style="background:#ea6a5f">${ic('chevR',11,3.2)}</i><i style="background:#ffb949"></i></span>`;
+const renderD=(cls='')=>renderCard(true,cls).replace(/<span class="dots">.*?<\/span>/,dotsD());
+const handleDesk='<div class="handle desk"><i><b></b><b></b><b></b></i></div>';
+const handlePill=()=>`<div class="handle pill"><i></i><em>${ic('chevL',16,2.6)}${ic('chevR',16,2.6)}</em></div>`;
+const handleKnob=()=>`<div class="handle knob"><i></i><em>${ic('chevL',16,2.8)}${ic('chevR',16,2.8)}</em></div>`;
+const unfold=()=>`<div class="unfold"><i>${ic('chevR',16,2.8)}</i></div>`;
+const dBoth=(handle,docked=true)=>screen(1194,834,status()+`<div class="body">${rail(docked)}${docked?explorer():''}<div class="main"><div class="panes">${ecol()}${handle}${renderD()}</div></div></div>`,'dv');
 const V={
+ 'd-paysage':{w:1194,h:834,html:()=>dBoth(handleDesk)},
+ 'd-paysage-replie':{w:1194,h:834,html:()=>dBoth(handleDesk,false)},
+ 'd-paysage-pill':{w:1194,h:834,html:()=>dBoth(handlePill())},
+ 'd-paysage-knob':{w:1194,h:834,html:()=>dBoth(handleKnob())},
+ 'd-portrait':{w:834,h:1194,html:()=>screen(834,1194,status()+`<div class="body">${rail(false)}<div class="main"><div class="panes">${unfold()}${renderD()}</div></div></div>`,'dv')},
+ 'd-plein-ecran':{w:1194,h:834,html:()=>screen(1194,834,status()+`<div class="body"><div class="main"><div class="panes">${renderD()}</div></div>${island()}</div><div class="scrim"></div>${explorer('over')}`,'dv full')},
  'a-paysage':{w:1194,h:834,html:()=>screen(1194,834,status()+`<div class="body">${rail(true)}${explorer()}${mainA()}</div>`)},
  'a-portrait':{w:834,h:1194,html:()=>screen(834,1194,status()+`<div class="body">${rail(false)}${mainA()}</div>`)},
  'a-portrait-explorer':{w:834,h:1194,html:()=>screen(834,1194,status()+`<div class="body">${rail(true)}${mainA()}</div><div class="scrim"></div>${explorer('over')}`)},
@@ -251,6 +299,20 @@ if(view==='sheet'){
  <h2>Look B · Feuille<small>rendu d\'abord, îlots flottants, poignée à crans</small></h2>
  <div class="row">${tile('b-paysage','Paysage · Rendu + Éditeur')}${tile('b-portrait','Portrait · Rendu seul, l\'éditeur glisse depuis la droite')}${tile('split','Split View étroit : mode téléphone (A et B identiques)')}</div>
  </div>`;
+}else if(view==='sheet2'){
+ const H=600;
+ const tile=(v,cap)=>{const o=V[v],sc=H/o.h;return `<figure><div class="shot" style="width:${o.w*sc}px;height:${H}px"><div style="transform:scale(${sc});transform-origin:0 0;width:${o.w}px;height:${o.h}px">${o.html()}</div></div><figcaption>${cap}</figcaption></figure>`};
+ const crop=(v,cap)=>{const o=V[v];return `<figure><div class="shot crop" style="width:470px;height:300px"><div style="transform-origin:0 0;width:${o.w}px;height:${o.h}px">${o.html()}</div></div><figcaption>${cap}</figcaption></figure>`};
+ root.innerHTML=`<div class="sheet ${theme}">
+ <h2>Juste milieu · comme sur desktop, à la taille du doigt<small>panneau de gauche, onglets, éditeur à gauche, rendu à droite sous son entête</small></h2>
+ <div class="row">${tile('d-paysage','Paysage · explorateur ancré à côté des deux volets')}${tile('d-paysage-replie','Paysage · explorateur replié, les volets prennent la place')}</div>
+ <div class="row">${tile('d-portrait','Portrait · rendu seul, la languette ramène l\'éditeur')}${tile('d-plein-ecran','Rendu en plein écran · l\'explorateur en tiroir, moins large qu\'aujourd\'hui')}</div>
+ <h2>La poignée, de près<small>aujourd\'hui, puis deux dessins plus proches du desktop</small></h2>
+ <div class="row">${crop('d-paysage-knob','Aujourd\'hui · gros bouton rond ‹ ›')}${crop('d-paysage','1 · Comme le desktop : barre et trois points')}${crop('d-paysage-pill','2 · Entre les deux : barre fine, pastille ‹ ›')}</div>
+ </div>`;
+ // Each close-up is the whole screen, enlarged and moved so that its handle is in the middle
+ document.querySelectorAll('.crop').forEach(c=>{const inner=c.firstElementChild,h=inner.querySelector('.handle'),r=h.getBoundingClientRect(),ir=inner.getBoundingClientRect(),S=1.45;
+  inner.style.transform=`translate(${235-(r.left-ir.left+r.width/2)*S}px,${150-(r.top-ir.top+r.height/2)*S}px) scale(${S})`;});
 }else{root.innerHTML=V[view].html();}
 document.body.style.zoom=scale;
 </script></body></html>

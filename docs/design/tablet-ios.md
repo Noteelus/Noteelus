@@ -56,14 +56,14 @@ Found on the web the same day (to check again on the day of the install):
 ### 2.3 Keyboard
 
 - iOS: `OnFocusBehavior.DoNothing`, `.ignoresSafeArea()` on the SwiftUI side, Compose insets only, the IME inset passed to the bar backdrop, `adaptToSoftKeyboard = true`.
-- Hardware keyboard: one `isApple` rule (Mac or iOS) for Cmd, the quick palette and editor focus on a click in the explorer allowed outside `Compact`, focus kept on a note change when no soft keyboard is in play.
+- Hardware keyboard, as built (lot 4): one `PlatformOs.isApple` rule (Mac or iOS) for Cmd in the shortcuts, the menus' labels, the table and explorer selections, the whiteboard and the Settings search. Typing with a hardware keyboard needed no change: the editor drops its focus only when the soft keyboard goes from open to closed. Left as they are: the quick palette (Cmd+P) and the Shortcuts section of Settings stay desktop only, and the editor does not take the focus by itself on a note change.
 
 ### 2.4 Other screens in Tablet
 
-- **Agenda**: the split with the side note (`AgendaNoteSplitPane`) from one stable call site, side by side from 720 dp.
-- **Settings**: full screen; list of sections on the left and the chosen section on the right from 840 dp, today's single column below.
+- **Agenda**, as built (lot 5): a Tablet window uses the desktop's split with the side note (`AgendaNoteSplitPane`) and its divider, dragged by finger. Under 720 dp of Agenda width the Agenda stands alone, with no caret to unfold the note, and the choice made (open or closed) comes back when there is room again. The Agenda's own column keeps the touch layout.
+- **Settings**, as built (lot 5): full screen; from 840 dp in a Tablet window the four groups stand in two columns (General and Security on the left, Interface and Data on the right) in one scroll, with the title and the search across both; today's single column below. This is simpler than the list and detail first written here: the sections, their search and their jumps are untouched, so the risk is low. A list on the left with the chosen section on the right stays possible later.
 - **Notes Map**: already follows the width; checked only.
-- **Whiteboard**: a second finger pans and zooms and cancels the stroke; once a stylus is seen, the stylus draws and the finger pans; the stylus eraser erases. **No pressure in this work**: it changes the board's file format, so it is a separate decision.
+- **Whiteboard**, as built (lot 5, on phones too): a second finger cancels what the first was doing (nothing stored, no undo step) and both pan and zoom; once a stylus is seen, the stylus holds the tool and a finger only moves the board; the stylus's eraser end erases whatever the tool; a touch the system cancels (a palm as the pen comes near) leaves nothing; a finger places a text, a sticky note, a card or an image when it lifts. The decisions are pure functions in `WhiteboardPointerInput.kt`. **No pressure in this work**: it changes the board's file format, so it is a separate decision.
 
 ## 3. Two looks (pictures in `tablet-mode/`)
 
@@ -74,6 +74,35 @@ Found on the web the same day (to check again on the day of the install):
 **Chosen by the owner on 24 Dec: B · Feuille, as drawn.** (A, with B's gesture on the handle, was the one recommended.) So there is no rail and no docked explorer in Tablet: the drawer keeps every other action, as on the phone.
 
 The owner, the same day, while lot 1 was being built: *« Autorise le full screen d'un mode ou l'autre même en paysage »*. So in landscape as in portrait either pane can take the whole window (the rendered note alone, the editor alone); the knob on the edge brings the other one back.
+
+### 3.1 Second proposal, after look B was seen running (24 Dec)
+
+The owner, looking at look B on the iPad simulator, in his words:
+
+- on the explorer drawer, which covers the window but 56 dp: *« ça s'ouvre peut être un poil trop? »*;
+- *« en tablette il pourrait exister en plus de la note je pense (quand celle ci n'est pas mise en full screeen) »*;
+- on the handle and its round knob: *« c assez différent de la version desktop, un juste millieu a trouver? »*;
+- *« par contre l'editor doit être à gauche et le rendu à droite quand les 2 sont visible (comme de partout) »*;
+- on look A's left panel and tabs: *« cette partie est pas mal dans un sens leftPanel et system de tab comme sur desktop »*;
+- on the rendered pane's header, its title and three dots: *« garde aussi cette entête pour la partie rendu »*;
+- then, on the sheet below: *« pour le panel de gauche fait en sorte que ce soit comme sur tel (un seul tenant) quand il apparait mais par contre pas par dessus car en paysage la largeur permet l'affichage des 2 sans soucis »*;
+- and: *« quand il y a les 2 a la fois affiché il passe par dessus par contre (editor et rendu) »*.
+
+The sheet drawn for him is `tablet-mode/tablette-v2-light.jpg` and `tablet-mode/tablette-v2-dark.jpg` (`mockup.html?v=sheet2`; mockups, not captures of code): the desktop's arrangement sized for a finger. Its left panel is look A's rail and explorer card, which his last two remarks replace with the phone's own panel.
+
+**Built on 24 Dec, seen on the iPad simulator (landscape, dark):**
+
+- **The editor on the left, the note on the right** (`TabletPanes.kt`). What is kept on the device is unchanged: the split is still the note's share of the width. The half knob that brings the editor back now waits on the left edge at mid-height, clear of the note's island.
+- **A tablet has the phone's panel without the drawer** (`MobileTwoPaneLayout.kt`: `PanelBeside`, `PanelOver`). The panel is the phone's, in one piece, 320 dp wide, as a card like the panes.
+  - While **one pane has the window** (the editor alone, the note alone, the Agenda and the other single screens) and the window is 720 dp wide or more, the panel stands **beside** it and the pane makes room. It stays when a note is chosen in it, closes with its own ✕ or the menu button, and `TabletSettings` keeps whether it was open.
+  - While **the editor and the note both show**, the panel comes **over** them with a scrim, as the drawer did but no wider than itself. A note chosen in it, the scrim, its ✕ or Back send it away.
+  - A phone's window keeps the drawer.
+
+**Drawn, not built, waiting for his word:**
+
+- **The note's tabs over the editor**, as on the desktop (`NoteeTabContent` is already in `EditorScreen`).
+- **The rendered pane's header**: the title and the three dots, which on the desktop fold the editor, fold the note, and give the note the whole window (`CompositionScreen`, today behind `isDesktopChrome`). On a tablet they would drive `TabletView` and a full screen.
+- **The handle, two drawings.** (1) The desktop's own: the coral bar on half the height with its three white grips, a little thicker for a finger, no round knob; a folded pane leaves a slim coral tab with a caret on its edge. (2) Between the two: a thin bar and a small capsule that keeps ‹ ›, so that one tap still folds a pane. In both the notches (1/3, 1/2, 2/3) stay.
 
 ## 4. Lots
 
