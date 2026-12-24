@@ -10,6 +10,7 @@ Com o Google Drive conectado, você pode compartilhar uma nota, pasta ou contêi
 - **Somente leitura por padrão**: Os itens compartilhados aparecem na seção **Compartilhados comigo** do Explorador de quem recebeu, marcados como somente leitura para que ninguém altere seu original sem querer.
 - **Copiar para o seu Espaço**: Quem visualiza uma nota compartilhada pode clicar em **Copiar para o meu Espaço** para manter uma cópia pessoal editável.
 - **Leitura offline**: Notas compartilhadas em cache continuam disponíveis quando o Wi-Fi cai, em vez de sumirem.
+- **Enviar por e-mail e gerenciar compartilhamentos**: Clique com o botão direito em qualquer nota, pasta, contêiner ou anexo no Explorador para **Enviar por e-mail** sem configuração. Abra **Configurações → Compartilhamentos** para revisar e gerenciar itens compartilhados e dispositivos LAN em um só lugar.
 
 ## 2. Edite em conjunto pelo Wi-Fi local (*Espaços LAN*)
 
@@ -26,7 +27,8 @@ Quando colegas, amigos ou seus próprios dispositivos estão na mesma rede Wi-Fi
 
 - **Reuniões de equipe e oficinas**: Anotem pautas e encaminhamentos juntos na sala de reunião sem enviar notas internas para uma nuvem externa.
 - **Planejamento de viagem em grupo**: Editem a programação diária, a lista de bagagem e os custos compartilhados pelo Wi-Fi do hotel ou roteamento do celular.
-- **Sincronização direta entre computadores**: Mantenham um espaço compartilhado entre seu Mac e seu PC Windows em casa sem precisar entrar no Google Drive.
+- **Sincronização direta entre computadores**: Mantenham um espaço compartilhado entre seu Mac, PC Windows e computador Linux em casa sem precisar entrar no Google Drive.
+- **Envio direto de arquivos e notas pela LAN**: Envie qualquer nota ou arquivo da galeria **Mídia** diretamente para outro dispositivo Noteelus na mesma rede Wi-Fi. Quem recebe escolhe se deseja salvar no disco, adicionar à nota aberta ou criar uma nova nota.
 
 > [!note] Isolado do Google Drive
 > Tudo dentro de um Espaço LAN permanece estritamente na sua rede local e nunca é enviado ao Google Drive. Você pode sair de um Espaço LAN quando quiser pelo menu dele.

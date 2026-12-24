@@ -2,7 +2,7 @@
 
 Рисуйте архитектурные схемы, интеллект-карты и визуальные наброски прямо в Noteelus: в виде отдельного файла `.noteeboard` в дереве заметок или прямо внутри любой Markdown-заметки.
 
-::media{light="/assets/guide/guide-whiteboard.jpg?v=1" dark="/assets/guide/guide-whiteboard-dark.jpg?v=1" alt="Бесконечная доска Noteelus с группами фигур, подписанными связями, стикером, карточкой заметки и миникартой" caption="Доска Architecture Atlas в Noteelus с рамками, фигурами, соединительными линиями, стикером, карточкой заметки и миникартой навигации."}
+::media{light="/assets/guide/guide-whiteboard.jpg?v=2" dark="/assets/guide/guide-whiteboard-dark.jpg?v=2" alt="Бесконечная доска Noteelus с группами фигур, подписанными связями, стикером, карточкой заметки и миникартой" caption="Доска Architecture Atlas в Noteelus с рамками, фигурами, соединительными линиями, стикером, карточкой заметки и миникартой навигации."}
 
 ## Что можно размещать на холсте
 

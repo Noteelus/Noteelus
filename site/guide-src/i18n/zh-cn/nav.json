@@ -6,13 +6,13 @@
         {
           "slug": "",
           "title": "欢迎使用 Noteelus",
-          "description": "在电脑与手机上本地保存的笔记本，用于记录旅行、预算、食谱、照片与密码。",
+          "description": "在电脑、手机与网页端本地保存的笔记本，用于记录旅行、预算、食谱、照片与密码。",
           "file": "welcome.md"
         },
         {
           "slug": "getting-started",
           "title": "安装与日常使用",
-          "description": "在 Mac、Windows 或 Android 上安装 Noteelus，选择视图、主题与语言，并将笔记窗口置顶。",
+          "description": "在 Mac、Windows、Linux、Android 或网页端安装 Noteelus，选择视图、主题、字体与语言，并将笔记窗口置顶。",
           "file": "getting-started.md"
         }
       ]
@@ -53,7 +53,7 @@
         {
           "slug": "photos-and-video-editor",
           "title": "照片、视频与辅助编辑器",
-          "description": "裁剪照片、实时预览并剪除视频片段、选择音轨与封面帧，并在统一文件图库中浏览所有文件。",
+          "description": "裁剪照片、裁剪或剪除视频片段、添加缩放或模糊效果，并在媒体图库中浏览所有附件。",
           "file": "photos-and-video-editor.md"
         },
         {
@@ -71,7 +71,7 @@
         {
           "slug": "teamwork-and-sharing",
           "title": "团队协作、分享与局域网",
-          "description": "通过 Google Drive 分享实时笔记或文件夹，或在同一 Wi-Fi 下使用局域网空间实时协作编辑。",
+          "description": "通过 Google Drive 或邮件分享实时笔记或文件夹、通过局域网发送文件，或在同一 Wi-Fi 下实时协作编辑。",
           "file": "teamwork-and-sharing.md"
         },
         {

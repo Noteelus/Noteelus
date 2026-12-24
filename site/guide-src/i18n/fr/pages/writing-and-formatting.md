@@ -93,3 +93,7 @@ En plus de l'**Éditeur photo assisté**, vous pouvez ajuster l'affichage d'une 
 ![Détail zoomé](photo.png){w=40% crop=50,10,45,60}
 ![Pivotée](photo.png){w=30% rot=90}
 ```
+
+## Images et cases à cocher dans les tableaux
+
+Vous pouvez insérer des images intégrées (`![Texte](photo.png)`) et des cases à cocher interactives (`[ ]` / `[x]`) directement dans les cellules d'un tableau pour créer des listes visuelles, des comparatifs ou des tableaux de bagages. Les grands tableaux défilent et se virtualisent de manière fluide pour rester rapides sur les longues notes.

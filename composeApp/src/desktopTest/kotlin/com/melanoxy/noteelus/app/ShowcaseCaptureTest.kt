@@ -625,25 +625,30 @@ class ShowcaseCaptureTest {
         g.drawString("Quiet, private notes, budgets,", 76, 344)
         g.drawString("travel maps & locked folders.", 76, 374)
 
-        // Platform pills
-        val badges = listOf("macOS", "Windows", "Android")
-        var bx = 76
+        // Platform pills (two rows: desktop top, mobile/web bottom)
+        val badgeRows = listOf(
+            420f to listOf("macOS", "Windows", "Linux"),
+            468f to listOf("Android", "Web"),
+        )
         g.font = Font("SansSerif", Font.BOLD, 16)
-        for (badge in badges) {
-            val bw = g.fontMetrics.stringWidth(badge) + 28
-            g.color = AwtColor(255, 255, 255, 220)
-            g.fill(RoundRectangle2D.Float(bx.toFloat(), 444f, bw.toFloat(), 36f, 18f, 18f))
-            g.color = AwtColor(28, 28, 30, 32)
-            g.stroke = BasicStroke(1.2f)
-            g.draw(RoundRectangle2D.Float(bx.toFloat(), 444f, bw.toFloat(), 36f, 18f, 18f))
-            g.color = AwtColor(0x1C, 0x1C, 0x1E)
-            g.drawString(badge, bx + 14, 468)
-            bx += bw + 12
+        for ((rowY, rowBadges) in badgeRows) {
+            var bx = 76
+            for (badge in rowBadges) {
+                val bw = g.fontMetrics.stringWidth(badge) + 28
+                g.color = AwtColor(255, 255, 255, 220)
+                g.fill(RoundRectangle2D.Float(bx.toFloat(), rowY, bw.toFloat(), 36f, 18f, 18f))
+                g.color = AwtColor(28, 28, 30, 32)
+                g.stroke = BasicStroke(1.2f)
+                g.draw(RoundRectangle2D.Float(bx.toFloat(), rowY, bw.toFloat(), 36f, 18f, 18f))
+                g.color = AwtColor(0x1C, 0x1C, 0x1E)
+                g.drawString(badge, bx + 14, (rowY + 24f).toInt())
+                bx += bw + 12
+            }
         }
 
         g.font = Font("SansSerif", Font.PLAIN, 17)
         g.color = AwtColor(0xD9, 0x50, 0x38)
-        g.drawString("noteelus.github.io", 76, 548)
+        g.drawString("noteelus.github.io", 76, 556)
 
         // Right cropped app window preview (shows Explorer + Markdown + Pretty View cleanly)
         val targetW = 612
@@ -1485,7 +1490,7 @@ class ShowcaseCaptureTest {
                     val framed = frameMacWindow(
                         decodePng(scene.pngAtTheClock()),
                         isDark = themeMode == ThemeMode.Dark,
-                        title = "Noteelus · Files Gallery",
+                        title = "Noteelus · Media Gallery",
                         backdropColor = null,
                         padX = 0,
                         padTop = 0,

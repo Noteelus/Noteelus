@@ -10,6 +10,7 @@ With Google Drive connected, you can share a note, folder, or container via a sh
 - **Read-only by default**: Shared items appear in the recipient's **Shared with me** section in the Explorer, marked read-only so nobody overwrites your original by accident.
 - **Copy into your own Space**: Anyone viewing a shared note can click **Copy into my Space** to keep an editable personal copy.
 - **Readable offline**: Cached shared notes stay available when you lose Wi-Fi instead of disappearing.
+- **Send by email & manage shares**: Right-click any note, folder, container, or attachment in the Explorer to **Send by email** with zero setup. Open **Settings → Shares** to review and manage shared items and LAN peers in one place.
 
 ## 2. Co-Edit Live Over Local Wi-Fi (*LAN Spaces*)
 
@@ -26,7 +27,8 @@ When teammates, friends, or your own devices are on the same Wi-Fi network, you 
 
 - **Team meetings & workshops**: Take shared notes and action items together in a meeting room without uploading internal notes to an external cloud.
 - **Group trip planning**: Edit the daily schedule, packing checklist, and shared costs over hotel Wi-Fi or a phone hotspot.
-- **Direct computer-to-computer sync**: Keep a shared workspace between your Mac and Windows PC at home without signing in to Google Drive.
+- **Direct computer-to-computer sync**: Keep a shared workspace between your Mac, Windows, and Linux computers at home without signing in to Google Drive.
+- **Direct LAN file & note send**: Send any note or file from the **Media** gallery directly to a nearby Noteelus device on the same Wi-Fi. Recipients choose whether to save to disk, add to the open note, or create a new note.
 
 > [!note] Isolated from Google Drive
 > Everything inside a LAN Space stays strictly on your local network and is never uploaded to Google Drive. You can leave a LAN Space anytime from its menu.

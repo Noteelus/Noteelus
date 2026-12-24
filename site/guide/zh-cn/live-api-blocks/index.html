@@ -21,7 +21,7 @@
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="实时网络数据（API 块） · Noteelus 指南">
 <meta property="og:description" content="按需获取实时天气或公开 HTTPS JSON 数据，并将私有 API 密钥安全保存在本机设备上。">
-<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=8">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=9">
 <meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/live-api-blocks/">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
@@ -79,7 +79,7 @@
     <h1>实时网络数据（API 块）</h1>
     <p class="guide-lead">按需获取实时天气或公开 HTTPS JSON 数据，并将私有 API 密钥安全保存在本机设备上。</p>
     <p><code>api</code> 代码块允许笔记<strong>仅在你点击刷新 (↻) 时</strong>从 <code>https://</code> 地址获取实时 JSON 数据（例如在旅行笔记中查看目的地当前天气），并将任意字段显示在正文或表格中。</p>
-<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-api-blocks-800.avif?v=1 800w, /assets/guide/guide-api-blocks.avif?v=1 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-api-blocks.jpg?v=1" width="1400" height="864" loading="lazy" decoding="async" alt="Noteelus 笔记中的实时 API 代码块，显示刷新后的里斯本天气与格式化公式结果"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-api-blocks-dark-800.avif?v=1 800w, /assets/guide/guide-api-blocks-dark.avif?v=1 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-api-blocks-dark.jpg?v=1" width="1400" height="864" loading="lazy" decoding="async" alt="Noteelus 笔记中的实时 API 代码块，显示刷新后的里斯本天气与格式化公式结果"></picture></div><figcaption>直接在笔记内刷新的 Open-Meteo API 块，获取的实时数值可复用在公式与正文中。</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-api-blocks-800.avif?v=2 800w, /assets/guide/guide-api-blocks.avif?v=2 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-api-blocks.jpg?v=2" width="1400" height="864" loading="lazy" decoding="async" alt="Noteelus 笔记中的实时 API 代码块，显示刷新后的里斯本天气与格式化公式结果"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-api-blocks-dark-800.avif?v=2 800w, /assets/guide/guide-api-blocks-dark.avif?v=2 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-api-blocks-dark.jpg?v=2" width="1400" height="864" loading="lazy" decoding="async" alt="Noteelus 笔记中的实时 API 代码块，显示刷新后的里斯本天气与格式化公式结果"></picture></div><figcaption>直接在笔记内刷新的 Open-Meteo API 块，获取的实时数值可复用在公式与正文中。</figcaption></figure>
 <h2 id="示例-实时目的地天气">示例：实时目的地天气<a class="guide-anchor" href="#示例-实时目的地天气" aria-label="链接到 示例：实时目的地天气">#</a></h2>
 <p>Open-Meteo 免费且不需要 API 密钥。将这段代码添加到旅行笔记中：</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>复制</button></div><pre><code>```api lisbon

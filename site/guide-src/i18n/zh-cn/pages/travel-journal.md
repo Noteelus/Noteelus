@@ -2,7 +2,7 @@
 
 把行程安排、行李清单、酒店 PDF、旅途照片和路线地图全部集中在同一篇笔记中。所有内容均可离线使用，在飞机飞行模式下也能随时查看。
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="Noteelus 中的里斯本周末旅行笔记，包含照片、酒店 PDF 卡片、折叠详情和分色日程表。" caption="同一页面中汇集旅途照片、嵌入的酒店确认 PDF 卡片、可折叠接驳说明与分色日程表。"}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=4" dark="/assets/guide/guide-travel-trip-dark.jpg?v=4" alt="Noteelus 中的里斯本周末旅行笔记，包含照片、酒店 PDF 卡片、折叠详情和分色日程表。" caption="同一页面中汇集旅途照片、嵌入的酒店确认 PDF 卡片、可折叠接驳说明与分色日程表。"}
 
 ## 在独立空间中整理整段旅程
 
@@ -18,7 +18,7 @@
 
 在任意旅行笔记中直接插入交互式 **3D 地球仪**或 **2D 路线图**。Noteelus 内置全球海岸线数据和 **7,467 座城市**，无需联网即可打开并旋转地图。
 
-::video{light="/assets/clips/maps.mp4?v=6" dark="/assets/clips/maps-dark.mp4?v=6" poster-light="/assets/clips/maps.jpg?v=6" poster-dark="/assets/clips/maps-dark.jpg?v=6" alt="在 Noteelus 中切换旋转的 3D 地球仪与 2D 路线图。" caption="完全离线状态下即可在点阵 3D 地球仪与 2D 路线图之间自由切换。"}
+::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="在 Noteelus 中切换旋转的 3D 地球仪与 2D 路线图。" caption="完全离线状态下即可在点阵 3D 地球仪与 2D 路线图之间自由切换。"}
 
 ### 制作行程地图
 
@@ -30,9 +30,9 @@
 3. 点击任意行程点即可设置日期、选择交通方式（**飞机**、**陆路**、**轮船**或**步行**）、填写简短备注，或添加更多照片。当你为尚未填写日期的行程点添加照片时，Noteelus 会自动从照片元数据中填入拍摄日期。
 4. **照片时间线模式**：只要有任意行程点包含照片或备注，Noteelus 就会在地图下方自动切换为**完整**时间线布局，将每个站点与其照片并排显示。你随时可以在地图设置中将时间线切换为**完整**、**极简**或**关闭**。
 
-::media{light="/assets/comp-map-3d.jpg?v=6" dark="/assets/comp-map-3d-dark.jpg?v=6" alt="显示巴黎、东京、箱根、京都与首尔站点的 3D 地球仪。" caption="3D 地球仪视图会自动计算总里程、行程天数并高亮已到访的国家/地区。"}
+::media{light="/assets/comp-map-3d.jpg?v=7" dark="/assets/comp-map-3d-dark.jpg?v=7" alt="显示巴黎、东京、箱根、京都与首尔站点的 3D 地球仪。" caption="3D 地球仪视图会自动计算总里程、行程天数并高亮已到访的国家/地区。"}
 
-::media{light="/assets/guide/guide-map-2d-photos.jpg?v=2" dark="/assets/guide/guide-map-2d-photos-dark.jpg?v=2" alt="跨越巴黎、苏黎世与里斯本的 2D 旅行路线图，下方配有完整交替式照片时间线。" caption="2D 蓝图视图搭配完整照片时间线，展示每个站点的备注、日期与旅途照片。"}
+::media{light="/assets/guide/guide-map-2d-photos.jpg?v=3" dark="/assets/guide/guide-map-2d-photos-dark.jpg?v=3" alt="跨越巴黎、苏黎世与里斯本的 2D 旅行路线图，下方配有完整交替式照片时间线。" caption="2D 蓝图视图搭配完整照片时间线，展示每个站点的备注、日期与旅途照片。"}
 
 > [!tip] 为导出 PDF 保存固定视角
 > 拖动、旋转或缩放地图到满意的角度。Noteelus 会将该视角保存在笔记中，下次打开或点击**导出为 PDF** 时都会保持完全相同的构图，且地图上不会出现任何界面按钮。

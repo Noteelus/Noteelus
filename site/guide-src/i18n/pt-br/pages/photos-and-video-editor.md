@@ -17,31 +17,35 @@ Ative **Editar antes de importar** dentro de **Anexar arquivo(s)** para ajustar 
 - Gire 90° para a esquerda ou direita, inverta na horizontal ou na vertical e acompanhe as dimensões de saída ao vivo.
 - Digite uma legenda opcional abaixo da prévia antes de clicar em **Adicionar**.
 
-::media{light="/assets/guide/guide-image-editor.jpg?v=2" dark="/assets/guide/guide-image-editor-dark.jpg?v=2" alt="Editor de foto assistido do Noteelus mostrando uma foto do pôr do sol em Lisboa com moldura de recorte interativa, proporções predefinidas e botões de girar e inverter." caption="Recorte, gire, inverta e adicione legenda às fotos antes de inseri-las em uma nota."}
+::media{light="/assets/guide/guide-image-editor.jpg?v=3" dark="/assets/guide/guide-image-editor-dark.jpg?v=3" alt="Editor de foto assistido do Noteelus mostrando uma foto do pôr do sol em Lisboa com moldura de recorte interativa, proporções predefinidas e botões de girar e inverter." caption="Recorte, gire, inverta e adicione legenda às fotos antes de inseri-las em uma nota."}
 
 ## Editor de vídeo assistido {#assisted-video-editor}
 
-Apare o início e o fim de um vídeo, corte uma pausa no meio ou remova o áudio com ruído direto no Noteelus. O Editor de vídeo funciona tanto **antes da importação** quanto **depois de importar** (clique em **••• → Editar vídeo** em qualquer vídeo já inserido na nota).
+Apare o início e o fim de um vídeo, corte uma pausa no meio, adicione efeitos visuais ou remova o áudio com ruído direto no Noteelus. O Editor de vídeo funciona tanto **antes da importação** quanto **depois de importar** (clique em **••• → Editar vídeo** em qualquer vídeo já inserido na nota).
 
-::media{light="/assets/guide/guide-video-editor.jpg?v=2" dark="/assets/guide/guide-video-editor-dark.jpg?v=2" alt="Editor de vídeo assistido do Noteelus mostrando uma linha do tempo com trechos mantidos e cortados, controles de Início e Fim e seletor de faixa de áudio." caption="Apare as pontas, corte trechos do meio, veja a prévia com a barra de espaço e escolha a faixa de áudio."}
+::media{light="/assets/guide/guide-video-editor.jpg?v=3" dark="/assets/guide/guide-video-editor-dark.jpg?v=3" alt="Editor de vídeo assistido do Noteelus mostrando uma linha do tempo com trechos mantidos e cortados, controles de Início e Fim, botão de efeitos de vídeo e seletor de faixa de áudio." caption="Apare as pontas, corte trechos do meio, adicione efeitos de zoom, destaque, desfoque ou velocidade, veja a prévia com a barra de espaço e escolha a faixa de áudio."}
 
-### Como aparar ou cortar um vídeo
+### Como aparar, cortar e adicionar efeitos
 
 1. **Definir início e fim**: Arraste as alças na linha do tempo ou mova o cursor e clique em **Iniciar aqui** ([[I]]) e **Terminar aqui** ([[O]]).
 2. **Cortar um trecho do meio**: Posicione o cursor onde a parte indesejada começa e clique em **Dividir** ([[S]]), divida novamente onde a parte boa retoma, selecione o trecho indesejado e clique em **Cortar trecho**.
-3. **Pré-visualizar o resultado**: Pressione [[Space]] (ou clique em **Reproduzir**) para assistir ao vídeo pulando os trechos cortados antes de exportar.
-4. **Zoom na linha do tempo**: Use `+` / `−` (ou [[⌘]]/[[Ctrl]] + rolagem) para ampliar e fazer cortes precisos.
-5. **Faixa de áudio e quadro de capa**: Em vídeos com várias faixas, escolha qual faixa de áudio manter ou selecione **Sem áudio** para silenciar. Depois de inserir na nota, clique em **••• → Escolher prévia** para definir o quadro exato exibido na página.
+3. **Adicionar efeitos de vídeo**: Passe o mouse sobre o botão de efeitos para escolher **Zoom**, **Destaque**, **Desfoque** ou **Velocidade**, depois posicione e redimensione os efeitos direto na linha do tempo.
+4. **Pré-visualizar o resultado**: Pressione [[Space]] (ou clique em **Reproduzir**) para assistir ao vídeo pulando os trechos cortados antes de exportar, e clique no botão de reiniciar para voltar ao início.
+5. **Zoom na linha do tempo**: Use `+` / `−` (ou [[⌘]]/[[Ctrl]] + rolagem) para ampliar e fazer cortes precisos.
+6. **Faixa de áudio e quadro de capa**: Em vídeos com várias faixas, escolha qual faixa de áudio manter ou selecione **Sem áudio** para silenciar. Depois de inserir na nota, clique em **••• → Escolher prévia** para definir o quadro exato exibido na página.
+7. **Avanço e retrocesso por toque duplo no celular**: Na reprodução em tela cheia ou visualização ampla no Android, dê dois toques no lado esquerdo ou direito do vídeo para voltar ou avançar 5 segundos (toque novamente para encadear ±10s, ±15s).
 
 > [!tip] Qualidade original preservada sempre que possível
 > O Noteelus evita recodificações desnecessárias em cortes compatíveis e aceita arquivos `.mp4`, `.mov`, `.mkv`, `.webm` e `.avi`.
 
-## Galeria unificada de arquivos
+## Galeria unificada Mídia
 
-Clique em **Arquivos** na barra esquerda (ou pressione [[⇧⌘F]] / [[Ctrl+Shift+F]]) para navegar por todos os anexos do seu espaço de trabalho:
+Clique em **Mídia** na barra esquerda (ou pressione [[⇧⌘F]] / [[Ctrl+Shift+F]]) para navegar por todos os anexos do seu espaço de trabalho:
 
-- Filtre por **Imagens**, **GIFs**, **Vídeos**, **Sons** ou **PDFs**.
+- Filtre por **Imagens**, **GIFs**, **Vídeos**, **Sons** ou **PDFs**, ou use o filtro **Semelhantes** (quando a Busca semântica estiver ativa) para encontrar mídias visual ou semanticamente relacionadas.
 - Veja **quais notas usam cada arquivo** e vá direto para qualquer uma delas.
+- **Importar arquivos avulsos** direto para a galeria **Mídia** sem precisar anexá-los a uma nota antes, e **enviar arquivos pela LAN** para outros dispositivos Noteelus na mesma rede Wi-Fi.
+- **Diagnóstico e limpeza de arquivos**: Confira a contagem de uso em notas, arquivos corrompidos, restos sem uso (`0 nota`) e duplicatas do Google Drive, com ações de limpeza integradas.
 - Clique em **Salvar uma cópia…** em qualquer imagem, vídeo, áudio ou PDF para exportá-lo para fora do Noteelus.
 
-::media{light="/assets/comp-files-gallery.jpg?v=5" dark="/assets/comp-files-gallery-dark.jpg?v=5" alt="Galeria unificada de Arquivos do Noteelus exibindo fotos, GIFs, vídeos, áudios de voz e PDFs." caption="Navegue por todas as fotos, vídeos, notas de voz e PDFs das suas notas em uma única galeria."}
+::media{light="/assets/comp-files-gallery.jpg?v=6" dark="/assets/comp-files-gallery-dark.jpg?v=6" alt="Galeria unificada Mídia do Noteelus exibindo fotos, GIFs, vídeos, áudios de voz e PDFs." caption="Navegue por todas as fotos, vídeos, notas de voz e PDFs das suas notas na galeria Mídia."}

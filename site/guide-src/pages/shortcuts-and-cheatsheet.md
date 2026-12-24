@@ -7,7 +7,7 @@ Desktop keyboard shortcuts for macOS and Windows/Linux, followed by a compact sy
 | Action | macOS | Windows / Linux |
 |:-------|:------|:----------------|
 | Quick Command Palette (search notes & actions) | [[⌘P]] | [[Ctrl+P]] |
-| Open Unified Files Gallery | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
+| Open Unified Media Gallery | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Open or close Weekly Agenda | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
 | Open interactive Notes Map | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Previous note in history | [[⌘[]] | [[Alt+←]] |
@@ -24,6 +24,8 @@ These shortcuts work from any app while Noteelus is running (customize or disabl
 | Open Clipboard History | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
 | Quick Note | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
 | Screenshot (Area / Window / Full Screen) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Toggle Area / Window during screenshot | [[Space]] | [[Space]] |
+| Save annotated screenshot to disk | [[⌘S]] | [[Ctrl+S]] |
 | Manual Scroll Capture | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
 | Record Video & Audio | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
 | Webclip (Visual Card / Article / Bookmark) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
@@ -54,8 +56,10 @@ Inside the **Clipboard History** palette (`⌃⇧V` / `Ctrl+Alt+Shift+V`):
 | Action | Shortcut |
 |:-------|:---------|
 | Play / Pause preview of finished cut | [[Space]] |
+| Restart playback from beginning | Restart button |
 | Mark Start / End here | [[I]] / [[O]] |
 | Split passage at playhead | [[S]] |
+| Video effects (Zoom, Spotlight, Blur, Speed) | Hover effects pill |
 | Step frame / Jump ±1s | [[←]] / [[→]] (hold [[Shift]] for ±1s) |
 | Zoom timeline | [[⌘]] / [[Ctrl]] + scroll |
 

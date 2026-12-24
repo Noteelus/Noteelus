@@ -6,7 +6,7 @@ Keep work projects, personal notes, and travel plans separated with **Spaces**, 
 
 Switch between **Spaces** along the bottom of the left sidebar (for example **Personal**, **Work**, and **Travel**).
 
-::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Switching across Personal, Work, and Travel Spaces in Noteelus." caption="Switch between Personal, Work, and Travel Spaces, each with its own color and folder tree."}
+::video{light="/assets/clips/spaces.mp4?v=14" dark="/assets/clips/spaces-dark.mp4?v=14" poster-light="/assets/clips/spaces.jpg?v=14" poster-dark="/assets/clips/spaces-dark.jpg?v=14" alt="Switching across Personal, Work, and Travel Spaces in Noteelus." caption="Switch between Personal, Work, and Travel Spaces, each with its own color and folder tree."}
 
 Each Space can have its own:
 
@@ -39,11 +39,11 @@ Note choice  →  Folder choice  →  Container choice  →  Space choice  →  
 
 - **127 Custom Note Icons**: Right-click any note (or its tab) and choose **Icon…** to assign an icon (wallet, globe, recipe, checklist, and more) with search across 8 categories.
 - **Favorites**: Bookmark notes you open often and filter the Explorer to Favorites with one click.
-- **Quick Command Palette (`⌘P` / `Ctrl+P`)**: Press [[⌘P]] on Mac (or [[Ctrl+P]] on Windows/Linux), or click the search bar at the top right, to search notes across all Spaces, open **Files**, create a new note, or open **Settings**.
+- **Quick Command Palette (`⌘P` / `Ctrl+P`)**: Press [[⌘P]] on Mac (or [[Ctrl+P]] on Windows/Linux), or click the search bar at the top right, to search notes across all Spaces, open **Media**, create a new note, or open **Settings**.
 
-::media{light="/assets/guide/guide-quick-palette.jpg?v=2" dark="/assets/guide/guide-quick-palette-dark.jpg?v=2" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces." caption="Press ⌘P (or Ctrl+P) to find notes across all Spaces or run quick actions."}
+::media{light="/assets/guide/guide-quick-palette.jpg?v=3" dark="/assets/guide/guide-quick-palette-dark.jpg?v=3" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces." caption="Press ⌘P (or Ctrl+P) to find notes across all Spaces or run quick actions."}
 
 ## Trash & Version History
 
-- **Trash**: Deleted notes, folders, and containers stay in **Settings → Trash** until you restore them or empty the Trash.
+- **Trash**: Deleted notes, folders, and containers are grouped by origin in **Settings → Trash** with colored cards, a search filter, and quick restore or delete actions.
 - **Version History**: Noteelus keeps local snapshots of your notes over time so you can inspect and restore earlier edits if you overwrite something by mistake.

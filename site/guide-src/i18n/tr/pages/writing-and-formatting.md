@@ -93,3 +93,7 @@ Görsel **Fotoğraf Düzenleyici**'yi kullanmanın yanı sıra, gömülü bir fo
 ![Yakınlaştırılmış ayrıntı](photo.png){w=40% crop=50,10,45,60}
 ![Döndürülmüş](photo.png){w=30% rot=90}
 ```
+
+## Tablo İçinde Görseller ve Onay Kutuları
+
+Görsel kontrol listeleri, karşılaştırma matrisleri veya bavul tabloları oluşturmak için gömülü görselleri (`![Alt](photo.png)`) ve etkileşimli onay kutularını (`[ ]` / `[x]`) doğrudan tablo hücrelerinin içine yerleştirebilirsiniz. Büyük tablolar, uzun notlarda hızlı kalmak için akıcı şekilde kayar ve sanallaştırılır.

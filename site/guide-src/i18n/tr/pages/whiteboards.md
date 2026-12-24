@@ -2,7 +2,7 @@
 
 Noteelus içinde mimari diyagramlar, zihin haritaları ve görsel panolar çizin; isterseniz ağaçta bağımsız bir `.noteeboard` dosyası olarak, isterseniz herhangi bir Markdown notunun içine gömülü şekilde kullanın.
 
-::media{light="/assets/guide/guide-whiteboard.jpg?v=1" dark="/assets/guide/guide-whiteboard-dark.jpg?v=1" alt="Gruplanmış şekiller, etiketli bağlantılar, yapışkan not, bağlı not kartı ve mini harita içeren Noteelus Sonsuz Beyaz Tahta" caption="Çerçeveler, şekiller, dik açılı bağlantılar, yapışkan not, bağlı not kartı ve canlı mini harita ile Architecture Atlas görünümü."}
+::media{light="/assets/guide/guide-whiteboard.jpg?v=2" dark="/assets/guide/guide-whiteboard-dark.jpg?v=2" alt="Gruplanmış şekiller, etiketli bağlantılar, yapışkan not, bağlı not kartı ve mini harita içeren Noteelus Sonsuz Beyaz Tahta" caption="Çerçeveler, şekiller, dik açılı bağlantılar, yapışkan not, bağlı not kartı ve canlı mini harita ile Architecture Atlas görünümü."}
 
 ## Tuvale Neler Ekleyebilirsiniz
 

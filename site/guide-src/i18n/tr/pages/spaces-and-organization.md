@@ -6,7 +6,7 @@
 
 Sol kenar çubuğunun alt kısmından **Alanlar** arasında geçiş yapın (örneğin **Kişisel**, **İş** ve **Seyahat**).
 
-::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Noteelus'ta Kişisel, İş ve Seyahat Alanları arasında geçiş yapma." caption="Her biri kendi rengine ve klasör ağacına sahip Kişisel, İş ve Seyahat Alanları arasında geçiş yapın."}
+::video{light="/assets/clips/spaces.mp4?v=14" dark="/assets/clips/spaces-dark.mp4?v=14" poster-light="/assets/clips/spaces.jpg?v=14" poster-dark="/assets/clips/spaces-dark.jpg?v=14" alt="Noteelus'ta Kişisel, İş ve Seyahat Alanları arasında geçiş yapma." caption="Her biri kendi rengine ve klasör ağacına sahip Kişisel, İş ve Seyahat Alanları arasında geçiş yapın."}
 
 Her Alan şunlara kendi başına sahip olabilir:
 
@@ -39,11 +39,11 @@ Not seçimi  →  Klasör seçimi  →  Kapsayıcı seçimi  →  Alan seçimi  
 
 - **127 Özel Not Simgesi**: Herhangi bir nota (veya sekmesine) sağ tıklayın ve 8 kategoride arama yaparak bir simge (cüzdan, küre, tarif, kontrol listesi vb.) atamak için **Simge…** seçeneğini seçin.
 - **Favoriler**: Sık açtığınız notları yer imine ekleyin ve Gezgin'i tek tıkla Favoriler'e göre filtreleyin.
-- **Hızlı Komut Paleti (`⌘P` / `Ctrl+P`)**: Tüm Alanlarda not aramak, **Dosyalar** galerisini açmak, yeni not oluşturmak veya **Ayarlar**'ı açmak için Mac'te [[⌘P]] (Windows/Linux'ta [[Ctrl+P]]) tuşlarına basın ya da sağ üstteki arama çubuğuna tıklayın.
+- **Hızlı Komut Paleti (`⌘P` / `Ctrl+P`)**: Tüm Alanlarda not aramak, **Medya** galerisini açmak, yeni not oluşturmak veya **Ayarlar**'ı açmak için Mac'te [[⌘P]] (Windows/Linux'ta [[Ctrl+P]]) tuşlarına basın ya da sağ üstteki arama çubuğuna tıklayın.
 
-::media{light="/assets/guide/guide-quick-palette.jpg?v=2" dark="/assets/guide/guide-quick-palette-dark.jpg?v=2" alt="Kişisel ve Seyahat Alanları içinde arama yapan Noteelus Hızlı Komut Paleti." caption="Tüm Alanlarda not bulmak veya hızlı eylemleri çalıştırmak için ⌘P (veya Ctrl+P) tuşlarına basın."}
+::media{light="/assets/guide/guide-quick-palette.jpg?v=3" dark="/assets/guide/guide-quick-palette-dark.jpg?v=3" alt="Kişisel ve Seyahat Alanları içinde arama yapan Noteelus Hızlı Komut Paleti." caption="Tüm Alanlarda not bulmak veya hızlı eylemleri çalıştırmak için ⌘P (veya Ctrl+P) tuşlarına basın."}
 
 ## Çöp Kutusu ve Sürüm Geçmişi
 
-- **Çöp Kutusu**: Silinen notlar, klasörler ve kapsayıcılar siz geri yükleyene veya Çöp Kutusunu boşaltana kadar **Ayarlar → Çöp kutusu** bölümünde kalır.
+- **Çöp Kutusu**: Silinen notlar, klasörler ve kapsayıcılar **Ayarlar → Çöp kutusu** bölümünde renkli kartlar, arama filtresi ve hızlı geri yükleme veya silme eylemleriyle kaynağına göre gruplanır.
 - **Sürüm Geçmişi**: Noteelus zaman içinde notlarınızın yerel anlık kopyalarını tutar; böylece yanlışlıkla bir içeriğin üzerine yazarsanız önceki düzenlemeleri inceleyip geri yükleyebilirsiniz.

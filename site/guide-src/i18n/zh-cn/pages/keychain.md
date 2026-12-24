@@ -2,7 +2,7 @@
 
 Noteelus 内置**钥匙串**，可将网站登录信息、6 位 2FA 登录验证码、银行卡和 Wi-Fi 密码安全存放在你的笔记本旁边。
 
-::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Noteelus 钥匙串展示已保存的登录信息、实时 6 位 2FA 验证码、网站网址、自定义字段与银行卡。" caption="在加密钥匙串中井井有条地管理网站登录信息、实时 6 位 2FA 验证码、银行卡和私密笔记。"}
+::media{light="/assets/guide/guide-keychain.jpg?v=3" dark="/assets/guide/guide-keychain-dark.jpg?v=3" alt="Noteelus 钥匙串展示已保存的登录信息、实时 6 位 2FA 验证码、网站网址、自定义字段与银行卡。" caption="在加密钥匙串中井井有条地管理网站登录信息、实时 6 位 2FA 验证码、银行卡和私密笔记。"}
 
 ## 创建钥匙串
 
@@ -16,7 +16,7 @@ Noteelus 内置**钥匙串**，可将网站登录信息、6 位 2FA 登录验证
 
 ## 内置日常工具
 
-- **Mac 与 Windows 自动输入**：打开一条登录信息后点击**自动输入用户名和密码**（或使用快速填充面板），即可把账号密码填入当前活动浏览器或应用中。
+- **Mac、Windows 与 Linux 自动输入**：打开一条登录信息后点击**自动输入用户名和密码**（或使用快速填充面板），即可把账号密码填入当前活动浏览器或应用中。
 - **Android 自动填充**：在 Android 系统的自动填充设置中启用 Noteelus，即可在手机应用和浏览器中自动弹出并填充已保存的登录信息。
 - **密码生成器**：注册新账号时生成高强度随机密码或易读的密码短语。
 - **安全审计**：点击钥匙串顶部的盾牌图标，快速发现弱密码、旧密码或重复使用的密码。

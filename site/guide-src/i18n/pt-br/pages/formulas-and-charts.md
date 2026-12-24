@@ -50,7 +50,7 @@ Cada linha `::var` vira um campo editável na página renderizada. Alterar o cam
 
 Alimente gráficos com colunas de tabela ou listas simples e defina `{height=120..600 colors=...}` usando `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal` ou `red` (ou ajuste visualmente clicando no gráfico renderizado):
 
-::media{light="/assets/guide/guide-charts.jpg?v=1" dark="/assets/guide/guide-charts-dark.jpg?v=1" alt="Nota no Noteelus exibindo gráficos de linha e pizza em tempo real alimentados por colunas de tabela" caption="Blocos graph-line e graph-pie gerados diretamente das colunas de uma tabela dentro da nota."}
+::media{light="/assets/guide/guide-charts.jpg?v=2" dark="/assets/guide/guide-charts-dark.jpg?v=2" alt="Nota no Noteelus exibindo gráficos de linha e pizza em tempo real alimentados por colunas de tabela" caption="Blocos graph-line e graph-pie gerados diretamente das colunas de uma tabela dentro da nota."}
 
 ````markdown
 ```graph-bar Planejado vs Gasto (R$) {height=220 colors=blue,orange}

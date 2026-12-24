@@ -1,19 +1,28 @@
 # Bilgisayar ve Telefon Eşitleme
 
-Masanızda Mac veya Windows üzerinde yazın; ardından dışarı çıktığınızda aynı notları, kontrol listelerini, bütçeleri ve çevrimdışı haritaları Android telefonunuzda açın.
+Masanızda Mac, Windows veya Linux üzerinde yazın, aynı notları Android telefonunuzda açın ya da **Noteelus Anywhere** (`/anywhere/`) ile bir tarayıcıdan erişin.
 
 ## 1. QR Kodla Android Telefonunuza Noteelus Kurun
 
-Bilgisayarınızda Noteelus zaten kuruluysa Android uygulamasını doğrudan ev Wi-Fi ağınız üzerinden aktarabilirsiniz:
+Mac, Windows veya Linux bilgisayarınızda Noteelus zaten kuruluysa Android uygulamasını doğrudan ev Wi-Fi ağınız üzerinden aktarabilirsiniz:
 
 1. Bilgisayarınızda **Ayarlar → Telefonuma yükle** menüsünü açın.
 2. Android kameranızla QR kodu tarayın (her iki cihazın da aynı Wi-Fi ağında olması gerekir).
 3. Bağlantıyı açın, istendiğinde kuruluma izin verin ve Noteelus'u başlatın.
 4. Bilgisayarınız Google Drive'a bağlıysa notlarınızı indirmek için telefonunuzda aynı Google hesabıyla oturum açın.
 
-::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Bir QR kodu ve adım adım Android kurulum yönergelerini gösteren Noteelus Telefonuma yükle penceresi." caption="Android yükleyicisini bir QR koduyla yerel Wi-Fi üzerinden doğrudan bilgisayarınızdan gönderin."}
+Mobilde ve webde, macOS, Windows ve Linux doğrudan yükleyici bağlantılarını paylaşmak, kopyalamak veya açmak için **Ayarlar → Notlar ve veriler → Bilgisayarıma yükle** bölümünü açın.
 
-## 2. Google Drive ve Ajanda ile Cihazlar Arasında Eşitleyin
+::media{light="/assets/guide/guide-phone-install.jpg?v=3" dark="/assets/guide/guide-phone-install-dark.jpg?v=3" alt="Bir QR kodu ve adım adım Android kurulum yönergelerini gösteren Noteelus Telefonuma yükle penceresi." caption="Android yükleyicisini bir QR koduyla yerel Wi-Fi üzerinden doğrudan bilgisayarınızdan gönderin."}
+
+## 2. Noteelus Anywhere (Web Uygulaması)
+
+Uygulama kurmadan Google Drive ile eşitlenen notlarınızı ve şifreli kasalarınızı okumak ve düzenlemek için herhangi bir modern tarayıcıda [Noteelus Anywhere](/anywhere/) adresini açın:
+
+- **Sekmeye özel oturum**: Aynı sekmede sayfa yenilemelerinde oturum açık kalır; tek tıkla yeniden bağlanmak için isteğe bağlı **Bu cihazı hatırla** anahtarı (varsayılan olarak kapalı) bulunur.
+- **Bellekte şifreli oynatma**: Şifreli fotoğraflar, sesler ve videolar şifresiz disk önbelleği bırakmadan doğrudan RAM'de çözülür.
+
+## 3. Google Drive ve Ajanda ile Cihazlar Arasında Eşitleyin
 
 Google Drive ve Google Takvim eşitlemesi isteğe bağlıdır. **Ayarlar → Google Drive ve Ajanda** bölümünden etkinleştirdiğinizde:
 
@@ -26,7 +35,7 @@ Google Drive ve Google Takvim eşitlemesi isteğe bağlıdır. **Ayarlar → Goo
 > [!tip] Cihaza özel çıkış yapma
 > Ayarlar'da Google Drive bağlantısını kesmek yalnızca o cihazın oturumunu kapatır. İsteğe bağlı bir anahtar, o cihazdaki yerel notlarınızı tutup tutmayacağınızı veya temiz bir şekilde kaldırıp kaldırmayacağınızı seçmenizi sağlar.
 
-## 3. Akıllı Medya Depolama ile Telefon Alanından Tasarruf Edin
+## 4. Akıllı Medya Depolama ile Telefon Alanından Tasarruf Edin
 
 **Ayarlar → Google Drive → Varsayılan medya depolama** bölümünde eklerin her cihazda nasıl saklanacağına karar verin:
 
@@ -34,9 +43,11 @@ Google Drive ve Google Takvim eşitlemesi isteğe bağlıdır. **Ayarlar → Goo
 - **Büyük medyalar Drive'da (≥ 3 MB)**: Küçük fotoğrafları yerelde tutarken daha büyük videoları ve dosyaları Drive'da saklar; Oynat'a bastığınızda videoları isteğe bağlı olarak akışla oynatır.
 - **Tümü çevrimiçi**: Ekleri yalnızca açtığınızda getirerek yerel disk kullanımını en aza indirir.
 
-::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Eşitlenmiş bir seyahat notunu gösteren Android'de Noteelus." caption="Eşitlenmiş notları Android'de görüntüleyin ve düzenleyin (iPhone ve iPad yakında)."}
+::media{light="/assets/comp-mobile.jpg?v=7" dark="/assets/comp-mobile-dark.jpg?v=7" alt="Eşitlenmiş bir seyahat notunu gösteren Android'de Noteelus." caption="Eşitlenmiş notları Android telefon ve tabletlerde görüntüleyin ve düzenleyin; iPhone ve iPad desteği geliştirme aşamasındadır."}
 
-## 4. Yerel ZIP Yedekleri ve Dışa Aktarmalar
+## 5. Hızlı Delta Güncellemeleri ve Yerel ZIP Yedekleri
+
+macOS, Windows, Linux ve Android'de Noteelus, yakın sürümler arasında yükseltme yaparken kompakt **delta güncellemelerini** otomatik olarak indirir ve gerektiğinde tam yükleyiciye geçer.
 
 Google Drive olmadan bile her şeyi istediğiniz zaman yedekleyebilir veya dışa aktarabilirsiniz:
 

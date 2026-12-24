@@ -2,7 +2,7 @@
 
 Bir `api` bloğu, bir notun **yalnızca yenile (↻) düğmesine tıkladığınızda** bir `https://` adresinden canlı JSON verisi çekmesini (örneğin bir seyahat notu içinde güncel hava durumunu kontrol etmesini) ve metninizde veya tablolarınızda herhangi bir alanı göstermesini sağlar.
 
-::media{light="/assets/guide/guide-api-blocks.jpg?v=1" dark="/assets/guide/guide-api-blocks-dark.jpg?v=1" alt="Lizbon canlı hava durumu verisini ve biçimlendirilmiş formül sonucunu gösteren Noteelus API bloğu" caption="Doğrudan not içinde yenilenen canlı Open-Meteo API bloğu ve formüllerde kullanılan alanlar."}
+::media{light="/assets/guide/guide-api-blocks.jpg?v=2" dark="/assets/guide/guide-api-blocks-dark.jpg?v=2" alt="Lizbon canlı hava durumu verisini ve biçimlendirilmiş formül sonucunu gösteren Noteelus API bloğu" caption="Doğrudan not içinde yenilenen canlı Open-Meteo API bloğu ve formüllerde kullanılan alanlar."}
 
 ## Örnek: Gidilecek Yerde Güncel Hava Durumu
 

@@ -6,13 +6,13 @@
         {
           "slug": "",
           "title": "Boas-vindas ao Noteelus",
-          "description": "Um caderno local para suas viagens, orçamentos, receitas, fotos e senhas no computador e no celular.",
+          "description": "Um caderno local para suas viagens, orçamentos, receitas, fotos e senhas no computador, celular e web.",
           "file": "welcome.md"
         },
         {
           "slug": "getting-started",
           "title": "Instalação e uso diário",
-          "description": "Instale o Noteelus no Mac, Windows ou Android, escolha o modo de visualização, tema e idioma, e fixe notas no topo.",
+          "description": "Instale o Noteelus no Mac, Windows, Linux, Android ou na web, escolha o modo de visualização, tema, fonte e idioma, e fixe notas no topo.",
           "file": "getting-started.md"
         }
       ]
@@ -53,7 +53,7 @@
         {
           "slug": "photos-and-video-editor",
           "title": "Fotos, vídeos e editor assistido",
-          "description": "Recorte fotos, apare ou remova trechos de vídeos com prévia ao vivo, escolha faixas de áudio e miniaturas, e navegue por todos os arquivos em uma única galeria.",
+          "description": "Recorte fotos, apare ou remova trechos de vídeos, adicione efeitos de zoom ou desfoque e navegue por todos os anexos na galeria Mídia.",
           "file": "photos-and-video-editor.md"
         },
         {
@@ -71,7 +71,7 @@
         {
           "slug": "teamwork-and-sharing",
           "title": "Equipe, compartilhamento e Wi-Fi local",
-          "description": "Compartilhe uma nota ou pasta ao vivo pelo Google Drive ou edite em conjunto em tempo real na mesma rede Wi-Fi com os Espaços LAN.",
+          "description": "Compartilhe uma nota ou pasta ao vivo pelo Google Drive ou por e-mail, envie arquivos pela LAN ou edite em conjunto em tempo real na mesma rede Wi-Fi.",
           "file": "teamwork-and-sharing.md"
         },
         {

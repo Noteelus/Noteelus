@@ -2,7 +2,7 @@
 
 Dessinez des schémas d'architecture, cartes mentales et tableaux visuels directement dans Noteelus, soit en fichier `.noteeboard` autonome dans votre arborescence, soit intégré au cœur d'une note Markdown.
 
-::media{light="/assets/guide/guide-whiteboard.jpg?v=1" dark="/assets/guide/guide-whiteboard-dark.jpg?v=1" alt="Tableau blanc infini Noteelus avec groupes, connecteurs légendés, post-its, carte de note liée et minicarte" caption="Le tableau Architecture Atlas dans Noteelus avec cadres, formes, connecteurs, post-it, carte de note liée et minicarte de navigation."}
+::media{light="/assets/guide/guide-whiteboard.jpg?v=2" dark="/assets/guide/guide-whiteboard-dark.jpg?v=2" alt="Tableau blanc infini Noteelus avec groupes, connecteurs légendés, post-its, carte de note liée et minicarte" caption="Le tableau Architecture Atlas dans Noteelus avec cadres, formes, connecteurs, post-it, carte de note liée et minicarte de navigation."}
 
 ## Ce que vous pouvez poser sur le canevas
 

@@ -50,7 +50,7 @@ Every `::var` line becomes an editable field on the rendered page. Changing it o
 
 Feed charts from table columns or plain lists, and set `{height=120..600 colors=...}` using `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal`, or `red` (or change these visually by clicking the rendered chart):
 
-::media{light="/assets/guide/guide-charts.jpg?v=1" dark="/assets/guide/guide-charts-dark.jpg?v=1" alt="Noteelus note rendering a live line chart and a live donut pie chart fed by Markdown table columns" caption="Live graph-line and graph-pie blocks rendered directly from table columns inside a note."}
+::media{light="/assets/guide/guide-charts.jpg?v=2" dark="/assets/guide/guide-charts-dark.jpg?v=2" alt="Noteelus note rendering a live line chart and a live donut pie chart fed by Markdown table columns" caption="Live graph-line and graph-pie blocks rendered directly from table columns inside a note."}
 
 ````markdown
 ```graph-bar Planned vs Spent ($) {height=220 colors=blue,orange}

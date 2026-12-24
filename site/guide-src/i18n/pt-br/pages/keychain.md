@@ -2,7 +2,7 @@
 
 O Noteelus inclui um **Chaveiro** integrado para guardar logins de sites, códigos 2FA de 6 dígitos, cartões de pagamento e senhas de Wi-Fi ao lado dos seus cadernos.
 
-::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Chaveiro do Noteelus exibindo logins salvos, código 2FA de 6 dígitos ao vivo, URL do site, campos personalizados e cartões de pagamento." caption="Organize logins de sites, códigos 2FA de 6 dígitos ao vivo, cartões de pagamento e notas privadas em um Chaveiro criptografado."}
+::media{light="/assets/guide/guide-keychain.jpg?v=3" dark="/assets/guide/guide-keychain-dark.jpg?v=3" alt="Chaveiro do Noteelus exibindo logins salvos, código 2FA de 6 dígitos ao vivo, URL do site, campos personalizados e cartões de pagamento." caption="Organize logins de sites, códigos 2FA de 6 dígitos ao vivo, cartões de pagamento e notas privadas em um Chaveiro criptografado."}
 
 ## Criando um Chaveiro
 
@@ -16,7 +16,7 @@ Crie um novo contêiner em qualquer Espaço e selecione **Chaveiro** (em vez de 
 
 ## Ferramentas diárias integradas
 
-- **Digitação automática no Mac e Windows**: Abra um login e clique em **Digitar login e senha automaticamente** (ou use a paleta de preenchimento rápido) para inserir as credenciais no navegador ou aplicativo ativo.
+- **Digitação automática no Mac, Windows e Linux**: Abra um login e clique em **Digitar login e senha automaticamente** (ou use a paleta de preenchimento rápido) para inserir as credenciais no navegador ou aplicativo ativo.
 - **Preenchimento automático no Android**: Ative o Noteelus nas configurações de preenchimento automático do Android para que os logins salvos apareçam automaticamente em apps e navegadores no celular.
 - **Gerador de senhas**: Crie senhas aleatórias fortes ou frases secretas fáceis de ler ao configurar uma conta nova.
 - **Auditoria de segurança**: Clique no ícone de escudo no cabeçalho do Chaveiro para identificar senhas fracas, antigas ou reutilizadas.

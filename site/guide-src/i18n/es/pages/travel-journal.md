@@ -2,7 +2,7 @@
 
 Guarda tu itinerario, lista de equipaje, PDF de hoteles, fotos del viaje y mapa de ruta juntos en una sola nota. Todo funciona sin conexión, incluso en un avión en modo avión.
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="Nota de viaje de fin de semana en Lisboa en Noteelus con fotos, tarjeta PDF del hotel, bloque desplegable y horario por colores." caption="Fotos del viaje, tarjeta PDF de confirmación del hotel, notas plegables de traslado y horario por colores en una sola página."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=4" dark="/assets/guide/guide-travel-trip-dark.jpg?v=4" alt="Nota de viaje de fin de semana en Lisboa en Noteelus con fotos, tarjeta PDF del hotel, bloque desplegable y horario por colores." caption="Fotos del viaje, tarjeta PDF de confirmación del hotel, notas plegables de traslado y horario por colores en una sola página."}
 
 ## Organiza todo un viaje en un Espacio
 
@@ -18,7 +18,7 @@ Dentro de un Espacio dedicado a **Viajes**, puedes mantener cada viaje ordenado 
 
 Añade un **Globo 3D** interactivo o un **Plano 2D** directamente dentro de cualquier nota de viaje. Las líneas de costa del mundo y **7.467 ciudades** vienen incluidas en Noteelus, así que los mapas se abren y giran sin conexión a internet.
 
-::video{light="/assets/clips/maps.mp4?v=6" dark="/assets/clips/maps-dark.mp4?v=6" poster-light="/assets/clips/maps.jpg?v=6" poster-dark="/assets/clips/maps-dark.jpg?v=6" alt="Cambio entre un globo 3D giratorio y un mapa de ruta 2D en Noteelus." caption="Cambia entre un globo 3D de puntos y un mapa de ruta 2D totalmente sin conexión."}
+::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Cambio entre un globo 3D giratorio y un mapa de ruta 2D en Noteelus." caption="Cambia entre un globo 3D de puntos y un mapa de ruta 2D totalmente sin conexión."}
 
 ### Crear un mapa de itinerario
 
@@ -30,9 +30,9 @@ Añade un **Globo 3D** interactivo o un **Plano 2D** directamente dentro de cual
 3. Haz clic en cualquier etapa para indicar una fecha, elegir el transporte (**Avión**, **Tierra**, **Barco** o **A pie**), añadir una nota breve o adjuntar más fotos. Cuando adjuntas una foto a una etapa que aún no tiene fecha, Noteelus rellena automáticamente la fecha a partir de los metadatos de la foto.
 4. **Modo línea de tiempo con fotos**: En cuanto alguna etapa tiene fotos o notas, Noteelus cambia al diseño **Completa** debajo del mapa, mostrando cada etapa junto a sus fotos lado a lado. Puedes cambiar la línea de tiempo entre **Completa**, **Mínima** y **Desactivada** en los ajustes del mapa en cualquier momento.
 
-::media{light="/assets/comp-map-3d.jpg?v=6" dark="/assets/comp-map-3d-dark.jpg?v=6" alt="Globo 3D mostrando paradas en París, Tokio, Hakone, Kioto y Seúl." caption="La vista de Globo 3D calcula la distancia total, la duración del viaje y resalta los países visitados."}
+::media{light="/assets/comp-map-3d.jpg?v=7" dark="/assets/comp-map-3d-dark.jpg?v=7" alt="Globo 3D mostrando paradas en París, Tokio, Hakone, Kioto y Seúl." caption="La vista de Globo 3D calcula la distancia total, la duración del viaje y resalta los países visitados."}
 
-::media{light="/assets/guide/guide-map-2d-photos.jpg?v=2" dark="/assets/guide/guide-map-2d-photos-dark.jpg?v=2" alt="Mapa de ruta 2D por París, Zúrich y Lisboa con la línea de tiempo alternada de fotos debajo." caption="Vista Plano 2D combinada con la línea de tiempo Completa mostrando las notas, fechas y fotos de cada etapa."}
+::media{light="/assets/guide/guide-map-2d-photos.jpg?v=3" dark="/assets/guide/guide-map-2d-photos-dark.jpg?v=3" alt="Mapa de ruta 2D por París, Zúrich y Lisboa con la línea de tiempo alternada de fotos debajo." caption="Vista Plano 2D combinada con la línea de tiempo Completa mostrando las notas, fechas y fotos de cada etapa."}
 
 > [!tip] Guarda tu encuadre exacto para exportar a PDF
 > Desplaza, gira o haz zoom en el mapa hasta que quede como quieres. Noteelus guarda esa vista de cámara dentro de la nota para que al volver a abrirla o pulsar **Exportar como PDF** conserve el mismo encuadre sin botones sobre el mapa.

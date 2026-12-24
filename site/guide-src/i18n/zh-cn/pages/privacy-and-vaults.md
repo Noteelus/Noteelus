@@ -2,7 +2,7 @@
 
 默认情况下，你的笔记只会保存在你自己的设备上，无需创建账号，也不会上传到任何服务器。对于**护照证件、税务文件、医疗记录或个人日记**等敏感文件夹，你可以为任意**容器**设置独立密码锁定。
 
-::media{light="/assets/comp-vault.jpg?v=5" dark="/assets/comp-vault-dark.jpg?v=5" alt="Noteelus 中已锁定的加密容器与密码解锁对话框。" caption="加密文件夹会将笔记标题、正文以及附件全部隐藏在你的密码或生物识别保护之后。"}
+::media{light="/assets/comp-vault.jpg?v=6" dark="/assets/comp-vault-dark.jpg?v=6" alt="Noteelus 中已锁定的加密容器与密码解锁对话框。" caption="加密文件夹会将笔记标题、正文以及附件全部隐藏在你的密码或生物识别保护之后。"}
 
 ## 加密锁定容器
 

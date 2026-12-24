@@ -2,7 +2,7 @@
 
 Noteelus intègre un **Trousseau** pour conserver vos identifiants de sites web, codes 2FA à 6 chiffres, cartes bancaires et mots de passe Wi-Fi juste à côté de vos carnets.
 
-::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Trousseau Noteelus affichant identifiants enregistrés, code 2FA à 6 chiffres en direct, URL du site, champs personnalisés et cartes bancaires." caption="Classez identifiants web, codes 2FA à 6 chiffres en direct, cartes bancaires et notes secrètes dans un Trousseau chiffré."}
+::media{light="/assets/guide/guide-keychain.jpg?v=3" dark="/assets/guide/guide-keychain-dark.jpg?v=3" alt="Trousseau Noteelus affichant identifiants enregistrés, code 2FA à 6 chiffres en direct, URL du site, champs personnalisés et cartes bancaires." caption="Classez identifiants web, codes 2FA à 6 chiffres en direct, cartes bancaires et notes secrètes dans un Trousseau chiffré."}
 
 ## Créer un Trousseau
 
@@ -16,7 +16,7 @@ Créez un nouveau conteneur dans n'importe quel Espace et sélectionnez le type 
 
 ## Outils du quotidien intégrés
 
-- **Saisie auto sur Mac et Windows** : ouvrez une fiche et cliquez sur **Saisir identifiant et mot de passe** (ou ouvrez la palette d'accès rapide) pour saisir vos identifiants dans votre navigateur ou application active.
+- **Saisie auto sur Mac, Windows et Linux** : ouvrez une fiche et cliquez sur **Saisir identifiant et mot de passe** (ou ouvrez la palette d'accès rapide) pour saisir vos identifiants dans votre navigateur ou application active.
 - **Remplissage automatique sur Android** : activez Noteelus dans les réglages de remplissage automatique Android pour que vos identifiants enregistrés s'affichent automatiquement dans vos applications et navigateurs mobiles.
 - **Générateur de mot de passe** : créez des mots de passe aléatoires robustes ou des phrases secrètes faciles à lire lors de la création d'un nouveau compte.
 - **Audit de sécurité** : cliquez sur l'icône bouclier en haut du Trousseau pour repérer les mots de passe faibles, réutilisés ou sans 2FA.

@@ -1692,6 +1692,7 @@ class GuideCaptureTest {
                     McpClientInstallStatus(McpClientApp.CURSOR, detected = true, installed = false),
                     McpClientInstallStatus(McpClientApp.CLAUDE_CODE, detected = true, installed = true, needsUpdate = true),
                     McpClientInstallStatus(McpClientApp.ANTIGRAVITY, detected = true, installed = true),
+                    McpClientInstallStatus(McpClientApp.GEMINI_CLI, detected = true, installed = false),
                 ),
                 recentActivity = listOf(
                     McpActivityEntry("a1", now - 12_000L, "append_table_row", "Added table row in \"Lisbon Budget\"", isWrite = true, success = true, noteId = 1L, noteTitle = "Lisbon Budget"),

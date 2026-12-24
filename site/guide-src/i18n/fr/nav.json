@@ -6,13 +6,13 @@
         {
           "slug": "",
           "title": "Bienvenue dans Noteelus",
-          "description": "Un carnet local pour vos voyages, budgets, recettes, photos et mots de passe sur ordinateur et téléphone.",
+          "description": "Un carnet local pour vos voyages, budgets, recettes, photos et mots de passe sur ordinateur, téléphone et web.",
           "file": "welcome.md"
         },
         {
           "slug": "getting-started",
           "title": "Installation et confort",
-          "description": "Installez Noteelus sur Mac, Windows ou Android, choisissez votre affichage, votre thème et votre langue, et épinglez vos notes.",
+          "description": "Installez Noteelus sur Mac, Windows, Linux, Android ou le web, choisissez votre affichage, thème, police et langue, et épinglez vos notes.",
           "file": "getting-started.md"
         }
       ]
@@ -53,7 +53,7 @@
         {
           "slug": "photos-and-video-editor",
           "title": "Photos, vidéos et éditeur",
-          "description": "Recadrez vos photos, découpez des passages vidéo avec aperçu en direct, choisissez la piste audio et parcourez tous vos fichiers.",
+          "description": "Recadrez vos photos, découpez des passages vidéo, ajoutez des effets de zoom ou de flou et parcourez vos pièces jointes dans Médias.",
           "file": "photos-and-video-editor.md"
         },
         {
@@ -71,7 +71,7 @@
         {
           "slug": "teamwork-and-sharing",
           "title": "Travail d'équipe et Wi-Fi local",
-          "description": "Partagez une note ou un dossier en direct via Google Drive, ou modifiez des notes à plusieurs sur le même Wi-Fi avec les Espaces LAN.",
+          "description": "Partagez une note ou un dossier par Google Drive ou e-mail, envoyez des fichiers via le réseau local ou modifiez à plusieurs sur le même Wi-Fi.",
           "file": "teamwork-and-sharing.md"
         },
         {

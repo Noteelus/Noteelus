@@ -6,13 +6,13 @@
         {
           "slug": "",
           "title": "Welcome to Noteelus",
-          "description": "A local notebook for your trips, budgets, recipes, photos, and passwords on computer and phone.",
+          "description": "A local notebook for your trips, budgets, recipes, photos, and passwords on computer, phone, and web.",
           "file": "welcome.md"
         },
         {
           "slug": "getting-started",
           "title": "Install & Everyday Comfort",
-          "description": "Install Noteelus on Mac, Windows, Linux, or Android, pick your view, theme, and language, and pin notes on top.",
+          "description": "Install Noteelus on Mac, Windows, Linux, Android, or the web, pick your view, theme, font, and language, and pin notes on top.",
           "file": "getting-started.md"
         }
       ]
@@ -53,7 +53,7 @@
         {
           "slug": "photos-and-video-editor",
           "title": "Photos, Videos & Assisted Editor",
-          "description": "Crop photos, trim or cut passages from videos with live preview, pick audio tracks and thumbnails, and browse all files in one gallery.",
+          "description": "Crop photos, trim or cut passages from videos, add zoom or blur effects, and browse all attachments in the Media gallery.",
           "file": "photos-and-video-editor.md"
         },
         {
@@ -71,7 +71,7 @@
         {
           "slug": "teamwork-and-sharing",
           "title": "Teamwork, Sharing & Local Wi-Fi",
-          "description": "Share a live note or folder via Google Drive, or edit together in real time on the same Wi-Fi with LAN Spaces.",
+          "description": "Share a live note or folder via Google Drive or email, send files over LAN, or edit together in real time on the same Wi-Fi.",
           "file": "teamwork-and-sharing.md"
         },
         {

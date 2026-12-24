@@ -2,7 +2,7 @@
 
 Noteelus; web sitesi girişlerini, 6 haneli 2FA doğrulama kodlarını, ödeme kartlarını ve Wi-Fi parolalarını hemen not defterlerinizin yanında saklamanız için yerleşik bir **Anahtar Zinciri** içerir.
 
-::media{light="/assets/guide/guide-keychain.jpg?v=2" dark="/assets/guide/guide-keychain-dark.jpg?v=2" alt="Kayıtlı girişleri, canlı 6 haneli 2FA kodunu, web sitesi URL'sini, özel alanları ve ödeme kartlarını görüntüleyen Noteelus Anahtar Zinciri." caption="Web sitesi girişlerini, canlı 6 haneli 2FA kodlarını, ödeme kartlarını ve özel notları şifreli bir Anahtar Zincirinde düzenleyin."}
+::media{light="/assets/guide/guide-keychain.jpg?v=3" dark="/assets/guide/guide-keychain-dark.jpg?v=3" alt="Kayıtlı girişleri, canlı 6 haneli 2FA kodunu, web sitesi URL'sini, özel alanları ve ödeme kartlarını görüntüleyen Noteelus Anahtar Zinciri." caption="Web sitesi girişlerini, canlı 6 haneli 2FA kodlarını, ödeme kartlarını ve özel notları şifreli bir Anahtar Zincirinde düzenleyin."}
 
 ## Anahtar Zinciri Oluşturma
 
@@ -16,7 +16,7 @@ Herhangi bir Alanda yeni bir kapsayıcı oluşturun ve (standart not kapsayıcı
 
 ## Yerleşik Günlük Araçlar
 
-- **Mac ve Windows'ta Otomatik yaz**: Bir girişi açın ve kimlik bilgilerini etkin tarayıcınıza veya uygulamanıza girmek için **Kullanıcı adı ve parolayı otomatik yaz**'a tıklayın (veya hızlı doldurma paletini kullanın).
+- **Mac, Windows ve Linux'ta Otomatik yaz**: Bir girişi açın ve kimlik bilgilerini etkin tarayıcınıza veya uygulamanıza girmek için **Kullanıcı adı ve parolayı otomatik yaz**'a tıklayın (veya hızlı doldurma paletini kullanın).
 - **Android'de Otomatik Doldurma**: Kayıtlı girişlerin uygulamaların ve mobil tarayıcıların içinde otomatik görünmesi için Android Otomatik Doldurma ayarlarından Noteelus'u etkinleştirin.
 - **Parola Oluşturucu**: Yeni bir hesap açarken güçlü rastgele parolalar veya okunabilir parola cümleleri oluşturun.
 - **Güvenlik Denetimi**: Zayıf, eski veya tekrar kullanılan parolaları bulmak için Anahtarlık başlığındaki kalkan simgesine tıklayın.

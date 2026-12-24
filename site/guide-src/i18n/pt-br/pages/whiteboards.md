@@ -2,7 +2,7 @@
 
 Crie diagramas de arquitetura, mapas mentais e painéis visuais direto no Noteelus, como arquivo `.noteeboard` independente na sua árvore ou incorporado dentro de qualquer nota Markdown.
 
-::media{light="/assets/guide/guide-whiteboard.jpg?v=1" dark="/assets/guide/guide-whiteboard-dark.jpg?v=1" alt="Quadro branco infinito do Noteelus com grupos, conectores rotulados, lembretes, cartão de nota vinculada e minimapa" caption="Architecture Atlas no Noteelus com molduras, formas, conectores ortogonais, lembretes, cartão de nota vinculada e controles do minimapa."}
+::media{light="/assets/guide/guide-whiteboard.jpg?v=2" dark="/assets/guide/guide-whiteboard-dark.jpg?v=2" alt="Quadro branco infinito do Noteelus com grupos, conectores rotulados, lembretes, cartão de nota vinculada e minimapa" caption="Architecture Atlas no Noteelus com molduras, formas, conectores ortogonais, lembretes, cartão de nota vinculada e controles do minimapa."}
 
 ## O que você pode colocar no quadro
 

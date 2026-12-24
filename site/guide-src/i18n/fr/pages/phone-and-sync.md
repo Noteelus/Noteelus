@@ -1,19 +1,28 @@
 # Synchronisation ordinateur et mobile
 
-Rédigez à votre bureau sur Mac ou Windows, puis retrouvez les mêmes notes, listes à cocher, budgets et cartes hors ligne sur votre téléphone Android dès que vous sortez.
+Rédigez à votre bureau sur Mac, Windows ou Linux, retrouvez les mêmes notes sur votre téléphone Android, ou ouvrez-les dans un navigateur avec **Noteelus Anywhere** (`/anywhere/`).
 
 ## 1. Installer Noteelus sur téléphone Android par QR code
 
-Si Noteelus est déjà installé sur votre Mac ou PC Windows, vous pouvez transférer l'application Android directement sur votre réseau Wi-Fi domestique :
+Si Noteelus est déjà installé sur votre ordinateur Mac, Windows ou Linux, vous pouvez transférer l'application Android directement sur votre réseau Wi-Fi domestique :
 
 1. Ouvrez **Réglages → Installer sur mon téléphone** sur votre ordinateur.
 2. Scannez le QR code avec l'appareil photo de votre téléphone Android (les deux appareils doivent être sur le même réseau Wi-Fi).
 3. Ouvrez le lien, autorisez l'installation lorsqu'elle est demandée et lancez Noteelus.
 4. Si votre ordinateur est connecté à Google Drive, connectez-vous au même compte Google sur votre téléphone pour récupérer vos notes.
 
-::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d'installation sur Android." caption="Envoyez le programme d'installation Android directement depuis votre ordinateur via le Wi-Fi local avec un QR code."}
+Sur mobile et sur le web, ouvrez **Réglages → Notes et données → Installer sur mon ordinateur** pour partager, copier ou ouvrir directement les liens d'installation pour macOS, Windows et Linux.
 
-## 2. Synchroniser entre appareils avec Google Drive & Agenda
+::media{light="/assets/guide/guide-phone-install.jpg?v=3" dark="/assets/guide/guide-phone-install-dark.jpg?v=3" alt="Fenêtre Installer sur mon téléphone de Noteelus affichant un QR code et les étapes d'installation sur Android." caption="Envoyez le programme d'installation Android directement depuis votre ordinateur via le Wi-Fi local avec un QR code."}
+
+## 2. Noteelus Anywhere (application web)
+
+Ouvrez [Noteelus Anywhere](/anywhere/) dans n'importe quel navigateur moderne pour lire et modifier vos notes synchronisées via Google Drive et vos coffres chiffrés sans installer d'application :
+
+- **Session limitée à l'onglet** : les rechargements restent connectés dans le même onglet, avec une option **Se souvenir de cet appareil** (désactivée par défaut) pour se reconnecter en un clic.
+- **Lecture chiffrée en mémoire** : les photos, pistes audio et vidéos chiffrées sont déchiffrées directement en RAM sans cache non chiffré sur le disque.
+
+## 3. Synchroniser entre appareils avec Google Drive & Agenda
 
 La synchronisation avec Google Drive et Google Agenda est facultative. Lorsque vous l'activez dans **Réglages → Google Drive & Agenda** :
 
@@ -26,7 +35,7 @@ La synchronisation avec Google Drive et Google Agenda est facultative. Lorsque v
 > [!tip] Déconnexion propre sur un seul appareil
 > Se déconnecter de Google Drive dans les Réglages ne déconnecte que cet appareil. Une option vous laisse choisir entre conserver vos notes locales sur l'appareil ou les retirer proprement.
 
-## 3. Économiser l'espace téléphone avec le stockage intelligent
+## 4. Économiser l'espace téléphone avec le stockage intelligent
 
 Dans **Réglages → Google Drive → Stockage par défaut**, choisissez comment les pièces jointes sont conservées sur chaque appareil :
 
@@ -34,9 +43,11 @@ Dans **Réglages → Google Drive → Stockage par défaut**, choisissez comment
 - **Médias volumineux sur Drive (≥ 3 Mo)** : garde les petites images en local tout en laissant les vidéos et gros fichiers sur Drive, avec lecture vidéo en streaming à la demande.
 - **En ligne uniquement (Drive)** : réduit au minimum l'espace utilisé sur l'appareil en ne récupérant les pièces jointes qu'au moment où vous les ouvrez.
 
-::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Noteelus sur Android affichant une note de voyage synchronisée." caption="Consultez et modifiez vos notes synchronisées sur Android (iPhone et iPad bientôt disponibles)."}
+::media{light="/assets/comp-mobile.jpg?v=7" dark="/assets/comp-mobile-dark.jpg?v=7" alt="Noteelus sur Android affichant une note de voyage synchronisée." caption="Consultez et modifiez vos notes synchronisées sur téléphones et tablettes Android (support iPhone et iPad en cours de développement)."}
 
-## 4. Sauvegardes ZIP locales et exports
+## 5. Mises à jour delta rapides et sauvegardes ZIP locales
+
+Sur macOS, Windows, Linux et Android, Noteelus télécharge automatiquement des **mises à jour delta** compactes entre les versions récentes, et revient au programme d'installation complet si nécessaire.
 
 Même sans Google Drive, vous pouvez sauvegarder ou exporter tout votre carnet à tout moment :
 

@@ -21,7 +21,7 @@
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="密码、2FA 验证码与银行卡 · Noteelus 指南">
 <meta property="og:description" content="在加密钥匙串中安全保存网站登录信息、6 位 2FA 验证码、银行卡与 Wi-Fi 密码。">
-<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=8">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=9">
 <meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/keychain/">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
@@ -79,13 +79,13 @@
     <h1>密码、2FA 验证码与银行卡</h1>
     <p class="guide-lead">在加密钥匙串中安全保存网站登录信息、6 位 2FA 验证码、银行卡与 Wi-Fi 密码。</p>
     <p>Noteelus 内置<strong>钥匙串</strong>，可将网站登录信息、6 位 2FA 登录验证码、银行卡和 Wi-Fi 密码安全存放在你的笔记本旁边。</p>
-<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-keychain-800.avif?v=2 800w, /assets/guide/guide-keychain.avif?v=2 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-keychain.jpg?v=2" width="1400" height="942" loading="lazy" decoding="async" alt="Noteelus 钥匙串展示已保存的登录信息、实时 6 位 2FA 验证码、网站网址、自定义字段与银行卡。"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-keychain-dark-800.avif?v=2 800w, /assets/guide/guide-keychain-dark.avif?v=2 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-keychain-dark.jpg?v=2" width="1400" height="942" loading="lazy" decoding="async" alt="Noteelus 钥匙串展示已保存的登录信息、实时 6 位 2FA 验证码、网站网址、自定义字段与银行卡。"></picture></div><figcaption>在加密钥匙串中井井有条地管理网站登录信息、实时 6 位 2FA 验证码、银行卡和私密笔记。</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-keychain-800.avif?v=3 800w, /assets/guide/guide-keychain.avif?v=3 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-keychain.jpg?v=3" width="1400" height="942" loading="lazy" decoding="async" alt="Noteelus 钥匙串展示已保存的登录信息、实时 6 位 2FA 验证码、网站网址、自定义字段与银行卡。"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-keychain-dark-800.avif?v=3 800w, /assets/guide/guide-keychain-dark.avif?v=3 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-keychain-dark.jpg?v=3" width="1400" height="942" loading="lazy" decoding="async" alt="Noteelus 钥匙串展示已保存的登录信息、实时 6 位 2FA 验证码、网站网址、自定义字段与银行卡。"></picture></div><figcaption>在加密钥匙串中井井有条地管理网站登录信息、实时 6 位 2FA 验证码、银行卡和私密笔记。</figcaption></figure>
 <h2 id="创建钥匙串">创建钥匙串<a class="guide-anchor" href="#创建钥匙串" aria-label="链接到 创建钥匙串">#</a></h2>
 <p>在任意空间中新建容器，选择<strong>钥匙串</strong>（而不是普通笔记容器），设置密码并保存一次性<strong>恢复密钥</strong>。钥匙串容器中的每一条记录在本地磁盘和 Google Drive 上都会始终保持加密状态。</p>
 <h2 id="可以保存的内容">可以保存的内容<a class="guide-anchor" href="#可以保存的内容" aria-label="链接到 可以保存的内容">#</a></h2>
 <ul><li><strong>登录信息</strong>：用户名或邮箱、密码（附带强度指示器和密码历史记录）、网站网址、Android 应用包名、带倒计时圆环的实时 <strong>6 位 2FA 验证码</strong>、额外自定义字段（可设为可见或隐藏）以及备注。</li><li><strong>银行卡</strong>：持卡人姓名、卡号、有效期、安全码（CVV）、PIN 码与备注（例如消费限额或境外手续费说明）。</li><li><strong>笔记 / 密钥</strong>：Wi-Fi 密码、路由器登录信息、软件许可证或恢复码。</li></ul>
 <h2 id="内置日常工具">内置日常工具<a class="guide-anchor" href="#内置日常工具" aria-label="链接到 内置日常工具">#</a></h2>
-<ul><li><strong>Mac 与 Windows 自动输入</strong>：打开一条登录信息后点击<strong>自动输入用户名和密码</strong>（或使用快速填充面板），即可把账号密码填入当前活动浏览器或应用中。</li><li><strong>Android 自动填充</strong>：在 Android 系统的自动填充设置中启用 Noteelus，即可在手机应用和浏览器中自动弹出并填充已保存的登录信息。</li><li><strong>密码生成器</strong>：注册新账号时生成高强度随机密码或易读的密码短语。</li><li><strong>安全审计</strong>：点击钥匙串顶部的盾牌图标，快速发现弱密码、旧密码或重复使用的密码。</li><li><strong>导入 CSV</strong>：从其他密码管理器或浏览器迁移？点击钥匙串顶部的导入图标，即可导入标准 CSV 文件。</li><li><strong>剪贴板自动清除</strong>：复制密码或 2FA 验证码后会启动短时计时器，到期自动清空剪贴板。</li></ul>
+<ul><li><strong>Mac、Windows 与 Linux 自动输入</strong>：打开一条登录信息后点击<strong>自动输入用户名和密码</strong>（或使用快速填充面板），即可把账号密码填入当前活动浏览器或应用中。</li><li><strong>Android 自动填充</strong>：在 Android 系统的自动填充设置中启用 Noteelus，即可在手机应用和浏览器中自动弹出并填充已保存的登录信息。</li><li><strong>密码生成器</strong>：注册新账号时生成高强度随机密码或易读的密码短语。</li><li><strong>安全审计</strong>：点击钥匙串顶部的盾牌图标，快速发现弱密码、旧密码或重复使用的密码。</li><li><strong>导入 CSV</strong>：从其他密码管理器或浏览器迁移？点击钥匙串顶部的导入图标，即可导入标准 CSV 文件。</li><li><strong>剪贴板自动清除</strong>：复制密码或 2FA 验证码后会启动短时计时器，到期自动清空剪贴板。</li></ul>
     <nav class="guide-pager" aria-label="指南页面">
       <a class="pager-card" href="/guide/zh-cn/privacy-and-vaults/"><span class="pager-dir">← 上一页</span><span class="pager-title">私密加密文件夹</span></a>
       <a class="pager-card is-next" href="/guide/zh-cn/writing-and-formatting/"><span class="pager-dir">下一页 →</span><span class="pager-title">书写、排版与笔记链接</span></a>

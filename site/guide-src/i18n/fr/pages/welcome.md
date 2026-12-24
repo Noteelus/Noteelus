@@ -1,24 +1,26 @@
 # Bienvenue dans Noteelus
 
-Noteelus est un carnet hors ligne pour macOS, Windows et Android. Utilisez-le pour organiser vos voyages, ajuster vos recettes, suivre vos budgets, découper des vidéos, séparer notes personnelles et professionnelles, et garder vos documents sensibles ou mots de passe verrouillés sur vos propres appareils.
+Noteelus est un carnet hors ligne pour macOS, Windows, Linux, Android et le web (Noteelus Anywhere). Utilisez-le pour organiser vos voyages, ajuster vos recettes, suivre vos budgets, découper des vidéos, séparer notes personnelles et professionnelles, et garder vos documents sensibles ou mots de passe verrouillés sur vos propres appareils.
 
 Tout reste enregistré localement sur votre ordinateur ou votre téléphone. Vous n'avez aucun compte Noteelus à créer, et aucune donnée n'est envoyée vers un serveur Noteelus.
 
-::video{light="/assets/clips/split-live.mp4?v=10" dark="/assets/clips/split-live-dark.mp4?v=10" poster-light="/assets/clips/split-live.jpg?v=10" poster-dark="/assets/clips/split-live-dark.jpg?v=10" alt="Noteelus affichant une note de voyage Week-end à Lisbonne en vue complète, parcourant l'itinéraire et le tableau de budget, puis basculant vers la vue avec barre latérale, Explorateur et écran partagé." caption="Lisez et mettez à jour une note directement en pleine page, puis affichez la barre latérale, l'Explorateur ou la vue partagée quand vous en avez besoin."}
+::video{light="/assets/clips/split-live.mp4?v=13" dark="/assets/clips/split-live-dark.mp4?v=13" poster-light="/assets/clips/split-live.jpg?v=13" poster-dark="/assets/clips/split-live-dark.jpg?v=13" alt="Noteelus affichant une note de voyage Week-end à Lisbonne en vue complète, parcourant l'itinéraire et le tableau de budget, puis basculant vers la vue avec barre latérale, Explorateur et écran partagé." caption="Lisez et mettez à jour une note directement en pleine page, puis affichez la barre latérale, l'Explorateur ou la vue partagée quand vous en avez besoin."}
 
 ## Choisir un sujet
 
 :::cards
+- [Installation et confort](/guide/getting-started/) | Installez Noteelus sur Mac, Windows, Linux, Android ou le web, choisissez votre affichage, thème, police et langue.
 - [Préparer et revivre ses voyages](/guide/travel-journal/) | Rassemblez itinéraire, liste de bagages, PDF d'hôtel, photos et cartes 3D ou 2D hors ligne dans une seule note.
 - [Budgets, recettes et listes](/guide/everyday-calculators/) | Modifiez un nombre de portions ou un montant pour que vos tableaux et graphiques se recalculent aussitôt.
 - [Espaces, navigateurs et recherche](/guide/spaces-and-organization/) | Gardez Personnel, Travail et Voyages séparés, et choisissez quel navigateur ouvre les liens dans chaque Espace.
 - [Agenda hebdomadaire et magnets](/guide/weekly-agenda/) | Organisez votre semaine avec des magnets réutilisables, des tâches, des notes liées aux jours, un volet note et Google Agenda.
-- [Photos, vidéos et éditeur](/guide/photos-and-video-editor/) | Recadrez vos photos, coupez des passages vidéo, choisissez la piste audio et parcourez tous vos fichiers dans une galerie.
+- [Tableaux blancs infinis](/guide/whiteboards/) | Dessinez des schémas sur des tableaux autonomes ou intégrez un canevas vivant dans vos notes avec formes, connecteurs et post-its.
+- [Photos, vidéos et éditeur](/guide/photos-and-video-editor/) | Recadrez vos photos, découpez vos vidéos avec effets de zoom, projecteur, flou et vitesse, et parcourez vos pièces jointes dans Médias.
 - [Captures et presse-papiers](/guide/quick-capture-and-clipboard/) | Prenez des captures d'écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et consultez l'historique du presse-papiers depuis la barre de menu.
 - [Synchronisation ordinateur et mobile](/guide/phone-and-sync/) | Envoyez l'application Android sur votre téléphone par QR code et synchronisez vos appareils via votre propre Google Drive.
-- [Travail d'équipe et Wi-Fi local](/guide/teamwork-and-sharing/) | Partagez un programme de voyage par lien ou modifiez des notes en direct sur le même Wi-Fi avec les Espaces LAN.
-- [Assistants IA (MCP)](/guide/ai-assistants-mcp/) | Connectez Claude, Cursor ou Antigravity en local pour chercher et modifier vos notes, formules, agenda et pièces jointes.
-- [Recherche sémantique et visuelle](/guide/semantic-search/) | Retrouvez notes, photos, vidéos, sons et presse-papiers par le sens sur ordinateur, et explorez la Carte des notes sur ordinateur et téléphone.
+- [Travail d'équipe et Wi-Fi local](/guide/teamwork-and-sharing/) | Partagez un programme par lien ou par e-mail, envoyez des fichiers sur le réseau local ou modifiez à plusieurs sur le même Wi-Fi avec les Espaces LAN.
+- [Assistants IA (MCP)](/guide/ai-assistants-mcp/) | Connectez Claude, Cursor, Gemini CLI ou Antigravity en local pour chercher et modifier vos notes, formules, agenda et pièces jointes.
+- [Recherche sémantique et visuelle](/guide/semantic-search/) | Retrouvez notes, PDF, photos, vidéos, sons et presse-papiers par le sens sur ordinateur, et explorez la Carte des notes sur ordinateur et téléphone.
 - [Dossiers privés verrouillés](/guide/privacy-and-vaults/) | Protégez passeports, avis d'imposition et journaux personnels par mot de passe ou biométrie.
 - [Mots de passe, codes 2FA et cartes](/guide/keychain/) | Conservez identifiants, codes 2FA à 6 chiffres et cartes bancaires avec remplissage automatique Android et saisie auto sur ordinateur.
 :::

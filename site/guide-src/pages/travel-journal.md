@@ -2,7 +2,7 @@
 
 Keep your itinerary, packing list, hotel PDFs, trip photos, and route map together in one note. Everything works offline, including on a plane in Airplane Mode.
 
-::media{light="/assets/guide/guide-travel-trip.jpg?v=3" dark="/assets/guide/guide-travel-trip-dark.jpg?v=3" alt="A Lisbon Weekend travel note in Noteelus showing photos, neighborhood picker, hotel PDF card, collapsible details, and color-coded schedule." caption="Trip photos, editable traveler details, an embedded hotel confirmation PDF card, collapsible transfer notes, and a color-coded schedule on one page."}
+::media{light="/assets/guide/guide-travel-trip.jpg?v=4" dark="/assets/guide/guide-travel-trip-dark.jpg?v=4" alt="A Lisbon Weekend travel note in Noteelus showing photos, neighborhood picker, hotel PDF card, collapsible details, and color-coded schedule." caption="Trip photos, editable traveler details, an embedded hotel confirmation PDF card, collapsible transfer notes, and a color-coded schedule on one page."}
 
 ## Organize a Whole Trip in One Space
 
@@ -18,7 +18,7 @@ Inside a dedicated **Travel** Space, you can keep each trip structured and easy 
 
 Add an interactive **3D globe** or a **2D route map** directly inside any trip note. World coastlines and **7,467 cities** are bundled inside Noteelus, so maps open and rotate with zero internet connection.
 
-::video{light="/assets/clips/maps.mp4?v=6" dark="/assets/clips/maps-dark.mp4?v=6" poster-light="/assets/clips/maps.jpg?v=6" poster-dark="/assets/clips/maps-dark.jpg?v=6" alt="Switching between a spinning 3D globe and a 2D route map in Noteelus." caption="Switch between a dotted 3D globe and a 2D route map completely offline."}
+::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Switching between a spinning 3D globe and a 2D route map in Noteelus." caption="Switch between a dotted 3D globe and a 2D route map completely offline."}
 
 ### Building an Itinerary Map
 
@@ -30,9 +30,9 @@ Add an interactive **3D globe** or a **2D route map** directly inside any trip n
 3. Click any stop to set a date, pick a transport mode (**Flight**, **Land**, **Boat**, or **Walk**), add a short note, or attach more photos. When you attach a photo to a stop that has no date yet, Noteelus fills in the capture date from the photo's metadata automatically.
 4. **Photo timeline mode**: As soon as any stop has photos or notes, Noteelus switches to the **Full** timeline layout below the map, pairing each stop with its photos side by side. You can switch the timeline between **Full**, **Minimal**, and **Off** anytime in the map settings.
 
-::media{light="/assets/comp-map-3d.jpg?v=6" dark="/assets/comp-map-3d-dark.jpg?v=6" alt="3D globe showing stops in Paris, Tokyo, Hakone, Kyoto, and Seoul." caption="3D Globe view computes total distance, trip duration, and highlights visited countries."}
+::media{light="/assets/comp-map-3d.jpg?v=7" dark="/assets/comp-map-3d-dark.jpg?v=7" alt="3D globe showing stops in Paris, Tokyo, Hakone, Kyoto, and Seoul." caption="3D Globe view computes total distance, trip duration, and highlights visited countries."}
 
-::media{light="/assets/guide/guide-map-2d-photos.jpg?v=2" dark="/assets/guide/guide-map-2d-photos-dark.jpg?v=2" alt="2D travel route map across Paris, Zurich, and Lisbon with the full alternating photo timeline below." caption="2D Blueprint view paired with the Full photo timeline showing each stop's notes, dates, and travel photos."}
+::media{light="/assets/guide/guide-map-2d-photos.jpg?v=3" dark="/assets/guide/guide-map-2d-photos-dark.jpg?v=3" alt="2D travel route map across Paris, Zurich, and Lisbon with the full alternating photo timeline below." caption="2D Blueprint view paired with the Full photo timeline showing each stop's notes, dates, and travel photos."}
 
 > [!tip] Save your exact angle for PDF export
 > Pan, spin, or zoom the map until it looks right. Noteelus saves that camera view inside the note so reopening or clicking **Export as PDF** keeps the exact same framing with no interface buttons over the map.

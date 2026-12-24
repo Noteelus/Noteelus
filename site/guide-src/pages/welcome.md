@@ -1,24 +1,26 @@
 # Welcome to Noteelus
 
-Noteelus is an offline notebook for macOS, Windows, and Android. Use it to plan trips, adjust recipes, track budgets, trim videos, separate work from personal notes, and keep private documents or passwords locked on your own devices.
+Noteelus is an offline notebook for macOS, Windows, Linux, Android, and the web (Noteelus Anywhere). Use it to plan trips, adjust recipes, track budgets, trim videos, separate work from personal notes, and keep private documents or passwords locked on your own devices.
 
 Everything is stored locally on your computer or phone. You do not need to create a Noteelus account, and nothing is sent to a Noteelus server.
 
-::video{light="/assets/clips/split-live.mp4?v=10" dark="/assets/clips/split-live-dark.mp4?v=10" poster-light="/assets/clips/split-live.jpg?v=10" poster-dark="/assets/clips/split-live-dark.jpg?v=10" alt="Noteelus showing a Lisbon Weekend travel note in Full Screen Pretty View, scrolling through itinerary and budget tables, then switching to Pretty View with the side rail, Explorer, and Split View." caption="Read and update a note directly in Full Screen Pretty View, then switch to the side rail, Explorer, or Split View whenever you need."}
+::video{light="/assets/clips/split-live.mp4?v=13" dark="/assets/clips/split-live-dark.mp4?v=13" poster-light="/assets/clips/split-live.jpg?v=13" poster-dark="/assets/clips/split-live-dark.jpg?v=13" alt="Noteelus showing a Lisbon Weekend travel note in Full Screen Pretty View, scrolling through itinerary and budget tables, then switching to Pretty View with the side rail, Explorer, and Split View." caption="Read and update a note directly in Full Screen Pretty View, then switch to the side rail, Explorer, or Split View whenever you need."}
 
 ## Pick a Topic
 
 :::cards
+- [Install & Everyday Comfort](/guide/getting-started/) | Install Noteelus on Mac, Windows, Linux, Android, or the web, pick your layout, theme, font, and language.
 - [Plan & Relive Trips](/guide/travel-journal/) | Put your itinerary, packing list, hotel PDFs, photos, and offline 3D or 2D maps in one note.
 - [Budgets, Recipes & Live Lists](/guide/everyday-calculators/) | Change a serving size or budget number and let tables and charts recalculate right away.
 - [Spaces, Browsers & Quick Search](/guide/spaces-and-organization/) | Keep Personal, Work, and Travel separated, and pick which web browser opens links in each Space.
 - [Weekly Agenda & Magnets](/guide/weekly-agenda/) | Plan your week with reusable magnets, tasks, day-linked notes, a side note pane, and optional Google Calendar sync.
-- [Photos, Videos & Assisted Editor](/guide/photos-and-video-editor/) | Crop photos, cut unwanted passages from videos, pick audio tracks, and browse every file in one gallery.
+- [Infinite Whiteboards](/guide/whiteboards/) | Sketch diagrams on standalone canvases or embed live boards inside any note with shapes, connectors, and sticky notes.
+- [Photos, Videos & Assisted Editor](/guide/photos-and-video-editor/) | Crop photos, trim videos with zoom, spotlight, blur, and speed effects, and browse attachments in the Media gallery.
 - [Menu Bar Capture & Clipboard](/guide/quick-capture-and-clipboard/) | Capture screenshots, manual scrolling pages, screen video with audio, web clips, OCR text, and local clipboard history from the menu bar.
 - [Computer & Phone Sync](/guide/phone-and-sync/) | Send the Android app to your phone with a QR code and sync across devices via your own Google Drive.
-- [Teamwork, Sharing & Local Wi-Fi](/guide/teamwork-and-sharing/) | Share a trip plan with a link, or co-edit notes live on the same Wi-Fi with LAN Spaces.
-- [AI Assistants (MCP)](/guide/ai-assistants-mcp/) | Connect Claude, Cursor, or Antigravity locally to search and edit notes, formulas, agenda items, and attachments.
-- [Semantic & Visual Search](/guide/semantic-search/) | Find notes, photos, videos, audio, and clipboard items by meaning on your computer, and browse your Notes Map on desktop and phone.
+- [Teamwork, Sharing & Local Wi-Fi](/guide/teamwork-and-sharing/) | Share a trip plan with a link, email notes, send files over LAN, or co-edit live on the same Wi-Fi with LAN Spaces.
+- [AI Assistants (MCP)](/guide/ai-assistants-mcp/) | Connect Claude, Cursor, Gemini CLI, or Antigravity locally to search and edit notes, formulas, agenda items, and attachments.
+- [Semantic & Visual Search](/guide/semantic-search/) | Find notes, PDFs, photos, videos, audio, and clipboard items by meaning on your computer, and browse your Notes Map on desktop and phone.
 - [Private Locked Folders](/guide/privacy-and-vaults/) | Lock passports, tax documents, and personal journals behind a password or biometrics.
 - [Passwords, 2FA Codes & Cards](/guide/keychain/) | Save logins, 6-digit 2FA codes, and payment cards with Android Autofill and desktop Auto-type.
 :::

@@ -1,19 +1,28 @@
 # Computer & Phone Sync
 
-Write at your desk on Mac or Windows, then open the same notes, checklists, budgets, and offline maps on your Android phone whenever you are out.
+Write at your desk on Mac, Windows, or Linux, open the same notes on your Android phone, or access them in a browser with **Noteelus Anywhere** (`/anywhere/`).
 
 ## 1. Install Noteelus on Your Android Phone via QR Code
 
-If Noteelus is already installed on your Mac or Windows PC, you can transfer the Android app directly over your home Wi-Fi:
+If Noteelus is already installed on your Mac, Windows, or Linux computer, you can transfer the Android app directly over your home Wi-Fi:
 
 1. Open **Settings → Install on my phone** on your computer.
 2. Scan the QR code with your Android camera (both devices need to be on the same Wi-Fi network).
 3. Open the link, allow the install when asked, and launch Noteelus.
 4. If your computer is connected to Google Drive, sign in to the same Google account on your phone to pull down your notes.
 
-::media{light="/assets/guide/guide-phone-install.jpg?v=2" dark="/assets/guide/guide-phone-install-dark.jpg?v=2" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions." caption="Send the Android installer directly from your computer over local Wi-Fi with a QR code."}
+On mobile and web, open **Settings → Notes & data → Install on my computer** to share, copy, or open direct installer links for macOS, Windows, and Linux.
 
-## 2. Sync Across Devices With Google Drive & Calendar
+::media{light="/assets/guide/guide-phone-install.jpg?v=3" dark="/assets/guide/guide-phone-install-dark.jpg?v=3" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions." caption="Send the Android installer directly from your computer over local Wi-Fi with a QR code."}
+
+## 2. Noteelus Anywhere (Web App)
+
+Open [Noteelus Anywhere](/anywhere/) in any modern browser to read and edit your Google Drive-synced notes and encrypted vaults without installing an app:
+
+- **Tab-scoped sign-in**: Reloads stay signed in inside the same tab, with an optional **Remember this device** toggle (off by default) for one-click reconnects.
+- **In-memory encrypted playback**: Encrypted photos, audio, and videos decrypt directly in RAM with no unencrypted disk cache.
+
+## 3. Sync Across Devices With Google Drive & Calendar
 
 Google Drive and Google Calendar sync are optional. When you enable them in **Settings → Google Drive & Calendar**:
 
@@ -26,7 +35,7 @@ Google Drive and Google Calendar sync are optional. When you enable them in **Se
 > [!tip] Device-local sign-out
 > Disconnecting Google Drive in Settings only signs out that single device. An optional toggle lets you choose whether to keep your local notes on that device or remove them cleanly.
 
-## 3. Save Phone Storage With Smart Media Storage
+## 4. Save Phone Storage With Smart Media Storage
 
 In **Settings → Google Drive → Default media storage**, decide how attachments are stored on each device:
 
@@ -34,9 +43,11 @@ In **Settings → Google Drive → Default media storage**, decide how attachmen
 - **Large media (≥ 3 MB on Drive)**: Keeps small photos local while storing larger videos and files on Drive, streaming videos on demand when you press Play.
 - **All online**: Minimizes local disk usage by fetching attachments only when you open them.
 
-::media{light="/assets/comp-mobile.jpg?v=6" dark="/assets/comp-mobile-dark.jpg?v=6" alt="Noteelus on Android showing a synced travel note." caption="View and edit synced notes on Android (iPhone & iPad coming soon)."}
+::media{light="/assets/comp-mobile.jpg?v=7" dark="/assets/comp-mobile-dark.jpg?v=7" alt="Noteelus on Android showing a synced travel note." caption="View and edit synced notes on Android phones and tablets, with iPhone and iPad support in development."}
 
-## 4. Local ZIP Backups & Exports
+## 5. Fast Delta Updates & Local ZIP Backups
+
+On macOS, Windows, Linux, and Android, Noteelus downloads compact **delta updates** automatically when upgrading between recent releases, falling back to the full installer whenever needed.
 
 Even without Google Drive, you can back up or export everything anytime:
 

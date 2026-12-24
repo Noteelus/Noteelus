@@ -2,7 +2,7 @@
 
 Dibuja diagramas de arquitectura, mapas mentales y tableros visuales directamente en Noteelus, ya sea como archivo `.noteeboard` independiente en tu árbol o incrustado dentro de cualquier nota Markdown.
 
-::media{light="/assets/guide/guide-whiteboard.jpg?v=1" dark="/assets/guide/guide-whiteboard-dark.jpg?v=1" alt="Pizarra infinita de Noteelus con formas agrupadas, conectores con etiquetas, notas adhesivas, tarjeta de nota y minimapa" caption="Architecture Atlas en Noteelus con marcos, formas, conectores ortogonales, notas adhesivas, tarjeta de nota vinculada y minimapa en vivo."}
+::media{light="/assets/guide/guide-whiteboard.jpg?v=2" dark="/assets/guide/guide-whiteboard-dark.jpg?v=2" alt="Pizarra infinita de Noteelus con formas agrupadas, conectores con etiquetas, notas adhesivas, tarjeta de nota y minimapa" caption="Architecture Atlas en Noteelus con marcos, formas, conectores ortogonales, notas adhesivas, tarjeta de nota vinculada y minimapa en vivo."}
 
 ## Qué puedes colocar en el lienzo
 

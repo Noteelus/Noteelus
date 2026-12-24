@@ -2,7 +2,7 @@
 
 Par défaut, vos notes restent enregistrées sur vos propres appareils, sans création de compte ni serveur tiers. Pour les dossiers sensibles comme vos **passeports, déclarations fiscales, dossiers médicaux ou un journal personnel**, vous pouvez verrouiller n'importe quel **Conteneur** avec son propre mot de passe.
 
-::media{light="/assets/comp-vault.jpg?v=5" dark="/assets/comp-vault-dark.jpg?v=5" alt="Conteneur chiffré verrouillé et boîte de dialogue de déverrouillage par mot de passe dans Noteelus." caption="Les dossiers verrouillés masquent titres, textes des notes et fichiers joints derrière votre mot de passe ou la biométrie."}
+::media{light="/assets/comp-vault.jpg?v=6" dark="/assets/comp-vault-dark.jpg?v=6" alt="Conteneur chiffré verrouillé et boîte de dialogue de déverrouillage par mot de passe dans Noteelus." caption="Les dossiers verrouillés masquent titres, textes des notes et fichiers joints derrière votre mot de passe ou la biométrie."}
 
 ## Verrouiller un conteneur
 

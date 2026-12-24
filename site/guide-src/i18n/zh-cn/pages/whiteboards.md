@@ -2,7 +2,7 @@
 
 在 Noteelus 中直接绘制架构图、思维导图和视觉看板：既可以作为目录树中的独立 `.noteeboard` 文件打开，也可以直接嵌入到任意 Markdown 笔记正文中。
 
-::media{light="/assets/guide/guide-whiteboard.jpg?v=1" dark="/assets/guide/guide-whiteboard-dark.jpg?v=1" alt="展示分组图形、带标签连线、便签、关联笔记卡片与小地图的 Noteelus 无限白板" caption="Noteelus 中的 Architecture Atlas 画布：包含分组框架、图形、正交连线、便签、关联笔记卡片以及右下角小地图控件。"}
+::media{light="/assets/guide/guide-whiteboard.jpg?v=2" dark="/assets/guide/guide-whiteboard-dark.jpg?v=2" alt="展示分组图形、带标签连线、便签、关联笔记卡片与小地图的 Noteelus 无限白板" caption="Noteelus 中的 Architecture Atlas 画布：包含分组框架、图形、正交连线、便签、关联笔记卡片以及右下角小地图控件。"}
 
 ## 可在画布中放置的元素
 

@@ -36,6 +36,10 @@ CALLOUT_ICONS = {
 }
 
 CARD_ICONS: dict[str, tuple[str, str]] = {
+    "getting-started": (
+        "coral",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>',
+    ),
     "travel-journal": (
         "teal",
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5V6.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>',
@@ -61,7 +65,7 @@ CARD_ICONS: dict[str, tuple[str, str]] = {
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/><path d="M10.8 10l3.2 2-3.2 2v-4z"/></svg>',
     ),
     "quick-capture-and-clipboard": (
-        "amber",
+        "green",
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3"/></svg>',
     ),
     "phone-and-sync": (
@@ -1102,7 +1106,7 @@ def render_page(
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="{html.escape(title)}">
 <meta property="og:description" content="{desc}">
-<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=8">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=9">
 <meta property="og:url" content="{canonical}">
 <script>
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();

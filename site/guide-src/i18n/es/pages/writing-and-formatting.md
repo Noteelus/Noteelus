@@ -93,3 +93,7 @@ Además de usar el **Editor de fotos**, puedes ajustar cómo se muestra una imag
 ![Detalle ampliado](photo.png){w=40% crop=50,10,45,60}
 ![Girada](photo.png){w=30% rot=90}
 ```
+
+## Imágenes y casillas dentro de tablas
+
+Puedes insertar imágenes incrustadas (`![Alt](photo.png)`) y casillas interactivas (`[ ]` / `[x]`) directamente dentro de las celdas de una tabla para crear listas visuales, comparativas o tablas de equipaje. Las tablas grandes se desplazan y virtualizan con fluidez para seguir siendo rápidas en notas largas.

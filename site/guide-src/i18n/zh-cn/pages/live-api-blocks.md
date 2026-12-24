@@ -2,7 +2,7 @@
 
 `api` 代码块允许笔记**仅在你点击刷新 (↻) 时**从 `https://` 地址获取实时 JSON 数据（例如在旅行笔记中查看目的地当前天气），并将任意字段显示在正文或表格中。
 
-::media{light="/assets/guide/guide-api-blocks.jpg?v=1" dark="/assets/guide/guide-api-blocks-dark.jpg?v=1" alt="Noteelus 笔记中的实时 API 代码块，显示刷新后的里斯本天气与格式化公式结果" caption="直接在笔记内刷新的 Open-Meteo API 块，获取的实时数值可复用在公式与正文中。"}
+::media{light="/assets/guide/guide-api-blocks.jpg?v=2" dark="/assets/guide/guide-api-blocks-dark.jpg?v=2" alt="Noteelus 笔记中的实时 API 代码块，显示刷新后的里斯本天气与格式化公式结果" caption="直接在笔记内刷新的 Open-Meteo API 块，获取的实时数值可复用在公式与正文中。"}
 
 ## 示例：实时目的地天气
 

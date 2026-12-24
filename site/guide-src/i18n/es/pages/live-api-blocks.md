@@ -2,7 +2,7 @@
 
 Un bloque `api` permite que una nota consulte datos JSON en directo desde una dirección `https://` **solo cuando haces clic en consultar de nuevo (↻)**, por ejemplo para ver el tiempo actual dentro de una nota de viaje, y mostrar cualquier campo en tu texto o tablas.
 
-::media{light="/assets/guide/guide-api-blocks.jpg?v=1" dark="/assets/guide/guide-api-blocks-dark.jpg?v=1" alt="Bloque API en vivo en Noteelus mostrando el clima actualizado de Lisboa y el resultado formateado en una fórmula" caption="Bloque API de Open-Meteo consultado dentro de una nota, con valores en directo reutilizados en fórmulas y texto."}
+::media{light="/assets/guide/guide-api-blocks.jpg?v=2" dark="/assets/guide/guide-api-blocks-dark.jpg?v=2" alt="Bloque API en vivo en Noteelus mostrando el clima actualizado de Lisboa y el resultado formateado en una fórmula" caption="Bloque API de Open-Meteo consultado dentro de una nota, con valores en directo reutilizados en fórmulas y texto."}
 
 ## Ejemplo: el tiempo en vivo en tu destino
 

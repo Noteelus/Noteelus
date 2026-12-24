@@ -7,7 +7,7 @@ Raccourcis clavier sur ordinateur pour macOS et Windows/Linux, suivis d'un pense
 | Action | macOS | Windows / Linux |
 |:-------|:------|:----------------|
 | Palette de recherche rapide (notes et commandes) | [[⌘P]] | [[Ctrl+P]] |
-| Ouvrir la galerie unifiée Fichiers | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
+| Ouvrir la galerie unifiée Médias | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Ouvrir ou fermer l'Agenda hebdomadaire | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
 | Ouvrir la Carte des notes | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Note précédente dans l'historique | [[⌘[]] | [[Alt+←]] |
@@ -24,6 +24,8 @@ Ces raccourcis fonctionnent depuis n'importe quelle application tant que Noteelu
 | Ouvrir l'historique du presse-papiers | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
 | Note rapide | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
 | Capture d'écran (zone / fenêtre / plein écran) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Basculer Zone / Fenêtre pendant une capture | [[Espace]] | [[Espace]] |
+| Enregistrer la capture annotée sur le disque | [[⌘S]] | [[Ctrl+S]] |
 | Capture défilante (manuelle) | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
 | Capture vidéo et audio | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
 | Webclip (Carte web / Article / Signet) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
@@ -54,8 +56,10 @@ Dans la palette **Historique du presse-papiers** (`⌃⇧V` / `Ctrl+Alt+Shift+V`
 | Action | Raccourci |
 |:-------|:----------|
 | Lire / Mettre en pause l'aperçu du montage | [[Espace]] |
+| Reprendre la lecture depuis le début | Bouton de redémarrage |
 | Définir le début / la fin ici | [[I]] / [[O]] |
 | Scinder le passage au curseur | [[S]] |
+| Effets vidéo (Zoom, Projecteur, Flou, Vitesse) | Survoler le bouton d'effets |
 | Avancer / reculer d'une image ou de 1 s | [[←]] / [[→]] (maintenir [[Shift]] pour 1 s) |
 | Zoomer dans la frise | [[⌘]] / [[Ctrl]] + molette |
 

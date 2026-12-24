@@ -7,7 +7,7 @@ macOS ve Windows/Linux için masaüstü klavye kısayolları ve ardından tek sa
 | Eylem | macOS | Windows / Linux |
 |:------|:------|:----------------|
 | Hızlı Komut Paleti (not ve eylem arama) | [[⌘P]] | [[Ctrl+P]] |
-| Birleşik Dosyalar Galerisini Aç | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
+| Birleşik Medya Galerisini Aç | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Haftalık Ajandayı aç veya kapat | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
 | Etkileşimli Not Haritasını aç | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Geçmişteki önceki not | [[⌘[]] | [[Alt+←]] |
@@ -24,6 +24,8 @@ Bu kısayollar Noteelus çalışırken herhangi bir uygulamadan çalışır (her
 | Pano Geçmişini Aç | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
 | Hızlı Not | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
 | Ekran Görüntüsü (Alan / Pencere / Tam Ekran) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Ekran görüntüsü sırasında Alan / Pencere geçişi | [[Space]] | [[Space]] |
+| İşaretlenmiş ekran görüntüsünü diske kaydet | [[⌘S]] | [[Ctrl+S]] |
 | Manuel Kaydırmalı Yakalama | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
 | Video ve Ses Kaydet | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
 | Webclip (Web kartı / Makale / Yer imi) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
@@ -54,8 +56,10 @@ Bu kısayollar Noteelus çalışırken herhangi bir uygulamadan çalışır (her
 | Eylem | Kısayol |
 |:------|:--------|
 | Tamamlanan kesimin önizlemesini oynat / duraklat | [[Space]] |
+| Oynatmayı baştan başlat | Yeniden başlat düğmesi |
 | Başlangıcı / Bitişi burada işaretle | [[I]] / [[O]] |
 | Oynatma konumunda bölümü böl | [[S]] |
+| Video efektleri (Yakınlaştırma, Spot ışığı, Bulanıklaştırma, Hız) | Efektler düğmesinin üzerine gelin |
 | Kare atla / ±1 sn atla | [[←]] / [[→]] (±1 sn için [[Shift]] basılı tutun) |
 | Zaman çizelgesini yakınlaştır | [[⌘]] / [[Ctrl]] + kaydırma |
 

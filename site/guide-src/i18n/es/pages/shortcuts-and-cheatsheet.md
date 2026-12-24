@@ -7,7 +7,7 @@ Atajos de teclado para macOS y Windows/Linux, seguidos de una hoja resumen de si
 | Acción | macOS | Windows / Linux |
 |:-------|:------|:----------------|
 | Paleta rápida de comandos (buscar notas y acciones) | [[⌘P]] | [[Ctrl+P]] |
-| Abrir galería unificada de archivos | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
+| Abrir galería Multimedia unificada | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Abrir o cerrar la Agenda semanal | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
 | Abrir el Mapa de notas | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Nota anterior en el historial | [[⌘[]] | [[Alt+←]] |
@@ -24,6 +24,8 @@ Estos atajos funcionan desde cualquier aplicación mientras Noteelus está abier
 | Abrir historial del portapapeles | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
 | Nota rápida | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
 | Captura de pantalla (área / ventana / pantalla completa) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Alternar Área / Ventana durante la captura | [[Space]] | [[Space]] |
+| Guardar captura anotada en disco | [[⌘S]] | [[Ctrl+S]] |
 | Captura con desplazamiento manual | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
 | Grabar vídeo y audio | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
 | Webclip (Tarjeta web / Artículo / Marcador) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
@@ -54,8 +56,10 @@ Dentro de la paleta de **Historial del portapapeles** (`⌃⇧V` / `Ctrl+Alt+Shi
 | Acción | Atajo |
 |:-------|:------|
 | Reproducir / Pausar vista previa del corte | [[Space]] |
+| Reiniciar reproducción desde el principio | Botón de reiniciar |
 | Fijar Empezar aquí / Terminar aquí | [[I]] / [[O]] |
 | Dividir fragmento en el cursor | [[S]] |
+| Efectos de vídeo (Zoom, Foco, Desenfoque, Velocidad) | Botón de efectos al pasar el cursor |
 | Avanzar o retroceder fotograma / ±1 s | [[←]] / [[→]] (mantén [[Shift]] para ±1 s) |
 | Zoom de la línea de tiempo | [[⌘]] / [[Ctrl]] + rueda |
 

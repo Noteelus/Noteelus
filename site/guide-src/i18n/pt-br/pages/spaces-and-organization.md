@@ -6,7 +6,7 @@ Mantenha projetos de trabalho, notas pessoais e planos de viagem separados com o
 
 Alterne entre **Espaços** na parte inferior da barra lateral esquerda (por exemplo **Pessoal**, **Trabalho** e **Viagens**).
 
-::video{light="/assets/clips/spaces.mp4?v=8" dark="/assets/clips/spaces-dark.mp4?v=8" poster-light="/assets/clips/spaces.jpg?v=8" poster-dark="/assets/clips/spaces-dark.jpg?v=8" alt="Alternando entre os Espaços Pessoal, Trabalho e Viagens no Noteelus." caption="Alterne entre os Espaços Pessoal, Trabalho e Viagens, cada um com sua própria cor e árvore de pastas."}
+::video{light="/assets/clips/spaces.mp4?v=14" dark="/assets/clips/spaces-dark.mp4?v=14" poster-light="/assets/clips/spaces.jpg?v=14" poster-dark="/assets/clips/spaces-dark.jpg?v=14" alt="Alternando entre os Espaços Pessoal, Trabalho e Viagens no Noteelus." caption="Alterne entre os Espaços Pessoal, Trabalho e Viagens, cada um com sua própria cor e árvore de pastas."}
 
 Cada Espaço pode ter seus próprios ajustes:
 
@@ -39,11 +39,11 @@ Escolha da nota  →  Escolha da pasta  →  Escolha do contêiner  →  Escolha
 
 - **127 ícones personalizados de nota**: Clique com o botão direito em qualquer nota (ou na aba dela) e escolha **Ícone…** para atribuir um ícone (carteira, globo, culinária, tarefas e mais), com busca em 8 categorias.
 - **Favoritos**: Marque como favoritas as notas que você abre com frequência e filtre o Explorador para mostrar só os favoritos com um clique.
-- **Paleta de comando rápida (`⌘P` / `Ctrl+P`)**: Pressione [[⌘P]] no Mac (ou [[Ctrl+P]] no Windows/Linux), ou clique na barra de busca no canto superior direito, para pesquisar notas em todos os Espaços, abrir **Arquivos**, criar uma nova nota ou abrir **Configurações**.
+- **Paleta de comando rápida (`⌘P` / `Ctrl+P`)**: Pressione [[⌘P]] no Mac (ou [[Ctrl+P]] no Windows/Linux), ou clique na barra de busca no canto superior direito, para pesquisar notas em todos os Espaços, abrir **Mídia**, criar uma nova nota ou abrir **Configurações**.
 
-::media{light="/assets/guide/guide-quick-palette.jpg?v=2" dark="/assets/guide/guide-quick-palette-dark.jpg?v=2" alt="Paleta de comando rápida do Noteelus pesquisando nos Espaços Pessoal e Viagens." caption="Pressione ⌘P (ou Ctrl+P) para encontrar notas em todos os Espaços ou executar ações rápidas."}
+::media{light="/assets/guide/guide-quick-palette.jpg?v=3" dark="/assets/guide/guide-quick-palette-dark.jpg?v=3" alt="Paleta de comando rápida do Noteelus pesquisando nos Espaços Pessoal e Viagens." caption="Pressione ⌘P (ou Ctrl+P) para encontrar notas em todos os Espaços ou executar ações rápidas."}
 
 ## Lixeira e histórico de versões
 
-- **Lixeira**: Notas, pastas e contêineres excluídos ficam em **Configurações → Lixeira** até você restaurá-los ou esvaziar a Lixeira.
+- **Lixeira**: Notas, pastas e contêineres excluídos ficam agrupados por origem em **Configurações → Lixeira**, com cartões coloridos, filtro de busca e ações rápidas para restaurar ou excluir.
 - **Histórico de versões**: O Noteelus guarda cópias locais das suas notas ao longo do tempo para você consultar e restaurar edições anteriores se sobrescrever algo por engano.

@@ -93,3 +93,7 @@ Além de usar o **Editor de foto** visual, você pode ajustar como uma foto inse
 ![Detalhe ampliado](photo.png){w=40% crop=50,10,45,60}
 ![Girada](photo.png){w=30% rot=90}
 ```
+
+## Imagens e caixas de seleção dentro de tabelas
+
+Você pode colocar imagens incorporadas (`![Alt](photo.png)`) e caixas de seleção interativas (`[ ]` / `[x]`) diretamente dentro das células de uma tabela para montar listas visuais, quadros comparativos ou tabelas de bagagem. Tabelas grandes rolam e são virtualizadas com fluidez para manter notas longas rápidas.

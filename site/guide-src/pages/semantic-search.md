@@ -1,18 +1,18 @@
 # Semantic & Visual Search
 
-Find notes, PDF documents, photos, videos, voice recordings, and copied snippets by meaning on macOS and Windows, even when you do not remember the exact words.
+Find notes, PDF documents, photos, videos, voice recordings, and copied snippets by meaning on macOS, Windows, and Linux, even when you do not remember the exact words.
 
 Semantic search is powered locally on your computer by **EmbeddingGemma 2 (Q4, Apache 2.0)** running on ONNX Runtime. Nothing is sent to a remote AI service, and semantic search stays turned off until you choose to enable it and download a pack.
 
-::media{light="/assets/guide/guide-semantic-search.jpg?v=2" dark="/assets/guide/guide-semantic-search-dark.jpg?v=2" alt="Noteelus Semantic search settings showing modular Text, Vision, and Audio model packs, Google Drive index sync, hybrid Quick Search results with Semantic and Visual tags, and the interactive Notes Map constellation." caption="Enable local semantic search in Settings -> Semantic search, choose which packs to download, and explore related notes in DeepSearch and Notes Map across desktop and phone."}
+::media{light="/assets/guide/guide-semantic-search.jpg?v=3" dark="/assets/guide/guide-semantic-search-dark.jpg?v=3" alt="Noteelus Semantic search settings showing modular Text, Vision, and Audio model packs, Google Drive index sync, hybrid Quick Search results with Semantic and Visual tags, and the interactive Notes Map constellation." caption="Enable local semantic search in Settings -> Semantic search, choose which packs to download, and explore related notes in DeepSearch and Notes Map across desktop and phone."}
 
 ## 1. Enable & Download Model Packs
 
 1. Open **Settings → Semantic search** on desktop.
 2. Turn on **Enable semantic search**.
 3. Choose the packs you want to download on demand:
-   - **Text & documents (~206 MB)**: Indexes notes, code blocks, PDF/DOCX/ODT/RTF/Markdown attachments, MCP search, and clipboard text.
-   - **Vision (+109 MB, optional)**: Indexes photos, GIFs, video frames, and copied images so you can search them by description without adding captions.
+   - **Text & documents (~206 MB)**: Indexes notes, whiteboards, `:::webclip` cards, code blocks, page-by-page PDFs, Office files (DOCX, XLSX, PPTX, ODT, ODS, ODP), RTF, Markdown, source-code attachments, MCP search, and clipboard text.
+   - **Vision (+109 MB, optional)**: Indexes photos, GIFs, video frames, copied images, and scanned PDFs (first 3 pages) so you can search them by description without adding captions.
    - **Audio (+189 MB, optional)**: Indexes voice recordings and audio attachments by meaning.
 
 Every downloaded file is verified by SHA-256 checksum. When a newer model version is published, Noteelus notifies you with an update banner so you can update or postpone whenever you want.
@@ -23,18 +23,18 @@ To keep memory usage at zero when not searching or indexing, the local engine au
 
 Once installed, semantic search works alongside exact keyword search across five places in Noteelus:
 
-- **Quick Search (`⌘P` / `Ctrl+P`) & Explorer**: Exact keyword matches stay at the top for instant feedback, followed after a brief pause by meaning-based results tagged **Semantic**, **Visual**, or **Audio**.
-- **Notes Map (`⇧⌘G` / `Ctrl+Shift+G`)**: Open the side-rail map icon to explore your indexed notes as a 2D semantic constellation with cluster labels, explicit `::note` links, a Local radar view around any selected note, key concepts, closest neighbors, and vectorized passages.
-- **Files Library**: Open the Files gallery from the toolbar or sidebar and describe what a photo, video, sound, or PDF contains to locate it without exact filenames.
+- **Quick Search (`⌘P` / `Ctrl+P`) & Explorer**: Exact keyword matches stay at the top for instant feedback, followed after a brief pause by meaning-based results tagged **Semantic**, **Visual**, or **Audio**. Matching PDFs display page badges (`p.N`) and jump straight to that page.
+- **Notes Map (`⇧⌘G` / `Ctrl+Shift+G`)**: Open the side-rail map icon to explore your indexed notes and documents as a topographic contour map with cluster labels, explicit `::note` links, a Local radar view around any selected note, key concepts, closest neighbors, and vectorized passages.
+- **Media Library**: Open the **Media** gallery from the toolbar or sidebar and describe what a photo, video, sound, or PDF contains, or use the **Similar** filter to find matching items.
 - **Clipboard History (Maccy)**: Search previously copied text, links, file lists, and screenshots by idea inside the desktop clipboard palette (vectors stay in `clipboard-history/vectors.bin` only on that computer and are pruned immediately when items expire or are cleared).
-- **AI Assistants (MCP)**: When the local MCP server is active, the `search_notes` tool supports `hybrid` (default), `lexical`, and `semantic` modes.
+- **AI Assistants (MCP)**: When the local MCP server is active, `search_notes` supports `hybrid` (default), `lexical`, and `semantic` modes with `modality` and PDF `page` metadata, alongside `find_similar_notes` and `search_attachments`.
 
 ## 3. Explore Your Notes Map
 
-::media{light="/assets/guide/guide-notes-map.jpg?v=2" dark="/assets/guide/guide-notes-map-dark.jpg?v=2" alt="Interactive Notes Map in Noteelus showing thematic cluster nebulas, semantic connections, ::note links, attached media nodes, and the floating glass inspector with key concepts, closest notes, 256D vector waveform, and vectorized blocks." caption="Open Notes Map from the side rail or with ⇧⌘G / Ctrl+Shift+G to explore semantic clusters, note connections, and vectorized passages."}
+::media{light="/assets/guide/guide-notes-map.jpg?v=3" dark="/assets/guide/guide-notes-map-dark.jpg?v=3" alt="Interactive Notes Map in Noteelus showing topographic cluster contours, semantic connections, ::note links, document and media nodes, and the floating glass inspector with key concepts, closest notes, 256D vector waveform, and vectorized blocks." caption="Open Notes Map from the side rail or with ⇧⌘G / Ctrl+Shift+G to explore topographic semantic clusters, note connections, and vectorized passages."}
 
 - **Open the map**: Click the map icon in the side rail or press `⇧⌘G` (`Ctrl+Shift+G` on Windows and Linux).
-- **All & Local views**: Switch between **All** (the full 2D constellation with thematic cluster nebulas, semantic connections, explicit `::note` links, and optional media or unindexed notes filtered by Space and similarity threshold) and **Local** (concentric similarity rings centered on the selected note).
+- **All & Local views**: Switch between **All** (a Swiss topographic field of elevation contours grouping semantic clusters, `::note` links, and optional document, media, or unindexed nodes filtered by Space and similarity threshold) and **Local** (concentric similarity rings centered on the selected note). On phones, the compact two-row header keeps Search, Spaces, and Filters accessible in portrait mode.
 - **Floating inspector**: Select any node to inspect its key concepts, closest neighboring notes with similarity percentages, 256D vector waveform, and vectorized blocks, then jump straight to the note or switch to its Local radar view.
 - **Automatic re-indexing**: Whenever you edit a note, background indexing updates its vectors automatically. You can also trigger an on-demand re-index from the coverage status popover at the top left of the map or in **Settings → Semantic search**.
 
@@ -42,8 +42,9 @@ Once installed, semantic search works alongside exact keyword search across five
 
 Mobile devices do not download the ONNX models or run heavy AI embeddings locally. Instead, turn on **Sync index via Google Drive** on your computer:
 
-- Your desktop computes compact quantized vectors (256 dimensions, `int8`) and syncs them through your own Google Drive (`semantic-index.nidx`).
+- Your desktop computes compact quantized vectors (256 dimensions, `int8`) and syncs them compressed through your own Google Drive (`semantic-index.nidx`).
 - Android and iOS read those synced vectors directly to power the **Notes Map** on your phone with zero extra storage or model compute.
+- On the same Wi-Fi network, you can also enable the optional authenticated **LAN query-embedding relay** so your phone sends search queries through your computer's local engine.
 
 ## 5. Privacy, Locked Folders & Keychain
 

@@ -50,7 +50,7 @@ Noteelus 互动字段、计算公式、表格、图表与旅行地图的完整�
 
 图表可以从表格列或普通列表读取数据，并通过 `{height=120..600 colors=...}` 指定高度与颜色（可选 `orange`、`blue`、`gold`、`green`、`violet`、`pink`、`teal` 或 `red`），也可以直接点击渲染后的图表进行可视化调整：
 
-::media{light="/assets/guide/guide-charts.jpg?v=1" dark="/assets/guide/guide-charts-dark.jpg?v=1" alt="Noteelus 笔记中由表格列直接驱动的实时折线图与环形饼图" caption="在笔记内根据表格列实时生成的 graph-line 折线图与 graph-pie 饼图块。"}
+::media{light="/assets/guide/guide-charts.jpg?v=2" dark="/assets/guide/guide-charts-dark.jpg?v=2" alt="Noteelus 笔记中由表格列直接驱动的实时折线图与环形饼图" caption="在笔记内根据表格列实时生成的 graph-line 折线图与 graph-pie 饼图块。"}
 
 ````markdown
 ```graph-bar 计划与实际支出 ($) {height=220 colors=blue,orange}

@@ -1,16 +1,16 @@
 # AI Assistants (MCP)
 
-Connect local AI assistants such as Claude Desktop, Claude Code, Cursor, or Antigravity directly to your Noteelus notes, live formulas, Weekly Agenda, and attachments on macOS and Windows.
+Connect local AI assistants such as Claude Desktop, Claude Code, Cursor, Gemini CLI, or Antigravity directly to your Noteelus notes, live formulas, Weekly Agenda, and attachments on macOS, Windows, and Linux.
 
 Everything runs locally on your computer through the Model Context Protocol (MCP). Your data never passes through a Noteelus cloud server, and MCP stays turned off until you explicitly enable it.
 
-::media{light="/assets/guide/guide-mcp-server.jpg?v=2" dark="/assets/guide/guide-mcp-server-dark.jpg?v=2" alt="Noteelus AI Connector (MCP) settings showing server controls, permissions, Space filters, one-click assistant setup for Claude Desktop, Cursor, Claude Code, and Antigravity, manual connection buttons, recent activity log, and a floating MCP edit notification." caption="Enable the local MCP server in Settings -> AI Connector (MCP), choose which Spaces and permissions to expose, and connect supported AI apps in one click."}
+::media{light="/assets/guide/guide-mcp-server.jpg?v=3" dark="/assets/guide/guide-mcp-server-dark.jpg?v=3" alt="Noteelus AI Connector (MCP) settings showing server controls, permissions, Space filters, one-click assistant setup for Claude Desktop, Cursor, Claude Code, Antigravity, and Gemini CLI, manual connection buttons, recent activity log, and a floating MCP edit notification." caption="Enable the local MCP server in Settings -> AI Connector (MCP), choose which Spaces and permissions to expose, and connect supported AI apps in one click."}
 
 ## 1. Enable & Connect in One Click
 
 1. Open **Settings → AI Connector (MCP)** on desktop.
 2. Turn on **Enable local MCP server**. Noteelus starts a local server bound strictly to `127.0.0.1` (default port `41731`) and displays a green **Listening** status pill.
-3. Under **Connect an AI assistant**, click **Install** next to **Claude Desktop**, **Cursor**, **Claude Code**, or **Antigravity**. Noteelus updates that app's MCP configuration file cleanly while preserving any other MCP servers you already use.
+3. Under **Connect an AI assistant**, click **Install** next to **Claude Desktop**, **Cursor**, **Claude Code**, **Antigravity**, or **Gemini CLI** (Noteelus also detects **Gemini**). Noteelus updates that app's MCP configuration file cleanly while preserving any other MCP servers you already use.
 4. Restart your AI assistant (or reload its MCP servers) so the `noteelus` tools appear.
 
 If Noteelus is closed when your assistant calls a tool, the `Noteelus --mcp` launcher wakes Noteelus quietly in the menu bar or system tray and relays the request.
@@ -19,11 +19,11 @@ If Noteelus is closed when your assistant calls a tool, the `Noteelus --mcp` lau
 
 Depending on your permissions, a connected assistant can work with your notebook in real time:
 
-- **Search & read notes**: Browse Spaces, containers, and folders, run accent-insensitive full-text search, inspect the note currently open on screen, and read full Markdown content.
+- **Search & read notes**: Browse Spaces, containers, and folders, run accent-insensitive full-text or semantic search (`modality` and PDF `page` results), find related notes (`find_similar_notes`), search attachments (`search_attachments`), inspect the note currently open on screen, and read full Markdown content.
 - **Edit notes safely**: Create notes, patch specific lines, append sections, rename, move, or trash notes (never permanently deleted).
 - **Work with live formulas & tables (Notee 1)**: Read evaluated field values, update a `::var` field without breaking formatting, append a row before a table's total footer, update a single cell, and check formula errors immediately.
-- **Organize your Weekly Agenda**: Inspect the week's tasks, magnets, events, and goals, add or update tasks, place or check off magnets, and link tasks to notes.
-- **Inspect & attach files**: List and read text documents (PDF, DOCX, ODT, RTF, Markdown, code) and images attached to a note, or attach a local file from disk.
+- **Organize your Weekly Agenda**: Inspect the week's tasks, magnets, events, and goals, add or update tasks (including **subtasks**), place or check off magnets, and link tasks to notes.
+- **Inspect & attach files**: List and read text documents (PDF, DOCX, ODT, RTF, Markdown, code) and images attached to a note, or attach local files from disk with no 50 MiB size limit.
 - **Optional Clipboard History (Maccy)**: Disabled by default. Turn on **Allow clipboard history (Maccy)** if you want assistants to search recent copied snippets or inspect copied images. Password-manager and concealed items are always excluded.
 
 ## 3. Privacy, Scope & Reversibility

@@ -17,31 +17,35 @@ Activez **Éditer avant l'import** dans **Joindre des fichiers** pour retoucher 
 - Pivotez à gauche ou à droite de 90°, appliquez un miroir horizontal ou vertical et vérifiez les dimensions finales en direct.
 - Ajoutez une description facultative sous l'aperçu avant de cliquer sur **Ajouter**.
 
-::media{light="/assets/guide/guide-image-editor.jpg?v=2" dark="/assets/guide/guide-image-editor-dark.jpg?v=2" alt="Éditeur photo assisté de Noteelus affichant un coucher de soleil à Lisbonne avec cadre de recadrage interactif, formats prédéfinis et boutons de rotation/miroir." caption="Recadrez, pivotez, retournez et légendez vos photos avant de les insérer dans une note."}
+::media{light="/assets/guide/guide-image-editor.jpg?v=3" dark="/assets/guide/guide-image-editor-dark.jpg?v=3" alt="Éditeur photo assisté de Noteelus affichant un coucher de soleil à Lisbonne avec cadre de recadrage interactif, formats prédéfinis et boutons de rotation/miroir." caption="Recadrez, pivotez, retournez et légendez vos photos avant de les insérer dans une note."}
 
 ## Éditeur vidéo assisté {#assisted-video-editor}
 
-Raccourcissez le début et la fin d'un clip, supprimez un temps mort au milieu ou coupez une bande-son bruyante directement dans Noteelus. L'éditeur vidéo fonctionne **avant l'import** comme **après l'import** (cliquez sur **••• → Éditer la vidéo** sur n'importe quelle vidéo déjà insérée dans une note).
+Raccourcissez le début et la fin d'un clip, supprimez un temps mort au milieu, ajoutez des effets visuels ou coupez une bande-son bruyante directement dans Noteelus. L'éditeur vidéo fonctionne **avant l'import** comme **après l'import** (cliquez sur **••• → Éditer la vidéo** sur n'importe quelle vidéo déjà insérée dans une note).
 
-::media{light="/assets/guide/guide-video-editor.jpg?v=2" dark="/assets/guide/guide-video-editor-dark.jpg?v=2" alt="Éditeur vidéo assisté de Noteelus montrant une frise avec passages conservés et coupés, boutons Début/Fin et sélecteur de piste audio." caption="Coupez les extrémités ou des passages au milieu, vérifiez le montage avec Espace et choisissez la piste audio."}
+::media{light="/assets/guide/guide-video-editor.jpg?v=3" dark="/assets/guide/guide-video-editor-dark.jpg?v=3" alt="Éditeur vidéo assisté de Noteelus montrant une frise avec passages conservés et coupés, boutons Début/Fin, bouton d'effets vidéo et sélecteur de piste audio." caption="Coupez les extrémités ou des passages au milieu, ajoutez des effets de zoom, projecteur, flou ou vitesse, vérifiez le montage avec Espace et choisissez la piste audio."}
 
-### Comment découper une vidéo
+### Comment découper et ajouter des effets
 
 1. **Définir le début et la fin** : glissez les poignées sur la frise, ou placez le curseur et cliquez sur **Début ici** ([[I]]) et **Fin ici** ([[O]]).
 2. **Couper un passage au milieu** : placez le curseur au début de la partie à retirer et cliquez sur **Scinder** ([[S]]), scindez à nouveau là où la bonne séquence reprend, sélectionnez le passage indésirable et cliquez sur **Couper ce passage**.
-3. **Prévisualiser le résultat** : appuyez sur [[Espace]] (ou cliquez sur **Lire**) pour voir la vidéo en sautant les passages coupés avant l'export.
-4. **Zoomer dans la frise** : utilisez `+` / `−` (ou [[⌘]]/[[Ctrl]] + molette) pour effectuer des coupes précises.
-5. **Piste audio et image d'aperçu** : sur les vidéos multipistes, sélectionnez la piste audio à garder ou choisissez **Sans audio** pour couper le son. Une fois la vidéo dans la note, cliquez sur **••• → Choisir l'aperçu** pour définir l'image fixe affichée sur la page.
+3. **Ajouter des effets vidéo** : survolez le bouton des effets pour choisir **Zoom**, **Projecteur**, **Flou** ou **Vitesse**, puis placez et redimensionnez les effets directement sur la frise.
+4. **Prévisualiser le résultat** : appuyez sur [[Espace]] (ou cliquez sur **Lire**) pour voir la vidéo en sautant les passages coupés avant l'export, et cliquez sur le bouton de redémarrage pour revenir au début.
+5. **Zoomer dans la frise** : utilisez `+` / `−` (ou [[⌘]]/[[Ctrl]] + molette) pour effectuer des coupes précises.
+6. **Piste audio et image d'aperçu** : sur les vidéos multipistes, sélectionnez la piste audio à garder ou choisissez **Sans audio** pour couper le son. Une fois la vidéo dans la note, cliquez sur **••• → Choisir l'aperçu** pour définir l'image fixe affichée sur la page.
+7. **Double appui sur mobile** : en plein écran et en grand affichage sur Android, touchez deux fois le côté gauche ou droit de la vidéo pour reculer ou avancer de 5 secondes (touchez à nouveau pour enchaîner ±10 s, ±15 s).
 
 > [!tip] Qualité d'origine préservée dès que possible
 > Noteelus évite tout réencodage inutile sur les découpes compatibles et prend en charge les fichiers `.mp4`, `.mov`, `.mkv`, `.webm` et `.avi`.
 
-## Galerie unifiée Fichiers
+## Galerie unifiée Médias
 
-Cliquez sur **Fichiers** dans la barre de gauche (ou appuyez sur [[⇧⌘F]] / [[Ctrl+Shift+F]]) pour parcourir toutes les pièces jointes de votre espace :
+Cliquez sur **Médias** dans la barre de gauche (ou appuyez sur [[⇧⌘F]] / [[Ctrl+Shift+F]]) pour parcourir toutes les pièces jointes de votre espace :
 
-- Filtrez par **Images**, **GIF**, **Vidéos**, **Sons** ou **PDF**.
+- Filtrez par **Images**, **GIF**, **Vidéos**, **Sons** ou **PDF**, ou utilisez le filtre **Similaires** (lorsque la recherche sémantique est active) pour trouver des médias proches visuellement ou par le sens.
 - Voyez **quelles notes utilisent chaque fichier** et ouvrez l'une d'elles en un clic.
+- **Importez des fichiers autonomes** directement dans la galerie **Médias** sans les rattacher d'abord à une note, et **envoyez des fichiers via le réseau local** vers les appareils Noteelus proches sur le même Wi-Fi.
+- **Diagnostic et nettoyage** : consultez le nombre de notes liées, les fichiers corrompus, les résidus inutilisés (`0 note`) et les doublons Google Drive, avec des actions de nettoyage intégrées.
 - Cliquez sur **Enregistrer une copie…** sur n'importe quelle image, vidéo, piste audio ou PDF pour l'exporter hors de Noteelus.
 
-::media{light="/assets/comp-files-gallery.jpg?v=5" dark="/assets/comp-files-gallery-dark.jpg?v=5" alt="Galerie unifiée Fichiers de Noteelus affichant photos, GIF, vidéos, mémos vocaux et PDF." caption="Parcourez toutes vos photos, vidéos, notes vocales et PDF dans une seule galerie."}
+::media{light="/assets/comp-files-gallery.jpg?v=6" dark="/assets/comp-files-gallery-dark.jpg?v=6" alt="Galerie unifiée Médias de Noteelus affichant photos, GIF, vidéos, mémos vocaux et PDF." caption="Parcourez toutes vos photos, vidéos, notes vocales et PDF dans la galerie Médias."}

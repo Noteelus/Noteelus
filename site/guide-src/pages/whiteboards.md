@@ -2,7 +2,7 @@
 
 Sketch architecture diagrams, mind maps, and visual boards directly in Noteelus, either as standalone `.noteeboard` files in your tree or embedded inside any Markdown note.
 
-::media{light="/assets/guide/guide-whiteboard.jpg?v=1" dark="/assets/guide/guide-whiteboard-dark.jpg?v=1" alt="Noteelus Infinite Whiteboard showing grouped shapes, labeled connectors, sticky notes, a linked note card, and the minimap" caption="Architecture Atlas rendered inside Noteelus with frames, shapes, orthogonal connectors, sticky notes, a linked note card, and live minimap controls."}
+::media{light="/assets/guide/guide-whiteboard.jpg?v=2" dark="/assets/guide/guide-whiteboard-dark.jpg?v=2" alt="Noteelus Infinite Whiteboard showing grouped shapes, labeled connectors, sticky notes, a linked note card, and the minimap" caption="Architecture Atlas rendered inside Noteelus with frames, shapes, orthogonal connectors, sticky notes, a linked note card, and live minimap controls."}
 
 ## What You Can Place on a Canvas
 

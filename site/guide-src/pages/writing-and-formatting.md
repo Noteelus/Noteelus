@@ -93,3 +93,7 @@ Besides using the visual **Photo Editor**, you can adjust how an embedded photo 
 ![Zoomed detail](photo.png){w=40% crop=50,10,45,60}
 ![Rotated](photo.png){w=30% rot=90}
 ```
+
+## Images & Checkboxes Inside Tables
+
+You can place embedded images (`![Alt](photo.png)`) and interactive checkboxes (`[ ]` / `[x]`) directly inside table cells to build visual checklists, comparison matrices, or packing tables. Large tables scroll and virtualize smoothly to stay fast on long notes.

@@ -10,6 +10,7 @@ Une fois Google Drive connecté, vous pouvez partager une note, un dossier ou un
 - **Lecture seule par défaut** : les éléments partagés apparaissent dans la section **Partagés avec moi** de l'Explorateur du destinataire, en lecture seule pour éviter toute modification accidentelle de votre original.
 - **Copier dans son propre Espace** : toute personne qui consulte une note partagée peut cliquer sur **Copier dans mon Espace** pour en garder une copie personnelle modifiable.
 - **Disponible hors ligne** : les notes partagées déjà mises en cache restent lisibles si vous perdez le Wi-Fi au lieu de disparaître.
+- **Envoi par e-mail et gestion des partages** : faites un clic droit sur une note, un dossier, un conteneur ou une pièce jointe dans l'Explorateur pour l'**Envoyer par e-mail** sans configuration. Ouvrez **Réglages → Partages** pour consulter et gérer au même endroit vos éléments partagés et vos pairs LAN.
 
 ## 2. Éditer à plusieurs en direct sur le Wi-Fi local (*Espaces LAN*)
 
@@ -26,7 +27,8 @@ Lorsque vos collègues, vos amis ou vos propres appareils partagent le même ré
 
 - **Réunions et ateliers d'équipe** : rédigez des comptes rendus et listes d'actions ensemble en salle de réunion sans envoyer de notes internes sur un cloud externe.
 - **Préparation de voyage en groupe** : modifiez le programme du jour, la liste des courses et les dépenses partagées sur le Wi-Fi de l'hôtel ou via un partage de connexion.
-- **Synchro directe entre deux ordinateurs** : gardez un espace de travail partagé entre votre Mac et votre PC Windows à la maison sans vous connecter à Google Drive.
+- **Synchro directe entre ordinateurs** : gardez un espace de travail partagé entre vos ordinateurs Mac, Windows et Linux à la maison sans vous connecter à Google Drive.
+- **Envoi direct de fichiers et de notes sur le réseau local** : envoyez une note ou un fichier depuis la galerie **Médias** vers un appareil Noteelus proche sur le même Wi-Fi. Le destinataire choisit d'enregistrer sur le disque, d'ajouter à la note ouverte ou de créer une nouvelle note.
 
 > [!note] Isolé de Google Drive
 > Tout ce qui se trouve dans un Espace LAN reste strictement sur votre réseau local et n'est jamais envoyé sur Google Drive. Vous pouvez quitter un Espace LAN à tout moment depuis son menu.

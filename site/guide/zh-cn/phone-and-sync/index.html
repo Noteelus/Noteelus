@@ -21,7 +21,7 @@
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="电脑与手机同步 · Noteelus 指南">
 <meta property="og:description" content="通过二维码将 Android 应用发送到手机，使用你自己的 Google Drive 同步，并导出 PDF、图片或 ZIP 备份。">
-<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=8">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=9">
 <meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/phone-and-sync/">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
@@ -78,20 +78,25 @@
     <div class="guide-breadcrumb">日常场景</div>
     <h1>电脑与手机同步</h1>
     <p class="guide-lead">通过二维码将 Android 应用发送到手机，使用你自己的 Google Drive 同步，并导出 PDF、图片或 ZIP 备份。</p>
-    <p>在 Mac 或 Windows 电脑桌前写好笔记，出门时即可在 Android 手机上打开同样的笔记、清单、预算和离线地图。</p>
+    <p>在 Mac、Windows 或 Linux 电脑桌前写好笔记，出门时即可在 Android 手机上打开同样的笔记，或通过 <strong>Noteelus Anywhere</strong>（<code>/anywhere/</code>）在浏览器中直接访问。</p>
 <h2 id="1-通过二维码在-android-手机上安装-noteelus">1. 通过二维码在 Android 手机上安装 Noteelus<a class="guide-anchor" href="#1-通过二维码在-android-手机上安装-noteelus" aria-label="链接到 1. 通过二维码在 Android 手机上安装 Noteelus">#</a></h2>
-<p>如果电脑上已经安装了 Noteelus，你可以直接通过家庭 Wi-Fi 把 Android 应用传到手机上：</p>
+<p>如果 Mac、Windows 或 Linux 电脑上已经安装了 Noteelus，你可以直接通过家庭 Wi-Fi 把 Android 应用传到手机上：</p>
 <ol><li>在电脑上打开<strong>设置 → 安装到手机</strong>。</li><li>用 Android 手机相机扫描二维码（两台设备需连接到同一 Wi-Fi 网络）。</li><li>打开链接，按提示允许安装并启动 Noteelus。</li><li>如果电脑连接了 Google Drive，在手机上登录同一个 Google 账号即可拉取你的笔记。</li></ol>
-<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-phone-install-800.avif?v=2 800w, /assets/guide/guide-phone-install.avif?v=2 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-phone-install.jpg?v=2" width="1400" height="1106" loading="lazy" decoding="async" alt="Noteelus 安装到手机对话框，显示二维码和分步 Android 安装说明。"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-phone-install-dark-800.avif?v=2 800w, /assets/guide/guide-phone-install-dark.avif?v=2 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-phone-install-dark.jpg?v=2" width="1400" height="1106" loading="lazy" decoding="async" alt="Noteelus 安装到手机对话框，显示二维码和分步 Android 安装说明。"></picture></div><figcaption>通过本地 Wi-Fi 用二维码直接从电脑将 Android 安装包发送至手机。</figcaption></figure>
-<h2 id="2-使用-google-drive-与日历在多设备间同步">2. 使用 Google Drive 与日历在多设备间同步<a class="guide-anchor" href="#2-使用-google-drive-与日历在多设备间同步" aria-label="链接到 2. 使用 Google Drive 与日历在多设备间同步">#</a></h2>
+<p>在手机端与网页端，打开<strong>设置 → 笔记与数据 → 安装到电脑</strong>，即可分享、复制或打开 macOS、Windows 与 Linux 的直链安装包。</p>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-phone-install-800.avif?v=3 800w, /assets/guide/guide-phone-install.avif?v=3 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-phone-install.jpg?v=3" width="1400" height="1106" loading="lazy" decoding="async" alt="Noteelus 安装到手机对话框，显示二维码和分步 Android 安装说明。"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-phone-install-dark-800.avif?v=3 800w, /assets/guide/guide-phone-install-dark.avif?v=3 1400w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-phone-install-dark.jpg?v=3" width="1400" height="1106" loading="lazy" decoding="async" alt="Noteelus 安装到手机对话框，显示二维码和分步 Android 安装说明。"></picture></div><figcaption>通过本地 Wi-Fi 用二维码直接从电脑将 Android 安装包发送至手机。</figcaption></figure>
+<h2 id="2-noteelus-anywhere-网页版">2. Noteelus Anywhere（网页版）<a class="guide-anchor" href="#2-noteelus-anywhere-网页版" aria-label="链接到 2. Noteelus Anywhere（网页版）">#</a></h2>
+<p>在任意现代浏览器中打开 <a href="/anywhere/">Noteelus Anywhere</a>，无需安装应用即可阅读和编辑通过 Google Drive 同步的笔记与加密容器：</p>
+<ul><li><strong>标签页内保持登录</strong>：同一标签页刷新页面会保持登录状态；另有默认关闭的<strong>记住此设备</strong>开关，方便下次一键重新连接。</li><li><strong>内存级加密播放</strong>：加密照片、音频和视频直接在内存中解密播放，不产生未加密的磁盘缓存。</li></ul>
+<h2 id="3-使用-google-drive-与日历在多设备间同步">3. 使用 Google Drive 与日历在多设备间同步<a class="guide-anchor" href="#3-使用-google-drive-与日历在多设备间同步" aria-label="链接到 3. 使用 Google Drive 与日历在多设备间同步">#</a></h2>
 <p>Google Drive 和 Google 日历同步完全可选。当你在<strong>设置 → Google Drive 与日历</strong>中开启后：</p>
 <ul><li><strong>仅限你自己的 Drive</strong>：Noteelus 会在你的 Google Drive 中创建一个 <code>Noteelus</code> 文件夹，且仅能访问它自己在该文件夹内创建的文件，无法查看你的其他 Drive 文件或照片。</li><li><strong>设备直连同步</strong>：数据直接在你的设备与 Google Drive 之间传输，中间没有第三方 Noteelus 服务器。</li><li><strong>每个空间可绑定不同 Google 账号</strong>：用个人 Gmail 同步<strong>个人</strong>空间，用工作账号同步<strong>工作</strong>空间，而把私密空间保持为<strong>仅存本地</strong>。</li><li><strong>一次登录同时连接 Drive 与日历</strong>：一次 Google 授权即可同时连接 Drive 和 Google 日历（也可以额外添加仅用于日历的账号）。日程磁贴、待办任务、本周目标与置顶笔记都会通过 Drive <code>Noteelus</code> 文件夹私密同步。</li><li><strong>冲突保护</strong>：如果你在两台设备上离线修改了同一篇笔记，Noteelus 会同时保留两个版本，不会默默覆盖你的修改。</li></ul>
 <aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>仅退出当前设备</span></div><p>在设置中断开 Google Drive 只会退出当前这一台设备的登录。通过可选开关，你可以自行决定是保留该设备上的本地笔记，还是将其干净移除。</p></aside>
-<h2 id="3-用智能媒体存储节省手机空间">3. 用智能媒体存储节省手机空间<a class="guide-anchor" href="#3-用智能媒体存储节省手机空间" aria-label="链接到 3. 用智能媒体存储节省手机空间">#</a></h2>
+<h2 id="4-用智能媒体存储节省手机空间">4. 用智能媒体存储节省手机空间<a class="guide-anchor" href="#4-用智能媒体存储节省手机空间" aria-label="链接到 4. 用智能媒体存储节省手机空间">#</a></h2>
 <p>在<strong>设置 → Google Drive → 默认媒体存储</strong>中，你可以按设备分别设置附件的保存方式：</p>
 <ul><li><strong>本地保留</strong>：将所有照片、视频和 PDF 下载并保留在当前设备，随时离线查看。</li><li><strong>大型媒体存至 Google Drive（≥ 3 MB）</strong>：小尺寸照片保留在本地，较大的视频和文件仅存于 Drive；点击播放时再按需流式加载视频。</li><li><strong>仅在线</strong>：最大限度节省本地存储空间，仅在打开附件时从云端获取。</li></ul>
-<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/comp-mobile-420.avif?v=6 420w, /assets/comp-mobile.avif?v=6 840w" sizes="260px"><img src="/assets/comp-mobile.jpg?v=6" width="840" height="1454" loading="lazy" decoding="async" alt="Android 上的 Noteelus 正在显示已同步的旅行笔记。"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-mobile-dark-420.avif?v=6 420w, /assets/comp-mobile-dark.avif?v=6 840w" sizes="260px"><img src="/assets/comp-mobile-dark.jpg?v=6" width="840" height="1454" loading="lazy" decoding="async" alt="Android 上的 Noteelus 正在显示已同步的旅行笔记。"></picture></div><figcaption>在 Android 上查看和编辑已同步的笔记（iPhone 与 iPad 版即将推出）。</figcaption></figure>
-<h2 id="4-本地-zip-备份与导出">4. 本地 ZIP 备份与导出<a class="guide-anchor" href="#4-本地-zip-备份与导出" aria-label="链接到 4. 本地 ZIP 备份与导出">#</a></h2>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/comp-mobile-420.avif?v=7 420w, /assets/comp-mobile.avif?v=7 840w" sizes="260px"><img src="/assets/comp-mobile.jpg?v=7" width="840" height="1454" loading="lazy" decoding="async" alt="Android 上的 Noteelus 正在显示已同步的旅行笔记。"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/comp-mobile-dark-420.avif?v=7 420w, /assets/comp-mobile-dark.avif?v=7 840w" sizes="260px"><img src="/assets/comp-mobile-dark.jpg?v=7" width="840" height="1454" loading="lazy" decoding="async" alt="Android 上的 Noteelus 正在显示已同步的旅行笔记。"></picture></div><figcaption>在 Android 手机与平板上查看和编辑已同步的笔记，iPhone 与 iPad 版正在开发中。</figcaption></figure>
+<h2 id="5-快速增量更新与本地-zip-备份">5. 快速增量更新与本地 ZIP 备份<a class="guide-anchor" href="#5-快速增量更新与本地-zip-备份" aria-label="链接到 5. 快速增量更新与本地 ZIP 备份">#</a></h2>
+<p>在 macOS、Windows、Linux 和 Android 上，从近期版本升级时 Noteelus 会自动下载体积更小的<strong>增量更新包</strong>，必要时再回退为完整安装包。</p>
 <p>即使不使用 Google Drive，你也可以随时备份或导出全部内容：</p>
 <ul><li><strong>自动本地 ZIP 备份</strong>：在<strong>设置 → 自动备份</strong>中选择电脑或外接硬盘上的任意文件夹，即可定期自动保存 <code>.zip</code> 备份包。</li><li><strong>导出为 PDF 或图片</strong>：将任意笔记保存为适合打印的 PDF（完整保留表格、图表与固定视角的地图）或高分辨率图片。</li><li><strong>导出为 Markdown + <code>media/</code></strong>：导出单篇笔记、文件夹、容器或整个空间。被引用的照片、视频或 PDF 会自动打包到 <code>.zip</code> 压缩包内的 <code>media/</code> 文件夹中，确保在任何工具中都能正常查看。</li></ul>
     <nav class="guide-pager" aria-label="指南页面">
@@ -100,7 +105,7 @@
     </nav>
   </main>
 
-  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-通过二维码在-android-手机上安装-noteelus">1. 通过二维码在 Android 手机上安装 Noteelus</a></li><li><a class="guide-toc-link" href="#2-使用-google-drive-与日历在多设备间同步">2. 使用 Google Drive 与日历在多设备间同步</a></li><li><a class="guide-toc-link" href="#3-用智能媒体存储节省手机空间">3. 用智能媒体存储节省手机空间</a></li><li><a class="guide-toc-link" href="#4-本地-zip-备份与导出">4. 本地 ZIP 备份与导出</a></li></ul></aside>
+  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-通过二维码在-android-手机上安装-noteelus">1. 通过二维码在 Android 手机上安装 Noteelus</a></li><li><a class="guide-toc-link" href="#2-noteelus-anywhere-网页版">2. Noteelus Anywhere（网页版）</a></li><li><a class="guide-toc-link" href="#3-使用-google-drive-与日历在多设备间同步">3. 使用 Google Drive 与日历在多设备间同步</a></li><li><a class="guide-toc-link" href="#4-用智能媒体存储节省手机空间">4. 用智能媒体存储节省手机空间</a></li><li><a class="guide-toc-link" href="#5-快速增量更新与本地-zip-备份">5. 快速增量更新与本地 ZIP 备份</a></li></ul></aside>
 </div>
 
 <dialog class="guide-search-dialog" data-guide-search-dialog aria-label="搜索 Noteelus 用户指南">

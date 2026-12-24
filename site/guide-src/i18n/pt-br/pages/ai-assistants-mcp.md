@@ -1,16 +1,16 @@
 # Assistentes de IA (MCP)
 
-Conecte assistentes de IA locais como Claude Desktop, Claude Code, Cursor ou Antigravity diretamente às suas notas do Noteelus, fórmulas ao vivo, Agenda semanal e anexos no macOS e Windows.
+Conecte assistentes de IA locais como Claude Desktop, Claude Code, Cursor, Gemini CLI ou Antigravity diretamente às suas notas do Noteelus, fórmulas ao vivo, Agenda semanal e anexos no macOS, Windows e Linux.
 
 Tudo roda localmente no seu computador pelo protocolo MCP (Model Context Protocol). Seus dados nunca passam por um servidor do Noteelus, e o MCP permanece desativado até que você o habilite manualmente.
 
-::media{light="/assets/guide/guide-mcp-server.jpg?v=2" dark="/assets/guide/guide-mcp-server-dark.jpg?v=2" alt="Configurações do Conector de IA (MCP) no Noteelus mostrando os controles do servidor, permissões, filtros de Espaços, instalação em um clique para Claude Desktop, Cursor, Claude Code e Antigravity, botões de conexão manual, registro de atividade recente e notificação flutuante de edição MCP." caption="Ative o servidor MCP local em Configurações -> Conector de IA (MCP), escolha quais Espaços e permissões liberar e conecte assistentes de IA em um clique."}
+::media{light="/assets/guide/guide-mcp-server.jpg?v=3" dark="/assets/guide/guide-mcp-server-dark.jpg?v=3" alt="Configurações do Conector de IA (MCP) no Noteelus mostrando os controles do servidor, permissões, filtros de Espaços, instalação em um clique para Claude Desktop, Cursor, Claude Code, Antigravity e Gemini CLI, botões de conexão manual, registro de atividade recente e notificação flutuante de edição MCP." caption="Ative o servidor MCP local em Configurações -> Conector de IA (MCP), escolha quais Espaços e permissões liberar e conecte assistentes de IA em um clique."}
 
 ## 1. Ativar e conectar em um clique
 
 1. Abra **Configurações → Conector de IA (MCP)** no computador.
 2. Ative **Ativar servidor MCP local**. O Noteelus inicia um servidor local restrito a `127.0.0.1` (porta padrão `41731`) e exibe o selo verde **Escutando**.
-3. Em **Conectar um assistente de IA**, clique em **Instalar** ao lado de **Claude Desktop**, **Cursor**, **Claude Code** ou **Antigravity**. O Noteelus atualiza o arquivo de configuração MCP do aplicativo preservando outros servidores MCP já configurados.
+3. Em **Conectar um assistente de IA**, clique em **Instalar** ao lado de **Claude Desktop**, **Cursor**, **Claude Code**, **Antigravity** ou **Gemini CLI** (o Noteelus também detecta o **Gemini**). O Noteelus atualiza o arquivo de configuração MCP do aplicativo preservando outros servidores MCP já configurados.
 4. Reinicie seu assistente de IA (ou recarregue os servidores MCP) para que as ferramentas `noteelus` fiquem disponíveis.
 
 Se o Noteelus estiver fechado quando o assistente chamar uma ferramenta, o iniciador `Noteelus --mcp` abre o Noteelus silenciosamente na barra de menu ou bandeja do sistema e encaminha a solicitação.
@@ -19,11 +19,11 @@ Se o Noteelus estiver fechado quando o assistente chamar uma ferramenta, o inici
 
 Conforme as permissões escolhidas, um assistente conectado interage com seu caderno em tempo real:
 
-- **Buscar e ler notas**: navegar por Espaços, contêineres e pastas, pesquisar em texto completo ignorando acentos, inspecionar a nota aberta na tela e ler o conteúdo Markdown completo.
+- **Buscar e ler notas**: navegar por Espaços, contêineres e pastas, fazer busca textual completa ignorando acentos ou busca semântica (resultados com `modality` e `page` para PDFs), encontrar notas relacionadas (`find_similar_notes`), pesquisar anexos (`search_attachments`), inspecionar a nota aberta na tela e ler o conteúdo Markdown completo.
 - **Editar notas com segurança**: criar notas, ajustar trechos específicos, anexar seções, renomear, mover ou enviar para a Lixeira (nunca excluir permanentemente).
 - **Trabalhar com fórmulas e tabelas ao vivo (Notee 1)**: ler valores calculados, atualizar campos `::var` sem quebrar a formatação, inserir uma linha antes do rodapé de totais de uma tabela, alterar uma célula e verificar erros de fórmula na hora.
-- **Organizar a Agenda semanal**: consultar tarefas, ímãs, eventos e metas da semana, criar ou atualizar tarefas, posicionar ou marcar ímãs e vincular tarefas a notas.
-- **Ler e anexar arquivos**: listar e ler documentos de texto (PDF, DOCX, ODT, RTF, Markdown, código) e imagens anexadas a uma nota, ou anexar um arquivo local do disco.
+- **Organizar a Agenda semanal**: consultar tarefas, ímãs, eventos e metas da semana, criar ou atualizar tarefas (incluindo **subtarefas**), posicionar ou marcar ímãs e vincular tarefas a notas.
+- **Ler e anexar arquivos**: listar e ler documentos de texto (PDF, DOCX, ODT, RTF, Markdown, código) e imagens anexadas a uma nota, ou anexar arquivos locais do disco sem o limite de tamanho de 50 MiB.
 - **Histórico da área de transferência (Maccy) opcional**: desativado por padrão. Ative **Permitir histórico da área de transferência (Maccy)** para pesquisar trechos copiados recentes ou ler imagens copiadas. Itens de gerenciadores de senhas são sempre excluídos.
 
 ## 3. Privacidade, escopo e reversibilidade

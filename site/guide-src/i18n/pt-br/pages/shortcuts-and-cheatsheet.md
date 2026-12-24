@@ -7,7 +7,7 @@ Atalhos de teclado no computador para macOS e Windows/Linux, seguidos de uma fol
 | Ação | macOS | Windows / Linux |
 |:-----|:------|:----------------|
 | Paleta de comando rápida (buscar notas e ações) | [[⌘P]] | [[Ctrl+P]] |
-| Abrir Galeria unificada de Arquivos | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
+| Abrir Galeria unificada Mídia | [[⇧⌘F]] | [[Ctrl+Shift+F]] |
 | Abrir ou fechar a Agenda semanal | [[⇧⌘A]] | [[Ctrl+Shift+A]] |
 | Abrir o Mapa de notas | [[⇧⌘G]] | [[Ctrl+Shift+G]] |
 | Nota anterior no histórico | [[⌘[]] | [[Alt+←]] |
@@ -24,6 +24,8 @@ Estes atalhos funcionam a partir de qualquer aplicativo enquanto o Noteelus esti
 | Abrir Histórico da área de transferência | [[⌃⇧V]] | [[Ctrl+Alt+Shift+V]] |
 | Nota rápida | [[⌃⇧N]] | [[Ctrl+Alt+Shift+N]] |
 | Captura de tela (Área / Janela / Tela cheia) | [[⌃⇧2]] | [[Ctrl+Alt+Shift+2]] |
+| Alternar Área / Janela na captura | [[Space]] | [[Space]] |
+| Salvar captura anotada no disco | [[⌘S]] | [[Ctrl+S]] |
 | Captura com rolagem manual | [[⌃⇧3]] | [[Ctrl+Alt+Shift+3]] |
 | Gravar vídeo e áudio | [[⌃⇧4]] | [[Ctrl+Alt+Shift+4]] |
 | Webclip (Cartão web / Artigo / Marcador) | [[⌃⇧W]] | [[Ctrl+Alt+Shift+W]] |
@@ -54,8 +56,10 @@ Dentro da paleta do **Histórico da área de transferência** (`⌃⇧V` / `Ctrl
 | Ação | Atalho |
 |:-----|:-------|
 | Reproduzir / Pausar prévia do corte final | [[Space]] |
+| Reiniciar reprodução do início | Botão reiniciar |
 | Marcar Iniciar / Terminar aqui | [[I]] / [[O]] |
 | Dividir trecho no cursor | [[S]] |
+| Efeitos de vídeo (Zoom, Destaque, Desfoque, Velocidade) | Passar o mouse no botão de efeitos |
 | Avançar ou voltar quadro / Saltar ±1s | [[←]] / [[→]] (segure [[Shift]] para ±1s) |
 | Zoom na linha do tempo | [[⌘]] / [[Ctrl]] + rolagem |
 
