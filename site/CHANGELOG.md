@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.295] - 2026-12-24
+- Mac, Windows, Linux: closing Noteelus while the smart search is still reading notes or pictures no longer crashes the app.
+
 ## [1.0.292] - 2026-12-24
 - Sharing: a file shared by link or QR code can be protected with a 4-digit code. The page asks for it before it shows the files, and five wrong tries block it until you give a new one.
 

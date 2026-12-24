@@ -2,16 +2,20 @@ package com.melanoxy.noteelus.data.search.semantic
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtException
 import ai.onnxruntime.OrtSession
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
@@ -19,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 private const val TEXT_IDLE_UNLOAD_MILLIS = 5L * 60 * 1000L
 private const val MEDIA_ENCODER_IDLE_UNLOAD_MILLIS = 20L * 1000L
+private const val CLOSE_TIMEOUT_MILLIS = 2_000L
 private const val BACKBONE_HIDDEN_DIM = 512L
 
 /**
@@ -64,6 +69,12 @@ class OnnxEmbeddingGemmaEngine(
     private var visionSession: OrtSession? = null
     private var audioSession: OrtSession? = null
     private var tokenizer: Gemma4BpeTokenizer? = null
+
+    // The runs under way, each until it has ended; also the lock of [isClosed]
+    private val runs = mutableSetOf<OrtSession.RunOptions>()
+
+    @Volatile
+    private var isClosed = false
 
     val isWarm: Boolean get() = textSession != null
 
@@ -283,10 +294,40 @@ class OnnxEmbeddingGemmaEngine(
         unloadAudio()
     }
 
+    /**
+     * For good, when the app quits. A session freed under its run is a native crash, which takes the
+     * app down with what it is still saving: the runs are told to end, which takes them a few
+     * milliseconds, then the sessions are freed. A model being loaded cannot be told: past
+     * [CLOSE_TIMEOUT_MILLIS] its session is left to the end of the process.
+     */
     override fun close() {
-        unloadVisionLocked()
-        unloadAudioLocked()
-        unloadTextLocked()
+        synchronized(runs) {
+            isClosed = true
+            runs.forEach { runCatching { it.setTerminate(true) } }
+        }
+        runBlocking { withTimeoutOrNull(CLOSE_TIMEOUT_MILLIS) { unload() } }
+    }
+
+    // Every run goes through here, for [close] to be able to end it. Ended so, it is cancelled and
+    // not failed: nothing is said or kept of it as an error of that file
+    private fun OrtSession.runUnlessClosed(inputs: Map<String, OnnxTensor>): OrtSession.Result =
+        OrtSession.RunOptions().use { options ->
+            synchronized(runs) {
+                checkNotClosed()
+                runs += options
+            }
+            try {
+                run(inputs, options)
+            } catch (error: OrtException) {
+                checkNotClosed()
+                throw error
+            } finally {
+                synchronized(runs) { runs -= options }
+            }
+        }
+
+    private fun checkNotClosed() {
+        if (isClosed) throw CancellationException("The semantic engine is closed")
     }
 
     private fun unloadTextLocked() {
@@ -374,6 +415,7 @@ class OnnxEmbeddingGemmaEngine(
         threads: Int,
         enableCpuArena: Boolean,
     ): OrtSession {
+        checkNotClosed()
         return OrtSession.SessionOptions().use { opts ->
             opts.setIntraOpNumThreads(threads)
             opts.setInterOpNumThreads(1)
@@ -393,7 +435,7 @@ class OnnxEmbeddingGemmaEngine(
         val posShape = longArrayOf(prep.batchSize.toLong(), prep.maxPatches.toLong(), 2L)
         OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(prep.pixelValues), pvShape).use { pvTensor ->
             OnnxTensor.createTensor(ortEnv, LongBuffer.wrap(prep.pixelPositionIds), posShape).use { posTensor ->
-                session.run(
+                session.runUnlessClosed(
                     mapOf(
                         "pixel_values" to pvTensor,
                         "pixel_position_ids" to posTensor,
@@ -413,7 +455,7 @@ class OnnxEmbeddingGemmaEngine(
         val featShape = longArrayOf(1L, prep.numFrames.toLong(), prep.numFeatures.toLong())
         OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(prep.inputFeatures), featShape).use { featTensor ->
             OnnxTensor.createTensor(ortEnv, arrayOf(prep.inputFeaturesMask)).use { maskTensor ->
-                session.run(
+                session.runUnlessClosed(
                     mapOf(
                         "input_features" to featTensor,
                         "input_features_mask" to maskTensor,
@@ -466,7 +508,7 @@ class OnnxEmbeddingGemmaEngine(
         return try {
             OnnxTensor.createTensor(ortEnv, LongBuffer.wrap(inputIds), shape).use { idsTensor ->
                 OnnxTensor.createTensor(ortEnv, LongBuffer.wrap(mask), shape).use { maskTensor ->
-                    session.run(
+                    session.runUnlessClosed(
                         mapOf(
                             "input_ids" to idsTensor,
                             "attention_mask" to maskTensor,
