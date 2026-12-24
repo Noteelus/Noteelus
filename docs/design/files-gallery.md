@@ -73,6 +73,17 @@ Under the search, in place of the kinds' control: **a row of tags the app gives 
 - **« Plus utilisé » is not there, on purpose.** The gallery could list the plain files no note names, but on the plain side such a file cannot be told from one that waits to be sealed into a **locked** container (it lies in the same folder, in clear, until its container opens): listing it would show across the border. And the launch's clean-up removes the files no note names. It needs the file's side stored with it: with row W's table.
 - **Not built, as agreed:** his own tags, the reading of EXIF and other metadata, a sort by date taken. The picker keeps its kinds' control; `GalleryTags` in its place is one line when wanted.
 
+### The filters one puts on the view (24 December, `NoteFilesViewFilters.kt`)
+
+The owner, 24 December: « il faudrait pouvoir aussi choisir exclure similaire ou exclure cette note », with a mark that shows the view is filtered; then, on a picture of the tags' row: « le filtre viendrait se rajouter dans cette barre ».
+
+- **« Filtrer »** takes the place of « Similaires » under the hairline: « Voir les similaires », « Exclure les similaires », « Exclure la note « … » » (a sub-menu of notes when the files chosen are in several). The same entries are in each file's own menu. The two on similar files need one file, here and healthy, and the semantic index.
+- **They show first in the tags' row**, each with its cross, then a hairline, then the app's tags: at the end of a row that scrolls they would be out of sight. « Similaires à » in the accent, what is left out in grey. A click anywhere on one takes it off.
+- **They add up**, with one another, the tags and the search (typing no longer drops « Similaires à »). One « Similaires à » at a time; it and « Sauf similaires à » of the same file take each other's place.
+- **A note left out takes all its files, those another note uses too** (his choice). **« Exclure les similaires »** takes the file itself and every one over the likeness threshold, where « Similaires à » shows the 24 closest.
+- **A file a filter hides is no longer chosen**, so that nothing goes into a note, or away, unseen.
+- Nothing is stored: they go with the dialog. The picker (« Joindre des fichiers ») has none of it. Proof: `GalleryViewFiltersTest`.
+
 ### Its pictures (`docs/design/files-gallery/library/`, `FilesGalleryLibraryPicturesTest`, light and dark)
 
 - **The entry:** `entry-desktop-*` (the real App at 880 × 600, a note open, the left bar closed as it launches, the pointer over « Fichiers » for its name and its keys), `entry-phone-*` (the drawer at 360 dp).

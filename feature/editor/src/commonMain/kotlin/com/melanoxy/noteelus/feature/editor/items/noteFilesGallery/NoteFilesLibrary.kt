@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lan.LanPeer
-import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.core.platform.AudioWaveform
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.GalleryKind
@@ -112,7 +111,6 @@ import com.melanoxy.noteelus.core.resources.composition_attachment_open
 import com.melanoxy.noteelus.core.resources.composition_audio_play
 import com.melanoxy.noteelus.core.resources.composition_picture_open_large
 import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
-import com.melanoxy.noteelus.core.resources.file_name_untitled
 import com.melanoxy.noteelus.core.resources.gallery_badge_gif
 import com.melanoxy.noteelus.core.resources.gallery_confirm_dedup_action
 import com.melanoxy.noteelus.core.resources.gallery_confirm_dedup_message
@@ -141,7 +139,6 @@ import com.melanoxy.noteelus.core.resources.gallery_library_status_orphan
 import com.melanoxy.noteelus.core.resources.gallery_library_status_standalone
 import com.melanoxy.noteelus.core.resources.gallery_library_status_trash_only
 import com.melanoxy.noteelus.core.resources.gallery_library_used_in_count
-import com.melanoxy.noteelus.core.resources.gallery_similar_files_action
 import com.melanoxy.noteelus.core.resources.gallery_tag_corrupted
 import com.melanoxy.noteelus.core.resources.gallery_tag_drive_duplicates
 import com.melanoxy.noteelus.core.resources.gallery_tag_no_legend
@@ -356,15 +353,19 @@ internal val TAG_HEIGHT = 32.dp
 // What a file chosen takes under the hairline on a computer: its line, then its notes
 private val CHOSEN_HEIGHT = 56.dp
 
-// The row of the tags, under the search: the ones the app gives, each with its sign, which says it
-// is the app's (the owner's own, later, are plain words with a cross). It scrolls sideways where
-// the width is short, its end fading into the card
+// The row of the tags, under the search: first the filters put on the view, each with its cross,
+// and a hairline; then the tags the app gives, each with its sign, which says it is the app's (the
+// owner's own, later, are plain words with a cross). It scrolls sideways where the width is short,
+// its end fading into the card, and comes back to its start when a filter is put, so that it is seen
 @Composable
-internal fun GalleryTags(state: NoteFilesGalleryState, tags: List<Pair<GalleryTag, Int>>, modifier: Modifier, side: Dp, showsCounts: Boolean) {
+internal fun GalleryTags(state: NoteFilesGalleryState, tags: List<Pair<GalleryTag, Int>>, modifier: Modifier, side: Dp, isNarrow: Boolean) {
     val scroll = rememberScrollState()
+    LaunchedEffect(state.viewFilters) { if (state.viewFilters.isNotEmpty()) scroll.animateScrollTo(0) }
     Box(modifier.fillMaxWidth()) {
-        Row(Modifier.horizontalScroll(scroll).padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            tags.forEach { (tag, count) -> TagChip(state, tag, count, showsCounts) }
+        Row(Modifier.horizontalScroll(scroll).padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            state.viewFilters.forEach { filter -> ViewFilterChip(state, filter, isNarrow) }
+            if (state.viewFilters.isNotEmpty()) Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(18.dp).background(Notee.colors.border))
+            tags.forEach { (tag, count) -> TagChip(state, tag, count, showsCount = !isNarrow) }
         }
         val card = Notee.colors.dialogBg
         if (scroll.canScrollBackward) Box(Modifier.align(Alignment.CenterStart).width(side + 12.dp).height(TAG_HEIGHT).background(Brush.horizontalGradient(listOf(card, card.copy(alpha = 0f)))))
@@ -642,28 +643,8 @@ internal fun LibraryBottom(
             }
         }
     }
-    val semanticSnap by SemanticSearchBridge.settingsFlow.collectAsState()
-    val singleSimilarCandidate = singleFile?.takeIf { semanticSnap.totalVectors > 0 && it.isLocal && !it.isBroken }
-    val findSimilar: (@Composable (Modifier) -> Unit)? = singleSimilarCandidate?.let { file ->
-        { modifier ->
-            OutlinedButton(
-                onClick = {
-                    state.query = ""
-                    state.similarAnchor = file
-                },
-                modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
-                shape = RoundedCornerShape(CornerShapeInSize),
-                border = BorderStroke(1.dp, Notee.colors.border),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Notee.colors.insetBg.compositeOver(Notee.colors.dialogBg),
-                    contentColor = Notee.colors.textDefault,
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-            ) {
-                Text(text = stringResource(Res.string.gallery_similar_files_action), maxLines = 1)
-            }
-        }
-    }
+    val filterFrom: (@Composable (Modifier) -> Unit)? =
+        if (canFilterFrom(chosen, searchesFilesByMeaning())) { modifier -> ViewFilterButton(state, chosen, modifier) } else null
     val add: (@Composable (Modifier) -> Unit)? = if (goes.isNotEmpty()) {
         { modifier ->
             Button(
@@ -700,7 +681,7 @@ internal fun LibraryBottom(
             }
         } else null
 
-    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, deleteStandaloneBtn, findSimilar, openSingle, add)
+    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, deleteStandaloneBtn, filterFrom, openSingle, add)
     if (isNarrow) Column(around) {
         what(Modifier.fillMaxWidth())
         if (actions.isNotEmpty()) Row(
@@ -843,7 +824,7 @@ private fun NoteChip(note: GalleryNote, onGoTo: (GalleryNote) -> Unit) {
     val colors = Notee.colors
     val shape = RoundedCornerShape(CornerShapeInSize - 1.dp)
     val rest = colors.insetBg.compositeOver(colors.dialogBg)
-    val title = note.title.ifBlank { stringResource(Res.string.file_name_untitled) }
+    val title = titleOf(note)
     val spoken = stringResource(Res.string.a11y_gallery_note, title)
     Row(
         modifier = Modifier.height(28.dp).clip(shape).background(if (isHovered) colors.menuLit.compositeOver(rest) else rest)
@@ -986,7 +967,7 @@ internal fun libraryLargeEntries(
 
 // ---- THE SIGNS OF THE TAGS, drawn in lines as the app's icons are (Tabler's) ----
 
-private fun lines(name: String, draw: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
+internal fun lines(name: String, draw: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
     ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
         path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = draw)
     }.build()

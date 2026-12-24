@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.283] - 2026-12-24
+- Media: a **Filter** button on the selected file shows the files similar to it, excludes them, or excludes every file a note uses. The same choices are in each file's menu.
+- Media: active filters now stand first in the row of file types, each with a cross to remove it. They add up with one another, with the file types and with the search.
+
 ## [1.0.282] - 2026-12-24
 - Tablet mode: the editor is now on the left and the note on the right, as on the desktop.
 - Tablet mode: the notes panel no longer covers the screen. It stands beside the note or the editor when one of them has the window, and comes over them, no wider than itself, when both show.

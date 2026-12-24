@@ -25,7 +25,7 @@ Una vez instalada, la búsqueda por significado se combina con la búsqueda por 
 
 - **Búsqueda rápida (`⌘P` / `Ctrl+P`) y Explorador**: los resultados exactos aparecen al instante, seguidos tras una breve pausa por coincidencias semánticas con las etiquetas **Semántica**, **Visual** o **Audio**. Los PDF coincidentes muestran la página (`p.N`) y abren directamente esa página.
 - **Mapa de notas (`⇧⌘G` / `Ctrl+Shift+G`)**: abre el icono del mapa en la barra lateral para explorar tus notas y documentos indexados como un mapa topográfico de curvas de nivel con etiquetas de grupo, enlaces `::note`, vista radar Local centrada en una nota, conceptos clave, notas más cercanas y bloques vectorizados.
-- **Galería Multimedia**: abre la galería **Multimedia** desde la barra de herramientas o la barra lateral y describe el contenido de una foto, vídeo, audio o PDF, o usa el filtro **Similares** para encontrar elementos relacionados.
+- **Galería Multimedia**: abre la galería **Multimedia** desde la barra de herramientas o la barra lateral y describe el contenido de una foto, vídeo, audio o PDF, o elige un archivo y luego **Filtrar** y **Ver similares** o **Excluir similares**.
 - **Historial del portapapeles (Maccy)**: busca por idea entre textos, enlaces y capturas copiadas (los vectores solo se guardan en local en `clipboard-history/vectors.bin`, nunca en Drive, y se eliminan en cuanto caducan o se borran).
 - **Asistentes de IA (MCP)**: con el servidor MCP local activo, `search_notes` admite los modos `hybrid` (predeterminado), `lexical` y `semantic` con metadatos `modality` y `page` de PDF, junto a `find_similar_notes` y `search_attachments`.
 

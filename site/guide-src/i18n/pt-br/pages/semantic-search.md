@@ -25,7 +25,7 @@ Depois de instalada, a busca por significado complementa a busca por palavras-ch
 
 - **Busca rápida (`⌘P` / `Ctrl+P`) e Explorador**: resultados exatos aparecem imediatamente, seguidos após uma breve pausa por correspondências semânticas marcadas com **Semântica**, **Visual** ou **Áudio**. PDFs correspondentes exibem o selo da página (`p.N`) e abrem direto naquela página.
 - **Mapa de notas (`⇧⌘G` / `Ctrl+Shift+G`)**: abra o ícone de mapa na barra lateral para explorar suas notas e documentos indexados como um mapa topográfico de curvas de nível com grupos temáticos, links `::note`, visão de radar Local em torno de uma nota selecionada, conceitos-chave, notas mais próximas e blocos vetorizados.
-- **Galeria Mídia**: abra a galeria **Mídia** pela barra de ferramentas ou barra lateral e descreva o conteúdo de uma foto, vídeo, som ou PDF, ou use o filtro **Semelhantes** para localizar itens relacionados.
+- **Galeria Mídia**: abra a galeria **Mídia** pela barra de ferramentas ou barra lateral e descreva o conteúdo de uma foto, vídeo, som ou PDF, ou escolha um arquivo e depois **Filtrar** e **Ver semelhantes** ou **Ocultar semelhantes**.
 - **Histórico da área de transferência (Maccy)**: pesquise por ideia entre textos e capturas copiadas (os vetores ficam apenas localmente em `clipboard-history/vectors.bin`, nunca no Drive, e são removidos assim que o item expira ou é apagado).
 - **Assistentes de IA (MCP)**: quando o servidor MCP local está ativo, `search_notes` aceita os modos `hybrid` (padrão), `lexical` e `semantic` com metadados de `modality` e `page` para PDFs, além de `find_similar_notes` e `search_attachments`.
 

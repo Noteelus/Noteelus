@@ -175,10 +175,12 @@ import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.a11y_gallery_back
 import com.melanoxy.noteelus.core.resources.a11y_gallery_clear_search
 import com.melanoxy.noteelus.core.resources.a11y_gallery_close
+import com.melanoxy.noteelus.core.resources.gallery_clear_filters
 import com.melanoxy.noteelus.core.resources.gallery_clear_tags
 import com.melanoxy.noteelus.core.resources.gallery_library_empty_text
 import com.melanoxy.noteelus.core.resources.gallery_library_subtitle
 import com.melanoxy.noteelus.core.resources.gallery_library_title
+import com.melanoxy.noteelus.core.resources.gallery_no_match_filters
 import com.melanoxy.noteelus.core.resources.gallery_no_match_tags
 import com.melanoxy.noteelus.core.resources.a11y_gallery_file
 import com.melanoxy.noteelus.core.resources.a11y_gallery_file_unused
@@ -227,8 +229,6 @@ import com.melanoxy.noteelus.core.resources.gallery_filter_videos
 import com.melanoxy.noteelus.core.resources.gallery_no_match
 import com.melanoxy.noteelus.core.resources.gallery_search
 import com.melanoxy.noteelus.core.resources.semantic_badge_audio
-import com.melanoxy.noteelus.core.resources.gallery_similar_clear_a11y
-import com.melanoxy.noteelus.core.resources.gallery_similar_to_chip
 import com.melanoxy.noteelus.core.resources.semantic_badge_text
 import com.melanoxy.noteelus.core.resources.semantic_badge_visual
 import com.melanoxy.noteelus.core.resources.gallery_size_bytes
@@ -311,8 +311,12 @@ class NoteFilesGalleryState(
     // The tags chosen in the library (NoteFilesLibrary.kt): none shows every file
     var tags by mutableStateOf<Set<GalleryTag>>(emptySet())
     var semanticMatches by mutableStateOf<Map<String, Pair<Float, SemanticModality>>>(emptyMap())
-    var similarAnchor by mutableStateOf<GalleryFile?>(null)
-    var similarMatches by mutableStateOf<Map<String, Pair<Float, SemanticModality>>>(emptyMap())
+
+    // The filters put on the library's view from a file (NoteFilesViewFilters.kt), in the order they
+    // were, and for each file one starts from the files close to it, by their stored names
+    var viewFilters by mutableStateOf<List<GalleryViewFilter>>(emptyList())
+        private set
+    private var similar by mutableStateOf<Map<String, Map<String, Pair<Float, SemanticModality>>>>(emptyMap())
     val chosen = mutableStateListOf<String>()
     var current by mutableStateOf(0)
 
@@ -342,10 +346,15 @@ class NoteFilesGalleryState(
         ratios.keys.retainAll { it in remaining }
         if (read.files.none { filter.takes(it.kind) }) filter = GalleryFilter.All
         tags = tags.filterTo(LinkedHashSet()) { tag -> read.files.any(tag::holdsFor) }
-        if (similarAnchor != null && similarAnchor?.storedName !in remaining) {
-            similarAnchor = null
-            similarMatches = emptyMap()
+        // A filter whose file or whose note is gone goes with it
+        viewFilters = viewFilters.filter { filter ->
+            when (filter) {
+                is GalleryViewFilter.OfAFile -> filter.file.storedName in remaining
+                is GalleryViewFilter.WithoutNote -> read.files.any { filter.hides(it, emptyMap()) }
+            }
         }
+        similar = similar.filterKeys { it in remaining }
+        letGoOfTheHidden()
         return true
     }
 
@@ -369,37 +378,74 @@ class NoteFilesGalleryState(
             file.legends.any { it.contains(typed, ignoreCase = true) }
 
     fun semanticOnlyModalityOf(file: GalleryFile): SemanticModality? {
-        if (similarAnchor != null) {
-            if (file.storedName == similarAnchor?.storedName) return null
-            return similarMatches[file.storedName]?.second
-        }
+        val anchor = similarTo
+        if (anchor != null) return if (file.storedName == anchor.storedName) null else similar[anchor.storedName]?.get(file.storedName)?.second
         val typed = query.trim()
         if (typed.length < 2 || matchesLexically(file, typed)) return null
         return semanticMatches[file.storedName]?.second
     }
 
-    // What shows: the filter's kinds, with every tag chosen, whose name, legend, description or
-    // extension holds the search (followed by semantic-only multimodal matches when enabled),
-    // or files semantically similar to [similarAnchor] when reverse-similarity mode is active.
+    // The file whose close files alone show, when that filter is on
+    private val similarTo: GalleryFile? get() = viewFilters.firstNotNullOfOrNull { (it as? GalleryViewFilter.SimilarTo)?.file }
+
+    // What shows: the filter's kinds, with every tag chosen, that no filter of the view hides, whose
+    // name, legend, description or extension holds the search (followed by semantic-only multimodal
+    // matches when enabled). Under « Similaires à », that file then the closest ones to it, among those
     fun shown(): List<GalleryFile> {
-        val anchor = similarAnchor
-        val eligible = files.filter { filter.takes(it.kind) && tags.all { tag -> tag.holdsFor(it) } }
-        if (anchor != null) {
-            val similarRanked = eligible
-                .filter { it.storedName != anchor.storedName && it.storedName in similarMatches }
-                .sortedByDescending { similarMatches[it.storedName]?.first ?: 0f }
-            val anchorIfEligible = eligible.firstOrNull { it.storedName == anchor.storedName }
-            return if (anchorIfEligible != null) listOf(anchorIfEligible) + similarRanked else similarRanked
+        val eligible = files.filter { file ->
+            filter.takes(file.kind) && tags.all { tag -> tag.holdsFor(file) } && viewFilters.none { it.hides(file, similar) }
         }
         val typed = query.trim()
+        val meant = if (typed.length < 2) emptyMap() else semanticMatches
+        val anchor = similarTo
+        if (anchor != null) {
+            val close = similar[anchor.storedName].orEmpty()
+            val found = eligible.filter { matchesLexically(it, typed) || it.storedName in meant }
+            return found.filter { it.storedName == anchor.storedName } + found
+                .filter { it.storedName != anchor.storedName && it.storedName in close }
+                .sortedByDescending { close[it.storedName]?.first ?: 0f }
+                .take(SIMILAR_SHOWN)
+        }
         if (typed.isEmpty()) return eligible
         val lexical = eligible.filter { matchesLexically(it, typed) }
-        if (typed.length < 2 || semanticMatches.isEmpty()) return lexical
+        if (meant.isEmpty()) return lexical
         val lexicalSet = lexical.mapTo(HashSet()) { it.storedName }
         val semanticExtra = eligible
-            .filter { it.storedName !in lexicalSet && it.storedName in semanticMatches }
-            .sortedByDescending { semanticMatches[it.storedName]?.first ?: 0f }
+            .filter { it.storedName !in lexicalSet && it.storedName in meant }
+            .sortedByDescending { meant[it.storedName]?.first ?: 0f }
         return lexical + semanticExtra
+    }
+
+    // Puts a filter on the view, in place of the ones it goes against. The close files are looked for
+    // among all of them: the words searched go, the tags stay
+    fun addFilter(added: GalleryViewFilter) {
+        viewFilters = viewFilters.filterNot(added::replaces) + added
+        if (added is GalleryViewFilter.SimilarTo) query = ""
+        current = 0
+        letGoOfTheHidden()
+    }
+
+    fun removeFilter(removed: GalleryViewFilter) {
+        viewFilters = viewFilters - removed
+        current = 0
+    }
+
+    fun clearFilters() {
+        viewFilters = emptyList()
+        current = 0
+    }
+
+    // The files close to one a filter starts from, once they are found
+    fun foundSimilar(storedName: String, close: Map<String, Pair<Float, SemanticModality>>) {
+        similar = similar + (storedName to close)
+        letGoOfTheHidden()
+    }
+
+    // A file a filter hides is no longer chosen: it would go into a note, or away, unseen
+    private fun letGoOfTheHidden() {
+        if (chosen.isEmpty() || viewFilters.isEmpty()) return
+        val hidden = files.filter { file -> viewFilters.any { it.hides(file, similar) } }.mapTo(HashSet()) { it.storedName }
+        chosen.removeAll { it in hidden }
     }
 
     fun toggle(file: GalleryFile) {
@@ -472,10 +518,13 @@ class NoteFilesGalleryState(
         query = ""
         tags = emptySet()
         semanticMatches = emptyMap()
-        similarAnchor = null
-        similarMatches = emptyMap()
+        viewFilters = emptyList()
+        similar = emptyMap()
     }
 }
+
+// The most files « Similaires à » shows beside its own: further on they look less and less like it
+internal const val SIMILAR_SHOWN = 24
 
 private const val POSTER_STEP = 320
 private const val POSTERS_KEPT = 48
@@ -509,10 +558,6 @@ fun NoteFilesGalleryDialog(
     LaunchedEffect(state) { if (!state.open()) close() }
     LaunchedEffect(state.query, state.side) {
         val trimmed = state.query.trim()
-        if (trimmed.isNotEmpty() && state.similarAnchor != null) {
-            state.similarAnchor = null
-            state.similarMatches = emptyMap()
-        }
         if (trimmed.length < 2 || state.files.isEmpty()) {
             state.semanticMatches = emptyMap()
         } else {
@@ -520,13 +565,11 @@ fun NoteFilesGalleryDialog(
             state.semanticMatches = SemanticSearchBridge.searchGalleryFiles(trimmed, state.files)
         }
     }
-    LaunchedEffect(state.similarAnchor, state.side) {
-        val anchor = state.similarAnchor
-        if (anchor == null || state.files.size < 2) {
-            state.similarMatches = emptyMap()
-        } else {
-            state.similarMatches = SemanticSearchBridge.findSimilarFiles(anchor.storedName, state.files)
-        }
+    // Every file close enough, not the first ones alone: a filter that leaves them out leaves all out
+    val filtersFrom = state.viewFilters.mapNotNull { (it as? GalleryViewFilter.OfAFile)?.file?.storedName }
+    LaunchedEffect(filtersFrom, state.side) {
+        val files = state.files
+        if (files.size > 1) filtersFrom.forEach { state.foundSimilar(it, SemanticSearchBridge.findSimilarFiles(it, files, limit = files.size)) }
     }
     DisposableEffect(state) {
         onDispose {
@@ -790,7 +833,7 @@ private fun GalleryContent(
                 if (state.files.isNotEmpty()) {
                     if (isNarrow) search(Modifier.fillMaxWidth().padding(start = side, end = side, top = 10.dp))
                     val tags = remember(state.side) { state.tagsThere() }
-                    if (tags.isNotEmpty() && !isTight) GalleryTags(state, tags, Modifier.padding(top = if (isNarrow) 8.dp else 14.dp), side, showsCounts = !isNarrow)
+                    if (tags.isNotEmpty() && !isTight) GalleryTags(state, tags, Modifier.padding(top = if (isNarrow) 8.dp else 14.dp), side, isNarrow)
                 }
             } else if (state.files.isNotEmpty()) {
                 if (isNarrow) {
@@ -799,53 +842,6 @@ private fun GalleryContent(
                 } else Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(end = 12.dp)) { search(Modifier.widthIn(max = 320.dp).fillMaxWidth()) }
                     if (filters.isNotEmpty()) GalleryFilters(state, filters, Modifier, showsCounts = showsCounts, fills = false)
-                }
-            }
-            state.similarAnchor?.let { anchor ->
-                if (!isTight) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = side, end = side, top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val chipShape = RoundedCornerShape(999.dp)
-                        Row(
-                            modifier = Modifier
-                                .clip(chipShape)
-                                .background(Notee.colors.accent.copy(alpha = 0.14f))
-                                .border(1.dp, Notee.colors.accent.copy(alpha = 0.35f), chipShape)
-                                .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.gallery_similar_to_chip, titleOf(anchor)),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = words(12.sp, FontWeight.Medium, Notee.colors.accent),
-                                modifier = Modifier.widthIn(max = 280.dp),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(role = Role.Button) {
-                                        state.similarAnchor = null
-                                        state.similarMatches = emptyMap()
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = NoteeIconPack.X,
-                                    contentDescription = stringResource(Res.string.gallery_similar_clear_a11y),
-                                    tint = Notee.colors.accent,
-                                    modifier = Modifier.size(12.dp),
-                                )
-                            }
-                        }
-                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = if (isNarrow) 10.dp else 14.dp)) {
@@ -1316,6 +1312,7 @@ private fun MosaicFiles(
         var hasFocus by remember { mutableStateOf(false) }
         // In the library a second click on a file lets it go: nothing is added by a double click
         val tap = rememberTap(state, gridFocus, onAdd, addsAtADoubleTap = library == null)
+        val searchesByMeaning = searchesFilesByMeaning()
 
         fun moveTo(index: Int) {
             val at = index.coerceIn(0, placed - 1)
@@ -1414,6 +1411,7 @@ private fun MosaicFiles(
                             onDeleteStandalone = if (library != null && file.canDeleteStandalone && onDeleteStandalone != null) {
                                 { library.cleanupPrompt = LibraryCleanupPrompt.DeleteStandalone(listOf(file)) }
                             } else null,
+                            isFilteredFrom = library != null && canFilterFrom(listOf(file), searchesByMeaning),
                         )
                     }
                 }
@@ -1465,12 +1463,14 @@ private fun MosaicTile(
     onSendLanPeer: ((LanPeer) -> Unit)? = null,
     onEmailFiles: (() -> Unit)? = null,
     onDeleteStandalone: (() -> Unit)? = null,
+    // The library's: its menu filters the view from this file
+    isFilteredFrom: Boolean = false,
 ) {
     val hoverInteraction = remember { MutableInteractionSource() }
     val tileInteraction = remember { MutableInteractionSource() }
     val isHovered by hoverInteraction.collectIsHoveredAsState()
     var menuOpen by remember(file.storedName) { mutableStateOf(false) }
-    val hasContextMenu = onOpenButton != null || onEmailFiles != null || onSendLanPeer != null || onDeleteStandalone != null
+    val hasContextMenu = onOpenButton != null || onEmailFiles != null || onSendLanPeer != null || onDeleteStandalone != null || isFilteredFrom
     val spoken = spokenOf(file)
     val shape = RoundedCornerShape(CornerShapeMinSize)
     val inset by animateDpAsState(if (isChosen) 6.dp else 0.dp, tween(durationMillis = 140))
@@ -1677,6 +1677,7 @@ private fun MosaicTile(
                     onClick = open,
                 )
             }
+            val filterEntries = if (isFilteredFrom) viewFilterEntries(state, listOf(file)) else emptyList()
             val shareEntries = attachmentShareMenuEntries(
                 lanPeers = lanPeers,
                 onEmail = onEmailFiles,
@@ -1693,6 +1694,10 @@ private fun MosaicTile(
             val entries = buildList<NoteeMenuEntry> {
                 if (openEntry != null) {
                     add(openEntry)
+                }
+                if (filterEntries.isNotEmpty()) {
+                    if (isNotEmpty()) add(NoteeMenuEntry.Divider)
+                    addAll(filterEntries)
                 }
                 if (shareEntries.isNotEmpty()) {
                     if (isNotEmpty()) add(NoteeMenuEntry.Divider)
@@ -2023,9 +2028,11 @@ private fun FanSheet(icon: ImageVector, turn: Float, x: Dp, y: Dp, mark: Dp, isI
     }
 }
 
-// The search finds nothing: said, with the way back
+// The search, the filters of the view or the tags leave nothing: said, with the way back
 @Composable
 private fun GalleryNoMatch(state: NoteFilesGalleryState) {
+    val isSearch = state.query.isNotBlank() || (state.viewFilters.isEmpty() && state.tags.isEmpty())
+    val isFiltered = !isSearch && state.viewFilters.isNotEmpty()
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -2034,8 +2041,11 @@ private fun GalleryNoMatch(state: NoteFilesGalleryState) {
         Icon(imageVector = NoteeIconPack.SearchOff, contentDescription = null, tint = Notee.colors.textHint, modifier = Modifier.size(32.dp))
         Text(
             modifier = Modifier.padding(top = 14.dp).widthIn(max = 420.dp),
-            // Tags alone that no file has together, or a search (with or without tags) that finds nothing
-            text = if (state.query.isBlank() && state.tags.isNotEmpty()) stringResource(Res.string.gallery_no_match_tags) else stringResource(Res.string.gallery_no_match, state.query.trim()),
+            text = when {
+                isSearch -> stringResource(Res.string.gallery_no_match, state.query.trim())
+                isFiltered -> stringResource(Res.string.gallery_no_match_filters)
+                else -> stringResource(Res.string.gallery_no_match_tags)
+            },
             textAlign = TextAlign.Center,
             style = words(15.sp, FontWeight.Medium, Notee.colors.textDefault, 20.sp),
         )
@@ -2043,14 +2053,24 @@ private fun GalleryNoMatch(state: NoteFilesGalleryState) {
             modifier = Modifier.padding(top = 6.dp).pointerHoverIcon(PointerIcon.Hand),
             shape = RoundedCornerShape(CornerShapeInSize),
             onClick = {
-                val hadASearch = state.query.isNotBlank()
                 state.query = ""
                 state.filter = GalleryFilter.All
-                // A search that found nothing keeps the tags, if they alone find something
-                if (!hadASearch || state.shown().isEmpty()) state.tags = emptySet()
+                // What it names goes; the rest stays as long as it leaves something to see
+                if (isFiltered) state.clearFilters()
+                if (state.shown().isEmpty()) state.tags = emptySet()
+                if (state.shown().isEmpty()) state.clearFilters()
             },
         ) {
-            Text(text = stringResource(if (state.query.isBlank() && state.tags.isNotEmpty()) Res.string.gallery_clear_tags else Res.string.gallery_clear_search), color = Notee.colors.accent)
+            Text(
+                text = stringResource(
+                    when {
+                        isSearch -> Res.string.gallery_clear_search
+                        isFiltered -> Res.string.gallery_clear_filters
+                        else -> Res.string.gallery_clear_tags
+                    }
+                ),
+                color = Notee.colors.accent,
+            )
         }
     }
 }

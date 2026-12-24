@@ -42,7 +42,9 @@ Trim the start and end of a clip, cut out a pause in the middle, add visual effe
 
 Click **Media** in the left rail (or press [[⇧⌘F]] / [[Ctrl+Shift+F]]) to browse every attachment across your entire workspace:
 
-- Filter by **Photos**, **GIFs**, **Videos**, **Audio**, or **PDFs**, or use the **Similar** filter (when Semantic Search is active) to find visually or semantically related media.
+- Filter by **Photos**, **GIFs**, **Videos**, **Audio**, or **PDFs**.
+- Select a file and click **Filter** to show the files similar to it, exclude them, or exclude every file a note uses. The same choices are in the `⋮` menu of each file. Finding similar files needs Semantic Search.
+- Active filters come first in the row of file types. Click one to remove it.
 - See **which notes reference each file** and jump straight to any of them.
 - **Import standalone files** directly into the Media gallery without attaching them to a note first, and **send files over LAN** to nearby Noteelus devices on the same Wi-Fi.
 - **File diagnostics & cleanup**: Inspect note usage counts, corrupted files, unused `0 note` remnants, and Google Drive duplicates, with built-in cleanup actions.

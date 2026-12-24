@@ -42,7 +42,9 @@ Bir klibin başını ve sonunu kırpın, ortasındaki bir duraksamayı kesin, g�
 
 Tüm çalışma alanınızdaki her eke göz atmak için sol çubukta **Medya**'ya tıklayın (veya [[⇧⌘F]] / [[Ctrl+Shift+F]] tuşlarına basın):
 
-- **Resimler**, **GIF'ler**, **Videolar**, **Sesler** veya **PDF'ler** olarak filtreleyin ya da (Anlamsal Arama etkinken) görsel veya anlamsal olarak benzer medyaları bulmak için **Benzer** filtresini kullanın.
+- **Resimler**, **GIF'ler**, **Videolar**, **Sesler** veya **PDF'ler** olarak filtreleyin.
+- Bir dosya seçip **Filtrele** düğmesine tıklayarak benzer dosyaları gösterin, onları hariç tutun ya da bir notun kullandığı tüm dosyaları hariç tutun. Aynı seçenekler her dosyanın `⋮` menüsündedir. Benzer dosyaları bulmak için Anlamsal Arama gerekir.
+- Etkin filtreler dosya türleri satırında en başta görünür. Kaldırmak için filtreye tıklayın.
 - **Her dosyanın hangi notlarda kullanıldığını** görün ve doğrudan bunlardan birine geçin.
 - **Bağımsız dosyaları** önce bir nota eklemeden doğrudan **Medya** galerisine içe aktarın ve aynı Wi-Fi ağındaki yakındaki Noteelus cihazlarına **LAN üzerinden dosya gönderin**.
 - **Dosya tanılama ve temizlik**: Not kullanım sayılarını, bozuk dosyaları, kullanılmayan `0 note` kalıntılarını ve Google Drive kopyalarını yerleşik temizlik eylemleriyle inceleyin.

@@ -42,7 +42,9 @@ Recorta el inicio y el final de un clip, elimina una pausa intermedia, añade ef
 
 Haz clic en **Multimedia** en la barra izquierda (o pulsa [[⇧⌘F]] / [[Ctrl+Shift+F]]) para explorar todos los adjuntos de tu espacio de trabajo:
 
-- Filtra por **Imágenes**, **GIF**, **Vídeos**, **Sonidos** o **PDF**, o usa el filtro **Similares** (con la búsqueda semántica activa) para encontrar contenido visual o semánticamente relacionado.
+- Filtra por **Imágenes**, **GIF**, **Vídeos**, **Sonidos** o **PDF**.
+- Elige un archivo y haz clic en **Filtrar** para ver los archivos similares, excluirlos o excluir todos los archivos que usa una nota. Las mismas opciones están en el menú `⋮` de cada archivo. Encontrar archivos similares requiere la búsqueda semántica.
+- Los filtros activos aparecen primero en la fila de tipos de archivo. Haz clic en uno para quitarlo.
 - Consulta **qué notas usan cada archivo** y salta directamente a cualquiera de ellas.
 - **Importa archivos independientes** directamente en la galería Multimedia sin adjuntarlos antes a una nota, y **envía archivos por LAN** a dispositivos Noteelus cercanos en la misma red Wi-Fi.
 - **Diagnóstico y limpieza de archivos**: Revisa recuentos de uso en notas, archivos dañados, restos sin usar (`0 notas`) y duplicados de Google Drive, con acciones de limpieza integradas.

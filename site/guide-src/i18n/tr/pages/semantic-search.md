@@ -25,7 +25,7 @@ Kurulumun ardından anlam tabanlı arama, Noteelus içinde beş yerde anahtar ke
 
 - **Hızlı Arama (`⌘P` / `Ctrl+P`) ve Gezgin**: tam kelime eşleşmeleri anında en üstte kalır, kısa bir gecikmenin ardından **Anlamsal**, **Görsel** veya **Ses** etiketli sonuçlar eklenir. Eşleşen PDF'ler sayfa rozetleri (`p.N`) gösterir ve doğrudan o sayfaya atlar.
 - **Not Haritası (`⇧⌘G` / `Ctrl+Shift+G`)**: dizinlenmiş notlarınızı ve belgelerinizi küme etiketli topografik eş yükselti haritası, `::note` bağlantıları, seçili not etrafında Yerel radar görünümü, anahtar kavramlar, en yakın notlar ve vektörleştirilmiş bölümlerle keşfetmek için yan çubuk simgesine tıklayın.
-- **Medya Kitaplığı**: dosya adını bilmeden bir fotoğraf, video, ses veya PDF belgesinin içeriğini tarif etmek için araç çubuğundan veya kenar çubuğundan **Medya** galerisini açın ya da eşleşen öğeleri bulmak için **Benzer** filtresini kullanın.
+- **Medya Kitaplığı**: dosya adını bilmeden bir fotoğraf, video, ses veya PDF belgesinin içeriğini tarif etmek için araç çubuğundan veya kenar çubuğundan **Medya** galerisini açın ya da bir dosya seçip **Filtrele**, ardından **Benzerleri göster** veya **Benzerleri hariç tut** seçeneğini kullanın.
 - **Pano Geçmişi (Maccy)**: kopyalanmış metinler, bağlantılar ve ekran görüntüleri arasında fikre göre arayın (vektörler yalnızca o bilgisayarda `clipboard-history/vectors.bin` içinde tutulur, Drive ile eşitlenmez ve silindiğinde hemen temizlenir).
 - **Yapay Zeka Asistanları (MCP)**: yerel MCP sunucusu açıkken `search_notes` aracı `modality` ve PDF `page` üst verileriyle `hybrid` (varsayılan), `lexical` ve `semantic` modlarını destekler; yanında `find_similar_notes` ve `search_attachments` araçları da yer alır.
 
