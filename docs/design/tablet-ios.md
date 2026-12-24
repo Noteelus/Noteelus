@@ -1,6 +1,6 @@
 # Tablet mode (Android + iPadOS) and a free iPad build
 
-**Status: proposal of 24 Dec 2026, nothing built. Waiting for the owner's choice of look (A or B) and his go.**
+**Status: the owner chose look B (Feuille, as drawn) on 24 Dec 2026 and gave his go. Built lot by lot (section 4); what is done is in `docs/BACKLOG.md`.**
 Owner's words: *« Une vraie version iOS / iPadOS installable gratuitement (0 €) sur mon iPad »* and *« un mode Tablette dédié et unifié (Android & iPadOS) qui tire parti des grands écrans tactiles au lieu d'étirer l'interface téléphone, tout en basculant proprement vers le mode téléphone en Split View / Stage Manager / fenêtre étroite »*.
 
 Pictures: `tablet-mode/tablette-light.jpg`, `tablet-mode/tablette-dark.jpg` (drawn from `tablet-mode/mockup.html`, the app's own colours, fonts and demo note; they are mockups, not captures of code).
@@ -70,7 +70,9 @@ Found on the web the same day (to check again on the day of the install):
 - **B · Feuille.** The phone grown up: the rendered note first, the floating island, the editor on the right behind a coral handle with a knob, no rail; every other action is in the drawer.
 - Below 600 dp wide (Split View, Stage Manager, a narrow Android window) both become today's phone layout.
 
-Recommended: **A**, with B's gesture on the handle (dragged to an edge, it folds that pane).
+**Chosen by the owner on 24 Dec: B · Feuille, as drawn.** (A, with B's gesture on the handle, was the one recommended.) So there is no rail and no docked explorer in Tablet: the drawer keeps every other action, as on the phone.
+
+The owner, the same day, while lot 1 was being built: *« Autorise le full screen d'un mode ou l'autre même en paysage »*. So in landscape as in portrait either pane can take the whole window (the rendered note alone, the editor alone); the knob on the edge brings the other one back.
 
 ## 4. Lots
 
@@ -78,7 +80,7 @@ Recommended: **A**, with B's gesture on the handle (dragged to an edge, it folds
 |---|---|---|---|
 | 1 | iOS builds and runs: Swift import, search path, shared scheme, `Local.xcconfig` (ignored) for `TEAM_ID`, Info.plist (arm64, photo usage text), window size, safe areas, Koin guard, demo notes | the app opens on the iPad and iPhone simulators | Sonnet for the edits, Opus for what the first run shows |
 | 2 | Window class: enum, local, resolver, preference and its Settings row (7 locales), the flow into the view model | unit tests of the breakpoints, `StringResourcesTest` | Sonnet |
-| 3 | Tablet shell: shared layout, split and handle, rail in touch size, explorer docked or over, selector, state kept across a change of class, the 29 layout sites | whole-app tests at 1194x834, 834x1194, 375x834 with a live resize (text, scroll, focus kept) | Fable for the look, Opus for state and focus, Sonnet for the sites |
+| 3 | Tablet shell, look B: shared layout, the rendered note first, the editor on the right behind the coral handle with its knob (dragged to an edge, it folds that pane), the floating island, the drawer for the rest, state kept across a change of class, the layout sites that look B touches | whole-app tests at 1194x834, 834x1194, 375x834 with a live resize (text, scroll, focus kept) | Fable for the look, Opus for state and focus, Sonnet for the sites |
 | 4 | Keyboard: IME and safe areas on iOS and Android tablets, Cmd shortcuts, focus rules | simulator and emulator runs, key tests | Opus |
 | 5 | Agenda, Settings in two columns, Notes Map check, whiteboard stylus | targeted tests, captures | Sonnet, Opus for the whiteboard input |
 | 6 | Drive on iPad: PKCE and token core in common code (new, the desktop's own code is left alone), `IosDriveAuth` with `ASWebAuthenticationSession`, Keychain, the Drive warning and padlock in the iOS header | tests with a mock engine and a fake browser, a real sign-in on the simulator | Opus |

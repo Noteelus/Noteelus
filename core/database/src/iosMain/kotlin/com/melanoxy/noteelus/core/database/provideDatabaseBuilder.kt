@@ -19,6 +19,15 @@ fun provideDatabaseBuilder(): RoomDatabase.Builder<NoteeDatabase> {
     )
 }
 
+// Whether a database is already on this device, in either place it has lived: asked before Room
+// makes the file, to tell a first launch (the demo notes are made once)
+@OptIn(ExperimentalForeignApi::class)
+fun noteeDatabaseExists(): Boolean {
+    val manager = NSFileManager.defaultManager
+    return manager.fileExistsAtPath("${directoryOf(NSApplicationSupportDirectory)}/$NOTEE_DATABASE_NAME") ||
+        manager.fileExistsAtPath("${directoryOf(NSDocumentDirectory)}/$NOTEE_DATABASE_NAME")
+}
+
 // Until now the database was in Documents. It moves once, with its journal files, and only when
 // Application Support has none yet: nothing is ever overwritten
 @OptIn(ExperimentalForeignApi::class)

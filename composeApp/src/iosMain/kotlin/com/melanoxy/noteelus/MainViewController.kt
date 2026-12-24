@@ -5,11 +5,16 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.app.di.initKoin
+import com.melanoxy.noteelus.core.common.IoDispatcher
+import com.melanoxy.noteelus.core.database.noteeDatabaseExists
+import com.melanoxy.noteelus.data.notes.demo.DemoContent
 import com.melanoxy.noteelus.core.filekit.core.PlatformDirectory
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.designsystem.utils.ProvideSoftKeyboard
@@ -17,6 +22,8 @@ import com.melanoxy.noteelus.core.designsystem.theme.LocalNavigationBarBackdrop
 import com.melanoxy.noteelus.core.designsystem.theme.NavigationBarBackdrop
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
 import platform.Foundation.NSFileManager
@@ -43,8 +50,16 @@ fun handleIncomingFileUrl(url: NSURL) {
 @OptIn(ExperimentalForeignApi::class)
 fun MainViewController() = ComposeUIViewController(
     configure = {
-        initKoin()
-        iosKoinStarted = true
+        // Once for the process: SwiftUI may make this controller again, and Koin starts only once
+        if (!iosKoinStarted) {
+            // Read before the database is opened, which makes its file
+            val isFirstLaunch = !noteeDatabaseExists()
+            initKoin()
+            iosKoinStarted = true
+            // A new installation starts with the demo notes, « Bienvenue » open
+            val koin = KoinPlatform.getKoin()
+            CoroutineScope(IoDispatcher).launch { DemoContent.createOnFirstLaunch(isFirstLaunch, koin.get(), koin.get()) }
+        }
         if (pendingIosUrls.isNotEmpty()) {
             val queued = pendingIosUrls.map(::PlatformFile)
             pendingIosUrls.clear()
@@ -53,16 +68,14 @@ fun MainViewController() = ComposeUIViewController(
     }
 ) {
 
-    val screen = UIScreen.mainScreen
-
-    // Get the bounds in points (logical pixels)
-    val widthPoints = screen.bounds.useContents { size.width }
-    val heightPoints = screen.bounds.useContents { size.height }
-
-    // Convert points to DP (1 point = 1 dp in iOS)
-    val widthDp = widthPoints.toFloat().dp
-    val heightDp = heightPoints.toFloat().dp
-
+    // The size of the app's window, not of the screen: in Split View and Stage Manager the app has
+    // only a part of it. The screen stands in for the frame before the first layout
+    val density = LocalDensity.current
+    val container = LocalWindowInfo.current.containerSize
+    val widthDp = if (container.width > 0) with(density) { container.width.toDp() }
+        else UIScreen.mainScreen.bounds.useContents { size.width }.toFloat().dp
+    val heightDp = if (container.height > 0) with(density) { container.height.toDp() }
+        else UIScreen.mainScreen.bounds.useContents { size.height }.toFloat().dp
 
     val navigationBars = WindowInsets.navigationBars
     val statusBars = WindowInsets.statusBars

@@ -1,3 +1,7 @@
 TEAM_ID=
 BUNDLE_ID=com.melanoxy.noteelus.Noteelus
 APP_NAME=Noteelus
+
+// The signing team, and nothing else, comes from a file git never sees: Local.xcconfig, one line,
+// TEAM_ID=<the team id> (tools/ios/build-ipa.sh writes it). What it sets replaces the lines above
+#include? "Local.xcconfig"

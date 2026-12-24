@@ -28,3 +28,6 @@ tools/installer/cache/
 
 # Generated Noteelus Web (wasmJs) static bundle staged by tools/site/build_web.sh
 site/anywhere/
+
+# The Apple team id that signs the iOS app on the owner's Mac (docs/IOS_INSTALL.md)
+iosApp/Configuration/Local.xcconfig
