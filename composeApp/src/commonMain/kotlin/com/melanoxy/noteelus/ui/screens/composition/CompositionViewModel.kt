@@ -940,6 +940,11 @@ class CompositionViewModel(
     // Moves on when a paragraph gives back its key, so that the pane is built again without the pin
     private val paragraphPinChanges = MutableStateFlow(0)
 
+    // The note is built on another thread as soon as the block is written, and insertedToFocus is
+    // set just after the write: a build that passed the block before that gave it no caret, and
+    // nothing built the note again. Each block to focus has the note built once more, which finds it
+    private val insertedToFocusChanges = MutableStateFlow(0)
+
     // The last answer of each api on this device, by note and name, kept across restarts for saved notes
     private val apiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
     // The encrypted containers' vault, none in the tests that do not need one
@@ -1315,6 +1320,8 @@ class CompositionViewModel(
         .combine(vault?.state?.map { it.crossings }?.distinctUntilChanged() ?: flowOf(0)) { pair, _ -> pair }
         .combine(whiteboardRefreshVersion) { pair, _ -> pair }
         .combine(pendingWhiteboardFocus) { pair, _ -> pair }
+        // The block the + just wrote waits for its caret: see insertedToFocusChanges
+        .combine(insertedToFocusChanges) { pair, _ -> pair }
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private val compositionItemsPipeline = noteEditorSession.editorStateFlow
@@ -1705,6 +1712,7 @@ class CompositionViewModel(
             while (at > 0 && written.text[at - 1] != '\n' && written.text[at - 1] != '\r') at--
             // A title's word is there to be typed over
             insertedToFocus = InsertedToFocus(written.text, at, selectsWord = kind.words.isNotEmpty())
+            insertedToFocusChanges.update { it + 1 }
         }
     }
 
