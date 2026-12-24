@@ -60,6 +60,7 @@ include(":feature:editor")
 include(":feature:keychain")
 include(":feature:agenda")
 include(":feature:notesmap")
+include(":feature:capture")
 
 // What the tests of several modules share: no module's main code uses these
 include(":testing:fixtures")
