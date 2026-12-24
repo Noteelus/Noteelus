@@ -1,7 +1,11 @@
 package com.melanoxy.noteelus.feature.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +47,7 @@ import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Coffee
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.CoffeeHeart
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -119,23 +124,33 @@ fun AboutSection(
                 )
             }
             if (onOpenSupport != null) {
+                val interactionSource = remember { MutableInteractionSource() }
+                val isHovered by interactionSource.collectIsHoveredAsState()
+                val buttonBg by animateColorAsState(if (isHovered) Notee.colors.menuLit else Color.Transparent)
+                val cupColor by animateColorAsState(if (isHovered) Notee.colors.accent else Notee.colors.textMuted)
                 NoteeTooltip(labelResourceId = Res.string.about_support_kofi) {
-                    Surface(
-                        onClick = onOpenSupport,
-                        shape = RoundedCornerShape(CornerShapeInSize),
-                        color = Notee.colors.border,
+                    Box(
                         modifier = Modifier
                             .size(32.dp)
-                            .pointerHoverIcon(PointerIcon.Hand),
+                            .clip(RoundedCornerShape(CornerShapeInSize))
+                            .background(buttonBg)
+                            .hoverable(interactionSource = interactionSource)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(role = Role.Button, onClick = onOpenSupport),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = ActionbarIconPack.Coffee,
-                                contentDescription = stringResource(Res.string.about_support_kofi),
-                                tint = Notee.colors.accent,
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
+                        Icon(
+                            imageVector = ActionbarIconPack.Coffee,
+                            contentDescription = stringResource(Res.string.about_support_kofi),
+                            tint = cupColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Icon(
+                            imageVector = ActionbarIconPack.CoffeeHeart,
+                            contentDescription = null,
+                            tint = Notee.colors.accent,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }

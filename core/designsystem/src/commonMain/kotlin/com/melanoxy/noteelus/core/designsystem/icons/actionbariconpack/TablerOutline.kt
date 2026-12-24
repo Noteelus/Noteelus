@@ -402,12 +402,45 @@ private var stack2Icon: ImageVector? = null
 
 // Coffee cup outline matching the Noteelus Ko-fi support icon, for Settings > About
 val com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack.Coffee: ImageVector
-    get() = coffeeIcon ?: tablerOutline(
-        "Coffee",
-        "M4 8.5h12v6a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5v-6z",
-        "M16 10h2a2.5 2.5 0 0 1 0 5h-2",
-        "M8 3.5c0 1.4 1 1.6 1 3",
-        "M12 3.5c0 1.4 1 1.6 1 3",
-    ).also { coffeeIcon = it }
+    get() = coffeeIcon ?: ImageVector.Builder(
+        name = "Coffee",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        listOf(
+            "M3.5 7.5h13v6.2a5.3 5.3 0 0 1 -5.3 5.3h-2.4a5.3 5.3 0 0 1 -5.3 -5.3v-6.2z",
+            "M16.5 9.2h2a2.5 2.5 0 0 1 0 5h-2",
+        ).forEach { path ->
+            addPath(
+                pathData = addPathNodes(path),
+                fill = SolidColor(Color(0x00000000)),
+                stroke = SolidColor(Color(0xFF000000)),
+                strokeLineWidth = 1.85f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+                strokeLineMiter = 4f,
+            )
+        }
+    }.build().also { coffeeIcon = it }
 
 private var coffeeIcon: ImageVector? = null
+
+// Filled heart layered inside ActionbarIconPack.Coffee for the Ko-fi support button
+val com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack.CoffeeHeart: ImageVector
+    get() = coffeeHeartIcon ?: ImageVector.Builder(
+        name = "CoffeeHeart",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        addPath(
+            pathData = addPathNodes("M10 15.2l-2.1 -2.05a1.48 1.48 0 0 1 2.1 -2.08a1.48 1.48 0 0 1 2.1 2.08z"),
+            fill = SolidColor(Color(0xFF000000)),
+            stroke = null,
+        )
+    }.build().also { coffeeHeartIcon = it }
+
+private var coffeeHeartIcon: ImageVector? = null
