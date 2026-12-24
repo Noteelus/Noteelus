@@ -1,7 +1,8 @@
 # Architecture: the Gradle modules of Noteelus
 
-Noteelus was one Gradle module, `composeApp`, of 320 000 lines. Since December 2026 it is 32
-modules that compile separately. Nothing the app shows or does changed with the split: the same
+Noteelus was one Gradle module, `composeApp`, of 320 000 lines. Since December 2026 it is 34
+modules that compile separately: 32 libraries, the app (`composeApp`) and its Android shell
+(`androidApp`). Nothing the app shows or does changed with the split: the same
 code, in other folders and packages.
 
 Why: a change now recompiles its own module and the ones above it, not the whole app. Measures are

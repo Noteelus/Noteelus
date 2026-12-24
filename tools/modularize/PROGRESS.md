@@ -52,10 +52,10 @@ Ce que le compilateur demande en plus, à chaque module :
 | 0 Préparation | faite, sur `main` |
 | 1 Fondations | faite, sur `main` (vérification de fin d'étape ci-dessous) |
 | 2 Données | faite (vérification de fin d'étape ci-dessous) |
-| 3 Widgets, shell et whiteboard | en cours : widgets dans `:core:designsystem` et `:feature:shell` faits, `:feature:whiteboard` à sortir |
-| 4 Noyau éditeur | à faire : `:feature:pane`, `:feature:editor`, `:feature:explorer` |
-| 5 Features feuilles | à faire |
-| 6 Finitions | à faire |
+| 3 Widgets, shell et whiteboard | faite : widgets dans `:core:designsystem`, `:feature:shell`, `:feature:whiteboard` |
+| 4 Noyau éditeur | faite : `:feature:pane`, `:feature:editor`, `:feature:explorer` |
+| 5 Features feuilles | faite : `:feature:keychain`, `:feature:agenda`, `:feature:notesmap`, `:feature:capture`, `:feature:settings`, `:feature:tiny` |
+| 6 Finitions | voir « Étapes 3 à 6, fin » plus bas |
 
 ### Étape 0, détail
 
@@ -139,17 +139,40 @@ Le reste de l'app n'a plus qu'une boucle : le cœur de l'éditeur (77 fichiers, 
 
 Tests : `EditorTestApp` (qui monte les view models de l'app) et le banc `PaneKeyBench*` restent dans `composeApp` (clé `stay`), donc tous les tests d'écran qui s'en servent aussi, comme convenu. `TestScene` va dans `:testing:core`.
 
-Test instable connu : `PaneInsertRouteTest.aloneThePaneGivesTheCaretToTheTextOfTheNewBlock` perd parfois la demande de focus (1 rouge sur 8 passages seul sur le monolithe `00042c2ab`, 3 sur 8 après découpage). Une course entre le rendu du nouveau bloc et la demande de focus, déjà là avant.
+`PaneInsertRouteTest.aloneThePaneGivesTheCaretToTheTextOfTheNewBlock` était rouge une fois sur trois, avant comme après le découpage. Ce n'était pas le test : dans l'app, `insertAfterItem` écrit le bloc, la note est reconstruite aussitôt sur un autre fil, et `insertedToFocus` n'était posé qu'après l'écriture ; une construction passée avant ne donnait pas le curseur au nouveau bloc, et rien ne reconstruisait. Corrigé dans `74de07e1e` (`insertedToFocusChanges` relance une construction) : 36 passages verts de suite. C'est le seul changement de comportement de tout le découpage, à signaler à Mathieu.
 
 ## Repères
 
 - Noms qui ne doivent jamais changer (tenus par `StoredNamesTest`) : `com.melanoxy.noteelus.MainKt`, `MainActivity`, `MainApplication`, `data.drive.DriveSignInActivity`, `data.drive.DriveSyncWorker`, `data.agenda.AgendaReminderWorker`, `data.keychain.autofill.AutofillAuthActivity`, `data.keychain.autofill.NoteelusAutofillService`. Donc `main.kt` reste dans le package racine, et `:data:drive`, `:data:agenda`, `:data:keychain` gardent leurs packages.
 - Libellés qui ressemblent à des packages et n'en sont pas (trousseau, verrou, extras Android) : liste dans `StoredNamesTest`. `modtool.py rename` ne suit que les noms de déclarations déplacées, il ne les touche pas.
 - Hors du code Kotlin, des noms de classes sont écrits dans : `androidApp/src/main/AndroidManifest.xml`, `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop.pro`, `tools/cipher/AndroidCheck.java`, `tools/pdf-fixtures/PdfFixtureMaker.kt.txt`, `tools/site/build_media.sh`, `build_guide_media.sh`. `rename` les suit, `StoredNamesTest` le vérifie.
-- `composeApp/build.gradle.kts` écrit `DriveBuildSecret.kt` et `WebBuildConfig.kt` dans le package `data.drive` avec des constantes `internal` : ces deux tâches suivront `:data:drive`.
+- `WebBuildConfig.kt` est écrit par `:core:drive`. `DriveBuildSecret.kt` (le secret OAuth du bureau, jamais dans git) reste écrit par `composeApp` dans le package `data.drive` : seule l'app le lit, et `tools/installer/build-on-windows.ps1` connaît son chemin. Dette notée dans `docs/ARCHITECTURE.md`.
 - Un deuxième fichier s'appelle `Platform.kt` (`fileKit/core/platform/util/`) : dans la carte, un fichier isolé se nomme par son chemin sous le package de l'app.
 - Brouillon concurrent à surveiller : branche `shared-platform-sources-draft` (source sets JVM et Skia partagés, touche `composeApp/build.gradle.kts`).
 
+## Étapes 3 à 6, fin
+
+Sortis après `:feature:shell`, chacun en deux commits (pur déplacement, puis packages) : `:feature:whiteboard`, `:feature:pane` (126 fichiers), `:feature:editor` (50), `:feature:keychain`, `:feature:agenda`, `:feature:notesmap`, `:feature:capture` (54), `:feature:explorer`, `:feature:settings`, `:feature:tiny`. Puis sept tests rendus à leurs modules, et les 164 fichiers restants de `composeApp` rangés sous `app.*` (`2eb12f387`) avec `verifyModulePackages` actif (`modulePackage` = `com.melanoxy.noteelus.app`, le package racine gardé pour `App.kt`, `main.kt`, `MainViewController.kt`, `Main.wasmJs.kt`).
+
+Ce qui a bougé avec le code, parce qu'un module ne voit pas les ressources de l'app :
+
+- les fonds de capture et les icônes de la barre de menus : `feature/capture/src/desktopMain/resources/{capture,tray}` (mêmes chemins dans le classpath) ;
+- les deux bibliothèques natives du Mac (`noteelus_avplayer.m`, `noteelus_capture.m`) et leurs tâches `compileMacAvPlayerDylib` / `compileMacCaptureDylib` : `:core:platform`, qui porte les liaisons. Elles voyagent dans `core-platform-desktop.jar`.
+
+Écarts avec le plan : 34 modules et non 28, dont 32 bibliothèques sous `composeApp` et `androidApp` (`:core:drive`, `:testing:core`, `:testing:data` ajoutés ; `:feature:shell` sorti avant le whiteboard ; `:feature:keychain` avant `:feature:explorer`, qui s'en sert). `EditorTestApp` et les tests qui montent l'app par lui (une centaine) restent dans `composeApp` sous `app.pane`, `app.editor`... : suite possible, le déplacer dans un module `:testing:*`.
+
+Harnais de test : `EditorTestApp.waitForEditorText` attend aussi que le pane soit construit depuis ce texte (`992258cdf`). `PaneTextsTest` était rouge 4 fois sur 12 seul sur le monolithe, 12 verts sur 12 depuis.
+
+Tests instables connus, déjà là avant, non traités : `PaneInsertRouteTest.besideTheEditorTheKeysGoToTheEditor` (2 sur 36), `DriveConflictDialogTest` sous charge, `PaneEmptyNoteTest`, `ExplorerSearchTest.escapeClearsTheFieldOnDesktop`, `LanSpaceSyncTest.conflictingEditsTypedWhileTheConnectionWasDyingKeepTheReplacedOne`. `tools/cipher/AndroidCheck.java` ne compilait déjà plus avant le découpage.
+
+Vérifications de fin d'étape (copie de vérification, suite complète de tous les modules, deux prises de captures, self-test release, audits) :
+
+| Commit | Suite | Captures | Self-test | Audits |
+|---|---|---|---|---|
+| `44ac99581` (fin étape 3) | 4178 tests, 1 rouge (le curseur après +, corrigé depuis) | 54/54 fixes, 649/650 animées | 40 lignes, réussi, Drive présent | propres |
+| `3e0c17008` (fin étape 5) | 4178 tests, 1 rouge (`PaneTextsTest`, harnais corrigé depuis) | 54/54 fixes, 641/650 animées (défilements en cours) | 40 lignes, réussi, Drive présent | propres |
+| `992258cdf` (fin, 24 décembre) | 421 classes, 4178 tests, 0 rouge | 54/54 fixes, 650/650 animées | 40 lignes, réussi, Drive présent, vidéo par AVFoundation (bibliothèque native lue dans le jar de `:core:platform`) | propres |
+
 ## Dernière commande verte
 
-`./gradlew :androidApp:compileDebugKotlin :composeApp:compileKotlinIosSimulatorArm64 :composeApp:compileKotlinWasmJs :feature:shell:verifyModulePackages :core:designsystem:verifyModulePackages` avec `:feature:shell` sorti (24 décembre), puis `:feature:shell:desktopTest`, `:core:designsystem:desktopTest` et les tests d'écran de l'app (369 tests, le seul rouge est le test instable ci-dessus).
+`bash verify-stage.sh` dans la copie de vérification au dernier commit (tableau ci-dessus), puis les contrôles de l'étape 6 : `:androidApp:assembleRelease` ouvert sur l'émulateur, `:composeApp:wasmJsBrowserDistribution`, `:composeApp:linkDebugFrameworkIosSimulatorArm64`, `./tools/release.sh`.

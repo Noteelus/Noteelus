@@ -34,7 +34,7 @@
   - Whenever visible app UI changes, check whether website visuals (`site/assets/` via `ShowcaseCaptureTest.kt` + `./tools/site/build_media.sh`, and `site/CHANGELOG.md`) should be updated too.
 
 ## 3b. Modules (`docs/ARCHITECTURE.md`)
-- **A module only depends on modules below it:** `composeApp` → `feature/*` → `data/*` → `core/*`. Never add a dependency upwards or a circle between two modules; what two modules need goes down to the lowest module that makes sense. The map of the 32 modules, their packages and the build conventions (`build-logic/`) are in `docs/ARCHITECTURE.md`.
+- **A module only depends on modules below it:** `composeApp` → `feature/*` → `data/*` → `core/*`. Never add a dependency upwards or a circle between two modules; what two modules need goes down to the lowest module that makes sense. The map of the 34 modules, their packages and the build conventions (`build-logic/`) are in `docs/ARCHITECTURE.md`.
 - **A file's package is its folder and starts with its module's package** (`:feature:pane` is `com.melanoxy.noteelus.feature.pane`, `composeApp` is `com.melanoxy.noteelus.app`); `verifyModulePackages` checks it. Never rename the classes and packages `StoredNamesTest` and `SerialNamesTest` pin: Android, the notes and the other devices know them by name.
 - **A test lives in the module it tests** (`./gradlew :core:notee:desktopTest --tests "..."`); the tests that mount the whole app, and the ones that read the whole repository (`StringResourcesTest`, `ContentDescriptionsTest`), are in `composeApp`. `./gradlew desktopTest` runs every module's.
 - **After moving a class to another package**, run `python3 tools/modularize/proguard_check.py`: a ProGuard rule that kept it by its package must still cover it.
