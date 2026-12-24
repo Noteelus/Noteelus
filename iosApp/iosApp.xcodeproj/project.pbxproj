@@ -175,7 +175,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/..\"\n# Xcode opened from the Finder has no JAVA_HOME: Gradle then gets a JDK 21 when there is one\nif [ -z \"$JAVA_HOME\" ]; then\n  JDK21=\"$(/usr/libexec/java_home -v 21 2>/dev/null)\"\n  if [ -n \"$JDK21\" ]; then export JAVA_HOME=\"$JDK21\"; fi\nfi\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\n";
+			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/..\"\n# Xcode opened from the Finder has no JAVA_HOME: Gradle then gets a JDK 21 when there is one\nif [ -z \"$JAVA_HOME\" ]; then\n  JDK21=\"$(/usr/libexec/java_home -v 21 2>/dev/null)\"\n  if [ -n \"$JDK21\" ]; then export JAVA_HOME=\"$JDK21\"; fi\nfi\n# The release link of the whole app needs more memory than every other build\nif [ \"$CONFIGURATION\" = \"Release\" ]; then\n  ./gradlew \"-Dorg.gradle.jvmargs=-Xmx16g -Dfile.encoding=UTF-8\" :composeApp:embedAndSignAppleFrameworkForXcode\nelse\n  ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
