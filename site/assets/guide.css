@@ -713,7 +713,7 @@
 .guide-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   padding: 15px 16px;
   border-radius: 12px;
   border: 1px solid var(--rule-strong);
@@ -726,9 +726,71 @@
   background: var(--surface);
   transform: translateY(-1px);
 }
+.guide-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guide-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.guide-card-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.guide-card-icon.is-coral {
+  background: var(--coral-soft);
+  color: var(--coral);
+}
+.guide-card-icon.is-blue {
+  background: rgba(25, 133, 246, .11);
+  color: var(--blue);
+}
+[data-theme="dark"] .guide-card-icon.is-blue {
+  background: rgba(94, 162, 255, .15);
+}
+.guide-card-icon.is-green {
+  background: rgba(46, 155, 94, .12);
+  color: #24804C;
+}
+[data-theme="dark"] .guide-card-icon.is-green {
+  background: rgba(103, 211, 148, .14);
+  color: #67D394;
+}
+.guide-card-icon.is-purple {
+  background: rgba(139, 108, 232, .12);
+  color: #704FD4;
+}
+[data-theme="dark"] .guide-card-icon.is-purple {
+  background: rgba(180, 157, 248, .15);
+  color: #B49DF8;
+}
+.guide-card-icon.is-amber {
+  background: rgba(230, 148, 28, .13);
+  color: #B96B07;
+}
+[data-theme="dark"] .guide-card-icon.is-amber {
+  background: rgba(246, 185, 77, .15);
+  color: #F6B94D;
+}
+.guide-card-icon.is-teal {
+  background: rgba(18, 156, 156, .12);
+  color: #0F7C7C;
+}
+[data-theme="dark"] .guide-card-icon.is-teal {
+  background: rgba(82, 209, 198, .15);
+  color: #52D1C6;
+}
 .guide-card-title {
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.3;
   color: var(--ink);
 }
 .guide-card:hover .guide-card-title {

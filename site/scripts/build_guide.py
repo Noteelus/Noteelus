@@ -35,6 +35,61 @@ CALLOUT_ICONS = {
     "warning": '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8L14.2 13H1.8L8 1.8z"/><path d="M8 6.2v3.4M8 11.4h.01"/></svg>',
 }
 
+CARD_ICONS: dict[str, tuple[str, str]] = {
+    "travel-journal": (
+        "teal",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5V6.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>',
+    ),
+    "everyday-calculators": (
+        "green",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><rect x="8" y="6" width="8" height="3" rx="0.8"/><path d="M8 13h1.5M11.25 13h1.5M14.5 13h1.5M8 17h1.5M11.25 17h1.5M14.5 17h1.5"/></svg>',
+    ),
+    "spaces-and-organization": (
+        "blue",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L3 7.5 12 12l9-4.5L12 3z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/></svg>',
+    ),
+    "weekly-agenda": (
+        "coral",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3.5 9.5h17"/><path d="M8 13.5h2M14 13.5h2M8 17h2"/></svg>',
+    ),
+    "whiteboards": (
+        "amber",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21l4-4 4 4M7.5 11.5c1.5-2.5 3-2.5 4.5 0s3 2.5 4.5 0"/></svg>',
+    ),
+    "photos-and-video-editor": (
+        "purple",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/><path d="M10.8 10l3.2 2-3.2 2v-4z"/></svg>',
+    ),
+    "quick-capture-and-clipboard": (
+        "amber",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3"/></svg>',
+    ),
+    "phone-and-sync": (
+        "blue",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>',
+    ),
+    "teamwork-and-sharing": (
+        "teal",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="16.8" cy="9" r="2.4"/><path d="M16.8 14.2c2.3.3 4.2 1.8 4.2 4.3"/></svg>',
+    ),
+    "ai-assistants-mcp": (
+        "purple",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"/><path d="M18.5 16l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7.7-2.3z"/></svg>',
+    ),
+    "semantic-search": (
+        "coral",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/><path d="M10.5 7.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7.7-2.3z"/></svg>',
+    ),
+    "privacy-and-vaults": (
+        "amber",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/></svg>',
+    ),
+    "keychain": (
+        "green",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2"/></svg>',
+    ),
+}
+
 GUIDE_UI = {
     "en": {
         "title_suffix": "Noteelus Guide",
@@ -690,9 +745,21 @@ def render_blocks(
                     href = html.escape(href_raw, quote=True)
                     desc = html.escape(parts[1]) if len(parts) > 1 else ""
                     plain_chunks.append(f"{m.group(1)} {desc}")
+                    slug = m.group(2).split("#", 1)[0].strip("/").split("/")[-1]
+                    icon_entry = CARD_ICONS.get(slug)
+                    if icon_entry:
+                        tone, icon_svg = icon_entry
+                        head_html = (
+                            '<span class="guide-card-head">'
+                            f'<span class="guide-card-icon is-{tone}" aria-hidden="true">{icon_svg}</span>'
+                            f'<span class="guide-card-title">{title}</span>'
+                            "</span>"
+                        )
+                    else:
+                        head_html = f'<span class="guide-card-title">{title}</span>'
                     cards_html.append(
                         f'<a class="guide-card" href="{href}">'
-                        f'<span class="guide-card-title">{title}</span>'
+                        f"{head_html}"
                         f'<span class="guide-card-desc">{desc}</span>'
                         "</a>"
                     )
@@ -1041,7 +1108,7 @@ def render_page(
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
 {auto_lang_redirect}<link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
-<link rel="stylesheet" href="/assets/guide.css?v=5">
+<link rel="stylesheet" href="/assets/guide.css?v=6">
 </head>
 <body>
 
