@@ -1,19 +1,19 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.core.notee.NoteeCalloutType
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWebClip.NoteeWebClipUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.isVideoCard
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeList.NoteeListUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeNoteLink.NoteeNoteLinkUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeTitle.NoteeTitleUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeVariable.NoteeVariableUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeWebClip.NoteeWebClipUiState
 import org.jetbrains.compose.resources.StringResource
 
 sealed class CompositionItem {
@@ -96,7 +96,7 @@ sealed class CompositionItem {
 
     data class Whiteboard(
         override val key: String,
-        val uiState: com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.NoteeWhiteboardUiState
+        val uiState: com.melanoxy.noteelus.feature.pane.items.noteeWhiteboard.NoteeWhiteboardUiState
     ) : CompositionItem ()
 
     data class Variable(

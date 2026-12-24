@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,16 +32,16 @@ import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Blockquote
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.core.notee.NoteeCalloutType
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.nameResource
+import com.melanoxy.noteelus.feature.pane.items.noteeCallout.nameResource
 import com.melanoxy.noteelus.core.resources.composition_menu_callout_type
 import com.melanoxy.noteelus.core.resources.composition_menu_delete
 import com.melanoxy.noteelus.core.resources.composition_menu_download
 import com.melanoxy.noteelus.core.resources.composition_menu_edit_caption
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.hasOnlineVideo
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.hasOnlineVideo
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.isVideoCard
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.core.resources.composition_menu_title_level
 import com.melanoxy.noteelus.core.resources.toolbar_heading_1
@@ -57,7 +57,7 @@ import org.jetbrains.compose.resources.stringResource
 // under the pointer gave at that moment: a press can clear a selection before the menu is drawn.
 // keepsTheFocus for a menu opened over a text being typed in, which keeps its caret, its selection
 // and the keys, as the toolbar's buttons leave them; isRightClick for one a right click opened
-internal data class OpenItemMenu(
+data class OpenItemMenu(
     val key: String,
     val depth: Int,
     val downUptimeMillis: Long,
@@ -68,7 +68,7 @@ internal data class OpenItemMenu(
 )
 
 // Coordinates open menus across nested areas so only the innermost menu opens
-internal class ItemMenuState {
+class ItemMenuState {
     var openMenu by mutableStateOf<OpenItemMenu?>(null)
         private set
 
@@ -175,9 +175,9 @@ class PaneTextEntries(val entries: List<NoteeMenuEntry>, val isTypedIn: Boolean)
 val LocalPaneTextMenus = staticCompositionLocalOf<PaneTextMenus?> { null }
 
 // The pane's menus and how deep the current area is, for an element that opens a menu of its own
-internal class PaneMenuScope(val menus: ItemMenuState, val depth: Int)
+class PaneMenuScope(val menus: ItemMenuState, val depth: Int)
 
-internal val LocalPaneMenuScope = staticCompositionLocalOf<PaneMenuScope?> { null }
+val LocalPaneMenuScope = staticCompositionLocalOf<PaneMenuScope?> { null }
 
 // Wraps a rendered pane item: its menu opens on a right click or a long press
 @Composable
@@ -215,7 +215,7 @@ internal val LocalPaneItemMenuEntries = staticCompositionLocalOf<List<NoteeMenuE
 
 // « Insérer » of the item an area is in, written under the item: a table's cells offer it in their
 // own menus, and a text's « Lier une note » writes there
-internal class PaneItemInsert(val entry: NoteeMenuEntry.SubMenu, val onInsert: (PaneInsertKind) -> Unit)
+class PaneItemInsert(val entry: NoteeMenuEntry.SubMenu, val onInsert: (PaneInsertKind) -> Unit)
 
 internal val LocalPaneItemInsert = staticCompositionLocalOf<PaneItemInsert?> { null }
 
@@ -256,7 +256,7 @@ internal fun PaneItemPartMenuArea(
 // The entries of an item's menu. A lot that gives an item more to do adds them here, by the item's
 // kind, above Modifier dans l'éditeur, which every item has
 @Composable
-internal fun paneItemMenuEntries(
+fun paneItemMenuEntries(
     item: CompositionItem,
     onEditInEditor: (String) -> Unit,
     insert: PaneItemInsert? = paneItemInsert(item),

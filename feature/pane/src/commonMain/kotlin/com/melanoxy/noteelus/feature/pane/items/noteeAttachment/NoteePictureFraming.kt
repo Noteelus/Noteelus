@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_CROP
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.core.notee.noteeTileCropValue
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePictureRatios
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSlider
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.resources.Res

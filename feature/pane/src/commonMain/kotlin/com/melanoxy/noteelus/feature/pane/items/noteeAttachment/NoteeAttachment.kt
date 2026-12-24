@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
-import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -76,7 +76,7 @@ import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.feature.shell.drive.AttachmentShareIconButton
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
@@ -86,8 +86,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescr
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.core.common.FileType
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
-import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.suppressPaneBlockClick
 import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
 import com.melanoxy.noteelus.core.designsystem.theme.BigIconSize
 import com.melanoxy.noteelus.core.designsystem.theme.IconSize
@@ -103,8 +103,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureFrame
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePictureCollage
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePictureFrame
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -903,7 +903,7 @@ internal fun attachmentExtensionOf(storedName: String): String {
     return if (ext.any { it.isWhitespace() }) "" else ext
 }
 
-internal fun attachmentLabelWithExtension(
+fun attachmentLabelWithExtension(
     alt: String,
     storedName: String,
     fallbackExtension: String = "",
@@ -1069,7 +1069,7 @@ internal fun NoteeAttachmentEditableName(
 }
 
 // 1:05, or 1:02:05 past an hour
-internal fun noteeTimeOf(millis: Long): String {
+fun noteeTimeOf(millis: Long): String {
     val seconds = (millis / 1000).coerceAtLeast(0)
     val hours = seconds / 3600
     val minutes = seconds / 60 % 60

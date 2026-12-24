@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.core.notee.NoteePaneText
 import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
+import com.melanoxy.noteelus.feature.pane.typed
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

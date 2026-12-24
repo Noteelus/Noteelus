@@ -27,6 +27,8 @@ import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionCopiedText
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionReplace
 import com.melanoxy.noteelus.core.notee.noteeShownRangeInBlock
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp

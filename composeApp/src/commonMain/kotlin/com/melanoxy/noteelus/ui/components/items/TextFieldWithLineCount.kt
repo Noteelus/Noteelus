@@ -1,7 +1,18 @@
 package com.melanoxy.noteelus.ui.components.items
 
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
+import com.melanoxy.noteelus.feature.pane.DrawnRemoteCursor
+import com.melanoxy.noteelus.feature.pane.EditorFolds
+import com.melanoxy.noteelus.feature.pane.EditorLayout
+import com.melanoxy.noteelus.feature.pane.EditorResultsWay
+import com.melanoxy.noteelus.feature.pane.EditorShownResults
+import com.melanoxy.noteelus.feature.pane.EditorTableKeys
+import com.melanoxy.noteelus.feature.pane.EditorTableScrolls
+import com.melanoxy.noteelus.feature.pane.EditorTablesRef
+import com.melanoxy.noteelus.feature.pane.EditorTablesTransformation
+import com.melanoxy.noteelus.feature.pane.EditorUnfolded
+import com.melanoxy.noteelus.feature.pane.EditorView
+import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
 
 import com.melanoxy.noteelus.core.designsystem.utils.NoSuggestions
 import androidx.compose.ui.unit.dp
@@ -35,6 +46,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import com.melanoxy.noteelus.core.designsystem.linkField.NoteeLinkField
+import com.melanoxy.noteelus.feature.pane.drawRemoteCursorCarets
+import com.melanoxy.noteelus.feature.pane.drawRemoteCursorSelections
+import com.melanoxy.noteelus.feature.pane.editorValueAfterShownEdit
+import com.melanoxy.noteelus.feature.pane.lanPeerColor
+import com.melanoxy.noteelus.feature.pane.shownAnnotated
 import com.melanoxy.noteelus.ui.screens.editor.EditorLinkField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +69,7 @@ import com.melanoxy.noteelus.core.database.model.isPasteKey
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.screens.composition.landingLine
+import com.melanoxy.noteelus.feature.pane.landingLine
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned

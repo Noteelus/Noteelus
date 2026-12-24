@@ -15,6 +15,16 @@ import com.melanoxy.noteelus.core.notee.NoteePaneText
 import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.core.notee.NoteeCalloutType
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.NoteeFocusRequest
+import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownKey
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextEditor
+import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
+import com.melanoxy.noteelus.feature.pane.PANE_DETAILS_EMPTY_BODY_TAG
+import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

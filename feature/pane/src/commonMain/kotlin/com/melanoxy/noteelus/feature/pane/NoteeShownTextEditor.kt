@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.core.notee.format.withoutLink
 
 // The tag over each group of a shown text the caret steps over as one character: a value, a chip,
 // the → of ->, the label of a directive Notee 1 does not know
-internal const val NOTEE_ATOMIC_TAG = "notee-atomic"
+const val NOTEE_ATOMIC_TAG = "notee-atomic"
 
 // What a text of the pane that is typed in can write into the note: a paragraph in lot 6e, a title,
 // an item of a list or a quote in 6f. The shown text and the block come from the same parse
@@ -111,8 +111,8 @@ enum class NoteeShownKey { Enter, BackspaceAtStart, Tab, ShiftTab, EnterRefused 
 // Each request is its own object, so that the field takes it once
 class NoteeFocusRequest(var caret: Int, val selectsAll: Boolean = false, val fromEnd: Boolean = false) {
     // What was typed in the text the focus left before this one took it, typed here once taken
-    internal val held = StringBuilder()
-    internal var isTaken = false
+    val held = StringBuilder()
+    var isTaken = false
 }
 
 // What a write did: Written with the block and the shown text once written, Refused when the note
@@ -138,7 +138,7 @@ internal class NoteeShownBurst(
 
 // What a text of the pane holds while it is typed in, apart from Compose: what it shows, what it
 // last wrote, the burst being typed and the text being composed by an input method
-internal class NoteeShownTextEditor(
+class NoteeShownTextEditor(
     private var shown: AnnotatedString,
     private var block: NoteePaneBlock?,
     var editing: NoteeShownEditing,
@@ -735,7 +735,7 @@ internal fun collapseSingleLinePaste(text: String): String =
 // The one change from old to new: from until to of old replaced by the text typed. caret is where the
 // field put the caret in new, at the end of what was typed, so that a letter typed among the same
 // letters is placed where it was typed
-internal fun editOf(old: String, new: String, caret: Int): Triple<Int, Int, String> {
+fun editOf(old: String, new: String, caret: Int): Triple<Int, Int, String> {
     val after = new.length - caret
     if (caret in 0..new.length && after <= old.length && old.endsWith(new.substring(caret))) {
         val to = old.length - after

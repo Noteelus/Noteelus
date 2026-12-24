@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle
+package com.melanoxy.noteelus.feature.pane.items.noteeTitle
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
@@ -11,8 +11,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
+import com.melanoxy.noteelus.feature.pane.NoteeInlineText
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
 import com.melanoxy.noteelus.core.designsystem.theme.CompactPaneWidth
 import com.melanoxy.noteelus.core.designsystem.theme.LocalPaneLineSpacing
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

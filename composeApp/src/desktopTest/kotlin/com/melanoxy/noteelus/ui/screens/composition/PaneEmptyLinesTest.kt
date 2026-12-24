@@ -9,6 +9,12 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.NoteeShownKey
+import com.melanoxy.noteelus.feature.pane.isAnEmptyLine
+import com.melanoxy.noteelus.feature.pane.replaceKeepingSelection
+import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize

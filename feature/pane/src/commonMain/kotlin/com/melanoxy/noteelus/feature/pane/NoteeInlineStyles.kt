@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
@@ -29,9 +29,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import com.melanoxy.noteelus.ui.components.items.DrawnRemoteCursor
-import com.melanoxy.noteelus.ui.components.items.drawRemoteCursorCarets
-import com.melanoxy.noteelus.ui.components.items.drawRemoteCursorSelections
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -72,14 +69,14 @@ private fun linkStylesOf(colors: NoteeColors) = TextLinkStyles(
 )
 
 // The colour behind the text of :hl[text], as a highlighter leaves it
-internal val NoteeHighlightColor = CanaryYellowColor.copy(alpha = 0.4f)
+val NoteeHighlightColor = CanaryYellowColor.copy(alpha = 0.4f)
 
 // The tag over the text of a directive whose name Notee 1 does not know, and its name. The text is
 // shown plain, underlined with dots by NoteeInlineText
-internal const val NOTEE_UNKNOWN_DIRECTIVE_TAG = "notee-unknown-directive"
+const val NOTEE_UNKNOWN_DIRECTIVE_TAG = "notee-unknown-directive"
 
 // The tag over a chip in place of a value, as #NOM? budjet ?
-internal const val NOTEE_CHIP_TAG = "notee-chip"
+const val NOTEE_CHIP_TAG = "notee-chip"
 
 internal val LocalPaneSearch = staticCompositionLocalOf<SearchBarEditorUiState?> { null }
 
@@ -87,7 +84,7 @@ internal val LocalPaneSearch = staticCompositionLocalOf<SearchBarEditorUiState?>
 // opens it through the LocalUriHandler of the pane
 // valueOf: what a $name or a ${formula} shows; without it, they show as typed
 // colors: the theme's, built outside composition by the pane's ViewModel; light by default
-internal fun noteeStyledText(
+fun noteeStyledText(
     text: String,
     valueOf: ((String) -> NoteeShownValue)? = null,
     colors: NoteeColors = lightNoteeColors(),
@@ -96,7 +93,7 @@ internal fun noteeStyledText(
     else noteeStyledTextOf(parseNoteeInline(text, valueOf), colors)
 
 // The same, from the text once read
-internal fun noteeStyledTextOf(inline: NoteeInline, colors: NoteeColors): AnnotatedString {
+fun noteeStyledTextOf(inline: NoteeInline, colors: NoteeColors): AnnotatedString {
     if (inline.spans.isEmpty()) return AnnotatedString(inline.text)
     val linkStyles = linkStylesOf(colors)
     return buildAnnotatedString {
@@ -127,13 +124,13 @@ private fun AnnotatedString.Builder.addChipStyle(start: Int, end: Int) {
 }
 
 // A chip on its own, as a cell shows it
-internal fun noteeChipText(text: String): AnnotatedString = buildAnnotatedString {
+fun noteeChipText(text: String): AnnotatedString = buildAnnotatedString {
     append(text)
     addChipStyle(0, text.length)
 }
 
 // The tint the toolbar shows for each colour, which a cell's background is a soft wash of
-internal fun NoteeColor.tint() = when (this) {
+fun NoteeColor.tint() = when (this) {
     NoteeColor.Red -> PhoenixRedColor
     NoteeColor.Green -> ForestGreenColor
     NoteeColor.Blue -> ElectricBlueColor

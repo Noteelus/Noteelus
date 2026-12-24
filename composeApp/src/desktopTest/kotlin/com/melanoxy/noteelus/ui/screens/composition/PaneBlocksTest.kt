@@ -4,8 +4,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.DetailsBodyBottom
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.DetailsOutline
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.PaneInsertKind
+import com.melanoxy.noteelus.feature.pane.items.noteeDetails.DetailsBodyBottom
+import com.melanoxy.noteelus.feature.pane.items.noteeDetails.DetailsOutline
+import com.melanoxy.noteelus.feature.pane.writePaneMove
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

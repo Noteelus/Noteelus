@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -99,7 +99,6 @@ import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Italic
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Link
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Strikethrough
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Underline
-import com.melanoxy.noteelus.ui.screens.composition.PaneInsertKind
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
 import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

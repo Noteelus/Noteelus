@@ -49,7 +49,7 @@ import com.melanoxy.noteelus.core.designsystem.toolbar.ResponsiveToolbarStyle
 import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarDropDownMenu
 import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import com.melanoxy.noteelus.core.designsystem.toolbar.spacerDotShift
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.fadedAtTheCutEdges
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.fadedAtTheCutEdges
 import com.melanoxy.noteelus.core.designsystem.scroller.DefaultSpaceExploreScrollbarStyle
 import com.melanoxy.noteelus.core.designsystem.scroller.DefaultToolbarScrollbarStyle
 import com.melanoxy.noteelus.core.designsystem.scroller.HorizontalScrollbar

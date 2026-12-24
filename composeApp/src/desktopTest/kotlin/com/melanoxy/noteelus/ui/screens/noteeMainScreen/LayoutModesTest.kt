@@ -16,9 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
-import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
-import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
+import com.melanoxy.noteelus.feature.pane.LocalWindowTitleBarHostsMaximizedNoteHeader
+import com.melanoxy.noteelus.feature.pane.PaneNoteHeader
+import com.melanoxy.noteelus.feature.pane.PaneNoteHeaderController
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.feature.shell.window.MacTitleBar
 import com.melanoxy.noteelus.feature.shell.window.MacTitleBarHeight

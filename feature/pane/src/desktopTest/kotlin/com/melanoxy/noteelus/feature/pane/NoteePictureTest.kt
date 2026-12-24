@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.feature.pane
 
 import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_RATIO
 import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_RATIO_ORIGINAL
@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.core.notee.noteeVideoLookOf
 import com.melanoxy.noteelus.core.notee.noteeVideoPosterValue
 import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.core.notee.withNoteeEdits
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteePictureDecodeSize
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.noteePictureDecodeSize
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

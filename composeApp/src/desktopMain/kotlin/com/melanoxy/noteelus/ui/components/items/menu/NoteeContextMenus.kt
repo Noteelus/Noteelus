@@ -29,7 +29,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Clipboard
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.SelectAll
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTextMenus
+import com.melanoxy.noteelus.feature.pane.LocalPaneTextMenus
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.menu_text_copy
 import com.melanoxy.noteelus.core.resources.menu_text_cut

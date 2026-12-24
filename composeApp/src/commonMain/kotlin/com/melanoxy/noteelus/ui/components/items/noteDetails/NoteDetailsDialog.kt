@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.database.model.NoteMediaStorage
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.attachmentLabelWithExtension
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.attachmentLabelWithExtension
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack

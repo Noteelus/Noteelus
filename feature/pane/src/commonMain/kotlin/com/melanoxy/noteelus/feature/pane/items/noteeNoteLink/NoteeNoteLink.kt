@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink
+package com.melanoxy.noteelus.feature.pane.items.noteeNoteLink
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage
+package com.melanoxy.noteelus.feature.pane.items.noteePictureCollage
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -37,11 +37,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeRoundControl
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeTouchTarget
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeRoundControl
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeTouchTarget
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Pause
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
+import com.melanoxy.noteelus.feature.pane.LocalPaneBlocks
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +65,7 @@ internal const val TAP_SHOWN_MILLIS = 3_000L
 
 // Réglages' « Animer les GIF », as the app gives it. Without it, as in a test of the pane alone, a
 // gif plays
-internal val LocalNoteeAnimatesGifs = staticCompositionLocalOf<StateFlow<Boolean>?> { null }
+val LocalNoteeAnimatesGifs = staticCompositionLocalOf<StateFlow<Boolean>?> { null }
 
 // A gif is known by its extension, as FileType reads every other kind
 internal fun isNoteeGifName(path: String) = path.endsWith(".gif", ignoreCase = true)
@@ -144,7 +144,7 @@ internal fun rememberNoteeGif(path: String, decodeSize: Pair<Int?, Int?>): Notee
     val window = LocalWindowInfo.current
     val size by rememberUpdatedState(decodeSize)
     // Under the large view a gif of the pane is hidden: it is closed as off the screen
-    val large = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer.current
+    val large = com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalNoteeLargeViewer.current
     LaunchedEffect(gif, window, large) {
         snapshotFlow { gif.isSeen && large?.isOpen != true }.collectLatest { isSeen ->
             if (!isSeen) return@collectLatest

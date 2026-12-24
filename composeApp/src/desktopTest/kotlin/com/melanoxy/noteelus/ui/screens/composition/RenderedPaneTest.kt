@@ -9,9 +9,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.CompositionUiState
+import com.melanoxy.noteelus.feature.pane.NOTEE_UNKNOWN_DIRECTIVE_TAG
+import com.melanoxy.noteelus.feature.pane.NoteeHighlightColor
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.NoteeGraphChipUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeCellWritten
 import com.melanoxy.noteelus.core.platform.NoteeKeyInfo
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp

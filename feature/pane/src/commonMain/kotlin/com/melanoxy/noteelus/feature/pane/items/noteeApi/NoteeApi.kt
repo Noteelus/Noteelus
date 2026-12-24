@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi
+package com.melanoxy.noteelus.feature.pane.items.noteeApi
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column

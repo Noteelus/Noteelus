@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.platform.UriHandler
 import com.melanoxy.noteelus.core.common.resolveAppDataDirectory
@@ -14,7 +14,6 @@ import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
 import com.melanoxy.noteelus.core.platform.LinkBrowserPreferences
 import com.melanoxy.noteelus.core.platform.LinkBrowserScope
 import com.melanoxy.noteelus.core.platform.isWebUrl
-import com.melanoxy.noteelus.ui.screens.composition.NoteeUriHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

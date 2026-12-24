@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.searchBar
+package com.melanoxy.noteelus.feature.pane.searchBar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

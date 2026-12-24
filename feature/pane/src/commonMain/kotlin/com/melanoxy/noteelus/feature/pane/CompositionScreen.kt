@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWebClip.NoteeWebClipCard
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
+import com.melanoxy.noteelus.feature.pane.items.noteeNoteLink.NoteeNoteLink
+import com.melanoxy.noteelus.feature.pane.items.noteeWebClip.NoteeWebClipCard
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.isVideoCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -92,19 +92,14 @@ import com.melanoxy.noteelus.core.database.model.isPasteKey
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
-import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
-import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.LocalIsDrawerOpen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
-import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
-import com.melanoxy.noteelus.ui.components.scroller.bringMatchIntoPane
-import com.melanoxy.noteelus.ui.components.items.LocalPaneRemoteCursors
-import com.melanoxy.noteelus.ui.components.items.PaneRemoteCursors
+import com.melanoxy.noteelus.feature.pane.searchBar.SearchBarEditor
+import com.melanoxy.noteelus.feature.pane.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -113,22 +108,22 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApi
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysDialog
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeBanner.NoteeBanner
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.NoteeDetails
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivider.NoteeDivider
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeFrame.NoteeFrame
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeUnknown.NoteeUnknown
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.NoteeCallout
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
+import com.melanoxy.noteelus.feature.pane.items.noteeCode.NoteeCode
+import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApi
+import com.melanoxy.noteelus.feature.pane.items.noteeKeys.NoteeKeysDialog
+import com.melanoxy.noteelus.feature.pane.items.noteeVariable.NoteeVariable
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachment
+import com.melanoxy.noteelus.feature.pane.items.noteeBanner.NoteeBanner
+import com.melanoxy.noteelus.feature.pane.items.noteeDetails.NoteeDetails
+import com.melanoxy.noteelus.feature.pane.items.noteeDivider.NoteeDivider
+import com.melanoxy.noteelus.feature.pane.items.noteeFrame.NoteeFrame
+import com.melanoxy.noteelus.feature.pane.items.noteeUnknown.NoteeUnknown
+import com.melanoxy.noteelus.feature.pane.items.noteeError.NoteeError
+import com.melanoxy.noteelus.feature.pane.items.noteeList.NoteeList
+import com.melanoxy.noteelus.feature.pane.items.noteeCallout.NoteeCallout
+import com.melanoxy.noteelus.feature.pane.items.noteeQuote.NoteeQuote
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTable
+import com.melanoxy.noteelus.feature.pane.items.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.core.designsystem.trafficLightControls.TrafficLightControls
 import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -138,28 +133,22 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.SmallIconSize
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import com.melanoxy.noteelus.ui.components.scroller.PaneSources
-import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
 import com.melanoxy.noteelus.core.designsystem.utils.KeptScroll
 import com.melanoxy.noteelus.core.designsystem.utils.LocalKeptScroll
 import com.melanoxy.noteelus.core.designsystem.utils.rememberKeptLazyListState
 import com.melanoxy.noteelus.core.designsystem.scroller.DefaultMaterialScrollbarStyle
-import com.melanoxy.noteelus.ui.components.scroller.SyncSide
-import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
 import com.melanoxy.noteelus.core.designsystem.scroller.VerticalScrollbar
-import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
-import com.melanoxy.noteelus.ui.components.scroller.leadsTheScrollbar
 import com.melanoxy.noteelus.core.designsystem.scroller.rememberAutoHideScrollbarAlpha
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.RememberObserver
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.PendingPdfJumpBridge
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeEntriesOf
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalNoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeView
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.PendingPdfJumpBridge
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeLargeEntriesOf
 import androidx.compose.runtime.collectAsState
 import com.melanoxy.noteelus.core.database.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.core.database.model.EditorFont
@@ -176,11 +165,11 @@ import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 
 
-internal class PaneViewport(val scrollState: LazyListState) {
+class PaneViewport(val scrollState: LazyListState) {
     var listCoordinates: LayoutCoordinates? = null
 }
 
-internal val LocalPaneViewport = staticCompositionLocalOf<PaneViewport?> { null }
+val LocalPaneViewport = staticCompositionLocalOf<PaneViewport?> { null }
 internal val LocalPaneTopItemKey = staticCompositionLocalOf<String?> { null }
 internal val LocalPaneTopItemIndex = staticCompositionLocalOf<Int> { -1 }
 
@@ -958,7 +947,7 @@ private fun isBelowTheLastBlock(state: LazyListState, y: Float, topPadding: Floa
 
 // One item of the rendered pane, as the note shows it
 @Composable
-internal fun NoteeCompositionItem(
+fun NoteeCompositionItem(
     item: CompositionItem,
     onEditInEditor: ((String) -> Unit)? = null,
     onOpenEmptyDetails: ((String) -> Unit)? = null,
@@ -1289,7 +1278,7 @@ private fun withPlacedParagraph(items: List<CompositionItem>, placed: PlacedPara
 // Opens the links of the rendered pane through the note's chosen browser (if any) or the platform default.
 // Compose catches only some of what the platform throws: an address it cannot read on desktop, or no
 // browser on Android, would end the app
-internal class NoteeUriHandler(
+class NoteeUriHandler(
     private val platformUriHandler: UriHandler,
     private val openInPreferredBrowser: ((String) -> Boolean)? = null,
 ) : UriHandler {
@@ -1306,9 +1295,9 @@ internal class NoteeUriHandler(
 }
 
 // Whether an item is an empty line of the note, which no handle moves
-internal const val PANE_DETAILS_EMPTY_BODY_TAG = "pane_details_empty_body"
+const val PANE_DETAILS_EMPTY_BODY_TAG = "pane_details_empty_body"
 
-internal val CompositionItem.isAnEmptyLine get() = this is CompositionItem.Text && isEmptyLine
+val CompositionItem.isAnEmptyLine get() = this is CompositionItem.Text && isEmptyLine
 private val CompositionItem.isNewParagraph get() = this is CompositionItem.Text && isNew
 
 private val CompositionItem.isNonTextBlock: Boolean

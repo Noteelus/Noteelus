@@ -34,9 +34,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
-import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
-import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
+import com.melanoxy.noteelus.feature.pane.LocalWindowTitleBarHostsMaximizedNoteHeader
+import com.melanoxy.noteelus.feature.pane.PaneNoteHeader
+import com.melanoxy.noteelus.feature.pane.PaneNoteHeaderController
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -611,12 +611,12 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             }
             // Compose's own right-click menus take the app's look and language
             val fullScreenController = remember(windowState) {
-                com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.DesktopWindowFullScreenController(windowState)
+                com.melanoxy.noteelus.feature.pane.items.noteeAttachment.DesktopWindowFullScreenController(windowState)
             }
             val app = @Composable {
                 ProvideNoteeContextMenus {
                     CompositionLocalProvider(
-                        com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalDesktopWindowFullScreenController provides fullScreenController,
+                        com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalDesktopWindowFullScreenController provides fullScreenController,
                     ) {
                         App(
                             appConfiguration = AppConfiguration(

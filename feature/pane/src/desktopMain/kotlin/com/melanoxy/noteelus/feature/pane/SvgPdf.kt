@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType

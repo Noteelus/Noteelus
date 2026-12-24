@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
@@ -12,7 +12,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 
-internal actual fun ImageBitmap.readArgb(into: IntArray, offset: Int) {
+actual fun ImageBitmap.readArgb(into: IntArray, offset: Int) {
     readPixels(into, bufferOffset = offset)
 }
 
@@ -28,7 +28,7 @@ private fun bgraBytesOf(pixels: IntArray): ByteArray {
     return bytes
 }
 
-internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray {
+actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray {
     val bytes = bgraBytesOf(pixels)
     val image = Image.makeRaster(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, width * 4)
     try {
@@ -38,7 +38,7 @@ internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: I
     }
 }
 
-internal actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap {
+actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap {
     val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
     return Bitmap().apply {
         allocPixels(info)

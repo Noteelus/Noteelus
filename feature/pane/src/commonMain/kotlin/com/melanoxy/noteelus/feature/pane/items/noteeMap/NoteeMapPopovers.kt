@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
+package com.melanoxy.noteelus.feature.pane.items.noteeMap
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -91,7 +91,7 @@ import com.melanoxy.noteelus.core.filekit.exif.readMapPhotoExif
 import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.noteeGraphColorOf
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
@@ -112,11 +112,11 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.common.normalizeHexColor
 import com.melanoxy.noteelus.core.designsystem.theme.toNoteeColorCode
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.BelowOrAbove
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.HeightRow
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.SheetPosition
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.TitleField
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.colorNameOf
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.BelowOrAbove
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.HeightRow
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.SheetPosition
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.TitleField
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.colorNameOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

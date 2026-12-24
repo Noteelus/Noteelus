@@ -15,6 +15,13 @@ import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.notee.parseNoteeInlineWithMap
 import com.melanoxy.noteelus.core.notee.readsAsNoteeParagraphs
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownKey
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextEditor
+import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
+import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.runBlocking

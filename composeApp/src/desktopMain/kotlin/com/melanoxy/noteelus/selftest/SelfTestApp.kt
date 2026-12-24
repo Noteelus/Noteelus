@@ -14,8 +14,8 @@ import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus
+import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

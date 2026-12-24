@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable
+package com.melanoxy.noteelus.feature.pane.items.noteeVariable
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,11 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
-import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
+import com.melanoxy.noteelus.feature.pane.NoteeInlineText
+import com.melanoxy.noteelus.feature.pane.LocalPaneBlocks
+import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.suppressPaneBlockClick
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
 import com.melanoxy.noteelus.core.designsystem.theme.BigTextSize

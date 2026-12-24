@@ -6,6 +6,13 @@ import com.melanoxy.noteelus.core.notee.NoteePaneText
 import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
+import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownKey
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextEditor
+import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
+import com.melanoxy.noteelus.feature.pane.editOf
+import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking

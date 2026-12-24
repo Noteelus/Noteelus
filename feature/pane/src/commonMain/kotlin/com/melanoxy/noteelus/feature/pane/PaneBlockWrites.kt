@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
@@ -103,7 +103,7 @@ sealed class PanePieceTarget {
 
 // Where an item of the pane is in the text it was built from: its part's range, and the key of the
 // section that holds it, empty at the top of the note. The parts of one paragraph share its range
-internal data class PaneItemSource(val start: Int, val end: Int, val group: String) {
+data class PaneItemSource(val start: Int, val end: Int, val group: String) {
     val range get() = start until end
 }
 
@@ -171,7 +171,7 @@ enum class PaneInsertFamily(val label: StringResource, val icon: ImageVector, va
 
 // How the toolbar writes this kind on an empty line, with the words read in the app's language.
 // Null for what is written once chosen in a dialog: a picture, a file, the note linked
-internal fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>): ((TextAndSelection) -> TextAndSelection)? = when (this) {
+fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>): ((TextAndSelection) -> TextAndSelection)? = when (this) {
     PaneInsertKind.Text -> { line -> line }
     // The word to type over, then the toolbar's # on its line
     PaneInsertKind.Heading1 -> { line -> line.typed(words[0]).setHeading(1) }
@@ -195,7 +195,7 @@ internal fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>)
 // The words of « Insérer », of each kind and of each family, read once for the whole pane in the
 // app's language: the menu of each block is then made of them without reading a resource again.
 // The same words read again are the same labels: no menu is made again for them
-internal data class PaneInsertLabels(val insert: String, val kinds: kotlin.collections.List<String>, val families: kotlin.collections.List<String>)
+data class PaneInsertLabels(val insert: String, val kinds: kotlin.collections.List<String>, val families: kotlin.collections.List<String>)
 
 // Reads them into the pane's blocks. On its own, so that a note typed in, which draws the pane
 // again, reads nothing again
@@ -250,7 +250,7 @@ internal fun paneInsertMenuEntries(labels: PaneInsertLabels, onInsert: (PaneInse
 private fun TextAndSelection.marked(mark: String): TextAndSelection = typed(mark).let { it.copy(selection = TextRange(it.selection.max)) }
 
 // The text with a word typed at the cursor, selected
-internal fun TextAndSelection.typed(word: String): TextAndSelection {
+fun TextAndSelection.typed(word: String): TextAndSelection {
     val at = selection.min
     return TextAndSelection(text.substring(0, at) + word + text.substring(at), TextRange(at, at + word.length))
 }
@@ -258,7 +258,7 @@ internal fun TextAndSelection.typed(word: String): TextAndSelection {
 // The new block a toolbar function writes after the part at after, and where its selection goes in
 // the block. It runs on the note itself, with an empty line there, so that a field gets a name no
 // other field has. Null when the function wrote anything outside that line
-internal fun paneBlockOf(text: String, after: IntRange, write: (TextAndSelection) -> TextAndSelection): Pair<String, TextRange>? {
+fun paneBlockOf(text: String, after: IntRange, write: (TextAndSelection) -> TextAndSelection): Pair<String, TextRange>? {
     var at = after.last + 1
     while (!isNoteeLineEnd(text, at)) at++
     val nl = when {
@@ -304,7 +304,7 @@ internal fun paneBlockAt(text: String, emptyLineAt: Int, write: (TextAndSelectio
 // Writes the block a toolbar function gives after the part at the place, with a blank line on each
 // side, in one step of Annuler, and selects in the editor what the toolbar would. Nothing is written
 // unless the note is still the text the place was chosen in. False when nothing was
-internal fun NoteEditorSession.writePaneInsert(place: PanePlace, write: (TextAndSelection) -> TextAndSelection): Boolean {
+fun NoteEditorSession.writePaneInsert(place: PanePlace, write: (TextAndSelection) -> TextAndSelection): Boolean {
     if (editorStateFlow.value.bufferId != place.bufferId || editorStateFlow.value.textFieldValue.text != place.text) return false
     if (place.after.isEmpty() && place.emptyLineAt == null) return writeIntoANoteWithNoBlock(place, write)
     val (block, selection) = (if (place.emptyLineAt != null) paneBlockAt(place.text, place.emptyLineAt, write) else paneBlockOf(place.text, place.after, write)) ?: return false
@@ -346,11 +346,11 @@ private fun NoteEditorSession.writeIntoANoteWithNoBlock(place: PanePlace, write:
 }
 
 // Whether the note has no block: nothing, or blank lines
-internal fun isANoteWithNoBlock(text: String): Boolean = parseNoteeBlocks(text).all { it is NoteeBlock.Blank }
+fun isANoteWithNoBlock(text: String): Boolean = parseNoteeBlocks(text).all { it is NoteeBlock.Blank }
 
 // Moves the part at moved next to the part at target, after or before it, in one step of Annuler.
 // Nothing is written unless the note is still this text and both are parts of one list in it
-internal fun NoteEditorSession.writePaneMove(bufferId: Long, text: String, moved: IntRange, target: IntRange, after: Boolean): Boolean {
+fun NoteEditorSession.writePaneMove(bufferId: Long, text: String, moved: IntRange, target: IntRange, after: Boolean): Boolean {
     if (editorStateFlow.value.bufferId != bufferId || editorStateFlow.value.textFieldValue.text != text) return false
     val edits = noteeBlockMoveEdits(text, moved, target, after) ?: return false
     return writeNoteEdits(bufferId, text, edits)
@@ -358,7 +358,7 @@ internal fun NoteEditorSession.writePaneMove(bufferId: Long, text: String, moved
 
 // Moves one line of a paragraph or one item of a list, as its handle took it, in one step of
 // Annuler. Nothing is written unless the note is still this text and reads as the move means
-internal fun NoteEditorSession.writePanePieceMove(bufferId: Long, text: String, piece: NoteePiece, landing: NoteePieceLanding): Boolean {
+fun NoteEditorSession.writePanePieceMove(bufferId: Long, text: String, piece: NoteePiece, landing: NoteePieceLanding): Boolean {
     if (editorStateFlow.value.bufferId != bufferId || editorStateFlow.value.textFieldValue.text != text) return false
     val edits = noteePieceMoveEdits(text, piece, landing) ?: return false
     return writeNoteEdits(bufferId, text, edits)

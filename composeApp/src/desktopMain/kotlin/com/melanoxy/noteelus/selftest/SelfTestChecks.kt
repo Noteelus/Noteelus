@@ -42,10 +42,10 @@ import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
 import com.melanoxy.noteelus.core.filekit.core.platform.windows.jna.Shell32
 import com.melanoxy.noteelus.core.common.formatLocalDate
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
-import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
-import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
-import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.NoteSnapshotHost
+import com.melanoxy.noteelus.feature.pane.NoteSnapshotter
 import com.melanoxy.noteelus.core.designsystem.theme.AppLanguageEnvironment
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

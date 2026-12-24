@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage
+package com.melanoxy.noteelus.feature.pane.items.noteePictureCollage
 
 import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
@@ -169,18 +169,18 @@ class NoteeMosaicLayoutTest {
     // quarter; pushed against its right edge, its right part
     @Test
     fun theFramedPartKeepsTheTilesShapeAndStaysInThePicture() {
-        val cover = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTileWindowOf(2f, 1f, null)
+        val cover = com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeTileWindowOf(2f, 1f, null)
         assertEquals(com.melanoxy.noteelus.core.notee.NoteePictureCrop(0.25f, 0f, 0.5f, 1f), cover)
-        val zoomed = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeWindowZoomed(cover, cover, 2f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f))
+        val zoomed = com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeWindowZoomed(cover, cover, 2f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f))
         assertEquals(com.melanoxy.noteelus.core.notee.NoteePictureCrop(0.375f, 0.25f, 0.25f, 0.5f), zoomed)
-        val pushed = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeWindowPanned(zoomed, 5f, 5f)
+        val pushed = com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeWindowPanned(zoomed, 5f, 5f)
         assertEquals(com.melanoxy.noteelus.core.notee.NoteePictureCrop(0.75f, 0.5f, 0.25f, 0.5f), pushed)
         // Never more than five times, never less than filling the tile
-        val most = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeWindowZoomed(cover, cover, 100f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f))
+        val most = com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeWindowZoomed(cover, cover, 100f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f))
         assertEquals(cover.width / 5, most.width, 0.0001f)
-        assertEquals(cover, com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeWindowZoomed(zoomed, cover, 0.01f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f)).copy(left = 0.25f, top = 0f))
+        assertEquals(cover, com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeWindowZoomed(zoomed, cover, 0.01f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f)).copy(left = 0.25f, top = 0f))
         // A crop already written fills the tile from its middle, as the tile shows it
-        val cropped = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTileWindowOf(2f, 2f, com.melanoxy.noteelus.core.notee.NoteePictureCrop(0f, 0f, 0.5f, 1f))
+        val cropped = com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeTileWindowOf(2f, 2f, com.melanoxy.noteelus.core.notee.NoteePictureCrop(0f, 0f, 0.5f, 1f))
         assertEquals(com.melanoxy.noteelus.core.notee.NoteePictureCrop(0f, 0.25f, 0.5f, 0.5f), cropped)
     }
 

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeUnknown
+package com.melanoxy.noteelus.feature.pane.items.noteeUnknown
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column

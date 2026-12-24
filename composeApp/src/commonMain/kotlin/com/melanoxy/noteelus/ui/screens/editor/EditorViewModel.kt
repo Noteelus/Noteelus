@@ -172,9 +172,9 @@ import com.melanoxy.noteelus.core.notee.code.utils.SearchOptionType
 import com.melanoxy.noteelus.core.designsystem.toolbar.DropDownItem
 import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
-import com.melanoxy.noteelus.ui.screens.composition.PanePlace
-import com.melanoxy.noteelus.ui.screens.composition.writePaneInsert
-import com.melanoxy.noteelus.ui.screens.composition.typed
+import com.melanoxy.noteelus.feature.pane.PanePlace
+import com.melanoxy.noteelus.feature.pane.writePaneInsert
+import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.NoteLink

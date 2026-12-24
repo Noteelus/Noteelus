@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -72,7 +72,7 @@ import kotlin.math.roundToInt
 // One row: from its top to its bottom, the middle of its first line where its handle stands, where
 // its text starts, or its mark for an item, its level, and the last row it takes: an item takes the
 // items under it
-internal data class PaneRow(
+data class PaneRow(
     val top: Float,
     val bottom: Float,
     val lineCenter: Float,
@@ -82,10 +82,10 @@ internal data class PaneRow(
 )
 
 // What a handle under the pointer, or a drag, or a menu open lights: the whole block for no piece
-internal data class PaneLit(val key: String, val piece: PanePiece?)
+data class PaneLit(val key: String, val piece: PanePiece?)
 
 // The rows of one block, as the paragraph or the list inside its frame last laid them out
-internal class PaneRows {
+class PaneRows {
     // The frame they are measured in
     var frame: LayoutCoordinates? = null
 

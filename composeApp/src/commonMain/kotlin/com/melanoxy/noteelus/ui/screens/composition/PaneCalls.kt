@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.feature.pane.CompositionItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update

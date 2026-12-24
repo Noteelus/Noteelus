@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode
+package com.melanoxy.noteelus.feature.pane.items.noteeCode
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -54,10 +54,10 @@ import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Copy
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSearch
-import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
+import com.melanoxy.noteelus.feature.pane.LocalPaneSearch
+import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.LocalEditorFont

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -81,7 +81,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeGalleryPlace
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
@@ -110,7 +110,7 @@ private val BlockSpacing = MediumPadding
 // The handles, the + and the landing line of the rendered pane, shared by all its blocks. A desktop
 // shows a block's handle and + while the pointer is over it; a phone, on the block a long press
 // selected. Nothing is written while a block is dragged, and only on a drop somewhere else
-internal class PaneBlocks(val isTouch: Boolean) {
+class PaneBlocks(val isTouch: Boolean) {
 
     var onMove: (itemKey: String, targetKey: String, after: Boolean, seen: String?) -> Unit = { _, _, _, _ -> }
     var onMovePiece: (itemKey: String, piece: PanePiece, target: PanePieceTarget, seen: String?) -> Unit = { _, _, _, _ -> }
@@ -456,13 +456,13 @@ private const val FILES_DRAG_KEY = "\u0000files"
 
 // Where files dropped on the pane land: above the block with this key, under the last for null, or
 // into these pictures at the rank at
-internal class FilesLanding(val beforeKey: String?, val pictures: NoteeGalleryPlace? = null, val at: Int = 0, val afterKey: String? = null)
+class FilesLanding(val beforeKey: String?, val pictures: NoteeGalleryPlace? = null, val at: Int = 0, val afterKey: String? = null)
 
 // Pictures of the pane something can be dropped on: where its tiles are in the pane's list, and what
 // a drop at a rank writes. A mosaic of several takes a picture alone dragged onto it; files dropped
 // take a picture alone too, as the place of one tile. joinAt is the rank the dragged picture or the
 // files would take, drawn in the accent, read only where it is drawn
-internal class PaneGalleryTarget(
+class PaneGalleryTarget(
     val coordinates: () -> LayoutCoordinates?,
     val slots: () -> List<Rect>,
     val join: (picture: NoteeGalleryPlace, at: Int) -> Boolean,
@@ -495,7 +495,7 @@ internal class PaneGalleryTarget(
 // A block being dragged by its handle, in its list of blocks, and the gap it would land in. A piece
 // is one row of it, a line or an item, null for the whole block; it may land inside a block too.
 // takesEsc for a drag by a handle or a held row, which Esc cancels; a picture has its own
-internal class PaneDrag(
+class PaneDrag(
     val key: String,
     val groupId: String,
     val group: List<String>,
@@ -518,9 +518,9 @@ internal class PaneDrag(
 
 // A piece's place inside the block with key: before its row at before, at level for an item, and
 // where its line shows, in the block's frame
-internal class PaneInside(val key: String, val before: Int, val level: Int, val y: Float, val x: Float)
+class PaneInside(val key: String, val before: Int, val level: Int, val y: Float, val x: Float)
 
-internal val LocalPaneBlocks = staticCompositionLocalOf<PaneBlocks?> { null }
+val LocalPaneBlocks = staticCompositionLocalOf<PaneBlocks?> { null }
 
 // Monter and Descendre for the item's menu: null at the top or the bottom of its list
 internal class PaneBlockMoves(val up: (() -> Unit)?, val down: (() -> Unit)?)
@@ -542,7 +542,7 @@ internal val LocalPaneBlocksTaker = staticCompositionLocalOf<((PaneBlocks) -> Un
 
 // True for a test that plays a phone on the desktop: the pane's blocks are then a touch screen's.
 // Always null in the app, which asks the platform
-internal val LocalPaneIsTouch = staticCompositionLocalOf<Boolean?> { null }
+val LocalPaneIsTouch = staticCompositionLocalOf<Boolean?> { null }
 
 private fun Modifier.probed(probe: PaneBlockProbe?, key: String): Modifier = if (probe == null) this else this
     .layout { measurable, constraints ->
@@ -988,7 +988,7 @@ internal fun Modifier.fadedBy(alpha: State<Float>): Modifier = graphicsLayer {
 
 // A thin line in the accent across the block, at y from its top, with a dot where it starts. The
 // editor draws it from startX, where its text starts beside the line numbers
-internal fun DrawScope.landingLine(color: Color, y: Float, startX: Float = 0f, hasADot: Boolean = true) {
+fun DrawScope.landingLine(color: Color, y: Float, startX: Float = 0f, hasADot: Boolean = true) {
     val stroke = 2.dp.toPx()
     val dot = 3.dp.toPx()
     if (hasADot) drawCircle(color, radius = dot, center = Offset(startX + dot, y))

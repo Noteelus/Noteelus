@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -71,8 +71,8 @@ import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.feature.shell.drive.AttachmentShareIconButton
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePicture
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ExternalLink
@@ -82,8 +82,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.VolumeDown
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.VolumeOff
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.VolumeUp
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
-import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.LocalPaneBlocks
+import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
 import com.melanoxy.noteelus.core.designsystem.theme.BigIconSize
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.IconSize

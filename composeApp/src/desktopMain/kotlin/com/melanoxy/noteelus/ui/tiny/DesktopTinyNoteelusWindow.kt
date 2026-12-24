@@ -119,7 +119,7 @@ internal fun DesktopTinyNoteelusHost(
         val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
         val macInset = if (isMac() && !isFullScreen) 74.dp else 0.dp
         val fullScreenController = remember(windowState) {
-            com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.DesktopWindowFullScreenController(windowState)
+            com.melanoxy.noteelus.feature.pane.items.noteeAttachment.DesktopWindowFullScreenController(windowState)
         }
 
         AppLanguageEnvironment(appearance.language) {
@@ -130,7 +130,7 @@ internal fun DesktopTinyNoteelusHost(
             ) {
                 ProvideNoteeContextMenus {
                     androidx.compose.runtime.CompositionLocalProvider(
-                        com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalDesktopWindowFullScreenController provides fullScreenController,
+                        com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalDesktopWindowFullScreenController provides fullScreenController,
                     ) {
                         Box(Modifier.fillMaxSize()) {
                         TinyNoteelusScreen(

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -26,11 +26,11 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.MosaicGap
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeMosaicArrangement
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.MosaicGap
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteeMosaicArrangement
 import com.melanoxy.noteelus.core.designsystem.utils.awaitMoveBeyondTheSlop
 import com.melanoxy.noteelus.core.designsystem.utils.follow
-import com.melanoxy.noteelus.ui.screens.composition.PaneGalleryTarget
+import com.melanoxy.noteelus.feature.pane.PaneGalleryTarget
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 
 // How far past the mosaic's top or bottom edge a picture dragged out of it goes alone

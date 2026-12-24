@@ -297,7 +297,7 @@ class BorderFlowTest {
         val id = repository.createNote(NotePlace.Container(travail.id), "Photo", text, Uuid.random().toString())
         val session = repository.noteEditorSession
         session.openNote(id)
-        fun shown() = app.renderedItems.filterIsInstance<com.melanoxy.noteelus.ui.screens.composition.CompositionItem.Attachment>()
+        fun shown() = app.renderedItems.filterIsInstance<com.melanoxy.noteelus.feature.pane.CompositionItem.Attachment>()
             .flatMap { it.uiState.files }.singleOrNull()?.path
         app.waitUntil("the pane shows the plain picture, it shows ${shown()}") { shown() == plainPath }
 

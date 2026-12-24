@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.scroller
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -26,7 +26,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import com.melanoxy.noteelus.ui.components.items.EditorLayout
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneCursorPlacement
 import kotlinx.coroutines.currentCoroutineContext
@@ -145,7 +144,7 @@ class ScrollSync {
         paneEditVersion++
     }
 
-    internal fun onEditorTextPress() {
+    fun onEditorTextPress() {
         onHand(SyncSide.Editor, HandKind.Press, isAStart = true)
         editorCaretPressVersion++
     }
@@ -180,7 +179,7 @@ class ScrollSync {
         paneEditedOffset = null
     }
 
-    internal fun onEditorLayout(result: EditorLayout) {
+    fun onEditorLayout(result: EditorLayout) {
         editorLayout = result
         editorLayoutVersion++
     }

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -22,13 +22,13 @@ class NoteePaneBlock(val start: Int, val text: String, val revision: Long = 0L, 
 }
 
 // The block of the note from start to the end of the line that holds end
-internal fun noteePaneBlockOf(note: String, start: Int, end: Int, revision: Long = 0L, textVersion: Long = 0L): NoteePaneBlock {
+fun noteePaneBlockOf(note: String, start: Int, end: Int, revision: Long = 0L, textVersion: Long = 0L): NoteePaneBlock {
     var lineEnd = end
     while (!isNoteeLineEnd(note, lineEnd)) lineEnd++
     return NoteePaneBlock(start, note.substring(start, lineEnd), revision, textVersion)
 }
 
-internal fun NoteEditorSession.resolveBlock(
+fun NoteEditorSession.resolveBlock(
     bufferId: Long,
     note: String,
     block: NoteePaneBlock,
@@ -46,7 +46,7 @@ internal fun NoteEditorSession.resolveBlock(
 // Locates the same block in `note` after a remote peer edited inside it (or inside another item of
 // the same list), returning the live block, its raw text, and the effective kind (with updated list
 // item index if peers inserted/removed earlier items). Returns null for local edits or deleted blocks.
-internal fun NoteEditorSession.resolveRemoteEditedBlock(
+fun NoteEditorSession.resolveRemoteEditedBlock(
     bufferId: Long,
     note: String,
     block: NoteePaneBlock,
@@ -136,7 +136,7 @@ private fun findRemoteTargetBlock(
 // in its offsets, or null to write nothing. They are written in one edit, so one step of Annuler, or
 // one burst with EditKind.FieldKeys or one burst token, and the editor's cursor stays where it was.
 // Gives the block's text once written, null when nothing could be
-internal fun NoteEditorSession.writeIntoBlock(
+fun NoteEditorSession.writeIntoBlock(
     bufferId: Long,
     block: NoteePaneBlock,
     owned: IntRange? = null,
@@ -164,7 +164,7 @@ internal fun NoteEditorSession.writeIntoResolvedBlockOfNote(
     edits: (note: String, resolvedBlock: NoteePaneBlock, current: String) -> List<NoteeEdit>?,
 ): String? = writeIntoResolvedBlockOfNoteWithVersion(bufferId, block, owned, kind, burst, edits)?.first
 
-internal fun NoteEditorSession.writeIntoResolvedBlockOfNoteWithVersion(
+fun NoteEditorSession.writeIntoResolvedBlockOfNoteWithVersion(
     bufferId: Long,
     block: NoteePaneBlock,
     owned: IntRange? = null,
@@ -208,7 +208,7 @@ internal fun NoteEditorSession.writeIntoResolvedBlockOfNoteWithVersion(
 
 // The block's text in this note, or null when it is not there as seen: as many lines from the same
 // start, the same apart from what it owns, and a note this app can write into
-internal fun currentBlockOf(note: String, block: NoteePaneBlock, owned: IntRange?): String? {
+fun currentBlockOf(note: String, block: NoteePaneBlock, owned: IntRange?): String? {
     val seen = block.text
     if (block.start > note.length || !isNoteeLineStart(note, block.start) || isNoteeOfANewerVersion(note)) return null
     var end = block.start
@@ -239,7 +239,7 @@ private fun String.withEdits(edits: List<NoteeEdit>) =
 
 // The text with start until end replaced. The cursor and the selection of the editor stay where they
 // were in the rest of the text, and one that was inside the replaced range stays inside it
-internal fun TextFieldValue.replaceKeepingSelection(start: Int, end: Int, replacement: String): TextFieldValue {
+fun TextFieldValue.replaceKeepingSelection(start: Int, end: Int, replacement: String): TextFieldValue {
     val newEnd = start + replacement.length
     fun moved(offset: Int) = when {
         offset <= start -> offset

@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList
+package com.melanoxy.noteelus.feature.pane.items.noteeList
 
 import androidx.compose.ui.text.AnnotatedString
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
 
 data class NoteeListUiState(
     val items: List<NoteeListItemUiState>,

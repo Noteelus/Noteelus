@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails
+package com.melanoxy.noteelus.feature.pane.items.noteeDetails
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,11 +50,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
-import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextController
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.NoteeInlineText
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextController
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -248,7 +248,7 @@ fun NoteeDetails(
                 .fillMaxWidth()
                 .let {
                     if (onEmptyBodyClick != null) {
-                        it.testTag(com.melanoxy.noteelus.ui.screens.composition.PANE_DETAILS_EMPTY_BODY_TAG)
+                        it.testTag(com.melanoxy.noteelus.feature.pane.PANE_DETAILS_EMPTY_BODY_TAG)
                             .pointerHoverIcon(PointerIcon.Text)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -274,8 +274,8 @@ fun NoteeDetails(
 }
 
 // The section's outline, and the room after its body's words and under them
-internal val DetailsOutline = 1.dp
+val DetailsOutline = 1.dp
 private val DetailsBodyEnd = 12.dp
 // As much as above the body, so that it sits in the middle; the gap under the section, where the
 // pane shows its « + », starts under the outline
-internal val DetailsBodyBottom = 8.dp
+val DetailsBodyBottom = 8.dp

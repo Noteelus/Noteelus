@@ -69,7 +69,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.PinFilled
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.screens.composition.NoteeHighlightColor
+import com.melanoxy.noteelus.feature.pane.NoteeHighlightColor
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.delay

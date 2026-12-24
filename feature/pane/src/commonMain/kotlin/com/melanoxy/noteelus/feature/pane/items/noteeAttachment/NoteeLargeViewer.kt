@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -15,7 +15,7 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.isNoteeGifName
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.isNoteeGifName
 import com.melanoxy.noteelus.core.common.FileType
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.Job
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 enum class NoteeLargeKind { Picture, Gif, Video, Audio, Pdf }
 
-internal enum class MediaFullScreenOrientation {
+enum class MediaFullScreenOrientation {
     Unspecified,
     Landscape,
     Portrait,

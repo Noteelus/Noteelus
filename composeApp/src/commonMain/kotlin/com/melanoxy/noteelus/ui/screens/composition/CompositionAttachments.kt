@@ -13,10 +13,12 @@ import com.melanoxy.noteelus.core.notee.format.isPendingImportDest
 import com.melanoxy.noteelus.core.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.core.notee.noteeVideoLookOf
 import com.melanoxy.noteelus.core.notee.readNoteeEmbeds
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeEmbedPlace
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeEmbedPlace
+import com.melanoxy.noteelus.feature.pane.noteeStyledText
 import kotlinx.coroutines.CancellationException
 
 // The items of a paragraph some of whose lines are made only of embeds, ![légende](nom.ext) (4.14):

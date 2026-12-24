@@ -13,6 +13,9 @@ import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.DesktopLayout
 import com.melanoxy.noteelus.core.database.model.LayoutMode
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.isAnEmptyLine
+import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene

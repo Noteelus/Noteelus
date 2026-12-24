@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
+package com.melanoxy.noteelus.feature.pane.items.noteeTable
 
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -49,12 +49,12 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.noteeFormattedCellOf
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTouchCaretTracker
-import com.melanoxy.noteelus.ui.screens.composition.formatOf
-import com.melanoxy.noteelus.ui.screens.composition.paneTouchBringIntoViewMargin
+import com.melanoxy.noteelus.feature.pane.LocalPaneBlocks
+import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.LocalPaneTouchCaretTracker
+import com.melanoxy.noteelus.feature.pane.formatOf
+import com.melanoxy.noteelus.feature.pane.paneTouchBringIntoViewMargin
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 

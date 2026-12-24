@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import org.jetbrains.skia.Canvas

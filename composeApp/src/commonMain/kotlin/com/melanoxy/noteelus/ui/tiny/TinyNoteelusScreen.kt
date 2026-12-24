@@ -90,9 +90,9 @@ import com.melanoxy.noteelus.ui.components.IMPORTED_EXTENSIONS
 import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalNoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeView
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeViewer
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
@@ -100,8 +100,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
-import com.melanoxy.noteelus.ui.screens.composition.NoteeCompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.NoteeCompositionItem
 import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
 import com.melanoxy.noteelus.core.designsystem.theme.CoralOrangeColor
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor

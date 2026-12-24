@@ -3,7 +3,9 @@ package com.melanoxy.noteelus.ui.screens.composition
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkState
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.items.noteeNoteLink.NoteeNoteLinkState
+import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.feature.shell.noteLinkPicker.NoteLinkChoice
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.runBlocking

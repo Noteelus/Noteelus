@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWebClip
+package com.melanoxy.noteelus.feature.pane.items.noteeWebClip
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

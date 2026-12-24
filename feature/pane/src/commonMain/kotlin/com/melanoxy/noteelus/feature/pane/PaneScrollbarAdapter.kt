@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
@@ -13,7 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import com.melanoxy.noteelus.core.common.FileType
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.core.designsystem.scroller.DraggableScrollbarAdapter
 import com.melanoxy.noteelus.core.designsystem.scroller.ScrollbarAdapter
 import kotlin.math.abs

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
+package com.melanoxy.noteelus.feature.pane.items.noteeGraph
 
 import kotlin.math.abs
 import kotlin.math.ceil

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout
+package com.melanoxy.noteelus.feature.pane.items.noteeCallout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -20,9 +20,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.notee.NoteeCalloutType
-import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
+import com.melanoxy.noteelus.feature.pane.NoteeInlineText
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
 import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor

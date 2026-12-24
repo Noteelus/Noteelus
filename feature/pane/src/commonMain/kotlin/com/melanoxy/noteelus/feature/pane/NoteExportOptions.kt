@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.graphics.toArgb
 import com.melanoxy.noteelus.core.common.DeviceSettings
@@ -147,7 +147,7 @@ data class NoteExportOptions(
     }
 }
 
-internal data class ExportCaptureSignature(
+data class ExportCaptureSignature(
     val format: NoteExportFormat,
     val theme: ExportTheme,
     val textScaleStep: Int,
@@ -161,7 +161,7 @@ internal data class ExportCaptureSignature(
     val jpgPadding: JpgPaddingPreset?,
 )
 
-internal fun NoteExportOptions.captureSignature(): ExportCaptureSignature {
+fun NoteExportOptions.captureSignature(): ExportCaptureSignature {
     val scaleStep = (textScale.coerceIn(EXPORT_TEXT_SCALE_RANGE) * 100f).roundToInt()
     return when (format) {
         NoteExportFormat.Pdf -> ExportCaptureSignature(
@@ -300,7 +300,7 @@ fun NoteExportOptions.toPdfPageSpec(
     )
 }
 
-internal fun PdfPageSpec.bandsFor(raster: NoteRaster): List<ResolvedPdfPage> {
+fun PdfPageSpec.bandsFor(raster: NoteRaster): List<ResolvedPdfPage> {
     if (singlePage) {
         val maxBandDp = ((PDF_MAX_SINGLE_PAGE_HEIGHT_PT - topMarginPt - bottomMarginPt) / scalePtPerDp)
             .toInt()

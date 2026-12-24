@@ -15,6 +15,13 @@ import com.melanoxy.noteelus.core.notee.noteePaneFormatEditOf
 import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
+import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
+import com.melanoxy.noteelus.feature.pane.NoteeShownKey
+import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
+import com.melanoxy.noteelus.feature.pane.replaceKeepingSelection
+import com.melanoxy.noteelus.feature.pane.resolveRemoteEditedBlock
+import com.melanoxy.noteelus.feature.pane.typed
+import com.melanoxy.noteelus.feature.pane.writeIntoResolvedBlockOfNoteWithVersion
 
 // The notes last read for the kind check: a burst reads the same note before each key
 internal class PaneBlocksCache(private val maxEntries: Int = 3) {

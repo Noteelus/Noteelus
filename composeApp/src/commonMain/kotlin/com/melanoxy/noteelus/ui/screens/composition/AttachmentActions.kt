@@ -19,10 +19,12 @@ import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.common.uuidPartOf
 import com.melanoxy.noteelus.core.common.platformIsWeb
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAudioState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAudioState
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteePlayback
 import androidx.compose.ui.graphics.ImageBitmap
+import com.melanoxy.noteelus.feature.pane.jpegOf
+import com.melanoxy.noteelus.feature.pane.readArgb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -697,7 +699,7 @@ internal class AttachmentActions(
         }
         if (file.path.isEmpty()) {
             if (platformIsWeb() || isSealed || openStream == null || !player().playsItself(file.name)) return null
-            if (file.sizeBytes != null && file.sizeBytes > MAX_REMOTE_WAVEFORM_BYTES) return null
+            if (file.sizeBytes != null && file.sizeBytes!! > MAX_REMOTE_WAVEFORM_BYTES) return null
             if (file.name in failedRemoteWaveforms) return null
             return remoteWaveformPermits.withPermit {
                 if (key in waveforms) return@withPermit waveforms.remove(key).also { waveforms[key] = it }

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
+package com.melanoxy.noteelus.feature.pane.items.noteeTable
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

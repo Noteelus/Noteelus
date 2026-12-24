@@ -85,26 +85,26 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypeJ
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Mail
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.screens.composition.EXPORT_JPG_CUSTOM_WIDTH_RANGE
-import com.melanoxy.noteelus.ui.screens.composition.EXPORT_JPG_QUALITY_RANGE
-import com.melanoxy.noteelus.ui.screens.composition.EXPORT_PDF_CUSTOM_IN_RANGE
-import com.melanoxy.noteelus.ui.screens.composition.EXPORT_PDF_CUSTOM_MM_RANGE
-import com.melanoxy.noteelus.ui.screens.composition.EXPORT_TEXT_SCALE_RANGE
-import com.melanoxy.noteelus.ui.screens.composition.ExportTheme
-import com.melanoxy.noteelus.ui.screens.composition.JpgPaddingPreset
-import com.melanoxy.noteelus.ui.screens.composition.JpgWidthPreset
-import com.melanoxy.noteelus.ui.screens.composition.MM_PER_INCH
-import com.melanoxy.noteelus.ui.screens.composition.NoteExportFormat
-import com.melanoxy.noteelus.ui.screens.composition.NoteExportOptions
-import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
-import com.melanoxy.noteelus.ui.screens.composition.PdfMarginPreset
-import com.melanoxy.noteelus.ui.screens.composition.PdfOrientation
-import com.melanoxy.noteelus.ui.screens.composition.PdfPageSpec
-import com.melanoxy.noteelus.ui.screens.composition.PdfPagination
-import com.melanoxy.noteelus.ui.screens.composition.PdfPaperSize
-import com.melanoxy.noteelus.ui.screens.composition.PdfSizeUnit
-import com.melanoxy.noteelus.ui.screens.composition.ResolvedPdfPage
-import com.melanoxy.noteelus.ui.screens.composition.imageBitmapOf
+import com.melanoxy.noteelus.feature.pane.EXPORT_JPG_CUSTOM_WIDTH_RANGE
+import com.melanoxy.noteelus.feature.pane.EXPORT_JPG_QUALITY_RANGE
+import com.melanoxy.noteelus.feature.pane.EXPORT_PDF_CUSTOM_IN_RANGE
+import com.melanoxy.noteelus.feature.pane.EXPORT_PDF_CUSTOM_MM_RANGE
+import com.melanoxy.noteelus.feature.pane.EXPORT_TEXT_SCALE_RANGE
+import com.melanoxy.noteelus.feature.pane.ExportTheme
+import com.melanoxy.noteelus.feature.pane.JpgPaddingPreset
+import com.melanoxy.noteelus.feature.pane.JpgWidthPreset
+import com.melanoxy.noteelus.feature.pane.MM_PER_INCH
+import com.melanoxy.noteelus.feature.pane.NoteExportFormat
+import com.melanoxy.noteelus.feature.pane.NoteExportOptions
+import com.melanoxy.noteelus.feature.pane.NoteRaster
+import com.melanoxy.noteelus.feature.pane.PdfMarginPreset
+import com.melanoxy.noteelus.feature.pane.PdfOrientation
+import com.melanoxy.noteelus.feature.pane.PdfPageSpec
+import com.melanoxy.noteelus.feature.pane.PdfPagination
+import com.melanoxy.noteelus.feature.pane.PdfPaperSize
+import com.melanoxy.noteelus.feature.pane.PdfSizeUnit
+import com.melanoxy.noteelus.feature.pane.ResolvedPdfPage
+import com.melanoxy.noteelus.feature.pane.imageBitmapOf
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsAction
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsRow
@@ -724,7 +724,7 @@ private fun PdfPreviewSheet(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
-                        text = spec.headerTitle,
+                        text = spec.headerTitle!!,
                         style = NoteeStyle().copy(
                             fontSize = marginFontSp,
                             color = marginTextColor,

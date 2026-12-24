@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle
+package com.melanoxy.noteelus.feature.pane.items.noteeTitle
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.TextUnit
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
 import com.melanoxy.noteelus.core.designsystem.theme.BigTextSize
 import com.melanoxy.noteelus.core.designsystem.theme.BigTitleTextSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize

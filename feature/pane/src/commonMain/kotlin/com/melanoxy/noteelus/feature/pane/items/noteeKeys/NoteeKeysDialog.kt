@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys
+package com.melanoxy.noteelus.feature.pane.items.noteeKeys
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

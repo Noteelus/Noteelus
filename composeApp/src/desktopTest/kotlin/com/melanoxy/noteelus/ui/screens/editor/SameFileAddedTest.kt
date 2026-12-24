@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.data.notes.services.goneFileNames
 import com.melanoxy.noteelus.core.common.isAStoredName
 import com.melanoxy.noteelus.core.filekit.drop.ClipboardPaste
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.File

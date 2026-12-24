@@ -20,6 +20,8 @@ import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.format.linkEdit
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_X
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_Y
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen

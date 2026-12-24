@@ -43,11 +43,11 @@ import com.melanoxy.noteelus.feature.shell.twoPaneLayout.noFocusWhileDrawerClose
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.noFocusWhileDrawerOpen
 import com.melanoxy.noteelus.feature.shell.update.SuppressAppUpdateBanner
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
-import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
-import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewDockedBar
-import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingBarState
-import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingIslands
+import com.melanoxy.noteelus.feature.pane.LocalPrettyViewFloatingBarState
+import com.melanoxy.noteelus.feature.pane.PrettyIslandMode
+import com.melanoxy.noteelus.feature.pane.PrettyViewDockedBar
+import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingBarState
+import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingIslands
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.designsystem.utils.keyboardLeavesNoRoom
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeMaxSize

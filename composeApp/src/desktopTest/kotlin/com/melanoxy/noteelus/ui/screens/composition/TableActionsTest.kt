@@ -3,8 +3,10 @@ package com.melanoxy.noteelus.ui.screens.composition
 import com.melanoxy.noteelus.core.notee.NOTEE_CAPTION_ROW
 import com.melanoxy.noteelus.core.notee.NOTEE_HEADER_ROW
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableAction
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeCellWritten
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableAction
+import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

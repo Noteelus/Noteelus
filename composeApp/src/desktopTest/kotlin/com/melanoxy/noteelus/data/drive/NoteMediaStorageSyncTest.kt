@@ -785,10 +785,10 @@ class NoteMediaStorageSyncTest {
                 isDriveConnected = true,
                 knownSizes = knownSizes,
             )
-            val attachment = items?.singleOrNull() as? com.melanoxy.noteelus.ui.screens.composition.CompositionItem.Attachment
+            val attachment = items?.singleOrNull() as? com.melanoxy.noteelus.feature.pane.CompositionItem.Attachment
             assertNotNull(attachment)
             assertEquals(
-                com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind.OnlineOnly,
+                com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind.OnlineOnly,
                 attachment.uiState.kind,
             )
             assertEquals(mp3Size, attachment.uiState.files.single().sizeBytes)

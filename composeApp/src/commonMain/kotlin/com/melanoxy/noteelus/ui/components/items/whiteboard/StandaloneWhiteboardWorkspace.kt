@@ -57,8 +57,8 @@ import com.melanoxy.noteelus.feature.whiteboard.WhiteboardPickableNote
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardSidePeekPanel
 import com.melanoxy.noteelus.feature.whiteboard.extractWhiteboardCardExcerpt
 import com.melanoxy.noteelus.feature.whiteboard.whiteboardPickableNotesOf
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.WhiteboardPeekHost
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.rememberWhiteboardRenderAssets
+import com.melanoxy.noteelus.feature.pane.items.noteeWhiteboard.WhiteboardPeekHost
+import com.melanoxy.noteelus.feature.pane.items.noteeWhiteboard.rememberWhiteboardRenderAssets
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteTabMenuAction
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabUiState

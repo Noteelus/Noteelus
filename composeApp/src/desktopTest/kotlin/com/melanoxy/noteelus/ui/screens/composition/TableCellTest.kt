@@ -8,7 +8,13 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.core.notee.NoteeEdit
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeCellWritten
+import com.melanoxy.noteelus.feature.pane.noteePaneBlockOf
+import com.melanoxy.noteelus.feature.pane.typed
+import com.melanoxy.noteelus.feature.pane.writeIntoBlock
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

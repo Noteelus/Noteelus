@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -52,7 +52,7 @@ enum class EditorResultsWay { After, None }
 // arrow.
 // The identifiers folded join them: shown in place of the identifier whatever the caret does, before
 // the caret at their end
-internal class EditorShownResults(
+class EditorShownResults(
     private val results: NoteeEditorResults?,
     private val way: EditorResultsWay,
     private val folds: EditorFolds? = null,
@@ -81,7 +81,7 @@ internal class EditorShownResults(
 // What the editor shows besides the note's text, for one frame: the width its tables are lined up
 // for, in columns of its font (0: as typed), the formulas' results, the column each table cut to the
 // width is scrolled to, and the styles of the results
-internal class EditorView(
+class EditorView(
     val columns: Int,
     val results: EditorShownResults,
     private val scrolls: Map<Int, Int>,
@@ -100,7 +100,7 @@ internal class EditorView(
 // The column each table cut to the editor's width is scrolled to, by its rank among the note's tables.
 // The caret moved by a key, a click or what is typed brings its table to it; a wheel or a finger
 // scrolls the table under it, and the caret then stays where it is until it moves
-internal class EditorTableScrolls {
+class EditorTableScrolls {
     private val columns = HashMap<Int, Int>()
 
     // Changed by a wheel or a finger, for the editor to be composed again
@@ -153,7 +153,7 @@ internal const val RESULT_ARROW = " → "
 // The identifier a click showed again (the owner's « 1-a », 14 November): its place in the text it
 // was shown for, from the start of what the click covers to the end of its fold. It stays shown while
 // both ends of the selection are inside it; anything else folds it again, if it is still one
-internal class EditorUnfolded(val text: String, val unfold: NoteeUnfold) {
+class EditorUnfolded(val text: String, val unfold: NoteeUnfold) {
     // Its place in another text: the one the screen shows a frame behind, or one from elsewhere
     fun unfoldIn(other: String): NoteeUnfold? = if (other === text || other == text) unfold else unfold.across(text, other)
 
@@ -162,7 +162,7 @@ internal class EditorUnfolded(val text: String, val unfold: NoteeUnfold) {
 
 // The identifiers folded for each text, the last one kept: the field's display, its guard and the
 // search read the same folds. The one shown again by a click is left out of what shows
-internal class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords, val unfolded: EditorUnfolded? = null) {
+class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords, val unfolded: EditorUnfolded? = null) {
     private var lastText: String? = null
     private var lastFolds: List<NoteeFold> = emptyList()
 
@@ -208,7 +208,7 @@ internal class EditorFolds(private val nameOf: (String) -> String?, private val 
 
 // The note as the editor shows it for a view. It keeps its last result, so that the field and what
 // is placed around it share one shown text
-internal class EditorTablesTransformation(private val aligner: NoteeTableAligner, view: EditorView) : VisualTransformation {
+class EditorTablesTransformation(private val aligner: NoteeTableAligner, view: EditorView) : VisualTransformation {
     var view = view
         private set
     private var lastSource: AnnotatedString? = null
@@ -250,7 +250,7 @@ internal class EditorTablesTransformation(private val aligner: NoteeTableAligner
 private fun NoteeShownText.resultsSignature(): List<Int> = buildList { forEachResult { start, end, isError -> add(start); add(end); add(if (isError) 1 else 0) } }
 
 // The transformation the field holds, kept from one composition to the next
-internal class EditorTablesRef(var current: EditorTablesTransformation)
+class EditorTablesRef(var current: EditorTablesTransformation)
 
 private class EditorShownMapping(val shown: NoteeShownText) : OffsetMapping {
     override fun originalToTransformed(offset: Int): Int = shown.toShown(offset)
@@ -261,7 +261,7 @@ private class EditorShownMapping(val shown: NoteeShownText) : OffsetMapping {
 // it, so that a search's background or a cell's colour covers its own text, and a pad inside one
 // takes it, as the dashes of a |---| line its muted colour. A result takes its own style over them,
 // faint, an error's in the error's colour
-internal fun shownAnnotated(
+fun shownAnnotated(
     source: AnnotatedString,
     shown: NoteeShownText,
     resultStyle: SpanStyle = SpanStyle(),
@@ -282,7 +282,7 @@ internal fun shownAnnotated(
 
 // The editor's layout, the shown text's, and the way to it from the note's offsets: what the scroll
 // sync, the drop line and the menus read the note's places from
-class EditorLayout internal constructor(val layout: TextLayoutResult, private val shown: NoteeShownText?) {
+class EditorLayout(val layout: TextLayoutResult, private val shown: NoteeShownText?) {
     // The length of the note this layout shows
     val noteLength: Int = shown?.noteLength ?: layout.layoutInput.text.length
 
@@ -307,7 +307,7 @@ class EditorLayout internal constructor(val layout: TextLayoutResult, private va
 // value instead, the session's own, laid out again when the field has not laid it out yet. A change
 // of the editor's own is not in the text the field holds until the next frame: a letter typed before
 // it goes after it, by the editor too, instead of into the field's older text
-internal class EditorTableKeys {
+class EditorTableKeys {
     // The x the caret keeps over ↑ and ↓, and the selection it was kept for: any other move forgets it
     private var column: Float? = null
     private var columnFor: TextRange? = null
@@ -550,7 +550,7 @@ private fun TextFieldValue.without(start: Int, end: Int): TextFieldValue {
 // names of the files would go into the note, and what a cut table hides would go out of it. So what
 // a reader replaces must be characters of the note, each one shown, and what it takes out no more than
 // what was shown: any other text is not taken (null), the note stays as it is
-internal fun editorValueAfterShownEdit(value: TextFieldValue, shown: NoteeShownText, newShown: String): TextFieldValue? {
+fun editorValueAfterShownEdit(value: TextFieldValue, shown: NoteeShownText, newShown: String): TextFieldValue? {
     val old = shown.text
     var prefix = 0
     val most = minOf(old.length, newShown.length)

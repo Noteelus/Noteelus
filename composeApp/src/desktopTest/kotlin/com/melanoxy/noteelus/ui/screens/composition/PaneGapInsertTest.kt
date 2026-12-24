@@ -10,6 +10,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
+import com.melanoxy.noteelus.feature.pane.PaneInsertFamily
+import com.melanoxy.noteelus.feature.pane.PaneInsertKind
+import com.melanoxy.noteelus.feature.pane.PanePlace
+import com.melanoxy.noteelus.feature.pane.toolbarWrite
+import com.melanoxy.noteelus.feature.pane.writePaneInsert
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

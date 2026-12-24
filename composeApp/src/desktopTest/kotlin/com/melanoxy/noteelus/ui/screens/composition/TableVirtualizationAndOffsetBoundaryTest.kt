@@ -18,6 +18,14 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.ItemMenuState
+import com.melanoxy.noteelus.feature.pane.LocalPageBreaks
+import com.melanoxy.noteelus.feature.pane.LocalPaneMenuScope
+import com.melanoxy.noteelus.feature.pane.LocalPaneViewport
+import com.melanoxy.noteelus.feature.pane.PaneMenuScope
+import com.melanoxy.noteelus.feature.pane.PaneViewport
 import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -46,9 +54,9 @@ import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.perf.SyntheticArranNote
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTable
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableColumnUiState
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
 import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
 import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteeManager
@@ -316,7 +324,7 @@ class TableVirtualizationAndOffsetBoundaryTest {
             ImageIO.write(img, "png", f)
             f.deleteOnExit()
         }
-        val attached = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile(
+        val attached = com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile(
             alt = "Cover",
             name = imgFile.name,
             path = imgFile.absolutePath,
@@ -340,7 +348,7 @@ class TableVirtualizationAndOffsetBoundaryTest {
                 else List(4) { null }
             },
             cellImages = List(rowCount) { r ->
-                if (r == 0) listOf(null, com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableCellImage(attached, viewerIndex = 0), null, null)
+                if (r == 0) listOf(null, com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableCellImage(attached, viewerIndex = 0), null, null)
                 else List(4) { null }
             },
         )

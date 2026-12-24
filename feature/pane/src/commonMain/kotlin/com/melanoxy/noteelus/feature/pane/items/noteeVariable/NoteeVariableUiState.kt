@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable
+package com.melanoxy.noteelus.feature.pane.items.noteeVariable
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.core.notee.NoteeFieldSettings

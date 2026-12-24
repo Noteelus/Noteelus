@@ -26,7 +26,7 @@ import com.melanoxy.noteelus.core.notee.NoteeFoldWords
 import com.melanoxy.noteelus.core.notee.noteeFoldsOf
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.testing.core.TestScene
-import com.melanoxy.noteelus.ui.components.items.EditorFolds
+import com.melanoxy.noteelus.feature.pane.EditorFolds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking

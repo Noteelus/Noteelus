@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard
+package com.melanoxy.noteelus.feature.pane.items.noteeWhiteboard
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -93,8 +93,8 @@ import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeFullWindow
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureFrame
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeFullWindow
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePictureFrame
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardEditor
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardEditorState
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardNoteCardDisplay
@@ -117,7 +117,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Transfer
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
-import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeFontFamily
 import kotlinx.coroutines.delay

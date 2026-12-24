@@ -2,9 +2,9 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
-import com.melanoxy.noteelus.ui.screens.composition.isAnEmptyLine
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeGalleryPlace
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.isAnEmptyLine
 import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
@@ -27,7 +27,7 @@ import com.melanoxy.noteelus.core.notee.format.insertAttachmentsAsBlock
 import com.melanoxy.noteelus.core.notee.format.removePendingImportDests
 import com.melanoxy.noteelus.core.notee.format.stripPendingImportEmbeds
 import com.melanoxy.noteelus.core.notee.noteeFoldsOf
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
 import kotlinx.coroutines.CompletableDeferred
 import java.util.concurrent.atomic.AtomicInteger
 import com.melanoxy.noteelus.core.filekit.drop.ClipboardPaste

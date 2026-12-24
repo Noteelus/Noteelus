@@ -35,8 +35,8 @@ import com.melanoxy.noteelus.feature.shell.explorer.canTakeAll
 import com.melanoxy.noteelus.feature.shell.explorer.explorerElementsOf
 import com.melanoxy.noteelus.feature.shell.explorer.explorerRowsCount
 import com.melanoxy.noteelus.feature.shell.explorer.selectedRowsOf
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeBarButton
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeBarCard
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeBarButton
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeBarCard
 import com.melanoxy.noteelus.core.designsystem.menu.LocalNoteeMenuSizes
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry

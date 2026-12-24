@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.feature.pane
 
 import com.melanoxy.noteelus.core.notee.NOTEE_HEADER_ROW
 import com.melanoxy.noteelus.core.notee.NoteeBlock
@@ -16,7 +16,6 @@ import com.melanoxy.noteelus.core.notee.noteeValuesOf
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.notee.tableOf
-import com.melanoxy.noteelus.ui.screens.composition.noteeStyledText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

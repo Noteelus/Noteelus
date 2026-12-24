@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList
+package com.melanoxy.noteelus.feature.pane.items.noteeList
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,8 +16,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneRows
-import com.melanoxy.noteelus.ui.screens.composition.PaneRows
+import com.melanoxy.noteelus.feature.pane.LocalPaneRows
+import com.melanoxy.noteelus.feature.pane.PaneRows
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -27,9 +27,9 @@ import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowRight
-import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
-import com.melanoxy.noteelus.ui.screens.composition.PaneItemPartMenuArea
+import com.melanoxy.noteelus.feature.pane.NoteeInlineText
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
+import com.melanoxy.noteelus.feature.pane.PaneItemPartMenuArea
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_menu_indent
 import com.melanoxy.noteelus.core.resources.composition_menu_outdent

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
+package com.melanoxy.noteelus.feature.pane.items.noteeTable
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
@@ -6,7 +6,7 @@ import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.NoteeCellRect
 import com.melanoxy.noteelus.core.notee.NoteeColor
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
 import org.jetbrains.compose.resources.StringResource
 
 // An image embedded inside a table body cell, with its rank in the table's lightbox viewer list (-1 if missing locally)

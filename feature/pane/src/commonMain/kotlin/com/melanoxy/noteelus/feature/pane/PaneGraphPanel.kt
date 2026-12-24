@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
@@ -24,9 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.GraphCardRadius
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphPanel
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.GraphCardRadius
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.NoteeGraph
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.NoteeGraphPanel
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.ChartDots

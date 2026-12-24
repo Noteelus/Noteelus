@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
 
 // A layer comes back as a bitmap of the GPU, whose pixels the CPU cannot read: it is copied first
-internal actual fun ImageBitmap.readArgb(into: IntArray, offset: Int) {
+actual fun ImageBitmap.readArgb(into: IntArray, offset: Int) {
     val bitmap = asAndroidBitmap()
     val readable = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
     try {
@@ -17,7 +17,7 @@ internal actual fun ImageBitmap.readArgb(into: IntArray, offset: Int) {
     }
 }
 
-internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray {
+actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray {
     val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
     try {
         val jpeg = ByteArrayOutputStream()
@@ -28,5 +28,5 @@ internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: I
     }
 }
 
-internal actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap =
+actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap =
     Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()

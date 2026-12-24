@@ -17,6 +17,14 @@ import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.notee.parseNoteeInlineWithMap
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
+import com.melanoxy.noteelus.feature.pane.NOTEE_ATOMIC_TAG
+import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
+import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
+import com.melanoxy.noteelus.feature.pane.noteeStyledTextOf
+import com.melanoxy.noteelus.feature.pane.replaceKeepingSelection
+import com.melanoxy.noteelus.feature.pane.resolveRemoteEditedBlock
+import com.melanoxy.noteelus.feature.pane.typed
+import com.melanoxy.noteelus.feature.pane.writeIntoResolvedBlockOfNoteWithVersion
 
 // A text of the pane that can be typed in, with its styles, and tagged where the caret steps over a
 // value as one character

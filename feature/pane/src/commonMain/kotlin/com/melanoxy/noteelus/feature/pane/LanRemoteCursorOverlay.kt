@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,10 +28,10 @@ private val LAN_PEER_COLORS = listOf(
     Color(0xFFE69100),
 )
 
-internal fun lanPeerColor(colorIndex: Int): Color =
+fun lanPeerColor(colorIndex: Int): Color =
     LAN_PEER_COLORS[(colorIndex and Int.MAX_VALUE) % LAN_PEER_COLORS.size]
 
-internal data class DrawnRemoteCursor(
+data class DrawnRemoteCursor(
     val deviceId: String,
     val deviceName: String,
     val color: Color,
@@ -39,7 +39,7 @@ internal data class DrawnRemoteCursor(
     val selectionRange: TextRange?,
 )
 
-internal fun DrawScope.drawRemoteCursorSelections(
+fun DrawScope.drawRemoteCursorSelections(
     layout: TextLayoutResult,
     cursors: List<DrawnRemoteCursor>,
     xOffset: Float = 0f,
@@ -59,7 +59,7 @@ internal fun DrawScope.drawRemoteCursorSelections(
     }
 }
 
-internal fun DrawScope.drawRemoteCursorCarets(
+fun DrawScope.drawRemoteCursorCarets(
     layout: TextLayoutResult?,
     cursors: List<DrawnRemoteCursor>,
     xOffset: Float = 0f,

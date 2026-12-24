@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.runtime.Composable
 
@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 // Back closes it. It is part of the composition that shows it: taken out with it, as at the app lock.
 // On a phone it is a window of its own, kept secure as the app's is
 @Composable
-internal expect fun NoteeFullWindow(
+expect fun NoteeFullWindow(
     onClose: () -> Unit,
     isFullScreen: Boolean = false,
     preferredOrientation: MediaFullScreenOrientation = MediaFullScreenOrientation.Unspecified,

@@ -122,7 +122,7 @@ import com.melanoxy.noteelus.core.platform.VideoEffectType
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.platform.evaluateVideoEffectProgress
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTimeOf
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeTimeOf
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet

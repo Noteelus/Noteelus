@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +59,7 @@ class PaneLinkOrigin(val title: String, val keys: String? = null)
 // it always has the line
 enum class PaneBackPlace { UnderTheBand, InTheBand }
 
-internal val LocalPaneBackPlace = staticCompositionLocalOf { PaneBackPlace.UnderTheBand }
+val LocalPaneBackPlace = staticCompositionLocalOf { PaneBackPlace.UnderTheBand }
 
 // The way back the pane shows now at this place, null on a note no link led to. Each place reads
 // it on its own, so that a key typed in the note, which draws the pane again, reads nothing again

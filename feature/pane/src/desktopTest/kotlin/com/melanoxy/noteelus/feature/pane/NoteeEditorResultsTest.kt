@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.feature.pane
 
 import com.melanoxy.noteelus.core.notee.NoteeData
 import com.melanoxy.noteelus.core.notee.NoteeEditorResult
@@ -108,7 +108,7 @@ class NoteeEditorResultsTest {
             place++
             val start = System.nanoTime()
             val shown = aligner.viewOf(text, 120, shownResults(text)).shown!!
-            com.melanoxy.noteelus.ui.components.items.shownAnnotated(androidx.compose.ui.text.AnnotatedString(text), shown, style, style)
+            com.melanoxy.noteelus.feature.pane.shownAnnotated(androidx.compose.ui.text.AnnotatedString(text), shown, style, style)
             editor += System.nanoTime() - start
         }
         place = text.indexOf("| Jour 12") + 9
@@ -117,7 +117,7 @@ class NoteeEditorResultsTest {
             place++
             val start = System.nanoTime()
             val shown = aligner.viewOf(text, 120, shownResults(text)).shown!!
-            com.melanoxy.noteelus.ui.components.items.shownAnnotated(androidx.compose.ui.text.AnnotatedString(text), shown, style, style)
+            com.melanoxy.noteelus.feature.pane.shownAnnotated(androidx.compose.ui.text.AnnotatedString(text), shown, style, style)
             editor += System.nanoTime() - start
         }
         pane.sort()

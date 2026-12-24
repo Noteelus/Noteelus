@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -13,7 +13,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 
-internal class DesktopWindowFullScreenController(private val windowState: WindowState) {
+class DesktopWindowFullScreenController(private val windowState: WindowState) {
     private var previousPlacement: WindowPlacement? = null
 
     fun enterFullScreen() {
@@ -32,12 +32,12 @@ internal class DesktopWindowFullScreenController(private val windowState: Window
     }
 }
 
-internal val LocalDesktopWindowFullScreenController = staticCompositionLocalOf<DesktopWindowFullScreenController?> { null }
+val LocalDesktopWindowFullScreenController = staticCompositionLocalOf<DesktopWindowFullScreenController?> { null }
 
 // A layer of the window itself, over everything it shows
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal actual fun NoteeFullWindow(
+actual fun NoteeFullWindow(
     onClose: () -> Unit,
     isFullScreen: Boolean,
     preferredOrientation: MediaFullScreenOrientation,

@@ -71,8 +71,8 @@ import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.notee.isStandaloneWhiteboardNote
 import com.melanoxy.noteelus.feature.shell.explorer.LocalExplorerDrag
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.LocalWhiteboardPeekHost
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.WhiteboardPeekHost
+import com.melanoxy.noteelus.feature.pane.items.noteeWhiteboard.LocalWhiteboardPeekHost
+import com.melanoxy.noteelus.feature.pane.items.noteeWhiteboard.WhiteboardPeekHost
 import com.melanoxy.noteelus.ui.components.items.whiteboard.StandaloneWhiteboardWorkspace
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardPeekNote
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
@@ -93,7 +93,7 @@ import com.melanoxy.noteelus.data.search.DeepSearchScope
 import com.melanoxy.noteelus.data.search.semantic.DeepSearchHybridMerger
 import com.melanoxy.noteelus.data.search.semantic.SemanticModality
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.PendingPdfJumpBridge
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.PendingPdfJumpBridge
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
@@ -223,22 +223,22 @@ import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.feature.shell.noteeTab.forNote
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
+import com.melanoxy.noteelus.feature.pane.searchBar.NoteeSearchBar
 import com.melanoxy.noteelus.core.notee.code.utils.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.core.designsystem.toolbar.ResponsiveToolbarStyle
 import com.melanoxy.noteelus.core.designsystem.scroller.DefaultToolbarScrollbarStyle
 import com.melanoxy.noteelus.core.designsystem.scroller.ThumbStyle
-import com.melanoxy.noteelus.ui.components.scroller.ScrollSyncEffect
-import com.melanoxy.noteelus.ui.components.scroller.rememberScrollSync
+import com.melanoxy.noteelus.feature.pane.ScrollSyncEffect
+import com.melanoxy.noteelus.feature.pane.rememberScrollSync
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderSearch
 import com.melanoxy.noteelus.core.platform.LinkBrowserScope
-import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
-import com.melanoxy.noteelus.ui.screens.composition.NoteeUriHandler
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.NoteeUriHandler
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
-import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
-import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.feature.pane.NoteSnapshotHost
+import com.melanoxy.noteelus.feature.pane.NoteSnapshotter
 import com.melanoxy.noteelus.ui.screens.editor.EditorFilePicker
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
@@ -1339,7 +1339,7 @@ fun ExplorerContent(
         actionBarUiState.onNoteRevealed()
     }
 
-    val isTouch = com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch.current ?: !platformIsDesktop()
+    val isTouch = com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch.current ?: !platformIsDesktop()
     val sharedDrag = LocalExplorerDrag.current ?: remember { ExplorerDrag() }
 
     val explorerInsetShape = RoundedCornerShape(12.dp)
@@ -2092,7 +2092,7 @@ fun BonsaiContent(
     val selectionState = actionBarUiState.explorerSelectionStateFlow.collectAsState()
     val selection by selectionState
     // A phone's drawer closes over the note chosen; a test draws a phone through LocalPaneIsTouch
-    val isTouch = com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch.current ?: !platformIsDesktop()
+    val isTouch = com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch.current ?: !platformIsDesktop()
     val isPicking by actionBarUiState.explorerPickingStateFlow.collectAsState()
     val currentSelection = { actionBarUiState.explorerSelectionStateFlow.value }
     val setSelection = { keys: Set<String> -> onAction(ActionBarAction.SetExplorerSelection(keys)) }

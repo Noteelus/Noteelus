@@ -33,6 +33,14 @@ import com.melanoxy.noteelus.core.notee.tableOf
 import com.melanoxy.noteelus.core.notee.withNoteeLineEnds
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
+import com.melanoxy.noteelus.feature.pane.NOTEE_ATOMIC_TAG
+import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
+import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextEditor
+import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
+import com.melanoxy.noteelus.feature.pane.currentBlockOf
+import com.melanoxy.noteelus.feature.pane.noteePaneBlockOf
+import com.melanoxy.noteelus.feature.pane.typed
 
 internal enum class BenchKind(val label: String) {
     Paragraph("Paragraph"),

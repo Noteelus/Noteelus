@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,7 +31,7 @@ import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
 // A layer of the screen itself, over everything it shows
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
 @Composable
-internal actual fun NoteeFullWindow(
+actual fun NoteeFullWindow(
     onClose: () -> Unit,
     isFullScreen: Boolean,
     preferredOrientation: MediaFullScreenOrientation,

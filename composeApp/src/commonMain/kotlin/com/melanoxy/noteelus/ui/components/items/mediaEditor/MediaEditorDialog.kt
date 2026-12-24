@@ -102,7 +102,7 @@ import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.filekit.core.extension
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTimeOf
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeTimeOf
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.CONTROL
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.CompactField
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet

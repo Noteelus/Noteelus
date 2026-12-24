@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
+package com.melanoxy.noteelus.feature.pane.items.noteeMap
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -79,7 +79,7 @@ import com.melanoxy.noteelus.core.notee.WorldAtlas
 import com.melanoxy.noteelus.core.notee.formatMapDistance
 import com.melanoxy.noteelus.core.notee.haversineDistanceKm
 import com.melanoxy.noteelus.core.notee.normalizeNoteeMapView
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeFullWindow
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Focus2
@@ -88,7 +88,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
 import com.melanoxy.noteelus.core.designsystem.theme.LocalAppLocale
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

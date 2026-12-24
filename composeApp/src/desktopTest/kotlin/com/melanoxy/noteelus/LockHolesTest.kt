@@ -17,8 +17,8 @@ import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.testing.core.FakeDriveAuth
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.CompositionItem
 import androidx.compose.ui.input.key.Key
 import com.melanoxy.noteelus.data.update.install.PhoneInstallOffer
 import com.melanoxy.noteelus.data.update.install.PhoneInstallSession

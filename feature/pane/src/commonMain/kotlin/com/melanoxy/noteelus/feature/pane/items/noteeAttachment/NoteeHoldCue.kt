@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.getValue
@@ -75,7 +75,7 @@ internal fun ViewConfiguration.noteeHoldMillis(type: PointerType): Long =
 internal var noteeHoldCueProbe: ((shown: Float) -> Unit)? = null
 internal var noteeHoldCueFixed: Float? = null
 
-internal enum class NoteeHoldCueStyle {
+enum class NoteeHoldCueStyle {
     ExpandBadge,
     AroundCenterPlay,
 }
@@ -86,7 +86,7 @@ internal enum class NoteeHoldCueStyle {
 // - Touch: when onTouchDoubleTap is supplied, a double tap opens the large view and a long press
 //   is left completely untouched so touch long-press can open the context submenu (or drag the
 //   picture) without any conflict.
-internal fun Modifier.noteeLongPress(
+fun Modifier.noteeLongPress(
     key: Any?,
     onLongPress: ((Offset) -> Unit)?,
     onTap: ((Offset) -> Unit)? = null,

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage
+package com.melanoxy.noteelus.feature.pane.items.noteePictureCollage
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,8 +36,8 @@ import com.melanoxy.noteelus.core.notee.NoteePictureAlign
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
-import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
-import com.melanoxy.noteelus.ui.screens.composition.drawableInPdf
+import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.drawableInPdf
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import kotlinx.coroutines.flow.update
 import kotlin.math.ceil

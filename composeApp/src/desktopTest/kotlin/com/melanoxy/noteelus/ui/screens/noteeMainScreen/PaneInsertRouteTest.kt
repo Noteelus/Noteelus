@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
-import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
-import com.melanoxy.noteelus.ui.screens.composition.PaneInsertKind
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.PaneInsertKind
 import com.melanoxy.noteelus.ui.screens.editor.EditorEvent
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene

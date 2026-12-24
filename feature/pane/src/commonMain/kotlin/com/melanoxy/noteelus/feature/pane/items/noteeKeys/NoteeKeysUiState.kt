@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys
+package com.melanoxy.noteelus.feature.pane.items.noteeKeys
 
 import com.melanoxy.noteelus.core.platform.NoteeKeyInfo
 

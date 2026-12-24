@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
@@ -121,7 +121,7 @@ data class NoteeAttachmentUiState(
     val onSendToLanPeer: ((NoteeAttachedFile, LanPeer) -> Unit)? = null,
 )
 
-internal val NoteeAttachmentUiState.isOnlineVideo: Boolean
+val NoteeAttachmentUiState.isOnlineVideo: Boolean
     get() = kind == NoteeAttachmentKind.OnlineOnly &&
         files.size == 1 &&
         FileType.fromExtension(files[0].name.substringAfterLast('.', "")) == FileType.VIDEO
@@ -130,7 +130,7 @@ internal val NoteeAttachmentUiState.hasOnlineVideo: Boolean
     get() = kind == NoteeAttachmentKind.OnlineOnly &&
         files.any { FileType.fromExtension(it.name.substringAfterLast('.', "")) == FileType.VIDEO }
 
-internal val NoteeAttachmentUiState.isVideoCard: Boolean
+val NoteeAttachmentUiState.isVideoCard: Boolean
     get() = kind == NoteeAttachmentKind.Video || isOnlineVideo
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())

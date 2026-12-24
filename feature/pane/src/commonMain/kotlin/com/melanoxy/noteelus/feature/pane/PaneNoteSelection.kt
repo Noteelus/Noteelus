@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +34,7 @@ import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.core.database.model.toShortcut
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.MODIFIER_KEYS
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.MODIFIER_KEYS
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.menu.commandKeysName
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
@@ -53,7 +53,7 @@ import kotlin.math.abs
 
 // Keeps the lossless Notee 1 source of the latest multi-block pane copy so pasting back inside
 // Noteelus preserves headings, marks, lists, tables, variables and attachments; cleared on vault lock.
-internal object NoteeCopiedPaneSelection {
+object NoteeCopiedPaneSelection {
     var shownText: String? = null
     var rawSource: String? = null
 

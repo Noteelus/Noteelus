@@ -127,18 +127,18 @@ import com.melanoxy.noteelus.core.platform.ZipEntry
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.ui.screens.composition.ExportTheme
-import com.melanoxy.noteelus.ui.screens.composition.NoteExportFormat
-import com.melanoxy.noteelus.ui.screens.composition.NoteExportOptions
-import com.melanoxy.noteelus.ui.screens.composition.NoteExportPreferences
-import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
-import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
-import com.melanoxy.noteelus.ui.screens.composition.PageRangeResult
-import com.melanoxy.noteelus.ui.screens.composition.bandsFor
-import com.melanoxy.noteelus.ui.screens.composition.captureSignature
-import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
-import com.melanoxy.noteelus.ui.screens.composition.parsePageRange
-import com.melanoxy.noteelus.ui.screens.composition.toPdfPageSpec
+import com.melanoxy.noteelus.feature.pane.ExportTheme
+import com.melanoxy.noteelus.feature.pane.NoteExportFormat
+import com.melanoxy.noteelus.feature.pane.NoteExportOptions
+import com.melanoxy.noteelus.feature.pane.NoteExportPreferences
+import com.melanoxy.noteelus.feature.pane.NoteRaster
+import com.melanoxy.noteelus.feature.pane.NoteSnapshotter
+import com.melanoxy.noteelus.feature.pane.PageRangeResult
+import com.melanoxy.noteelus.feature.pane.bandsFor
+import com.melanoxy.noteelus.feature.pane.captureSignature
+import com.melanoxy.noteelus.feature.pane.jpegOfNote
+import com.melanoxy.noteelus.feature.pane.parsePageRange
+import com.melanoxy.noteelus.feature.pane.toPdfPageSpec
 import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorState
@@ -2298,7 +2298,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
             }
             NoteExportFormat.Pdf -> {
-                val selectedPages = if (options.pagination == com.melanoxy.noteelus.ui.screens.composition.PdfPagination.Paged && state.totalPdfPages > 0) {
+                val selectedPages = if (options.pagination == com.melanoxy.noteelus.feature.pane.PdfPagination.Paged && state.totalPdfPages > 0) {
                     when (val parsed = parsePageRange(options.pageRangeText, state.totalPdfPages)) {
                         is PageRangeResult.Valid -> parsed.pages.takeIf { it.size < state.totalPdfPages }
                         PageRangeResult.Invalid -> {
@@ -2868,7 +2868,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val baseSpec = state.options.toPdfPageSpec(exportColorsFor(state.options.theme), state.noteTitle.ifBlank { null })
         val allBands = baseSpec.copy(selectedPages = null).bandsFor(raster)
         val totalPages = allBands.size
-        if (state.options.pagination != com.melanoxy.noteelus.ui.screens.composition.PdfPagination.Paged) {
+        if (state.options.pagination != com.melanoxy.noteelus.feature.pane.PdfPagination.Paged) {
             return state.copy(
                 pdfSpec = baseSpec,
                 totalPdfPages = totalPages,

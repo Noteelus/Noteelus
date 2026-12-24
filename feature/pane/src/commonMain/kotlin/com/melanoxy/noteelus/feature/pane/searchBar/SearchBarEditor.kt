@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.searchBar
+package com.melanoxy.noteelus.feature.pane.searchBar
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope

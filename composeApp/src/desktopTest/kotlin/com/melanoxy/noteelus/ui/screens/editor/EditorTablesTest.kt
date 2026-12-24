@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.notee.NoteeTableAligner
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.components.items.EditorDropLine
-import com.melanoxy.noteelus.ui.components.items.EditorLayout
+import com.melanoxy.noteelus.feature.pane.EditorLayout
 import com.melanoxy.noteelus.ui.components.items.editorDropLineAt
 import androidx.compose.ui.graphics.isSpecified
 import kotlinx.coroutines.flow.first

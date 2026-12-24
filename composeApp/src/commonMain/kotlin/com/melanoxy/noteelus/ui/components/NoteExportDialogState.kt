@@ -1,10 +1,10 @@
 package com.melanoxy.noteelus.ui.components
 
 import androidx.compose.runtime.getValue
-import com.melanoxy.noteelus.ui.screens.composition.NoteExportOptions
-import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
-import com.melanoxy.noteelus.ui.screens.composition.PdfPageSpec
-import com.melanoxy.noteelus.ui.screens.composition.ResolvedPdfPage
+import com.melanoxy.noteelus.feature.pane.NoteExportOptions
+import com.melanoxy.noteelus.feature.pane.NoteRaster
+import com.melanoxy.noteelus.feature.pane.PdfPageSpec
+import com.melanoxy.noteelus.feature.pane.ResolvedPdfPage
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorState
 
 data class EmailNoteAttachmentItem(

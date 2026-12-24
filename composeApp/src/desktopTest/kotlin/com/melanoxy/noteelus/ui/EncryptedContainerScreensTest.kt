@@ -17,9 +17,9 @@ import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
 import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
 import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkState
+import com.melanoxy.noteelus.feature.pane.items.noteeNoteLink.NoteeNoteLinkState
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialog
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent

@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.core.designsystem.theme.SystemAppearance
 import com.melanoxy.noteelus.core.designsystem.theme.LocalNavigationBarBackdrop
 import com.melanoxy.noteelus.core.designsystem.theme.behindTheNavigationBar
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.LocalNoteeAnimatesGifs
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.LocalNoteeAnimatesGifs
 import androidx.compose.runtime.LaunchedEffect
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState

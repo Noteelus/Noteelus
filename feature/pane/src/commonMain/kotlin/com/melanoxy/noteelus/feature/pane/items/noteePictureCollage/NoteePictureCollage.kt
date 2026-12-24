@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage
+package com.melanoxy.noteelus.feature.pane.items.noteePictureCollage
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector4D
@@ -22,7 +22,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage
+package com.melanoxy.noteelus.feature.pane.items.noteePictureCollage
 
 import android.graphics.ImageDecoder
 import android.graphics.drawable.Animatable2

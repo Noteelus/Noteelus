@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
@@ -13,7 +13,6 @@ import com.melanoxy.noteelus.core.notee.withNoteeEdits
 import com.melanoxy.noteelus.testing.core.FakeFolderDao
 import com.melanoxy.noteelus.testing.core.FakeNoteDao
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.ui.screens.composition.writePanePieceMove
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource

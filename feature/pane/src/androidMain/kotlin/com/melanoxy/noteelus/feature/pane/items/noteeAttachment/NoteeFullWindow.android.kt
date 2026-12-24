@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import android.app.Activity
 import android.content.Context
@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 // the light one). In full screen mode, hides system bars, extends into display cutouts, keeps screen on
 // while playing, and locks to the media's ideal orientation even when system rotation lock is active.
 @Composable
-internal actual fun NoteeFullWindow(
+actual fun NoteeFullWindow(
     onClose: () -> Unit,
     isFullScreen: Boolean,
     preferredOrientation: MediaFullScreenOrientation,

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,15 +43,15 @@ import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
 import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.feature.shell.drive.AttachmentShareIconButton
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ExternalLink
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
-import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
-import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.suppressPaneBlockClick
 import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

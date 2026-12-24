@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
+package com.melanoxy.noteelus.feature.pane.items.noteeGraph
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -47,7 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
-import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeFontFamily
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

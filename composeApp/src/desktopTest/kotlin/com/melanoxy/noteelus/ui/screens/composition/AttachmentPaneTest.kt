@@ -1,7 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.LinkAnnotation
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

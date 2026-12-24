@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -83,7 +83,7 @@ import com.melanoxy.noteelus.core.notee.NOTEE_PICTURE_CROP
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.notee.noteePictureCropFrameValue
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -423,7 +423,7 @@ internal fun NoteeBarUnder(align: NoteePictureAlign?, content: @Composable RowSc
 // The card of the menus (menuBg, its hairline, its corners and inset; docs/design/menus.md) holding
 // words side by side, never narrower than them: the crop bar, the framing's, the picture's sizes
 @Composable
-internal fun NoteeBarCard(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun NoteeBarCard(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val shape = RoundedCornerShape(NoteeMenuLook.CornerRadius)
     Row(
         modifier
@@ -444,7 +444,7 @@ private val NoteeBarShadow = 4.dp
 // in a menu's words; the main one in the accent. A choice of several shows the chosen one lit, as
 // a menu's entry under the pointer, its word heavier
 @Composable
-internal fun NoteeBarButton(text: String, isMain: Boolean, isEnabled: Boolean, isSelected: Boolean? = null, onClick: () -> Unit) {
+fun NoteeBarButton(text: String, isMain: Boolean, isEnabled: Boolean, isSelected: Boolean? = null, onClick: () -> Unit) {
     val sizes = LocalNoteeMenuSizes.current
     val colors = Notee.colors
     val interaction = remember { MutableInteractionSource() }

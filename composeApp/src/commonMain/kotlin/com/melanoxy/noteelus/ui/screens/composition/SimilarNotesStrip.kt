@@ -49,6 +49,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
+import com.melanoxy.noteelus.feature.pane.tint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.core.resources.Res

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
+package com.melanoxy.noteelus.feature.pane.items.noteeMap
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,15 +51,15 @@ import com.melanoxy.noteelus.core.notee.formatMapDistance
 import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalNoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
-import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.suppressPaneBlockClick
 import com.melanoxy.noteelus.core.designsystem.theme.EditorFontFamily
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.launch

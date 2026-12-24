@@ -13,10 +13,10 @@ import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
-import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
-import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.CompositionItem
+import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
@@ -254,7 +254,7 @@ class LanRemoteCursorUiTest {
                 app1.waitUntil("alice pane builds Inserted Heading while keeping Title One focused") {
                     scene.clockMillis += 16
                     scene.renderFrame()
-                    app1.renderedItems.filterIsInstance<com.melanoxy.noteelus.ui.screens.composition.CompositionItem.Title>()
+                    app1.renderedItems.filterIsInstance<com.melanoxy.noteelus.feature.pane.CompositionItem.Title>()
                         .any { it.uiState.title.text == "Inserted Heading" } &&
                         scene.textFields.any { it.first == "Title One" }
                 }

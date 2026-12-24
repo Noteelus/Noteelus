@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,11 +27,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import com.melanoxy.noteelus.ui.components.items.DrawnRemoteCursor
-import com.melanoxy.noteelus.ui.components.items.LocalPaneRemoteCursors
-import com.melanoxy.noteelus.ui.components.items.drawRemoteCursorCarets
-import com.melanoxy.noteelus.ui.components.items.drawRemoteCursorSelections
-import com.melanoxy.noteelus.ui.components.items.lanPeerColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -74,7 +69,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.core.designsystem.linkField.NoteeFormulaField
 import com.melanoxy.noteelus.core.designsystem.linkField.NoteeLinkField
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry

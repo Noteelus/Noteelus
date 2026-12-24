@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,7 +22,7 @@ private fun jsExitFullscreen(): Unit = js(
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal actual fun NoteeFullWindow(
+actual fun NoteeFullWindow(
     onClose: () -> Unit,
     isFullScreen: Boolean,
     preferredOrientation: MediaFullScreenOrientation,

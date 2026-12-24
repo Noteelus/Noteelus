@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
+package com.melanoxy.noteelus.feature.pane.items.noteeMap
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
@@ -10,8 +10,8 @@ import com.melanoxy.noteelus.core.notee.NoteeMapStyle
 import com.melanoxy.noteelus.core.notee.NoteeMapTimelineMode
 import com.melanoxy.noteelus.core.notee.NoteeMapUnit
 import com.melanoxy.noteelus.core.notee.NoteeMapView
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.feature.pane.items.noteeGraph.noteeGraphColorOf
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 
 @Immutable
@@ -115,7 +115,7 @@ data class NoteeMapUiState(
         get() = steps.flatMap { step -> step.photos.filter { it.path.isNotEmpty() }.map { it.toAttachedFile() } }
 }
 
-internal fun effectiveMapTimelineMode(
+fun effectiveMapTimelineMode(
     explicit: NoteeMapTimelineMode?,
     steps: List<NoteeMapStepUiState>,
 ): NoteeMapTimelineMode = explicit ?: if (
@@ -159,7 +159,7 @@ internal data class NoteeMapPalette(
     val photoRing: Color,
 )
 
-internal fun mapAccentColorOf(name: String, isDark: Boolean): Color {
+fun mapAccentColorOf(name: String, isDark: Boolean): Color {
     // Slightly deeper terracotta in Light mode for crisp architectural legibility on warm paper
     if (name == "orange" && !isDark) return Color(0xFFC85A44)
     if (name == "blue" && !isDark) return Color(0xFF4779B5)

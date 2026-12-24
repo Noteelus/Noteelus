@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
+package com.melanoxy.noteelus.feature.pane.items.noteeMap
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -62,8 +62,8 @@ import com.melanoxy.noteelus.core.notee.formatMapDistance
 import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
 import com.melanoxy.noteelus.core.filekit.rememberFilePickerLauncher
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalNoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.core.resources.Res
@@ -1111,7 +1111,7 @@ private fun PhotoTile(
     photo: NoteeMapPhotoUiState,
     showCaption: Boolean,
     extraCount: Int,
-    viewer: com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer?,
+    viewer: com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeViewer?,
     forPdf: Boolean,
     onFallbackClick: () -> Unit,
     modifier: Modifier = Modifier,

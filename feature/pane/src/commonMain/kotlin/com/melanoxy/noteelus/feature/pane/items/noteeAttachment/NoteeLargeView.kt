@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -117,8 +117,8 @@ import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
 import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePicture
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePictureRatios
 import com.melanoxy.noteelus.feature.shell.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.feature.shell.drive.attachmentShareMenuEntries
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
@@ -242,7 +242,7 @@ private fun NoteeLargeEntry.playOrPauseMedia() {
 // back as it moves. Esc, Back, a click beside the picture or the close button close it; ← and →, the
 // arrows or a finger's swipe go through the note's pictures, gifs and videos. A video it leaves is paused
 @Composable
-internal fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
+fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
     val entry = viewer.shownEntry ?: return
     val at = viewer.shown ?: return
     val canFullScreen = entry.kind != NoteeLargeKind.Audio

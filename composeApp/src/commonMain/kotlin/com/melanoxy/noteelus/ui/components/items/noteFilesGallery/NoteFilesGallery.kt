@@ -140,11 +140,11 @@ import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.feature.shell.drive.attachmentShareMenuEntries
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLongPress
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTimeOf
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeView
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeLongPress
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeTimeOf
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack

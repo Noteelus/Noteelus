@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -68,7 +68,7 @@ enum class PaneMark(
 }
 
 // The colours of the toolbar's « Couleur du texte », as its drop-down tints them
-internal val TextColor.tint: Color
+val TextColor.tint: Color
     get() = when (this) {
         TextColor.Red -> PhoenixRedColor
         TextColor.Green -> ForestGreenColor
@@ -78,7 +78,7 @@ internal val TextColor.tint: Color
 
 // The words of these menus, read once for the whole pane in the app's language, as those of
 // « Insérer »: in the order of PaneMark and of TextColor
-internal data class PaneTextLabels(
+data class PaneTextLabels(
     val marks: List<String>,
     val link: String,
     val colour: String,

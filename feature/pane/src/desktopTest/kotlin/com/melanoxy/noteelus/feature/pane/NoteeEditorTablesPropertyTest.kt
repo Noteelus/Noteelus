@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -14,7 +14,6 @@ import com.melanoxy.noteelus.core.notee.noteeClusterLength
 import com.melanoxy.noteelus.core.notee.noteeDisplayWidth
 import com.melanoxy.noteelus.core.notee.noteeEditorTablesOf
 import com.melanoxy.noteelus.core.notee.noteeScrollToShow
-import com.melanoxy.noteelus.ui.components.items.shownAnnotated
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals

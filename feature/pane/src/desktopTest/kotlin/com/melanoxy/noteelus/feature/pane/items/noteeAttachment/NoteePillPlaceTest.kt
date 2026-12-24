@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteeMosaicOf
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.noteeMosaicOf
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test

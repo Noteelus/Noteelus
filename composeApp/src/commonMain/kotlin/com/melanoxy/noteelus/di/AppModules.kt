@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.core.database.buildNoteeDatabase
-import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.feature.pane.NoteSnapshotter
 import com.melanoxy.noteelus.core.resources.file_name_untitled
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.common.getString
@@ -42,7 +42,7 @@ import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.notes.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
-import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
+import com.melanoxy.noteelus.feature.pane.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.composition.encodePosterJpeg
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import kotlinx.coroutines.CoroutineScope

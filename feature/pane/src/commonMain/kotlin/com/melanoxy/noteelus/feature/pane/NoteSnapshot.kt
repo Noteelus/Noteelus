@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -77,12 +77,12 @@ const val NOTE_PDF_WIDTH = 700
 private const val NOTE_PDF_DENSITY = 2f
 // An A4 page of such a PDF, in points, 72 to the inch: the note is drawn across it within a
 // margin, which its own padding widens on the sides. A page holds a band of PDF_BAND_HEIGHT dp
-internal const val PDF_PAGE_WIDTH = 595f
-internal const val PDF_PAGE_HEIGHT = 842f
-internal const val PDF_SIDE_MARGIN = 28f
-internal const val PDF_TOP_MARGIN = 40f
-internal const val PDF_SCALE = (PDF_PAGE_WIDTH - 2 * PDF_SIDE_MARGIN) / NOTE_PDF_WIDTH // points per dp
-internal const val PDF_BAND_HEIGHT = ((PDF_PAGE_HEIGHT - 2 * PDF_TOP_MARGIN) / PDF_SCALE).toInt()
+const val PDF_PAGE_WIDTH = 595f
+const val PDF_PAGE_HEIGHT = 842f
+const val PDF_SIDE_MARGIN = 28f
+const val PDF_TOP_MARGIN = 40f
+const val PDF_SCALE = (PDF_PAGE_WIDTH - 2 * PDF_SIDE_MARGIN) / NOTE_PDF_WIDTH // points per dp
+const val PDF_BAND_HEIGHT = ((PDF_PAGE_HEIGHT - 2 * PDF_TOP_MARGIN) / PDF_SCALE).toInt()
 // A JPEG holds no more rows than this
 private const val NOTE_SNAPSHOT_MAX_HEIGHT = 65_535
 // The GPU of a phone draws a picture no higher than a few thousand pixels: a long note is read back
@@ -104,11 +104,11 @@ class NoteRaster(val width: Int, val height: Int, val pixels: IntArray, val tabl
 
 // What the rendered pane needs to report where a page may not end: each row of a table. Null in
 // the pane on the screen, where nothing is cut into pages
-internal val LocalPageBreaks = staticCompositionLocalOf<((LayoutCoordinates) -> Unit)?> { null }
+val LocalPageBreaks = staticCompositionLocalOf<((LayoutCoordinates) -> Unit)?> { null }
 
 // The pictures of the note drawn for an export that are still decoding: the export waits until
 // there are none, so that it draws them as the pane does. Null in the pane on the screen
-internal val LocalPictureLoads = staticCompositionLocalOf<MutableStateFlow<Int>?> { null }
+val LocalPictureLoads = staticCompositionLocalOf<MutableStateFlow<Int>?> { null }
 
 // Asks the screen for the picture of a note, which only a composition can draw: the screen hosts
 // NoteSnapshotHost, which draws the note out of sight and hands its pixels back
@@ -130,7 +130,7 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
     internal val requestStateFlow: StateFlow<Request?> = requestMutableStateFlow.asStateFlow()
 
     // The hosts composed now: with none, nothing would ever draw the note
-    internal val hosts = MutableStateFlow(0)
+    val hosts = MutableStateFlow(0)
 
     // One at a time, as Télécharger: the screen draws the last request only. A screen that is not
     // there fails at once, and one that stops drawing, as the app in the background, after a while.
@@ -144,7 +144,7 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
 
     // Captures only the raster (and resolved PdfPageSpec when PDF) for live preview without running
     // the full vector PDF serialization on every option tweak
-    internal suspend fun preview(
+    suspend fun preview(
         open: NoteEditorState,
         options: NoteExportOptions,
         noteTitle: String?,
@@ -158,7 +158,7 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
     )
 
     // Writes the final PDF bytes for the chosen export options and selected pages
-    internal suspend fun exportPdf(
+    suspend fun exportPdf(
         open: NoteEditorState,
         options: NoteExportOptions,
         noteTitle: String?,
@@ -191,7 +191,7 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
     }
 
     // Writes the final JPEG bytes for the chosen export options
-    internal suspend fun exportJpg(
+    suspend fun exportJpg(
         open: NoteEditorState,
         options: NoteExportOptions,
     ): () -> ByteArray {
@@ -207,7 +207,7 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
         return { jpegOfNote(raster, jpgOptions.jpgQuality) }
     }
 
-    internal suspend fun capture(
+    suspend fun capture(
         open: NoteEditorState,
         forPdf: Boolean,
         options: NoteExportOptions = NoteExportOptions(
@@ -237,7 +237,7 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
 }
 
 // The pixels of the note, and the PDF drawn from it when one was asked for and could be drawn
-internal class NoteCapture(
+class NoteCapture(
     val raster: NoteRaster,
     val pdf: ByteArray?,
     val resolvedSpec: PdfPageSpec? = null,
@@ -458,7 +458,7 @@ fun pdfOfNote(raster: NoteRaster, spec: PdfPageSpec): ByteArray {
 // straight strokes of « l » or « d » make rows the same inside a line too, but they are as dark as
 // the text, which the sides of a block never are. The borders of a table cross all its rows, so
 // that it says where its rows are
-internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int, isDark: Boolean = false): List<Int> {
+fun pageEndsOf(raster: NoteRaster, pageHeight: Int, isDark: Boolean = false): List<Int> {
     val width = raster.width
     fun isSameAsTheRowAbove(y: Int): Boolean {
         for (x in y * width until (y + 1) * width) {
@@ -525,10 +525,10 @@ internal expect fun ImageRequest.Builder.drawableInPdf(): ImageRequest.Builder
 
 // Copies the pixels of a picture into the array, from that offset, as ARGB. A picture the GPU drew
 // is copied where the CPU can read it first
-internal expect fun ImageBitmap.readArgb(into: IntArray, offset: Int)
+expect fun ImageBitmap.readArgb(into: IntArray, offset: Int)
 
 // An opaque picture as a JPEG
-internal expect fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray
+expect fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray
 
 // Builds a Compose ImageBitmap from an ARGB pixel slice for the export preview
-internal expect fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap
+expect fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap

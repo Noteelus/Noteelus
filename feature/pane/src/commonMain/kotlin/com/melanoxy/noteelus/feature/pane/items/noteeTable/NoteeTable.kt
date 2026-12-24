@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
+package com.melanoxy.noteelus.feature.pane.items.noteeTable
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.drawWithContent
@@ -35,11 +35,11 @@ import coil3.size.Dimension
 import coil3.size.Precision
 import coil3.size.Scale
 import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalNoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
-import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
-import com.melanoxy.noteelus.ui.screens.composition.drawableInPdf
+import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.drawableInPdf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -59,10 +59,10 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTopItemIndex
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTopItemKey
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneViewport
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeViewer
+import com.melanoxy.noteelus.feature.pane.LocalPaneTopItemIndex
+import com.melanoxy.noteelus.feature.pane.LocalPaneTopItemKey
+import com.melanoxy.noteelus.feature.pane.LocalPaneViewport
 import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,8 +76,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneCarets
+import com.melanoxy.noteelus.feature.pane.LocalPaneBlocks
+import com.melanoxy.noteelus.feature.pane.LocalPaneCarets
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -110,20 +110,20 @@ import com.melanoxy.noteelus.core.notee.NOTEE_CAPTION_ROW
 import com.melanoxy.noteelus.core.notee.NOTEE_HEADER_ROW
 import com.melanoxy.noteelus.core.notee.NoteeCellRect
 import com.melanoxy.noteelus.core.notee.NoteeColor
-import com.melanoxy.noteelus.ui.screens.composition.tint
+import com.melanoxy.noteelus.feature.pane.tint
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.core.notee.noteeCopiedCells
 import com.melanoxy.noteelus.core.notee.noteePastedCells
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
-import com.melanoxy.noteelus.ui.screens.composition.LocalPageBreaks
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTextMenus
-import com.melanoxy.noteelus.ui.screens.composition.PaneTextMenus
-import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
-import com.melanoxy.noteelus.ui.screens.composition.PaneMenuArea
-import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemInsert
+import com.melanoxy.noteelus.feature.pane.LocalPageBreaks
+import com.melanoxy.noteelus.feature.pane.LocalPaneMenuScope
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.LocalPaneTextMenus
+import com.melanoxy.noteelus.feature.pane.PaneTextMenus
+import com.melanoxy.noteelus.feature.pane.NoteeInlineText
+import com.melanoxy.noteelus.feature.pane.PaneMenuArea
+import com.melanoxy.noteelus.feature.pane.LocalPaneItemInsert
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultBorderSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
@@ -1822,7 +1822,7 @@ private fun GridLines.cellAt(point: Offset): Pair<Int, Int>? {
 // A soft fade where the table is cut while more of it is hidden, on each side, to say that it
 // scrolls sideways. The content itself fades, so it is right on any background. Read in the draw
 // phase only: a scroll redraws it and recomposes nothing
-internal fun Modifier.fadedAtTheCutEdges(scroll: ScrollState, length: Dp = 28.dp): Modifier =
+fun Modifier.fadedAtTheCutEdges(scroll: ScrollState, length: Dp = 28.dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
