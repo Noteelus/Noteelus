@@ -105,6 +105,8 @@
 -keep class com.melanoxy.noteelus.core.platform.WebClipRefresher$* { *; }
 -keep class com.melanoxy.noteelus.core.platform.UnavailableWebClipRefresher { *; }
 -keep class com.melanoxy.noteelus.core.platform.UnavailableWebClipRefresher$* { *; }
+-keep class com.melanoxy.noteelus.feature.keychain.DesktopQuickFillWindowKt { *; }
+-keep class com.melanoxy.noteelus.feature.keychain.DesktopQuickFillWindowKt$* { *; }
 -keep class com.melanoxy.noteelus.core.notee.whiteboard.** { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardUser32 { *; }
 -keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardKernel32 { *; }
