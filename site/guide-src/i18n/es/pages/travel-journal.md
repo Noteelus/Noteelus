@@ -16,7 +16,7 @@ Dentro de un Espacio dedicado a **Viajes**, puedes mantener cada viaje ordenado 
 
 ## Globos 3D y mapas de ruta 2D sin conexión
 
-Añade un **Globo 3D** interactivo o un **Plano 2D** directamente dentro de cualquier nota de viaje. Las líneas de costa del mundo y **más de 62.000 ciudades y pueblos** vienen incluidas en Noteelus, así que los mapas se abren y giran sin conexión a internet.
+Añade un **Globo 3D** interactivo o un **Plano 2D** directamente dentro de cualquier nota de viaje. Las líneas de costa del mundo y **más de 66.000 ciudades y pueblos** vienen incluidas en Noteelus, así que los mapas se abren y giran sin conexión a internet.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Cambio entre un globo 3D giratorio y un mapa de ruta 2D en Noteelus." caption="Cambia entre un globo 3D de puntos y un mapa de ruta 2D totalmente sin conexión."}
 
@@ -24,7 +24,7 @@ Añade un **Globo 3D** interactivo o un **Plano 2D** directamente dentro de cual
 
 1. Haz clic en el icono del globo en la barra de herramientas (o haz clic derecho en una línea vacía) para insertar un mapa.
 2. Pasa el cursor sobre el mapa y haz clic en **Añadir etapa** para añadir una parada de cualquiera de estas tres formas:
-   - **Buscar una ciudad o país**: Escribe el nombre de una ciudad o país para elegir entre más de **62.000 lugares** sin conexión. ¿Necesitas una localidad más pequeña, un pueblo o un barrio? Haz clic en **Repetir con resultados en línea** en el mismo menú de búsqueda para consultarlo bajo demanda.
+   - **Buscar una ciudad o país**: Escribe el nombre de una ciudad o país para elegir entre más de **66.000 lugares** sin conexión. ¿Necesitas una localidad más pequeña, un pueblo o un barrio? Haz clic en **Repetir con resultados en línea** en el mismo menú de búsqueda para consultarlo bajo demanda.
    - **Detectar una ciudad desde una foto**: Haz clic en **Desde EXIF de la foto** y elige una foto del viaje. Noteelus lee sus coordenadas GPS y fecha de captura en local en tu dispositivo, detecta la ciudad más cercana automáticamente, coloca el punto y adjunta la foto a la nueva etapa.
    - **Colocar un punto directamente**: Haz clic en **Colocar en el mapa** y luego haz clic en cualquier lugar del globo o del mapa 2D.
 3. Haz clic en cualquier etapa para indicar una fecha, elegir el transporte (**Avión**, **Tierra**, **Barco** o **A pie**), añadir una nota breve o adjuntar más fotos. Cuando adjuntas una foto a una etapa que aún no tiene fecha, Noteelus rellena automáticamente la fecha a partir de los metadatos de la foto.

@@ -334,7 +334,7 @@ SOFTWARE.
 ## 6. GeoNames (towns of the maps)
 
 - **Path in repository**: `core/resources/src/commonMain/composeResources/files/map/places_index.bin`
-- **Description**: Names, countries and coordinates of the towns of 5,000 inhabitants and more, taken from `cities5000.zip` and converted by `tools/map/build_places_index.py` (fewer columns, rounded coordinates, French names added). The rest of the file comes from Natural Earth (public domain).
+- **Description**: Names, countries and coordinates of the towns of 5,000 inhabitants and more, taken from `cities5000.zip` and converted by `tools/map/build_places_index.py` (fewer columns, rounded coordinates, French names added). The other towns of the file come from Natural Earth (public domain) and from the official list of French communes, below.
 - **Upstream URL**: https://download.geonames.org/export/dump/
 - **Licence (SPDX)**: CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)
 - **Attribution**: GeoNames (https://www.geonames.org/)
@@ -345,3 +345,10 @@ SOFTWARE.
 - **Service**: Photon by komoot (https://photon.komoot.io)
 - **Licence of the data (SPDX)**: ODbL-1.0 (https://www.openstreetmap.org/copyright)
 - **Attribution**: © OpenStreetMap contributors
+
+## 8. French communes (towns of the maps)
+
+- **Description**: Names, populations and coordinates of the French communes of 2,000 inhabitants and more, converted by `tools/map/build_places_index.py` (fewer columns, rounded coordinates).
+- **Upstream URL**: https://geo.api.gouv.fr/decoupage-administratif (downloaded on 24 December 2026)
+- **Licence (SPDX)**: etalab-2.0 (Licence Ouverte 2.0, https://www.etalab.gouv.fr/licence-ouverte-open-licence)
+- **Attribution**: API Découpage administratif, Etalab, from the data of INSEE

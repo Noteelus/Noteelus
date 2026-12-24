@@ -18,7 +18,8 @@ import kotlin.math.cos
 
 // Hybrid city & country search engine for NoteeMap:
 // 1) Local embedded index (places_index.bin, built by tools/map/build_places_index.py): the Natural Earth
-//    cities & countries, then the GeoNames towns of 5,000 inhabitants and more (CC BY 4.0).
+//    cities & countries, then the GeoNames towns of 5,000 inhabitants and more (CC BY 4.0) and the French
+//    communes of 2,000 and more (official list, Licence Ouverte).
 // 2) On-demand free online Photon (Komoot/OSM) geocoding fallback via Noteelus's existing NoteeApiFetcher.
 
 data class MapPlace(
@@ -81,7 +82,7 @@ class MapPlaceIndex(val entries: List<MapPlace>) {
         val prefix = ArrayList<MapPlace>(limit)
         val altPrefix = ArrayList<MapPlace>(limit)
         val contains = ArrayList<MapPlace>(limit)
-        // Read once per search and not once per town: this runs at each key, on 62,000 towns
+        // Read once per search and not once per town: this runs at each key, on 66,000 towns
         val isosNamed = isos.filterTo(HashSet()) { normalizePlaceText(countryNameOf(it)).startsWith(norm) }
 
         // Entries are sorted by relevance, and all of them are read: the town whose name is exactly

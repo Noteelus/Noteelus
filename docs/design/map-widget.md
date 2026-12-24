@@ -29,7 +29,7 @@ Dans la continuité exacte de ` ```graph-line ` / ` ```graph-bar ` :
 
 1. **Ressources embarquées (`composeResources/files/map/`)** :
    - `world_geo.bin` (~97 Ko) : 369 côtes extérieures Natural Earth 50m (précision 0.05°, zéro frontière interne parasite), 179 pays (ISO-A2, noms FR/EN, centroïdes, polygones de détection/teinte), et 3 690 points Fibonacci uniformes pré-calculés pour le globe 3D Points.
-   - `places_index.bin` (1,44 Mo, 0,84 Mo une fois compressé dans l'app) : 62 786 lieux, écrits par `tools/map/build_places_index.py`. D'abord la première liste (7 467 villes et pays de Natural Earth, avec exonymes français et alias anglais), puis 55 319 villes de plus de 5 000 habitants de GeoNames (CC BY 4.0), les plus peuplées d'abord.
+   - `places_index.bin` (1,53 Mo, 0,89 Mo une fois compressé dans l'app) : 66 395 lieux, écrits par `tools/map/build_places_index.py`. D'abord la première liste (7 467 villes et pays de Natural Earth, avec exonymes français et alias anglais), puis 58 928 villes, les plus peuplées d'abord : celles de plus de 5 000 habitants de GeoNames (CC BY 4.0) et les communes françaises de 2 000 habitants et plus de la liste officielle (geo.api.gouv.fr, Licence Ouverte 2.0). Une commune homonyme d'une plus grande porte son département : « Valence (Tarn-et-Garonne) ».
      - **La première liste ne change jamais** : les notes nomment ses villes sans coordonnées. Elle répond avant la seconde, mots entiers compris (« Washington » reste Washington, D.C.).
      - **Une ville de la seconde liste est toujours écrite avec `coords:` et `pays:`**, pour qu'un appareil pas encore à jour affiche l'étape.
      - Une photo ou un point posé à moins de 8 km d'une ville de la première liste prend son nom, sinon celui de la ville la plus proche.

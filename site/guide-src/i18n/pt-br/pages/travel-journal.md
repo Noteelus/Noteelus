@@ -16,7 +16,7 @@ Dentro de um Espaço dedicado a **Viagens**, você mantém cada viagem estrutura
 
 ## Globos 3D e mapas de rota 2D offline
 
-Adicione um **globo 3D** interativo ou um **mapa de rota 2D** diretamente dentro de qualquer nota de viagem. As linhas costeiras do mundo e **mais de 62.000 cidades** já vêm integradas no Noteelus, então os mapas abrem e giram sem nenhuma conexão com a internet.
+Adicione um **globo 3D** interativo ou um **mapa de rota 2D** diretamente dentro de qualquer nota de viagem. As linhas costeiras do mundo e **mais de 66.000 cidades** já vêm integradas no Noteelus, então os mapas abrem e giram sem nenhuma conexão com a internet.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Alternando entre um globo 3D giratório e um mapa de rota 2D no Noteelus." caption="Alterne entre um globo 3D pontilhado e um mapa de rota 2D totalmente offline."}
 
@@ -24,7 +24,7 @@ Adicione um **globo 3D** interativo ou um **mapa de rota 2D** diretamente dentro
 
 1. Clique no ícone do globo na barra de ferramentas (ou clique com o botão direito em uma linha vazia) para inserir um mapa.
 2. Passe o mouse sobre o mapa e clique em **Adicionar etapa** para incluir uma parada de três formas:
-   - **Pesquisar uma cidade ou país**: Digite o nome de uma cidade ou país para escolher entre mais de **62.000 lugares** totalmente offline. Precisa de uma cidade menor, vila ou bairro? Clique em **Repetir com resultados online** no mesmo menu de busca para localizar sob demanda.
+   - **Pesquisar uma cidade ou país**: Digite o nome de uma cidade ou país para escolher entre mais de **66.000 lugares** totalmente offline. Precisa de uma cidade menor, vila ou bairro? Clique em **Repetir com resultados online** no mesmo menu de busca para localizar sob demanda.
    - **Detectar uma cidade por uma foto**: Clique em **Do EXIF da foto** e escolha uma foto da viagem. O Noteelus lê localmente no seu dispositivo as coordenadas GPS e a data da foto, detecta a cidade mais próxima automaticamente, marca o ponto e anexa a foto à nova parada.
    - **Marcar um ponto diretamente**: Clique em **Marcar no mapa** e depois clique em qualquer ponto do globo ou mapa 2D.
 3. Clique em qualquer parada para definir uma data, escolher o meio de transporte (**Voo**, **Terrestre**, **Barco** ou **A pé**), adicionar uma nota curta ou anexar mais fotos. Quando você anexa uma foto a uma parada que ainda não tem data, o Noteelus preenche a data automaticamente pelos metadados da foto.

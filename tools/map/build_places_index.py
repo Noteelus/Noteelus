@@ -2,13 +2,16 @@
 """Builds core/resources/.../files/map/places_index.bin, the towns the maps know offline.
 
     curl -O https://download.geonames.org/export/dump/cities5000.zip && unzip cities5000.zip
-    python3 tools/map/build_places_index.py cities5000.txt
+    curl -o communes.json 'https://geo.api.gouv.fr/communes?fields=nom,code,population,centre,mairie,departement&format=json'
+    python3 tools/map/build_places_index.py cities5000.txt communes.json
 
 The file holds two lists, in this order:
   1. the core: the Natural Earth towns and countries of the first maps, kept as they are. Notes
      name them without their coordinates, so an entry must never leave this list or move.
-  2. the GeoNames towns (CC BY 4.0) of 5,000 inhabitants and more that the core lacks, the largest
-     first, with the flag EXTENDED: the notes always carry their coordinates.
+  2. the towns that the core lacks, the largest first, with the flag EXTENDED: the notes always carry
+     their coordinates. They are the GeoNames towns (CC BY 4.0) of 5,000 inhabitants and more, and the
+     French communes of 2,000 and more from the official list (Licence Ouverte 2.0), since GeoNames
+     lacks many of them (Bourgoin-Jallieu) or keeps the name they had before they merged.
 The core is read back from the file itself, so the script can run again on a newer GeoNames dump.
 
 Format NMP2, little endian: "NMP2", i32 count, then the columns, each entry in the same order:
@@ -17,6 +20,7 @@ the other names (separated by |) as UTF-8 text, one line per entry, each text af
 """
 import collections
 import difflib
+import json
 import math
 import pathlib
 import re
@@ -32,6 +36,12 @@ COUNTRY, CAPITAL, EXTENDED = 1, 2, 4
 # Quarters of a town, and places that are gone
 NOT_TOWNS = {"PPLX", "PPLW", "PPLH", "PPLQ", "PPLCH"}
 
+COMMUNE_POPULATION = 2000
+
+# The code GeoNames gives to the French departments and territories that have one of their own
+OVERSEAS = {"971": "GP", "972": "MQ", "973": "GF", "974": "RE", "975": "PM", "976": "YT", "977": "BL", "978": "MF",
+            "986": "WF", "987": "PF", "988": "NC"}
+
 # The districts of Paris, Lyon and Marseille, which GeoNames files as towns ("Marseille 13")
 DISTRICT = re.compile(r"^(Paris|Lyon|Marseille) \d\d")
 
@@ -46,7 +56,6 @@ CORE_NAMES = {"Poitier": "Poitiers", "St.-Brieuc": "Saint-Brieuc"}
 
 # What a French reader types. A name is only added to a town that GeoNames also knows by it.
 FRENCH_NAMES = """
-FR Dunkerque
 ES Tolède Grenade Cordoue Séville Cadix Salamanque Ségovie Saragosse Pampelune Saint-Sébastien Gérone
 ES Tarragone Carthagène Valence La_Corogne Saint-Jacques-de-Compostelle Palma_de_Majorque Lérida Barcelone
 IT Vérone Sienne Pise Lucques Padoue Vicence Mantoue Ferrare Ravenne Modène Parme Plaisance Crémone Bergame
@@ -151,7 +160,55 @@ def alike(names, others):
                for a in names for b in others)
 
 
-def main(dump):
+def add_communes(towns, communes):
+    """Gives the French towns of GeoNames their official name and population, and adds the ones it lacks."""
+    rows = collections.defaultdict(list)
+    for town in towns:
+        if town["iso"] in {"FR", *OVERSEAS.values()}:
+            rows[town["iso"]].append(town)
+    left = []
+    for c in communes:
+        if (c.get("population") or 0) >= COMMUNE_POPULATION:
+            lon, lat = c["mairie"]["coordinates"]
+            # In the Pacific the list has no town halls: it gives the middle of the commune, which for Arue is
+            # in the sea, between Tahiti and an atoll. The position of GeoNames is then the better one.
+            reach = 60 if c["mairie"] == c["centre"] else 15
+            left.append(dict(population=c["population"], name=c["nom"], iso=OVERSEAS.get(c["code"][:3], "FR"), lat=lat, lon=lon,
+                             code="", reach=reach, known={fold(c["nom"])}, department=c["departement"]["nom"]))
+    left.sort(key=lambda c: (-c["population"], c["name"], c["department"]))
+
+    # The surest first, so that no commune takes the town of its neighbour: its own name, then another name
+    # GeoNames gives (Dunkirk), then the main town of a merged commune (Theix, of Theix-Noyalo)
+    used, renamed = set(), []
+    for within, same in (
+        (None, lambda c, t: fold(t["name"]) == fold(c["name"])),
+        (8, lambda c, t: fold(c["name"]) in t["known"]),
+        (3, lambda c, t: fold(c["name"]).startswith(fold(t["name"]) + " ")),
+    ):
+        missing = []
+        for c in left:
+            near = []
+            for t in rows[c["iso"]]:
+                if id(t) not in used and same(c, t):
+                    km = distance_km((c["lat"], c["lon"]), (t["lat"], t["lon"]))
+                    if km < (within or c["reach"]):
+                        near.append((km, id(t), t))
+            if not near:
+                missing.append(c)
+                continue
+            town = min(near)[2]
+            used.add(id(town))
+            if fold(town["name"]) != fold(c["name"]):
+                renamed.append(f"{town['name']} > {c['name']}")
+                town["other"] = town["name"]
+            town["known"] |= c["known"]
+            town.update(name=c["name"], population=c["population"], department=c["department"])
+        left = missing
+    towns += left
+    print(f"communes: {len(used)} already in GeoNames, {len(left)} added; {len(renamed)} renamed: {', '.join(renamed)}")
+
+
+def main(dump, communes):
     entries = [e for e in read_index(INDEX.read_bytes()) if not e[0] & EXTENDED]
     core_size = len(entries)
     for entry in entries:
@@ -169,10 +226,11 @@ def main(dump):
         name = re.sub("[’‘ʼ']", "", r[1]) if r[8] in SOFT_SIGNS else r[1]
         if ODD_NAME.search(name) or r[8] == "FR" and DISTRICT.match(name):
             continue
-        towns.append((population, name, r[8], float(r[4]), float(r[5]), r[7],
-                      {fold(n) for n in [r[1], r[2], *r[3].split(",")]} - {""}))
-    countries = {t[2] for t in towns}
-    towns.sort(key=lambda t: (-t[0], t[1], t[2]))
+        towns.append(dict(population=population, name=name, iso=r[8], lat=float(r[4]), lon=float(r[5]), code=r[7],
+                          known={fold(n) for n in [r[1], r[2], *r[3].split(",")]} - {""}))
+    add_communes(towns, json.loads(pathlib.Path(communes).read_text(encoding="utf-8")))
+    countries = {t["iso"] for t in towns}
+    towns.sort(key=lambda t: (-t["population"], t["name"], t["iso"]))
 
     french = collections.defaultdict(dict)
     for line in FRENCH_NAMES.split("\n"):
@@ -187,8 +245,9 @@ def main(dump):
             grid[(entry[2] // 5000, entry[3] // 5000)].append(entry)
 
     matched = renamed = 0
-    used, french_done, seen = set(), set(), set()
-    for population, name, iso, lat, lon, code, known in towns:
+    used, french_done, seen, homonyms = set(), set(), set(), []
+    for town in towns:
+        name, iso, lat, lon, known = (town[key] for key in ("name", "iso", "lat", "lon", "known"))
         cell = (round(lat * 10000) // 5000, round(lon * 10000) // 5000)
         near = []
         for entry in (e for dy in (-1, 0, 1) for dx in (-1, 0, 1) for e in grid[(cell[0] + dy, cell[1] + dx)]):
@@ -203,11 +262,20 @@ def main(dump):
             matched += 1
             renamed += add_name(entry, name)
         else:
-            # A second town of the same name in the same country cannot be told from the first in a list
+            # A second town of the same name in the same country cannot be told from the first in a list,
+            # unless its department is known: Valence (Tarn-et-Garonne)
+            plain = name
             if (fold(name), iso) in seen:
-                continue
-            entry = [EXTENDED | (CAPITAL if code == "PPLC" else 0), iso, round(lat * 1000) * 10, round(lon * 1000) * 10, name, ""]
+                if "department" not in town:
+                    continue
+                name = f"{plain} ({town['department']})"
+                homonyms.append(name)
+            flags = EXTENDED | (CAPITAL if town["code"] == "PPLC" else 0)
+            entry = [flags, iso, round(lat * 1000) * 10, round(lon * 1000) * 10, name, ""]
             entries.append(entry)
+            for other in (plain, town.get("other")):
+                if other:
+                    add_name(entry, other)
             if " / " in name:  # two languages: Donostia / San Sebastián
                 other, entry[4] = name.split(" / ", 1)
                 add_name(entry, other)
@@ -216,8 +284,6 @@ def main(dump):
             if (iso, key) not in french_done:
                 french_done.add((iso, key))
                 add_name(entry, french[iso][key])
-                if iso == "FR" and entry[0] & EXTENDED:  # Dunkerque, which GeoNames calls Dunkirk
-                    entry[4], entry[5] = french[iso][key], name
 
     data = write_index(entries)
     assert read_index(data) == entries
@@ -225,9 +291,10 @@ def main(dump):
     missing = [n for iso, names in french.items() for key, n in names.items() if (iso, key) not in french_done]
     print(f"{len(entries)} places: {core_size} core ({matched} found in GeoNames, {renamed} given its name too), "
           f"{len(entries) - core_size} added; {len(data):,} bytes, {len(zlib.compress(data, 9)):,} compressed")
+    print(f"{len(homonyms)} named with their department:", ", ".join(homonyms))
     print("core towns not found in GeoNames:", core_size - matched - sum(e[0] & COUNTRY for e in entries))
     print("French names GeoNames does not give:", ", ".join(missing) or "none")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

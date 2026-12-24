@@ -16,7 +16,7 @@ Dans un Espace dédié **Voyages**, chaque séjour reste structuré et facile à
 
 ## Globes 3D et cartes 2D hors ligne
 
-Ajoutez un **globe 3D** interactif ou une **carte 2D** directement dans n'importe quelle note de voyage. Les tracés côtiers du monde entier et **plus de 62 000 villes** sont intégrés dans Noteelus : les cartes s'ouvrent et tournent sans aucune connexion internet.
+Ajoutez un **globe 3D** interactif ou une **carte 2D** directement dans n'importe quelle note de voyage. Les tracés côtiers du monde entier et **plus de 66 000 villes** sont intégrés dans Noteelus : les cartes s'ouvrent et tournent sans aucune connexion internet.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Bascule entre un globe 3D rotatif et une carte d'itinéraire 2D dans Noteelus." caption="Passez d'un globe 3D en points à une carte 2D d'itinéraire entièrement hors ligne."}
 
@@ -24,7 +24,7 @@ Ajoutez un **globe 3D** interactif ou une **carte 2D** directement dans n'import
 
 1. Cliquez sur l'icône globe dans la barre d'outils (ou faites un clic droit sur une ligne vide) pour insérer une carte.
 2. Survolez la carte et cliquez sur **+ Étape** pour ajouter une destination de trois manières :
-   - **Rechercher une ville ou un pays** : tapez le nom d'une ville ou d'un pays pour choisir parmi plus de **62 000 lieux** hors ligne. Besoin d'une petite commune, d'un village ou d'un quartier ? Cliquez sur **Relancer avec les résultats en ligne** dans le même menu de recherche pour le trouver à la demande.
+   - **Rechercher une ville ou un pays** : tapez le nom d'une ville ou d'un pays pour choisir parmi plus de **66 000 lieux** hors ligne. Besoin d'une petite commune, d'un village ou d'un quartier ? Cliquez sur **Relancer avec les résultats en ligne** dans le même menu de recherche pour le trouver à la demande.
    - **Détecter une ville depuis une photo** : cliquez sur **Depuis photo EXIF** et sélectionnez une photo de voyage. Noteelus lit localement les coordonnées GPS et la date de prise de vue sur votre appareil, détecte automatiquement la ville la plus proche, place le point et joint la photo à la nouvelle étape.
    - **Placer un point directement** : cliquez sur **Placer sur la carte**, puis cliquez n'importe où sur le globe ou la carte 2D.
 3. Cliquez sur n'importe quelle étape pour indiquer une date, choisir un mode de transport (**Avion**, **Terrestre**, **Bateau** ou **Marche**), ajouter une courte note ou joindre d'autres photos. Lorsque vous ajoutez une photo à une étape sans date, Noteelus renseigne automatiquement la date de prise de vue à partir des métadonnées de la photo.

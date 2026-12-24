@@ -60,13 +60,18 @@ class NoteeMapExifAndAtlasTest {
             assertEquals(iso, index.search(typed, limit = 7).firstOrNull()?.iso, typed)
             assertEquals(iso, index.resolveName(typed)?.iso, typed)
         }
+        // From the official list of communes: absent from GeoNames, named otherwise there, or a homonym
+        assertEquals("Bourgoin-Jallieu", index.search("Bourgoin", limit = 7).first().name)
         assertEquals("Dunkerque", index.search("Dunkerque", limit = 7).first().name)
+        assertEquals("Évry-Courcouronnes", index.search("evry", limit = 7).first().name)
+        assertTrue(index.search("Valence", limit = 7).any { it.name == "Valence (Tarn-et-Garonne)" })
         assertTrue(index.search("Tolède", limit = 7).any { it.iso == "ES" })
         assertTrue(index.search("Valence", limit = 7).map { it.iso }.containsAll(listOf("ES", "FR")))
 
         // What a note already names stays where it was, though a smaller town now has exactly that name
         assertEquals("US", index.resolveName("Washington")?.iso)
         assertEquals("ES", index.resolveName("Valence")?.iso)
+        assertEquals("Saint-Nazaire", index.resolveName("Saint-Nazaire")?.name) // and not the one of Pyrénées-Orientales
         assertEquals("FR", index.resolveName("Poitier")?.iso)
         // A half-typed name is never completed with a small town
         assertNull(index.resolveName("Avign"))

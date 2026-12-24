@@ -40,7 +40,7 @@ An open-source, offline-first Markdown workspace built with Kotlin Multiplatform
 - **Kotlin Multiplatform &amp; Compose Multiplatform**: shared domain logic, parser, formula engine, rendering, and UI across macOS, Windows, Android, and iOS (`iosApp/`), in Gradle modules by layer (`core/`, `data/`, `feature/`, and the app itself in `composeApp/`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Local Storage**: Room / SQLite (`sqlite-bundled`) with explicit forward migrations and local attachment storage.
 - **Encryption**: Client-side authenticated encryption for locked containers and local keystores per platform.
-- **Offline Cartography**: Bundled Natural Earth vector coastlines, and an index of more than 62,000 towns from Natural Earth and GeoNames.
+- **Offline Cartography**: Bundled Natural Earth vector coastlines, and an index of more than 66,000 towns from Natural Earth, GeoNames and the official list of French communes.
 - **Optional BYO Sync**: Connect your own Google Drive (`drive.file` scope only) and optional Google Calendar/Tasks with no intermediary server.
 - **Local Tooling**: Built-in local MCP server (Streamable HTTP / stdio bridge) and optional local ONNX Runtime (`EmbeddingGemma 2`) semantic search.
 

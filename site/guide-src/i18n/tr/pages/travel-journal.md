@@ -16,7 +16,7 @@ Ayrı bir **Seyahat** Alanı içinde her gezinizi düzenli ve yoldayken kolayca 
 
 ## Çevrimdışı 3D Küreler ve 2D Rota Haritaları
 
-Herhangi bir gezi notunun içine doğrudan etkileşimli bir **3D küre** veya **2D rota haritası** ekleyin. Dünya kıyı şeritleri ve **62.000'den fazla şehir ve kasaba** Noteelus'un içinde yerleşiktir; bu sayede haritalar internet bağlantısı olmadan açılır ve döner.
+Herhangi bir gezi notunun içine doğrudan etkileşimli bir **3D küre** veya **2D rota haritası** ekleyin. Dünya kıyı şeritleri ve **66.000'den fazla şehir ve kasaba** Noteelus'un içinde yerleşiktir; bu sayede haritalar internet bağlantısı olmadan açılır ve döner.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Noteelus içinde dönen 3D küre ile 2D rota haritası arasında geçiş yapma." caption="Noktalı 3D küre ile 2D rota haritası arasında tamamen çevrimdışı geçiş yapın."}
 
@@ -24,7 +24,7 @@ Herhangi bir gezi notunun içine doğrudan etkileşimli bir **3D küre** veya **
 
 1. Harita eklemek için araç çubuğundaki küre simgesine tıklayın (veya boş bir satıra sağ tıklayın).
 2. Haritanın üzerine gelip **+ Adım**'a tıklayın ve üç yoldan biriyle durak ekleyin:
-   - **Bir şehir veya ülke arayın**: Tamamen çevrimdışı olarak **62.000'den fazla yer** arasından seçim yapmak için bir şehir veya ülke adı yazın. Daha küçük bir kasaba, köy veya semt mi gerekiyor? İsteğe bağlı olarak aramak için aynı arama menüsünde **Çevrimiçi sonuçlarla yeniden ara** seçeneğine tıklayın.
+   - **Bir şehir veya ülke arayın**: Tamamen çevrimdışı olarak **66.000'den fazla yer** arasından seçim yapmak için bir şehir veya ülke adı yazın. Daha küçük bir kasaba, köy veya semt mi gerekiyor? İsteğe bağlı olarak aramak için aynı arama menüsünde **Çevrimiçi sonuçlarla yeniden ara** seçeneğine tıklayın.
    - **Fotoğraftan şehir algılayın**: **Fotoğraf EXIF verisinden**'e tıklayın ve bir gezi fotoğrafı seçin. Noteelus cihazınızda yerel olarak fotoğrafın GPS koordinatlarını ve çekim tarihini okur, en yakın şehri otomatik olarak bulur, işareti yerleştirir ve fotoğrafı yeni durağa ekler.
    - **Doğrudan haritada işaretleyin**: **Haritada işaretle**'ye tıklayın, ardından küre veya 2D harita üzerinde istediğiniz yere tıklayın.
 3. Tarih belirlemek, ulaşım türü seçmek (**Uçak**, **Kara yolu**, **Tekne** veya **Yürüyüş**), kısa not yazmak veya daha fazla fotoğraf eklemek için herhangi bir durağa tıklayın. Henüz tarihi olmayan bir durağa fotoğraf eklediğinizde Noteelus, çekim tarihini fotoğrafın meta verilerinden otomatik olarak doldurur.
