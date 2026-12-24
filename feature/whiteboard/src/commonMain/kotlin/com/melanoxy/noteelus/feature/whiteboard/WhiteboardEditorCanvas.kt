@@ -36,8 +36,12 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -89,6 +93,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeFontFamily
 import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.common.window.WindowClass
+import com.melanoxy.noteelus.core.designsystem.window.LocalWindowClass
 import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.core.resources.Res
@@ -246,6 +252,10 @@ fun WhiteboardEditorCanvas(
     val latestOnDropFiles by rememberUpdatedState(onDropFiles)
     val latestOnDropExplorerNotes by rememberUpdatedState(onDropExplorerNotes)
 
+    // On a tablet a finger places a text, a card or an image when it lifts, so that the first finger
+    // of a pinch places nothing. Elsewhere it is placed as the finger comes down
+    val isPlacedOnLift by rememberUpdatedState(LocalWindowClass.current == WindowClass.Tablet)
+
     // Laser pointer monotonic clock + automatic fade cleanup
     val timeOrigin = remember { TimeSource.Monotonic.markNow() }
     LaunchedEffect(state.laserTrail.isNotEmpty()) {
@@ -330,6 +340,7 @@ fun WhiteboardEditorCanvas(
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
+                            if (event.changes.any { it.type.isPen }) state.isStylusSeen = true
                             if (event.type == PointerEventType.Scroll) {
                                 val change = event.changes.firstOrNull() ?: continue
                                 val delta = change.scrollDelta
@@ -343,9 +354,14 @@ fun WhiteboardEditorCanvas(
                                     state.panBy(Offset(-delta.x * 32f, -delta.y * 32f))
                                 }
                             } else if (event.type == PointerEventType.Move) {
-                                val pos = event.changes.firstOrNull()?.position ?: continue
-                                val world = screenToWorld(pos, state.document.camera)
-                                if (state.activeTool == WhiteboardTool.ERASER) {
+                                val change = event.changes.firstOrNull { it.type.isPen } ?: event.changes.firstOrNull() ?: continue
+                                if (isBoardMovedByTouch(change.type, event.changes.count { it.pressed }, state.isStylusSeen)) {
+                                    state.hoveredElementId = null
+                                    state.eraserCursorWorld = null
+                                    continue
+                                }
+                                val world = screenToWorld(change.position, state.document.camera)
+                                if (state.activeTool == WhiteboardTool.ERASER || change.type == PointerType.Eraser) {
                                     state.eraserCursorWorld = world
                                     state.hoveredElementId = null
                                 } else {
@@ -366,167 +382,26 @@ fun WhiteboardEditorCanvas(
                 // Unified press / drag / 2-finger touch gesture handler
                 .pointerInput(state) {
                     awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        runCatching { canvasFocusRequester.requestFocus() }
-                        state.commitInlineTextEditIfAny()
-
-                        val startScreen = down.position
-                        val initialEvent = currentEvent
-                        val isSecondary = initialEvent.buttons.isSecondaryPressed
-                        val isMiddle = initialEvent.buttons.isTertiaryPressed
-                        val shiftHeld = initialEvent.keyboardModifiers.isShiftPressed
-
-                        // Right-click opens native NoteeMenu
-                        if (isSecondary) {
-                            down.consume()
-                            val world = screenToWorld(startScreen, state.document.camera)
-                            val hit = WhiteboardGeometry.hitTest(world, state.document.elements, 8f / state.document.camera.zoom)
-                            if (hit != null && hit.id !in state.selectedIds) {
-                                state.selectedIds = setOf(hit.id)
-                            }
-                            state.contextMenuScreenPos = startScreen
-                            return@awaitEachGesture
-                        }
-                        state.contextMenuScreenPos = null
-
-                        // Pan mode (Hand tool, Space held, or middle button)
-                        if (isMiddle || state.isSpacePanHeld || state.activeTool == WhiteboardTool.HAND) {
-                            down.consume()
-                            state.isActivelyInteracting = true
-                            var activePointerId: androidx.compose.ui.input.pointer.PointerId? = down.id
-                            var prevPos = startScreen
-                            try {
-                                while (true) {
-                                    val ev = awaitPointerEvent()
-                                    val pressed = ev.changes.filter { it.pressed }
-                                    if (pressed.isEmpty()) break
-                                    if (pressed.size >= 2) {
-                                        activePointerId = null
-                                        handlePinchZoomPan(pressed, state)
-                                    } else {
-                                        val c = pressed.first()
-                                        if (c.id == activePointerId) {
-                                            state.panBy(c.position - prevPos)
-                                        }
-                                        activePointerId = c.id
-                                        prevPos = c.position
-                                        c.consume()
-                                    }
-                                }
-                            } finally {
-                                state.isActivelyInteracting = false
-                            }
-                            return@awaitEachGesture
-                        }
-
-                        val startWorld = screenToWorld(startScreen, state.document.camera)
-                        val tolWorld = 10f / state.document.camera.zoom
-
-                        when (state.activeTool) {
-                            WhiteboardTool.SELECT -> {
-                                handleSelectGesture(
-                                    downPosition = startScreen,
-                                    startWorld = startWorld,
-                                    tolWorld = tolWorld,
-                                    shiftHeld = shiftHeld,
-                                    state = state,
-                                    timeOrigin = timeOrigin,
-                                    lastTapTimeMs = lastTapTimeMs,
-                                    lastTapPos = lastTapPos,
-                                    onUpdateLastTap = { t, p -> lastTapTimeMs = t; lastTapPos = p },
-                                    onOpenNoteCard = { uuid -> latestOnOpenNoteCard?.invoke(uuid) },
-                                )
-                            }
-                            WhiteboardTool.RECT, WhiteboardTool.ROUNDED_RECT, WhiteboardTool.DIAMOND,
-                            WhiteboardTool.ELLIPSE, WhiteboardTool.PILL, WhiteboardTool.FRAME,
-                            -> {
-                                handleBoxCreationGesture(
-                                    tool = state.activeTool,
-                                    startScreen = startScreen,
-                                    startWorld = startWorld,
-                                    state = state,
-                                )
-                            }
-                            WhiteboardTool.ARROW, WhiteboardTool.LINE -> {
-                                handleConnectorCreationGesture(
-                                    isArrow = state.activeTool == WhiteboardTool.ARROW,
-                                    startScreen = startScreen,
-                                    startWorld = startWorld,
-                                    state = state,
-                                )
-                            }
-                            WhiteboardTool.PEN, WhiteboardTool.HIGHLIGHTER -> {
-                                down.consume()
-                                handleFreehandGesture(
-                                    isHighlighter = state.activeTool == WhiteboardTool.HIGHLIGHTER,
-                                    startWorld = startWorld,
-                                    state = state,
-                                )
-                            }
-                            WhiteboardTool.ERASER -> {
-                                handleEraserGesture(
-                                    startWorld = startWorld,
-                                    state = state,
-                                )
-                            }
-                            WhiteboardTool.TEXT -> {
-                                down.consume()
-                                val el = BoardElement.TextBlock(
-                                    id = "el_${randomUUID.take(8)}",
-                                    x = startWorld.x,
-                                    y = startWorld.y - 14f,
-                                    width = 240f,
-                                    height = 44f,
-                                    text = "",
-                                    color = state.defaultStrokeColor,
-                                    textSize = BoardTextSize.L,
-                                    textAlign = BoardTextAlign.START,
-                                    fontStyle = state.defaultFontStyle,
-                                )
-                                state.addElementAndSelect(el, switchToSelect = true, editText = true)
-                                state.pendingTextInitialDraft = ""
-                            }
-                            WhiteboardTool.STICKY -> {
-                                down.consume()
-                                val el = BoardElement.StickyNote(
-                                    id = "el_${randomUUID.take(8)}",
-                                    x = startWorld.x - 105f,
-                                    y = startWorld.y - 95f,
-                                    color = state.defaultStickyColor,
-                                    textSize = state.defaultTextSize,
-                                )
-                                state.addElementAndSelect(el, switchToSelect = true, editText = true)
-                                state.pendingTextInitialDraft = ""
-                            }
-                            WhiteboardTool.NOTE_CARD -> {
-                                down.consume()
-                                latestOnOpenNoteCardPickerAt?.invoke(startWorld)
-                            }
-                            WhiteboardTool.IMAGE -> {
-                                down.consume()
-                                latestOnPickImageAt?.invoke(startWorld)
-                            }
-                            WhiteboardTool.LASER -> {
-                                down.consume()
-                                state.isActivelyInteracting = true
-                                try {
-                                    state.laserTrail = state.laserTrail + LaserSample(startWorld, timeOrigin.elapsedNow().inWholeMilliseconds)
-                                    while (true) {
-                                        val ev = awaitPointerEvent()
-                                        val pressed = ev.changes.filter { it.pressed }
-                                        if (pressed.isEmpty()) break
-                                        val c = pressed.first()
-                                        c.consume()
-                                        val w = screenToWorld(c.position, state.document.camera)
-                                        val nowMs = timeOrigin.elapsedNow().inWholeMilliseconds
-                                        state.laserClockMs = nowMs
-                                        state.laserTrail = (state.laserTrail + LaserSample(w, nowMs)).takeLast(120)
-                                    }
-                                } finally {
-                                    state.isActivelyInteracting = false
-                                }
-                            }
-                            WhiteboardTool.HAND -> Unit
+                        val firstDown = awaitFirstDown(requireUnconsumed = false)
+                        var down: PointerInputChange? = currentEvent.changes.firstOrNull { it.type.isPen && it.pressed } ?: firstDown
+                        // One turn for each pointer that takes the board. More than one only when a
+                        // stylus comes down while fingers, or the palm, are still on the screen
+                        while (down != null) {
+                            val leader: PointerInputChange = down
+                            handlePointerDown(
+                                down = leader,
+                                state = state,
+                                timeOrigin = timeOrigin,
+                                isPlacedOnLift = isPlacedOnLift,
+                                lastTapTimeMs = lastTapTimeMs,
+                                lastTapPos = lastTapPos,
+                                onUpdateLastTap = { t, p -> lastTapTimeMs = t; lastTapPos = p },
+                                onFocusCanvas = { runCatching { canvasFocusRequester.requestFocus() } },
+                                onOpenNoteCard = { uuid -> latestOnOpenNoteCard?.invoke(uuid) },
+                                onOpenNoteCardPickerAt = { pos -> latestOnOpenNoteCardPickerAt?.invoke(pos) },
+                                onPickImageAt = { pos -> latestOnPickImageAt?.invoke(pos) },
+                            )
+                            down = awaitPenDownOrAllUp(after = leader.id)
                         }
                     }
                 }
@@ -592,8 +467,274 @@ fun WhiteboardEditorCanvas(
     }
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handlePinchZoomPan(
-    pressed: List<androidx.compose.ui.input.pointer.PointerInputChange>,
+// One pointer from its press to the end of what it does: the menu, a move of the board, or the tool
+private suspend fun AwaitPointerEventScope.handlePointerDown(
+    down: PointerInputChange,
+    state: WhiteboardEditorState,
+    timeOrigin: TimeSource.Monotonic.ValueTimeMark,
+    isPlacedOnLift: Boolean,
+    lastTapTimeMs: Long,
+    lastTapPos: Offset,
+    onUpdateLastTap: (Long, Offset) -> Unit,
+    onFocusCanvas: () -> Unit,
+    onOpenNoteCard: (String) -> Unit,
+    onOpenNoteCardPickerAt: (BoardPoint) -> Unit,
+    onPickImageAt: (BoardPoint) -> Unit,
+) {
+    if (down.type.isPen) state.isStylusSeen = true
+    onFocusCanvas()
+    state.commitInlineTextEditIfAny()
+
+    val startScreen = down.position
+    val initialEvent = currentEvent
+    val isEraserEnd = down.type == PointerType.Eraser
+    val shiftHeld = initialEvent.keyboardModifiers.isShiftPressed
+
+    // Right-click opens native NoteeMenu. Some pens report their eraser end as a button too
+    if (initialEvent.buttons.isSecondaryPressed && !isEraserEnd) {
+        down.consume()
+        val world = screenToWorld(startScreen, state.document.camera)
+        val hit = WhiteboardGeometry.hitTest(world, state.document.elements, 8f / state.document.camera.zoom)
+        if (hit != null && hit.id !in state.selectedIds) {
+            state.selectedIds = setOf(hit.id)
+        }
+        state.contextMenuScreenPos = startScreen
+        return
+    }
+    state.contextMenuScreenPos = null
+
+    val act = boardPointerActOf(
+        type = down.type,
+        tool = state.activeTool,
+        isStylusSeen = state.isStylusSeen,
+        isReadOnly = state.isReadOnly,
+        isPanAsked = state.isSpacePanHeld || (initialEvent.buttons.isTertiaryPressed && !isEraserEnd),
+    )
+    if (act == BoardPointerAct.PAN) {
+        down.consume()
+        handlePanAndZoom(down.type, startId = down.id, startPosition = startScreen, state = state)
+        return
+    }
+
+    val selectionBefore = state.selectedIds
+    val startWorld = screenToWorld(startScreen, state.document.camera)
+    val isDone = if (act == BoardPointerAct.ERASE) {
+        handleEraserGesture(down, startWorld, state)
+    } else {
+        handleToolGesture(
+            down = down,
+            startWorld = startWorld,
+            shiftHeld = shiftHeld,
+            state = state,
+            timeOrigin = timeOrigin,
+            isPlacedOnLift = isPlacedOnLift && down.type == PointerType.Touch,
+            lastTapTimeMs = lastTapTimeMs,
+            lastTapPos = lastTapPos,
+            onUpdateLastTap = onUpdateLastTap,
+            onOpenNoteCard = onOpenNoteCard,
+            onOpenNoteCardPickerAt = onOpenNoteCardPickerAt,
+            onPickImageAt = onPickImageAt,
+        )
+    }
+    if (isDone) return
+
+    state.cancelGesture(selectionBefore)
+    // The stylus takes over from the finger; otherwise it was a second finger, and both move the board
+    if (currentEvent.changes.none { it.pressed && it.type.isPen }) {
+        currentEvent.changes.forEach { it.consume() }
+        handlePanAndZoom(down.type, startId = null, startPosition = startScreen, state = state)
+    }
+}
+
+// The active tool under one pointer. False when a second finger or the stylus cancelled it, before
+// anything was stored
+private suspend fun AwaitPointerEventScope.handleToolGesture(
+    down: PointerInputChange,
+    startWorld: BoardPoint,
+    shiftHeld: Boolean,
+    state: WhiteboardEditorState,
+    timeOrigin: TimeSource.Monotonic.ValueTimeMark,
+    isPlacedOnLift: Boolean,
+    lastTapTimeMs: Long,
+    lastTapPos: Offset,
+    onUpdateLastTap: (Long, Offset) -> Unit,
+    onOpenNoteCard: (String) -> Unit,
+    onOpenNoteCardPickerAt: (BoardPoint) -> Unit,
+    onPickImageAt: (BoardPoint) -> Unit,
+): Boolean {
+    val tool = state.activeTool
+    when (tool) {
+        WhiteboardTool.SELECT -> return handleSelectGesture(
+            leader = down,
+            startWorld = startWorld,
+            tolWorld = 10f / state.document.camera.zoom,
+            shiftHeld = shiftHeld,
+            state = state,
+            timeOrigin = timeOrigin,
+            lastTapTimeMs = lastTapTimeMs,
+            lastTapPos = lastTapPos,
+            onUpdateLastTap = onUpdateLastTap,
+            onOpenNoteCard = onOpenNoteCard,
+        )
+        WhiteboardTool.RECT, WhiteboardTool.ROUNDED_RECT, WhiteboardTool.DIAMOND,
+        WhiteboardTool.ELLIPSE, WhiteboardTool.PILL, WhiteboardTool.FRAME,
+        -> return handleBoxCreationGesture(tool, down, startWorld, state)
+        WhiteboardTool.ARROW, WhiteboardTool.LINE ->
+            return handleConnectorCreationGesture(isArrow = tool == WhiteboardTool.ARROW, down, startWorld, state)
+        WhiteboardTool.PEN, WhiteboardTool.HIGHLIGHTER -> {
+            down.consume()
+            return handleFreehandGesture(isHighlighter = tool == WhiteboardTool.HIGHLIGHTER, down, startWorld, state)
+        }
+        WhiteboardTool.ERASER -> return handleEraserGesture(down, startWorld, state)
+        WhiteboardTool.LASER -> {
+            down.consume()
+            return handleLaserGesture(down, startWorld, state, timeOrigin)
+        }
+        WhiteboardTool.HAND -> return true
+        WhiteboardTool.TEXT, WhiteboardTool.STICKY, WhiteboardTool.NOTE_CARD, WhiteboardTool.IMAGE -> Unit
+    }
+
+    // The tools that place something where the pointer came down
+    down.consume()
+    if (isPlacedOnLift) {
+        while (true) {
+            when (val move = awaitLeader(down)) {
+                is LeaderMove.Moved -> move.change.consume()
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
+            }
+        }
+    }
+    when (tool) {
+        WhiteboardTool.TEXT -> {
+            val el = BoardElement.TextBlock(
+                id = "el_${randomUUID.take(8)}",
+                x = startWorld.x,
+                y = startWorld.y - 14f,
+                width = 240f,
+                height = 44f,
+                text = "",
+                color = state.defaultStrokeColor,
+                textSize = BoardTextSize.L,
+                textAlign = BoardTextAlign.START,
+                fontStyle = state.defaultFontStyle,
+            )
+            state.addElementAndSelect(el, switchToSelect = true, editText = true)
+            state.pendingTextInitialDraft = ""
+        }
+        WhiteboardTool.STICKY -> {
+            val el = BoardElement.StickyNote(
+                id = "el_${randomUUID.take(8)}",
+                x = startWorld.x - 105f,
+                y = startWorld.y - 95f,
+                color = state.defaultStickyColor,
+                textSize = state.defaultTextSize,
+            )
+            state.addElementAndSelect(el, switchToSelect = true, editText = true)
+            state.pendingTextInitialDraft = ""
+        }
+        WhiteboardTool.NOTE_CARD -> onOpenNoteCardPickerAt(startWorld)
+        WhiteboardTool.IMAGE -> onPickImageAt(startWorld)
+        else -> Unit
+    }
+    return true
+}
+
+private sealed interface LeaderMove {
+    class Moved(val change: PointerInputChange) : LeaderMove
+    data object Lifted : LeaderMove
+    data object Cancelled : LeaderMove
+}
+
+// The next event, seen from the pointer that began the gesture
+private suspend fun AwaitPointerEventScope.awaitLeader(leader: PointerInputChange): LeaderMove {
+    val changes = awaitPointerEvent().changes
+    val own = changes.firstOrNull { it.id == leader.id && it.pressed }
+    val others = changes.filter { it.id != leader.id && it.pressed }.map { it.type }
+    return when (leaderStepOf(leader.type, isLeaderDown = own != null, othersDown = others)) {
+        LeaderStep.LIFTED -> LeaderMove.Lifted
+        LeaderStep.CANCELLED -> LeaderMove.Cancelled
+        LeaderStep.FOLLOW -> if (own != null) LeaderMove.Moved(own) else LeaderMove.Lifted
+    }
+}
+
+// The stylus coming down while other pointers stay on the screen, or null once all are up
+private suspend fun AwaitPointerEventScope.awaitPenDownOrAllUp(after: PointerId): PointerInputChange? {
+    currentEvent.changes.firstOrNull { it.id != after && it.pressed && it.type.isPen }?.let { return it }
+    while (currentEvent.changes.any { it.pressed }) {
+        val changes = awaitPointerEvent().changes
+        changes.firstOrNull { it.pressed && !it.previousPressed && it.type.isPen }?.let { return it }
+    }
+    return null
+}
+
+// One pointer moves the board, two fingers move and zoom it, until all are up or the stylus comes
+// down. A stylus moves it alone, whatever the palm does
+private suspend fun AwaitPointerEventScope.handlePanAndZoom(
+    leaderType: PointerType,
+    startId: PointerId?,
+    startPosition: Offset,
+    state: WhiteboardEditorState,
+) {
+    state.isActivelyInteracting = true
+    var activePointerId = startId
+    var prevPos = startPosition
+    try {
+        while (true) {
+            val down = awaitPointerEvent().changes.filter { it.pressed }
+            if (!leaderType.isPen && down.any { it.type.isPen }) break
+            val pressed = if (leaderType.isPen) down.filter { it.id == startId } else down
+            if (pressed.isEmpty()) break
+            if (pressed.size >= 2) {
+                activePointerId = null
+                handlePinchZoomPan(pressed, state)
+            } else {
+                val c = pressed.first()
+                if (c.id == activePointerId) {
+                    state.panBy(c.position - prevPos)
+                }
+                activePointerId = c.id
+                prevPos = c.position
+                c.consume()
+            }
+        }
+    } finally {
+        state.isActivelyInteracting = false
+    }
+}
+
+private suspend fun AwaitPointerEventScope.handleLaserGesture(
+    leader: PointerInputChange,
+    startWorld: BoardPoint,
+    state: WhiteboardEditorState,
+    timeOrigin: TimeSource.Monotonic.ValueTimeMark,
+): Boolean {
+    state.isActivelyInteracting = true
+    try {
+        state.laserTrail = state.laserTrail + LaserSample(startWorld, timeOrigin.elapsedNow().inWholeMilliseconds)
+        while (true) {
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> {
+                    state.laserTrail = emptyList()
+                    return false
+                }
+            }
+            c.consume()
+            val w = screenToWorld(c.position, state.document.camera)
+            val nowMs = timeOrigin.elapsedNow().inWholeMilliseconds
+            state.laserClockMs = nowMs
+            state.laserTrail = (state.laserTrail + LaserSample(w, nowMs)).takeLast(120)
+        }
+    } finally {
+        state.isActivelyInteracting = false
+    }
+    return true
+}
+
+private fun handlePinchZoomPan(
+    pressed: List<PointerInputChange>,
     state: WhiteboardEditorState,
 ) {
     val c0 = pressed[0]
@@ -611,8 +752,8 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     }
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleSelectGesture(
-    downPosition: Offset,
+private suspend fun AwaitPointerEventScope.handleSelectGesture(
+    leader: PointerInputChange,
     startWorld: BoardPoint,
     tolWorld: Float,
     shiftHeld: Boolean,
@@ -622,7 +763,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     lastTapPos: Offset,
     onUpdateLastTap: (Long, Offset) -> Unit,
     onOpenNoteCard: (String) -> Unit,
-) {
+): Boolean {
     val doc = state.document
     val byId = doc.elements.associateBy { it.id }
 
@@ -636,14 +777,12 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
                 if (sel !is BoardElement.Frame && sel !is BoardElement.NoteCard) {
                     val rotHandle = WhiteboardGeometry.rotationHandlePosition(rawBox, rot, 24f / doc.camera.zoom)
                     if (hypot(startWorld.x - rotHandle.x, startWorld.y - rotHandle.y) <= tolWorld * 1.2f) {
-                        handleRotateElement(sel, rawBox, state)
-                        return
+                        return handleRotateElement(leader, sel, rawBox, state)
                     }
                 }
                 val handle = WhiteboardGeometry.hitTestHandle(startWorld, rawBox, rot, tolWorld * 1.15f)
                 if (handle != null) {
-                    handleResizeElement(sel, rawBox, handle, startScreen = downPosition, state = state)
-                    return
+                    return handleResizeElement(sel, rawBox, handle, leader, state)
                 }
             } else if (sel is BoardElement.Connector) {
                 val resolved = WhiteboardGeometry.resolveConnectorPath(sel, byId)
@@ -652,8 +791,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
                 val hitStart = hypot(startWorld.x - sPt.x, startWorld.y - sPt.y) <= tolWorld * 1.3f
                 val hitEnd = hypot(startWorld.x - ePt.x, startWorld.y - ePt.y) <= tolWorld * 1.3f
                 if (hitStart || hitEnd) {
-                    handleDragConnectorEndpoint(sel, draggingStart = hitStart, state = state)
-                    return
+                    return handleDragConnectorEndpoint(leader, sel, draggingStart = hitStart, state = state)
                 }
             }
         }
@@ -662,25 +800,18 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     val hit = WhiteboardGeometry.hitTest(startWorld, doc.elements, tolWorld)
     if (hit == null) {
         if (!shiftHeld) state.selectedIds = emptySet()
-        // Marquee selection or 2-finger pan
+        // Marquee selection
         state.isActivelyInteracting = true
         try {
             var moved = false
-            var hadMultiTouch = false
             while (true) {
-                val ev = awaitPointerEvent()
-                val pressed = ev.changes.filter { it.pressed }
-                if (pressed.isEmpty()) break
-                if (pressed.size >= 2) {
-                    hadMultiTouch = true
-                    state.marqueeWorldRect = null
-                    handlePinchZoomPan(pressed, state)
-                    continue
+                val c = when (val move = awaitLeader(leader)) {
+                    is LeaderMove.Moved -> move.change
+                    LeaderMove.Lifted -> break
+                    LeaderMove.Cancelled -> return false
                 }
-                val c = pressed.first()
                 c.consume()
-                if (hadMultiTouch) continue
-                if ((c.position - downPosition).getDistance() > 4f) moved = true
+                if ((c.position - leader.position).getDistance() > 4f) moved = true
                 if (moved) {
                     val curW = screenToWorld(c.position, state.document.camera)
                     val rect = BoardBounds(
@@ -700,7 +831,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
             state.marqueeWorldRect = null
             state.isActivelyInteracting = false
         }
-        return
+        return true
     }
 
     // Selection update
@@ -713,7 +844,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
 
     if (state.isReadOnly) {
         if (hit is BoardElement.NoteCard) onOpenNoteCard(hit.noteUuid)
-        return
+        return true
     }
 
     // Drag to move selected elements
@@ -725,22 +856,16 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     val movingBounds = WhiteboardGeometry.contentBoundsOf(movingElements)
 
     var didDrag = false
-    var hadMultiTouch = false
     state.isActivelyInteracting = true
     try {
         while (true) {
-            val ev = awaitPointerEvent()
-            val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            if (pressed.size >= 2) {
-                hadMultiTouch = true
-                handlePinchZoomPan(pressed, state)
-                continue
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
             }
-            val c = pressed.first()
             c.consume()
-            if (hadMultiTouch) continue
-            val dist = (c.position - downPosition).getDistance()
+            val dist = (c.position - leader.position).getDistance()
             if (!didDrag && dist < 4f) continue
             didDrag = true
             if (movingElements.isEmpty()) continue
@@ -784,39 +909,41 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
 
     if (didDrag) {
         state.commitLiveTransform(baselineDoc)
-        return
+        return true
     }
 
     // Tap without drag
     val nowMs = timeOrigin.elapsedNow().inWholeMilliseconds
-    val isDoubleTap = (nowMs - lastTapTimeMs) <= 340L && (downPosition - lastTapPos).getDistance() <= 14f
-    onUpdateLastTap(nowMs, downPosition)
+    val isDoubleTap = (nowMs - lastTapTimeMs) <= 340L && (leader.position - lastTapPos).getDistance() <= 14f
+    onUpdateLastTap(nowMs, leader.position)
 
     if (hit is BoardElement.NoteCard) {
         onOpenNoteCard(hit.noteUuid)
     } else if (isDoubleTap) {
         state.startEditingText(hit.id)
     }
+    return true
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleResizeElement(
+private suspend fun AwaitPointerEventScope.handleResizeElement(
     element: BoardElement,
     rawBox: BoardBounds,
     handle: ResizeHandle,
-    startScreen: Offset,
+    leader: PointerInputChange,
     state: WhiteboardEditorState,
-) {
+): Boolean {
     val baselineDoc = state.document
-    val startWorld = screenToWorld(startScreen, baselineDoc.camera)
+    val startWorld = screenToWorld(leader.position, baselineDoc.camera)
     val rot = WhiteboardGeometry.rotationOf(element)
     val preserveAspect = element is BoardElement.ImageElement
     state.isActivelyInteracting = true
     try {
         while (true) {
-            val ev = awaitPointerEvent()
-            val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            val c = pressed.first()
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
+            }
             c.consume()
             val curW = screenToWorld(c.position, baselineDoc.camera)
             val deltaLocal = if (abs(rot) > 0.01f) {
@@ -849,27 +976,30 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
         state.isActivelyInteracting = false
     }
     state.commitLiveTransform(baselineDoc)
+    return true
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleRotateElement(
+private suspend fun AwaitPointerEventScope.handleRotateElement(
+    leader: PointerInputChange,
     element: BoardElement,
     rawBox: BoardBounds,
     state: WhiteboardEditorState,
-) {
+): Boolean {
     val baselineDoc = state.document
     val cx = rawBox.centerX
     val cy = rawBox.centerY
     state.isActivelyInteracting = true
     try {
         while (true) {
-            val ev = awaitPointerEvent()
-            val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            val c = pressed.first()
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
+            }
             c.consume()
             val curW = screenToWorld(c.position, baselineDoc.camera)
             val rawAngle = (atan2(curW.y - cy, curW.x - cx) * (180.0 / PI)).toFloat() + 90f
-            val angle = if (ev.keyboardModifiers.isShiftPressed) {
+            val angle = if (currentEvent.keyboardModifiers.isShiftPressed) {
                 (rawAngle / 15f).roundToInt() * 15f
             } else rawAngle
             val norm = WhiteboardGeometry.normalizeAngleDeg(angle)
@@ -886,22 +1016,25 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
         state.isActivelyInteracting = false
     }
     state.commitLiveTransform(baselineDoc)
+    return true
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleDragConnectorEndpoint(
+private suspend fun AwaitPointerEventScope.handleDragConnectorEndpoint(
+    leader: PointerInputChange,
     connector: BoardElement.Connector,
     draggingStart: Boolean,
     state: WhiteboardEditorState,
-) {
+): Boolean {
     val baselineDoc = state.document
     val snapRadius = 22f / baselineDoc.camera.zoom
     state.isActivelyInteracting = true
     try {
         while (true) {
-            val ev = awaitPointerEvent()
-            val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            val c = pressed.first()
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
+            }
             c.consume()
             val w = screenToWorld(c.position, baselineDoc.camera)
             val anchor = WhiteboardGeometry.findNearestAnchor(w, baselineDoc.elements, setOf(connector.id), snapRadius)
@@ -920,14 +1053,15 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
         state.isActivelyInteracting = false
     }
     state.commitLiveTransform(baselineDoc)
+    return true
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleBoxCreationGesture(
+private suspend fun AwaitPointerEventScope.handleBoxCreationGesture(
     tool: WhiteboardTool,
-    startScreen: Offset,
+    leader: PointerInputChange,
     startWorld: BoardPoint,
     state: WhiteboardEditorState,
-) {
+): Boolean {
     val cam = state.document.camera
     val sx = if (state.document.snapToGrid) WhiteboardGeometry.snapValue(startWorld.x, state.document.gridSize) else startWorld.x
     val sy = if (state.document.snapToGrid) WhiteboardGeometry.snapValue(startWorld.y, state.document.gridSize) else startWorld.y
@@ -958,12 +1092,13 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     state.isActivelyInteracting = true
     try {
         while (true) {
-            val ev = awaitPointerEvent()
-            val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            val c = pressed.first()
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
+            }
             c.consume()
-            if ((c.position - startScreen).getDistance() > 5f) dragged = true
+            if ((c.position - leader.position).getDistance() > 5f) dragged = true
             val curW = screenToWorld(c.position, cam)
             val ex = if (state.document.snapToGrid) WhiteboardGeometry.snapValue(curW.x, state.document.gridSize) else curW.x
             val ey = if (state.document.snapToGrid) WhiteboardGeometry.snapValue(curW.y, state.document.gridSize) else curW.y
@@ -973,7 +1108,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
                 var top = min(sy, ey)
                 var w = abs(ex - sx)
                 var h = abs(ey - sy)
-                if (ev.keyboardModifiers.isShiftPressed) {
+                if (currentEvent.keyboardModifiers.isShiftPressed) {
                     val side = max(w, h)
                     w = side; h = side
                     if (ex < sx) left = sx - side
@@ -998,14 +1133,15 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     if (!dragged && tool == WhiteboardTool.FRAME) {
         state.startEditingText(finalEl.id)
     }
+    return true
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleConnectorCreationGesture(
+private suspend fun AwaitPointerEventScope.handleConnectorCreationGesture(
     isArrow: Boolean,
-    startScreen: Offset,
+    leader: PointerInputChange,
     startWorld: BoardPoint,
     state: WhiteboardEditorState,
-) {
+): Boolean {
     val cam = state.document.camera
     val snapRadius = 22f / cam.zoom
     val startAnchor = WhiteboardGeometry.findNearestAnchor(startWorld, state.document.elements, emptySet(), snapRadius)
@@ -1014,12 +1150,13 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     state.isActivelyInteracting = true
     try {
         while (true) {
-            val ev = awaitPointerEvent()
-            val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            val c = pressed.first()
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
+            }
             c.consume()
-            if ((c.position - startScreen).getDistance() > 5f) dragged = true
+            if ((c.position - leader.position).getDistance() > 5f) dragged = true
             val w = screenToWorld(c.position, cam)
             val endAnchor = WhiteboardGeometry.findNearestAnchor(w, state.document.elements, emptySet(), snapRadius)
             state.snapAnchorPoint = endAnchor?.point
@@ -1052,13 +1189,15 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     if (created != null) {
         state.addElementAndSelect(created, switchToSelect = true)
     }
+    return true
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleFreehandGesture(
+private suspend fun AwaitPointerEventScope.handleFreehandGesture(
     isHighlighter: Boolean,
+    leader: PointerInputChange,
     startWorld: BoardPoint,
     state: WhiteboardEditorState,
-) {
+): Boolean {
     val cam = state.document.camera
     val points = mutableListOf(startWorld)
     val strokeColor = if (isHighlighter && state.defaultStrokeColor == BoardColor.DEFAULT) BoardColor.GOLD else state.defaultStrokeColor
@@ -1075,10 +1214,11 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
             opacity = state.defaultOpacity,
         )
         while (true) {
-            val ev = awaitPointerEvent()
-            val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            val c = pressed.first()
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
+            }
             c.consume()
             val w = screenToWorld(c.position, cam)
             val last = points.last()
@@ -1109,12 +1249,14 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
         opacity = state.defaultOpacity,
     )
     state.addElement(finalized)
+    return true
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.handleEraserGesture(
+private suspend fun AwaitPointerEventScope.handleEraserGesture(
+    leader: PointerInputChange,
     startWorld: BoardPoint,
     state: WhiteboardEditorState,
-) {
+): Boolean {
     val cam = state.document.camera
     val radius = 14f / cam.zoom
     val toErase = LinkedHashSet<String>()
@@ -1138,10 +1280,11 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     try {
         markHitsAt(startWorld)
         while (true) {
-            val ev = awaitPointerEvent()
-            val pressed = ev.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            val c = pressed.first()
+            val c = when (val move = awaitLeader(leader)) {
+                is LeaderMove.Moved -> move.change
+                LeaderMove.Lifted -> break
+                LeaderMove.Cancelled -> return false
+            }
             c.consume()
             val w = screenToWorld(c.position, cam)
             state.eraserCursorWorld = w
@@ -1154,6 +1297,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     if (toErase.isNotEmpty()) {
         state.commitLiveTransform(baseline)
     }
+    return true
 }
 
 @Composable

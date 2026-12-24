@@ -121,6 +121,13 @@ class WhiteboardEditorState(
     var viewportSize by mutableStateOf(Size.Zero)
     var pendingTextInitialDraft by mutableStateOf<String?>(null)
 
+    // Whether a stylus came near or on this board: from then on a finger only moves the board
+    var isStylusSeen by mutableStateOf(false)
+
+    // The board before the drag being previewed, and the elements that preview last showed
+    private var liveTransformBase: WhiteboardDocument? = null
+    private var liveTransformElements: List<BoardElement>? = null
+
     private var internalClipboard: List<BoardElement> = emptyList()
     var historyVersion by mutableIntStateOf(0)
         private set
@@ -269,14 +276,38 @@ class WhiteboardEditorState(
     }
 
     fun previewLiveTransform(nextDoc: WhiteboardDocument) {
+        if (liveTransformBase == null || document.elements !== liveTransformElements) liveTransformBase = document
         document = nextDoc
+        // Read back: an equal board leaves the state with the list it already held
+        liveTransformElements = document.elements
     }
 
     fun commitLiveTransform(baselineDoc: WhiteboardDocument) {
+        liveTransformBase = null
+        liveTransformElements = null
         if (isReadOnly || document == baselineDoc) return
         history.pushUndo(baselineDoc)
         historyVersion++
         onCommitDocument(document)
+    }
+
+    // Drops what the pointer was doing: nothing is stored and no undo step is added. The board goes
+    // back only if it still shows the preview: one that came from elsewhere meanwhile stays
+    fun cancelGesture(selectionBefore: Set<String>) {
+        val base = liveTransformBase
+        if (base != null && document.elements === liveTransformElements) {
+            document = base.copy(camera = document.camera)
+        }
+        liveTransformBase = null
+        liveTransformElements = null
+        previewElement = null
+        marqueeWorldRect = null
+        snapAnchorPoint = null
+        activeGuides = emptyList()
+        eraserCursorWorld = null
+        isActivelyInteracting = false
+        val valid = document.elements.mapTo(HashSet()) { it.id }
+        selectedIds = selectionBefore.filterTo(HashSet()) { it in valid }
     }
 
     fun undo() {
@@ -567,8 +598,9 @@ class WhiteboardEditorState(
         }
         if (event.type != KeyEventType.KeyDown) return false
 
-        val isMac = getPlatform().platformOs == PlatformOs.MAC
-        val cmdMod = if (isMac) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed && !event.isMetaPressed
+        val platformOs = getPlatform().platformOs
+        val hasCmdKey = platformOs == PlatformOs.MAC || platformOs == PlatformOs.IOS
+        val cmdMod = if (hasCmdKey) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed && !event.isMetaPressed
 
         if (cmdMod && !event.isAltPressed) {
             when (event.key) {
