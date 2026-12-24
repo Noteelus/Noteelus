@@ -3,7 +3,7 @@
 # (section 2 and « Decided while building K1 ») and nothing else: Python's hashlib for SHA-256, HMAC
 # and PBKDF2, and an AES-256-GCM written here from FIPS 197 and NIST SP 800-38D. It shares no code
 # with the app, nor Java's providers. It prints the vectors frozen in
-# composeApp/src/desktopTest/kotlin/com/melanoxy/noteelus/data/cipher/SecondImplementationTest.kt:
+# core/crypto/src/desktopTest/kotlin/com/melanoxy/noteelus/core/crypto/SecondImplementationTest.kt:
 # a key file, its recovery key as shown, three sealed pieces, three sealed files, and PBKDF2 of odd
 # passwords. A change of the format must change this file first, then the test.
 #

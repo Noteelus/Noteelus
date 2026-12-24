@@ -45,7 +45,7 @@ for label, paths in (
     sha, ts, date = out.split()
     age_days = int((now - int(ts)) // 86400)
     ui_commits = int(subprocess.check_output(
-        ["git", "rev-list", "--count", f"{sha}..HEAD", "--", "composeApp/src/commonMain/kotlin/com/melanoxy/noteelus/ui"],
+        ["git", "rev-list", "--count", f"{sha}..HEAD", "--", "feature", "core/designsystem", "composeApp/src/commonMain"],
         text=True,
     ).strip())
     if (age_days >= 14 and ui_commits > 0) or ui_commits >= 15:

@@ -37,7 +37,7 @@ An open-source, offline-first Markdown workspace built with Kotlin Multiplatform
 
 ## Architecture &amp; Tech Stack
 
-- **Kotlin Multiplatform &amp; Compose Multiplatform** (`composeApp/`): shared domain logic, parser, formula engine, rendering, and UI across macOS, Windows, Android, and iOS (`iosApp/`).
+- **Kotlin Multiplatform &amp; Compose Multiplatform**: shared domain logic, parser, formula engine, rendering, and UI across macOS, Windows, Android, and iOS (`iosApp/`), in Gradle modules by layer (`core/`, `data/`, `feature/`, and the app itself in `composeApp/`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Local Storage**: Room / SQLite (`sqlite-bundled`) with explicit forward migrations and local attachment storage.
 - **Encryption**: Client-side authenticated encryption for locked containers and local keystores per platform.
 - **Offline Cartography**: Bundled Natural Earth vector coastlines and city index.
@@ -51,8 +51,8 @@ An open-source, offline-first Markdown workspace built with Kotlin Multiplatform
 Prerequisites: **JDK 21** (plus Android SDK if building Android, or Xcode on macOS for iOS).
 
 ```bash
-# Run desktop unit tests
-./gradlew :composeApp:desktopTest
+# Run the desktop tests of every module (or of one: ./gradlew :core:notee:desktopTest)
+./gradlew desktopTest
 
 # Launch desktop app in dev mode
 ./gradlew :composeApp:run

@@ -9,10 +9,10 @@
 - **Increment version on every new build or install:** Bump the version in all 7 places so builds cannot be confused:
   1. `packageVersion` in `composeApp/build.gradle.kts`
   2. `versionCode` and `versionName` in `androidApp/build.gradle.kts`
-  3. `getAppVersion()` in `composeApp/src/desktopMain/.../AppVersion.desktop.kt`
-  4. `getAppVersion()` in `composeApp/src/androidMain/.../AppVersion.android.kt`
-  5. `getAppVersion()` in `composeApp/src/iosMain/.../AppVersion.ios.kt`
-  6. `getAppVersion()` in `composeApp/src/wasmJsMain/.../AppVersion.wasmJs.kt`
+  3. `getAppVersion()` in `core/common/src/desktopMain/.../AppVersion.desktop.kt`
+  4. `getAppVersion()` in `core/common/src/androidMain/.../AppVersion.android.kt`
+  5. `getAppVersion()` in `core/common/src/iosMain/.../AppVersion.ios.kt`
+  6. `getAppVersion()` in `core/common/src/wasmJsMain/.../AppVersion.wasmJs.kt`
   7. `CFBundleShortVersionString` and `CFBundleVersion` in `iosApp/iosApp/Info.plist`
 - **Single `.app` on macOS (no Spotlight duplicates):**
   - Never run `./gradlew :composeApp:run` for the user's app.
@@ -26,12 +26,18 @@
 - **Never wipe user notes (schema v10+):** Preserve existing notes, containers, and files across updates via explicit forward Room `Migration`s in `buildNoteeDatabase` — never add v10+ to `fallbackToDestructiveMigrationFrom`. Use `DeviceSettings` for device-local UI preferences that do not need a DB schema change.
 - **Strings & accessibility (`StringResourcesTest` / `ContentDescriptionsTest`):**
   - Every key in `core/resources/src/commonMain/composeResources/values/strings.xml` must exist identically across all 7 locales checked by `StringResourcesTest`: `values`, `values-fr-rFR`, `values-es`, `values-pt`, `values-ru`, `values-tr`, and `values-zh-rCN`.
-  - Outside `@Composable` functions, always query strings via `com.melanoxy.noteelus.utils.getString` (`AppStrings.kt`), never `org.jetbrains.compose.resources.getString` directly (which can deadlock the UI thread).
+  - Outside `@Composable` functions, always query strings via `com.melanoxy.noteelus.core.common.getString` (`AppStrings.kt`), never `org.jetbrains.compose.resources.getString` directly (which can deadlock the UI thread).
   - Never pass string literals to `contentDescription` in `commonMain`; use `stringResource(...)` or `null`.
 - **UI & Icons:**
   - Before reusing an icon from `ActionbarIconPack` / `ToolbarIconPack` / `NoteeIconPack`, grep the codebase to verify it is not already assigned to another feature.
   - For new visual designs or custom icons, render a Light/Dark preview image first for user validation before packaging a release.
   - Whenever visible app UI changes, check whether website visuals (`site/assets/` via `ShowcaseCaptureTest.kt` + `./tools/site/build_media.sh`, and `site/CHANGELOG.md`) should be updated too.
+
+## 3b. Modules (`docs/ARCHITECTURE.md`)
+- **A module only depends on modules below it:** `composeApp` → `feature/*` → `data/*` → `core/*`. Never add a dependency upwards or a circle between two modules; what two modules need goes down to the lowest module that makes sense. The map of the 32 modules, their packages and the build conventions (`build-logic/`) are in `docs/ARCHITECTURE.md`.
+- **A file's package is its folder and starts with its module's package** (`:feature:pane` is `com.melanoxy.noteelus.feature.pane`, `composeApp` is `com.melanoxy.noteelus.app`); `verifyModulePackages` checks it. Never rename the classes and packages `StoredNamesTest` and `SerialNamesTest` pin: Android, the notes and the other devices know them by name.
+- **A test lives in the module it tests** (`./gradlew :core:notee:desktopTest --tests "..."`); the tests that mount the whole app, and the ones that read the whole repository (`StringResourcesTest`, `ContentDescriptionsTest`), are in `composeApp`. `./gradlew desktopTest` runs every module's.
+- **After moving a class to another package**, run `python3 tools/modularize/proguard_check.py`: a ProGuard rule that kept it by its package must still cover it.
 
 ## 4. Fast, Targeted Verification
 - **Run only what the change touches:** While iterating, run only the specific `--tests "Class.method"` or 1–2 directly affected test classes — avoid broad multi-suite runs unless editing shared core infrastructure (Room migrations, `ContainerVault`, `DriveSyncService`, parser) or explicitly asked.
