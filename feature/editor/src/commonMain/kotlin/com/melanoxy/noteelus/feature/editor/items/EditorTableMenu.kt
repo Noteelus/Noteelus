@@ -28,12 +28,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import com.melanoxy.noteelus.core.notee.NoteeColor
 import com.melanoxy.noteelus.core.notee.NoteeEditorTableAction
 import com.melanoxy.noteelus.core.notee.NoteeEditorTableTarget
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.ColorSwatch
+import com.melanoxy.noteelus.feature.pane.tint
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlignCenter
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlignLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlignRight
@@ -47,9 +51,14 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.RowInsert
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.RowInsertTop
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_graph_color_blue
+import com.melanoxy.noteelus.core.resources.composition_graph_color_green
+import com.melanoxy.noteelus.core.resources.composition_graph_color_red
 import com.melanoxy.noteelus.core.resources.composition_table_align_center
 import com.melanoxy.noteelus.core.resources.composition_table_align_left
 import com.melanoxy.noteelus.core.resources.composition_table_align_right
+import com.melanoxy.noteelus.core.resources.composition_table_colour
+import com.melanoxy.noteelus.core.resources.composition_table_colour_none
 import com.melanoxy.noteelus.core.resources.composition_table_column
 import com.melanoxy.noteelus.core.resources.composition_table_column_align
 import com.melanoxy.noteelus.core.resources.composition_table_column_delete
@@ -88,6 +97,11 @@ internal data class EditorTableMenuLabels(
     val alignRight: String,
     val columnDelete: String,
     val tableDelete: String,
+    val colour: String,
+    val colourNone: String,
+    val colourRed: String,
+    val colourGreen: String,
+    val colourBlue: String,
 )
 
 @Composable
@@ -109,10 +123,16 @@ internal fun rememberEditorTableMenuLabels(): EditorTableMenuLabels {
     val alignRight = stringResource(Res.string.composition_table_align_right)
     val columnDelete = stringResource(Res.string.composition_table_column_delete)
     val tableDelete = stringResource(Res.string.editor_table_delete)
+    val colour = stringResource(Res.string.composition_table_colour)
+    val colourNone = stringResource(Res.string.composition_table_colour_none)
+    val colourRed = stringResource(Res.string.composition_graph_color_red)
+    val colourGreen = stringResource(Res.string.composition_graph_color_green)
+    val colourBlue = stringResource(Res.string.composition_graph_color_blue)
     return remember(
         row, rowInsertAbove, rowInsertBelow, rowMoveUp, rowMoveDown, rowDelete,
         column, columnInsertLeft, columnInsertRight, columnMoveLeft, columnMoveRight,
         columnAlign, alignLeft, alignCenter, alignRight, columnDelete, tableDelete,
+        colour, colourNone, colourRed, colourGreen, colourBlue,
     ) {
         EditorTableMenuLabels(
             row = row,
@@ -132,6 +152,11 @@ internal fun rememberEditorTableMenuLabels(): EditorTableMenuLabels {
             alignRight = alignRight,
             columnDelete = columnDelete,
             tableDelete = tableDelete,
+            colour = colour,
+            colourNone = colourNone,
+            colourRed = colourRed,
+            colourGreen = colourGreen,
+            colourBlue = colourBlue,
         )
     }
 }
@@ -142,7 +167,41 @@ internal fun EditorTableMenuLabelsHost(tableHelp: EditorTableHelp) {
     tableHelp.updateMenuLabels(rememberEditorTableMenuLabels())
 }
 
-// Builds the editor's table menu matching the rendered pane's Row and Column submenus plus table deletion
+private fun editorTableColourEntry(
+    colours: List<NoteeColor?>,
+    labels: EditorTableMenuLabels,
+    onColour: (NoteeColor?) -> Unit,
+): NoteeMenuEntry {
+    val shared = colours.distinct().singleOrNull()
+    return NoteeMenuEntry.SubMenu(
+        label = labels.colour,
+        icon = ToolbarIconPack.ColorSwatch,
+        entries = listOf(
+            NoteeMenuEntry.Swatches(
+                swatches = NoteeColor.entries.map { color ->
+                    val name = when (color) {
+                        NoteeColor.Red -> labels.colourRed
+                        NoteeColor.Green -> labels.colourGreen
+                        NoteeColor.Blue -> labels.colourBlue
+                        is NoteeColor.Custom -> labels.colourRed
+                    }
+                    color.tint() to name
+                },
+                selectedIndex = shared?.let { NoteeColor.entries.indexOf(it) },
+                onSelect = { index -> onColour(NoteeColor.entries[index]) },
+                selectedCustomHex = (shared as? NoteeColor.Custom)?.hex,
+                onSelectCustomHex = { hex -> onColour(NoteeColor.Custom(hex)) },
+            ),
+            NoteeMenuEntry.Action(
+                label = labels.colourNone,
+                isEnabled = colours.any { it != null },
+                onClick = { onColour(null) },
+            ),
+        ),
+    )
+}
+
+// Builds the editor's table menu matching the rendered pane's Row and Column submenus plus colours and table deletion
 internal fun editorTableMenuEntries(
     target: NoteeEditorTableTarget,
     labels: EditorTableMenuLabels,
@@ -153,42 +212,61 @@ internal fun editorTableMenuEntries(
     val moveUp = NoteeEditorTableAction.MoveRow(down = false)
     val moveDown = NoteeEditorTableAction.MoveRow(down = true)
     val deleteRow = NoteeEditorTableAction.DeleteRow
+    val canColourRow = target.allows(NoteeEditorTableAction.ColourRow(null))
 
-    val rowEntries = listOf(
-        NoteeMenuEntry.Action(
-            label = labels.rowInsertAbove,
-            icon = ActionbarIconPack.RowInsertTop,
-            isEnabled = target.allows(insertAbove),
-            onClick = { onAction(insertAbove) },
-        ),
-        NoteeMenuEntry.Action(
-            label = labels.rowInsertBelow,
-            icon = ActionbarIconPack.RowInsertBottom,
-            isEnabled = target.allows(insertBelow),
-            onClick = { onAction(insertBelow) },
-        ),
-        NoteeMenuEntry.Divider,
-        NoteeMenuEntry.Action(
-            label = labels.rowMoveUp,
-            icon = ActionbarIconPack.ArrowMoveUp,
-            isEnabled = target.allows(moveUp),
-            onClick = { onAction(moveUp) },
-        ),
-        NoteeMenuEntry.Action(
-            label = labels.rowMoveDown,
-            icon = ActionbarIconPack.ArrowMoveDown,
-            isEnabled = target.allows(moveDown),
-            onClick = { onAction(moveDown) },
-        ),
-        NoteeMenuEntry.Divider,
-        NoteeMenuEntry.Action(
-            label = labels.rowDelete,
-            icon = ActionbarIconPack.Trash,
-            isDestructive = true,
-            isEnabled = target.allows(deleteRow),
-            onClick = { onAction(deleteRow) },
-        ),
-    )
+    val rowEntries = buildList {
+        add(
+            NoteeMenuEntry.Action(
+                label = labels.rowInsertAbove,
+                icon = ActionbarIconPack.RowInsertTop,
+                isEnabled = target.allows(insertAbove),
+                onClick = { onAction(insertAbove) },
+            ),
+        )
+        add(
+            NoteeMenuEntry.Action(
+                label = labels.rowInsertBelow,
+                icon = ActionbarIconPack.RowInsertBottom,
+                isEnabled = target.allows(insertBelow),
+                onClick = { onAction(insertBelow) },
+            ),
+        )
+        add(NoteeMenuEntry.Divider)
+        add(
+            NoteeMenuEntry.Action(
+                label = labels.rowMoveUp,
+                icon = ActionbarIconPack.ArrowMoveUp,
+                isEnabled = target.allows(moveUp),
+                onClick = { onAction(moveUp) },
+            ),
+        )
+        add(
+            NoteeMenuEntry.Action(
+                label = labels.rowMoveDown,
+                icon = ActionbarIconPack.ArrowMoveDown,
+                isEnabled = target.allows(moveDown),
+                onClick = { onAction(moveDown) },
+            ),
+        )
+        if (canColourRow) {
+            add(NoteeMenuEntry.Divider)
+            add(
+                editorTableColourEntry(target.rowColours, labels) { colour ->
+                    onAction(NoteeEditorTableAction.ColourRow(colour))
+                },
+            )
+        }
+        add(NoteeMenuEntry.Divider)
+        add(
+            NoteeMenuEntry.Action(
+                label = labels.rowDelete,
+                icon = ActionbarIconPack.Trash,
+                isDestructive = true,
+                isEnabled = target.allows(deleteRow),
+                onClick = { onAction(deleteRow) },
+            ),
+        )
+    }
 
     val insertLeft = NoteeEditorTableAction.InsertColumn(right = false)
     val insertRight = NoteeEditorTableAction.InsertColumn(right = true)
@@ -244,6 +322,9 @@ internal fun editorTableMenuEntries(
                 ),
             ),
         ),
+        editorTableColourEntry(target.columnColours, labels) { colour ->
+            onAction(NoteeEditorTableAction.ColourColumn(colour))
+        },
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(
             label = labels.columnDelete,
@@ -254,25 +335,38 @@ internal fun editorTableMenuEntries(
         ),
     )
 
-    return listOf(
-        NoteeMenuEntry.SubMenu(
-            label = labels.row,
-            icon = ActionbarIconPack.RowInsertBottom,
-            entries = rowEntries,
-        ),
-        NoteeMenuEntry.SubMenu(
-            label = labels.column,
-            icon = ActionbarIconPack.ColumnInsertRight,
-            entries = columnEntries,
-        ),
-        NoteeMenuEntry.Divider,
-        NoteeMenuEntry.Action(
-            label = labels.tableDelete,
-            icon = ActionbarIconPack.Trash,
-            isDestructive = true,
-            onClick = { onAction(NoteeEditorTableAction.DeleteTable) },
-        ),
-    )
+    return buildList {
+        add(
+            NoteeMenuEntry.SubMenu(
+                label = labels.row,
+                icon = ActionbarIconPack.RowInsertBottom,
+                entries = rowEntries,
+            ),
+        )
+        add(
+            NoteeMenuEntry.SubMenu(
+                label = labels.column,
+                icon = ActionbarIconPack.ColumnInsertRight,
+                entries = columnEntries,
+            ),
+        )
+        if (target.allows(NoteeEditorTableAction.ColourCell(null))) {
+            add(
+                editorTableColourEntry(listOf(target.cellColour), labels) { colour ->
+                    onAction(NoteeEditorTableAction.ColourCell(colour))
+                },
+            )
+        }
+        add(NoteeMenuEntry.Divider)
+        add(
+            NoteeMenuEntry.Action(
+                label = labels.tableDelete,
+                icon = ActionbarIconPack.Trash,
+                isDestructive = true,
+                onClick = { onAction(NoteeEditorTableAction.DeleteTable) },
+            ),
+        )
+    }
 }
 
 @Composable

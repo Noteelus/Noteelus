@@ -149,6 +149,8 @@ import androidx.compose.ui.semantics.textSelectionRange
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Constraints
 import com.melanoxy.noteelus.core.notee.NoteeTableAligner
+import com.melanoxy.noteelus.core.notee.noteeEditorTableVisualsOf
+import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.MaxPadding
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
@@ -336,9 +338,24 @@ fun TextFieldWithLineCount(
     // The identifier a click showed again, for this note only: Esc, another note, the editor losing the
     // focus or the selection leaving it fold it again
     var unfolded by remember(bufferId) { mutableStateOf<EditorUnfolded?>(null) }
-    val folds = remember(fileNames, foldWords, showIdentifiers, unfolded) {
-        if (showIdentifiers) null else EditorFolds({ stored -> fileNames[stored] }, foldWords, unfolded)
+    val foldIdentifiers = !showIdentifiers
+    val foldTableDecor = alignTables
+    val folds = remember(fileNames, foldWords, foldIdentifiers, foldTableDecor, unfolded) {
+        if (!foldIdentifiers && !foldTableDecor) null
+        else EditorFolds(
+            nameOf = { stored -> fileNames[stored] },
+            words = foldWords,
+            unfolded = unfolded,
+            foldIdentifiers = foldIdentifiers,
+            foldTableDecor = foldTableDecor,
+        )
     }
+    val tableVisuals = remember(textFieldValue.text, alignTables) {
+        if (alignTables) noteeEditorTableVisualsOf(textFieldValue.text) else emptyList()
+    }
+    val tablePipeColor = scheme.onPrimaryContainer.copy(alpha = if (noteeColors.isDark) 0.24f else 0.22f)
+    val tablePipeStyle = remember(tablePipeColor) { SpanStyle(color = tablePipeColor) }
+    val tableHeaderStyle = remember { SpanStyle(fontWeight = FontWeight.SemiBold) }
     // Every change the field, its keys or a screen reader make, no identifier cut by it but the one
     // shown again, which stays shown while the selection is in it.
     // Track the latest field value across rapid synchronous onValueChange calls within a frame
@@ -391,7 +408,16 @@ fun TextFieldWithLineCount(
     val shownResults = remember(noteResults, resultsWay, folds) {
         EditorShownResults(noteResults, resultsWay, folds)
     }
-    fun viewNow() = EditorView(columns, shownResults, tableScrolls.snapshot(), resultStyle, errorStyle)
+    fun viewNow() = EditorView(
+        columns = columns,
+        results = shownResults,
+        scrolls = tableScrolls.snapshot(),
+        resultStyle = resultStyle,
+        errorStyle = errorStyle,
+        tablePipeStyle = if (alignTables) tablePipeStyle else null,
+        tableHeaderStyle = if (alignTables) tableHeaderStyle else null,
+        tableVisuals = tableVisuals,
+    )
     val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, viewNow())) }
     // The caret moved or the text changed: the caret's table, cut to the width, scrolls to show it
     // An identifier shown again in a cut table comes into view with its caret
@@ -734,6 +760,21 @@ fun TextFieldWithLineCount(
                                             cornerRadius = CornerRadius(4f, 4f),
                                         )
                                     }
+                                    if (tableVisuals.isNotEmpty()) {
+                                        drawEditorTableVisuals(
+                                            layout = layout,
+                                            shown = shown,
+                                            tables = tableVisuals,
+                                            xStart = linePadding.toPx(),
+                                            scrollTopPx = scrollState.value.toFloat(),
+                                            viewportHeightPx = scrollState.viewportSize.toFloat(),
+                                            caretOffset = textFieldValue.selection.takeIf { isFieldFocused && it.collapsed }?.end,
+                                            isDark = noteeColors.isDark,
+                                            onBackgroundColor = onBackgroundColor,
+                                            accentColor = accentColor,
+                                            checkboxCheckedColor = ForestGreenColor,
+                                        )
+                                    }
                                 }
                                 val yOffset = currentLine * lineHeight
                                 drawRect(
@@ -772,6 +813,7 @@ fun TextFieldWithLineCount(
                                         layout, shown, table, linePadding.toPx(), columnWidth, editorBackground, tableBarColor,
                                         currentLine = currentLine,
                                         currentBackground = onBackgroundColor.copy(alpha = 0.02f).compositeOver(editorBackground),
+                                        viewportBottom = scrollState.viewportSize.takeIf { it > 0 }?.let { (scrollState.value + it).toFloat() },
                                     )
                                 }
                                 if (layout != null) {
@@ -906,6 +948,23 @@ fun TextFieldWithLineCount(
                     }
                     if (tableHelp.isTouchMenuMounted) {
                         EditorTableTouchMenuOverlay(tableHelp, linePadding)
+                    }
+
+                    if (alignTables && tableVisuals.isNotEmpty()) {
+                        EditorTableStickyHeader(
+                            layout = currentLayout(),
+                            shown = shown,
+                            tables = tableVisuals,
+                            scrollState = scrollState,
+                            noteLineStarts = noteLineStarts,
+                            showLineNumbers = showLineNumbers,
+                            linePadding = linePadding,
+                            editorStyle = editorStyle,
+                            editorBackground = editorBackground,
+                            onBackgroundColor = onBackgroundColor,
+                            lineNumberColor = scheme.surfaceTint,
+                            isDark = noteeColors.isDark,
+                        )
                     }
 
                     // The link field opens under the start of the selection, and the note takes the

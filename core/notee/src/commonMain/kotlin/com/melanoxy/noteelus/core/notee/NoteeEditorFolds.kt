@@ -14,7 +14,17 @@ import com.melanoxy.noteelus.core.notee.format.PENDING_IMPORT_PREFIX
 // caret at end. The identifier itself runs from idStart to idEnd. A click from areaStart to end shows
 // it again (the owner's « 1-a », 14 November): a link's {suivi}, its name the note's own text, or a
 // file's (concert.mp4)
-data class NoteeFold(val start: Int, val end: Int, val shown: String, val idStart: Int, val idEnd: Int, val areaStart: Int = start)
+enum class NoteeFoldKind { Identifier, TableBg, TableUrl }
+
+data class NoteeFold(
+    val start: Int,
+    val end: Int,
+    val shown: String,
+    val idStart: Int,
+    val idEnd: Int,
+    val areaStart: Int = start,
+    val kind: NoteeFoldKind = NoteeFoldKind.Identifier,
+)
 
 // An identifier shown again by a click, from the start of what the click covers to the end of its
 // fold: the guard stands aside for it alone, and the editor shows it as the note holds it
@@ -333,23 +343,57 @@ fun noteeGuardedEdit(
                 inserted = newText.substring(prefix, newText.length - suffix)
             }
             var moved = false
-            for (fold in oldFolds) {
-                val takesPart = from < fold.end && to > fold.start && (from > fold.start || to < fold.end)
-                if (takesPart) {
-                    from = minOf(from, fold.start)
-                    to = maxOf(to, fold.end)
-                    moved = true
-                } else if (from == to && from > fold.start && from < fold.end) {
-                    // Typed inside it: at its end
-                    from = fold.end
-                    to = fold.end
-                    moved = true
-                }
-            }
-            if (moved) {
-                text = oldText.substring(0, from) + inserted + oldText.substring(to)
+            var insertedWithBgSpace = false
+            var cleanedBgFold: NoteeFold? = null
+            // Typing at the start of an empty colored cell (e.g. `| {bg=green} |`) keeps a space before `{`
+            if (from == to && inserted.isNotEmpty() && !inserted.last().isWhitespace() &&
+                oldText.getOrNull(from) == '{' &&
+                oldFolds.any { it.kind == NoteeFoldKind.TableBg && it.start == from }
+            ) {
+                text = oldText.substring(0, from) + inserted + " " + oldText.substring(to)
                 selectionStart = from + inserted.length
                 selectionEnd = selectionStart
+                insertedWithBgSpace = true
+            } else if (from < to && inserted.isEmpty() && oldText.getOrNull(to) == ' ') {
+                val bgFold = oldFolds.firstOrNull { it.kind == NoteeFoldKind.TableBg && it.start == to }
+                if (bgFold != null) {
+                    // Emptying a colored cell removes the separating space before `{bg=...}` so `| A {bg=green} |` -> `| {bg=green} |`
+                    var check = from - 1
+                    var onlySpaces = true
+                    while (check >= 0 && oldText[check] != '\n' && oldText[check] != '\r' && oldText[check] != '|') {
+                        if (oldText[check] != ' ' && oldText[check] != '\u00A0') {
+                            onlySpaces = false
+                            break
+                        }
+                        check--
+                    }
+                    if (onlySpaces && check >= 0 && oldText[check] == '|') {
+                        to += 1
+                        moved = true
+                        cleanedBgFold = bgFold
+                    }
+                }
+            }
+            if (!insertedWithBgSpace) {
+                for (fold in oldFolds) {
+                    if (fold === cleanedBgFold) continue
+                    val takesPart = from < fold.end && to > fold.start && (from > fold.start || to < fold.end)
+                    if (takesPart) {
+                        from = minOf(from, fold.start)
+                        to = maxOf(to, fold.end)
+                        moved = true
+                    } else if (from == to && from > fold.start && from < fold.end) {
+                        // Typed inside it: at its end
+                        from = fold.end
+                        to = fold.end
+                        moved = true
+                    }
+                }
+                if (moved) {
+                    text = oldText.substring(0, from) + inserted + oldText.substring(to)
+                    selectionStart = from + inserted.length
+                    selectionEnd = selectionStart
+                }
             }
             shownAgain = unfold?.after(from, to, inserted.length)
         }

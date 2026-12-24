@@ -121,6 +121,7 @@ internal fun DrawScope.drawWideTableEdges(
     bar: Color,
     currentLine: Int,
     currentBackground: Color,
+    viewportBottom: Float? = null,
 ) {
     val length = layout.layoutInput.text.length
     val first = layout.getLineForOffset((shown?.toShown(table.start) ?: table.start).coerceIn(0, length))
@@ -163,9 +164,14 @@ internal fun DrawScope.drawWideTableEdges(
             drawBand(tableTop, bottom, 0f, leftBgBrush, rightBgBrush)
         }
     }
-    // The bar, at the foot of the last line
+    // The bar, at the foot of the last line or pinned to the viewport bottom for tall wide tables
     val height = 2.dp.toPx()
-    val y = bottom - height
+    val rawBarBottom = if (viewportBottom != null && bottom > viewportBottom && tableTop < viewportBottom - height * 4) {
+        viewportBottom
+    } else {
+        bottom
+    }
+    val y = (rawBarBottom - height).coerceAtLeast(tableTop)
     val width = right - left
     drawRoundRect(bar.copy(alpha = bar.alpha * 0.25f), Offset(left, y), Size(width, height), CornerRadius(height / 2))
     val thumbWidth = (width * table.columns / table.width).coerceAtLeast(height * 4)

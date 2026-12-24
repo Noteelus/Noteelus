@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.melanoxy.noteelus.core.notee.NOTEE_MAP_YAML_KEYS
+import com.melanoxy.noteelus.core.notee.noteeCellSettingsOf
 import com.melanoxy.noteelus.core.notee.code.theme.CodeTheme
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 
@@ -446,13 +447,42 @@ private fun tableLine(run: Run, from: Int, to: Int) {
     while (i < to) {
         if (t[i] == '\\') { i += 2; continue }
         if (t[i] == '|') {
-            inline(run, cell, i)
+            tableCellInline(run, cell, i)
             run.span(s.mark, i, i + 1)
             cell = i + 1
         }
         i++
     }
-    inline(run, cell, to)
+    tableCellInline(run, cell, to)
+}
+
+private fun tableCellInline(run: Run, from: Int, to: Int) {
+    val t = run.text
+    val s = run.s
+    var cs = from
+    while (cs < to && (t[cs] == ' ' || t[cs] == '\t' || t[cs] == '\u00A0')) cs++
+    var ce = to
+    while (ce > cs && (t[ce - 1] == ' ' || t[ce - 1] == '\t' || t[ce - 1] == '\u00A0')) ce--
+    if (cs >= ce) return
+    var contentEnd = ce
+    if (t[ce - 1] == '}') {
+        val brace = lastIndexOfUpTo(t, '{', cs, ce - 1)
+        if (brace >= cs && (brace == cs || t[brace - 1] == ' ' || t[brace - 1] == '\t' || t[brace - 1] == '\u00A0') &&
+            noteeCellSettingsOf(t, cs, ce) != null
+        ) {
+            attrs(run, brace, ce, false)
+            contentEnd = brace
+            while (contentEnd > cs && (t[contentEnd - 1] == ' ' || t[contentEnd - 1] == '\t' || t[contentEnd - 1] == '\u00A0')) contentEnd--
+        }
+    }
+    if (cs >= contentEnd) return
+    if (contentEnd - cs == 3 && t[cs] == '[' && t[cs + 2] == ']' && (t[cs + 1] == ' ' || t[cs + 1] == 'x' || t[cs + 1] == 'X')) {
+        run.span(s.muted, cs, cs + 1)
+        if (t[cs + 1] != ' ') run.span(s.kind, cs + 1, cs + 2)
+        run.span(s.muted, cs + 2, cs + 3)
+        return
+    }
+    inline(run, cs, contentEnd)
 }
 
 // ::var…, ::note…, :::details…, :::

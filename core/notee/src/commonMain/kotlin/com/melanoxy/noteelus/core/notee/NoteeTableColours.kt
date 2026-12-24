@@ -92,3 +92,18 @@ fun noteeColumnColoured(table: String, column: Int, colour: NoteeColor?): List<N
     for (row in read.rows.indices) colours[row to column] = colour
     return noteeCellsWritten(table, read, writes = emptyMap(), colours = colours)
 }
+
+// A single cell (header when row == NOTEE_HEADER_ROW, or body row) with this background, or none
+fun noteeCellColoured(table: String, row: Int, column: Int, colour: NoteeColor?): List<NoteeEdit>? {
+    val read = tableOf(table) ?: return null
+    if (column !in read.columns.indices) return null
+    if (row != NOTEE_HEADER_ROW && row !in read.rows.indices) return null
+    return noteeCellsWritten(table, read, writes = emptyMap(), colours = mapOf(row to column to colour))
+}
+
+// Every cell of the header row with this background, or none
+fun noteeHeaderRowColoured(table: String, colour: NoteeColor?): List<NoteeEdit>? {
+    val read = tableOf(table) ?: return null
+    val colours = read.columns.indices.associate { col -> (NOTEE_HEADER_ROW to col) to colour }
+    return noteeCellsWritten(table, read, writes = emptyMap(), colours = colours)
+}

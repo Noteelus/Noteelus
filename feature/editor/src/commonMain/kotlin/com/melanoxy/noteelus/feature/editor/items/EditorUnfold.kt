@@ -32,6 +32,7 @@ import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltipLook
 import com.melanoxy.noteelus.core.designsystem.components.TooltipCard
 import com.melanoxy.noteelus.core.designsystem.components.TooltipPlacement
 import com.melanoxy.noteelus.core.notee.NoteeFold
+import com.melanoxy.noteelus.core.notee.NoteeFoldKind
 import com.melanoxy.noteelus.core.notee.NoteeShownText
 import com.melanoxy.noteelus.core.notee.noteeUnfoldedCaret
 import kotlinx.coroutines.delay
@@ -180,7 +181,13 @@ internal fun EditorFoldTooltip(hit: EditorFoldHit, startX: Float) {
                 properties = PopupProperties(focusable = false),
             ) {
                 AnimatedVisibility(visibleState = shown, enter = fadeIn(tween(NoteeTooltipLook.FadeMillis)), exit = fadeOut(tween(0))) {
-                    TooltipCard(stringResource(Res.string.editor_fold_click_hint), null)
+                    val label = if (hit.fold.kind == NoteeFoldKind.TableUrl) {
+                        val url = hit.text.substring(hit.fold.idStart, hit.fold.idEnd)
+                        if (url.length <= 72) url else url.take(71) + "…"
+                    } else {
+                        stringResource(Res.string.editor_fold_click_hint)
+                    }
+                    TooltipCard(label, null)
                 }
             }
         }

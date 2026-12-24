@@ -591,8 +591,13 @@ internal fun noteeAlignedTableWithMetaOf(
                 val sr = cell.shownResults
                 if (sr != null) {
                     for (result in sr) {
-                        if (result.way.hidesItsSource) hidden += NoteeHiddenText(result.start, result.end, landsAt = result.end)
-                        pads.addResult(result.end, result.text, result.isError, result.isBefore)
+                        if (result.way.hidesItsSource) {
+                            val landsAt = if (result.text.isEmpty() && result.end == cell.coreEnd) result.start else result.end
+                            hidden += NoteeHiddenText(result.start, result.end, landsAt = landsAt)
+                        }
+                        if (result.text.isNotEmpty()) {
+                            pads.addResult(result.end, result.text, result.isError, result.isBefore)
+                        }
                     }
                 }
             }
@@ -785,14 +790,18 @@ private class AlignedCell(
         val right = extra - left
         val leftSpaces = spacesOf(left + if (hasLeftAir) 0 else 1)
         val rightSpaces = spacesOf(right + if (hasRightAir) 0 else 1)
-        if (coreStart == coreEnd) {
+        val trailingHiddenStart = shownResults?.lastOrNull()
+            ?.takeIf { it.way == NoteeResultWay.Fold && it.text.isEmpty() && it.end == coreEnd }
+            ?.start
+        val effectiveCoreEnd = trailingHiddenStart ?: coreEnd
+        if (coreStart == effectiveCoreEnd) {
             if (leftSpaces.isNotEmpty() || rightSpaces.isNotEmpty()) {
                 pads.addParts(coreStart, leftSpaces, rightSpaces)
             }
             return
         }
         if (leftSpaces.isNotEmpty()) pads.addParts(coreStart, leftSpaces, "")
-        if (rightSpaces.isNotEmpty()) pads.addParts(coreEnd, "", rightSpaces)
+        if (rightSpaces.isNotEmpty()) pads.addParts(effectiveCoreEnd, "", rightSpaces)
     }
 
     // A |---| cell's dashes stretched to the column's width, inside its colons, after its last dash.

@@ -19,6 +19,9 @@ sealed interface NoteeEditorTableAction {
     data object DeleteColumn : NoteeEditorTableAction
     data class MoveColumn(val right: Boolean) : NoteeEditorTableAction
     data class AlignColumn(val alignment: NoteeTableAlignment) : NoteeEditorTableAction
+    data class ColourCell(val colour: NoteeColor?) : NoteeEditorTableAction
+    data class ColourRow(val colour: NoteeColor?) : NoteeEditorTableAction
+    data class ColourColumn(val colour: NoteeColor?) : NoteeEditorTableAction
     data object DeleteTable : NoteeEditorTableAction
 }
 
@@ -34,6 +37,9 @@ data class NoteeEditorTableTarget(
     val columnCount: Int,
     val alignment: NoteeTableAlignment,
     val tableText: String,
+    val cellColour: NoteeColor? = null,
+    val rowColours: List<NoteeColor?> = emptyList(),
+    val columnColours: List<NoteeColor?> = emptyList(),
 ) {
     // Whether this line and table shape allow the action (matching NoteeTableStructure's guards)
     fun allows(action: NoteeEditorTableAction): Boolean = when (action) {
@@ -45,6 +51,9 @@ data class NoteeEditorTableTarget(
         is NoteeEditorTableAction.MoveColumn ->
             if (action.right) column < columnCount - 1 else column > 0
         is NoteeEditorTableAction.AlignColumn -> action.alignment != NoteeTableAlignment.None
+        is NoteeEditorTableAction.ColourCell -> lineKind != NoteeEditorTableLineKind.Delimiter
+        is NoteeEditorTableAction.ColourRow -> lineKind != NoteeEditorTableLineKind.Delimiter
+        is NoteeEditorTableAction.ColourColumn -> true
         NoteeEditorTableAction.AddRow,
         is NoteeEditorTableAction.InsertColumn,
         NoteeEditorTableAction.DeleteTable,
@@ -98,7 +107,11 @@ fun noteeEditorTableApply(
     val newTable = table.withNoteeEdits(edits)
     val newText = text.replaceRange(target.blockStart, target.end, newTable)
 
-    if (action is NoteeEditorTableAction.AlignColumn) {
+    if (action is NoteeEditorTableAction.AlignColumn ||
+        action is NoteeEditorTableAction.ColourCell ||
+        action is NoteeEditorTableAction.ColourRow ||
+        action is NoteeEditorTableAction.ColourColumn
+    ) {
         return NoteeEditorTableChange(newText, shiftCaretAcrossEdits(caret.coerceIn(0, text.length), target.blockStart, edits))
     }
 
@@ -242,6 +255,18 @@ private fun resolveTarget(text: String, offset: Int): ResolvedTarget? {
         }
     }
 
+    val cellColour = when (lineKind) {
+        NoteeEditorTableLineKind.Header -> parsed.columns[col].header.background
+        NoteeEditorTableLineKind.Row -> parsed.rows[rowIndex].cells[col].background
+        NoteeEditorTableLineKind.Delimiter -> null
+    }
+    val rowColours = when (lineKind) {
+        NoteeEditorTableLineKind.Header -> parsed.columns.map { it.header.background }
+        NoteeEditorTableLineKind.Row -> parsed.rows[rowIndex].cells.map { it.background }
+        NoteeEditorTableLineKind.Delimiter -> emptyList()
+    }
+    val columnColours = listOf(parsed.columns[col].header.background) + parsed.rows.map { it.cells[col].background }
+
     val target = NoteeEditorTableTarget(
         tableStart = editorTable.start,
         blockStart = blockStart,
@@ -253,6 +278,9 @@ private fun resolveTarget(text: String, offset: Int): ResolvedTarget? {
         columnCount = columnCount,
         alignment = parsed.columns[col].alignment,
         tableText = tableText,
+        cellColour = cellColour,
+        rowColours = rowColours,
+        columnColours = columnColours,
     )
     return ResolvedTarget(target, parsed)
 }
@@ -306,6 +334,18 @@ private fun structureEditsFor(
     NoteeEditorTableAction.DeleteColumn -> noteeColumnDeleted(table, target.column)
     is NoteeEditorTableAction.MoveColumn -> noteeColumnMoved(table, target.column, right = action.right)
     is NoteeEditorTableAction.AlignColumn -> noteeColumnAligned(table, target.column, action.alignment)
+    is NoteeEditorTableAction.ColourCell -> noteeCellColoured(
+        table,
+        if (target.lineKind == NoteeEditorTableLineKind.Header) NOTEE_HEADER_ROW else target.row,
+        target.column,
+        action.colour,
+    )
+    is NoteeEditorTableAction.ColourRow -> if (target.lineKind == NoteeEditorTableLineKind.Header) {
+        noteeHeaderRowColoured(table, action.colour)
+    } else {
+        noteeRowColoured(table, target.row, action.colour)
+    }
+    is NoteeEditorTableAction.ColourColumn -> noteeColumnColoured(table, target.column, action.colour)
     NoteeEditorTableAction.DeleteTable -> null
 }
 
@@ -355,6 +395,9 @@ private fun landingPlaceFor(
         CaretLanding(target.lineKind, target.row, movedCol)
     }
     is NoteeEditorTableAction.AlignColumn,
+    is NoteeEditorTableAction.ColourCell,
+    is NoteeEditorTableAction.ColourRow,
+    is NoteeEditorTableAction.ColourColumn,
     NoteeEditorTableAction.DeleteTable,
     -> null
 }

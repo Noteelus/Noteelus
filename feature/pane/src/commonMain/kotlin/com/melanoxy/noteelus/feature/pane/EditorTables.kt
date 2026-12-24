@@ -27,10 +27,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.melanoxy.noteelus.core.notee.NoteeEditorResults
 import com.melanoxy.noteelus.core.notee.NoteeEditorShown
+import com.melanoxy.noteelus.core.notee.NoteeEditorTableVisual
 import com.melanoxy.noteelus.core.notee.NoteeFold
 import com.melanoxy.noteelus.core.notee.NoteeFoldWords
 import com.melanoxy.noteelus.core.notee.NoteeUnfold
 import com.melanoxy.noteelus.core.notee.noteeFoldsOf
+import com.melanoxy.noteelus.core.notee.noteeTableDecorFoldsOf
 import com.melanoxy.noteelus.core.notee.without
 import com.melanoxy.noteelus.core.notee.noteeGuardedEdit
 import com.melanoxy.noteelus.core.notee.NoteeResultWay
@@ -87,6 +89,9 @@ class EditorView(
     private val scrolls: Map<Int, Int>,
     val resultStyle: SpanStyle,
     val errorStyle: SpanStyle,
+    val tablePipeStyle: SpanStyle? = null,
+    val tableHeaderStyle: SpanStyle? = null,
+    val tableVisuals: List<NoteeEditorTableVisual> = emptyList(),
 ) {
     fun scrollOf(rank: Int): Int = scrolls[rank] ?: 0
 
@@ -94,11 +99,17 @@ class EditorView(
 
     // Whether this view shows a text as the other does
     fun showsAs(other: EditorView): Boolean =
-        columns == other.columns && results === other.results && scrolls == other.scrolls && resultStyle == other.resultStyle && errorStyle == other.errorStyle
+        columns == other.columns && results === other.results && scrolls == other.scrolls &&
+            resultStyle == other.resultStyle && errorStyle == other.errorStyle &&
+            tablePipeStyle == other.tablePipeStyle && tableHeaderStyle == other.tableHeaderStyle &&
+            tableVisuals == other.tableVisuals
 
     // Whether everything except per-table horizontal scroll offsets matches
     fun sameNonScrollAs(other: EditorView): Boolean =
-        columns == other.columns && results === other.results && resultStyle == other.resultStyle && errorStyle == other.errorStyle
+        columns == other.columns && results === other.results &&
+            resultStyle == other.resultStyle && errorStyle == other.errorStyle &&
+            tablePipeStyle == other.tablePipeStyle && tableHeaderStyle == other.tableHeaderStyle &&
+            tableVisuals == other.tableVisuals
 }
 
 // The column each table cut to the editor's width is scrolled to, by its rank among the note's tables.
@@ -174,14 +185,29 @@ class EditorUnfolded(val text: String, val unfold: NoteeUnfold) {
 
 // The identifiers folded for each text, the last one kept: the field's display, its guard and the
 // search read the same folds. The one shown again by a click is left out of what shows
-class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords, val unfolded: EditorUnfolded? = null) {
+class EditorFolds(
+    private val nameOf: (String) -> String?,
+    private val words: NoteeFoldWords,
+    val unfolded: EditorUnfolded? = null,
+    private val foldIdentifiers: Boolean = true,
+    private val foldTableDecor: Boolean = false,
+) {
     private var lastText: String? = null
     private var lastFolds: List<NoteeFold> = emptyList()
 
     // Every fold of the text, the one shown again too
     fun all(text: String): List<NoteeFold> {
         if (text === lastText) return lastFolds
-        lastFolds = noteeFoldsOf(text, nameOf, words)
+        val idFolds = if (foldIdentifiers) noteeFoldsOf(text, nameOf, words) else emptyList()
+        val decorFolds = if (foldTableDecor) noteeTableDecorFoldsOf(text) else emptyList()
+        val merged = when {
+            decorFolds.isEmpty() -> idFolds
+            idFolds.isEmpty() -> decorFolds
+            else -> (idFolds + decorFolds.filter { decor ->
+                idFolds.none { id -> decor.start < id.end && decor.end > id.start }
+            }).sortedBy { it.start }
+        }
+        lastFolds = merged
         lastText = text
         return lastFolds
     }
@@ -284,7 +310,18 @@ class EditorTablesTransformation(private val aligner: NoteeTableAligner, view: E
         if (last != null && text === lastSource) return last
         val shown = shownOf(text.text)
         val result = if (shown == null) TransformedText(text, OffsetMapping.Identity)
-        else TransformedText(shownAnnotated(text, shown, view.resultStyle, view.errorStyle), EditorShownMapping(shown))
+        else TransformedText(
+            shownAnnotated(
+                source = text,
+                shown = shown,
+                resultStyle = view.resultStyle,
+                errorStyle = view.errorStyle,
+                tablePipeStyle = view.tablePipeStyle,
+                tableHeaderStyle = view.tableHeaderStyle,
+                tableVisuals = view.tableVisuals,
+            ),
+            EditorShownMapping(shown),
+        )
         lastSource = text
         lastResult = result
         return result
@@ -311,6 +348,9 @@ fun shownAnnotated(
     shown: NoteeShownText,
     resultStyle: SpanStyle = SpanStyle(),
     errorStyle: SpanStyle = SpanStyle(),
+    tablePipeStyle: SpanStyle? = null,
+    tableHeaderStyle: SpanStyle? = null,
+    tableVisuals: List<NoteeEditorTableVisual> = emptyList(),
 ): AnnotatedString {
     val builder = AnnotatedString.Builder(shown.shownLength)
     builder.append(shown.text)
@@ -331,6 +371,36 @@ fun shownAnnotated(
     }
     for (mark in source.getStringAnnotations(0, source.length)) {
         builder.addStringAnnotation(mark.tag, mark.item, startOf(mark.start, mark.end), endOf(mark.start, mark.end))
+    }
+    if ((tablePipeStyle != null || tableHeaderStyle != null) && tableVisuals.isNotEmpty()) {
+        for (table in tableVisuals) {
+            for (row in table.rows) {
+                if (row.cells.isEmpty()) continue
+                if (row.isHeader && tableHeaderStyle != null) {
+                    for (cell in row.cells) {
+                        val s = mapper.startToShown(cell.start)
+                        val e = mapper.endToShown(cell.end)
+                        if (e > s) builder.addStyle(tableHeaderStyle, s, e)
+                    }
+                }
+                if (tablePipeStyle != null && !row.isDelimiter) {
+                    val firstPipe = row.cells.first().start - 1
+                    if (!shown.isHidden(firstPipe)) {
+                        val ps = mapper.startToShown(firstPipe)
+                        val pe = mapper.endToShown(firstPipe + 1)
+                        if (pe > ps) builder.addStyle(tablePipeStyle, ps, pe)
+                    }
+                    for (cell in row.cells) {
+                        val pipeOffset = cell.end
+                        if (!shown.isHidden(pipeOffset)) {
+                            val ps = mapper.startToShown(pipeOffset)
+                            val pe = mapper.endToShown(pipeOffset + 1)
+                            if (pe > ps) builder.addStyle(tablePipeStyle, ps, pe)
+                        }
+                    }
+                }
+            }
+        }
     }
     shown.forEachResult { start, end, isError -> builder.addStyle(if (isError) errorStyle else resultStyle, start, end) }
     return builder.toAnnotatedString()
