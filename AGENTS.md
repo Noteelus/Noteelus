@@ -3,6 +3,7 @@
 ## 1. Git Workflow: Commit & Push When Finished
 - **One branch (`main`):** Everything lives on `main`. Use an isolated temporary git worktree if other agents may be working concurrently, then merge into `main` and remove the temporary worktree/branch when done.
 - **Always commit and push when finished:** As soon as a task's tests and checks pass, commit your changes cleanly on `main` (updating `docs/BACKLOG.md` when completing a batch) and run `git push origin main`. Never leave finished changes uncommitted in the working tree.
+- **No AI attribution in commits:** Never add `Co-Authored-By:` trailers, `Claude-Session:` links, `Generated with ...` footers, or any other AI/agent attribution lines to commit messages.
 - **Protect concurrent edits:** Before staging or reverting, inspect `git status` and `git diff` so you never overwrite or discard another agent's uncommitted work.
 
 ## 2. Builds, Versioning & macOS Installation
