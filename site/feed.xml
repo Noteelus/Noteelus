@@ -8,6 +8,13 @@
   <updated>2026-12-24T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.281</id>
+    <title>Noteelus v1.0.281</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.281"/>
+    <summary type="text">- Added Tablet mode on wide Android tablets and iPad with a side-by-side split editor and note preview, two-column Settings, a side-by-side Agenda day note, and a Tablet mode option in Settings. - Published Noteelus on the Ubuntu Snap Store (sudo snap install noteelus) and disabled the built-in self-updater inside Snap packages so snapd handles updates cleanly. - Improved horizontal scrolling performance on wide tables in the editor. - Refined the Ko-fi support button styling and tooltip in Settings About. - Added Google Drive sign-in (PKCE + Keychain) and external keyboard Cmd shortcuts on iO</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.280</id>
     <title>Noteelus v1.0.280</title>
     <updated>2026-12-24T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-18T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.245"/>
     <summary type="text">- Removed the 50 MiB file limits across MCP (attach_file and read_attachment), Semantic Search media/document indexing (including loopback HTTP Range streaming for encrypted audio and video without writing plaintext temp files to disk), and .zip import (refactored ZipArchive and DEFLATE to stream from disk via RandomAccessByteSource on Desktop, Android, and iOS).</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.244</id>
-    <title>Noteelus v1.0.244</title>
-    <updated>2026-12-17T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.244"/>
-    <summary type="text">- Eliminated contour aliasing in Notes Map by increasing the world-space contour texture cache cap to Retina resolution (1024px) with bicubic FilterQuality.High blitting and smoother analytical SkSL anti-aliasing, and tuned the subtle 24dp background dot matrix for both Light and Dark themes.</summary>
   </entry>
 </feed>

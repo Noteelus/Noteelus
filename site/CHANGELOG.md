@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.281] - 2026-12-24
+- Added **Tablet mode** on wide Android tablets and iPad with a side-by-side split editor and note preview, two-column **Settings**, a side-by-side **Agenda** day note, and a **Tablet mode** option in Settings.
+- Published Noteelus on the **Ubuntu Snap Store** (`sudo snap install noteelus`) and disabled the built-in self-updater inside Snap packages so `snapd` handles updates cleanly.
+- Improved horizontal scrolling performance on wide tables in the editor.
+- Refined the Ko-fi support button styling and tooltip in Settings **About**.
+- Added Google Drive sign-in (PKCE + Keychain) and external keyboard `Cmd` shortcuts on iOS and iPadOS.
+
 ## [1.0.280] - 2026-12-24
 - Fixed an issue where adding a new block with `+` in a single-pane rendered view did not consistently focus the text caret.
 - Completed modularization of the codebase into 34 dedicated Gradle modules (`core`, `data`, `feature`, `composeApp`) with verified desktop, Android, iOS, Linux, and web builds.
