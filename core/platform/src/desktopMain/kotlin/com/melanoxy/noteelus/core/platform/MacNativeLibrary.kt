@@ -139,6 +139,15 @@ interface NoteelusCaptureLib : Library {
         errLen: Int,
     ): Int
 
+    fun ncap_ocr_image(
+        bytes: ByteArray,
+        len: Int,
+        outUtf8: ByteArray,
+        outCap: Int,
+        errBuf: ByteArray,
+        errLen: Int,
+    ): Int
+
     fun ncap_selector_start(
         purpose: Int,
         freezeScreen: Int,

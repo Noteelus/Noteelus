@@ -302,6 +302,7 @@ class EditorTestApp(
     biometricStore: com.melanoxy.noteelus.core.platform.NoteeKeyStore? = null,
     val fileStorageManager: InMemoryFileStorageManager = InMemoryFileStorageManager(),
     val mediaEditorEngine: com.melanoxy.noteelus.core.platform.MediaEditorEngine = com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine(),
+    private val imageTextReader: com.melanoxy.noteelus.core.platform.ImageTextReader? = null,
     private val webClipRefresher: com.melanoxy.noteelus.core.platform.WebClipRefresher? = null,
     private val deviceSettings: com.melanoxy.noteelus.core.common.DeviceSettings? = null,
     defaultSpaceName: String? = "Personal",
@@ -404,6 +405,7 @@ class EditorTestApp(
                     if (vault != null) SealedPdfDocumentRenderer(pdfRenderer) { vault } else pdfRenderer
                 }
                 single<com.melanoxy.noteelus.core.platform.MediaEditorEngine> { mediaEditorEngine }
+                imageTextReader?.let { reader -> single<com.melanoxy.noteelus.core.platform.ImageTextReader> { reader } }
                 webClipRefresher?.let { refresher -> single<com.melanoxy.noteelus.core.platform.WebClipRefresher> { refresher } }
                 deviceSettings?.let { settings -> single<com.melanoxy.noteelus.core.common.DeviceSettings> { settings } }
                 single { noteSnapshotter }

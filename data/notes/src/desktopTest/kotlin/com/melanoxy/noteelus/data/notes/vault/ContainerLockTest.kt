@@ -82,6 +82,25 @@ class ContainerLockTest {
     }
 
     @Test
+    fun theClipboardIsEmptiedOfATextReadInAPictureOfTheContainerToo() = runBlocking<Unit> {
+        val (containerId, uuid) = openContainer()
+        val noteId = app.repository.getNotesDirectlyInContainerFlow(containerId).first().single().id
+        val stored = checkNotNull(app.vault.sealNewFile(noteId, "badge.png", ByteArray(10)))
+        // Read and copied, and in no note
+        app.vault.rememberTextOfPicture(checkNotNull(app.vault.shownPathOf(uuid, stored)), "Portail : 4711\nCave : 0815")
+        app.clipboard.copied = "Cave : 0815"
+        app.vault.lock(containerId)
+        assertNull(app.clipboard.copied)
+
+        // A picture of another place is not the container's
+        app.unlock(containerId)
+        app.vault.rememberTextOfPicture("/ailleurs/ticket.png", "Pain 1,20")
+        app.clipboard.copied = "Pain 1,20"
+        app.vault.lock(containerId)
+        assertEquals("Pain 1,20", app.clipboard.copied)
+    }
+
+    @Test
     fun theListenersHearTheLockBeforeAndAfterTheKeyGoesWithTheRowsOfTheContainer() = runBlocking<Unit> {
         val (containerId, uuid) = openContainer()
         val folderId = app.folder("Dossier", containerId)

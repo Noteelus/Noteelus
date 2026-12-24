@@ -397,6 +397,15 @@
     <string name="composition_menu_indent">Aumentar recuo</string>
     <string name="composition_menu_outdent">Diminuir recuo</string>
     <string name="composition_menu_edit_caption">Editar legenda</string>
+    <string name="image_text_action">Extrair o texto</string>
+    <string name="image_text_reading">Lendo a imagem…</string>
+    <string name="image_text_hint">Confira o texto antes de inseri-lo abaixo da imagem.</string>
+    <string name="image_text_none">Nenhum texto encontrado nesta imagem.</string>
+    <string name="image_text_failed">Não foi possível ler esta imagem.</string>
+    <string name="image_text_needs_tesseract">Para ler o texto das imagens, instale o Tesseract neste computador (pacote tesseract-ocr).</string>
+    <string name="image_text_insert">Inserir</string>
+    <string name="image_text_not_inserted">Não foi possível inserir o texto: a nota mudou. Você ainda pode copiá-lo.</string>
+    <string name="image_text_label">Texto da imagem</string>
     <string name="composition_menu_download">Baixar</string>
     <string name="composition_menu_edit_link">Editar link</string>
     <string name="composition_menu_remove_link">Remover link</string>

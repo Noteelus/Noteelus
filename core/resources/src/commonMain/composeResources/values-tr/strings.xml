@@ -397,6 +397,15 @@
     <string name="composition_menu_indent">Girintiyi artır</string>
     <string name="composition_menu_outdent">Girintiyi azalt</string>
     <string name="composition_menu_edit_caption">Açıklamayı düzenle</string>
+    <string name="image_text_action">Metni çıkar</string>
+    <string name="image_text_reading">Görsel okunuyor…</string>
+    <string name="image_text_hint">Görselin altına eklemeden önce metni kontrol edin.</string>
+    <string name="image_text_none">Bu görselde metin bulunamadı.</string>
+    <string name="image_text_failed">Bu görsel okunamadı.</string>
+    <string name="image_text_needs_tesseract">Görsellerdeki metni okumak için bu bilgisayara Tesseract yükleyin (tesseract-ocr paketi).</string>
+    <string name="image_text_insert">Ekle</string>
+    <string name="image_text_not_inserted">Metin eklenemedi: not değişti. Yine de kopyalayabilirsiniz.</string>
+    <string name="image_text_label">Görselin metni</string>
     <string name="composition_menu_download">İndir</string>
     <string name="composition_menu_edit_link">Bağlantıyı düzenle</string>
     <string name="composition_menu_remove_link">Bağlantıyı kaldır</string>

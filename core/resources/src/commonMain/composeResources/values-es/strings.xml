@@ -397,6 +397,15 @@
     <string name="composition_menu_indent">Aumentar sangría</string>
     <string name="composition_menu_outdent">Reducir sangría</string>
     <string name="composition_menu_edit_caption">Editar leyenda</string>
+    <string name="image_text_action">Extraer el texto</string>
+    <string name="image_text_reading">Leyendo la imagen…</string>
+    <string name="image_text_hint">Revisa el texto antes de insertarlo debajo de la imagen.</string>
+    <string name="image_text_none">No se ha encontrado texto en esta imagen.</string>
+    <string name="image_text_failed">No se ha podido leer esta imagen.</string>
+    <string name="image_text_needs_tesseract">Para leer el texto de las imágenes, instala Tesseract en este ordenador (paquete tesseract-ocr).</string>
+    <string name="image_text_insert">Insertar</string>
+    <string name="image_text_not_inserted">No se ha podido insertar el texto: la nota ha cambiado. Todavía puedes copiarlo.</string>
+    <string name="image_text_label">Texto de la imagen</string>
     <string name="composition_menu_download">Descargar</string>
     <string name="composition_menu_edit_link">Editar enlace</string>
     <string name="composition_menu_remove_link">Quitar enlace</string>

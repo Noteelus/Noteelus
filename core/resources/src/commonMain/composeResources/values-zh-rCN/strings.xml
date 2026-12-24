@@ -388,6 +388,15 @@
     <string name="composition_menu_indent">增加缩进</string>
     <string name="composition_menu_outdent">减少缩进</string>
     <string name="composition_menu_edit_caption">编辑说明</string>
+    <string name="image_text_action">提取文字</string>
+    <string name="image_text_reading">正在读取图片…</string>
+    <string name="image_text_hint">请先核对文字，再插入到图片下方。</string>
+    <string name="image_text_none">未在此图片中找到文字。</string>
+    <string name="image_text_failed">无法读取此图片。</string>
+    <string name="image_text_needs_tesseract">要读取图片中的文字，请在此电脑上安装 Tesseract（软件包 tesseract-ocr）。</string>
+    <string name="image_text_insert">插入</string>
+    <string name="image_text_not_inserted">无法插入文字：笔记已更改。您仍可以复制文字。</string>
+    <string name="image_text_label">图片中的文字</string>
     <string name="composition_menu_download">下载</string>
     <string name="composition_menu_edit_link">编辑链接</string>
     <string name="composition_menu_remove_link">移除链接</string>

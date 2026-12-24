@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.feature.editor.composition
 
+import com.melanoxy.noteelus.core.resources.snackbar_note_copied
+import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.feature.pane.CompositionAction
 import com.melanoxy.noteelus.feature.pane.CompositionItem
@@ -31,6 +33,7 @@ import com.melanoxy.noteelus.feature.pane.resolveBlock
 import com.melanoxy.noteelus.feature.pane.toolbarWrite
 import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.feature.pane.writeIntoBlock
+import com.melanoxy.noteelus.feature.pane.writeIntoResolvedBlockOfNoteWithVersion
 import com.melanoxy.noteelus.feature.pane.writePaneInsert
 import com.melanoxy.noteelus.feature.pane.writePaneMove
 import com.melanoxy.noteelus.feature.pane.writePanePieceMove
@@ -59,6 +62,9 @@ import com.melanoxy.noteelus.core.resources.note_value_locked
 import com.melanoxy.noteelus.data.notes.vault.PaneFile
 import com.melanoxy.noteelus.data.notes.vault.SealedNoteFiles
 import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.core.platform.FULL_IMAGE_CROP
+import com.melanoxy.noteelus.core.platform.ImageEditSpec
+import com.melanoxy.noteelus.core.platform.ImageTextReader
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.database.entities.documentFile.DocumentFileEntity
@@ -173,6 +179,8 @@ import com.melanoxy.noteelus.core.notee.noteePaneSelectionReplace
 import com.melanoxy.noteelus.core.notee.noteeShownCaretInBlock
 import com.melanoxy.noteelus.core.notee.noteeShownRangeInBlock
 import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
+import com.melanoxy.noteelus.core.notee.noteePlainTextSource
+import com.melanoxy.noteelus.core.notee.noteeParagraphsUnderLineEdit
 import com.melanoxy.noteelus.core.notee.noteeSourceOffsetOf
 import com.melanoxy.noteelus.core.notee.isNoteeItemEmpty
 import com.melanoxy.noteelus.core.notee.noteeCalloutTypeEdit
@@ -201,6 +209,8 @@ import com.melanoxy.noteelus.core.notee.noteeTitleLevelEdit
 import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.feature.editor.items.ImageTextDialog
+import com.melanoxy.noteelus.feature.editor.items.ImageTextState
 import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorSource
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
@@ -554,6 +564,7 @@ class CompositionViewModel(
     private val fileOpener: FileOpener by inject()
     private val fileSaver: FileSaver? = getKoin().getOrNull()
     private val savingCopyNames = mutableSetOf<String>()
+    private val imageTextReader: ImageTextReader? = getKoin().getOrNull()
     private val emailingAttachmentNames = mutableSetOf<String>()
     private val emailComposer: EmailComposer? by lazy { getKoin().getOrNull() }
     private val soundPlayer: SoundPlayer by inject()
@@ -797,6 +808,11 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
                     calls.of1(item.key, "email attachment") { file -> emailAttachment(file, openNoteId) }
+                },
+                onExtractText = if (item.uiState.kind == NoteeAttachmentKind.Gallery && imageTextReader != null) {
+                    calls.of1(item.key, "extract text") { file -> openImageTextDialog(bufferId, paragraph, file, item.uiState.files, openNoteId) }
+                } else {
+                    null
                 },
                 lanPeers = latestLanPeers,
                 onSendToLanPeer = lanDirectTransferService?.takeIf {
@@ -5281,6 +5297,89 @@ class CompositionViewModel(
         )
     }
 
+    // Extraire le texte: the text of a picture as the note shows it, turned and cut, in a dialog that
+    // inserts or copies it. The picture is only held in memory, a sealed one too
+    private fun openImageTextDialog(
+        bufferId: Long,
+        paragraph: NoteePaneBlock?,
+        file: NoteeAttachedFile,
+        gallery: List<NoteeAttachedFile>,
+        noteId: Long?,
+    ) {
+        val reader = imageTextReader ?: return
+        val state = MutableStateFlow<ImageTextState>(if (reader.isAvailable) ImageTextState.Reading else ImageTextState.NoReader)
+        val preview = MutableStateFlow<ImageBitmap?>(null)
+        val reading = if (!reader.isAvailable) null else viewModelScope.launch {
+            state.value = try {
+                val picture = withContext(IoDispatcher) { readAttachmentBytesForCopy(file, noteId) }?.let { pictureAsShown(it, file) }
+                if (picture == null) {
+                    ImageTextState.Failed
+                } else {
+                    preview.value = getKoin().getOrNull<MediaEditorEngine>()?.decodeImagePreview(picture, IMAGE_TEXT_PREVIEW_SIDE)?.bitmap
+                    val text = reader.read(picture).trim()
+                    vault?.rememberTextOfPicture(file.path, text)
+                    ImageTextState.Read(text)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Never the text or the name of the picture
+                AppDiagnostics.recordError(
+                    tag = "attach",
+                    event = "extract_text_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(file.name)}",
+                    throwable = e,
+                )
+                ImageTextState.Failed
+            }
+        }
+        // Under the last line of its gallery, whose pictures stay side by side
+        val lineEnd = (gallery + file).mapNotNull { it.place?.lineEnd }.maxOrNull()
+        val canWrite = paragraph != null && lineEnd != null && !isOpenNoteReadOnlyStateFlow.value
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                wholeContent = { steps ->
+                    ImageTextDialog(
+                        state = state,
+                        preview = preview,
+                        vaultState = vault?.state,
+                        onInsert = if (canWrite) ({ text -> writeTextUnderPicture(bufferId, paragraph, lineEnd, text) }) else null,
+                        onCopied = { text ->
+                            viewModelScope.launch { vault?.rememberTextOfPicture(file.path, text) }
+                            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_copied))
+                        },
+                        onClose = {
+                            reading?.cancel()
+                            steps.show(null)
+                        },
+                    )
+                },
+            )
+        )
+    }
+
+    // The picture with the rot and the crop the note gives it, or its bytes as they are
+    private suspend fun pictureAsShown(bytes: ByteArray, file: NoteeAttachedFile): ByteArray {
+        val spec = ImageEditSpec(crop = file.look.crop ?: FULL_IMAGE_CROP, rotationDegrees = file.look.rotation)
+        if (spec.isIdentity) return bytes
+        return getKoin().getOrNull<MediaEditorEngine>()?.applyImageEdit(bytes, file.name, spec)?.bytes ?: bytes
+    }
+
+    // Writes a text as it is under the line of a picture, as one step of Annuler. False when the
+    // picture is no longer there as seen, or the note is read only: nothing is written
+    fun writeTextUnderPicture(bufferId: Long, paragraph: NoteePaneBlock, lineEnd: Int, text: String): Boolean {
+        if (text.isBlank() || isOpenNoteReadOnlyStateFlow.value) return false
+        val shown = endParagraph?.takeIf { it.bufferId == bufferId }?.shown
+        val plain = text.trim()
+        val source = noteePlainTextSource(plain, shown?.let { it::of }) ?: plain
+        return noteEditorSession.writeIntoResolvedBlockOfNoteWithVersion(bufferId, paragraph) { note, block, current ->
+            val lines = block.start until block.start + current.length
+            val written = source.replace("\n", noteeLineEndOf(note))
+            noteeParagraphsUnderLineEdit(note, lines, block.start + lineEnd, written)
+                ?.let { listOf(it.copy(start = it.start - block.start, end = it.end - block.start)) }
+        } != null
+    }
+
     private fun openVideoEditorDialog(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile) {
         val engine = getKoin().getOrNull<MediaEditorEngine>() ?: return
         attachments.stop()
@@ -5463,6 +5562,7 @@ class CompositionViewModel(
 
 // In characters: no system keeps a longer one
 private const val LONGEST_FILE_NAME = 255
+private const val IMAGE_TEXT_PREVIEW_SIDE = 1200
 private const val KEY_WEBCLIP_AUTO_RESYNC_NOTES = "webclip_auto_resync_notes"
 
 // A part of the note that fails to become an item is shown as an error line, with its text as typed,

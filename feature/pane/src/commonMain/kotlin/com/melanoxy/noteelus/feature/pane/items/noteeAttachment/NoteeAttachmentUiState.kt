@@ -70,6 +70,9 @@ data class NoteeAttachmentUiState(
     // Inline rename of the attachment's displayed name (its embed alt text). Null when read-only
     val onRenameCaption: ((NoteeAttachedFile, String) -> Unit)? = null,
     val onDelete: ((NoteeAttachedFile) -> Unit)? = null,
+    // Reads the text of a picture and shows it before anything is written. Null for what is not a
+    // picture, and where the app has nothing to read with, as on the web
+    val onExtractText: ((NoteeAttachedFile) -> Unit)? = null,
     // What the controls of a picture or a video write into its {…}: key=value, or the key taken out
     // when value is null; and the whole {…} taken out. True when written. Null when read-only
     val onPictureKey: ((NoteeAttachedFile, key: String, value: String?) -> Boolean)? = null,

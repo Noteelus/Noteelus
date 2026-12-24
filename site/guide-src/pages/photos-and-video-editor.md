@@ -7,6 +7,7 @@ Drop photos, animated GIFs, videos, voice memos, and PDFs straight into any note
 - **Fast import**: Drag files onto a note, paste a screenshot from the clipboard, or click **Media** in the toolbar.
 - **Side-by-side galleries**: Put two or more photos on the same line to arrange them into a clean horizontal gallery.
 - **Animated GIFs**: Play directly in your note. Hover or tap a GIF to pause or resume it, or disable auto-play globally in *Settings → Appearance*.
+- **Extract the text of a picture**: Open the picture's **•••** menu and choose **Extract text**. Noteelus reads it on your device, shows the text so you can correct it, then inserts it under the picture or copies it. On Android it reads the Latin alphabet, plus Chinese when your phone is set to Chinese. On Linux, install Tesseract first.
 - **Reuse without duplicates**: Reusing the same image or PDF across multiple notes stores only one copy. In **Join File(s)**, click **Use existing files** to pick anything already in your workspace.
 
 ## Assisted Photo Editor

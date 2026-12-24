@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.TextScan
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
@@ -37,6 +38,7 @@ import com.melanoxy.noteelus.core.resources.composition_menu_callout_type
 import com.melanoxy.noteelus.core.resources.composition_menu_delete
 import com.melanoxy.noteelus.core.resources.composition_menu_download
 import com.melanoxy.noteelus.core.resources.composition_menu_edit_caption
+import com.melanoxy.noteelus.core.resources.image_text_action
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentUiState
@@ -355,16 +357,19 @@ private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> {
 @Composable
 private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMenuEntry> {
     val onEditCaption = uiState.onEditCaption
+    val onExtractText = uiState.onExtractText
     val onSaveCopy = uiState.onSaveCopy
     val onEmailAttachment = uiState.onEmailAttachment
     val onSendToLanPeer = uiState.onSendToLanPeer?.takeIf { uiState.lanPeers.isNotEmpty() }
     val onDelete = uiState.onDelete
-    if (onEditCaption == null && onSaveCopy == null && onEmailAttachment == null && onSendToLanPeer == null && onDelete == null) return emptyList()
+    if (onEditCaption == null && onExtractText == null && onSaveCopy == null && onEmailAttachment == null && onSendToLanPeer == null && onDelete == null) return emptyList()
     val editCaption = stringResource(Res.string.composition_menu_edit_caption)
+    val extractTextLabel = stringResource(Res.string.image_text_action)
     val downloadLabel = stringResource(Res.string.composition_menu_download)
     val entriesOf: @Composable (NoteeAttachedFile) -> List<NoteeMenuEntry> = { file ->
         listOfNotNull(
             onEditCaption?.let { edit -> NoteeMenuEntry.Action(label = editCaption, icon = ActionbarIconPack.Pencil, onClick = { edit(file) }) },
+            onExtractText?.let { extract -> NoteeMenuEntry.Action(label = extractTextLabel, icon = ActionbarIconPack.TextScan, onClick = { extract(file) }) },
             onSaveCopy?.let { save -> NoteeMenuEntry.Action(label = downloadLabel, icon = ActionbarIconPack.Download, onClick = { save(file) }) },
             attachmentShareMenuEntry(
                 lanPeers = uiState.lanPeers,

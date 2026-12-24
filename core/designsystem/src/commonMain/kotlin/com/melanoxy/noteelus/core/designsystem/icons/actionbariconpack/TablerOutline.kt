@@ -444,3 +444,18 @@ val com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack.CoffeeHeart:
     }.build().also { coffeeHeartIcon = it }
 
 private var coffeeHeartIcon: ImageVector? = null
+
+// Tabler's « text-scan-2 » without its lines: a T in the four corners of a frame, the glyph the
+// desktop's tray already gives « Extraire le texte (OCR) ». For the same on a picture of a note
+val com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack.TextScan: ImageVector
+    get() = textScanIcon ?: tablerOutline(
+        "TextScan",
+        "M4 8v-2a2 2 0 0 1 2 -2h2",
+        "M4 16v2a2 2 0 0 0 2 2h2",
+        "M16 4h2a2 2 0 0 1 2 2v2",
+        "M16 20h2a2 2 0 0 0 2 -2v-2",
+        "M8 9h8",
+        "M12 9v7",
+    ).also { textScanIcon = it }
+
+private var textScanIcon: ImageVector? = null

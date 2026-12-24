@@ -30,3 +30,7 @@
 # Zstandard JNI bindings (NBDZ update delta decompression)
 -keep class com.github.luben.zstd.** { *; }
 -dontwarn com.github.luben.zstd.**
+
+# ML Kit, which reads the text of a picture, makes these by their name. Its own rule keeps the
+# classes, but R8 no longer takes that for their constructor
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

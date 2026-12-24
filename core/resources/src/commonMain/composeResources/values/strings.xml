@@ -408,6 +408,15 @@
     <string name="composition_menu_indent">Increase indent</string>
     <string name="composition_menu_outdent">Decrease indent</string>
     <string name="composition_menu_edit_caption">Edit caption</string>
+    <string name="image_text_action">Extract text</string>
+    <string name="image_text_reading">Reading the picture…</string>
+    <string name="image_text_hint">Check the text before it is inserted under the picture.</string>
+    <string name="image_text_none">No text found in this picture.</string>
+    <string name="image_text_failed">This picture could not be read.</string>
+    <string name="image_text_needs_tesseract">To read the text of pictures, install Tesseract on this computer (package tesseract-ocr).</string>
+    <string name="image_text_insert">Insert</string>
+    <string name="image_text_not_inserted">The text could not be inserted: the note has changed. You can still copy it.</string>
+    <string name="image_text_label">Text of the picture</string>
     <string name="composition_menu_download">Download</string>
     <string name="composition_menu_edit_link">Edit link</string>
     <string name="composition_menu_remove_link">Remove link</string>

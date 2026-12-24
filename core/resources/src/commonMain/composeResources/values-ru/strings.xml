@@ -415,6 +415,15 @@
     <string name="composition_menu_indent">Увеличить отступ</string>
     <string name="composition_menu_outdent">Уменьшить отступ</string>
     <string name="composition_menu_edit_caption">Изменить подпись</string>
+    <string name="image_text_action">Извлечь текст</string>
+    <string name="image_text_reading">Чтение изображения…</string>
+    <string name="image_text_hint">Проверьте текст, прежде чем вставить его под изображением.</string>
+    <string name="image_text_none">На этом изображении текст не найден.</string>
+    <string name="image_text_failed">Не удалось прочитать это изображение.</string>
+    <string name="image_text_needs_tesseract">Чтобы читать текст с изображений, установите Tesseract на этот компьютер (пакет tesseract-ocr).</string>
+    <string name="image_text_insert">Вставить</string>
+    <string name="image_text_not_inserted">Не удалось вставить текст: заметка изменилась. Его всё ещё можно скопировать.</string>
+    <string name="image_text_label">Текст изображения</string>
     <string name="composition_menu_download">Скачать</string>
     <string name="composition_menu_edit_link">Изменить ссылку</string>
     <string name="composition_menu_remove_link">Удалить ссылку</string>

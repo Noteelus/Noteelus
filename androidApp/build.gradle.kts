@@ -41,6 +41,12 @@ android {
         }
     }
     packaging {
+        jniLibs {
+            // Compressed in the .apk: ML Kit's reader of pictures is 11 MB for each processor. The app
+            // carries it for the phones and the 64-bit Chromebooks, not for the old 32-bit x86
+            useLegacyPackaging = true
+            excludes += "lib/x86/libmlkit_google_ocr_pipeline.so"
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

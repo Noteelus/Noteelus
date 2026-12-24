@@ -34,6 +34,8 @@ import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.AndroidMediaEditorEngine
+import com.melanoxy.noteelus.core.platform.ImageTextReader
+import com.melanoxy.noteelus.core.platform.AndroidImageTextReader
 import com.melanoxy.noteelus.data.notes.services.MediaVideoPlayer
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveBackgroundSync
@@ -97,6 +99,7 @@ actual fun platformModule(
         SealedPdfDocumentRenderer(AndroidPdfDocumentRenderer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<MediaEditorEngine> { AndroidMediaEditorEngine() }
+    single<ImageTextReader> { AndroidImageTextReader() }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
     single<DriveAuth> {
         val calendarAuth = get<com.melanoxy.noteelus.data.agenda.CalendarAuth>() as? com.melanoxy.noteelus.data.agenda.AndroidCalendarAuth

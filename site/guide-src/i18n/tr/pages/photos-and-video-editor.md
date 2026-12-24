@@ -7,6 +7,7 @@ Fotoğrafları, hareketli GIF'leri, videoları, sesli notları ve PDF'leri doğr
 - **Hızlı içe aktarma**: Dosyaları bir notun üzerine sürükleyin, panodan ekran görüntüsü yapıştırın veya araç çubuğunda **Medya** düğmesine tıklayın.
 - **Yan yana galeriler**: İki veya daha fazla fotoğrafı aynı satıra koyarak düzenli bir yatay galeri oluşturun.
 - **Hareketli GIF'ler**: Doğrudan notunuzun içinde oynar. Duraklatmak veya devam ettirmek için bir GIF'in üzerine gelin ya da dokunun; otomatik oynatmayı tamamen kapatmak için *Ayarlar → Görünüm* bölümüne gidin.
+- **Bir görselin metnini çıkarma**: Görselin **•••** menüsünü açıp **Metni çıkar** seçeneğini seçin. Noteelus görseli cihazınızda okur, düzeltebilmeniz için metni gösterir, sonra görselin altına ekler veya kopyalar. Android'de Latin alfabesini, telefonunuz Çince ise Çinceyi de okur. Linux'ta önce Tesseract yükleyin.
 - **Kopyasız yeniden kullanım**: Aynı resmi veya PDF'yi birden çok notta kullanmak yalnızca tek bir kopya depolar. **Dosya Ekle** penceresinde çalışma alanınızda zaten bulunan dosyaları seçmek için **Önceki dosyaları kullan**'a tıklayın.
 
 ## Yardımlı Fotoğraf Düzenleyici

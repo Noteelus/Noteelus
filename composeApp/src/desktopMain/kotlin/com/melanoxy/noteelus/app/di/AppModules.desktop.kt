@@ -44,6 +44,8 @@ import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine
+import com.melanoxy.noteelus.core.platform.ImageTextReader
+import com.melanoxy.noteelus.core.platform.DesktopImageTextReader
 import com.melanoxy.noteelus.core.platform.JavaFxVideoPlayer
 import com.melanoxy.noteelus.core.platform.MacAvVideoPlayer
 import com.melanoxy.noteelus.core.drive.DriveAuth
@@ -135,6 +137,7 @@ actual fun platformModule() = module {
         SealedPdfDocumentRenderer(DesktopPdfDocumentRenderer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<MediaEditorEngine> { DesktopMediaEditorEngine() }
+    single<ImageTextReader> { DesktopImageTextReader() }
     single<ClipboardAttachments> { AwtClipboardAttachments() }
     // In the database's folder, out of the attachments' one, which the self-test and a test that
     // moves the data folder move too

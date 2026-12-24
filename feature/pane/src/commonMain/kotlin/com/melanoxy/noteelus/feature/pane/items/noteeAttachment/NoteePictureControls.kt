@@ -89,6 +89,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ColumnIns
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Crop
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.TextScan
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.RotateClockwise
@@ -124,6 +125,7 @@ import com.melanoxy.noteelus.core.resources.composition_menu_choose_preview
 import com.melanoxy.noteelus.core.resources.composition_menu_crop
 import com.melanoxy.noteelus.core.resources.composition_menu_download
 import com.melanoxy.noteelus.core.resources.composition_menu_edit_caption
+import com.melanoxy.noteelus.core.resources.image_text_action
 import com.melanoxy.noteelus.core.resources.composition_menu_edit_video
 import com.melanoxy.noteelus.core.resources.composition_menu_reset
 import com.melanoxy.noteelus.core.resources.composition_menu_rotate
@@ -1163,6 +1165,9 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))
     }.orEmpty()
+    val extractText = uiState.onExtractText?.takeIf { !isVideo }?.let { onExtractText ->
+        listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.image_text_action), icon = ActionbarIconPack.TextScan, onClick = { onExtractText(file) }))
+    }.orEmpty()
     val saveCopy = uiState.onSaveCopy?.let { onSaveCopy ->
         listOf(
             NoteeMenuEntry.Action(
@@ -1186,7 +1191,7 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         insertEntry = LocalPaneItemInsert.current?.entry,
         align = align,
     )
-    return groupedMenuEntries(looks, gallery, caption + saveCopy + shareEntry, blockEntries, delete)
+    return groupedMenuEntries(looks, gallery, caption + extractText + saveCopy + shareEntry, blockEntries, delete)
 }
 
 private fun withAlignBelowInsert(

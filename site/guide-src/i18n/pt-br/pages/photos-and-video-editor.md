@@ -7,6 +7,7 @@ Solte fotos, GIFs animados, vídeos, áudios de voz e PDFs diretamente em qualqu
 - **Importação rápida**: Arraste arquivos para uma nota, cole uma captura da área de transferência ou clique em **Mídia** na barra de ferramentas.
 - **Galerias lado a lado**: Coloque duas ou mais fotos na mesma linha para organizá-las em uma galeria horizontal.
 - **GIFs animados**: Reproduzem direto na nota. Passe o mouse ou toque em um GIF para pausar ou retomar, ou desative a reprodução automática em *Configurações → Aparência*.
+- **Extraia o texto de uma imagem**: Abra o menu **•••** da imagem e escolha **Extrair o texto**. O Noteelus lê a imagem no seu dispositivo, mostra o texto para você corrigir e depois o insere abaixo da imagem ou o copia. No Android ele lê o alfabeto latino, e também chinês quando o celular está em chinês. No Linux, instale antes o Tesseract.
 - **Reaproveite sem duplicar**: Usar a mesma imagem ou PDF em várias notas guarda apenas uma cópia. Em **Anexar arquivo(s)**, clique em **Usar arquivos anteriores** para escolher qualquer item que já está no seu espaço de trabalho.
 
 ## Editor de foto assistido

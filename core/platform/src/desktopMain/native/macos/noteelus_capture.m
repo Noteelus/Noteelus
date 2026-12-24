@@ -1444,6 +1444,8 @@ static dispatch_queue_t ncap_ocr_queue(void) {
     return q;
 }
 
+static void ncap_set_ocr_languages(VNRecognizeTextRequest *req);
+
 void ncap_ocr_warmup(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -1459,9 +1461,7 @@ void ncap_ocr_warmup(void) {
                 CGContextRelease(ctx);
                 if (!tiny) return;
                 VNRecognizeTextRequest *req = [[VNRecognizeTextRequest alloc] init];
-                req.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
-                req.usesLanguageCorrection = YES;
-                req.recognitionLanguages = @[@"fr-FR", @"en-US"];
+                ncap_set_ocr_languages(req);
                 VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:tiny options:@{}];
                 NSError *err = nil;
                 [handler performRequests:@[req] error:&err];
@@ -1471,7 +1471,16 @@ void ncap_ocr_warmup(void) {
     });
 }
 
-static NSString *ncap_perform_ocr_on_cgimage(CGImageRef cgImg, NSError **outErr) {
+// The languages a picture is read in: Vision finds the one of each text where it can (macOS 13),
+// Chinese included, French and English first. Before, French and English only
+static void ncap_set_ocr_languages(VNRecognizeTextRequest *req) {
+    req.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
+    req.usesLanguageCorrection = YES;
+    req.recognitionLanguages = @[@"fr-FR", @"en-US"];
+    if (@available(macOS 13.0, *)) req.automaticallyDetectsLanguage = YES;
+}
+
+static NSString *ncap_perform_ocr(CGImageRef cgImg, CGImagePropertyOrientation orientation, NSError **outErr) {
     if (!cgImg) {
         if (outErr) {
             *outErr = [NSError errorWithDomain:@"com.melanoxy.noteelus.capture"
@@ -1497,11 +1506,9 @@ static NSString *ncap_perform_ocr_on_cgimage(CGImageRef cgImg, NSError **outErr)
                     if (top.string.length > 0) [lines addObject:top.string];
                 }
             }];
-            req.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
-            req.usesLanguageCorrection = YES;
-            req.recognitionLanguages = @[@"fr-FR", @"en-US"];
+            ncap_set_ocr_languages(req);
 
-            VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:cgImg options:@{}];
+            VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:cgImg orientation:orientation options:@{}];
             NSError *performErr = nil;
             BOOL performed = [handler performRequests:@[req] error:&performErr];
             if (!performed || reqErr || performErr) {
@@ -1515,6 +1522,39 @@ static NSString *ncap_perform_ocr_on_cgimage(CGImageRef cgImg, NSError **outErr)
         *outErr = resultErr;
     }
     return resultText;
+}
+
+static NSString *ncap_perform_ocr_on_cgimage(CGImageRef cgImg, NSError **outErr) {
+    return ncap_perform_ocr(cgImg, kCGImagePropertyOrientationUp, outErr);
+}
+
+// The text of an encoded picture held in memory, turned as its Exif says: a picture of an encrypted
+// container is read without a file of it on the disk
+int32_t ncap_ocr_image(const uint8_t *bytes, int32_t len, char *outUtf8, int32_t outCap, char *errBuf, int32_t errLen) {
+    if (!bytes || len <= 0 || !outUtf8 || outCap <= 1) return 0;
+    @autoreleasepool {
+        NSData *data = [NSData dataWithBytesNoCopy:(void *)bytes length:(NSUInteger)len freeWhenDone:NO];
+        CGImageSourceRef src = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
+        CGImageRef cgImg = src ? CGImageSourceCreateImageAtIndex(src, 0, NULL) : NULL;
+        if (!cgImg) {
+            if (src) CFRelease(src);
+            ncap_write_err(nil, "Failed to decode image for OCR", errBuf, errLen);
+            return 0;
+        }
+        NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src, 0, NULL));
+        CFRelease(src);
+        int orientation = [props[(__bridge NSString *)kCGImagePropertyOrientation] intValue];
+        if (orientation < 1 || orientation > 8) orientation = 1;
+        NSError *err = nil;
+        NSString *joined = ncap_perform_ocr(cgImg, (CGImagePropertyOrientation)orientation, &err);
+        CGImageRelease(cgImg);
+        if (!joined) {
+            ncap_write_err(err, "Vision OCR failed", errBuf, errLen);
+            return 0;
+        }
+        strlcpy(outUtf8, joined.UTF8String ?: "", (size_t)outCap);
+        return 1;
+    }
 }
 
 int32_t ncap_ocr_png(const char *pngPath, char *outUtf8, int32_t outCap, char *errBuf, int32_t errLen) {

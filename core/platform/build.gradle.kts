@@ -25,6 +25,8 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.media3.exoplayer)
+            implementation(libs.mlkit.text.recognition)
+            implementation(libs.mlkit.text.recognition.chinese)
         }
         desktopMain.dependencies {
             implementation(libs.kotlinx.coroutines.swing)

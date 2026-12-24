@@ -28,6 +28,8 @@ import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.IosMediaEditorEngine
+import com.melanoxy.noteelus.core.platform.ImageTextReader
+import com.melanoxy.noteelus.core.platform.IosImageTextReader
 import com.melanoxy.noteelus.core.platform.OutsideVideoPlayer
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveClient
@@ -69,6 +71,7 @@ actual fun platformModule() = module {
         SealedPdfDocumentRenderer(IosPdfDocumentRenderer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<MediaEditorEngine> { IosMediaEditorEngine() }
+    single<ImageTextReader> { IosImageTextReader() }
     single<DeviceSettings> { IosDeviceSettings() }
     single<DriveAuth> { IosDriveAuth(driveHttpClient(Darwin)) }
     single { DriveClient(driveHttpClient(Darwin), get()) }

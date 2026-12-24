@@ -402,6 +402,15 @@
     <string name="composition_menu_indent">Augmenter le retrait</string>
     <string name="composition_menu_outdent">Diminuer le retrait</string>
     <string name="composition_menu_edit_caption">Modifier la légende</string>
+    <string name="image_text_action">Extraire le texte</string>
+    <string name="image_text_reading">Lecture de l’image…</string>
+    <string name="image_text_hint">Relisez le texte avant de l’insérer sous l’image.</string>
+    <string name="image_text_none">Aucun texte trouvé dans cette image.</string>
+    <string name="image_text_failed">Cette image n’a pas pu être lue.</string>
+    <string name="image_text_needs_tesseract">Pour lire le texte des images, installez Tesseract sur cet ordinateur (paquet tesseract-ocr).</string>
+    <string name="image_text_insert">Insérer</string>
+    <string name="image_text_not_inserted">Le texte n’a pas pu être inséré : la note a changé. Vous pouvez toujours le copier.</string>
+    <string name="image_text_label">Texte de l’image</string>
     <string name="composition_menu_download">Télécharger</string>
     <string name="composition_menu_edit_link">Modifier le lien</string>
     <string name="composition_menu_remove_link">Retirer le lien</string>

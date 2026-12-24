@@ -1769,6 +1769,7 @@ class ContainerVault(
                 keys.remove(uuid)?.wipe()
                 closing -= uuid
                 forgetOpened(uuid)
+                textsOfPictures.remove(uuid)
                 // A password typed at its exit goes with the lock
                 passes.removeAll { it.containerUuid == uuid }
             }
@@ -1817,13 +1818,25 @@ class ContainerVault(
         // « gras »), its lines and spaces other than the note's: the letters and digits alone are
         // compared too
         val copiedLetters = lettersOf(copied)
+        val readInPictures = mutex.withLock { textsOfPictures[container.uuid]?.toList() }.orEmpty()
         fun holds(text: String) = copied in text || (copiedLetters.isNotEmpty() && copiedLetters in lettersOf(text))
-        val holdsIt = folders.any { folder -> openFolderHead(key, folder)?.name?.let(::holds) == true } ||
+        val holdsIt = readInPictures.any(::holds) || folders.any { folder -> openFolderHead(key, folder)?.name?.let(::holds) == true } ||
             notes.any { note ->
                 val opened = fullCopy(key, note)
                 opened != null && (holds(opened.content) || holds(opened.title))
             }
         if (holdsIt) runCatching { clipboard.clear() }
+    }
+
+    // The texts read in the pictures of the open containers, kept until each one's lock: they can be
+    // copied without any note holding them
+    private val textsOfPictures = mutableMapOf<String, MutableSet<String>>()
+
+    // What was read in a picture shown at that path, for the lock to empty the clipboard of it.
+    // Nothing for a picture that is not a sealed one
+    suspend fun rememberTextOfPicture(path: String, text: String) {
+        val uuid = containerUuidOfShownPath(path) ?: return
+        mutex.withLock { if (uuid in keys) textsOfPictures.getOrPut(uuid) { mutableSetOf() } += text }
     }
 
     private fun lettersOf(text: String): String = text.filter { it.isLetterOrDigit() }
@@ -2236,6 +2249,7 @@ class ContainerVault(
             mutex.withLock {
                 keys.remove(container.uuid)?.wipe()
                 forgetOpened(container.uuid)
+                textsOfPictures.remove(container.uuid)
             }
             stateFlow.update { it.copy(open = it.open - container.uuid, filesLeft = it.filesLeft - container.uuid, filesPaused = it.filesPaused - container.uuid) }
             leftAtLock.remove(container.uuid)
