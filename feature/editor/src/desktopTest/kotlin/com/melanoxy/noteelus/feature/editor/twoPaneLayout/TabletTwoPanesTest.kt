@@ -107,11 +107,11 @@ class TabletTwoPanesTest {
             assertEquals(FakeNoteTag in expected, scene.isShown(FakeNoteTag), "note on screen")
         }
 
-        // Where the handle stands, as the note's share of the width: its bar runs from 2 dp left
-        // of the window to 2 dp right of it
+        // Where the handle stands, as the share of the width the note has on its right: its bar
+        // runs from 2 dp left of the window to 2 dp right of it
         fun handlePlace(): Float {
             val handle = checkNotNull(scene.fullBoundsOf(tagged(TabletHandleTag)))
-            return (handle.center.x + 2f) / (windowSize.width + 4f)
+            return 1f - (handle.center.x + 2f) / (windowSize.width + 4f)
         }
 
         // A finger takes the bar, moves it to [toX], rests there so that nothing is thrown, lifts
@@ -233,16 +233,17 @@ class TabletTwoPanesTest {
     fun aDraggedHandleStopsOnANotchOrAnEdgeAndIsKept() {
         val tablet = Tablet(WIDE, SHORT, firstPaneIndex = 1)
 
-        tablet.dragHandle(WIDE * 0.63f)
+        // The editor is on the left: a handle left at a third of the width leaves the note two
+        tablet.dragHandle(WIDE * 0.36f)
         tablet.assertShows(TabletView.Both)
         assertEquals(2f / 3f, settings.split(isLandscape = true), 0.001f)
         assertEquals(2f / 3f, tablet.handlePlace(), 0.005f)
 
-        tablet.dragHandle(WIDE * 0.36f)
+        tablet.dragHandle(WIDE * 0.63f)
         assertEquals(1f / 3f, settings.split(isLandscape = true), 0.001f)
         assertEquals(1f / 3f, tablet.handlePlace(), 0.005f)
 
-        tablet.dragHandle(WIDE - 2f)
+        tablet.dragHandle(2f)
         tablet.assertShows(TabletView.Rendered)
         assertEquals(TabletView.Rendered, settings.view(isLandscape = true))
         assertEquals(1, tablet.reported.last())
@@ -251,7 +252,7 @@ class TabletTwoPanesTest {
         tablet.scene.clickTag(TabletHandleShowBothTag)
         assertTrue(abs(tablet.handlePlace() - 1f / 3f) < 0.005f, "back at ${tablet.handlePlace()}")
 
-        tablet.dragHandle(2f)
+        tablet.dragHandle(WIDE - 2f)
         tablet.assertShows(TabletView.Editor)
         assertEquals(TabletView.Editor, settings.view(isLandscape = true))
         assertEquals(0, tablet.reported.last())
@@ -268,10 +269,10 @@ class TabletTwoPanesTest {
     @Test
     fun touchingAPaneSaysItIsTheOneInUse() {
         val tablet = Tablet(WIDE, SHORT, firstPaneIndex = 1)
-        tablet.scene.clickAt(WIDE * 0.75f, 200f)
+        tablet.scene.clickAt(WIDE * 0.25f, 200f)
         tablet.scene.settle()
         assertEquals(0, tablet.paneIndex)
-        tablet.scene.clickAt(WIDE * 0.25f, 200f)
+        tablet.scene.clickAt(WIDE * 0.75f, 200f)
         tablet.scene.settle()
         assertEquals(1, tablet.paneIndex)
         tablet.assertShows(TabletView.Both)

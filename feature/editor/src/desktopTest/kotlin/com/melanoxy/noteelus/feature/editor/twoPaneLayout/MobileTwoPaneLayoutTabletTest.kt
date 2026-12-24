@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.core.common.window.TabletSettings
+import com.melanoxy.noteelus.core.common.window.TabletView
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneEvent
@@ -35,6 +36,7 @@ class MobileTwoPaneLayoutTabletTest {
 
     private val settings = TabletSettings(InMemoryDeviceSettings())
     private val paneIndex = MutableStateFlow(0)
+    private val events = MutableSharedFlow<TwoPaneEvent>(extraBufferCapacity = 8)
     private val composed: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var isTablet by mutableStateOf(false)
 
@@ -56,7 +58,7 @@ class MobileTwoPaneLayoutTabletTest {
                 modifier = Modifier.fillMaxSize(),
                 twoPaneLayoutUiState = remember {
                     TwoPaneLayoutUiState(
-                        twoPaneLayoutEventSharedFlow = MutableSharedFlow<TwoPaneEvent>(),
+                        twoPaneLayoutEventSharedFlow = events,
                         isOnMinimalistVersionStateFlow = MutableStateFlow(false),
                         isSecondScreenToFoldStateFlow = MutableStateFlow(false),
                         onUnFoldSecondScreen = {},
@@ -90,6 +92,19 @@ class MobileTwoPaneLayoutTabletTest {
         onUi { isTablet = tablet }
         settle()
     }
+
+    private fun TestScene.send(event: TwoPaneEvent) {
+        check(events.tryEmit(event))
+        settle()
+    }
+
+    private fun TestScene.editorLeft(): Float = checkNotNull(fullBoundsOf(tagged(FakeEditorTag))).left
+
+    private fun TestScene.noteLeft(): Float = checkNotNull(fullBoundsOf(tagged(FakeNoteTag))).left
+
+    // Whether a panel's card has some of its width in the window
+    private fun TestScene.panelShows(): Boolean =
+        allBoundsOf(tagged(TabletPanelTag)).any { it.width > 1f && it.right > 1f }
 
     private fun TestScene.fieldText(): String? {
         var text: String? = null
@@ -144,10 +159,80 @@ class MobileTwoPaneLayoutTabletTest {
     fun aNarrowedWindowShowsThePaneLastTouched() {
         val scene = mount()
         scene.become(tablet = true)
-        scene.clickAt(1194 * 0.25f, 200f)
+        scene.clickAt(1194 * 0.75f, 200f)
         scene.settle()
         scene.become(tablet = false)
         assertEquals(setOf(FakeNoteTag), composed.toSet())
+    }
+
+    // A tablet's panel, asked for and sent away like the drawer. Over the editor and the note it
+    // moves neither and leaves when a note is chosen in it. Beside the note alone, the note makes
+    // room, the panel stays when a note is chosen, and this device remembers it
+    @Test
+    fun aTabletsPanelComesOverTheTwoPanesAndStandsBesideOneAlone() {
+        val scene = mount()
+        scene.become(tablet = true)
+        val editorLeft = scene.editorLeft()
+
+        scene.send(TwoPaneEvent.ToggleDrawerOpening)
+        assertEquals(editorLeft, scene.editorLeft(), 0.5f)
+        assertTrue(scene.panelShows(), "the panel over the two panes")
+        scene.send(TwoPaneEvent.CloseDrawer)
+        assertFalse(scene.panelShows(), "a note chosen in it sends it away")
+        assertFalse(settings.isPanelDocked())
+
+        scene.clickTag(TabletHandleNoteAloneTag)
+        val noteLeft = scene.noteLeft()
+        scene.send(TwoPaneEvent.ToggleDrawerOpening)
+        assertTrue(scene.noteLeft() > noteLeft + 300f, "the note at ${scene.noteLeft()}")
+        assertTrue(scene.panelShows())
+        assertTrue(settings.isPanelDocked())
+        scene.send(TwoPaneEvent.CloseDrawer)
+        assertTrue(scene.panelShows(), "a note chosen in the panel leaves it beside the note")
+
+        scene.send(TwoPaneEvent.ToggleDrawerOpening)
+        assertEquals(noteLeft, scene.noteLeft(), 0.5f)
+        assertFalse(scene.panelShows())
+        assertFalse(settings.isPanelDocked())
+    }
+
+    // A note to reveal in the explorer asks for the panel: it opens one that is closed and never
+    // closes one that is open. Over the two panes, a tap on the panel is the panel's and a tap
+    // beside it sends it away
+    @Test
+    fun aPanelAskedForOpensAndNeverCloses() {
+        val scene = mount()
+        scene.become(tablet = true)
+
+        scene.send(TwoPaneEvent.OpenDrawer)
+        assertTrue(scene.panelShows(), "the panel over the two panes")
+        scene.send(TwoPaneEvent.OpenDrawer)
+        assertTrue(scene.panelShows(), "asked for again, it stays")
+        scene.clickAt(250f, 500f)
+        scene.settle()
+        assertTrue(scene.panelShows(), "a tap on the panel leaves it there")
+        scene.clickAt(900f, 500f)
+        scene.settle()
+        assertFalse(scene.panelShows(), "a tap beside it sends it away")
+
+        scene.clickTag(TabletHandleNoteAloneTag)
+        scene.send(TwoPaneEvent.OpenDrawer)
+        assertTrue(scene.panelShows() && settings.isPanelDocked(), "the panel beside the note")
+        scene.send(TwoPaneEvent.OpenDrawer)
+        assertTrue(scene.panelShows() && settings.isPanelDocked(), "asked for again, it stays")
+    }
+
+    // A phone's window with its drawer open that becomes a tablet's on the editor alone: the
+    // panel takes over from the drawer, beside the editor
+    @Test
+    fun anOpenDrawerBecomesThePanelBesideTheOnePane() {
+        settings.setView(isLandscape = true, view = TabletView.Editor)
+        val scene = mount()
+        scene.send(TwoPaneEvent.ToggleDrawerOpening)
+        scene.become(tablet = true)
+        assertTrue(scene.panelShows(), "the panel took over from the drawer")
+        assertTrue(settings.isPanelDocked())
+        assertTrue(scene.editorLeft() > 300f, "the editor at ${scene.editorLeft()}")
     }
 
     @Test

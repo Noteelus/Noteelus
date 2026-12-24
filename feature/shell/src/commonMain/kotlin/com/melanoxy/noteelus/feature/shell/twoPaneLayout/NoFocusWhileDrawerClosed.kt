@@ -25,6 +25,13 @@ fun Modifier.noFocusWhileDrawerClosed(drawerState: DrawerState): Modifier {
         .focusProperties { if (isClosed()) canFocus = false }
 }
 
+// The same guard for a panel that is not in a drawer: a tablet's panel beside its panes, while it
+// is closed and waits out of the window
+fun Modifier.noFocusWhile(isBlocked: () -> Boolean): Modifier =
+    focusProperties { onEnter = { if (isBlocked()) cancelFocusChange() } }
+        .focusGroup()
+        .focusProperties { if (isBlocked()) canFocus = false }
+
 // The symmetric guard for the main content behind an open (or sliding) drawer: while the
 // drawer covers the screen, nothing behind it can take the focus or open the soft keyboard
 // (for example when switching Space in the drawer opens a blank note in the pane behind it).

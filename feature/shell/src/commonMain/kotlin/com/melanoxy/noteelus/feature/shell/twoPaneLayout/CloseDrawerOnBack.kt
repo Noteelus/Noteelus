@@ -22,3 +22,13 @@ fun CloseDrawerOnBack(drawerState: DrawerState) {
         onBackCompleted = { scope.launch { drawerState.close() } }
     )
 }
+
+// The same for a tablet's panel while it is over the panes
+@Composable
+fun ClosePanelOnBack(isOver: Boolean, onClose: () -> Unit) {
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = isOver,
+        onBackCompleted = onClose,
+    )
+}

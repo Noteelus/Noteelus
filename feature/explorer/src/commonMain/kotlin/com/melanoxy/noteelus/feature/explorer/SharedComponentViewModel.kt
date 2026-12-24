@@ -2043,7 +2043,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
                 }
                 closeSettings()
                 noteToRevealMutableStateFlow.value = element.keysFromTheRoot
-                _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.ToggleDrawerOpening)
+                _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.OpenDrawer)
             }
             is ActionBarAction.DuplicateNote -> duplicateNote(actionBarAction.noteId)
             is ActionBarAction.OpenNoteDetails -> {

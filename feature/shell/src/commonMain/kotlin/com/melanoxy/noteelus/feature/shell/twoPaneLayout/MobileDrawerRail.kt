@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.DrawerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -69,8 +68,6 @@ import com.melanoxy.noteelus.feature.shell.update.AppUpdateBadgeDot
 import com.melanoxy.noteelus.feature.shell.update.LocalAppUpdater
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.action_item_export
 import com.melanoxy.noteelus.core.resources.action_item_new_note
@@ -104,8 +101,8 @@ private val MobileRailCreateShape = RoundedCornerShape(10.dp)
 @Composable
 fun MobileDrawerRail(
     actionBarUiState: ActionBarUiState,
-    drawerState: DrawerState,
-    scope: CoroutineScope,
+    // Closes what holds the panel: the drawer, or the panel itself beside a tablet's panes
+    onClose: () -> Unit,
     beforeFilesIcon: @Composable RowScope.() -> Unit = {},
     beforeSettingsIcon: @Composable RowScope.() -> Unit = {},
 ) {
@@ -141,7 +138,7 @@ fun MobileDrawerRail(
             // 1. Close button (clean, no coral underline)
             NoteeIconButton(
                 icon = NoteeIconPack.X,
-                onClick = { scope.launch { drawerState.close() } },
+                onClick = onClose,
                 tooltip = Res.string.drawer_button_close,
                 size = MobileDrawerHeaderButtonSize,
                 iconSize = MobileDrawerHeaderIconSize,
