@@ -93,8 +93,6 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeFontFamily
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import com.melanoxy.noteelus.core.common.window.WindowClass
-import com.melanoxy.noteelus.core.designsystem.window.LocalWindowClass
 import com.melanoxy.noteelus.core.common.randomUUID
 import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.core.resources.Res
@@ -252,10 +250,6 @@ fun WhiteboardEditorCanvas(
     val latestOnDropFiles by rememberUpdatedState(onDropFiles)
     val latestOnDropExplorerNotes by rememberUpdatedState(onDropExplorerNotes)
 
-    // On a tablet a finger places a text, a card or an image when it lifts, so that the first finger
-    // of a pinch places nothing. Elsewhere it is placed as the finger comes down
-    val isPlacedOnLift by rememberUpdatedState(LocalWindowClass.current == WindowClass.Tablet)
-
     // Laser pointer monotonic clock + automatic fade cleanup
     val timeOrigin = remember { TimeSource.Monotonic.markNow() }
     LaunchedEffect(state.laserTrail.isNotEmpty()) {
@@ -392,7 +386,6 @@ fun WhiteboardEditorCanvas(
                                 down = leader,
                                 state = state,
                                 timeOrigin = timeOrigin,
-                                isPlacedOnLift = isPlacedOnLift,
                                 lastTapTimeMs = lastTapTimeMs,
                                 lastTapPos = lastTapPos,
                                 onUpdateLastTap = { t, p -> lastTapTimeMs = t; lastTapPos = p },
@@ -472,7 +465,6 @@ private suspend fun AwaitPointerEventScope.handlePointerDown(
     down: PointerInputChange,
     state: WhiteboardEditorState,
     timeOrigin: TimeSource.Monotonic.ValueTimeMark,
-    isPlacedOnLift: Boolean,
     lastTapTimeMs: Long,
     lastTapPos: Offset,
     onUpdateLastTap: (Long, Offset) -> Unit,
@@ -527,7 +519,6 @@ private suspend fun AwaitPointerEventScope.handlePointerDown(
             shiftHeld = shiftHeld,
             state = state,
             timeOrigin = timeOrigin,
-            isPlacedOnLift = isPlacedOnLift && down.type == PointerType.Touch,
             lastTapTimeMs = lastTapTimeMs,
             lastTapPos = lastTapPos,
             onUpdateLastTap = onUpdateLastTap,
@@ -539,22 +530,23 @@ private suspend fun AwaitPointerEventScope.handlePointerDown(
     if (isDone) return
 
     state.cancelGesture(selectionBefore)
-    // The stylus takes over from the finger; otherwise it was a second finger, and both move the board
-    if (currentEvent.changes.none { it.pressed && it.type.isPen }) {
+    // The stylus takes over from the finger, or a second finger came and both move the board, or the
+    // system cancelled the touch and nothing is down any more
+    val stillDown = currentEvent.changes.filter { it.pressed }
+    if (stillDown.isNotEmpty() && stillDown.none { it.type.isPen }) {
         currentEvent.changes.forEach { it.consume() }
         handlePanAndZoom(down.type, startId = null, startPosition = startScreen, state = state)
     }
 }
 
-// The active tool under one pointer. False when a second finger or the stylus cancelled it, before
-// anything was stored
+// The active tool under one pointer. False when a second finger, the stylus or the system cancelled
+// it, before anything was stored
 private suspend fun AwaitPointerEventScope.handleToolGesture(
     down: PointerInputChange,
     startWorld: BoardPoint,
     shiftHeld: Boolean,
     state: WhiteboardEditorState,
     timeOrigin: TimeSource.Monotonic.ValueTimeMark,
-    isPlacedOnLift: Boolean,
     lastTapTimeMs: Long,
     lastTapPos: Offset,
     onUpdateLastTap: (Long, Offset) -> Unit,
@@ -594,9 +586,10 @@ private suspend fun AwaitPointerEventScope.handleToolGesture(
         WhiteboardTool.TEXT, WhiteboardTool.STICKY, WhiteboardTool.NOTE_CARD, WhiteboardTool.IMAGE -> Unit
     }
 
-    // The tools that place something where the pointer came down
+    // The tools that place something where the pointer came down. A finger places it when it lifts, so
+    // that the first finger of a pinch places nothing
     down.consume()
-    if (isPlacedOnLift) {
+    if (down.type == PointerType.Touch) {
         while (true) {
             when (val move = awaitLeader(down)) {
                 is LeaderMove.Moved -> move.change.consume()
@@ -649,9 +642,14 @@ private sealed interface LeaderMove {
 // The next event, seen from the pointer that began the gesture
 private suspend fun AwaitPointerEventScope.awaitLeader(leader: PointerInputChange): LeaderMove {
     val changes = awaitPointerEvent().changes
-    val own = changes.firstOrNull { it.id == leader.id && it.pressed }
-    val others = changes.filter { it.id != leader.id && it.pressed }.map { it.type }
-    return when (leaderStepOf(leader.type, isLeaderDown = own != null, othersDown = others)) {
+    val own = changes.firstOrNull { it.id == leader.id }
+    val step = leaderStepOf(
+        leaderType = leader.type,
+        isLeaderDown = own?.pressed == true,
+        isLeaderUpConsumed = own != null && !own.pressed && own.isConsumed,
+        othersDown = changes.filter { it.id != leader.id && it.pressed }.map { it.type },
+    )
+    return when (step) {
         LeaderStep.LIFTED -> LeaderMove.Lifted
         LeaderStep.CANCELLED -> LeaderMove.Cancelled
         LeaderStep.FOLLOW -> if (own != null) LeaderMove.Moved(own) else LeaderMove.Lifted
@@ -676,13 +674,19 @@ private suspend fun AwaitPointerEventScope.handlePanAndZoom(
     startPosition: Offset,
     state: WhiteboardEditorState,
 ) {
+    // Once a stylus was seen, this touch may be the palm landing just before it: the board goes back
+    // to where it was if the stylus then comes down
+    val cameraBeforePalm = state.document.camera.takeIf { leaderType == PointerType.Touch && state.isStylusSeen }
     state.isActivelyInteracting = true
     var activePointerId = startId
     var prevPos = startPosition
     try {
         while (true) {
             val down = awaitPointerEvent().changes.filter { it.pressed }
-            if (!leaderType.isPen && down.any { it.type.isPen }) break
+            if (!leaderType.isPen && down.any { it.type.isPen }) {
+                cameraBeforePalm?.let { state.updateCamera(it) }
+                break
+            }
             val pressed = if (leaderType.isPen) down.filter { it.id == startId } else down
             if (pressed.isEmpty()) break
             if (pressed.size >= 2) {

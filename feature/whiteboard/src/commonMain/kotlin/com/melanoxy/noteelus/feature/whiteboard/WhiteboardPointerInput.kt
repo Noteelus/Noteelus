@@ -29,8 +29,16 @@ fun boardPointerActOf(
 enum class LeaderStep { FOLLOW, LIFTED, CANCELLED }
 
 // The pointer that began a gesture leads it. A second finger, or the stylus, takes the board from
-// a finger; nothing takes it from the stylus (the palm resting beside it is a touch) or the mouse
-fun leaderStepOf(leaderType: PointerType, isLeaderDown: Boolean, othersDown: List<PointerType>): LeaderStep = when {
+// a finger; nothing takes it from the stylus (the palm resting beside it is a touch) or the mouse.
+// [isLeaderUpConsumed]: the leader is up and its change came already consumed, which is how Compose
+// tells that the system cancelled the touch, as it does for a palm when the stylus comes near
+fun leaderStepOf(
+    leaderType: PointerType,
+    isLeaderDown: Boolean,
+    isLeaderUpConsumed: Boolean,
+    othersDown: List<PointerType>,
+): LeaderStep = when {
+    leaderType == PointerType.Touch && !isLeaderDown && isLeaderUpConsumed -> LeaderStep.CANCELLED
     !isLeaderDown -> LeaderStep.LIFTED
     leaderType == PointerType.Touch && othersDown.any { it == PointerType.Touch || it.isPen } -> LeaderStep.CANCELLED
     else -> LeaderStep.FOLLOW

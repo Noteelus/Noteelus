@@ -2,7 +2,6 @@
 
 package com.melanoxy.noteelus.feature.whiteboard
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
@@ -12,9 +11,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.scene.ComposeScenePointer
-import com.melanoxy.noteelus.core.common.window.WindowClass
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
-import com.melanoxy.noteelus.core.designsystem.window.LocalWindowClass
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardCamera
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardElement
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardShapeKind
@@ -53,6 +50,12 @@ class WhiteboardPointerInputTest {
             down.remove(id)
         }
 
+        // What the system does to every pointer at once, as when it takes a touch for a palm
+        fun cancel() {
+            SwingUtilities.invokeAndWait { scene.composeScene.cancelPointerInput() }
+            down.clear()
+        }
+
         private fun send(event: PointerEventType, lifted: Long? = null) = SwingUtilities.invokeAndWait {
             val isMouse = down.values.any { it.second == PointerType.Mouse }
             scene.composeScene.sendPointerEvent(
@@ -66,7 +69,6 @@ class WhiteboardPointerInputTest {
 
     private fun onBoard(
         tool: WhiteboardTool,
-        windowClass: WindowClass = WindowClass.Tablet,
         test: Hands.(state: WhiteboardEditorState, stored: List<WhiteboardDocument>) -> Unit,
     ) {
         val stored = mutableListOf<WhiteboardDocument>()
@@ -74,9 +76,7 @@ class WhiteboardPointerInputTest {
         state.selectTool(tool)
         TestScene {
             NoteeTheme {
-                CompositionLocalProvider(LocalWindowClass provides windowClass) {
-                    WhiteboardEditorCanvas(state = state, assets = WhiteboardRenderAssets())
-                }
+                WhiteboardEditorCanvas(state = state, assets = WhiteboardRenderAssets())
             }
         }.use { scene ->
             scene.colorAt(1, 1)
@@ -111,13 +111,51 @@ class WhiteboardPointerInputTest {
 
     @Test
     fun onlyAFingerLosesTheBoardToAnotherPointer() {
+        fun step(leader: PointerType, isDown: Boolean, others: List<PointerType>, isUpConsumed: Boolean = false) =
+            leaderStepOf(leader, isLeaderDown = isDown, isLeaderUpConsumed = isUpConsumed, othersDown = others)
+
         val touch = listOf(PointerType.Touch)
-        assertEquals(LeaderStep.FOLLOW, leaderStepOf(PointerType.Touch, true, emptyList()))
-        assertEquals(LeaderStep.CANCELLED, leaderStepOf(PointerType.Touch, true, touch))
-        assertEquals(LeaderStep.CANCELLED, leaderStepOf(PointerType.Touch, true, listOf(PointerType.Stylus)))
-        assertEquals(LeaderStep.FOLLOW, leaderStepOf(PointerType.Stylus, true, touch))
-        assertEquals(LeaderStep.FOLLOW, leaderStepOf(PointerType.Eraser, true, touch))
-        assertEquals(LeaderStep.LIFTED, leaderStepOf(PointerType.Touch, false, touch))
+        assertEquals(LeaderStep.FOLLOW, step(PointerType.Touch, true, emptyList()))
+        assertEquals(LeaderStep.CANCELLED, step(PointerType.Touch, true, touch))
+        assertEquals(LeaderStep.CANCELLED, step(PointerType.Touch, true, listOf(PointerType.Stylus)))
+        assertEquals(LeaderStep.FOLLOW, step(PointerType.Stylus, true, touch))
+        assertEquals(LeaderStep.FOLLOW, step(PointerType.Eraser, true, touch))
+        assertEquals(LeaderStep.LIFTED, step(PointerType.Touch, false, touch))
+        // Cancelled by the system: only a touch drops what it was doing
+        assertEquals(LeaderStep.CANCELLED, step(PointerType.Touch, false, emptyList(), isUpConsumed = true))
+        listOf(PointerType.Mouse, PointerType.Stylus, PointerType.Eraser).forEach {
+            assertEquals(LeaderStep.LIFTED, step(it, false, emptyList(), isUpConsumed = true))
+        }
+    }
+
+    @Test
+    fun aTouchTheSystemCancelsLeavesNothing() {
+        listOf(WhiteboardTool.PEN, WhiteboardTool.RECT, WhiteboardTool.ARROW, WhiteboardTool.TEXT, WhiteboardTool.STICKY, WhiteboardTool.ERASER).forEach { tool ->
+            onBoard(tool) { state, stored ->
+                down(1, 110f, 160f)
+                move(1, 170f, 190f)
+                cancel()
+                assertUntouched(state, stored)
+                assertEquals(tool, state.activeTool)
+                assertFalse(state.isActivelyInteracting)
+
+                // The next touch is a new gesture of the tool, not the end of a pan
+                down(2, 110f, 160f)
+                move(2, 170f, 190f)
+                up(2)
+                assertEquals(1, stored.size, "$tool works again after the cancel")
+                assertEquals(board.camera, state.document.camera)
+            }
+        }
+    }
+
+    @Test
+    fun aStylusTheSystemCancelsKeepsItsStroke() = onBoard(WhiteboardTool.PEN) { state, stored ->
+        down(1, 400f, 300f, PointerType.Stylus)
+        move(1, 460f, 320f)
+        cancel()
+        assertEquals(2, state.document.elements.size)
+        assertEquals(1, stored.size)
     }
 
     @Test
@@ -177,7 +215,7 @@ class WhiteboardPointerInputTest {
     }
 
     @Test
-    fun aPinchPlacesNothingOnATabletAndOneFingerStillDoes() = onBoard(WhiteboardTool.STICKY) { state, stored ->
+    fun aPinchPlacesNothingAndOneFingerPlacesAsItLifts() = onBoard(WhiteboardTool.STICKY) { state, stored ->
         down(1, 400f, 300f)
         down(2, 500f, 300f)
         up(1)
@@ -185,13 +223,14 @@ class WhiteboardPointerInputTest {
         assertUntouched(state, stored)
 
         down(3, 400f, 300f)
+        assertUntouched(state, stored)
         up(3)
         assertTrue(state.document.elements.last() is BoardElement.StickyNote)
     }
 
     @Test
-    fun onAPhoneAFingerPlacesAsItComesDown() = onBoard(WhiteboardTool.STICKY, WindowClass.Compact) { state, _ ->
-        down(1, 400f, 300f)
+    fun theMousePlacesAsItComesDown() = onBoard(WhiteboardTool.STICKY) { state, _ ->
+        down(1, 400f, 300f, PointerType.Mouse)
         assertTrue(state.document.elements.last() is BoardElement.StickyNote)
         up(1)
     }
@@ -226,6 +265,36 @@ class WhiteboardPointerInputTest {
     }
 
     @Test
+    fun theBoardGoesBackWhenTheStylusFollowsThePalm() = onBoard(WhiteboardTool.PEN) { state, stored ->
+        state.isStylusSeen = true
+        // Two contacts of the palm move and zoom the board before the stylus is down
+        down(1, 600f, 500f)
+        move(1, 620f, 520f)
+        down(2, 700f, 500f)
+        move(2, 740f, 540f)
+        assertTrue(state.document.camera != board.camera)
+
+        down(3, 400f, 300f, PointerType.Stylus)
+        assertEquals(board.camera, state.document.camera)
+        move(3, 460f, 300f)
+        up(3)
+        val stroke = state.document.elements.last() as BoardElement.Freehand
+        assertEquals(screenToWorld(Offset(400f, 300f), board.camera), stroke.points.first())
+        assertEquals(board.camera, state.document.camera)
+        assertEquals(1, stored.size)
+    }
+
+    @Test
+    fun theEraserEndLeavesNothingErasedInTheSelection() = onBoard(WhiteboardTool.SELECT) { state, stored ->
+        state.selectedIds = setOf("s1")
+        down(1, 110f, 160f, PointerType.Eraser)
+        up(1)
+        assertTrue(state.document.elements.isEmpty())
+        assertTrue(state.selectedIds.isEmpty())
+        assertEquals(1, stored.size)
+    }
+
+    @Test
     fun theEraserEndErasesWithAnyTool() = onBoard(WhiteboardTool.PEN) { state, stored ->
         down(1, 110f, 160f, PointerType.Eraser)
         move(1, 116f, 160f)
@@ -238,7 +307,7 @@ class WhiteboardPointerInputTest {
     }
 
     @Test
-    fun theMouseStillDraws() = onBoard(WhiteboardTool.PEN, WindowClass.Desktop) { state, stored ->
+    fun theMouseStillDraws() = onBoard(WhiteboardTool.PEN) { state, stored ->
         state.isStylusSeen = true
         down(1, 400f, 300f, PointerType.Mouse)
         move(1, 460f, 320f)

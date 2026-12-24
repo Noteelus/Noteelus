@@ -288,6 +288,9 @@ class WhiteboardEditorState(
         if (isReadOnly || document == baselineDoc) return
         history.pushUndo(baselineDoc)
         historyVersion++
+        // The eraser end of a stylus erases with the select tool too, so what it erased may be selected
+        val valid = document.elements.mapTo(HashSet()) { it.id }
+        selectedIds = selectedIds.filterTo(HashSet()) { it in valid }
         onCommitDocument(document)
     }
 
