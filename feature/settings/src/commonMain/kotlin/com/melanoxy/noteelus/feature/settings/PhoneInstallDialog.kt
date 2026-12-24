@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.feature.settings
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,8 +32,9 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.update.install.PhoneInstallOffer
 import com.melanoxy.noteelus.data.update.install.PhoneInstallSession
 import com.melanoxy.noteelus.data.update.install.PhoneInstaller
-import com.melanoxy.noteelus.data.update.install.QrCode
-import com.melanoxy.noteelus.data.update.install.QrMatrix
+import com.melanoxy.noteelus.core.designsystem.qr.QrCode
+import com.melanoxy.noteelus.core.designsystem.qr.QrTile
+import com.melanoxy.noteelus.core.designsystem.qr.QrTileSize
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.theme.BigPadding
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -70,8 +65,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
-import kotlin.math.floor
-import kotlin.math.round
 
 // The guide of Réglages > Installer sur mon téléphone. The installer's session lives as long as the
 // guide is on the screen: the Android app is offered on the local network meanwhile, and the
@@ -130,7 +123,7 @@ fun PhoneInstallDialog(installer: PhoneInstaller, driveConnected: Boolean = fals
                         InstallGuideNote(stringResource(Res.string.phone_install_preparing))
                     }
                     offer is PhoneInstallOffer.Serving && isOpen -> {
-                        QrTile(QrCode.encode(offer.url))
+                        QrTile(QrCode.encode(offer.url), description = stringResource(Res.string.phone_install_qr_description))
                         // Selectable, for a phone whose camera does not read the code
                         SelectionContainer {
                             Text(
@@ -176,36 +169,6 @@ private class GuideSession {
     fun forget() {
         isGone = true
         session?.close()
-    }
-}
-
-private val QrTileSize = 188.dp
-
-// A scanner needs a dark code on a light ground with a margin of four modules, whatever the theme:
-// these two colours are the code's own and do not follow it
-private val QrLight = Color.White
-private val QrDark = Color.Black
-private const val QuietModules = 4
-
-@Composable
-private fun QrTile(matrix: QrMatrix) {
-    val description = stringResource(Res.string.phone_install_qr_description)
-    Canvas(
-        modifier = Modifier
-            .size(QrTileSize)
-            .clip(RoundedCornerShape(CornerShapeInSize))
-            .background(QrLight)
-            .semantics { contentDescription = description },
-    ) {
-        // Whole pixels per module: a fractional one leaves light seams between dark modules
-        val modules = matrix.size + 2 * QuietModules
-        val module = floor(size.minDimension / modules).coerceAtLeast(1f)
-        val origin = round((size.minDimension - module * matrix.size) / 2)
-        for (y in 0 until matrix.size) for (x in 0 until matrix.size) {
-            if (matrix[x, y]) {
-                drawRect(QrDark, Offset(origin + x * module, origin + y * module), Size(module, module))
-            }
-        }
     }
 }
 

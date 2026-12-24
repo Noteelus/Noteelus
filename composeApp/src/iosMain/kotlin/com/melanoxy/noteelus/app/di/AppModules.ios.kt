@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.app.di
 
+import com.melanoxy.noteelus.data.lan.LanWebShareServer
+import com.melanoxy.noteelus.data.lan.LanWebShare
 import com.melanoxy.noteelus.data.notes.services.IosBackupFolder
 import com.melanoxy.noteelus.data.notes.services.BackupFolder
 import com.melanoxy.noteelus.core.platform.FileStorageManager
@@ -107,5 +109,6 @@ actual fun platformModule() = module {
         )
     }
     single<LanTransport> { UnavailableLanTransport }
+    single<LanWebShare> { LanWebShareServer() }
     single<com.melanoxy.noteelus.data.lan.LanDirectDiskWriter> { com.melanoxy.noteelus.data.lan.IosLanDirectDiskWriter() }
 }

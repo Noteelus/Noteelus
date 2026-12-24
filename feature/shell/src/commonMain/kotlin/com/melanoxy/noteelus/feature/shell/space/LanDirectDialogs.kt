@@ -54,6 +54,8 @@ import com.melanoxy.noteelus.core.resources.lan_receive_more_files
 import com.melanoxy.noteelus.core.resources.lan_receive_note_message
 import com.melanoxy.noteelus.core.resources.lan_receive_note_title
 import com.melanoxy.noteelus.core.resources.lan_receive_note_with_files_message
+import com.melanoxy.noteelus.core.resources.lan_receive_too_large_for_note
+import com.melanoxy.noteelus.data.lan.fitInANote
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -66,9 +68,12 @@ fun LanDirectReceiveDialog(
     onDecline: () -> Unit,
     onAccept: (LanDirectAcceptTarget) -> Unit,
 ) {
+    val fitsInANote = remember(offer) { offer.files.fitInANote() }
     val initialTarget: LanDirectAcceptTarget = remember(offer.transferId, offer.kind, defaultDestination, canAddToCurrentNote) {
         if (offer.kind == LanDirectKind.NOTE) {
             LanDirectAcceptTarget.ImportNote
+        } else if (!fitsInANote) {
+            LanDirectAcceptTarget.Disk
         } else {
             when (defaultDestination) {
                 LanReceiveDestination.DISK, LanReceiveDestination.ASK -> LanDirectAcceptTarget.Disk
@@ -159,20 +164,27 @@ fun LanDirectReceiveDialog(
                         selected = selectedTarget == LanDirectAcceptTarget.Disk,
                         onClick = { selectedTarget = LanDirectAcceptTarget.Disk },
                     )
-                    if (canAddToCurrentNote) {
+                    if (!fitsInANote) {
+                        Text(
+                            text = stringResource(Res.string.lan_receive_too_large_for_note),
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        )
+                    } else {
+                        if (canAddToCurrentNote) {
+                            DestinationOptionRow(
+                                label = stringResource(Res.string.lan_receive_dest_current_note),
+                                subtitle = currentNoteTitle,
+                                selected = selectedTarget == LanDirectAcceptTarget.CurrentNote,
+                                onClick = { selectedTarget = LanDirectAcceptTarget.CurrentNote },
+                            )
+                        }
                         DestinationOptionRow(
-                            label = stringResource(Res.string.lan_receive_dest_current_note),
-                            subtitle = currentNoteTitle,
-                            selected = selectedTarget == LanDirectAcceptTarget.CurrentNote,
-                            onClick = { selectedTarget = LanDirectAcceptTarget.CurrentNote },
+                            label = stringResource(Res.string.lan_receive_dest_new_note),
+                            subtitle = null,
+                            selected = selectedTarget == LanDirectAcceptTarget.NewNote,
+                            onClick = { selectedTarget = LanDirectAcceptTarget.NewNote },
                         )
                     }
-                    DestinationOptionRow(
-                        label = stringResource(Res.string.lan_receive_dest_new_note),
-                        subtitle = null,
-                        selected = selectedTarget == LanDirectAcceptTarget.NewNote,
-                        onClick = { selectedTarget = LanDirectAcceptTarget.NewNote },
-                    )
                 }
             }
         } else null,

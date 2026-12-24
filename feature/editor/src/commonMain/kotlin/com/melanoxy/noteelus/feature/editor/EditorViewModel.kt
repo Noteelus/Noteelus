@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.feature.editor
 
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.GalleryLinkShare
+import com.melanoxy.noteelus.feature.shell.space.pickDiskFiles
+import com.melanoxy.noteelus.feature.shell.space.LanWebShareContent
+import com.melanoxy.noteelus.data.lan.lanSharedFileOf
+import com.melanoxy.noteelus.data.lan.StoredFileSources
+import com.melanoxy.noteelus.data.lan.LanWebShare
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -2307,13 +2313,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                                     missingAny = true
                                     continue
                                 }
-                                val ext = file.extension.ifBlank { file.storedName.substringAfterLast('.', "bin") }
-                                val rawBase = file.name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
-                                    ?: file.caption?.takeIf { it.isNotBlank() }
-                                    ?: file.storedName.substringBeforeLast('.')
-                                val displayName = sanitizeEmailFileName(
-                                    if (rawBase.endsWith(".$ext", ignoreCase = true)) rawBase else "$rawBase.$ext"
-                                )
+                                val displayName = sanitizeEmailFileName(sharedNameOf(file))
                                 outgoing += EmailAttachment(
                                     fileName = displayName,
                                     mimeType = mimeTypeForFileName(displayName),
@@ -2347,24 +2347,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
             },
             onSendFilesToLanPeer = directService?.let { service ->
                 { files, peer ->
+                    val sources = getKoin().getOrNull<StoredFileSources>()
                     val outgoing = files.map { file ->
-                        val ext = file.extension.ifBlank { file.storedName.substringAfterLast('.', "bin") }
-                        val rawBase = file.name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
-                            ?: file.caption?.takeIf { it.isNotBlank() }
-                            ?: file.storedName.substringBeforeLast('.')
-                        val displayName = if (rawBase.endsWith(".$ext", ignoreCase = true)) rawBase else "$rawBase.$ext"
-                        LanDirectOutgoingFile(
-                            displayName = displayName,
-                            storedName = file.storedName,
-                            sizeBytes = file.size ?: 0L,
-                            readBytes = {
-                                if (file.isSealed) {
-                                    vault?.openPicture(file.path)
-                                } else if (fileStorageManager.fileExists(file.path)) {
-                                    fileStorageManager.readFile(file.path)
-                                } else null
-                            },
-                        )
+                        LanDirectOutgoingFile(displayName = sharedNameOf(file), storedName = file.storedName) {
+                            sources?.openIn(file.containerUuid, file.storedName, file.path)
+                        }
                     }
                     service.sendFiles(peer, outgoing)
                 }
@@ -2381,6 +2368,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     }
                 }
             },
+            linkShare = linkShareOfTheLibrary(),
             onImportFiles = {
                 val picker = getKoin().getOrNull<FilePicker>()
                 val picked = if (picker != null) {
@@ -2546,6 +2534,40 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 media = media,
             )
         }))
+    }
+
+    // The name a file of the library leaves with: its own, else the words written for it
+    private fun sharedNameOf(file: GalleryFile): String {
+        val ext = file.extension.ifBlank { file.storedName.substringAfterLast('.', "bin") }
+        val rawBase = file.name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+            ?: file.caption?.takeIf { it.isNotBlank() }
+            ?: file.storedName.substringBeforeLast('.')
+        return if (rawBase.endsWith(".$ext", ignoreCase = true)) rawBase else "$rawBase.$ext"
+    }
+
+    private fun linkShareOfTheLibrary(): GalleryLinkShare? {
+        val webShare = getKoin().getOrNull<LanWebShare>()?.takeIf { it.isSupported } ?: return null
+        val sources = getKoin().getOrNull<StoredFileSources>() ?: return null
+        return GalleryLinkShare(
+            webShare = webShare,
+            contentOf = { files ->
+                LanWebShareContent(
+                    title = null,
+                    files = files.mapNotNull { file ->
+                        lanSharedFileOf(sharedNameOf(file)) { sources.openIn(file.containerUuid, file.storedName, file.path) }
+                    },
+                    isFromEncrypted = files.any { it.isSealed },
+                )
+            },
+            pickFromDisk = {
+                val picked = pickDiskFiles(getKoin().getOrNull<FilePicker>())
+                if (picked.isEmpty()) null else LanWebShareContent(
+                    title = null,
+                    files = picked.mapNotNull { file -> lanSharedFileOf(file.name) { file.openRandomAccess() } },
+                    isFromEncrypted = false,
+                )
+            },
+        )
     }
 
     private fun galleryMediaActions(): GalleryMediaActions? {

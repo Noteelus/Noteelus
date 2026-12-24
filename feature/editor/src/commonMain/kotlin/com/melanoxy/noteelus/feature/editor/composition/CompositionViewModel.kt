@@ -1,5 +1,10 @@
 package com.melanoxy.noteelus.feature.editor.composition
 
+import com.melanoxy.noteelus.feature.shell.space.LanWebShareDialog
+import com.melanoxy.noteelus.feature.shell.space.LanWebShareContent
+import com.melanoxy.noteelus.data.lan.lanSharedFileOf
+import com.melanoxy.noteelus.data.lan.StoredFileSources
+import com.melanoxy.noteelus.data.lan.LanWebShare
 import com.melanoxy.noteelus.core.resources.snackbar_note_copied
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.common.FileType
@@ -587,6 +592,8 @@ class CompositionViewModel(
 
     private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
     private val lanDirectTransferService = getKoin().getOrNull<LanDirectTransferService>()
+    private val lanWebShare = getKoin().getOrNull<LanWebShare>()?.takeIf { it.isSupported }
+    private val storedFileSources: StoredFileSources? by lazy { getKoin().getOrNull() }
     private val lanPeersForMenus = lanDirectTransferService?.availablePeersFlow ?: MutableStateFlow(emptyList())
     @kotlin.concurrent.Volatile
     private var latestLanPeers: List<LanPeer> = emptyList()
@@ -823,6 +830,16 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.File
                 }?.let {
                     calls.of2(item.key, "send lan") { file, peer -> sendAttachmentToLanPeer(file, openNoteId, peer) }
+                },
+                onShareByLink = lanWebShare?.takeIf {
+                    item.uiState.kind == NoteeAttachmentKind.Gallery ||
+                        item.uiState.kind == NoteeAttachmentKind.Video ||
+                        item.uiState.kind == NoteeAttachmentKind.Audio ||
+                        item.uiState.kind == NoteeAttachmentKind.Pdf ||
+                        item.uiState.kind == NoteeAttachmentKind.File ||
+                        item.uiState.kind == NoteeAttachmentKind.OnlineOnly
+                }?.let {
+                    calls.of1(item.key, "share link") { file -> shareAttachmentByLink(file, openNoteId) }
                 },
                 onPlayStream = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
                     calls.of1(item.key, "play stream") { file ->
@@ -5230,14 +5247,36 @@ class CompositionViewModel(
         service.sendFiles(
             peer = peer,
             files = listOf(
-                LanDirectOutgoingFile(
-                    displayName = displayName,
-                    storedName = file.name,
-                    sizeBytes = file.sizeBytes ?: 0L,
-                    readBytes = { readAttachmentBytesForCopy(file, noteId) },
-                )
+                LanDirectOutgoingFile(displayName = displayName, storedName = file.name) {
+                    storedFileSources?.open(file.name, noteId, file.path)
+                }
             ),
         )
+    }
+
+    // Partager par lien / QR code: the window opens at once, and reads the file while it says so
+    private fun shareAttachmentByLink(file: NoteeAttachedFile, noteId: Long?) {
+        val webShare = lanWebShare ?: return
+        val sources = storedFileSources ?: return
+        viewModelScope.launch {
+            val place = noteEditorSession.editorStateFlow.value.place
+            if (place != null && noteRepository.isKeychainPlace(place)) return@launch
+            val ext = file.name.substringAfterLast('.', "").ifBlank { "bin" }
+            val displayName = "${sanitizedCopyBaseName(file, ext)}.$ext"
+            noteeManager.triggerNoteeDialogBox(NoteeDialogBoxStateItem(wholeContent = { steps ->
+                LanWebShareDialog(
+                    webShare = webShare,
+                    load = {
+                        LanWebShareContent(
+                            title = null,
+                            files = listOfNotNull(lanSharedFileOf(displayName) { sources.open(file.name, noteId, file.path) }),
+                            isFromEncrypted = noteId != null && vault?.containerOfNote(noteId) != null,
+                        )
+                    },
+                    onClose = { steps.show(null) },
+                )
+            }))
+        }
     }
 
     private suspend fun readAttachmentBytesForCopy(file: NoteeAttachedFile, noteId: Long?): ByteArray? {

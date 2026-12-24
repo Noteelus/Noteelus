@@ -2563,7 +2563,6 @@
     <string name="lan_space_peer_unreachable">Peer unreachable on the network</string>
     <string name="lan_send_menu">Send over LAN</string>
     <string name="lan_send_disk_file_menu">Send file from disk</string>
-    <string name="lan_send_waiting">Waiting for %1$s to accept “%2$s”…</string>
     <string name="lan_send_success">Sent “%1$s” to %2$s</string>
     <string name="lan_send_declined">%1$s declined the transfer</string>
     <string name="lan_send_peer_locked">%1$s is locked and cannot receive right now</string>
@@ -2578,6 +2577,20 @@
     <string name="lan_receive_note_message">%1$s wants to send the note “%2$s”.</string>
     <string name="lan_receive_note_with_files_message">%1$s wants to send the note “%2$s” with %3$d attachment(s) (%4$s).</string>
     <string name="lan_receive_more_files">+%1$d more</string>
+    <string name="lan_web_share_menu">Share by link / QR code</string>
+    <string name="lan_web_share_disk_menu">Share a file from disk by link / QR code</string>
+    <string name="lan_web_share_title">Share on this network</string>
+    <string name="lan_web_share_how">Scan the code, or open the link in any browser, on the same Wi-Fi. Noteelus is not needed.</string>
+    <string name="lan_web_share_keep_open">The link works while this window stays on the screen, for ten minutes. The file travels unencrypted on the network: avoid public Wi-Fi.</string>
+    <string name="lan_web_share_from_encrypted">This comes from an encrypted container. The other person receives it unencrypted.</string>
+    <string name="lan_web_share_no_network">No local network found. Connect this device to the same Wi-Fi as the other person, then try again.</string>
+    <string name="lan_web_share_expired">The link is closed.</string>
+    <string name="lan_web_share_new_link">New link</string>
+    <string name="lan_web_share_unreadable">This file cannot be read on this device.</string>
+    <string name="lan_web_share_waiting">Waiting for the other person…</string>
+    <string name="lan_web_share_running">Download in progress…</string>
+    <string name="lan_web_share_page_keep_open">This page works while the share is open on the sender’s device.</string>
+    <plurals name="lan_web_share_done"><item quantity="one">Downloaded %1$d time</item><item quantity="other">Downloaded %1$d times</item></plurals>
     <string name="lan_receive_destination_label">Save to</string>
     <string name="lan_receive_dest_disk">Save to disk</string>
     <string name="lan_receive_dest_current_note">Add to open note</string>
@@ -2587,6 +2600,14 @@
     <string name="lan_receive_saved_disk">Saved %1$d file(s) from %2$s to %3$s</string>
     <string name="lan_receive_saved_note">Saved from %1$s to “%2$s”</string>
     <string name="lan_receive_failed">Could not receive transfer from %1$s</string>
+    <string name="lan_receive_too_large_for_note">Too large to go into a note: it will be saved to the disk.</string>
+    <string name="lan_receive_no_space">Not enough free space to receive the files from %1$s</string>
+    <string name="lan_send_peer_no_space">%1$s does not have enough free space</string>
+    <string name="lan_send_peer_refuses_size">%1$s does not accept files this large. Update Noteelus on that device.</string>
+    <string name="lan_transfer_sending">Sending to %1$s</string>
+    <string name="lan_transfer_receiving">Receiving from %1$s</string>
+    <string name="lan_transfer_waiting">Waiting for %1$s to accept…</string>
+    <string name="lan_transfer_cancel">Cancel the transfer</string>
     <string name="settings_section_lan">Local network (LAN)</string>
     <string name="settings_subtitle_lan">Direct file and note transfers over Wi-Fi</string>
     <string name="settings_section_sharing">Sharing</string>

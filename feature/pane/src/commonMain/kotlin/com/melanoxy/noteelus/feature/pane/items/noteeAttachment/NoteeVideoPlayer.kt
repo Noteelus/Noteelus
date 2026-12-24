@@ -396,6 +396,7 @@ internal fun NoteeVideoPlayer(
                         lanPeers = uiState.lanPeers,
                         onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
                         onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+                        onShareByLink = uiState.onShareByLink?.let { share -> { share(file) } },
                         tint = colors.icon,
                         size = 36.dp,
                         iconSize = 18.dp,

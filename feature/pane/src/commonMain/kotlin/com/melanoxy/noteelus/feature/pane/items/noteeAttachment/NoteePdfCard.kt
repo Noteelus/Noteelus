@@ -240,6 +240,7 @@ internal fun NoteePdfCard(
                         lanPeers = uiState.lanPeers,
                         onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
                         onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+                        onShareByLink = uiState.onShareByLink?.let { share -> { share(file) } },
                         tint = colors.textMuted,
                         size = 28.dp,
                     )

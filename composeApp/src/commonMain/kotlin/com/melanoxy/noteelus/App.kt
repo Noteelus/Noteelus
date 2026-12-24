@@ -46,7 +46,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -59,6 +63,8 @@ import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.AvailableUpdate
 import com.melanoxy.noteelus.data.update.isReadyToInstallManual
 import com.melanoxy.noteelus.data.update.isReadyToRestart
+import com.melanoxy.noteelus.feature.shell.space.LanTransferCards
+import com.melanoxy.noteelus.data.lan.LanDirectTransferService
 import com.melanoxy.noteelus.feature.shell.update.AppUpdateBanner
 import com.melanoxy.noteelus.feature.shell.update.AppUpdateBannerHostState
 import com.melanoxy.noteelus.feature.shell.update.AppUpdateDialog
@@ -173,6 +179,7 @@ fun App(
         val containerVault = lockScope.getOrNull<ContainerVault>()
         val containerDialogs = lockScope.getOrNull<ContainerDialogs>()
         val appUpdater = lockScope.getOrNull<AppUpdater>()
+        val lanDirectTransferService = lockScope.getOrNull<LanDirectTransferService>()
         val crashEventReporter = lockScope.getOrNull<CrashEventReporter>()
         val fileStorageManager = lockScope.getOrNull<FileStorageManager>()
         val externalFileOpenQueue = lockScope.getOrNull<ExternalFileOpenQueue>()
@@ -556,25 +563,11 @@ fun App(
                     }
                     val showBanner = bannerUpdate != null && !isUpdateDialogOpen && !updateBannerHost.isSuppressed
                     val isDesktop = platformIsDesktop()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(contentPadding)
-                            .safeDrawingPadding(),
-                    ) {
+                    FloatingCards(contentPadding) {
                         AnimatedVisibility(
                             visible = showBanner,
                             enter = slideInVertically(initialOffsetY = { if (isDesktop) it else -it }) + fadeIn(),
                             exit = slideOutVertically(targetOffsetY = { if (isDesktop) it else -it }) + fadeOut(),
-                            modifier = Modifier
-                                .align(if (isDesktop) Alignment.BottomEnd else Alignment.TopCenter)
-                                .then(
-                                    if (isDesktop) {
-                                        Modifier.widthIn(max = 420.dp).padding(end = 16.dp, bottom = 36.dp)
-                                    } else {
-                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
-                                    }
-                                ),
                         ) {
                             lastBannerUpdate?.let { update ->
                                 AppUpdateBanner(
@@ -590,10 +583,13 @@ fun App(
                                 )
                             }
                         }
+                        LanTransfers(lanDirectTransferService)
                     }
                     if (isUpdateDialogOpen) {
                         AppUpdateDialog(appUpdater) { isUpdateDialogOpen = false }
                     }
+                } else {
+                    FloatingCards(contentPadding) { LanTransfers(lanDirectTransferService) }
                 }
 
                 pendingCrashReport?.let { report ->
@@ -714,6 +710,32 @@ private fun observeEvent(
         }
 
     }
+}
+
+// The cards over the screens, one under the other: at the bottom right of a window, at the top of a phone
+@Composable
+private fun FloatingCards(contentPadding: PaddingValues, cards: @Composable ColumnScope.() -> Unit) {
+    val isDesktop = platformIsDesktop()
+    Box(Modifier.fillMaxSize().padding(contentPadding).safeDrawingPadding()) {
+        Column(
+            modifier = Modifier
+                .align(if (isDesktop) Alignment.BottomEnd else Alignment.TopCenter)
+                .then(
+                    if (isDesktop) {
+                        Modifier.widthIn(max = 420.dp).padding(end = 16.dp, bottom = 36.dp)
+                    } else {
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                    }
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = cards,
+        )
+    }
+}
+
+@Composable
+private fun LanTransfers(service: LanDirectTransferService?) {
+    if (service != null) LanTransferCards(service.activeTransfersFlow, onCancel = service::cancelTransfer)
 }
 
 // What the screens do at the lock of a container, for as long as App is composed

@@ -122,6 +122,8 @@ data class NoteeAttachmentUiState(
     // Discovered LAN peers for one-shot direct file sending from attachment context menus
     val lanPeers: List<LanPeer> = emptyList(),
     val onSendToLanPeer: ((NoteeAttachedFile, LanPeer) -> Unit)? = null,
+    // Partager par lien / QR code, on the local network
+    val onShareByLink: ((NoteeAttachedFile) -> Unit)? = null,
 )
 
 val NoteeAttachmentUiState.isOnlineVideo: Boolean

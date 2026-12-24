@@ -328,6 +328,14 @@ val repositoryModule = module {
     }
     single {
         val koinScope = this
+        com.melanoxy.noteelus.data.lan.StoredFileSources(
+            storage = getOrNull(),
+            vault = koinScope.getOrNullIfOpen(),
+            driveSync = { koinScope.getOrNullIfOpen<DriveSync>() },
+        )
+    }
+    single {
+        val koinScope = this
         val lanSpace = get<com.melanoxy.noteelus.data.lan.LanSpaceService>()
         com.melanoxy.noteelus.data.lan.LanDirectTransferService(
             transport = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableLanTransport,
@@ -337,7 +345,7 @@ val repositoryModule = module {
             diskWriter = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableLanDirectDiskWriter(),
             scope = get(),
             noteFiles = getOrNull(),
-            storage = getOrNull(),
+            sources = getOrNull(),
             vault = koinScope.getOrNullIfOpen(),
             appLock = koinScope.getOrNullIfOpen(),
             sharedDriveService = koinScope.getOrNullIfOpen(),

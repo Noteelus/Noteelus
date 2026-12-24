@@ -1,5 +1,12 @@
 package com.melanoxy.noteelus.feature.explorer
 
+import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
+import com.melanoxy.noteelus.feature.shell.space.LanWebShareDialog
+import com.melanoxy.noteelus.feature.shell.space.LanWebShareContent
+import com.melanoxy.noteelus.data.lan.lanSharedFileOf
+import com.melanoxy.noteelus.data.lan.StoredFileSources
+import com.melanoxy.noteelus.data.lan.LanSharedFile
+import com.melanoxy.noteelus.data.lan.LanWebShare
 import com.melanoxy.noteelus.feature.editor.items.noteExport.EmailNoteAttachmentItem
 import com.melanoxy.noteelus.feature.editor.items.noteExport.EmailNoteDialogState
 import com.melanoxy.noteelus.feature.editor.items.noteExport.NoteExportDialogState
@@ -304,7 +311,9 @@ import com.melanoxy.noteelus.core.resources.lan_send_note_locked_blocked
 import com.melanoxy.noteelus.core.resources.lan_send_peer_locked
 import com.melanoxy.noteelus.core.resources.lan_send_success
 import com.melanoxy.noteelus.core.resources.lan_send_too_large
-import com.melanoxy.noteelus.core.resources.lan_send_waiting
+import com.melanoxy.noteelus.core.resources.lan_receive_no_space
+import com.melanoxy.noteelus.core.resources.lan_send_peer_no_space
+import com.melanoxy.noteelus.core.resources.lan_send_peer_refuses_size
 import com.melanoxy.noteelus.core.resources.lan_receive_failed
 import com.melanoxy.noteelus.core.resources.lan_receive_saved_disk
 import com.melanoxy.noteelus.core.resources.lan_receive_saved_note
@@ -1803,6 +1812,8 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             ActionBarAction.ShareCurrentNote -> shareCurrentNote()
             ActionBarAction.EmailCurrentNote -> openEmailCurrentNoteDialog()
             is ActionBarAction.EmailExplorerElement -> emailExplorerElement(actionBarAction.element)
+            ActionBarAction.ShareCurrentNoteByLink -> shareNoteByLink { outgoingOpenNote() }
+            is ActionBarAction.ShareNoteByLink -> shareNoteByLink { outgoingNoteOf(actionBarAction.element) }
 
             // ---- PUBLIC GOOGLE DRIVE SHARING ----
 
@@ -2417,24 +2428,94 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
     private val emailNoteDialogMutableStateFlow = MutableStateFlow<EmailNoteDialogState?>(null)
     val emailNoteDialogStateFlow: StateFlow<EmailNoteDialogState?> = emailNoteDialogMutableStateFlow.asStateFlow()
 
-    private fun openEmailCurrentNoteDialog() {
+    // A note on its way out of the app, by email or by link: its text as it is now
+    private class OutgoingNote(val open: NoteEditorState, val noteId: Long?, val title: String, val isEncrypted: Boolean)
+
+    // The open note. null for a Trousseau or an empty note, which is said
+    private suspend fun outgoingOpenNote(): OutgoingNote? {
         if (activeKeychainStateFlow.value != null) {
             showSnackbar(Res.string.keychain_export_blocked)
-            return
+            return null
         }
+        noteEditorSession.flush()
+        val open = noteEditorSession.editorStateFlow.value
+        val noteId = open.noteId
+        return outgoingNote(open, noteId, noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: "")
+    }
+
+    // A note of the explorer, open or not
+    private suspend fun outgoingNoteOf(element: NoteElement): OutgoingNote? {
+        val place = element.noteEntity.folderId?.let { NotePlace.Folder(it) }
+            ?: element.noteEntity.containerId?.let { NotePlace.Container(it) }
+        if (place != null && noteRepository.isKeychainPlace(place)) {
+            showSnackbar(Res.string.keychain_export_blocked)
+            return null
+        }
+        noteEditorSession.flush()
+        val currentOpen = noteEditorSession.editorStateFlow.value
+        if (currentOpen.noteId == element.id) {
+            return outgoingNote(currentOpen, element.id, noteRepository.getNoteById(element.id).first()?.title ?: element.name)
+        }
+        val entity = noteRepository.getNoteById(element.id).first() ?: return null
+        val resolved = noteRepository.withTheirTexts(listOf(entity)).firstOrNull() ?: return null
+        val closed = NoteEditorState(
+            folderId = resolved.folderId,
+            noteId = resolved.id,
+            textFieldValue = TextFieldValue(resolved.content),
+            savedText = resolved.content,
+            bufferId = -resolved.id,
+            containerId = resolved.containerId,
+        )
+        return outgoingNote(closed, resolved.id, resolved.title)
+    }
+
+    private suspend fun outgoingNote(open: NoteEditorState, noteId: Long?, title: String): OutgoingNote? {
+        if (open.textFieldValue.text.isBlank()) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
+            return null
+        }
+        return OutgoingNote(open, noteId, title, isEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true)
+    }
+
+    private fun openEmailCurrentNoteDialog() {
         viewModelScope.launch {
-            noteEditorSession.flush()
-            val open = noteEditorSession.editorStateFlow.value
-            val liveText = open.textFieldValue.text
-            if (liveText.isBlank()) {
-                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
-                return@launch
-            }
-            val noteId = open.noteId
-            val title = noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
-            val isEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true
-            openEmailNoteDialog(open = open, noteId = noteId, title = title, isEncrypted = isEncrypted)
+            val note = outgoingOpenNote() ?: return@launch
+            openEmailNoteDialog(open = note.open, noteId = note.noteId, title = note.title, isEncrypted = note.isEncrypted)
         }
+    }
+
+    // Partager par lien / QR code: the note as a PDF, then the files it holds. The window opens at
+    // once and says that they are being made ready
+    private fun shareNoteByLink(outgoing: suspend () -> OutgoingNote?) {
+        val webShare = getKoin().getOrNull<LanWebShare>()?.takeIf { it.isSupported } ?: return
+        val sources = getKoin().getOrNull<StoredFileSources>() ?: return
+        viewModelScope.launch {
+            val note = outgoing() ?: return@launch
+            noteeManager.triggerNoteeDialogBox(NoteeDialogBoxStateItem(wholeContent = { steps ->
+                LanWebShareDialog(
+                    webShare = webShare,
+                    load = {
+                        val pdf = notePdfOf(note.open, note.title)
+                        val attached = resolveEmailAttachmentsForNote(note.noteId, note.open.textFieldValue.text, defaultSelected = true)
+                            .filter { it.isSelected }
+                            .mapNotNull { item -> lanSharedFileOf(item.displayName) { sources.open(item.storedName, note.noteId) } }
+                        LanWebShareContent(
+                            title = note.title.ifBlank { null },
+                            files = listOf(LanSharedFile(pdf.first, pdf.second.size.toLong()) { ByteArrayRandomAccessSource(pdf.second) }) + attached,
+                            isFromEncrypted = note.isEncrypted,
+                        )
+                    },
+                    onClose = { steps.show(null) },
+                )
+            }))
+        }
+    }
+
+    // A note's PDF as Exporter makes it, with the options last chosen there, and its file name
+    private suspend fun notePdfOf(open: NoteEditorState, title: String): Pair<String, ByteArray> = withContext(Dispatchers.Default) {
+        val options = exportPreferences.load(NoteExportFormat.Pdf).copy(format = NoteExportFormat.Pdf, pageRangeText = "")
+        val bytes = noteSnapshotter.exportPdf(open, options, title.ifBlank { null }, selectedPages = null)()
+        "${fileNameFor(title, getString(Res.string.file_name_untitled), "pdf")}.pdf" to bytes
     }
 
     private suspend fun openEmailNoteDialog(
@@ -2463,46 +2544,9 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
 
     private fun emailExplorerElement(element: ExplorerElement) {
         when (element) {
-            is NoteElement -> {
-                val place = element.noteEntity.folderId?.let { NotePlace.Folder(it) }
-                    ?: element.noteEntity.containerId?.let { NotePlace.Container(it) }
-                viewModelScope.launch {
-                    if (place != null && noteRepository.isKeychainPlace(place)) {
-                        showSnackbar(Res.string.keychain_export_blocked)
-                        return@launch
-                    }
-                    noteEditorSession.flush()
-                    val currentOpen = noteEditorSession.editorStateFlow.value
-                    if (currentOpen.noteId == element.id) {
-                        val liveText = currentOpen.textFieldValue.text
-                        if (liveText.isBlank()) {
-                            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
-                            return@launch
-                        }
-                        val title = noteRepository.getNoteById(element.id).first()?.title ?: element.name
-                        val isEncrypted = currentOpen.place?.let { noteRepository.isEncryptedPlace(it) } == true
-                        openEmailNoteDialog(open = currentOpen, noteId = element.id, title = title, isEncrypted = isEncrypted)
-                        return@launch
-                    }
-                    val entity = noteRepository.getNoteById(element.id).first() ?: return@launch
-                    val resolved = noteRepository.withTheirTexts(listOf(entity)).firstOrNull() ?: return@launch
-                    if (resolved.content.isBlank()) {
-                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
-                        return@launch
-                    }
-                    val resolvedPlace = resolved.folderId?.let { NotePlace.Folder(it) }
-                        ?: resolved.containerId?.let { NotePlace.Container(it) }
-                    val isEncrypted = resolvedPlace?.let { noteRepository.isEncryptedPlace(it) } == true
-                    val syntheticOpen = NoteEditorState(
-                        folderId = resolved.folderId,
-                        noteId = resolved.id,
-                        textFieldValue = TextFieldValue(resolved.content),
-                        savedText = resolved.content,
-                        bufferId = -resolved.id,
-                        containerId = resolved.containerId,
-                    )
-                    openEmailNoteDialog(open = syntheticOpen, noteId = resolved.id, title = resolved.title, isEncrypted = isEncrypted)
-                }
+            is NoteElement -> viewModelScope.launch {
+                val note = outgoingNoteOf(element) ?: return@launch
+                openEmailNoteDialog(open = note.open, noteId = note.noteId, title = note.title, isEncrypted = note.isEncrypted)
             }
             is FolderElement -> emailZip(NotePlace.Folder(element.id)) { folderZip(element.id) }
             is ContainerElement -> emailZip(NotePlace.Container(element.id)) { containerZip(element.id) }
@@ -2743,7 +2787,6 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
         emailNoteDialogMutableStateFlow.value = state.copy(isPreparing = true)
         viewModelScope.launch {
             try {
-                val untitled = getString(Res.string.file_name_untitled)
                 val displayNameMap = state.attachments.associate { it.storedName to it.displayName }
                 val rawContent = state.open.textFieldValue.text
                 val plainBody = if (state.includeBody) {
@@ -2755,20 +2798,9 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
 
                 val outgoingAttachments = mutableListOf<EmailAttachment>()
                 if (state.includePdf) {
-                    val pdfOptions = withContext(Dispatchers.Default) {
-                        exportPreferences.load(NoteExportFormat.Pdf).copy(format = NoteExportFormat.Pdf, pageRangeText = "")
-                    }
-                    val pdfBytes = withContext(Dispatchers.Default) {
-                        noteSnapshotter.exportPdf(
-                            state.open,
-                            pdfOptions,
-                            state.subject.ifBlank { state.noteTitle }.ifBlank { null },
-                            selectedPages = null,
-                        )()
-                    }
-                    val baseName = fileNameFor(state.subject.ifBlank { state.noteTitle }, untitled, "pdf")
+                    val (pdfName, pdfBytes) = notePdfOf(state.open, state.subject.ifBlank { state.noteTitle })
                     outgoingAttachments += EmailAttachment(
-                        fileName = "$baseName.pdf",
+                        fileName = pdfName,
                         mimeType = "application/pdf",
                         bytes = pdfBytes,
                     )
@@ -4473,17 +4505,16 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
 
     private suspend fun handleLanDirectTransferEvent(event: LanDirectTransferEvent) {
         when (event) {
-            is LanDirectTransferEvent.WaitingForPeer -> {
-                noteeManager.triggerNoteeSnackBar(NativeText.StringText(getString(Res.string.lan_send_waiting, event.peerName, event.label)))
-            }
             is LanDirectTransferEvent.Sent -> {
                 noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(getString(Res.string.lan_send_success, event.label, event.peerName)))
             }
             is LanDirectTransferEvent.SendDeclined -> {
-                val msg = if (event.reason == "locked") {
-                    getString(Res.string.lan_send_peer_locked, event.peerName)
-                } else {
-                    getString(Res.string.lan_send_declined, event.peerName)
+                val msg = when (event.reason) {
+                    "locked" -> getString(Res.string.lan_send_peer_locked, event.peerName)
+                    "no_space" -> getString(Res.string.lan_send_peer_no_space, event.peerName)
+                    // A Noteelus of before the files went from disk to disk
+                    "too_large" -> getString(Res.string.lan_send_peer_refuses_size, event.peerName)
+                    else -> getString(Res.string.lan_send_declined, event.peerName)
                 }
                 noteeManager.triggerNoteeSnackBar(NativeText.StringText(msg))
             }
@@ -4507,7 +4538,8 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
                 )
             }
             is LanDirectTransferEvent.ReceiveFailed -> {
-                noteeManager.triggerNoteeSnackBar(NativeText.StringText(getString(Res.string.lan_receive_failed, event.senderName)))
+                val message = if (event.reason == "no_space") Res.string.lan_receive_no_space else Res.string.lan_receive_failed
+                noteeManager.triggerNoteeSnackBar(NativeText.StringText(getString(message, event.senderName)))
             }
         }
     }

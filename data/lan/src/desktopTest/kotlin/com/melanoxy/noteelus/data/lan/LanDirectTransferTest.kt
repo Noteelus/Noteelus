@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.lan
 
+import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.model.LanReceiveDestination
 import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
@@ -29,6 +31,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.nio.file.Files
 import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -48,7 +52,7 @@ class LanDirectTransferTest {
         val prefs: UserPreferencesRepositoryImp,
         val diskWriter: InMemoryLanDirectDiskWriter,
         val noteFiles: NoteFiles,
-        val transport: FakeLanTransport,
+        val transport: LanTransport,
         val lanSpace: LanSpaceService,
         val direct: LanDirectTransferService,
         val events: MutableList<LanDirectTransferEvent>,
@@ -77,7 +81,10 @@ class LanDirectTransferTest {
         deviceId: String,
         name: String,
         port: Int,
-        password: String? = null,
+        diskWriter: InMemoryLanDirectDiskWriter = InMemoryLanDirectDiskWriter(),
+        // Real files, and a real connection, for what only they can show
+        folder: File? = null,
+        transportIn: ((CoroutineScope) -> LanTransport)? = null,
     ): DirectNode {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val db = inMemoryNoteeDatabase()
@@ -99,11 +106,11 @@ class LanDirectTransferTest {
         }
         val deviceSettings = InMemoryDeviceSettings()
         val prefs = UserPreferencesRepositoryImp(db.userPreferencesDao(), deviceSettings)
-        val diskWriter = InMemoryLanDirectDiskWriter()
+        folder?.let { runBlocking { prefs.setLanReceiveDiskFolder(it.path) } }
         val noteFiles = NoteFiles(storage = storage, database = db)
         val lockStore = InMemoryLockStore()
         val appLock = AppLock(lockStore, null, scope, iterations = 1_000)
-        val transport = FakeLanTransport(network, deviceId, name, port)
+        val transport = transportIn?.invoke(scope) ?: FakeLanTransport(network, deviceId, name, port)
         val lanSpace = LanSpaceService(
             transport = transport,
             database = db,
@@ -119,10 +126,10 @@ class LanDirectTransferTest {
             database = db,
             noteRepository = repo,
             userPreferencesRepository = prefs,
-            diskWriter = diskWriter,
+            diskWriter = if (folder != null) DesktopLanDirectDiskWriter() else diskWriter,
             scope = scope,
             noteFiles = noteFiles,
-            storage = storage,
+            sources = StoredFileSources(storage, vault = null),
             appLock = appLock,
         )
         lanSpace.directIncomingHandler = direct
@@ -131,7 +138,7 @@ class LanDirectTransferTest {
             direct.eventsFlow.collect { synchronized(events) { events += it } }
         }
         lanSpace.start()
-        runBlocking { waitUntil { transport.isStarted } }
+        runBlocking { waitUntil { transport.tcpPort != 0 && (transport as? FakeLanTransport)?.isStarted != false } }
         return DirectNode(db, storage, repo, prefs, diskWriter, noteFiles, transport, lanSpace, direct, events, scope, appLock)
             .also { toClose += it }
     }
@@ -159,11 +166,7 @@ class LanDirectTransferTest {
         alice.direct.sendFiles(
             peer = bob.peerOf(),
             files = listOf(
-                LanDirectOutgoingFile(
-                    displayName = "../../evil/report.pdf",
-                    sizeBytes = payload.size.toLong(),
-                    readBytes = { payload },
-                )
+                LanDirectOutgoingFile("../../evil/report.pdf") { ByteArrayRandomAccessSource(payload) }
             ),
         )
 
@@ -183,11 +186,7 @@ class LanDirectTransferTest {
         alice.direct.sendFiles(
             peer = bob.peerOf(),
             files = listOf(
-                LanDirectOutgoingFile(
-                    displayName = "report.pdf",
-                    sizeBytes = payload2.size.toLong(),
-                    readBytes = { payload2 },
-                )
+                LanDirectOutgoingFile("report.pdf") { ByteArrayRandomAccessSource(payload2) }
             ),
         )
         waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
@@ -207,8 +206,8 @@ class LanDirectTransferTest {
         alice.direct.sendFiles(
             peer = bob.peerOf(),
             files = listOf(
-                LanDirectOutgoingFile("beach.jpg", sizeBytes = bytesA.size.toLong(), readBytes = { bytesA }),
-                LanDirectOutgoingFile("agenda.txt", sizeBytes = bytesB.size.toLong(), readBytes = { bytesB }),
+                LanDirectOutgoingFile("beach.jpg") { ByteArrayRandomAccessSource(bytesA) },
+                LanDirectOutgoingFile("agenda.txt") { ByteArrayRandomAccessSource(bytesB) },
             ),
         )
 
@@ -243,7 +242,7 @@ class LanDirectTransferTest {
         val bytes = "ticket-bytes".encodeToByteArray()
         alice.direct.sendFiles(
             peer = bob.peerOf(),
-            files = listOf(LanDirectOutgoingFile("ticket.pdf", sizeBytes = bytes.size.toLong(), readBytes = { bytes })),
+            files = listOf(LanDirectOutgoingFile("ticket.pdf") { ByteArrayRandomAccessSource(bytes) }),
         )
         waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
         bob.direct.acceptOffer(bob.direct.pendingOffersFlow.value.first().transferId, LanDirectAcceptTarget.CurrentNote)
@@ -312,7 +311,7 @@ class LanDirectTransferTest {
         val bytes = "secret-ish".encodeToByteArray()
         alice.direct.sendFiles(
             peer = bob.peerOf(),
-            files = listOf(LanDirectOutgoingFile("notes.txt", sizeBytes = bytes.size.toLong(), readBytes = { bytes })),
+            files = listOf(LanDirectOutgoingFile("notes.txt") { ByteArrayRandomAccessSource(bytes) }),
         )
         waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
         bob.direct.declineOffer(bob.direct.pendingOffersFlow.value.first().transferId)
@@ -349,7 +348,7 @@ class LanDirectTransferTest {
         val bytes = "auto-saved".encodeToByteArray()
         alice.direct.sendFiles(
             peer = bob.peerOf(),
-            files = listOf(LanDirectOutgoingFile("auto.txt", sizeBytes = bytes.size.toLong(), readBytes = { bytes })),
+            files = listOf(LanDirectOutgoingFile("auto.txt") { ByteArrayRandomAccessSource(bytes) }),
         )
         waitUntil {
             synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceivedToDisk } }
@@ -393,7 +392,7 @@ class LanDirectTransferTest {
         assertTrue(bob.appLock.state.value.isLocked)
         alice.direct.sendFiles(
             peer = bob.peerOf(),
-            files = listOf(LanDirectOutgoingFile("file.txt", sizeBytes = 4L, readBytes = { "data".encodeToByteArray() })),
+            files = listOf(LanDirectOutgoingFile("file.txt") { ByteArrayRandomAccessSource("data".encodeToByteArray()) }),
         )
         waitUntil {
             synchronized(alice.events) {
@@ -570,5 +569,119 @@ class LanDirectTransferTest {
             }
         }
         assertTrue(bob.diskWriter.savedFiles.isEmpty())
+    }
+
+    // Bytes made as they are read: a file as long as one likes that is nowhere whole
+    private class LongSource(override val size: Long) : RandomAccessByteSource {
+        fun byteAt(position: Long): Byte = (position * 31 + position / 1_000_003).toByte()
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+            val count = minOf(length.toLong(), size - position).toInt()
+            for (i in 0 until count) buffer[offset + i] = byteAt(position + i)
+            return if (count <= 0) -1 else count
+        }
+
+        override fun close() {}
+    }
+
+    private fun temporaryFolder(): File = Files.createTempDirectory("noteelus-lan").toFile().canonicalFile
+        .also { folder -> toClose += AutoCloseable { folder.deleteRecursively() } }
+
+    @Test
+    fun aFileTooBigForANoteGoesFromDiskToDisk() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val folder = temporaryFolder()
+        fun socketsIn(scope: CoroutineScope) = DesktopLanTransport(InMemoryDeviceSettings(), scope, enableUdpDiscovery = false)
+        val alice = createNode(network, "alice", "Alice Mac", 0, transportIn = ::socketsIn)
+        val bob = createNode(network, "bob", "Bob PC", 0, folder = folder, transportIn = ::socketsIn)
+        // Even where files are to go into a note without asking
+        bob.prefs.setLanReceiveDestination(LanReceiveDestination.NEW_NOTE)
+        bob.prefs.setLanReceiveAskConfirmation(false)
+        val film = LongSource(LAN_MAX_ATTACHMENT_BYTES + 5_000_001L)
+
+        alice.direct.sendFiles(
+            peer = LanPeer("bob", "Bob PC", "127.0.0.1", bob.transport.tcpPort),
+            files = listOf(LanDirectOutgoingFile("film.mp4") { film }, LanDirectOutgoingFile("vide.txt") { ByteArrayRandomAccessSource(ByteArray(0)) }),
+        )
+        waitUntil(60_000) {
+            synchronized(alice.events) { alice.events.any { it is LanDirectTransferEvent.Sent } } &&
+                synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceivedToDisk } }
+        }
+        assertEquals(setOf("film.mp4", "vide.txt"), folder.list()!!.toSet())
+        assertEquals(film.size, File(folder, "film.mp4").length())
+        var position = 0L
+        File(folder, "film.mp4").inputStream().buffered(1 shl 16).use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                for (i in 0 until count) if (buffer[i] != film.byteAt(position + i)) error("wrong at ${position + i}")
+                position += count
+            }
+        }
+        assertEquals(film.size, position)
+    }
+
+    @Test
+    fun filesTheDiskHasNoRoomForAreRefusedBeforeTheyComeOver() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "alice", "Alice Mac", 7201)
+        val bob = createNode(network, "bob", "Bob PC", 7202, diskWriter = InMemoryLanDirectDiskWriter(freeBytes = 60_000_000L))
+        network.clearRecordedFrames()
+        alice.direct.sendFiles(bob.peerOf(), listOf(LanDirectOutgoingFile("film.mp4") { LongSource(4_000_000_000L) }))
+        waitUntil { bob.direct.pendingOffersFlow.value.size == 1 }
+        bob.direct.acceptOffer(bob.direct.pendingOffersFlow.value.first().transferId, LanDirectAcceptTarget.Disk)
+        waitUntil {
+            synchronized(alice.events) { alice.events.any { it is LanDirectTransferEvent.SendDeclined && it.reason == "no_space" } } &&
+                synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceiveFailed && it.reason == "no_space" } }
+        }
+        assertTrue(network.recordedFramesSnapshot().mapNotNull(::decodeLanMessage).none { it is LanMessage.DirectFileChunk })
+        waitUntil { bob.direct.activeTransfersFlow.value.isEmpty() && alice.direct.activeTransfersFlow.value.isEmpty() }
+    }
+
+    @Test
+    fun aTransferCutOnTheWayLeavesNothingOnTheDisk() = runBlocking {
+        val network = InMemoryLanNetwork()
+        val folder = temporaryFolder()
+        val alice = createNode(network, "alice", "Alice Mac", 7211)
+        val bob = createNode(network, "bob", "Bob PC", 7212, folder = folder)
+        val conn = alice.transport.connect(bob.transport.localDeviceId, bob.transport.tcpPort)!!
+        val size = LAN_ATTACHMENT_CHUNK_BYTES + 10L
+        conn.send(
+            encodeLanMessage(
+                LanMessage.DirectOffer("cut-tx", "alice", "Alice Mac", LanDirectKind.FILE, files = listOf(LanDirectFileMeta("f1", "cut.bin", null, size)), totalBytes = size)
+            )
+        )
+        waitUntil { bob.direct.pendingOffersFlow.value.isNotEmpty() }
+        bob.direct.acceptOffer("cut-tx", LanDirectAcceptTarget.Disk)
+        waitUntil { bob.direct.activeTransfersFlow.value.isNotEmpty() }
+        conn.send(encodeLanMessage(LanMessage.DirectFileChunk("cut-tx", "f1", 0, 2, Base64.encode(ByteArray(LAN_ATTACHMENT_CHUNK_BYTES)))))
+        waitUntil { folder.listFiles()!!.any { it.length() == LAN_ATTACHMENT_CHUNK_BYTES.toLong() } }
+        assertFalse(File(folder, "cut.bin").exists(), "a half file is shown as whole")
+        conn.close()
+        waitUntil { synchronized(bob.events) { bob.events.any { it is LanDirectTransferEvent.ReceiveFailed } } }
+        assertEquals(emptyList(), folder.list()!!.toList())
+    }
+
+    // The sender of a long film hears nothing until its end: the connection used to be given up after
+    // thirty seconds
+    @Test
+    fun aConnectionWaitsAsLongAsItIsTold() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val server = DesktopLanTransport(InMemoryDeviceSettings(), scope, enableUdpDiscovery = false)
+        toClose += AutoCloseable { server.stop(); scope.cancel() }
+        val accepted = mutableListOf<LanConnection>()
+        scope.launch { server.incomingConnections.collect { synchronized(accepted) { accepted += it } } }
+        delay(100)
+        server.start { emptyList() }
+        suspend fun isGivenUpAfter(silence: Int): Boolean {
+            val conn = server.connect("127.0.0.1", server.tcpPort)!!
+            conn.allowSilence(150)
+            conn.allowSilence(silence)
+            val reading = scope.launch { conn.incoming.collect {} }
+            delay(600)
+            return reading.isCompleted.also { conn.close() }
+        }
+        assertTrue(isGivenUpAfter(150))
+        assertFalse(isGivenUpAfter(0))
     }
 }

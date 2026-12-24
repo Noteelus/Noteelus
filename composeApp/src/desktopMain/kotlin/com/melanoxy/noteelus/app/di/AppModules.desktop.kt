@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.app.di
 
+import com.melanoxy.noteelus.data.lan.LanWebShareServer
+import com.melanoxy.noteelus.data.lan.LanWebShare
 import com.melanoxy.noteelus.core.common.CRASH_REPORT_SWITCH
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
@@ -240,6 +242,7 @@ actual fun platformModule() = module {
             },
         )
     }
+    single<LanWebShare> { LanWebShareServer() }
     single<LanTransport> {
         if (System.getProperty(LAN_SWITCH) == "off" || System.getProperty(DRIVE_SWITCH) == "off") {
             UnavailableLanTransport

@@ -1,6 +1,11 @@
 package com.melanoxy.noteelus.app.selftest
 
 import com.melanoxy.noteelus.core.common.isAStoredName
+import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
+import com.melanoxy.noteelus.data.lan.LanSharePageTexts
+import com.melanoxy.noteelus.data.lan.LanSharedFile
+import com.melanoxy.noteelus.data.lan.LanWebShareOffer
+import com.melanoxy.noteelus.data.lan.LanWebShareServer
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.util.zip.ZipEntry
@@ -54,6 +59,9 @@ import com.sun.jna.Native
 import com.sun.jna.platform.win32.Ole32
 import com.sun.jna.platform.win32.WinCrypt
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import java.net.URI
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.a11y_icon_menu
 import com.melanoxy.noteelus.core.resources.composition_error_cannot_show
@@ -110,6 +118,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("import of a .docx file") { app().importDocx() },
     Check("import of a .pdf file") { app().importPdf() },
     Check("api box against a local server") { app().apiBox() },
+    Check("share by link") { shareByLink() },
     Check("HTTPS without a network") { httpsWithoutNetwork() },
     Check("HTTPS trust") { httpsTrust() },
     Check("key store") { keyStore() },
@@ -958,4 +967,26 @@ private suspend fun SelfTestApp.preferences(): String {
     check(shown.text == "| a    |  b |\n|------|---:|\n| long |  1 |") { "the editor shows the table as « ${shown.text} »" }
     check((0..table.length).all { shown.toNote(shown.toShown(it)) == it }) { "the way between the note and the table shown is lost" }
     return "the tables' setting, written and read back; a table lined up"
+}
+
+// The web server of « Partager par lien / QR code », on 127.0.0.1: its sockets are Ktor's, whose
+// fields ProGuard must not rename
+private suspend fun shareByLink(): String {
+    val bytes = ByteArray(300_000) { (it * 31).toByte() }
+    val texts = LanSharePageTexts("en", title = null, download = "Download", keepOpen = "", sizeOf = { "$it" })
+    val session = LanWebShareServer(hostAddress = { "127.0.0.1" })
+        .open(listOf(LanSharedFile("self test.bin", bytes.size.toLong()) { ByteArrayRandomAccessSource(bytes) }), texts)
+    try {
+        val offer = session.offer
+        check(offer is LanWebShareOffer.Serving) { "no server: $offer" }
+        fun read(address: URI): ByteArray = address.toURL().openStream().use { it.readBytes() }
+        return withContext(Dispatchers.IO) {
+            val page = read(URI(offer.url)).decodeToString()
+            val link = checkNotNull(Regex("href=\"([^\"]+)\" download").find(page)) { "no file on the page" }.groupValues[1]
+            check(read(URI(offer.url).resolve(link)).contentEquals(bytes)) { "the file came changed" }
+            "${bytes.size} bytes downloaded from the page"
+        }
+    } finally {
+        session.close()
+    }
 }

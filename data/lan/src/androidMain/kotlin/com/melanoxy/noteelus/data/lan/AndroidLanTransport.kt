@@ -363,6 +363,11 @@ private class AndroidSocketLanConnection(
         }
     }
 
+    // Takes effect at the next frame waited for
+    override fun allowSilence(millis: Int) {
+        runCatching { socket.soTimeout = millis }
+    }
+
     override fun close() {
         runCatching { socket.close() }
     }

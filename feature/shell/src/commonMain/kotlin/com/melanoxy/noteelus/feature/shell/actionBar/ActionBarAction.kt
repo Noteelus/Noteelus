@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.core.platform.LinkBrowserChoice
 import com.melanoxy.noteelus.core.platform.LinkBrowserScope
 import com.melanoxy.noteelus.feature.shell.explorer.ExplorerDrop
 import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
+import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
 
 sealed class ActionBarAction {
     // Spaces (docs/design/spaces.md)
@@ -49,6 +50,9 @@ sealed class ActionBarAction {
     object ShareCurrentNote : ActionBarAction()
     object EmailCurrentNote : ActionBarAction()
     data class EmailExplorerElement(val element: ExplorerElement) : ActionBarAction()
+    // By a link / QR code on the local network, for someone who does not have the app
+    object ShareCurrentNoteByLink : ActionBarAction()
+    data class ShareNoteByLink(val element: NoteElement) : ActionBarAction()
     object EditExplorerSelectedItem : ActionBarAction()
     object DeleteExplorerSelectedItem : ActionBarAction()
     object CreateNewFolder : ActionBarAction()

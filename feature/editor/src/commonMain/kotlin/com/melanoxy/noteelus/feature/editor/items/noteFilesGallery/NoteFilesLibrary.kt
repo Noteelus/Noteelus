@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.feature.editor.items.noteFilesGallery
 
+import com.melanoxy.noteelus.feature.shell.space.LanWebShareDialog
+import com.melanoxy.noteelus.feature.shell.space.LanWebShareContent
+import com.melanoxy.noteelus.data.lan.LanWebShare
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -172,6 +175,8 @@ class GalleryLibrary(
     val onSendDiskFileToLanPeer: ((LanPeer) -> Unit)? = null,
     // Native email sharing for one or more selected files from the Fichiers library
     val onEmailFiles: ((List<GalleryFile>) -> Unit)? = null,
+    // Partager par lien / QR code, for files of the library or of the disk
+    val linkShare: GalleryLinkShare? = null,
     // Targeted cleanup of 0-note remnants (local + Drive) and Drive duplicates (returns cleaned count)
     val onDeleteRemnants: (suspend (List<GalleryFile>) -> Int)? = null,
     val onCleanDriveDuplicates: (suspend (List<GalleryFile>) -> Int)? = null,
@@ -188,6 +193,9 @@ class GalleryLibrary(
     internal var cleanupPrompt by mutableStateOf<LibraryCleanupPrompt?>(null)
     internal var isCleaning by mutableStateOf(false)
 
+    // What a link is being made for: its window shows over the library, which stays under it
+    internal var sharingByLink by mutableStateOf<(suspend () -> LanWebShareContent?)?>(null)
+
     // The side of the border the open note is on: its encrypted container, null for a plain note
     class OpenNote(val containerUuid: String?)
 
@@ -197,6 +205,13 @@ class GalleryLibrary(
         note != null && file.containerUuid == note.containerUuid && file.canInsertIntoNote
     }
 }
+
+// What the library shares by link. pickFromDisk: the files chosen in the system's picker, null when none is
+class GalleryLinkShare(
+    val webShare: LanWebShare,
+    val contentOf: suspend (List<GalleryFile>) -> LanWebShareContent?,
+    val pickFromDisk: suspend () -> LanWebShareContent?,
+)
 
 // Playback and file-opening actions for the files gallery & library: lets videos and sounds play
 // inside NoteeLargeView (including in-memory streaming for open encrypted containers) and opens
@@ -267,6 +282,11 @@ fun NoteFilesLibraryDialog(
         library = library,
         media = media,
     )
+    val linkShare = library.linkShare
+    val sharing = library.sharingByLink
+    if (linkShare != null && sharing != null) {
+        LanWebShareDialog(linkShare.webShare, load = sharing, onClose = { library.sharingByLink = null })
+    }
 }
 
 // ---- THE TAGS THE APP GIVES ----
@@ -894,11 +914,13 @@ internal fun libraryLargeEntries(
     lanPeers: List<LanPeer> = emptyList(),
     onEmailFile: ((GalleryFile) -> Unit)? = null,
     onSendFileToLanPeer: ((GalleryFile, LanPeer) -> Unit)? = null,
+    onShareFileByLink: ((GalleryFile) -> Unit)? = null,
 ): List<NoteeLargeEntry> = files.mapIndexed { index, galleryFile ->
     val attached = galleryAttachedFileOf(galleryFile)
     val canShare = galleryFile.isLocal && !galleryFile.isBroken
     val emailAction: ((NoteeAttachedFile) -> Unit)? = if (canShare && onEmailFile != null) { _ -> onEmailFile(galleryFile) } else null
     val lanSendAction: ((NoteeAttachedFile, LanPeer) -> Unit)? = if (canShare && onSendFileToLanPeer != null) { _, peer -> onSendFileToLanPeer(galleryFile, peer) } else null
+    val linkAction: ((NoteeAttachedFile) -> Unit)? = if (canShare && onShareFileByLink != null) { _ -> onShareFileByLink(galleryFile) } else null
     val kind = when {
         galleryFile.kind == GalleryKind.Gif -> NoteeLargeKind.Gif
         galleryFile.kind == GalleryKind.Video -> NoteeLargeKind.Video
@@ -924,6 +946,7 @@ internal fun libraryLargeEntries(
             onEmailAttachment = emailAction,
             lanPeers = lanPeers,
             onSendToLanPeer = lanSendAction,
+            onShareByLink = linkAction,
         )
         galleryFile.kind == GalleryKind.Sound -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Audio,
@@ -942,6 +965,7 @@ internal fun libraryLargeEntries(
             onEmailAttachment = emailAction,
             lanPeers = lanPeers,
             onSendToLanPeer = lanSendAction,
+            onShareByLink = linkAction,
         )
         galleryFile.extension.equals("pdf", ignoreCase = true) -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Pdf,
@@ -953,6 +977,7 @@ internal fun libraryLargeEntries(
             onEmailAttachment = emailAction,
             lanPeers = lanPeers,
             onSendToLanPeer = lanSendAction,
+            onShareByLink = linkAction,
         )
         else -> NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.Gallery,
@@ -960,6 +985,7 @@ internal fun libraryLargeEntries(
             onEmailAttachment = emailAction,
             lanPeers = lanPeers,
             onSendToLanPeer = lanSendAction,
+            onShareByLink = linkAction,
         )
     }
     NoteeLargeEntry(LIBRARY_LARGE_KEY, index, attached, kind, uiState)

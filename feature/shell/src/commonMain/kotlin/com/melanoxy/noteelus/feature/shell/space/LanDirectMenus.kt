@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.filekit.core.FileKit
 import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
+import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi
@@ -63,10 +64,10 @@ fun Modifier.onLanSecondaryPress(
 }
 
 /**
- * Opens the system multi-file picker and maps selected files to [LanDirectOutgoingFile].
+ * Opens the system multi-file picker for files of any type.
  */
-suspend fun pickDiskFilesForLanSend(filePicker: FilePicker? = null): List<LanDirectOutgoingFile> {
-    val picked = if (filePicker != null) {
+suspend fun pickDiskFiles(filePicker: FilePicker? = null): List<PlatformFile> =
+    if (filePicker != null) {
         filePicker.pickFiles(emptyList())
     } else {
         FileKit.pickFile(
@@ -74,12 +75,11 @@ suspend fun pickDiskFilesForLanSend(filePicker: FilePicker? = null): List<LanDir
             mode = PickerMode.Multiple(),
         ) ?: emptyList()
     }
-    if (picked.isEmpty()) return emptyList()
-    return picked.map { file ->
-        LanDirectOutgoingFile(
-            displayName = file.name,
-            sizeBytes = file.getSize() ?: 0L,
-            readBytes = { runCatching { file.readBytes() }.getOrNull() },
-        )
+
+/**
+ * Opens the system multi-file picker and maps selected files to [LanDirectOutgoingFile].
+ */
+suspend fun pickDiskFilesForLanSend(filePicker: FilePicker? = null): List<LanDirectOutgoingFile> =
+    pickDiskFiles(filePicker).map { file ->
+        LanDirectOutgoingFile(displayName = file.name) { file.openRandomAccess() }
     }
-}

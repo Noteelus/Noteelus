@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.app.di
 
+import com.melanoxy.noteelus.data.lan.LanWebShareServer
+import com.melanoxy.noteelus.data.lan.LanWebShare
 import com.melanoxy.noteelus.core.platform.AndroidRecoveryKeyPrinter
 import com.melanoxy.noteelus.core.platform.RecoveryKeyPrinter
 import com.melanoxy.noteelus.data.notes.services.AndroidBackupFolder
@@ -156,6 +158,7 @@ actual fun platformModule(
             latestVersionProvider = { (versionFetcher.fetch() as? UpdateFetchResult.Success)?.manifest?.version },
         )
     }
+    single<LanWebShare> { LanWebShareServer() }
     single<LanTransport> {
         AndroidLanTransport(context = androidContext(), settings = get(), scope = get())
     }

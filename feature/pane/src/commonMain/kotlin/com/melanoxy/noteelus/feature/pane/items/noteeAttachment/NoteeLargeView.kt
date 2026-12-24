@@ -807,7 +807,8 @@ private fun NoteeLargeContent(
             ) {
                 val activeEmail = entry.uiState.onEmailAttachment
                 val activeLanSend = entry.uiState.onSendToLanPeer
-                if (activeEmail != null || activeLanSend != null) {
+                val activeLinkShare = entry.uiState.onShareByLink
+                if (activeEmail != null || activeLanSend != null || activeLinkShare != null) {
                     var shareMenuOpen by remember(entry.file.name) { mutableStateOf(false) }
                     Box {
                         LargeButton(
@@ -831,6 +832,7 @@ private fun NoteeLargeContent(
                                     lanPeers = entry.uiState.lanPeers,
                                     onEmail = activeEmail?.let { fn -> { fn(entry.file) } },
                                     onSendLanPeer = activeLanSend?.let { fn -> { peer -> fn(entry.file, peer) } },
+                                    onShareByLink = activeLinkShare?.let { fn -> { fn(entry.file) } },
                                 ),
                             )
                         }
@@ -1647,6 +1649,7 @@ private fun LargePdfBarContent(
             lanPeers = entry.uiState.lanPeers,
             onEmail = entry.uiState.onEmailAttachment?.let { email -> { email(entry.file) } },
             onSendLanPeer = entry.uiState.onSendToLanPeer?.let { send -> { peer -> send(entry.file, peer) } },
+            onShareByLink = entry.uiState.onShareByLink?.let { share -> { share(entry.file) } },
             tint = tint,
             size = 28.dp,
             iconSize = 15.dp,

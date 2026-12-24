@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.feature.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,11 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.platform.NoteSharer
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.data.update.DOWNLOAD_PAGE_URL
+import com.melanoxy.noteelus.core.designsystem.components.SmallActionButton
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
@@ -147,7 +144,7 @@ fun DesktopInstallDialog(
                             verticalArrangement = Arrangement.spacedBy(DefaultPadding),
                         ) {
                             if (canShareDirectly) {
-                                GuideActionButton(
+                                SmallActionButton(
                                     label = stringResource(Res.string.desktop_install_share),
                                     emphasized = true,
                                     onClick = {
@@ -159,14 +156,14 @@ fun DesktopInstallDialog(
                                     },
                                 )
                             }
-                            GuideActionButton(
+                            SmallActionButton(
                                 label = stringResource(
                                     if (copied) Res.string.desktop_install_copied else Res.string.desktop_install_copy,
                                 ),
                                 emphasized = !canShareDirectly,
                                 onClick = copyLink,
                             )
-                            GuideActionButton(
+                            SmallActionButton(
                                 label = stringResource(Res.string.desktop_install_open_page),
                                 onClick = {
                                     val opened = runCatching { uriHandler.openUri(DOWNLOAD_PAGE_URL) }.isSuccess
@@ -191,30 +188,5 @@ fun DesktopInstallDialog(
                 InstallGuideNote(stringResource(Res.string.desktop_install_highlights))
             }
         },
-    )
-}
-
-@Composable
-private fun GuideActionButton(
-    label: String,
-    emphasized: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(8.dp)
-    val bgColor = if (emphasized) Notee.colors.accent.copy(alpha = 0.12f) else Notee.colors.cardBg
-    val borderColor = if (emphasized) Notee.colors.accent.copy(alpha = 0.35f) else Notee.colors.border
-    val textColor = if (emphasized) Notee.colors.accent else Notee.colors.text
-    Text(
-        text = label,
-        maxLines = 1,
-        softWrap = false,
-        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = textColor),
-        modifier = Modifier
-            .clip(shape)
-            .background(bgColor)
-            .border(0.5.dp, borderColor, shape)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }

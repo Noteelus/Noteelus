@@ -350,6 +350,7 @@ private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttac
             lanPeers = uiState.lanPeers,
             onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
             onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+            onShareByLink = uiState.onShareByLink?.let { share -> { share(file) } },
             tint = colors.textMuted,
         )
         AttachmentSaveCopyButton(file = file, onSaveCopy = uiState.onSaveCopy)
@@ -579,6 +580,7 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                 lanPeers = uiState.lanPeers,
                 onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
                 onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+                onShareByLink = uiState.onShareByLink?.let { share -> { share(file) } },
                 tint = Notee.colors.textMuted,
             )
             AttachmentSaveCopyButton(file = file, onSaveCopy = uiState.onSaveCopy)

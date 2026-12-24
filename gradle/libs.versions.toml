@@ -94,6 +94,9 @@ ktor-client-java = { module = "io.ktor:ktor-client-java", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
+# its sockets, which the client brings already: the link of a file shared with someone who does not
+# have the app
+ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 # the Drive sign-in on Android, from Google's Maven
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "play-services-auth" }

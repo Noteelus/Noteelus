@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.app.di
 
+import com.melanoxy.noteelus.data.lan.UnavailableLanWebShare
+import com.melanoxy.noteelus.data.lan.LanWebShare
 import com.melanoxy.noteelus.data.agenda.AgendaReminderNotifier
 import com.melanoxy.noteelus.data.agenda.CalendarApiClient
 import com.melanoxy.noteelus.data.agenda.CalendarAuth
@@ -158,5 +160,6 @@ actual fun platformModule() = module {
         )
     }
     single<LanTransport> { UnavailableLanTransport }
+    single<LanWebShare> { UnavailableLanWebShare }
     single<LanDirectDiskWriter> { UnavailableLanDirectDiskWriter() }
 }

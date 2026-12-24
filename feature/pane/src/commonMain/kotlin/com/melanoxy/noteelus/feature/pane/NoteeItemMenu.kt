@@ -362,7 +362,9 @@ private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMe
     val onEmailAttachment = uiState.onEmailAttachment
     val onSendToLanPeer = uiState.onSendToLanPeer?.takeIf { uiState.lanPeers.isNotEmpty() }
     val onDelete = uiState.onDelete
-    if (onEditCaption == null && onExtractText == null && onSaveCopy == null && onEmailAttachment == null && onSendToLanPeer == null && onDelete == null) return emptyList()
+    if (onEditCaption == null && onExtractText == null && onSaveCopy == null && onEmailAttachment == null && onSendToLanPeer == null &&
+        uiState.onShareByLink == null && onDelete == null
+    ) return emptyList()
     val editCaption = stringResource(Res.string.composition_menu_edit_caption)
     val extractTextLabel = stringResource(Res.string.image_text_action)
     val downloadLabel = stringResource(Res.string.composition_menu_download)
@@ -375,6 +377,7 @@ private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMe
                 lanPeers = uiState.lanPeers,
                 onEmail = onEmailAttachment?.let { email -> { email(file) } },
                 onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
+                onShareByLink = uiState.onShareByLink?.let { share -> { share(file) } },
             ),
             onDelete?.let { del -> paneDeleteEntry { del(file) } },
         )

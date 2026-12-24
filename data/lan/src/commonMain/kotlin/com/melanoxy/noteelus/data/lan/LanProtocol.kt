@@ -10,6 +10,8 @@ const val LAN_PROTOCOL_VERSION = 1
 const val LAN_MAX_FRAME_BYTES = 16 * 1024 * 1024
 const val LAN_ATTACHMENT_CHUNK_BYTES = 256 * 1024
 const val LAN_MAX_ATTACHMENT_BYTES = 150 * 1024 * 1024
+// What one transfer may put into a note: its files go to the sync and the backups from there. A
+// transfer to the disk has no limit but the room left
 const val LAN_MAX_DIRECT_TOTAL_BYTES = 500L * 1024 * 1024
 const val LAN_MAX_DIRECT_FILE_COUNT = 50
 
@@ -26,6 +28,9 @@ data class LanDirectFileMeta(
     val storedName: String? = null,
     val sizeBytes: Long,
 )
+
+fun List<LanDirectFileMeta>.fitInANote(): Boolean =
+    all { it.sizeBytes <= LAN_MAX_ATTACHMENT_BYTES } && sumOf { it.sizeBytes } <= LAN_MAX_DIRECT_TOTAL_BYTES
 
 @Serializable
 data class LanRoomAnnouncement(

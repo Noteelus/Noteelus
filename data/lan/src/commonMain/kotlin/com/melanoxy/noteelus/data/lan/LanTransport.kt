@@ -16,6 +16,10 @@ interface LanConnection {
     val remoteHost: String
     val incoming: Flow<ByteArray>
     suspend fun send(frame: ByteArray)
+
+    // How long the other side may say nothing before it is taken for gone; 0 for as long as it
+    // likes. A space's two sides ping each other, a direct transfer's do not
+    fun allowSilence(millis: Int) {}
     fun close()
 }
 

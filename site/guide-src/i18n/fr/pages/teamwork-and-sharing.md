@@ -36,3 +36,16 @@ Lorsque vos collègues, vos amis ou vos propres appareils partagent le même ré
 ## 3. Envoyer un document fini à n'importe qui
 
 Pour transmettre une note à une personne qui n'utilise pas Noteelus, cliquez sur **Exporter en PDF** ou **Exporter en image** dans la barre de gauche afin de générer un document propre incluant vos tableaux, graphiques et cartes de voyage.
+
+### Partager par lien ou QR code
+
+Quand l'autre personne est sur le même Wi-Fi, elle peut télécharger un fichier ou une note directement depuis votre appareil, sans avoir Noteelus :
+
+1. Ouvrez le menu de partage d'une note, d'une photo, d'une vidéo, d'un document ou d'un fichier de la galerie **Médias**, puis choisissez **Partager par lien / QR code**. Pour un fichier qui n'est pas dans Noteelus, utilisez **Partager un fichier du disque par lien / QR code** dans la galerie **Médias**.
+2. L'autre personne scanne le QR code, ou ouvre le lien dans n'importe quel navigateur, puis clique sur **Télécharger**. Une note arrive en PDF, accompagnée de ses pièces jointes.
+3. Gardez la fenêtre ouverte jusqu'à la fin du téléchargement. Le lien ne fonctionne plus dès que vous la fermez, ou après dix minutes.
+
+Il n'y a pas de limite de taille. Cela fonctionne depuis Mac, Windows, Linux, Android, iPhone et iPad. La version web ne peut pas envoyer de fichiers ainsi, car une page web ne peut pas recevoir de connexions.
+
+> [!warning] Sur un réseau de confiance
+> Le fichier circule en clair sur le réseau local. Évitez les Wi-Fi publics. Beaucoup de réseaux invités empêchent aussi les appareils de se joindre : le lien ne s'ouvre alors pas.

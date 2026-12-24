@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.update.install
+package com.melanoxy.noteelus.core.designsystem.qr
 
 import kotlin.math.abs
 

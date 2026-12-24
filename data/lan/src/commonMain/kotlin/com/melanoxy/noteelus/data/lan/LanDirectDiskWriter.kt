@@ -11,7 +11,26 @@ data class LanDiskSaveResult(
 interface LanDirectDiskWriter {
     val canChooseFolder: Boolean
     fun defaultFolderLabel(): String
-    suspend fun saveFile(fileName: String, bytes: ByteArray, customFolder: String?): LanDiskSaveResult?
+
+    // The room left where the files go; null when it is not known
+    suspend fun freeBytes(customFolder: String?): Long? = null
+
+    // A file to write piece by piece. null when nothing can be written there
+    suspend fun createFile(fileName: String, customFolder: String?): LanDiskFile?
+}
+
+/**
+ * A file being received: under another name, or hidden, until [finish] shows it whole.
+ */
+interface LanDiskFile {
+    // Throws when the disk refuses the bytes
+    suspend fun write(bytes: ByteArray)
+
+    // The name it got, which another file of the same name changes. null when it could not be kept
+    suspend fun finish(): LanDiskSaveResult?
+
+    // Leaves nothing behind. Does nothing once finished
+    fun discard()
 }
 
 private val WINDOWS_RESERVED_NAMES = setOf(
@@ -71,24 +90,38 @@ fun uniqueLanDirectFileName(desired: String, exists: (String) -> Boolean): Strin
 class UnavailableLanDirectDiskWriter : LanDirectDiskWriter {
     override val canChooseFolder: Boolean = false
     override fun defaultFolderLabel(): String = "Downloads"
-    override suspend fun saveFile(fileName: String, bytes: ByteArray, customFolder: String?): LanDiskSaveResult? = null
+    override suspend fun createFile(fileName: String, customFolder: String?): LanDiskFile? = null
 }
 
 class InMemoryLanDirectDiskWriter(
     override val canChooseFolder: Boolean = true,
     private val defaultLabel: String = "Downloads",
+    private val freeBytes: Long? = null,
 ) : LanDirectDiskWriter {
     val savedFiles = linkedMapOf<String, ByteArray>()
     val savedLocations = linkedMapOf<String, String>()
 
     override fun defaultFolderLabel(): String = defaultLabel
 
-    override suspend fun saveFile(fileName: String, bytes: ByteArray, customFolder: String?): LanDiskSaveResult {
-        val safe = sanitizeLanDirectFileName(fileName)
-        val unique = uniqueLanDirectFileName(safe) { it in savedFiles }
-        val location = customFolder?.takeIf { it.isNotBlank() } ?: defaultLabel
-        savedFiles[unique] = bytes.copyOf()
-        savedLocations[unique] = location
-        return LanDiskSaveResult(savedName = unique, locationLabel = location)
+    override suspend fun freeBytes(customFolder: String?): Long? = freeBytes
+
+    override suspend fun createFile(fileName: String, customFolder: String?): LanDiskFile = object : LanDiskFile {
+        private val received = mutableListOf<ByteArray>()
+
+        override suspend fun write(bytes: ByteArray) {
+            received += bytes.copyOf()
+        }
+
+        override suspend fun finish(): LanDiskSaveResult {
+            val whole = ByteArray(received.sumOf { it.size })
+            received.fold(0) { at, piece -> piece.copyInto(whole, at); at + piece.size }
+            val unique = uniqueLanDirectFileName(sanitizeLanDirectFileName(fileName)) { it in savedFiles }
+            val location = customFolder?.takeIf { it.isNotBlank() } ?: defaultLabel
+            savedFiles[unique] = whole
+            savedLocations[unique] = location
+            return LanDiskSaveResult(savedName = unique, locationLabel = location)
+        }
+
+        override fun discard() = received.clear()
     }
 }

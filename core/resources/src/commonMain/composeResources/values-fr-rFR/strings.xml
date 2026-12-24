@@ -2558,7 +2558,6 @@
     <string name="lan_space_peer_unreachable">Pair injoignable sur le réseau</string>
     <string name="lan_send_menu">Envoyer sur le réseau local</string>
     <string name="lan_send_disk_file_menu">Envoyer un fichier du disque</string>
-    <string name="lan_send_waiting">En attente de %1$s pour « %2$s »…</string>
     <string name="lan_send_success">« %1$s » envoyé à %2$s</string>
     <string name="lan_send_declined">%1$s a refusé le transfert</string>
     <string name="lan_send_peer_locked">%1$s est verrouillé et ne peut pas recevoir pour l’instant</string>
@@ -2573,6 +2572,20 @@
     <string name="lan_receive_note_message">%1$s veut vous envoyer la note « %2$s ».</string>
     <string name="lan_receive_note_with_files_message">%1$s veut vous envoyer la note « %2$s » avec %3$d pièce(s) jointe(s) (%4$s).</string>
     <string name="lan_receive_more_files">+%1$d autre(s)</string>
+    <string name="lan_web_share_menu">Partager par lien / QR code</string>
+    <string name="lan_web_share_disk_menu">Partager un fichier du disque par lien / QR code</string>
+    <string name="lan_web_share_title">Partager sur ce réseau</string>
+    <string name="lan_web_share_how">Scannez le code, ou ouvrez le lien dans un navigateur, sur le même Wi-Fi. Noteelus n’est pas nécessaire.</string>
+    <string name="lan_web_share_keep_open">Le lien fonctionne tant que cette fenêtre reste à l’écran, pendant dix minutes. Le fichier circule en clair sur le réseau : évitez les Wi-Fi publics.</string>
+    <string name="lan_web_share_from_encrypted">Ce contenu vient d’un conteneur chiffré. L’autre personne le reçoit en clair.</string>
+    <string name="lan_web_share_no_network">Aucun réseau local trouvé. Connectez cet appareil au même Wi-Fi que l’autre personne, puis réessayez.</string>
+    <string name="lan_web_share_expired">Le lien est fermé.</string>
+    <string name="lan_web_share_new_link">Nouveau lien</string>
+    <string name="lan_web_share_unreadable">Ce fichier ne peut pas être lu sur cet appareil.</string>
+    <string name="lan_web_share_waiting">En attente de l’autre personne…</string>
+    <string name="lan_web_share_running">Téléchargement en cours…</string>
+    <string name="lan_web_share_page_keep_open">Cette page fonctionne tant que le partage est ouvert sur l’appareil de l’expéditeur.</string>
+    <plurals name="lan_web_share_done"><item quantity="one">Téléchargé %1$d fois</item><item quantity="other">Téléchargé %1$d fois</item></plurals>
     <string name="lan_receive_destination_label">Enregistrer dans</string>
     <string name="lan_receive_dest_disk">Enregistrer sur le disque</string>
     <string name="lan_receive_dest_current_note">Ajouter à la note ouverte</string>
@@ -2582,6 +2595,14 @@
     <string name="lan_receive_saved_disk">%1$d fichier(s) de %2$s enregistré(s) dans %3$s</string>
     <string name="lan_receive_saved_note">Enregistré depuis %1$s dans « %2$s »</string>
     <string name="lan_receive_failed">Impossible de recevoir le transfert de %1$s</string>
+    <string name="lan_receive_too_large_for_note">Trop volumineux pour une note : enregistrement sur le disque.</string>
+    <string name="lan_receive_no_space">Pas assez d’espace libre pour recevoir les fichiers de %1$s</string>
+    <string name="lan_send_peer_no_space">%1$s n’a pas assez d’espace libre</string>
+    <string name="lan_send_peer_refuses_size">%1$s n’accepte pas les fichiers aussi volumineux. Mettez Noteelus à jour sur cet appareil.</string>
+    <string name="lan_transfer_sending">Envoi à %1$s</string>
+    <string name="lan_transfer_receiving">Réception depuis %1$s</string>
+    <string name="lan_transfer_waiting">En attente de l’accord de %1$s…</string>
+    <string name="lan_transfer_cancel">Annuler le transfert</string>
     <string name="settings_section_lan">Réseau local (LAN)</string>
     <string name="settings_subtitle_lan">Envoi direct de fichiers et de notes en Wi-Fi</string>
     <string name="settings_section_sharing">Partages</string>

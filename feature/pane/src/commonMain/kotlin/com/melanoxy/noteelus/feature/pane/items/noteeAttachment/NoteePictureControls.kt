@@ -1182,6 +1182,7 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
             lanPeers = uiState.lanPeers,
             onEmail = uiState.onEmailAttachment?.let { onEmail -> { onEmail(file) } },
             onSendLanPeer = uiState.onSendToLanPeer?.let { onSend -> { peer -> onSend(file, peer) } },
+            onShareByLink = uiState.onShareByLink?.let { share -> { share(file) } },
         )
     )
     val delete = uiState.onDelete?.let { onDelete -> listOf(paneDeleteEntry { onDelete(file) }) }.orEmpty()

@@ -36,3 +36,16 @@ Ekip arkadaşlarınız, arkadaşlarınız veya kendi cihazlarınız aynı Wi-Fi 
 ## 3. Tamamlanan Belgeleri Herkese Gönderin
 
 Noteelus'u olmayan birine not göndermek için sol çubukta **PDF olarak dışa aktar** veya **Resim olarak dışa aktar** düğmesine tıklayın; tablolarınız, grafikleriniz ve seyahat haritalarınız dahil temiz bir belge oluşturulur.
+
+### Bağlantı veya QR kodla paylaşma
+
+Diğer kişi aynı Wi-Fi ağındaysa, Noteelus'a sahip olmasa da bir dosyayı veya notu doğrudan cihazınızdan indirebilir:
+
+1. Bir notun, fotoğrafın, videonun, belgenin veya **Medya** galerisindeki bir dosyanın paylaşım menüsünü açın ve **Bağlantı / QR kodu ile paylaş** seçeneğini seçin. Noteelus'ta olmayan bir dosya için **Medya** galerisindeki **Diskten bir dosyayı bağlantı / QR kodu ile paylaş** seçeneğini kullanın.
+2. Diğer kişi QR kodu tarar veya bağlantıyı herhangi bir tarayıcıda açar ve **İndir** düğmesine tıklar. Not, ekli dosyalarıyla birlikte PDF olarak gelir.
+3. İndirme bitene kadar pencereyi açık tutun. Pencereyi kapattığınızda veya on dakika sonra bağlantı çalışmaz.
+
+Boyut sınırı yoktur. Mac, Windows, Linux, Android, iPhone ve iPad'de çalışır. Web sürümü bu şekilde dosya gönderemez, çünkü bir web sayfası bağlantı kabul edemez.
+
+> [!warning] Güvendiğiniz bir ağda kullanın
+> Dosya yerel ağda şifrelenmeden iletilir. Herkese açık Wi-Fi ağlarından kaçının. Birçok misafir ağı cihazların birbirine ulaşmasını da engeller ve bağlantı açılmaz.

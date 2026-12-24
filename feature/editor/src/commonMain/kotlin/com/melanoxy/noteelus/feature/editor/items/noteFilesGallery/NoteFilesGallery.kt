@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.feature.editor.items.noteFilesGallery
 
+import com.melanoxy.noteelus.core.resources.lan_web_share_disk_menu
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.QrCode
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -693,6 +695,7 @@ private fun GalleryContent(
                 lanPeers = lanPeers,
                 onEmailFile = library?.onEmailFiles?.let { email -> { file -> email(listOf(file)) } },
                 onSendFileToLanPeer = library?.onSendFilesToLanPeer?.let { send -> { file, peer -> send(listOf(file), peer) } },
+                onShareFileByLink = library?.linkShare?.let { share -> { file -> library.sharingByLink = { share.contentOf(listOf(file)) } } },
             )
         )
     }
@@ -729,7 +732,8 @@ private fun GalleryContent(
                 if (library != null && !isNarrow && state.files.isNotEmpty()) search(Modifier.padding(end = 10.dp).width(300.dp))
                 val onImport = library?.onImportFiles
                 val onSendDisk = library?.onSendDiskFileToLanPeer
-                if (library != null && (onImport != null || onSendDisk != null)) {
+                val linkShare = library?.linkShare
+                if (library != null && (onImport != null || onSendDisk != null || linkShare != null)) {
                     var actionsMenuOpen by remember { mutableStateOf(false) }
                     val actionsInteraction = remember { MutableInteractionSource() }
                     val actionsHovered by actionsInteraction.collectIsHoveredAsState()
@@ -815,10 +819,22 @@ private fun GalleryContent(
                                     )
                                 }
                             }
+                            val linkDiskEntry = linkShare?.let { share ->
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.lan_web_share_disk_menu),
+                                    icon = ActionbarIconPack.QrCode,
+                                    onClick = {
+                                        headerScope.launch {
+                                            share.pickFromDisk()?.let { picked -> library.sharingByLink = { picked } }
+                                        }
+                                    },
+                                )
+                            }
+                            val shareDiskEntries = listOfNotNull(linkDiskEntry, sendDiskEntry)
                             val menuEntries = buildList<NoteeMenuEntry> {
                                 if (importEntry != null) add(importEntry)
-                                if (importEntry != null && sendDiskEntry != null) add(NoteeMenuEntry.Divider)
-                                if (sendDiskEntry != null) add(sendDiskEntry)
+                                if (importEntry != null && shareDiskEntries.isNotEmpty()) add(NoteeMenuEntry.Divider)
+                                addAll(shareDiskEntries)
                             }
                             NoteeMenu(
                                 expanded = true,
@@ -1374,7 +1390,16 @@ private fun MosaicFiles(
                         val onSendFiles = library?.onSendFilesToLanPeer
                         val onEmailFiles = library?.onEmailFiles
                         val onDeleteStandalone = library?.onDeleteStandalone
+                        val linkShare = library?.linkShare
                         val sendPeersForTile = if (library != null && onSendFiles != null && canShareTile) lanPeers else emptyList()
+                        // The files chosen that can be sent, when this one is among them, or this one alone
+                        val sharedWithThis: () -> List<GalleryFile> = {
+                            if (file.storedName in state.chosen && state.chosen.size > 1) {
+                                state.files.filter { it.storedName in state.chosen && it.isLocal && !it.isBroken }
+                            } else {
+                                listOf(file)
+                            }
+                        }
                         MosaicTile(
                             file = file,
                             state = state,
@@ -1391,20 +1416,18 @@ private fun MosaicFiles(
                             showsItsLock = library != null,
                             lanPeers = sendPeersForTile,
                             onSendLanPeer = if (library != null && onSendFiles != null && canShareTile) { peer ->
-                                val targets = if (file.storedName in state.chosen && state.chosen.size > 1) {
-                                    state.files.filter { it.storedName in state.chosen && it.isLocal && !it.isBroken }
-                                } else {
-                                    listOf(file)
-                                }
+                                val targets = sharedWithThis()
                                 if (targets.isNotEmpty()) onSendFiles(targets, peer)
+                            } else null,
+                            onShareByLink = if (library != null && linkShare != null && canShareTile) {
+                                {
+                                    val targets = sharedWithThis()
+                                    if (targets.isNotEmpty()) library.sharingByLink = { linkShare.contentOf(targets) }
+                                }
                             } else null,
                             onEmailFiles = if (library != null && onEmailFiles != null && canShareTile) {
                                 {
-                                    val targets = if (file.storedName in state.chosen && state.chosen.size > 1) {
-                                        state.files.filter { it.storedName in state.chosen && it.isLocal && !it.isBroken }
-                                    } else {
-                                        listOf(file)
-                                    }
+                                    val targets = sharedWithThis()
                                     if (targets.isNotEmpty()) onEmailFiles(targets)
                                 }
                             } else null,
@@ -1462,6 +1485,7 @@ private fun MosaicTile(
     lanPeers: List<LanPeer> = emptyList(),
     onSendLanPeer: ((LanPeer) -> Unit)? = null,
     onEmailFiles: (() -> Unit)? = null,
+    onShareByLink: (() -> Unit)? = null,
     onDeleteStandalone: (() -> Unit)? = null,
     // The library's: its menu filters the view from this file
     isFilteredFrom: Boolean = false,
@@ -1470,7 +1494,7 @@ private fun MosaicTile(
     val tileInteraction = remember { MutableInteractionSource() }
     val isHovered by hoverInteraction.collectIsHoveredAsState()
     var menuOpen by remember(file.storedName) { mutableStateOf(false) }
-    val hasContextMenu = onOpenButton != null || onEmailFiles != null || onSendLanPeer != null || onDeleteStandalone != null || isFilteredFrom
+    val hasContextMenu = onOpenButton != null || onEmailFiles != null || onShareByLink != null || onSendLanPeer != null || onDeleteStandalone != null || isFilteredFrom
     val spoken = spokenOf(file)
     val shape = RoundedCornerShape(CornerShapeMinSize)
     val inset by animateDpAsState(if (isChosen) 6.dp else 0.dp, tween(durationMillis = 140))
@@ -1682,6 +1706,7 @@ private fun MosaicTile(
                 lanPeers = lanPeers,
                 onEmail = onEmailFiles,
                 onSendLanPeer = onSendLanPeer,
+                onShareByLink = onShareByLink,
             )
             val deleteEntry = onDeleteStandalone?.let { delete ->
                 NoteeMenuEntry.Action(
