@@ -20,6 +20,7 @@ Noteelus combines plain-text writing with live math tables and charts, offline 2
 
 - [Homebrew Tap (macOS)](https://github.com/Noteelus/homebrew-tap): `brew tap noteelus/tap && brew install --cask noteelus`
 - [Scoop Bucket (Windows)](https://github.com/Noteelus/scoop-bucket): `scoop bucket add noteelus https://github.com/Noteelus/scoop-bucket && scoop install noteelus/noteelus`
+- [Snap Store (Linux / Ubuntu)](https://snapcraft.io/noteelus): `sudo snap install noteelus`
 - [AppImageHub (Linux)](https://appimage.github.io/Noteelus/)
 - [itch.io](https://mattazerty.itch.io/noteelus)
 - [OpenDesktop.org](https://www.opendesktop.org/p/2385017/)
