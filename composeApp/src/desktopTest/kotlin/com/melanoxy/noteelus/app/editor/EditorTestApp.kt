@@ -618,8 +618,17 @@ class EditorTestApp(
         assertTrue(met == true, "Timed out waiting until $what")
     }
 
-    suspend fun waitForEditorText(text: String) {
+    suspend fun waitForEditorText(text: String, withThePane: Boolean = true) {
         waitUntil("the editor shows '$text', it shows '$editorText'") { editorText == text }
+        // The pane follows the editor a moment later, on another thread. What a test takes from it
+        // right after (an item, its callbacks) must be of this text: a place of the text before
+        // writes nothing, by design. A second at most; a test that keeps the pane behind on
+        // purpose asks for the editor alone
+        if (!withThePane) return
+        val pane = compositionViewModel.compositionUiState.builtTextStateFlow
+        withTimeoutOrNull(1_000) {
+            while (pane.value?.let { it.text == text && it.bufferId == bufferId } != true) delay(5)
+        }
     }
 
     suspend fun waitForDatabaseText(noteId: Long, text: String) {

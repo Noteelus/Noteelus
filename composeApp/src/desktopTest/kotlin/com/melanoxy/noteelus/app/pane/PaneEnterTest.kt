@@ -491,7 +491,7 @@ class PaneEnterTest {
         readingMillis = 300
         scene!!.pressKey(Key.Enter)
         val added = note.replace("15 novembre\n", "15 novembre\n- \n")
-        app.waitForEditorText(added)
+        app.waitForEditorText(added, withThePane = false)
         repeat(3) { scene!!.renderFrame() }
         assertTrue(app.compositionViewModel.compositionUiState.paneBuiltText() != added, "the pane read the note already")
         scene!!.pressKey(Key.Enter)
