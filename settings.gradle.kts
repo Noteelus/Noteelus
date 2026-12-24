@@ -55,6 +55,7 @@ include(":data:keychain")
 include(":data:mcp")
 include(":feature:shell")
 include(":feature:whiteboard")
+include(":feature:pane")
 
 // What the tests of several modules share: no module's main code uses these
 include(":testing:fixtures")

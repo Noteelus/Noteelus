@@ -22,6 +22,11 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.navigationevent.compose)
+            // androidx.core (the window's insets controller) comes with it
+            implementation(libs.androidx.activity.compose)
+        }
+        wasmJsMain.dependencies {
+            implementation(libs.okio)
         }
     }
 }
