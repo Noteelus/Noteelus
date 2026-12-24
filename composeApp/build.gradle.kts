@@ -299,13 +299,21 @@ kotlin.sourceSets.getByName("desktopMain").resources.srcDir(selfTestResources)
 // (Réglages > Installer sur mon téléphone). Keeping it outside the JAR shrinks composeApp-desktop.jar,
 // speeds up ProGuard/packaging, and lets NTD1 tree deltas copy or patch it independently.
 // It is taken from the release build of androidApp, which this task does not run: when the .apk is
-// not built, nothing is copied and the guide says so. tools/release.sh builds the .apk before any
-// desktop installer.
+// not built, or is one of another version left in the build folder, nothing is copied and the guide
+// says so. tools/release.sh and tools/self-test.sh build the .apk before the desktop app.
 val phoneApkName = "Noteelus.apk.bin"
 val phoneApkResource = tasks.register<Sync>("phoneApkResource") {
     // The name is an input: a copy made under another name is not left in place
     inputs.property("name", phoneApkName)
-    from(rootProject.layout.projectDirectory.file("androidApp/build/outputs/apk/release/androidApp-release.apk")) {
+    val apkFolder = rootProject.layout.projectDirectory.dir("androidApp/build/outputs/apk/release").asFile
+    val ofThisVersion = provider {
+        val built = apkFolder.resolve("output-metadata.json").takeIf { it.isFile }?.readText().orEmpty()
+            .let { Regex("\"versionName\": *\"([^\"]*)\"").find(it)?.groupValues?.get(1) }
+        val version = compose.desktop.application.nativeDistributions.packageVersion
+        if (built != null && built != version) logger.warn("The Android app built is $built, not $version: it is left out of the desktop app")
+        if (built == version) listOf(apkFolder.resolve("androidApp-release.apk")) else emptyList()
+    }
+    from(ofThisVersion) {
         rename { phoneApkName }
         into("install")
     }
@@ -342,7 +350,7 @@ compose.desktop {
             targetFormats(TargetFormat.Pkg, TargetFormat.Deb)
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
-            packageVersion = "1.0.293"
+            packageVersion = "1.0.294"
             // Only the Java modules the app needs go in the installer. The list is a file, shared
             // with the Windows build; a module missing from it only fails when the feature that
             // needs it is first used, so it says why each one is there

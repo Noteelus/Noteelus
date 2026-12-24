@@ -43,6 +43,18 @@ if [ -f "$app_launcher" ] && ! file -b "$app_launcher" | grep -q "$processor"; t
     rm -rf composeApp/build/compose/binaries/main-release/app/Noteelus.app
 fi
 
+# The app carries the Android one of its own version to hand to a phone, built first: a Gradle call
+# for both would assemble the Mac app before the .apk is there. The one of another version, left in
+# the build folder by an earlier build, is never carried
+version="$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' composeApp/build.gradle.kts)"
+apk_folder=androidApp/build/outputs/apk/release
+if ! grep -qs "\"versionName\": *\"$version\"" "$apk_folder/output-metadata.json"; then
+    echo "Building the Android app $version, which the Mac app carries"
+    # shellcheck disable=SC2086
+    ./gradlew :androidApp:assembleRelease ${NOTEELUS_GRADLE_ARGS:-} \
+        || echo "The Android app did not build: this Mac app carries none, its guide « Installer sur mon téléphone » says so"
+fi
+
 # NOTEELUS_GRADLE_ARGS is split on its spaces on purpose: "--max-workers=3 --offline" is two arguments
 # shellcheck disable=SC2086
 JAVA_HOME="$jdk" ./gradlew -Dorg.gradle.java.home="$jdk" :composeApp:createReleaseDistributable ${NOTEELUS_GRADLE_ARGS:-}
