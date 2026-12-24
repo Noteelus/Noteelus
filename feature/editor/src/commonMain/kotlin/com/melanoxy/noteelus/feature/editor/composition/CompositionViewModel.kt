@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor.composition
 
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.feature.pane.CompositionAction
@@ -34,10 +34,10 @@ import com.melanoxy.noteelus.feature.pane.writeIntoBlock
 import com.melanoxy.noteelus.feature.pane.writePaneInsert
 import com.melanoxy.noteelus.feature.pane.writePaneMove
 import com.melanoxy.noteelus.feature.pane.writePanePieceMove
-import com.melanoxy.noteelus.ui.screens.openNoteRemoteCursors
-import com.melanoxy.noteelus.ui.screens.openNoteReadOnly
-import com.melanoxy.noteelus.ui.screens.copyOpenReadOnlyNote
-import com.melanoxy.noteelus.ui.screens.syncSharedLinks
+import com.melanoxy.noteelus.feature.editor.openNoteRemoteCursors
+import com.melanoxy.noteelus.feature.editor.openNoteReadOnly
+import com.melanoxy.noteelus.feature.editor.copyOpenReadOnlyNote
+import com.melanoxy.noteelus.feature.editor.syncSharedLinks
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.data.lan.LanDirectOutgoingFile
@@ -67,7 +67,7 @@ import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.common.platformIsWeb
 import kotlinx.coroutines.flow.update
 import com.melanoxy.noteelus.core.database.model.keysName
-import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
+import com.melanoxy.noteelus.feature.editor.FileDropPlace
 import com.melanoxy.noteelus.core.notee.withNoteeEdits
 import kotlinx.coroutines.flow.asStateFlow
 import com.melanoxy.noteelus.core.notee.noteeParagraphAtTheEndOf
@@ -200,8 +200,8 @@ import com.melanoxy.noteelus.core.notee.noteeParagraphInPlaceOf
 import com.melanoxy.noteelus.core.notee.noteeTitleLevelEdit
 import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
-import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
-import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource
+import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorSource
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
@@ -5364,7 +5364,7 @@ class CompositionViewModel(
         )
     }
 
-    internal fun writeEmbedCaption(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile, caption: String) {
+    fun writeEmbedCaption(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile, caption: String) {
         val place = file.place ?: return
         noteEditorSession.writeIntoBlock(bufferId, paragraph) { current ->
             if (place.lineEnd > current.length) return@writeIntoBlock null
@@ -5466,7 +5466,7 @@ private const val KEY_WEBCLIP_AUTO_RESYNC_NOTES = "webclip_auto_resync_notes"
 
 // A part of the note that fails to become an item is shown as an error line, with its text as typed,
 // so that it does not take the rest of the rendered pane with it
-internal inline fun compositionItemOrError(key: String, raw: String, build: () -> CompositionItem?): CompositionItem? {
+inline fun compositionItemOrError(key: String, raw: String, build: () -> CompositionItem?): CompositionItem? {
     return try {
         build()
     } catch (e: CancellationException) {
@@ -5516,7 +5516,7 @@ private fun apiCardTextOf(problem: NoteeApiProblem): StringResource = when (prob
 
 // The words the values of a note are shown with, in the language of the device: yes and no, and
 // the text of each chip, as « %1$s ? » for #NOM?
-internal data class NoteeValueWords(
+data class NoteeValueWords(
     val yes: String,
     val no: String,
     val chips: Map<NoteeFormulaProblem, String>,
@@ -5542,7 +5542,7 @@ private fun NoteeBlock.Table.shiftedToLocal(): NoteeBlock.Table {
     )
 }
 
-internal suspend fun noteeValueWords() = NoteeValueWords(
+suspend fun noteeValueWords() = NoteeValueWords(
     yes = getString(Res.string.composition_value_yes),
     no = getString(Res.string.composition_value_no),
     chips = NoteeFormulaProblem.entries.mapNotNull { problem -> chipTextOf(problem)?.let { problem to getString(it) } }.toMap(),
@@ -5590,7 +5590,7 @@ private data class LinkedKey(val uuid: String, val updatedMillis: Long, val cont
 
 // What the values of a note show in the pane: a number as 4.7 says, a text as it is, yes or no, a
 // list between [ ] with ; between its items, nothing for empty, or a chip, its code then its words
-internal class NoteeShownValues(val values: NoteeNoteValues, private val words: NoteeValueWords) {
+class NoteeShownValues(val values: NoteeNoteValues, private val words: NoteeValueWords) {
 
     // A $name or a ${formula} of the text, from its source
     fun of(source: String): NoteeShownValue = shownOf(values.valueOfFormula(source))

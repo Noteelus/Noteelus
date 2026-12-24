@@ -33,6 +33,9 @@ import com.melanoxy.noteelus.core.notee.tableOf
 import com.melanoxy.noteelus.core.notee.withNoteeLineEnds
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
+import com.melanoxy.noteelus.feature.editor.composition.NoteeShownValues
+import com.melanoxy.noteelus.feature.editor.composition.NoteeValueWords
+import com.melanoxy.noteelus.feature.editor.composition.noteeEditableText
 import com.melanoxy.noteelus.feature.pane.NOTEE_ATOMIC_TAG
 import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
 import com.melanoxy.noteelus.feature.pane.NoteeShownEditing

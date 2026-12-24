@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor.composition
 
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
@@ -1078,7 +1078,7 @@ internal class AttachmentActions(
     }
 }
 
-internal fun ImageBitmap.encodePosterJpeg(quality: Int = 82): ByteArray? {
+fun ImageBitmap.encodePosterJpeg(quality: Int = 82): ByteArray? {
     if (width <= 0 || height <= 0) return null
     val pixels = IntArray(width * height)
     readArgb(pixels, 0)

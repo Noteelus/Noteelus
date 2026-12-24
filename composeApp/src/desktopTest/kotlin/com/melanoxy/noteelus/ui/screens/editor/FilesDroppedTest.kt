@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.feature.editor.EditorEvent
+import com.melanoxy.noteelus.feature.editor.FileDropPlace
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeGalleryPlace
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.isAnEmptyLine
@@ -16,8 +18,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.components.items.EditorDropLine
-import com.melanoxy.noteelus.ui.components.items.editorDropLineAt
+import com.melanoxy.noteelus.feature.editor.items.EditorDropLine
+import com.melanoxy.noteelus.feature.editor.items.editorDropLineAt
 import com.melanoxy.noteelus.core.notee.NoteeFoldWords
 import com.melanoxy.noteelus.core.notee.format.PENDING_IMPORT_PREFIX
 import com.melanoxy.noteelus.core.notee.format.StoredAttachment

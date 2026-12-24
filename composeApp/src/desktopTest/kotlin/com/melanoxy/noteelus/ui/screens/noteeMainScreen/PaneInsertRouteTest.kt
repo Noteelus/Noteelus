@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.PaneInsertKind
-import com.melanoxy.noteelus.ui.screens.editor.EditorEvent
+import com.melanoxy.noteelus.feature.editor.EditorEvent
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

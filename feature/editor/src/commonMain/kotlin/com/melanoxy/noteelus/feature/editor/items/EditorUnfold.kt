@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.feature.editor.items
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState

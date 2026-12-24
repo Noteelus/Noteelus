@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteExport
+package com.melanoxy.noteelus.feature.editor.items.noteExport
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -78,7 +78,6 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.melanoxy.noteelus.ui.components.NoteExportDialogState
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypeJpg
@@ -246,7 +245,7 @@ fun NoteExportDialog(
 }
 
 @Composable
-internal fun NoteExportDialogCard(
+fun NoteExportDialogCard(
     state: NoteExportDialogState,
     isWide: Boolean,
     dialogWidth: Dp,

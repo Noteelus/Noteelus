@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.toolbar
+package com.melanoxy.noteelus.feature.editor.items.toolbar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll

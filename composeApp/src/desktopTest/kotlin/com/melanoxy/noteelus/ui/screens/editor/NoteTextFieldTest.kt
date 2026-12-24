@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
+import com.melanoxy.noteelus.feature.editor.EditorScreen
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.core.notee.code.parser.ParseResult

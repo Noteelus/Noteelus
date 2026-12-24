@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens
+package com.melanoxy.noteelus.feature.editor
 
 import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor

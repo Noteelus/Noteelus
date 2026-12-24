@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.mediaEditor
+package com.melanoxy.noteelus.feature.editor.items.mediaEditor
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -88,8 +88,8 @@ import com.melanoxy.noteelus.core.platform.ImageEditSpec
 import com.melanoxy.noteelus.core.platform.ImagePreviewData
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.words
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.quiet
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.words
 import com.melanoxy.noteelus.core.designsystem.utils.notSystemGestures
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

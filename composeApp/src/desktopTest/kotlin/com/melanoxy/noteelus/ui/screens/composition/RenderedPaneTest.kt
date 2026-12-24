@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.feature.editor.composition.compositionItemOrError
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.CompositionUiState

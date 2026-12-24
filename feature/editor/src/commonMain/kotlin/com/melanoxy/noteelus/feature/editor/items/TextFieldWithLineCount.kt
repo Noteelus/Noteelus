@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.feature.editor.items
 
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.feature.pane.DrawnRemoteCursor
@@ -51,7 +51,7 @@ import com.melanoxy.noteelus.feature.pane.drawRemoteCursorSelections
 import com.melanoxy.noteelus.feature.pane.editorValueAfterShownEdit
 import com.melanoxy.noteelus.feature.pane.lanPeerColor
 import com.melanoxy.noteelus.feature.pane.shownAnnotated
-import com.melanoxy.noteelus.ui.screens.editor.EditorLinkField
+import com.melanoxy.noteelus.feature.editor.EditorLinkField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,8 +92,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import com.melanoxy.noteelus.core.notee.code.utils.EditorBandTag
-import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionMenu
-import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestions
+import com.melanoxy.noteelus.feature.editor.items.editorSuggestions.EditorSuggestionMenu
+import com.melanoxy.noteelus.feature.editor.items.editorSuggestions.EditorSuggestions
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -1069,7 +1069,7 @@ data class EditorDropLine(val offset: Int, val y: Float)
 // The boundary of whole lines nearest y: above the line under the pointer in its upper half, under
 // it in its lower half. A line the editor wraps is one line here, so files never split it. The
 // layout is that of the text shown, its tables lined up by shown, and the offset the note's
-internal fun editorDropLineAt(layout: TextLayoutResult, text: String, y: Float, shown: NoteeShownText? = null): EditorDropLine {
+fun editorDropLineAt(layout: TextLayoutResult, text: String, y: Float, shown: NoteeShownText? = null): EditorDropLine {
     if (text.isEmpty()) return EditorDropLine(0, 0f)
     val editor = EditorLayout(layout, shown)
     val offset = editor.lineStart(layout.getLineForVerticalPosition(y))

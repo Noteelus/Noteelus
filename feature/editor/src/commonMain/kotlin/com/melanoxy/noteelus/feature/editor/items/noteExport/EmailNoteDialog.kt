@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteExport
+package com.melanoxy.noteelus.feature.editor.items.noteExport
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -50,8 +50,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import com.melanoxy.noteelus.ui.components.EmailNoteAttachmentItem
-import com.melanoxy.noteelus.ui.components.EmailNoteDialogState
 import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.feature.editor.items
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.CornerRadius

@@ -44,9 +44,9 @@ import com.melanoxy.noteelus.feature.pane.items.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.feature.pane.items.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.feature.pane.items.noteeVariable.NoteeVariableUiState
 import com.melanoxy.noteelus.feature.pane.CompositionItem
-import com.melanoxy.noteelus.ui.screens.composition.NoteeShownValues
+import com.melanoxy.noteelus.feature.editor.composition.NoteeShownValues
 import com.melanoxy.noteelus.feature.pane.noteeStyledText
-import com.melanoxy.noteelus.ui.screens.composition.noteeValueWords
+import com.melanoxy.noteelus.feature.editor.composition.noteeValueWords
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
 import com.melanoxy.noteelus.core.notee.code.theme.codeThemeOf

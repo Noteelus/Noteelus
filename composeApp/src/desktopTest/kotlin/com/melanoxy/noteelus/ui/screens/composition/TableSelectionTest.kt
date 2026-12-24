@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.typed
-import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
+import com.melanoxy.noteelus.feature.editor.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

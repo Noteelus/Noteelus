@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.drive
+package com.melanoxy.noteelus.feature.editor
 
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
@@ -777,7 +777,7 @@ class NoteMediaStorageSyncTest {
             }
             assertEquals(true, waited, "remoteAttachments should hydrate cached MP3 size on startup")
             val knownSizes = restarted.sync.remoteAttachments.value.mapNotNull { (k, v) -> v.sizeBytes?.let { k to it } }.toMap()
-            val items = com.melanoxy.noteelus.ui.screens.composition.attachmentItemsOf(
+            val items = com.melanoxy.noteelus.feature.editor.composition.attachmentItemsOf(
                 key = "test",
                 raw = "![Justice - Starting From Zero]($mp3Name)",
                 storage = restarted.storage,

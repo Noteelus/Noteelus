@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items
+package com.melanoxy.noteelus.feature.editor.items
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown

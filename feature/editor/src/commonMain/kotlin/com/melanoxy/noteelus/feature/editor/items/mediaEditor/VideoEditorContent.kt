@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.mediaEditor
+package com.melanoxy.noteelus.feature.editor.items.mediaEditor
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -125,8 +125,8 @@ import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeTimeOf
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.words
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.quiet
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.words
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
@@ -217,7 +217,7 @@ private class TimelineDropGeometry(
     var scrollX: Float = 0f,
 )
 
-internal fun mapRootPointerToTimelineMs(
+fun mapRootPointerToTimelineMs(
     pointerInRoot: Offset,
     viewportBoundsInRoot: Rect,
     padPx: Float,
@@ -238,7 +238,7 @@ internal fun mapRootPointerToTimelineMs(
     return (frac * durationMs).roundToLong()
 }
 
-internal fun computeDroppedEffectStartMs(
+fun computeDroppedEffectStartMs(
     dropCenterMs: Long,
     durationMs: Long,
     defaultSpanMs: Long = 2_500L,

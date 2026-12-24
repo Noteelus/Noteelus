@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.fileTree
+package com.melanoxy.noteelus.feature.editor.explorer
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding

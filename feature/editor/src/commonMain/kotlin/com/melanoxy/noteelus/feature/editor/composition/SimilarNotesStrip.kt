@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor.composition
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background

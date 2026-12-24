@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
+package com.melanoxy.noteelus.feature.editor.twoPaneLayout
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState

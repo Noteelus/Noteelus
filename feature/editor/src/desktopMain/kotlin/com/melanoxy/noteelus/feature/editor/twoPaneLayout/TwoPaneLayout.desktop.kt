@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
+package com.melanoxy.noteelus.feature.editor.twoPaneLayout
 
 import androidx.compose.runtime.collectAsState
 import com.melanoxy.noteelus.core.resources.footer_lines

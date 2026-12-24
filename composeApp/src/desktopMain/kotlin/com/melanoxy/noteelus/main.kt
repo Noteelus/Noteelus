@@ -41,7 +41,7 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
+import com.melanoxy.noteelus.feature.editor.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.feature.shell.window.MacTitleBar
 import com.melanoxy.noteelus.feature.shell.window.MacTitleBarHeight
 import com.melanoxy.noteelus.feature.shell.window.MacUnifiedTitleBarHeight

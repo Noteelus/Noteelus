@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.editorSuggestions
+package com.melanoxy.noteelus.feature.editor.items.editorSuggestions
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
@@ -93,7 +93,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Variable
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.World
-import com.melanoxy.noteelus.ui.screens.composition.prettifyNameOf
+import com.melanoxy.noteelus.feature.editor.composition.prettifyNameOf
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
 import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor

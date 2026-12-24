@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
@@ -28,7 +28,7 @@ import com.melanoxy.noteelus.feature.pane.writeIntoResolvedBlockOfNoteWithVersio
 
 // A text of the pane that can be typed in, with its styles, and tagged where the caret steps over a
 // value as one character
-internal fun noteeEditableText(source: String, valueOf: ((String) -> NoteeShownValue)?, colors: NoteeColors): AnnotatedString {
+fun noteeEditableText(source: String, valueOf: ((String) -> NoteeShownValue)?, colors: NoteeColors): AnnotatedString {
     val (inline, map) = parseNoteeInlineWithMap(source, valueOf)
     val styled = noteeStyledTextOf(inline, colors)
     if ((0 until map.size).none { map.isAtomic(it) }) return styled
@@ -46,7 +46,7 @@ internal fun noteeEditableText(source: String, valueOf: ((String) -> NoteeShownV
 
 // What the paragraphs of the pane write into the note: what is typed in one, or a new one at the end
 // of the note. Called on the main thread, where the keys are
-internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
+class NoteeParagraphWriter(private val session: NoteEditorSession) {
 
     // The notes last read for the kind check: the note written by a key is the one the next key reads
     private val blocksCache = PaneBlocksCache()

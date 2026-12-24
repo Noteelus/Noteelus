@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.editor
+package com.melanoxy.noteelus.feature.editor
 
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -45,17 +45,17 @@ import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.dialog_box_edit_before_import
 import com.melanoxy.noteelus.feature.pane.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.feature.pane.searchBar.isOpenedByTheUser
-import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
+import com.melanoxy.noteelus.feature.editor.items.TextFieldWithLineCount
 import com.melanoxy.noteelus.feature.pane.EditorResultsWay
 import com.melanoxy.noteelus.core.notee.NoteeEditorResults
 import kotlinx.coroutines.flow.StateFlow
-import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionChips
-import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEditorSuggestions
+import com.melanoxy.noteelus.feature.editor.items.editorSuggestions.EditorSuggestionChips
+import com.melanoxy.noteelus.feature.editor.items.editorSuggestions.rememberEditorSuggestions
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardNotePickerDialog
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteTabMenuAction
 import com.melanoxy.noteelus.core.designsystem.toolbar.DefaultResponsiveToolbarStyle
-import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
+import com.melanoxy.noteelus.feature.editor.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

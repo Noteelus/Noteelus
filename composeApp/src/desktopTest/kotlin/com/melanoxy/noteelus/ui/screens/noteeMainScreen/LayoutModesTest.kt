@@ -787,7 +787,7 @@ class LayoutModesTest {
         override fun isTraceInProgress() = true
         override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
             val name = info.substringBefore(" (")
-            val isEditor = name.startsWith("com.melanoxy.noteelus.ui.screens.editor.EditorScreen") ||
+            val isEditor = name.startsWith("com.melanoxy.noteelus.feature.editor.EditorScreen") ||
                 listOf("TextFieldWithLineCount", "NoteeTabContent", "ResponsiveToolbar", "TwoPaneLayout").any { name.substringAfterLast('.') == it }
             if (isEditor) editorCompositions.getOrPut(name) { AtomicInteger() }.incrementAndGet()
         }

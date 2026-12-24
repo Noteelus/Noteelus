@@ -143,7 +143,7 @@ import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMap
 import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapPhotoUiState
 import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapUiState
-import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
 import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.feature.pane.LocalPictureLoads

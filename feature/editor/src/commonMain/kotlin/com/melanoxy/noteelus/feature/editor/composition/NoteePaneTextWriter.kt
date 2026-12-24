@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -38,7 +38,7 @@ internal class PaneBlocksCache(private val maxEntries: Int = 3) {
 
 // What the titles, items, quotes, callouts, section titles and code bodies of the pane write into
 // the note, each in its own kind of block (lot 6f). Called on the main thread, where the keys are
-internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
+class NoteePaneTextWriter(private val session: NoteEditorSession) {
 
     private val blocksCache = PaneBlocksCache()
 

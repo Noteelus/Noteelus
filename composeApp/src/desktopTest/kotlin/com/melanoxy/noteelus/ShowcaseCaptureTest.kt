@@ -65,9 +65,9 @@ import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingIslands
 import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMap
 import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapUiState
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLibrary
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.GalleryLibrary
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.NoteFilesGalleryDialog
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.NoteFilesGalleryState
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
 import com.melanoxy.noteelus.feature.pane.LocalWindowTitleBarHostsMaximizedNoteHeader

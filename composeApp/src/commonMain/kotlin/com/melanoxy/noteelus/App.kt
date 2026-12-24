@@ -84,7 +84,7 @@ import com.melanoxy.noteelus.ui.screens.settings.LockSettingsDialogHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictHost
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictQueue
-import com.melanoxy.noteelus.ui.components.items.drive.DriveExitSyncDialog
+import com.melanoxy.noteelus.feature.editor.drive.DriveExitSyncDialog
 import com.melanoxy.noteelus.feature.shell.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.filekit.AppConfiguration

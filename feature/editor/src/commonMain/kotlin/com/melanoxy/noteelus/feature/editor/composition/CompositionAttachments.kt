@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.core.common.FileType

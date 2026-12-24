@@ -1,10 +1,11 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.FileOpener
+import com.melanoxy.noteelus.feature.editor.composition.AttachmentActions
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.core.platform.Sound
 import com.melanoxy.noteelus.core.platform.SoundPlayer

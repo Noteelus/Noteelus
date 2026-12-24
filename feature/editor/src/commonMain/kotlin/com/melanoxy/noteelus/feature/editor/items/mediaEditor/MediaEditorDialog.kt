@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.mediaEditor
+package com.melanoxy.noteelus.feature.editor.items.mediaEditor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -103,10 +103,10 @@ import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.filekit.core.extension
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.noteeTimeOf
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.CONTROL
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.CompactField
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.words
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.CONTROL
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.CompactField
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.quiet
+import com.melanoxy.noteelus.feature.editor.items.noteFilesGallery.words
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft

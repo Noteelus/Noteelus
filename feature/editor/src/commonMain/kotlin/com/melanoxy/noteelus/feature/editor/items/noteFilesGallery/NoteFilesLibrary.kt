@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteFilesGallery
+package com.melanoxy.noteelus.feature.editor.items.noteFilesGallery
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize

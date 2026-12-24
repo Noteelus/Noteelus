@@ -15,6 +15,9 @@ import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.core.common.NativeText
+import com.melanoxy.noteelus.testing.core.dragFilesTo
+import com.melanoxy.noteelus.testing.core.dragLeaves
+import com.melanoxy.noteelus.testing.core.dropFilesAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

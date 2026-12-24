@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.feature.pane.CompositionItem
-import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

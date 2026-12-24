@@ -478,8 +478,12 @@ def rename(graph):
             for package in sorted(whole, key=len, reverse=True):
                 if full == package or full.startswith(package + "."):
                     rest = full[len(package):]
-                    if (package + rest) not in alive or rest == "":
-                        return whole[package] + rest
+                    # A name of a package under it that still has files (a.b.c.Name when a.b moved
+                    # and a.b.c did not) stays as it is
+                    parts = rest.split(".")[1:]
+                    if any((package + "." + ".".join(parts[:n])) in alive for n in range(1, len(parts) + 1)):
+                        return full
+                    return whole[package] + rest
             return full
 
         result = FULL_NAME.sub(as_text, text)

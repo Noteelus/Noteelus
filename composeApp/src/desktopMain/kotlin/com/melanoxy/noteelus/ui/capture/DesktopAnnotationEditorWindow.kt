@@ -125,8 +125,8 @@ import com.melanoxy.noteelus.data.notes.vault.VaultState
 import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
-import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource
+import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorSource
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.theme.LocalCustomColorPalette

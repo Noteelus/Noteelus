@@ -13,7 +13,7 @@ import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
-import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.isActive
 import org.koin.core.module.dsl.viewModel

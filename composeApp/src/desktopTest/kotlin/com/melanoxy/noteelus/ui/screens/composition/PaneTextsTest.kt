@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.core.notee.NoteePaneText
 import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.core.notee.NoteeCalloutType
+import com.melanoxy.noteelus.feature.editor.composition.NoteePaneTextWriter
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.NoteeFocusRequest

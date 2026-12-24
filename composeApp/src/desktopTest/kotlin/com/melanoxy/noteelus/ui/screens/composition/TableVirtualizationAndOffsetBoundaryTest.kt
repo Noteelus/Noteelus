@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
+import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.ItemMenuState

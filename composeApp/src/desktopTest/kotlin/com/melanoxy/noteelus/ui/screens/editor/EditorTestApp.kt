@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.feature.editor.EditorViewModel
 import com.melanoxy.noteelus.feature.pane.NoteSnapshotter
 import com.melanoxy.noteelus.data.notes.services.BackupFolder
 import com.melanoxy.noteelus.data.notes.services.AutoBackup
@@ -50,7 +51,7 @@ import com.melanoxy.noteelus.feature.shell.explorer.FolderElement
 import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.feature.pane.CompositionItem
-import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import com.melanoxy.noteelus.core.notee.NoteeApiFetch
 import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import com.melanoxy.noteelus.core.notee.NoteeApiRequest

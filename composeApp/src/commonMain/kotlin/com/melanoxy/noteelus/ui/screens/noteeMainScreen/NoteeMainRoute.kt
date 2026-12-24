@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
-import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
-import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
+import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
+import com.melanoxy.noteelus.feature.editor.EditorViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable

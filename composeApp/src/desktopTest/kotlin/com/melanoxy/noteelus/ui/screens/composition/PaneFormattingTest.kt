@@ -23,12 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
+import com.melanoxy.noteelus.feature.editor.composition.NoteePaneTextWriter
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
 import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_X
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_Y
-import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
+import com.melanoxy.noteelus.feature.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

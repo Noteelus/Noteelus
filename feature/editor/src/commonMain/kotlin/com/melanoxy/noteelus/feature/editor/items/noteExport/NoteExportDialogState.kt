@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.feature.editor.items.noteExport
 
 import androidx.compose.runtime.getValue
 import com.melanoxy.noteelus.feature.pane.NoteExportOptions

@@ -14,8 +14,8 @@ import com.melanoxy.noteelus.core.platform.evaluateVideoEffectProgress
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.core.filekit.core.platform.util.Platform
 import com.melanoxy.noteelus.core.filekit.core.platform.util.PlatformUtil
-import com.melanoxy.noteelus.ui.components.items.mediaEditor.computeDroppedEffectStartMs
-import com.melanoxy.noteelus.ui.components.items.mediaEditor.mapRootPointerToTimelineMs
+import com.melanoxy.noteelus.feature.editor.items.mediaEditor.computeDroppedEffectStartMs
+import com.melanoxy.noteelus.feature.editor.items.mediaEditor.mapRootPointerToTimelineMs
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.io.path.createTempDirectory

@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.components
 
+import com.melanoxy.noteelus.feature.editor.items.noteExport.EmailNoteAttachmentItem
+import com.melanoxy.noteelus.feature.editor.items.noteExport.EmailNoteDialogState
+import com.melanoxy.noteelus.feature.editor.items.noteExport.NoteExportDialogState
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -97,10 +100,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformLatest
 import com.melanoxy.noteelus.core.resources.shared_with_me_title
-import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteAttachmentLocalStatus
-import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsAttachmentItem
-import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsUiState
-import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsVersionItem
+import com.melanoxy.noteelus.feature.editor.items.noteDetails.NoteAttachmentLocalStatus
+import com.melanoxy.noteelus.feature.editor.items.noteDetails.NoteDetailsAttachmentItem
+import com.melanoxy.noteelus.feature.editor.items.noteDetails.NoteDetailsUiState
+import com.melanoxy.noteelus.feature.editor.items.noteDetails.NoteDetailsVersionItem
 import com.melanoxy.noteelus.feature.shell.noteIconPicker.NoteIconPickerUiState
 import com.melanoxy.noteelus.core.resources.note_version_restored
 import com.melanoxy.noteelus.core.resources.snackbar_media_download_failed

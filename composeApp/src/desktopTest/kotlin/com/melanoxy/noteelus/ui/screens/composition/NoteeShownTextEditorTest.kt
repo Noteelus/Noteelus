@@ -6,6 +6,9 @@ import com.melanoxy.noteelus.core.notee.NoteePaneText
 import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
+import com.melanoxy.noteelus.feature.editor.composition.NoteePaneTextWriter
+import com.melanoxy.noteelus.feature.editor.composition.NoteeParagraphWriter
+import com.melanoxy.noteelus.feature.editor.composition.noteeEditableText
 import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
 import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
 import com.melanoxy.noteelus.feature.pane.NoteeShownKey

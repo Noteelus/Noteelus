@@ -14,10 +14,10 @@ import com.melanoxy.noteelus.core.database.model.allNotes
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
-import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
+import com.melanoxy.noteelus.feature.editor.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
-import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
+import com.melanoxy.noteelus.feature.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState

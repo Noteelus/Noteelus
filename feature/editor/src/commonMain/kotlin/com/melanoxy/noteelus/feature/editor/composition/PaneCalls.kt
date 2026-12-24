@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor.composition
 
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -41,10 +41,10 @@ import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.notes.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
-import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import com.melanoxy.noteelus.feature.pane.PaneNoteHeaderController
-import com.melanoxy.noteelus.ui.screens.composition.encodePosterJpeg
-import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
+import com.melanoxy.noteelus.feature.editor.composition.encodePosterJpeg
+import com.melanoxy.noteelus.feature.editor.EditorViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

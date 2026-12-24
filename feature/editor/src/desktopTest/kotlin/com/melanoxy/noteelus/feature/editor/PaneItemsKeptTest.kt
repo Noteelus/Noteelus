@@ -1,6 +1,8 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.feature.editor
 
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.feature.editor.composition.PaneCalls
+import com.melanoxy.noteelus.feature.editor.composition.PaneItemsKept
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import kotlin.test.Test
 import kotlin.test.assertEquals

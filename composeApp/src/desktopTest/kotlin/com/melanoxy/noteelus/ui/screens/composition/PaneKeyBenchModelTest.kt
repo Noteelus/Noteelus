@@ -9,6 +9,8 @@ import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
+import com.melanoxy.noteelus.feature.editor.composition.noteeEditableText
+import com.melanoxy.noteelus.feature.editor.composition.noteeValueWords
 import com.melanoxy.noteelus.feature.pane.NOTEE_ATOMIC_TAG
 import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
 import com.melanoxy.noteelus.feature.pane.NoteeShownEditing

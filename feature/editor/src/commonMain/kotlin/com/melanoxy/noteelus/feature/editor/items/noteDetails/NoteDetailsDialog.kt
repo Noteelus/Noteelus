@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.noteDetails
+package com.melanoxy.noteelus.feature.editor.items.noteDetails
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

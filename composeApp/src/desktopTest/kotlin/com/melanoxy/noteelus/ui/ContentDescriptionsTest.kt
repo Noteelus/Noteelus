@@ -13,7 +13,7 @@ import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import com.melanoxy.noteelus.core.designsystem.components.CustomSnackbar
 import com.melanoxy.noteelus.core.designsystem.toolbar.DefaultResponsiveToolbarStyle
-import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
+import com.melanoxy.noteelus.feature.editor.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Bookmark

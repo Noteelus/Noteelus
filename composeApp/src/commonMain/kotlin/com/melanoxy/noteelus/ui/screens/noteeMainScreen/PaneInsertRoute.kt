@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
-import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import com.melanoxy.noteelus.feature.pane.PaneInsertKind
-import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
+import com.melanoxy.noteelus.feature.editor.EditorViewModel
 
 // « Insérer » of the pane, from the + under a block or from the block's menu: who writes the kind
 // under the block with this key, or as the first block of a note that has none for null, and where

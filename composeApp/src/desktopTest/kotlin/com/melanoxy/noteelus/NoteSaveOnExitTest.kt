@@ -32,7 +32,7 @@ import com.melanoxy.noteelus.testing.core.FakeFolderDao
 import com.melanoxy.noteelus.testing.core.FakeNoteDao
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.SaveOnExit
-import com.melanoxy.noteelus.ui.components.items.drive.DriveExitSyncDialog
+import com.melanoxy.noteelus.feature.editor.drive.DriveExitSyncDialog
 import androidx.compose.material3.MaterialTheme
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene

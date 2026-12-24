@@ -34,8 +34,8 @@ import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteAttachmentLocalStatus
-import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
+import com.melanoxy.noteelus.feature.editor.items.noteDetails.NoteAttachmentLocalStatus
+import com.melanoxy.noteelus.feature.editor.items.noteDetails.NoteDetailsDialog
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene

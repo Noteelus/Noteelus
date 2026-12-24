@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.editor
+package com.melanoxy.noteelus.feature.editor
 
 sealed class EditorEvent {
     object OpenPickerFiles : EditorEvent()
