@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.agenda
+package com.melanoxy.noteelus.feature.agenda
 
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,11 +17,17 @@ import com.melanoxy.noteelus.core.database.model.NotesTree
 import com.melanoxy.noteelus.core.database.model.SpaceBranch
 import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.core.database.model.ThemeMode
+import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
+import com.melanoxy.noteelus.data.agenda.AgendaDate
+import com.melanoxy.noteelus.data.agenda.AgendaPinnedNoteView
+import com.melanoxy.noteelus.data.agenda.AgendaResolvedNoteInfo
+import com.melanoxy.noteelus.data.agenda.AgendaScheduledSubtaskView
+import com.melanoxy.noteelus.data.agenda.AgendaSubtaskView
+import com.melanoxy.noteelus.data.agenda.AgendaTaskView
+import com.melanoxy.noteelus.data.agenda.AgendaWeekSnapshot
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabUiState
-import com.melanoxy.noteelus.ui.screens.agenda.buildAgendaNoteTabItems
-import com.melanoxy.noteelus.ui.screens.agenda.collectAgendaTabNotes
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.agenda
+package com.melanoxy.noteelus.feature.agenda
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState

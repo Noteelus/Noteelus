@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.keychain
+package com.melanoxy.noteelus.feature.keychain
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -41,7 +41,7 @@ import com.melanoxy.noteelus.core.resources.keychain_settings_section_title
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun KeychainSettingsSection(
+fun KeychainSettingsSection(
     clipboardController: SecureClipboardController?,
     showHeader: Boolean = true,
 ) {

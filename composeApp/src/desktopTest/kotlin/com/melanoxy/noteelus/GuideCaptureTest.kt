@@ -91,11 +91,11 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.feature.shell.actionBar.AgendaEntrySign
 import com.melanoxy.noteelus.feature.shell.actionBar.FilesEntrySign
 import com.melanoxy.noteelus.feature.shell.actionBar.NotesMapEntrySign
-import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapContent
-import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapFilterState
-import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapLabels
-import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapSpaceOption
-import com.melanoxy.noteelus.ui.screens.notesMap.NotesMapViewMode
+import com.melanoxy.noteelus.feature.notesmap.NotesMapContent
+import com.melanoxy.noteelus.feature.notesmap.NotesMapFilterState
+import com.melanoxy.noteelus.feature.notesmap.NotesMapLabels
+import com.melanoxy.noteelus.feature.notesmap.NotesMapSpaceOption
+import com.melanoxy.noteelus.feature.notesmap.NotesMapViewMode
 import com.melanoxy.noteelus.ui.screens.settings.SemanticSettingsSection
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
@@ -144,8 +144,8 @@ import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapPhotoUiState
 import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.feature.pane.items.noteeMap.NoteeMapUiState
 import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorDialog
-import com.melanoxy.noteelus.ui.screens.agenda.AgendaDesktopContent
-import com.melanoxy.noteelus.ui.screens.agenda.AgendaUiCallbacks
+import com.melanoxy.noteelus.feature.agenda.AgendaDesktopContent
+import com.melanoxy.noteelus.feature.agenda.AgendaUiCallbacks
 import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus
@@ -172,7 +172,7 @@ import com.melanoxy.noteelus.feature.whiteboard.WhiteboardRenderAssets
 import com.melanoxy.noteelus.feature.whiteboard.cameraToFitBounds
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
-import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
+import com.melanoxy.noteelus.feature.keychain.KeychainScreen
 import com.melanoxy.noteelus.ui.screens.settings.PhoneInstallDialog
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

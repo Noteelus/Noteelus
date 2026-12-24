@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.keychain
+package com.melanoxy.noteelus.feature.keychain
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,9 +13,6 @@ import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.notes.keychain.PasswordHistoryItem
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.testing.core.TestScene
-import com.melanoxy.noteelus.ui.screens.keychain.KeychainEntryView
-import com.melanoxy.noteelus.ui.screens.keychain.PasswordGeneratorSheet
-import com.melanoxy.noteelus.ui.screens.keychain.QuickFillPaletteContent
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlin.test.Test

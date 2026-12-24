@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.agenda
+package com.melanoxy.noteelus.feature.agenda
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -202,7 +202,7 @@ internal fun AgendaReminderToastCard(
 }
 
 @Composable
-internal fun DesktopAgendaReminderToastWindow(
+fun DesktopAgendaReminderToastWindow(
     batch: AgendaReminderBatch?,
     appearance: UserPreferencesEntity,
     onOpenItem: (AgendaReminderItem) -> Unit,

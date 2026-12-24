@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.agenda
+package com.melanoxy.noteelus.feature.agenda
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor

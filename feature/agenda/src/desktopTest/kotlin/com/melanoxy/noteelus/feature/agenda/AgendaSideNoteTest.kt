@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.agenda
+package com.melanoxy.noteelus.feature.agenda
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,10 +12,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteDestination
-import com.melanoxy.noteelus.ui.screens.agenda.AgendaNoteSplitPane
-import com.melanoxy.noteelus.ui.screens.agenda.AgendaSideNotePanel
-import com.melanoxy.noteelus.ui.screens.agenda.defaultAgendaNoteDestination
+import com.melanoxy.noteelus.data.agenda.AgendaPreferences
+import com.melanoxy.noteelus.data.agenda.MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO
+import com.melanoxy.noteelus.data.agenda.MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking

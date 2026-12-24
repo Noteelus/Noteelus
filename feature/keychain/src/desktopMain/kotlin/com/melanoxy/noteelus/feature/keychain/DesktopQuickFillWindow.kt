@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.keychain
+package com.melanoxy.noteelus.feature.keychain
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +21,12 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.data.keychain.DesktopAutoType
+import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
+import com.melanoxy.noteelus.data.keychain.KeychainRecord
+import com.melanoxy.noteelus.data.keychain.KeychainRepository
+import com.melanoxy.noteelus.data.keychain.SecureClipboardController
+import com.melanoxy.noteelus.data.keychain.TotpGenerator
 import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
@@ -29,7 +35,6 @@ import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.notes.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.notes.vault.VaultAnswer
 import com.melanoxy.noteelus.data.notes.vault.VaultState
-import com.melanoxy.noteelus.ui.screens.keychain.QuickFillPaletteContent
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +46,7 @@ import org.koin.core.Koin
 import kotlin.time.Clock
 
 @Composable
-internal fun DesktopQuickFillWindow(
+fun DesktopQuickFillWindow(
     visible: Boolean,
     onDismiss: () -> Unit,
     appearance: UserPreferencesEntity,

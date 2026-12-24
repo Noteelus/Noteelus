@@ -121,7 +121,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.feature.shell.update.AppUpdateDialog
 import com.melanoxy.noteelus.feature.shell.update.SuppressAppUpdateBanner
-import com.melanoxy.noteelus.ui.screens.keychain.KeychainSettingsSection
+import com.melanoxy.noteelus.feature.keychain.KeychainSettingsSection
 import com.melanoxy.noteelus.core.resources.settings_section_sharing
 import com.melanoxy.noteelus.core.resources.settings_lan_ask_confirm
 import com.melanoxy.noteelus.core.resources.settings_lan_ask_confirm_desc

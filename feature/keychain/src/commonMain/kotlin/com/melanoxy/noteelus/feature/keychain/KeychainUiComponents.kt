@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.keychain
+package com.melanoxy.noteelus.feature.keychain
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

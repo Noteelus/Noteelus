@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.agenda
+package com.melanoxy.noteelus.feature.agenda
 
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.data.agenda.AgendaDate

@@ -182,7 +182,7 @@ import com.melanoxy.noteelus.feature.shell.explorer.explorerRowsPaste
 import com.melanoxy.noteelus.feature.shell.vault.ExitQuestion
 import com.melanoxy.noteelus.data.notes.vault.ExitPass
 import com.melanoxy.noteelus.data.notes.vault.VaultState
-import com.melanoxy.noteelus.ui.screens.keychain.KeychainUiTrigger
+import com.melanoxy.noteelus.feature.keychain.KeychainUiTrigger
 import com.melanoxy.noteelus.core.resources.keychain_export_blocked
 import com.melanoxy.noteelus.core.database.model.BorderCrossing
 import com.melanoxy.noteelus.core.database.model.RowsPaste

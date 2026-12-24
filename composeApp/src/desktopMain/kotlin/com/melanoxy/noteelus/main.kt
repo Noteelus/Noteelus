@@ -94,7 +94,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.agenda.AgendaReminderService
 import com.melanoxy.noteelus.data.agenda.MacNotificationNative
 import com.melanoxy.noteelus.data.drive.DriveSync
-import com.melanoxy.noteelus.ui.agenda.DesktopAgendaReminderToastWindow
+import com.melanoxy.noteelus.feature.agenda.DesktopAgendaReminderToastWindow
 import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
 import com.melanoxy.noteelus.core.platform.MacLoginItemNative
 import com.melanoxy.noteelus.data.semantic.DesktopSemanticCoordinator
@@ -104,7 +104,7 @@ import com.melanoxy.noteelus.data.mcp.MCP_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.runMcpStdioBridge
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.data.keychain.DesktopGlobalHotkey
-import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
+import com.melanoxy.noteelus.feature.keychain.DesktopQuickFillWindow
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.filekit.AppConfiguration

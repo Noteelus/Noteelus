@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.notesMap
+package com.melanoxy.noteelus.feature.notesmap
 
 import android.graphics.RuntimeShader
 import android.os.Build

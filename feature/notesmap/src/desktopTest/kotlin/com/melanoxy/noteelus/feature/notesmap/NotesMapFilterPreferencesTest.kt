@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.notesMap
+package com.melanoxy.noteelus.feature.notesmap
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings

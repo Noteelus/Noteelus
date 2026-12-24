@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.notesMap
+package com.melanoxy.noteelus.feature.notesmap
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
