@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-23T00:00:00Z</updated>
+  <updated>2026-12-24T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.280</id>
+    <title>Noteelus v1.0.280</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.280"/>
+    <summary type="text">- Fixed an issue where adding a new block with + in a single-pane rendered view did not consistently focus the text caret. - Completed modularization of the codebase into 34 dedicated Gradle modules (core, data, feature, composeApp) with verified desktop, Android, iOS, Linux, and web builds.</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.278</id>
     <title>Noteelus v1.0.278</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-17T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.244"/>
     <summary type="text">- Eliminated contour aliasing in Notes Map by increasing the world-space contour texture cache cap to Retina resolution (1024px) with bicubic FilterQuality.High blitting and smoother analytical SkSL anti-aliasing, and tuned the subtle 24dp background dot matrix for both Light and Dark themes.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.243</id>
-    <title>Noteelus v1.0.243</title>
-    <updated>2026-12-17T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.243"/>
-    <summary type="text">- Made Notes Map panning, zooming, hovering, and inspector transitions smooth by caching topographic cluster contours in world space, reusing edge geometry and text layouts across frames, and replacing the heavy graph-paper background grid with a single-call quiet micro-dot matrix.</summary>
   </entry>
 </feed>

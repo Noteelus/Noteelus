@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.280] - 2026-12-24
+- Fixed an issue where adding a new block with `+` in a single-pane rendered view did not consistently focus the text caret.
+- Completed modularization of the codebase into 34 dedicated Gradle modules (`core`, `data`, `feature`, `composeApp`) with verified desktop, Android, iOS, Linux, and web builds.
+
 ## [1.0.278] - 2026-12-23
 - Major performance optimization across rendered views, the editor, media storage, database flows, and search, eliminating lag on heavy notes including large multi-column Notee tables with images and checkboxes.
 - Virtualized large rendered Notee tables to the visible viewport with pre-measured column metrics, per-row state isolation, lazy cell menus and resize grips, and memoized thumbnails.
