@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.282] - 2026-12-24
+- Tablet mode: the editor is now on the left and the note on the right, as on the desktop.
+- Tablet mode: the notes panel no longer covers the screen. It stands beside the note or the editor when one of them has the window, and comes over them, no wider than itself, when both show.
+- Whiteboard on touch screens: a second finger moves and zooms the board without leaving a mark, a stylus draws while a finger moves the board, and the eraser end of a stylus erases.
+- iPhone and iPad: the Agenda has a close button.
+
 ## [1.0.281] - 2026-12-24
 - Added **Tablet mode** on wide Android tablets and iPad with a side-by-side split editor and note preview, two-column **Settings**, a side-by-side **Agenda** day note, and a **Tablet mode** option in Settings.
 - Published Noteelus on the **Ubuntu Snap Store** (`sudo snap install noteelus`) and disabled the built-in self-updater inside Snap packages so `snapd` handles updates cleanly.
