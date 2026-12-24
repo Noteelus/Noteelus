@@ -5,6 +5,11 @@ All notable releases of Noteelus are documented here.
 ## [1.0.283] - 2026-12-24
 - Media: a **Filter** button on the selected file shows the files similar to it, excludes them, or excludes every file a note uses. The same choices are in each file's menu.
 - Media: active filters now stand first in the row of file types, each with a cross to remove it. They add up with one another, with the file types and with the search.
+- Tablet mode: the handle between the editor and the note is the desktop's coral bar with its three grips. A pane that has the window to itself keeps a small tab on the edge, which brings the other one back.
+- Tablet mode: the note has its header as on the desktop, with its title, the note switcher and three dots: note alone, editor alone, full screen.
+- Tablet mode: the editor's tabs and buttons stand in a band that matches the note's header.
+- Tablet mode: a double tap on the note's title in its header renames it, and the on-screen keyboard's Done key confirms.
+- Tablet mode: the notes panel that comes over the editor and the note now sits against the left edge of the screen, from top to bottom, as the drawer does on a phone.
 
 ## [1.0.282] - 2026-12-24
 - Tablet mode: the editor is now on the left and the note on the right, as on the desktop.
