@@ -77,7 +77,6 @@ import com.melanoxy.noteelus.core.notee.NoteeMapView
 import com.melanoxy.noteelus.core.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.core.notee.WorldAtlas
 import com.melanoxy.noteelus.core.notee.formatMapDistance
-import com.melanoxy.noteelus.core.notee.haversineDistanceKm
 import com.melanoxy.noteelus.core.notee.normalizeNoteeMapView
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
@@ -112,7 +111,6 @@ import com.melanoxy.noteelus.core.resources.composition_map_unresolved_place
 import com.melanoxy.noteelus.core.resources.composition_map_zoom_in
 import com.melanoxy.noteelus.core.resources.composition_map_zoom_out
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -521,7 +519,7 @@ private fun NoteeMapSurface(
                         placingMode = false
                         val actions = uiState.actions ?: return@NoteeMapCanvas
                         val iso = atlas.findCountryIso(lon.toFloat(), lat.toFloat())
-                        val nearName = nearestCityName(lat, lon, placeIndex)
+                        val nearName = placeIndex.nearestCity(lat, lon, withinKm = 60.0)?.name
                         val name = nearName
                             ?: atlas.countryName(iso, isFrench).takeIf { it.isNotEmpty() && it != iso }
                             ?: customPointLabel
@@ -1125,19 +1123,4 @@ private fun ZoomMiniBtn(
             style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.textMuted),
         )
     }
-}
-
-private fun nearestCityName(lat: Double, lon: Double, index: MapPlaceIndex): String? {
-    var bestName: String? = null
-    var bestKm = 60.0
-    for (entry in index.entries) {
-        if (entry.isCountry) continue
-        if (abs(entry.lat - lat) > 1.0 || abs(entry.lon - lon) > 1.5) continue
-        val d = haversineDistanceKm(lat, lon, entry.lat, entry.lon)
-        if (d < bestKm) {
-            bestKm = d
-            bestName = entry.name
-        }
-    }
-    return bestName
 }

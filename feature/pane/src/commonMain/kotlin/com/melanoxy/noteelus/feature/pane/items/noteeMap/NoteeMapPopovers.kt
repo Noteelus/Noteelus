@@ -86,7 +86,7 @@ import com.melanoxy.noteelus.core.notee.NoteeMapStyle
 import com.melanoxy.noteelus.core.notee.NoteeMapTimelineMode
 import com.melanoxy.noteelus.core.notee.NoteeMapUnit
 import com.melanoxy.noteelus.core.notee.WorldAtlas
-import com.melanoxy.noteelus.core.notee.haversineDistanceKm
+import com.melanoxy.noteelus.core.notee.mergeMapPlaces
 import com.melanoxy.noteelus.core.filekit.exif.readMapPhotoExif
 import com.melanoxy.noteelus.core.filekit.core.PickerMode
 import com.melanoxy.noteelus.core.filekit.core.PickerType
@@ -117,6 +117,7 @@ import com.melanoxy.noteelus.feature.pane.items.noteeGraph.HeightRow
 import com.melanoxy.noteelus.feature.pane.items.noteeGraph.SheetPosition
 import com.melanoxy.noteelus.feature.pane.items.noteeGraph.TitleField
 import com.melanoxy.noteelus.feature.pane.items.noteeGraph.colorNameOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -135,7 +136,9 @@ import com.melanoxy.noteelus.core.resources.composition_map_kind_3d
 import com.melanoxy.noteelus.core.resources.composition_map_place_on_map
 import com.melanoxy.noteelus.core.resources.composition_map_search_no_results
 import com.melanoxy.noteelus.core.resources.composition_map_search_online
+import com.melanoxy.noteelus.core.resources.composition_map_search_online_failed
 import com.melanoxy.noteelus.core.resources.composition_map_search_online_loading
+import com.melanoxy.noteelus.core.resources.composition_map_search_online_none
 import com.melanoxy.noteelus.core.resources.composition_map_search_placeholder
 import com.melanoxy.noteelus.core.resources.composition_map_settings
 import com.melanoxy.noteelus.core.resources.composition_map_show_graticule
@@ -155,12 +158,14 @@ import com.melanoxy.noteelus.core.resources.composition_map_unit
 import com.melanoxy.noteelus.core.resources.composition_map_delete
 import com.melanoxy.noteelus.core.resources.composition_map_visited_countries
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 private val SheetWindowWidth = 600.dp
 private val SettingsPanelWidth = 340.dp
 private val PanelShape = RoundedCornerShape(12.dp)
 private val SheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+
+// Why an online search shows no place
+private enum class OnlineOutcome { Failed, Nothing }
 
 // ---- ADD STEP POPOVER (HYBRID CITY/COUNTRY SEARCH + PLACE ON MAP + EXIF PHOTO) ----
 
@@ -186,7 +191,8 @@ internal fun NoteeMapAddPopover(
     var query by remember { mutableStateOf("") }
     var onlineResults by remember { mutableStateOf<List<MapPlace>>(emptyList()) }
     var onlineLoading by remember { mutableStateOf(false) }
-    var onlineQueried by remember { mutableStateOf("") }
+    var onlineOutcome by remember { mutableStateOf<OnlineOutcome?>(null) }
+    val resultsScroll = rememberScrollState()
     var exifError by remember { mutableStateOf(false) }
 
     val localResults = remember(query, placeIndex, atlas, isFrench) {
@@ -213,7 +219,7 @@ internal fun NoteeMapAddPopover(
             val fileName = runCatching { picked.name }.getOrNull()?.ifBlank { null } ?: "photo.jpg"
             val stored = actions.onStorePhoto(fileName, bytes) ?: return@launch
             val iso = atlas.findCountryIso(lon.toFloat(), lat.toFloat())
-            val nearest = nearestPlaceName(lat, lon, placeIndex)
+            val nearest = placeIndex.nearestCity(lat, lon, withinKm = 75.0)?.name
             val stopName = nearest
                 ?: atlas.countryName(iso, isFrench).takeIf { it.isNotEmpty() && it != iso }
                 ?: stored.caption.ifBlank { customPointLabel }
@@ -280,27 +286,33 @@ internal fun NoteeMapAddPopover(
                 onValueChange = {
                     query = it
                     exifError = false
-                    if (it.trim() != onlineQueried) onlineResults = emptyList()
+                    onlineResults = emptyList()
+                    onlineOutcome = null
                 },
                 placeholder = stringResource(Res.string.composition_map_search_placeholder),
                 palette = palette,
             )
 
-            val combined = remember(localResults, onlineResults) {
-                (localResults + onlineResults).distinctBy { "${it.name.lowercase()}:${it.iso}:${(it.lat * 10).roundToInt()}:${(it.lon * 10).roundToInt()}" }
-            }
+            // What was just searched online comes first: under the local results it would be out of sight
+            val combined = remember(localResults, onlineResults) { mergeMapPlaces(onlineResults, localResults) }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 216.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(resultsScroll),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (combined.isEmpty() && query.trim().isNotEmpty()) {
+                val message = when {
+                    onlineOutcome == OnlineOutcome.Failed -> stringResource(Res.string.composition_map_search_online_failed)
+                    onlineOutcome == OnlineOutcome.Nothing -> stringResource(Res.string.composition_map_search_online_none, query.trim())
+                    combined.isEmpty() && query.trim().isNotEmpty() -> stringResource(Res.string.composition_map_search_no_results, query.trim())
+                    else -> null
+                }
+                if (message != null) {
                     Text(
-                        text = stringResource(Res.string.composition_map_search_no_results, query.trim()),
-                        style = NoteeStyle().copy(fontSize = 11.sp, color = palette.textHint),
+                        text = message,
+                        style = NoteeStyle().copy(fontSize = 11.sp, color = if (onlineOutcome == null) palette.textHint else palette.textMuted),
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                     )
                 }
@@ -379,10 +391,23 @@ internal fun NoteeMapAddPopover(
                         .clickable(enabled = !onlineLoading, role = Role.Button) {
                             val q = query.trim()
                             onlineLoading = true
-                            onlineQueried = q
                             scope.launch {
-                                val res = runCatching { actions.onSearchOnline(q, isFrench) }.getOrDefault(emptyList())
-                                if (query.trim() == q) onlineResults = res
+                                val found = try {
+                                    actions.onSearchOnline(q, isFrench)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                                if (query.trim() == q) {
+                                    onlineResults = found.orEmpty()
+                                    onlineOutcome = when {
+                                        found == null -> OnlineOutcome.Failed
+                                        found.isEmpty() -> OnlineOutcome.Nothing
+                                        else -> null
+                                    }
+                                    resultsScroll.scrollTo(0)
+                                }
                                 onlineLoading = false
                             }
                         }
@@ -467,21 +492,6 @@ private fun PopoverActionButton(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-private fun nearestPlaceName(lat: Double, lon: Double, index: MapPlaceIndex): String? {
-    var best: MapPlace? = null
-    var bestKm = 75.0
-    for (entry in index.entries) {
-        if (entry.isCountry) continue
-        if (kotlin.math.abs(entry.lat - lat) > 1.2 || kotlin.math.abs(entry.lon - lon) > 1.8) continue
-        val d = haversineDistanceKm(lat, lon, entry.lat, entry.lon)
-        if (d < bestKm) {
-            bestKm = d
-            best = entry
-        }
-    }
-    return best?.name
 }
 
 // ---- VISITED COUNTRIES POPOVER ----

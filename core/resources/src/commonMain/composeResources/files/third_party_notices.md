@@ -349,3 +349,11 @@ SOFTWARE.
   - **Upstream URL**: https://github.com/google/fonts/tree/57661967c8617c151bfbb804945cf64b21d5dad6/ofl/nunito
   - **Licence (SPDX)**: OFL-1.1
   - **Copyright**: `Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)`
+
+## 7. GeoNames (towns of the maps)
+
+- **Path in repository**: `core/resources/src/commonMain/composeResources/files/map/places_index.bin`
+- **Description**: Names, countries and coordinates of the towns of 5,000 inhabitants and more, taken from `cities5000.zip` and converted by `tools/map/build_places_index.py` (fewer columns, rounded coordinates, French names added). The rest of the file comes from Natural Earth (public domain).
+- **Upstream URL**: https://download.geonames.org/export/dump/
+- **Licence (SPDX)**: CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)
+- **Attribution**: GeoNames (https://www.geonames.org/)

@@ -16,7 +16,7 @@ Inside a dedicated **Travel** Space, you can keep each trip structured and easy 
 
 ## Offline 3D Globes & 2D Route Maps
 
-Add an interactive **3D globe** or a **2D route map** directly inside any trip note. World coastlines and **7,467 cities** are bundled inside Noteelus, so maps open and rotate with zero internet connection.
+Add an interactive **3D globe** or a **2D route map** directly inside any trip note. World coastlines and **more than 62,000 cities and towns** are bundled inside Noteelus, so maps open and rotate with zero internet connection.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Switching between a spinning 3D globe and a 2D route map in Noteelus." caption="Switch between a dotted 3D globe and a 2D route map completely offline."}
 

@@ -43,6 +43,7 @@ class NoteeSuggestionTrigger internal constructor(
     internal val rowColumns: List<String> = emptyList(), // in a cell: the columns of its table
     internal val keysWritten: Set<String> = emptySet(), // in {…}: the keys already there
     internal val hasAField: Boolean = false, // in the {…} of a ::var: its name=value is written
+    internal val takesCoords: Boolean = false, // on the name of a stop of a map: its coordinates can go under it
 ) {
     // Whether the choices are names of the note, which take a read of the whole note
     val needsNames: Boolean
@@ -146,7 +147,7 @@ fun noteeSuggestionTriggerAt(text: String, caret: Int): NoteeSuggestionTrigger? 
     }
 
     // Inside a ```map / ```map-3d / ```map-2d block: places after "- ", keys on indented lines, modes after "mode: "
-    mapBodyTrigger(line, lineStart, caret, fence)?.let { return it }
+    mapBodyTrigger(text, line, lineStart, caret, fence)?.let { return it }
 
     return keysTrigger(line, lineStart, caret, fence) ?: valueTrigger(line, lineStart, caret, fence) ?: colourTrigger(line, lineStart, caret, fence)
 }
@@ -325,7 +326,7 @@ private fun colourTrigger(line: String, lineStart: Int, caret: Int, fence: Fence
 }
 
 // Triggers inside an open ```map / ```map-3d / ```map-2d block
-private fun mapBodyTrigger(line: String, lineStart: Int, caret: Int, fence: Fences): NoteeSuggestionTrigger? {
+private fun mapBodyTrigger(text: String, line: String, lineStart: Int, caret: Int, fence: Fences): NoteeSuggestionTrigger? {
     val openKind = fence.openKind ?: return null
     if (noteeMapKindOf(openKind) == null) return null
     if (line.trimStart().startsWith("```")) return null
@@ -357,10 +358,24 @@ private fun mapBodyTrigger(line: String, lineStart: Int, caret: Int, fence: Fenc
     if ((line.startsWith("- ") || line.startsWith("* ")) && '|' !in line) {
         val typed = line.substring(2)
         if (typed.length >= 2 && !typed.startsWith(" ")) {
-            return NoteeSuggestionTrigger(NoteeSuggestionPlace.MapPlace, lineStart, lineStart + 2, caret, typed)
+            return NoteeSuggestionTrigger(
+                NoteeSuggestionPlace.MapPlace, lineStart, lineStart + 2, caret, typed,
+                takesCoords = mapStopTakesCoords(text, caret),
+            )
         }
     }
     return null
+}
+
+// Nothing after the name on its line, and no coordinates under it yet
+private fun mapStopTakesCoords(text: String, caret: Int): Boolean {
+    val lines = text.substring(caret).lineSequence().iterator()
+    if (lines.next().isNotBlank()) return false
+    for (line in lines) {
+        if (!isMapIndentedLine(line)) return true
+        if (line.trim().substringBefore(':').lowercase() in setOf("coords", "coord", "gps", "latlon", "pays", "country", "iso")) return false
+    }
+    return true
 }
 
 // Whether a place of a line is inside `code`
@@ -456,7 +471,7 @@ private fun allChoicesOf(trigger: NoteeSuggestionTrigger, names: List<NoteeDefin
             NoteeSuggestion(name, "$name]", kind = NoteeSuggestionKind.Callout)
         }
         NoteeSuggestionPlace.Keys -> keyChoices(trigger)
-        NoteeSuggestionPlace.MapPlace -> mapPlaceChoices(trigger.typed)
+        NoteeSuggestionPlace.MapPlace -> mapPlaceChoices(trigger.typed, trigger.takesCoords)
         NoteeSuggestionPlace.MapKey -> listOf("date", "mode", "coords", "pays", "note").map { key ->
             NoteeSuggestion(label = "$key:", insert = "$key: ", kind = NoteeSuggestionKind.MapKey)
         }
@@ -473,16 +488,25 @@ private fun allChoicesOf(trigger: NoteeSuggestionTrigger, names: List<NoteeDefin
         NoteeSuggestionPlace.NoteLink -> emptyList()
     }
 
-private fun mapPlaceChoices(typed: String): List<NoteeSuggestion> {
+private fun mapPlaceChoices(typed: String, takesCoords: Boolean): List<NoteeSuggestion> {
     val index = NoteeMapPlaces.cachedOrNull() ?: return emptyList()
     return index.search(typed, limit = 8).map { place ->
         val label = if (place.iso.isNotBlank() && !place.isCountry) "${place.name} (${place.iso})" else place.name
         NoteeSuggestion(
             label = label,
-            insert = place.name,
+            insert = if (takesCoords) mapPlaceInsert(place, index) else place.name,
             kind = NoteeSuggestionKind.MapPlace,
         )
     }
+}
+
+// The name alone when it is enough to find the place again, on any device. Otherwise its coordinates
+// too: "Valence" alone is the Spanish city, and a town of the second list may be unknown elsewhere.
+private fun mapPlaceInsert(place: MapPlace, index: MapPlaceIndex): String {
+    val resolved = index.resolveName(place.name)
+    if (resolved === place && !place.isExtended) return place.name
+    val country = if (place.iso.isEmpty()) "" else "\n  pays: ${place.iso}"
+    return "${place.name}\n  coords: ${formatCoord(place.lat)}, ${formatCoord(place.lon)}$country"
 }
 
 // The names a formula or a $ reads: the columns of the row first, then the note's, or one level

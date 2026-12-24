@@ -15,7 +15,7 @@ A local-first Markdown workspace in Kotlin Multiplatform for **macOS**, **Window
 ## Five Core Ideas
 
 1. **Plain text, zero lock-in**: Notes stay readable as clean Markdown with optional inline calculations (`::var`, `=sum(...)`), collapsible sections, and checklists.
-2. **Offline travel cartography**: Embed dotted 3D globes (`map-3d`) or 2D architectural blueprints (`map-2d`) powered by bundled Natural Earth coastlines and 7,467 cities.
+2. **Offline travel cartography**: Embed dotted 3D globes (`map-3d`) or 2D architectural blueprints (`map-2d`) powered by bundled Natural Earth coastlines and more than 62,000 cities and towns.
 3. **Arc-style Spaces**: Keep Personal, Work, and Travel apart with dedicated folder trees, accent colors, and optional per-Space Google Drive accounts.
 4. **Client-side encrypted containers**: Lock sensitive folders individually with strong authenticated encryption and a one-time recovery key.
 5. **Local-first by default**: No Noteelus account, no Noteelus server, no analytics, and automatic local ZIP backups alongside PDF/PNG/Markdown exports.

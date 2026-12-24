@@ -3328,11 +3328,12 @@ class CompositionViewModel(
         return StoredMapPhoto(storedName = storedName, caption = caption, exif = exif)
     }
 
-    private suspend fun searchOnlineMapPlaces(query: String, french: Boolean): List<MapPlace> =
+    // Null when the search failed or took too long
+    private suspend fun searchOnlineMapPlaces(query: String, french: Boolean): List<MapPlace>? =
         withContext(Dispatchers.Default) {
             withTimeoutOrNull(8_000L) {
                 searchOnlinePlaces(query, apiFetcher, lang = if (french) "fr" else "en")
-            }.orEmpty()
+            }
         }
 
     // An api: the box of its name and host, with ↻, or the card that says why it asks for nothing.

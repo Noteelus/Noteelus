@@ -1391,6 +1391,8 @@
     <string name="composition_map_search_placeholder">Pesquisar cidade ou país…</string>
     <string name="composition_map_search_online">Pesquisar online (OSM)</string>
     <string name="composition_map_search_online_loading">Pesquisando…</string>
+    <string name="composition_map_search_online_failed">A pesquisa online não respondeu. Tente novamente.</string>
+    <string name="composition_map_search_online_none">Nenhum lugar encontrado online para “%1$s”</string>
     <string name="composition_map_search_no_results">Nenhum resultado local para “%1$s”</string>
     <string name="composition_map_source_local">local</string>
     <string name="composition_map_source_online">OSM</string>

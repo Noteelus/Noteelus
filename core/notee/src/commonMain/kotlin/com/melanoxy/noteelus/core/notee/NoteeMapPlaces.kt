@@ -1,7 +1,9 @@
 package com.melanoxy.noteelus.core.notee
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -10,9 +12,13 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.melanoxy.noteelus.core.resources.Res
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 
 // Hybrid city & country search engine for NoteeMap:
-// 1) Local embedded index (places_index.bin: ~7 460 Natural Earth cities & countries, 0 ms offline).
+// 1) Local embedded index (places_index.bin, built by tools/map/build_places_index.py): the Natural Earth
+//    cities & countries, then the GeoNames towns of 5,000 inhabitants and more (CC BY 4.0).
 // 2) On-demand free online Photon (Komoot/OSM) geocoding fallback via Noteelus's existing NoteeApiFetcher.
 
 data class MapPlace(
@@ -25,6 +31,9 @@ data class MapPlace(
     val altNames: String = "",
     val countryLabel: String = "",
     val isOnlineResult: Boolean = false,
+    // A town of the second list, which older versions of the app do not have: a note always carries its
+    // coordinates, or the stop would be missing on a device that is not up to date
+    val isExtended: Boolean = false,
 ) {
     internal val normalizedName: String = normalizePlaceText(name)
     internal val normalizedAlts: List<String> =
@@ -32,6 +41,9 @@ data class MapPlace(
 }
 
 class MapPlaceIndex(val entries: List<MapPlace>) {
+    private val core: List<MapPlace> = entries.filter { !it.isExtended }
+    private val isos: Set<String> = entries.mapNotNullTo(HashSet()) { it.iso.ifEmpty { null } }
+
     private val exactByNorm: Map<String, MapPlace> = buildMap {
         // Entries are pre-sorted descending by relevance/population, so first hit wins.
         for (entry in this@MapPlaceIndex.entries) {
@@ -44,19 +56,22 @@ class MapPlaceIndex(val entries: List<MapPlace>) {
         }
     }
 
-    // Resolves a hand-typed place name (e.g. "- Tokyo" or "- Japon") offline.
+    // Resolves a hand-typed place name (e.g. "- Tokyo" or "- Japon") offline. The first list answers
+    // before the second, whole words included ("Washington" is Washington, D.C.), so that a stop already
+    // in a note stays where it is. Only the first list completes a name: a town of 5,000 inhabitants
+    // that happens to start with the same letters would be a wrong guess.
     fun resolveName(query: String): MapPlace? {
         val norm = normalizePlaceText(query)
         if (norm.isEmpty()) return null
-        exactByNorm[norm]?.let { return it }
-        // Fallback: prefix match on primary name when unambiguous (>= 3 chars)
-        if (norm.length >= 3) {
-            return entries.firstOrNull { it.normalizedName.startsWith(norm) }
-        }
-        return null
+        val exact = exactByNorm[norm]
+        if (norm.length < 3 || exact?.isExtended == false) return exact
+        val words = "$norm "
+        return core.firstOrNull { it.normalizedName.startsWith(words) }
+            ?: exact
+            ?: core.firstOrNull { it.normalizedName.startsWith(norm) }
     }
 
-    // Instant accent-folded search ranking exact -> prefix -> word-start -> substring.
+    // Instant accent-folded search ranking exact -> prefix -> other name -> substring or country.
     fun search(query: String, limit: Int = 8, countryNameOf: (String) -> String = { it }): List<MapPlace> {
         val norm = normalizePlaceText(query)
         if (norm.isEmpty()) {
@@ -66,27 +81,52 @@ class MapPlaceIndex(val entries: List<MapPlace>) {
         val prefix = ArrayList<MapPlace>(limit)
         val altPrefix = ArrayList<MapPlace>(limit)
         val contains = ArrayList<MapPlace>(limit)
+        // Read once per search and not once per town: this runs at each key, on 62,000 towns
+        val isosNamed = isos.filterTo(HashSet()) { normalizePlaceText(countryNameOf(it)).startsWith(norm) }
 
+        // Entries are sorted by relevance, and all of them are read: the town whose name is exactly
+        // what was typed can stand far behind the ones that only start with it
         for (entry in entries) {
-            val n = entry.normalizedName
-            val cNorm = if (entry.iso.isNotEmpty()) normalizePlaceText(countryNameOf(entry.iso)) else ""
+            val name = entry.normalizedName
+            val alts = entry.normalizedAlts
             when {
-                n == norm || entry.normalizedAlts.any { it == norm } -> exact += entry
-                n.startsWith(norm) -> if (prefix.size < limit) prefix += entry
-                entry.normalizedAlts.any { it.startsWith(norm) } -> if (altPrefix.size < limit) altPrefix += entry
-                n.contains(norm) || entry.normalizedAlts.any { it.contains(norm) } || (cNorm.isNotEmpty() && cNorm.startsWith(norm)) ->
-                    if (contains.size < limit) contains += entry
-            }
-            if (exact.size + prefix.size >= limit * 2 && norm.length >= 2) {
-                // Entries are already sorted by population/relevance; stop scanning once top buckets are full
-                if (exact.size + prefix.size >= limit) break
+                name == norm || alts.any { it == norm } -> exact += entry
+                name.startsWith(norm) -> if (prefix.size < limit) prefix += entry
+                alts.any { it.startsWith(norm) } -> if (altPrefix.size < limit) altPrefix += entry
+                contains.size < limit ->
+                    if (entry.iso in isosNamed || name.contains(norm) || alts.any { it.contains(norm) }) contains += entry
             }
         }
         return (exact + prefix + altPrefix + contains).distinctBy { "${it.name}:${it.iso}:${it.isCountry}" }.take(limit)
     }
 
+    // The town a point of the map or a photo is named after. A city of the first list stands for its
+    // suburbs (a photo of Montmartre is of Paris, though Saint-Ouen is closer); elsewhere, the closest town.
+    fun nearestCity(lat: Double, lon: Double, withinKm: Double): MapPlace? {
+        val maxLat = withinKm / 110.0
+        val maxLon = maxLat / cos(lat * PI / 180.0).coerceAtLeast(0.05)
+        var best: MapPlace? = null
+        var bestKm = withinKm
+        var city: MapPlace? = null
+        var cityKm = SUBURBS_KM
+        for (entry in entries) {
+            if (entry.isCountry || abs(entry.lat - lat) > maxLat || abs(entry.lon - lon) > maxLon) continue
+            val km = haversineDistanceKm(lat, lon, entry.lat, entry.lon)
+            if (km < bestKm) {
+                bestKm = km
+                best = entry
+            }
+            if (!entry.isExtended && km < cityKm) {
+                cityKm = km
+                city = entry
+            }
+        }
+        return city ?: best
+    }
+
     companion object {
         val Empty = MapPlaceIndex(emptyList())
+        private const val SUBURBS_KM = 8.0
         private val FEATURED_DEFAULT_ISOS = setOf("FR", "JP", "IT", "ES", "GB", "US", "KR", "PT", "IS", "CA")
     }
 }
@@ -103,69 +143,71 @@ object NoteeMapPlaces {
         return mutex.withLock {
             cached?.let { return it }
             val bytes = Res.readBytes("files/map/places_index.bin")
-            decodeMapPlaceIndex(bytes).also { cached = it }
+            withContext(Dispatchers.Default) { decodeMapPlaceIndex(bytes) }.also { cached = it }
         }
     }
 }
 
+// Format NMP2, written by tools/map/build_places_index.py: one column after the other
 internal fun decodeMapPlaceIndex(bytes: ByteArray): MapPlaceIndex {
-    if (bytes.size < 6 ||
-        bytes[0] != 'N'.code.toByte() || bytes[1] != 'M'.code.toByte() ||
-        bytes[2] != 'P'.code.toByte() || bytes[3] != '1'.code.toByte()
-    ) return MapPlaceIndex.Empty
+    if (bytes.size < 8 || bytes.decodeToString(0, 4) != "NMP2") return MapPlaceIndex.Empty
 
     val r = BinReader(bytes, 4)
-    val count = r.u16()
-    val entries = ArrayList<MapPlace>(count)
-    repeat(count) {
-        if (r.remaining < 13) return@repeat
-        val flags = r.u8()
-        val iso = r.ascii(2).trim().uppercase()
-        val lat = r.i32() / 10000.0
-        val lon = r.i32() / 10000.0
-        val name = r.utf8(r.u8())
-        val alt = r.utf8(r.u8())
-        entries += MapPlace(
-            name = name,
-            iso = iso,
-            lat = lat,
-            lon = lon,
-            isCountry = (flags and 1) != 0,
-            isCapital = (flags and 2) != 0,
-            altNames = alt,
-        )
-    }
-    return MapPlaceIndex(entries)
+    val count = r.i32()
+    val flags = IntArray(count) { r.u8() }
+    val isos = HashMap<String, String>() // one text per country, and not one per town
+    val iso = Array(count) { r.ascii(2).trim().let { code -> isos.getOrPut(code) { code } } }
+    val lat = IntArray(count) { r.i32() }
+    val lon = IntArray(count) { r.i32() }
+    val names = r.utf8(r.i32()).split('\n')
+    val altNames = r.utf8(r.i32()).split('\n')
+    return MapPlaceIndex(
+        List(count) { i ->
+            MapPlace(
+                name = names[i],
+                iso = iso[i],
+                lat = lat[i] / 10000.0,
+                lon = lon[i] / 10000.0,
+                isCountry = (flags[i] and 1) != 0,
+                isCapital = (flags[i] and 2) != 0,
+                altNames = altNames[i],
+                isExtended = (flags[i] and 4) != 0,
+            )
+        },
+    )
 }
 
 // On-demand free online geocoder via Photon (Komoot / OpenStreetMap, no API key required).
 // Reuses Noteelus's existing NoteeApiFetcher so it works across Desktop, Android, iOS & mock tests.
+// Null when Photon gave no answer, which is not the same as a place it does not know.
 suspend fun searchOnlinePlaces(
     query: String,
     fetcher: NoteeApiFetcher,
     lang: String = "fr",
     limit: Int = 6,
-): List<MapPlace> {
+): List<MapPlace>? {
     val trimmed = query.trim()
     if (trimmed.length < 2) return emptyList()
     val encoded = percentEncodeQuery(trimmed)
     val photonLang = if (lang.startsWith("fr", ignoreCase = true)) "fr" else "en"
-    val url = "https://photon.komoot.io/api/?q=$encoded&limit=$limit&lang=$photonLang"
+    // More than are shown: the streets and the bus stops of the same name often come first
+    val url = "https://photon.komoot.io/api/?q=$encoded&limit=${limit * 3}&lang=$photonLang"
     val request = NoteeApiRequest(
         name = "map_geocode",
         host = "photon.komoot.io",
         url = url,
         headers = listOf("User-Agent" to "Noteelus/1.0"),
     )
-    val answer = fetcher.get(request) as? NoteeApiFetch.Answer ?: return emptyList()
-    return parsePhotonResponse(answer.text)
+    val answer = fetcher.get(request) as? NoteeApiFetch.Answer ?: return null
+    return parsePhotonResponse(answer.text)?.take(limit)
 }
 
-internal fun parsePhotonResponse(jsonText: String): List<MapPlace> {
-    val root = runCatching { Json.parseToJsonElement(jsonText).jsonObject }.getOrNull() ?: return emptyList()
-    val features = root["features"] as? JsonArray ?: return emptyList()
-    val out = ArrayList<MapPlace>(features.size)
-    val seen = HashSet<String>()
+// The places of the answer in Photon's order, the ones one travels to before the streets, shops and stops
+internal fun parsePhotonResponse(jsonText: String): List<MapPlace>? {
+    val root = runCatching { Json.parseToJsonElement(jsonText).jsonObject }.getOrNull() ?: return null
+    val features = root["features"] as? JsonArray ?: return null
+    val places = ArrayList<MapPlace>(features.size)
+    val others = ArrayList<MapPlace>(features.size)
     for (el in features) {
         val obj = el as? JsonObject ?: continue
         val props = obj["properties"] as? JsonObject ?: continue
@@ -174,27 +216,51 @@ internal fun parsePhotonResponse(jsonText: String): List<MapPlace> {
         if (coords.size < 2) continue
         val lon = coords[0].jsonPrimitive.doubleOrNull ?: continue
         val lat = coords[1].jsonPrimitive.doubleOrNull ?: continue
-        val name = props["name"]?.jsonPrimitive?.content?.trim().orEmpty()
+        fun text(key: String) = props[key]?.jsonPrimitive?.content?.trim().orEmpty()
+        val name = text("name")
         if (name.isEmpty()) continue
-        val iso = props["countrycode"]?.jsonPrimitive?.content?.trim()?.uppercase().orEmpty()
-        val country = props["country"]?.jsonPrimitive?.content?.trim().orEmpty()
-        val state = props["state"]?.jsonPrimitive?.content?.trim().orEmpty()
-        val type = props["type"]?.jsonPrimitive?.content?.trim().orEmpty()
-        val dedup = "${name.lowercase()}:$iso:${(lat * 20).toInt()}:${(lon * 20).toInt()}"
-        if (!seen.add(dedup)) continue
-        val subtitle = listOfNotNull(state.takeIf { it.isNotEmpty() && !it.equals(name, ignoreCase = true) }, country.takeIf { it.isNotEmpty() }).joinToString(", ")
-        out += MapPlace(
+        val state = text("state").ifEmpty { text("county") } // no state in Norway or Iceland
+        val subtitle = listOfNotNull(
+            state.takeIf { it.isNotEmpty() && !it.equals(name, ignoreCase = true) },
+            text("country").takeIf { it.isNotEmpty() },
+        ).joinToString(", ")
+        val place = MapPlace(
             name = name,
-            iso = iso,
+            iso = text("countrycode").uppercase(),
             lat = lat,
             lon = lon,
-            isCountry = type == "country",
+            isCountry = text("type") == "country",
             countryLabel = subtitle,
             isOnlineResult = true,
         )
+        if (isPlaceToVisit(text("osm_key"), text("osm_value"))) places += place else others += place
     }
-    return out
+    return mergeMapPlaces(places, others)
 }
+
+private fun isPlaceToVisit(key: String, value: String): Boolean = when (key) {
+    "place", "boundary", "natural", "historic", "waterway", "aeroway" -> true
+    "tourism" -> value in setOf("attraction", "museum", "viewpoint", "theme_park", "zoo", "gallery", "aquarium")
+    "leisure" -> value in setOf("park", "nature_reserve", "garden")
+    "" -> true // an answer without the kind of the place
+    else -> false
+}
+
+// The two lists one after the other. A place of the same name a few kilometers away is the same place:
+// Photon gives a town and its district, and the embedded index knows it too.
+fun mergeMapPlaces(first: List<MapPlace>, second: List<MapPlace>): List<MapPlace> {
+    val merged = ArrayList<MapPlace>(first.size + second.size)
+    for (place in first.asSequence() + second.asSequence()) {
+        val known = merged.any {
+            it.normalizedName == place.normalizedName && it.iso == place.iso && it.isCountry == place.isCountry &&
+                (it.isCountry || haversineDistanceKm(it.lat, it.lon, place.lat, place.lon) < SAME_PLACE_KM)
+        }
+        if (!known) merged += place
+    }
+    return merged
+}
+
+private const val SAME_PLACE_KM = 15.0
 
 private fun percentEncodeQuery(text: String): String {
     val bytes = text.encodeToByteArray()
@@ -214,28 +280,43 @@ private fun percentEncodeQuery(text: String): String {
     return sb.toString()
 }
 
+private val FoldedLetters: Map<Char, Char> = buildMap {
+    fun fold(letters: String, to: Char) = letters.forEach { put(it, to) }
+    fold("àáâãäåāăąǎảạấầẩẫậắằẳẵặə", 'a')
+    fold("çćčĉċ", 'c')
+    fold("đðďḍḏ", 'd')
+    fold("èéêëēĕęěėẹẻẽếềểễệḗ", 'e')
+    fold("ğģġĝǧ", 'g')
+    fold("ħḩḥḫẖĥ", 'h')
+    fold("ìíîïīĭįıǐĩỉịḯ", 'i')
+    fold("ĵ", 'j')
+    fold("ķḳḵ", 'k')
+    fold("łļľĺḷḻ", 'l')
+    fold("ṃ", 'm')
+    fold("ñńňņṅṇṉ", 'n')
+    fold("òóôõöøōŏőơǒọỏốồổỗộớờởỡợ", 'o')
+    fold("ŕřŗṛṟ", 'r')
+    fold("šśşșŝṣ", 's')
+    fold("ťţțŧṭṯ", 't')
+    fold("ùúûüūŭůűųưǔũụủứừửữự", 'u')
+    fold("ŵ", 'w')
+    fold("ýÿŷỳỷỹỵ", 'y')
+    fold("žźżẓẕ", 'z')
+}
+
 // Pure commonMain accent/diacritic folding for instant French & international city/country search.
 internal fun normalizePlaceText(text: String): String {
     val sb = StringBuilder(text.length)
     var prevSpace = true
     for (ch in text.lowercase()) {
         val mapped = when (ch) {
-            'à', 'á', 'â', 'ã', 'ä', 'å', 'ā', 'ă', 'ą' -> 'a'
-            'ç', 'ć', 'č', 'ĉ' -> 'c'
-            'è', 'é', 'ê', 'ë', 'ē', 'ĕ', 'ę', 'ě' -> 'e'
-            'ì', 'í', 'î', 'ï', 'ī', 'ĭ', 'į', 'ı' -> 'i'
-            'ñ', 'ń', 'ň', 'ņ' -> 'n'
-            'ò', 'ó', 'ô', 'õ', 'ö', 'ø', 'ō', 'ŏ' -> 'o'
-            'ù', 'ú', 'û', 'ü', 'ū', 'ŭ', 'ů' -> 'u'
-            'ý', 'ÿ' -> 'y'
-            'ž', 'ź', 'ż' -> 'z'
-            'š', 'ś', 'ş' -> 's'
-            'ł' -> 'l'
-            'đ', 'ð' -> 'd'
+            in FoldedLetters -> FoldedLetters.getValue(ch)
             'œ' -> { sb.append("oe"); prevSpace = false; continue }
             'æ' -> { sb.append("ae"); prevSpace = false; continue }
             'ß' -> { sb.append("ss"); prevSpace = false; continue }
-            '-', '\'', '’', ',', '.', '/', '_' -> ' '
+            '-', '–', '\'', '’', ',', '.', '/', '_' -> ' '
+            // An Arabic or Hawaiian letter nobody types, a mark left by lowercase() (İ) or by a paste
+            '‘', 'ʻ', 'ʼ', 'ʿ', 'ʾ', in '\u0300'..'\u036F', '\u200E', '\u200F' -> continue
             else -> ch
         }
         if (mapped.isWhitespace()) {

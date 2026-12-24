@@ -298,11 +298,12 @@ fun formatNoteeMapStopBlock(
     }
 
     val resolved = if (omitResolvedCoords && cleanName.isNotEmpty()) resolvePlace(cleanName) else null
-    val matchesOfflineIndex = resolved != null &&
+    // A town of the second list keeps its coordinates and its country: see MapPlace.isExtended
+    val matchesOfflineIndex = resolved != null && !resolved.isExtended &&
         haversineDistanceKm(resolved.lat, resolved.lon, stop.lat, stop.lon) <= 8.0
     if (!matchesOfflineIndex) {
         lines += "  coords: ${formatCoord(stop.lat)}, ${formatCoord(stop.lon)}"
-        if (stop.iso.isNotBlank() && (resolved == null || !resolved.iso.equals(stop.iso.trim(), ignoreCase = true))) {
+        if (stop.iso.isNotBlank() && (resolved == null || resolved.isExtended || !resolved.iso.equals(stop.iso.trim(), ignoreCase = true))) {
             lines += "  pays: ${stop.iso.trim().uppercase()}"
         }
     }
@@ -424,7 +425,7 @@ fun noteeMapEmbedsIn(content: String): List<NoteeEmbed> {
     return result
 }
 
-private fun formatCoord(value: Double): String {
+internal fun formatCoord(value: Double): String {
     val scaled = round(value * 10000.0).toLong()
     val neg = scaled < 0
     val absVal = if (neg) -scaled else scaled

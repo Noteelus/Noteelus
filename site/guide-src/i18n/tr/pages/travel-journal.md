@@ -16,7 +16,7 @@ Ayrı bir **Seyahat** Alanı içinde her gezinizi düzenli ve yoldayken kolayca 
 
 ## Çevrimdışı 3D Küreler ve 2D Rota Haritaları
 
-Herhangi bir gezi notunun içine doğrudan etkileşimli bir **3D küre** veya **2D rota haritası** ekleyin. Dünya kıyı şeritleri ve **7.467 şehir** Noteelus'un içinde yerleşiktir; bu sayede haritalar internet bağlantısı olmadan açılır ve döner.
+Herhangi bir gezi notunun içine doğrudan etkileşimli bir **3D küre** veya **2D rota haritası** ekleyin. Dünya kıyı şeritleri ve **62.000'den fazla şehir ve kasaba** Noteelus'un içinde yerleşiktir; bu sayede haritalar internet bağlantısı olmadan açılır ve döner.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Noteelus içinde dönen 3D küre ile 2D rota haritası arasında geçiş yapma." caption="Noktalı 3D küre ile 2D rota haritası arasında tamamen çevrimdışı geçiş yapın."}
 

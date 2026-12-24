@@ -76,8 +76,8 @@ data class NoteeMapActions(
     val onReorderStop: (fromBodyLineIndex: Int, toBodyLineIndex: Int) -> Unit,
     // Stores selected photo bytes into Noteelus's NoteFiles (plain or encrypted container) and returns storedName + EXIF
     val onStorePhoto: suspend (fileName: String, bytes: ByteArray) -> StoredMapPhoto?,
-    // Optional on-demand Photon OSM geocoding fallback
-    val onSearchOnline: suspend (query: String, french: Boolean) -> List<MapPlace>,
+    // On-demand Photon OSM geocoding: null when the search failed, empty when nothing has that name
+    val onSearchOnline: suspend (query: String, french: Boolean) -> List<MapPlace>?,
 )
 
 data class StoredMapPhoto(

@@ -16,7 +16,7 @@
 
 ## 离线 3D 地球仪与 2D 路线图
 
-在任意旅行笔记中直接插入交互式 **3D 地球仪**或 **2D 路线图**。Noteelus 内置全球海岸线数据和 **7,467 座城市**，无需联网即可打开并旋转地图。
+在任意旅行笔记中直接插入交互式 **3D 地球仪**或 **2D 路线图**。Noteelus 内置全球海岸线数据和 **62,000 多座城镇**，无需联网即可打开并旋转地图。
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="在 Noteelus 中切换旋转的 3D 地球仪与 2D 路线图。" caption="完全离线状态下即可在点阵 3D 地球仪与 2D 路线图之间自由切换。"}
 

@@ -330,3 +330,11 @@ SOFTWARE.
 - **Copyright**: **Unconfirmed**
 - **Origin confirmation**: Origin is **unconfirmed**: the file and type names (`Scrollbar`, `ScrollbarAdapter`, `SliderAdapter`, `ScrollbarStyle`, `ScrollOnPressTrack`, `ScrollbarDrag`) resemble the Compose Multiplatform desktop scrollbar (JetBrains, Apache-2.0), but no upstream project, copyright holder, or licence could be confirmed, and the origin of `IndicatorShape.kt` is also unconfirmed.
 - **Per-file headers**: Headers were left as they are; this needs to be resolved by the repository owner.
+
+## 6. GeoNames (towns of the maps)
+
+- **Path in repository**: `core/resources/src/commonMain/composeResources/files/map/places_index.bin`
+- **Description**: Names, countries and coordinates of the towns of 5,000 inhabitants and more, taken from `cities5000.zip` and converted by `tools/map/build_places_index.py` (fewer columns, rounded coordinates, French names added). The rest of the file comes from Natural Earth (public domain).
+- **Upstream URL**: https://download.geonames.org/export/dump/
+- **Licence (SPDX)**: CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)
+- **Attribution**: GeoNames (https://www.geonames.org/)

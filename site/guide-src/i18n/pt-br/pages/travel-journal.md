@@ -16,7 +16,7 @@ Dentro de um Espaço dedicado a **Viagens**, você mantém cada viagem estrutura
 
 ## Globos 3D e mapas de rota 2D offline
 
-Adicione um **globo 3D** interativo ou um **mapa de rota 2D** diretamente dentro de qualquer nota de viagem. As linhas costeiras do mundo e **7.467 cidades** já vêm integradas no Noteelus, então os mapas abrem e giram sem nenhuma conexão com a internet.
+Adicione um **globo 3D** interativo ou um **mapa de rota 2D** diretamente dentro de qualquer nota de viagem. As linhas costeiras do mundo e **mais de 62.000 cidades** já vêm integradas no Noteelus, então os mapas abrem e giram sem nenhuma conexão com a internet.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Alternando entre um globo 3D giratório e um mapa de rota 2D no Noteelus." caption="Alterne entre um globo 3D pontilhado e um mapa de rota 2D totalmente offline."}
 

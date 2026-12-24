@@ -16,7 +16,7 @@ Dans un Espace dédié **Voyages**, chaque séjour reste structuré et facile à
 
 ## Globes 3D et cartes 2D hors ligne
 
-Ajoutez un **globe 3D** interactif ou une **carte 2D** directement dans n'importe quelle note de voyage. Les tracés côtiers du monde entier et **7 467 villes** sont intégrés dans Noteelus : les cartes s'ouvrent et tournent sans aucune connexion internet.
+Ajoutez un **globe 3D** interactif ou une **carte 2D** directement dans n'importe quelle note de voyage. Les tracés côtiers du monde entier et **plus de 62 000 villes** sont intégrés dans Noteelus : les cartes s'ouvrent et tournent sans aucune connexion internet.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Bascule entre un globe 3D rotatif et une carte d'itinéraire 2D dans Noteelus." caption="Passez d'un globe 3D en points à une carte 2D d'itinéraire entièrement hors ligne."}
 

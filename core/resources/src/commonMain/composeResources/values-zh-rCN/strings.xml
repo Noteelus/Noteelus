@@ -1364,6 +1364,8 @@
     <string name="composition_map_search_placeholder">搜索城市或国家/地区…</string>
     <string name="composition_map_search_online">在线搜索 (OSM)</string>
     <string name="composition_map_search_online_loading">正在搜索…</string>
+    <string name="composition_map_search_online_failed">在线搜索没有响应，请重试。</string>
+    <string name="composition_map_search_online_none">在线未找到“%1$s”的相关地点</string>
     <string name="composition_map_search_no_results">本地未找到“%1$s”的匹配项</string>
     <string name="composition_map_source_local">本地</string>
     <string name="composition_map_source_online">OSM</string>

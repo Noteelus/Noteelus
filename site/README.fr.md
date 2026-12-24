@@ -15,7 +15,7 @@ Un carnet Markdown *local-first* en Kotlin Multiplatform pour **macOS**, **Windo
 ## Cinq principes clés
 
 1. **Texte brut, zéro enfermement** : Des notes Markdown lisibles partout avec formules en direct (`::var`, `=sum(...)`), sections pliables et cases interactives.
-2. **Cartographie de voyage hors-ligne** : Globes 3D en trame de points (`map-3d`) et cartes Blueprint 2D (`map-2d`) propulsés par Natural Earth et 7 467 lieux embarqués.
+2. **Cartographie de voyage hors-ligne** : Globes 3D en trame de points (`map-3d`) et cartes Blueprint 2D (`map-2d`) propulsés par Natural Earth, avec plus de 62 000 villes embarquées.
 3. **Espaces à la Arc** : Séparez *Personnel*, *Travail* et *Voyages* avec arborescences dédiées, accents et comptes Google Drive distincts en option.
 4. **Conteneurs chiffrés côté client** : Verrouillez vos dossiers sensibles avec mot de passe dédié et clé de secours affichée une seule fois.
 5. **Local-first par défaut** : Sans compte Noteelus, sans serveur Noteelus, sans télémétrie, avec sauvegardes ZIP locales et exports PDF/PNG/Markdown.

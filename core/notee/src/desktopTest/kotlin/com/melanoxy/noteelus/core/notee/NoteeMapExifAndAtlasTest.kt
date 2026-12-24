@@ -30,7 +30,7 @@ class NoteeMapExifAndAtlasTest {
     @Test
     fun decodesEmbeddedPlacesIndexAndSearchesFrenchAndEnglish() = runBlocking {
         val index = NoteeMapPlaces.load()
-        assertTrue(index.entries.size >= 7000, "Expected >= 7000 indexed places, got ${index.entries.size}")
+        assertTrue(index.entries.size >= 60_000, "Expected >= 60000 indexed places, got ${index.entries.size}")
 
         val paris = index.resolveName("Paris")
         assertNotNull(paris)
@@ -51,6 +51,51 @@ class NoteeMapExifAndAtlasTest {
 
         val londonMatches = index.search("Londres", limit = 5)
         assertTrue(londonMatches.any { it.iso == "GB" })
+    }
+
+    @Test
+    fun findsTheTownsOfTheSecondListWithoutMovingTheStopsOfTheNotes() = runBlocking {
+        val index = NoteeMapPlaces.load()
+        for ((typed, iso) in listOf("Avignon" to "FR", "cannes" to "FR", "Colmar" to "FR", "Sintra" to "PT", "targu mures" to "RO")) {
+            assertEquals(iso, index.search(typed, limit = 7).firstOrNull()?.iso, typed)
+            assertEquals(iso, index.resolveName(typed)?.iso, typed)
+        }
+        assertTrue(index.search("Tolède", limit = 7).any { it.iso == "ES" })
+        assertTrue(index.search("Valence", limit = 7).map { it.iso }.containsAll(listOf("ES", "FR")))
+
+        // What a note already names stays where it was, though a smaller town now has exactly that name
+        assertEquals("US", index.resolveName("Washington")?.iso)
+        assertEquals("ES", index.resolveName("Valence")?.iso)
+        assertEquals("FR", index.resolveName("Poitier")?.iso)
+        // A half-typed name is never completed with a small town
+        assertNull(index.resolveName("Avign"))
+
+        assertEquals("Paris", index.nearestCity(48.8867, 2.3431, withinKm = 75.0)?.name) // Montmartre, closer to Saint-Ouen
+        assertEquals("Avignon", index.nearestCity(43.951, 4.807, withinKm = 75.0)?.name)
+        assertNull(index.nearestCity(-40.0, -30.0, withinKm = 75.0)) // the middle of the ocean
+    }
+
+    @Test
+    fun aTownOfTheSecondListIsWrittenWithItsCoordinates() = runBlocking {
+        val index = NoteeMapPlaces.load()
+        fun written(name: String): String {
+            val place = index.search(name, limit = 1).single()
+            return formatNoteeMapStopBlock(NoteeMapStop(place.name, place.lat, place.lon, place.iso), resolvePlace = index::resolveName)
+        }
+        // An older version of the app on another device only knows the first list
+        assertEquals("- Tokyo", written("Tokyo"))
+        val avignon = written("Avignon")
+        assertTrue("  coords: 43." in avignon && "  pays: FR" in avignon, avignon)
+
+        fun choice(note: String, label: String): String? {
+            val trigger = noteeSuggestionTriggerAt(note, note.indexOf("- ") + 2 + label.substringBefore(" (").length)
+            return noteeSuggestionsOf(assertNotNull(trigger), emptyList(), emptyList())?.choices?.firstOrNull { it.label == label }?.insert
+        }
+        assertEquals("Tokyo", choice("```map-3d\n- Tokyo\n```", "Tokyo (JP)") ?: "Tokyo")
+        val valence = assertNotNull(choice("```map-3d\n- Valence\n```", "Valence (FR)"))
+        assertTrue(valence.startsWith("Valence\n  coords: 44.") && valence.endsWith("\n  pays: FR"), valence)
+        // Coordinates already under the name are not written twice
+        assertEquals("Valence", choice("```map-3d\n- Valence\n  date: 2026-04-02\n  coords: 1.0, 2.0\n```", "Valence (FR)"))
     }
 
     @Test
@@ -78,7 +123,7 @@ class NoteeMapExifAndAtlasTest {
                 return NoteeApiFetch.Answer(fakeJson)
             }
         }
-        val results = searchOnlinePlaces("Kyoto", fetcher, lang = "fr")
+        val results = assertNotNull(searchOnlinePlaces("Kyoto", fetcher, lang = "fr"))
         assertEquals(1, results.size)
         val first = results.single()
         assertEquals("Kyoto", first.name)
@@ -86,6 +131,30 @@ class NoteeMapExifAndAtlasTest {
         assertTrue(first.isOnlineResult)
         assertEquals("Préfecture de Kyoto, Japon", first.countryLabel)
         assertTrue(abs(first.lat - 35.0116) < 0.0001)
+    }
+
+    @Test
+    fun anOnlineSearchPutsThePlacesFirstAndTellsAFailureFromNoResult() = runBlocking {
+        fun feature(name: String, key: String, value: String, lat: Double, lon: Double) =
+            """{"geometry":{"coordinates":[$lon,$lat]},"properties":{"name":"$name","osm_key":"$key","osm_value":"$value","countrycode":"FR","country":"France"}}"""
+        fun answering(answer: NoteeApiFetch) = object : NoteeApiFetcher {
+            override suspend fun get(request: NoteeApiRequest) = answer
+        }
+        val etretat = listOf(
+            feature("Etretat", "information", "guidepost", 49.5267, 0.3100),
+            feature("Etretat Aventure", "tourism", "hotel", 49.70, 0.21),
+            feature("Étretat", "place", "village", 49.7071, 0.2056),
+            feature("Étretat", "boundary", "administrative", 49.71, 0.21),
+        ).joinToString(",", """{"features":[""", "]}")
+        val found = assertNotNull(searchOnlinePlaces("Etretat", answering(NoteeApiFetch.Answer(etretat))))
+        assertEquals("Étretat", found.first().name)
+        assertEquals(1, found.count { it.name == "Étretat" })
+        assertTrue(found.any { it.name == "Etretat Aventure" }) // last, but still there
+
+        assertEquals(emptyList(), searchOnlinePlaces("Xyzzy", answering(NoteeApiFetch.Answer("""{"features":[]}"""))))
+        assertNull(searchOnlinePlaces("Étretat", answering(NoteeApiFetch.NoNetwork)))
+        assertNull(searchOnlinePlaces("Étretat", answering(NoteeApiFetch.HttpError(429))))
+        assertNull(searchOnlinePlaces("Étretat", answering(NoteeApiFetch.Answer("<html>Busy</html>"))))
     }
 
     @Test

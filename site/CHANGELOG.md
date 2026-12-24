@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.285] - 2026-12-24
+- Maps: the search for a stop now knows more than 62,000 cities and towns offline, instead of 7,467. In France, 1,900 towns instead of 61.
+- Maps: a search online shows its results first, with the places before the streets, shops and bus stops of the same name, and says when the service did not answer.
+- Maps: choosing a town in the editor's list writes its coordinates when its name alone is not enough to find it again.
+
 ## [1.0.283] - 2026-12-24
 - Media: a **Filter** button on the selected file shows the files similar to it, excludes them, or excludes every file a note uses. The same choices are in each file's menu.
 - Media: active filters now stand first in the row of file types, each with a cross to remove it. They add up with one another, with the file types and with the search.

@@ -16,7 +16,7 @@ Dentro de un Espacio dedicado a **Viajes**, puedes mantener cada viaje ordenado 
 
 ## Globos 3D y mapas de ruta 2D sin conexión
 
-Añade un **Globo 3D** interactivo o un **Plano 2D** directamente dentro de cualquier nota de viaje. Las líneas de costa del mundo y **7.467 ciudades** vienen incluidas en Noteelus, así que los mapas se abren y giran sin conexión a internet.
+Añade un **Globo 3D** interactivo o un **Plano 2D** directamente dentro de cualquier nota de viaje. Las líneas de costa del mundo y **más de 62.000 ciudades y pueblos** vienen incluidas en Noteelus, así que los mapas se abren y giran sin conexión a internet.
 
 ::video{light="/assets/clips/maps.mp4?v=13" dark="/assets/clips/maps-dark.mp4?v=13" poster-light="/assets/clips/maps.jpg?v=13" poster-dark="/assets/clips/maps-dark.jpg?v=13" alt="Cambio entre un globo 3D giratorio y un mapa de ruta 2D en Noteelus." caption="Cambia entre un globo 3D de puntos y un mapa de ruta 2D totalmente sin conexión."}
 

@@ -1445,6 +1445,8 @@
     <string name="composition_map_search_placeholder">Поиск города или страны…</string>
     <string name="composition_map_search_online">Поиск онлайн (OSM)</string>
     <string name="composition_map_search_online_loading">Поиск…</string>
+    <string name="composition_map_search_online_failed">Поиск онлайн не ответил. Попробуйте ещё раз.</string>
+    <string name="composition_map_search_online_none">Онлайн ничего не найдено для «%1$s»</string>
     <string name="composition_map_search_no_results">Локально ничего не найдено для «%1$s»</string>
     <string name="composition_map_source_local">локально</string>
     <string name="composition_map_source_online">OSM</string>

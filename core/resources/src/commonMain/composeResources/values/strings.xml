@@ -1388,6 +1388,8 @@
     <string name="composition_map_search_placeholder">Search city or country…</string>
     <string name="composition_map_search_online">Search online (OSM)</string>
     <string name="composition_map_search_online_loading">Searching…</string>
+    <string name="composition_map_search_online_failed">The online search did not answer. Try again.</string>
+    <string name="composition_map_search_online_none">No place found online for “%1$s”</string>
     <string name="composition_map_search_no_results">No local match for “%1$s”</string>
     <string name="composition_map_source_local">local</string>
     <string name="composition_map_source_online">OSM</string>

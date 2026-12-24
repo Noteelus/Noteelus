@@ -29,12 +29,15 @@ Dans la continuité exacte de ` ```graph-line ` / ` ```graph-bar ` :
 
 1. **Ressources embarquées (`composeResources/files/map/`)** :
    - `world_geo.bin` (~97 Ko) : 369 côtes extérieures Natural Earth 50m (précision 0.05°, zéro frontière interne parasite), 179 pays (ISO-A2, noms FR/EN, centroïdes, polygones de détection/teinte), et 3 690 points Fibonacci uniformes pré-calculés pour le globe 3D Points.
-   - `places_index.bin` (~168 Ko) : 7 467 villes mondiales + tous les pays triés par pertinence, avec exonymes français et alias anglais pour une recherche instantanée 100 % hors-ligne.
+   - `places_index.bin` (1,44 Mo, 0,84 Mo une fois compressé dans l'app) : 62 786 lieux, écrits par `tools/map/build_places_index.py`. D'abord la première liste (7 467 villes et pays de Natural Earth, avec exonymes français et alias anglais), puis 55 319 villes de plus de 5 000 habitants de GeoNames (CC BY 4.0), les plus peuplées d'abord.
+     - **La première liste ne change jamais** : les notes nomment ses villes sans coordonnées. Elle répond avant la seconde, mots entiers compris (« Washington » reste Washington, D.C.).
+     - **Une ville de la seconde liste est toujours écrite avec `coords:` et `pays:`**, pour qu'un appareil pas encore à jour affiche l'étape.
+     - Une photo ou un point posé à moins de 8 km d'une ville de la première liste prend son nom, sinon celui de la ville la plus proche.
 2. **Couche domaine (`com.melanoxy.noteelus.notee`)** :
    - `NoteeMapFence.kt` : parseur tolérant, calcul de distances Haversine, durée en jours, pays traversés.
    - `NoteeMapSettings.kt` : lecture/réécriture minimale des réglages de fence et mutations d'étapes (ajout, édition, suppression, réordonnancement, ajout/retrait de photos) avec support natif d'*Annuler*.
    - `NoteeMapExif.kt` : parseur EXIF JPEG/TIFF pure Kotlin (`commonMain`) extrayant coordonnées GPS et date de prise de vue à l'import photo.
-   - `NoteeMapWorldData.kt` & `NoteeMapPlaces.kt` : décodeurs binaires + recherche locale insensible aux accents + fallback géocodage en ligne gratuit **Photon OSM** via `NoteeApiFetcher`.
+   - `NoteeMapWorldData.kt` & `NoteeMapPlaces.kt` : décodeurs binaires + recherche locale insensible aux accents + fallback géocodage en ligne gratuit **Photon OSM** via `NoteeApiFetcher`, seulement sur clic. Les lieux passent devant les rues, arrêts et commerces, et une recherche en échec se distingue d'une recherche sans résultat.
 3. **UI (`ui/components/items/compositionViewItems/noteeMap/`)** :
    - **3D Globe** : rendu **Points** par défaut + **Filaire** en 2e style, sphère mate subtile, rotation fluide `yaw`/`pitch`, arcs géodésiques surélevés (avion) ou collés (terrestre/bateau), mise en teinte des pays visités.
    - **2D Blueprint** : côtes lissées quadratiques haute précision, grille architecturale adaptative avec repères `+` et coordonnées en marge, courbes fluides entre étapes, cadrage automatique intelligent + recentrage.
