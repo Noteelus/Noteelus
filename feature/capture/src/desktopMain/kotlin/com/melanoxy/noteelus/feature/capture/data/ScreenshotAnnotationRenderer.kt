@@ -455,7 +455,7 @@ object ScreenshotAnnotationRenderer {
     ) {
         val r = normalizedRect(ann.left, ann.top, ann.right, ann.bottom, w, h, offsetX, offsetY)
         val rgb = ann.colorArgb and 0x00FFFFFF
-        val cr = (min(r.width, r.height) * 0.16f).coerceIn(3f, 12f)
+        val cr = (min(r.width, r.height) * 0.22f).coerceIn(3f, 14f)
         Paint().apply {
             mode = PaintMode.FILL
             color = (0x66 shl 24) or rgb

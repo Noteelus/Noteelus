@@ -2,13 +2,16 @@ package com.melanoxy.noteelus.feature.capture
 
 import com.melanoxy.noteelus.core.platform.ImageTextBox
 import com.melanoxy.noteelus.core.platform.ImageTextLine
-import com.melanoxy.noteelus.feature.capture.ui.computeSmartTextHighlights
+import com.melanoxy.noteelus.feature.capture.data.AnnotationStrokeSize
+import com.melanoxy.noteelus.feature.capture.ui.computeHighlightBrushPreview
+import com.melanoxy.noteelus.feature.capture.ui.computeHighlighterBandStroke
 import com.melanoxy.noteelus.feature.capture.ui.computeWordHighlightAt
+import com.melanoxy.noteelus.feature.capture.ui.defaultHighlightHeightNorm
 import com.melanoxy.noteelus.feature.capture.ui.findTextLineAt
 import com.melanoxy.noteelus.feature.capture.ui.normalizeTextLinesForHighlighting
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -57,99 +60,120 @@ class SmartTextHighlighterTest {
         assertEquals(2, merged.size)
         assertEquals(0.10f, merged[0].bounds.left, 1e-4f)
         assertEquals(linux.bounds.right, merged[0].bounds.right, 1e-4f)
-        // Distinct word indices after merge
         assertEquals(setOf(0, 1, 2), merged[0].segments.map { it.wordIndex }.toSet())
         assertEquals(0.78f, merged[1].bounds.left, 1e-4f)
     }
 
     @Test
-    fun singleLineLeftToRightDragSnapsToCharactersAndLineHeight() {
-        val line = wordBoxes("macOS Windows Linux", startX = 0.10f, top = 0.70f, bottom = 0.74f, charW = 0.015f)
-        val lines = normalizeTextLinesForHighlighting(listOf(line))
+    fun brushPreviewAdaptsToTextHeightUsesStrokeSizeOffTextAndHidesInFreeBoxMode() {
+        val heading = wordBoxes("prête à", startX = 0.12f, top = 0.30f, bottom = 0.44f, charW = 0.03f)
+        val caption = wordBoxes("macOS Windows", startX = 0.12f, top = 0.72f, bottom = 0.75f, charW = 0.015f)
+        val lines = normalizeTextLinesForHighlighting(listOf(heading, caption))
 
-        val hl = computeSmartTextHighlights(
-            startX = 0.10f,
-            startY = 0.72f,
-            endX = 0.174f,
-            endY = 0.72f,
-            anchorLineIndex = 0,
-            lines = lines,
-            colorArgb = 0xFFFFD60A.toInt(),
-            strokeRatio = 0.005f,
-            baseId = 10L,
-        )
-        assertEquals(1, hl.size)
-        val box = hl[0]
-        assertTrue(box.left < 0.10f && box.left > 0.09f)
-        assertTrue(box.right > 0.175f && box.right < 0.19f)
-        assertTrue(box.top < 0.70f && box.bottom > 0.74f)
+        val onHeading = computeHighlightBrushPreview(0.20f, 0.37f, lines, AnnotationStrokeSize.MEDIUM)
+        assertNotNull(onHeading)
+        assertTrue(onHeading.snappedToText)
+
+        val onCaption = computeHighlightBrushPreview(0.20f, 0.735f, lines, AnnotationStrokeSize.MEDIUM)
+        assertNotNull(onCaption)
+        assertTrue(onCaption.snappedToText)
+        assertTrue(onHeading.height > onCaption.height * 3f)
+
+        val offTextThin = computeHighlightBrushPreview(0.85f, 0.12f, lines, AnnotationStrokeSize.THIN)
+        val offTextThick = computeHighlightBrushPreview(0.85f, 0.12f, lines, AnnotationStrokeSize.THICK)
+        assertNotNull(offTextThin)
+        assertNotNull(offTextThick)
+        assertFalse(offTextThin.snappedToText)
+        assertEquals(defaultHighlightHeightNorm(AnnotationStrokeSize.THIN), offTextThin.height, 1e-4f)
+        assertEquals(defaultHighlightHeightNorm(AnnotationStrokeSize.THICK), offTextThick.height, 1e-4f)
+        assertTrue(offTextThick.height > offTextThin.height)
+
+        assertNull(computeHighlightBrushPreview(0.20f, 0.37f, lines, AnnotationStrokeSize.MEDIUM, freeBoxMode = true))
     }
 
     @Test
-    fun reverseDragOnHeadingAdaptsToLargerHeight() {
-        val headingLeft = wordBoxes("prête à", startX = 0.12f, top = 0.30f, bottom = 0.44f, charW = 0.03f)
-        val headingRight = wordBoxes("prendre vie.", startX = 0.38f, top = 0.30f, bottom = 0.44f, charW = 0.03f)
-        val caption = wordBoxes("macOS Windows", startX = 0.12f, top = 0.72f, bottom = 0.75f, charW = 0.015f)
-        val lines = normalizeTextLinesForHighlighting(listOf(headingLeft, headingRight, caption))
+    fun textLockedSwipeStaysSmoothAndLockedToLineHeightEvenWithVerticalDrift() {
+        val heading = wordBoxes("prête à", startX = 0.12f, top = 0.30f, bottom = 0.44f, charW = 0.03f)
+        val lines = normalizeTextLinesForHighlighting(listOf(heading))
+        val preview = computeHighlightBrushPreview(0.32f, 0.37f, lines, AnnotationStrokeSize.MEDIUM)!!
 
-        val headingIdx = findTextLineAt(0.32f, 0.37f, lines)!!
-        val hlHeading = computeSmartTextHighlights(
-            startX = 0.33f,
+        val ltr = computeHighlighterBandStroke(
+            startX = 0.15f,
             startY = 0.37f,
-            endX = 0.12f,
-            endY = 0.37f,
-            anchorLineIndex = headingIdx,
-            lines = lines,
+            endX = 0.40f,
+            endY = 0.58f, // vertical drift onto another line must NOT jump or grow box
+            anchorTop = preview.top,
+            anchorBottom = preview.bottom,
+            snappedToText = true,
+            baseW = 1000f,
+            baseH = 600f,
             colorArgb = 0xFFE53935.toInt(),
             strokeRatio = 0.005f,
-            baseId = 1L,
+            id = 1L,
         )
-        assertEquals(1, hlHeading.size)
-        val headingH = hlHeading[0].bottom - hlHeading[0].top
-        val captionH = caption.bounds.height
-        assertTrue(headingH > captionH * 4f, "Expected heading highlight height ($headingH) to match large heading")
-        assertTrue(abs(hlHeading[0].left - 0.108f) < 0.01f)
+        assertEquals(preview.top, ltr.top, 1e-4f)
+        assertEquals(preview.bottom, ltr.bottom, 1e-4f)
+        assertTrue(ltr.left < 0.15f && ltr.right > 0.40f)
+
+        val rtl = computeHighlighterBandStroke(
+            startX = 0.40f,
+            startY = 0.37f,
+            endX = 0.15f,
+            endY = 0.20f,
+            anchorTop = preview.top,
+            anchorBottom = preview.bottom,
+            snappedToText = true,
+            baseW = 1000f,
+            baseH = 600f,
+            colorArgb = 0xFFE53935.toInt(),
+            strokeRatio = 0.005f,
+            id = 2L,
+        )
+        assertEquals(ltr.left, rtl.left, 1e-4f)
+        assertEquals(ltr.right, rtl.right, 1e-4f)
+        assertEquals(ltr.top, rtl.top, 1e-4f)
+        assertEquals(ltr.bottom, rtl.bottom, 1e-4f)
     }
 
     @Test
-    fun multiLineDragForwardAndBackwardProducesOneHighlightPerLine() {
-        val l1 = wordBoxes("First line of text", startX = 0.10f, top = 0.20f, bottom = 0.24f, charW = 0.02f)
-        val l2 = wordBoxes("Second line here", startX = 0.10f, top = 0.28f, bottom = 0.32f, charW = 0.02f)
-        val l3 = wordBoxes("Third line end", startX = 0.10f, top = 0.36f, bottom = 0.40f, charW = 0.02f)
-        val lines = normalizeTextLinesForHighlighting(listOf(l1, l2, l3))
+    fun nonTextSwipeStaysBandHorizontallyAndExpandsToFreeBoxVertically() {
+        val preview = computeHighlightBrushPreview(0.20f, 0.50f, emptyList(), AnnotationStrokeSize.MEDIUM)!!
 
-        val forward = computeSmartTextHighlights(
-            startX = 0.22f,
-            startY = 0.22f,
-            endX = 0.20f,
-            endY = 0.38f,
-            anchorLineIndex = 0,
-            lines = lines,
-            colorArgb = 0xFFFFD60A.toInt(),
-            strokeRatio = 0.005f,
-            baseId = 100L,
-        )
-        assertEquals(3, forward.size)
-        assertTrue(forward[0].left > l1.bounds.left)
-        assertEquals(l2.bounds.left, forward[1].left, 0.01f)
-        assertTrue(forward[2].right < l3.bounds.right)
-
-        val backward = computeSmartTextHighlights(
+        val horiz = computeHighlighterBandStroke(
             startX = 0.20f,
-            startY = 0.38f,
-            endX = 0.22f,
-            endY = 0.22f,
-            anchorLineIndex = 2,
-            lines = lines,
+            startY = 0.50f,
+            endX = 0.55f,
+            endY = 0.51f,
+            anchorTop = preview.top,
+            anchorBottom = preview.bottom,
+            snappedToText = false,
+            baseW = 1000f,
+            baseH = 600f,
             colorArgb = 0xFFFFD60A.toInt(),
             strokeRatio = 0.005f,
-            baseId = 200L,
+            id = 10L,
         )
-        assertEquals(3, backward.size)
-        assertEquals(forward[0].left, backward[0].left, 1e-4f)
-        assertEquals(forward[0].right, backward[0].right, 1e-4f)
-        assertEquals(forward[2].left, backward[2].left, 1e-4f)
-        assertEquals(forward[2].right, backward[2].right, 1e-4f)
+        assertEquals(preview.top, horiz.top, 1e-4f)
+        assertEquals(preview.bottom, horiz.bottom, 1e-4f)
+
+        val verticalBox = computeHighlighterBandStroke(
+            startX = 0.20f,
+            startY = 0.30f,
+            endX = 0.60f,
+            endY = 0.70f,
+            anchorTop = preview.top,
+            anchorBottom = preview.bottom,
+            snappedToText = false,
+            baseW = 1000f,
+            baseH = 600f,
+            colorArgb = 0xFFFFD60A.toInt(),
+            strokeRatio = 0.005f,
+            id = 11L,
+        )
+        assertEquals(0.20f, verticalBox.left, 1e-4f)
+        assertEquals(0.30f, verticalBox.top, 1e-4f)
+        assertEquals(0.60f, verticalBox.right, 1e-4f)
+        assertEquals(0.70f, verticalBox.bottom, 1e-4f)
     }
 
     @Test
@@ -157,7 +181,6 @@ class SmartTextHighlighterTest {
         val line = wordBoxes("alpha beta gamma", startX = 0.10f, top = 0.50f, bottom = 0.54f, charW = 0.02f)
         val lines = normalizeTextLinesForHighlighting(listOf(line))
 
-        // "alpha" is 0.10..0.20, space 0.20..0.22, "beta" is 0.22..0.30, space 0.30..0.32, "gamma" is 0.32..0.42
         val hl = computeWordHighlightAt(0.26f, 0.52f, lines, 0xFFFFD60A.toInt(), 0.005f, 42L)
         assertNotNull(hl)
         assertEquals(42L, hl.id)
