@@ -159,6 +159,7 @@ kotlin {
             implementation(projects.data.keychain)
             implementation(projects.data.mcp)
             implementation(projects.feature.shell)
+            implementation(projects.feature.whiteboard)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
