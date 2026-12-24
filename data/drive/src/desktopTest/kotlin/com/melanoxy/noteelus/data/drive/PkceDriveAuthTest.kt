@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.core.drive.DRIVE_FILE_SCOPE
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.drive.DriveException
+import com.melanoxy.noteelus.core.drive.SecondaryDriveAccount
 import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.core.notee.NoteeKey
 import com.melanoxy.noteelus.core.platform.NoteeKeyInfo
@@ -15,8 +16,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import java.net.ConnectException
@@ -47,6 +51,10 @@ class PkceDriveAuthTest {
     private var offline = false
     private var scope = DRIVE_FILE_SCOPE
     private var email = EMAIL
+    private var aboutStatus = HttpStatusCode.OK
+
+    // A server error of Google's token endpoint, a page and not its JSON
+    private var tokenPageError: HttpStatusCode? = null
 
     // Holds Google's token answers back until the test completes it
     private var gate: CompletableDeferred<Unit>? = null
@@ -63,14 +71,15 @@ class PkceDriveAuthTest {
                 val count = tokenCalls.size
                 gate?.await()
                 val refresh = if (form["grant_type"] == "authorization_code") ""","refresh_token":"refresh-$count"""" else ""
-                refused?.let { respond("""{"error":"$it"}""", HttpStatusCode.BadRequest, json) }
+                tokenPageError?.let { respond("<html>Error</html>", it) }
+                    ?: refused?.let { respond("""{"error":"$it"}""", HttpStatusCode.BadRequest, json) }
                     ?: respond("""{"access_token":"access-$count","expires_in":3600,"scope":"$scope"$refresh}""", headers = json)
             }
             "oauth2.googleapis.com/revoke" -> {
                 revokeCalls += (request.body as FormDataContent).formData
                 respond("")
             }
-            "www.googleapis.com/drive/v3/about" -> respond("""{"user":{"emailAddress":"$email"}}""", headers = json)
+            "www.googleapis.com/drive/v3/about" -> respond("""{"user":{"emailAddress":"$email"}}""", aboutStatus, json)
             else -> respond("", HttpStatusCode.NotFound)
         }
     }
@@ -196,13 +205,30 @@ class PkceDriveAuthTest {
     }
 
     @Test
-    fun aGrantWithoutDriveIsGivenBack() = runBlocking {
+    fun aGrantWithoutDriveIsNotKeptNorRevoked() = runBlocking {
         val auth = auth()
         scope = "openid"
         auth.signIn()
         assertEquals(DriveAccount.SignedOut, auth.account.value)
-        assertEquals("refresh-1", revokeCalls.single()["token"])
+        assertEquals(1, tokenCalls.size)
+        assertTrue(revokeCalls.isEmpty(), "revoking would sign the other devices out")
         assertTrue(store.kept.isEmpty())
+    }
+
+    @Test
+    fun aSignInWhoseAddressDriveCannotGiveForNowRevokesNothing() = runBlocking {
+        val auth = auth()
+        aboutStatus = HttpStatusCode.ServiceUnavailable
+        auth.signIn()
+        assertNull(auth.signInSecondary())
+        assertEquals(2, tokenCalls.size)
+        assertEquals(DriveAccount.SignedOut, auth.account.value)
+        assertTrue(revokeCalls.isEmpty(), "revoking would sign the other devices out")
+        assertTrue(store.kept.isEmpty())
+
+        aboutStatus = HttpStatusCode.OK
+        auth.signIn()
+        assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
     }
 
     @Test
@@ -257,7 +283,40 @@ class PkceDriveAuthTest {
         assertFailsWith<DriveException.Http> { auth.accessToken() }
         assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
         refused = null
-        assertEquals("access-3", auth.accessToken())
+        tokenPageError = HttpStatusCode.BadGateway
+        assertFailsWith<DriveException.Http> { auth.accessToken() }
+        assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
+        assertEquals("refresh-1", store.keyOf("google")?.secret)
+        tokenPageError = null
+        assertEquals("access-4", auth.accessToken())
+    }
+
+    // The caller is cancelled while the key store is written, as a sync that stops
+    @Test
+    fun aCancelledCallerLeavesTheAccountAndItsTokensInStep() = runBlocking {
+        val auth = auth()
+        suspend fun cancelledInTheStore(call: suspend () -> Unit) = coroutineScope {
+            val caller = launch(start = CoroutineStart.LAZY) { call() }
+            store.onChange = { caller.cancel() }
+            caller.join()
+            store.onChange = {}
+            assertTrue(caller.isCancelled)
+        }
+
+        cancelledInTheStore { auth.signIn() }
+        assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
+        assertEquals("access-1", auth.accessToken())
+
+        refused = "invalid_grant"
+        cancelledInTheStore { auth.accessToken(forceRefresh = true) }
+        assertEquals(DriveAccount.MustReconnect(EMAIL), auth.account.value)
+        assertEquals("", store.keyOf("google")?.secret)
+
+        refused = null
+        auth.signIn()
+        cancelledInTheStore { auth.signOut() }
+        assertEquals(DriveAccount.SignedOut, auth.account.value)
+        assertTrue(store.kept.isEmpty())
     }
 
     @Test
@@ -361,6 +420,44 @@ class PkceDriveAuthTest {
     }
 
     @Test
+    fun aSecondaryAccountRefusedReconnectsOnItsOwnAddressOnly() = runBlocking {
+        val auth = auth()
+        auth.signIn()
+        email = OTHER
+        auth.signInSecondary()
+        val secondary = auth.authForSecondary(OTHER)!!
+        refused = "invalid_grant"
+        assertNull(secondary.accessToken(forceRefresh = true))
+        assertEquals(listOf(SecondaryDriveAccount(OTHER, DriveAccount.MustReconnect(OTHER))), auth.secondaryAccounts.value)
+        assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
+
+        refused = null
+        email = "third@example.com"
+        secondary.signIn()
+        assertEquals(OTHER, queryOfPage(opened.last())["login_hint"])
+        assertEquals(DriveAccount.MustReconnect(OTHER), secondary.account.value)
+
+        email = OTHER
+        secondary.signIn()
+        assertEquals(listOf(SecondaryDriveAccount(OTHER, DriveAccount.SignedIn(OTHER))), auth.secondaryAccounts.value)
+    }
+
+    @Test
+    fun aSecondaryAccountListedBeforeItsSecretCanBeReadComesBack() = runBlocking {
+        val first = auth()
+        first.signIn()
+        email = OTHER
+        first.signInSecondary()
+        store.secretsLocked = true
+        val next = auth()
+        assertTrue(next.secondaryAccounts.value.isEmpty())
+        store.secretsLocked = false
+        next.reconnectQuietly()
+        assertEquals(listOf(SecondaryDriveAccount(OTHER, DriveAccount.SignedIn(OTHER))), next.secondaryAccounts.value)
+        assertEquals("access-3", next.authForSecondary(OTHER)?.accessToken())
+    }
+
+    @Test
     fun theMainAccountIsNeverASecondaryOneToo() = runBlocking {
         val auth = auth()
         auth.signIn()
@@ -380,14 +477,20 @@ private class MemoryKeys : NoteeKeyStore {
     val kept: MutableMap<String, NoteeKey> = ConcurrentHashMap()
     var locked = false
 
-    override fun keyOf(name: String): NoteeKey? = if (locked) null else kept[name.lowercase()]
+    // The names can be listed, the secrets not read
+    var secretsLocked = false
+    var onChange: () -> Unit = {}
+
+    override fun keyOf(name: String): NoteeKey? = if (locked || secretsLocked) null else kept[name.lowercase()]
     override fun keys(): List<NoteeKeyInfo> = if (locked) emptyList() else kept.map { (name, key) -> NoteeKeyInfo(name, key.host) }
     override fun save(name: String, key: NoteeKey): Boolean {
         if (locked) return false
         kept[name.lowercase()] = key
+        onChange()
         return true
     }
     override fun delete(name: String) {
         kept.remove(name.lowercase())
+        onChange()
     }
 }
