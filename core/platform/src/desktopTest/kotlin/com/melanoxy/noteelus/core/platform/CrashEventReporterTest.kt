@@ -58,6 +58,91 @@ class CrashEventReporterTest {
         assertTrue(payload.stackTrace.contains("Caused by: java.io.IOException"))
     }
 
+    // A crash as an iPad writes it (Kotlin/Native), with a message of several lines, two of which
+    // could be taken for frames by someone in a hurry
+    private fun iosTrace(
+        firstSymbol: String = "kfun:com.melanoxy.noteelus.feature.shell.explorer#ExplorerTree(kotlin.collections.List<com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement>;kotlin.Boolean){}com.melanoxy.noteelus.core.designsystem.tree.tree.Tree<com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement>",
+        firstAddress: String = "0x10570674f",
+    ): String = listOf(
+        "kotlin.IllegalStateException: secret note text",
+        "    at home + 5",
+        "at 10 Downing Street + 1",
+        "at 1 https://x.io/?token=abc 0x1 明日の秘密会議は十時 + 1",
+        "    at 0   Noteelus                            $firstAddress        $firstSymbol + 2467 ",
+        "    at 1   Noteelus                            0x102d89c9f        kfun:androidx.compose.runtime.CompositionImpl.drainPendingModificationsForCompositionLocked#internal + 731 ",
+        "    at 2   UIKitCore                           0x18ab1c0de        -[UIApplication _run] + 812 ",
+        "    at 3   Noteelus                            0x1049a8b33        kfun:kotlinx.coroutines.internal.DispatchedContinuation#resumeWith(kotlin.Result<1:0>){} + 583 (/Users/alice/build folder/DispatchedContinuation.kt:233:13)",
+        "    at 4   Noteelus                            0x1049a8b77        kfun:com.melanoxy.noteelus.feature.pane#Pane(){} + 12 [inlined] (/Users/alice/old (copy)/Pane+Ext.kt:7:1)",
+        "Caused by: kotlin.RuntimeException: /Users/alice/private/secret.md",
+        "    at 0   Noteelus                            0x102d82aaf        kfun:kotlin.Throwable#<init>(kotlin.String?){} + 119 ",
+        "    ... and 3 more common stack frames skipped",
+    ).joinToString("\n")
+
+    private fun iosReport(trace: String = iosTrace()) =
+        "2026-12-24T14:02:03.748648Z\nNoteelus 1.0.283 — iOS Version 27.0.1 (Build 24A446)\n$trace\n"
+
+    @Test
+    fun anIpadsCrashKeepsItsFramesAndSendsNoMessageAddressOrFolder() {
+        val payload = assertNotNull(buildCrashEventPayload(iosReport(), currentVersion = "9.9.9", systemSummary = "Fallback"))
+
+        assertEquals("ios", payload.platform)
+        assertEquals("1.0.283", payload.version)
+        assertEquals("kotlin.IllegalStateException", payload.exceptionClass)
+        val sent = payload.stackTrace
+        for (kept in listOf(
+            "at 0 Noteelus kfun:com.melanoxy.noteelus.feature.shell.explorer#ExplorerTree + 2467",
+            "at 1 Noteelus kfun:androidx.compose.runtime.CompositionImpl.drainPendingModificationsForCompositionLocked#internal + 731",
+            "at 3 Noteelus kfun:kotlinx.coroutines.internal.DispatchedContinuation#resumeWith + 583 (DispatchedContinuation.kt:233:13)",
+            "at 4 Noteelus kfun:com.melanoxy.noteelus.feature.pane#Pane + 12 (Pane+Ext.kt:7:1)",
+            "Caused by: kotlin.RuntimeException",
+            "at 0 Noteelus kfun:kotlin.Throwable#<init> + 119",
+            "... and 3 more common stack frames skipped",
+        )) assertTrue(sent.contains(kept), "missing « $kept » in:\n$sent")
+        for (leak in listOf("secret", "home", "Downing", "token", "秘密", "0x", "/Users", "alice", "build folder", "copy", "kotlin.collections.List", "UIApplication")) {
+            assertFalse(sent.contains(leak), "« $leak » must not leave the device:\n$sent")
+        }
+
+        // The same crash at another launch, its code loaded elsewhere, is the same crash; another
+        // place in the code is another one
+        val elsewhere = assertNotNull(buildCrashEventPayload(iosReport(iosTrace(firstAddress = "0x204c1a000"))))
+        val other = assertNotNull(buildCrashEventPayload(iosReport(iosTrace(firstSymbol = "kfun:com.melanoxy.noteelus.feature.editor#EditorScreen(){}"))))
+        assertEquals(payload.fingerprint, elsewhere.fingerprint)
+        assertNotEquals(payload.fingerprint, other.fingerprint)
+    }
+
+    // Kotlin/Native starts a trace on the exception's own constructors and its throw: two crashes
+    // of one class in two places are still two crashes
+    @Test
+    fun twoIpadCrashesOfOneClassInTwoPlacesAreTold() {
+        fun report(place: String) = iosReport(
+            listOf(
+                "kotlin.NullPointerException",
+                "    at 0   Noteelus   0x102d82aaf   kfun:kotlin.Throwable#<init>(){} + 80 ",
+                "    at 1   Noteelus   0x102d82abf   kfun:kotlin.Exception#<init>(){} + 60 ",
+                "    at 2   Noteelus   0x102d82acf   kfun:kotlin.RuntimeException#<init>(){} + 60 ",
+                "    at 3   Noteelus   0x102d82adf   kfun:kotlin.NullPointerException#<init>(){} + 60 ",
+                "    at 4   Noteelus   0x102d82aef   ThrowNullPointerException + 40 ",
+                "    at 5   Noteelus   0x102d82aff   $place + 300 ",
+            ).joinToString("\n")
+        )
+        val editor = assertNotNull(buildCrashEventPayload(report("kfun:com.melanoxy.noteelus.feature.editor#EditorScreen(){}")))
+        val agenda = assertNotNull(buildCrashEventPayload(report("kfun:com.melanoxy.noteelus.feature.agenda#AgendaScreen(){}")))
+
+        assertNotEquals(editor.fingerprint, agenda.fingerprint)
+        assertTrue(editor.stackTrace.contains("at 0 Noteelus kfun:kotlin.Throwable#<init> + 80"), editor.stackTrace)
+    }
+
+    // The crash log kept on the device, written without messages while an encrypted folder is
+    // open, keeps an iPad's frames as they are, and cleaning it twice changes nothing more
+    @Test
+    fun anIpadsCrashLogWithoutMessagesKeepsItsFrames() {
+        val local = withoutMessages(iosTrace())
+
+        assertTrue(local.contains("0x10570674f") && local.contains("#ExplorerTree(kotlin.collections.List"), local)
+        for (leak in listOf("secret", "home", "Downing", "token", "秘密")) assertFalse(local.contains(leak), local)
+        assertEquals(local, withoutMessages(local))
+    }
+
     @Test
     fun buildCrashEventPayloadFingerprintIsStableAndCapsOversizedTrace() {
         val p1 = assertNotNull(buildCrashEventPayload(sampleReport(exceptionLine = "java.lang.IllegalStateException: msg A")))

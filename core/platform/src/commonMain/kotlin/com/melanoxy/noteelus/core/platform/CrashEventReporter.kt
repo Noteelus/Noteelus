@@ -45,7 +45,6 @@ private val EVENT_ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 private val CRASH_ISO_LINE = Regex("^\\d{4}-\\d{2}-\\d{2}T\\S+.*")
 private val CRASH_HEADER_LINE = Regex("^Noteelus\\s+([^\\s—-]+)(?:\\s+[—-]\\s+(.+))?$")
 private val CRASH_CLASS_LINE = Regex("^\\s*(?:Caused by: |Suppressed: )?([A-Za-z_][\\w$]*(?:\\.[A-Za-z_][\\w$]*)*)(?::.*)?$")
-private val FRAME_LINE = Regex("^\\s*at [A-Za-z0-9_.$<>/\\-]+\\((?:[A-Za-z0-9_.\\-$]+:\\d+|Unknown Source|Native Method|Compiled Code)\\)\\s*$")
 
 data class CrashEventPayload(
     val fingerprint: String,
@@ -141,7 +140,8 @@ fun buildCrashEventPayload(
     val rawTrace = lines.drop(traceStartIndex).joinToString("\n").trim()
     if (rawTrace.isEmpty()) return null
 
-    val sanitizedTrace = withoutMessages(rawTrace).trim()
+    // No message, and of an iPad's frames only what says where in the code: no address, no folder
+    val sanitizedTrace = withoutMessages(rawTrace).lineSequence().joinToString("\n", transform = ::nativeFrameToSend).trim()
     val firstExceptionClass = extractFirstExceptionClass(sanitizedTrace)
         ?: extractFirstExceptionClass(rawTrace)
         ?: "UnknownException"
@@ -190,7 +190,8 @@ private fun extractFirstExceptionClass(text: String): String? {
 private fun computeCrashFingerprint(exceptionClass: String, sanitizedTrace: String): String {
     val topFrames = sanitizedTrace.lineSequence()
         .map { it.trim() }
-        .filter { FRAME_LINE.matches(it) }
+        .filter(::isFrameToSend)
+        .dropWhile(::isNativeThrowPreamble)
         .take(5)
         .toList()
 
