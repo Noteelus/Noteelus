@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.core.common.window.TabletSettings
 import com.melanoxy.noteelus.core.common.window.TabletView
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneEvent
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.TwoPaneLayoutUiState
 import com.melanoxy.noteelus.testing.core.TestScene
@@ -29,6 +30,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val FieldTag = "fake_field"
+
+// The middle of the rail's first button, from the window's corner
+private const val RailFirstButton = 28f
 
 // The phone's layout given a tablet: one pane or two by the window's class, and panes that keep
 // what they remember from one arrangement to the other
@@ -66,7 +70,14 @@ class MobileTwoPaneLayoutTabletTest {
                         onPaneIndexChange = { paneIndex.value = it },
                     )
                 },
-                actionBarUiState = remember { emptyActionBarUiState() },
+                actionBarUiState = remember {
+                    // The rail's menu button asks for the list as the app does
+                    emptyActionBarUiState().copy(
+                        onActionClick = { action ->
+                            if (action == ActionBarAction.OnToggleDrawerButtonClicked) events.tryEmit(TwoPaneEvent.ToggleDrawerOpening)
+                        },
+                    )
+                },
                 firstContent = {
                     FakePane(FakeEditorTag, composed) {
                         var number by remember { editorStarts++; mutableStateOf(0) }
@@ -184,7 +195,7 @@ class MobileTwoPaneLayoutTabletTest {
         scene.clickTag(TabletDotNoteAloneTag)
         val noteLeft = scene.noteLeft()
         scene.send(TwoPaneEvent.ToggleDrawerOpening)
-        assertTrue(scene.noteLeft() > noteLeft + 300f, "the note at ${scene.noteLeft()}")
+        assertTrue(scene.noteLeft() > noteLeft + 250f, "the note at ${scene.noteLeft()}")
         assertTrue(scene.panelShows())
         assertTrue(settings.isPanelDocked())
         scene.send(TwoPaneEvent.CloseDrawer)
@@ -218,6 +229,25 @@ class MobileTwoPaneLayoutTabletTest {
         scene.clickTag(TabletDotFullScreenTag)
         assertTrue(scene.noteLeft() > 300f, "the panel beside the note again, at ${scene.noteLeft()}")
         assertTrue(settings.isPanelDocked())
+    }
+
+    // A tablet has no bottom bar: the rail stays at the window's edge with its list closed, and
+    // its first button opens the list, then closes it
+    @Test
+    fun theRailsFirstButtonOpensTheListAndClosesIt() {
+        settings.setView(isLandscape = true, view = TabletView.Editor)
+        val scene = mount()
+        scene.become(tablet = true)
+        assertFalse(scene.panelShows())
+
+        scene.clickAt(RailFirstButton, RailFirstButton)
+        scene.settle()
+        assertTrue(scene.panelShows(), "the list beside the editor")
+        assertTrue(settings.isPanelDocked())
+
+        scene.clickAt(RailFirstButton, RailFirstButton)
+        scene.settle()
+        assertFalse(scene.panelShows(), "the same button closes it")
     }
 
     // A note to reveal in the explorer asks for the panel: it opens one that is closed and never

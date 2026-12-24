@@ -743,6 +743,9 @@ fun CompositionScreen(
                 LazyColumn(
                     state = scrollState,
                     modifier = Modifier.fillMaxSize()
+                        // One of a tablet's two panes: the note is laid out once for where the pane
+                        // is going, and in steps under a finger. Before what reads the list's place
+                        .laidOutForWhereThePaneGoes(LocalPaneAhead.current, step = with(LocalDensity.current) { PaneHeldStep.roundToPx() })
                         .onPlaced { paneViewport.listCoordinates = it }
                         .onGloballyPositioned {
                             touchCaretTracker.listCoordinates = it

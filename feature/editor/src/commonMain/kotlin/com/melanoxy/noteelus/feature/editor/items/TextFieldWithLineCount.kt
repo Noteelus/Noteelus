@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.feature.pane.EditorTablesRef
 import com.melanoxy.noteelus.feature.pane.EditorTablesTransformation
 import com.melanoxy.noteelus.feature.pane.EditorUnfolded
 import com.melanoxy.noteelus.feature.pane.EditorView
+import com.melanoxy.noteelus.feature.pane.LocalPaneAhead
 import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
 
 import com.melanoxy.noteelus.core.designsystem.utils.NoSuggestions
@@ -49,6 +50,7 @@ import com.melanoxy.noteelus.core.designsystem.linkField.NoteeLinkField
 import com.melanoxy.noteelus.feature.pane.drawRemoteCursorCarets
 import com.melanoxy.noteelus.feature.pane.drawRemoteCursorSelections
 import com.melanoxy.noteelus.feature.pane.editorValueAfterShownEdit
+import com.melanoxy.noteelus.feature.pane.laidOutForWhereThePaneGoes
 import com.melanoxy.noteelus.feature.pane.lanPeerColor
 import com.melanoxy.noteelus.feature.pane.shownAnnotated
 import com.melanoxy.noteelus.feature.editor.EditorLinkField
@@ -159,6 +161,10 @@ import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 
+
+// Under a finger on the bar between a tablet's two panes, the editor flows again every so many
+// columns: its whole text is laid out again each time, which a long note pays for
+private const val HeldStepColumns = 8
 
 @Composable
 fun TextFieldWithLineCount(
@@ -288,6 +294,7 @@ fun TextFieldWithLineCount(
     // The note's tables lined up on the screen: the width of the text in columns of its font, which
     // is known once the field is laid out, and each table lined up once for its own lines
     var textWidth by remember { mutableIntStateOf(0) }
+    val paneAhead = LocalPaneAhead.current
     val columnWidth = remember(editorStyle) {
         textMeasurer.measure(AnnotatedString("0".repeat(10)), style = editorStyle).getHorizontalPosition(10, usePrimaryDirection = true) / 10f
     }
@@ -623,6 +630,9 @@ fun TextFieldWithLineCount(
             modifier = Modifier
                 .padding(end = MediumPadding + DefaultPadding)
                 .fillMaxSize()
+                // One of a tablet's two panes: the text, its gutter and what is drawn over them are
+                // laid out once for where the pane is going, and every few columns under a finger
+                .laidOutForWhereThePaneGoes(paneAhead, step = (columnWidth * HeldStepColumns).roundToInt())
                 .then(
                     if (onEditorTextPress == null) Modifier
                     else Modifier.pointerInput(onEditorTextPress) {

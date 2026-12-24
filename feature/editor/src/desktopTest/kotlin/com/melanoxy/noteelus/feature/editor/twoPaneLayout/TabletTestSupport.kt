@@ -23,7 +23,6 @@ import javax.swing.SwingUtilities
 
 internal const val FakeEditorTag = "fake_editor"
 internal const val FakeNoteTag = "fake_note"
-internal const val FakeActionBarTag = "fake_action_bar"
 
 internal fun emptyActionBarUiState() = ActionBarUiState(
     actionStateItems = emptyList(),

@@ -3,7 +3,6 @@
 package com.melanoxy.noteelus.feature.editor.twoPaneLayout
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -15,8 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
@@ -78,7 +75,6 @@ class TabletTwoPanesTest {
                             hasRoomForBars = true,
                             editor = { FakePane(FakeEditorTag, composed) },
                             rendered = { FakePane(FakeNoteTag, composed) { FakeBand() } },
-                            actionBar = { Box(Modifier.fillMaxSize().semantics { testTag = FakeActionBarTag }) },
                             opensAsLeft = opensAsLeft,
                         )
                     }
@@ -134,7 +130,6 @@ class TabletTwoPanesTest {
     fun aWideWindowOpensOnBothPanes() {
         val tablet = Tablet(WIDE, SHORT, firstPaneIndex = 1)
         tablet.assertShows(TabletView.Both)
-        assertFalse(tablet.scene.isShown(FakeActionBarTag), "no bottom bar beside the note")
     }
 
     @Test
@@ -156,13 +151,11 @@ class TabletTwoPanesTest {
         tablet.assertShows(TabletView.Editor)
         assertEquals(TabletView.Editor, settings.view(isLandscape = true))
         assertEquals(listOf(0), tablet.reported)
-        assertTrue(tablet.scene.isShown(FakeActionBarTag), "the editor alone has the bottom bar")
 
-        // The bottom bar's switch asks for the note
+        // Something asks for the note, as a link to it does
         tablet.askForPane(1)
         tablet.assertShows(TabletView.Both)
         assertEquals(TabletView.Both, settings.view(isLandscape = true))
-        assertFalse(tablet.scene.isShown(FakeActionBarTag))
 
         tablet.scene.clickTag(TabletDotNoteAloneTag)
         tablet.assertShows(TabletView.Rendered)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +77,7 @@ import com.melanoxy.noteelus.feature.pane.PrettyIslandMode
 import com.melanoxy.noteelus.feature.pane.PrettyViewDockedBar
 import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingBarState
 import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingIslands
+import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.feature.shell.twoPaneLayout.ClearFocusWhenDrawerOpens
 import com.melanoxy.noteelus.core.common.window.TabletView
@@ -120,17 +123,18 @@ internal fun MobileTwoPaneLayout(
     ClearFocusWhenDrawerOpens(drawerState)
     CloseDrawerOnBack(drawerState)
 
-    // A tablet has the phone's panel, in one piece, without the drawer. While one pane has the
-    // window (the editor alone, the note alone, the Agenda) and the window is wide enough, the
-    // panel stands beside it, open or closed as this device left it. While the editor and the
-    // note both show, it comes over them, no wider than itself
+    // A tablet has the phone's panel without the drawer: its rail holds the window's left edge,
+    // and its list comes and goes beside it. While one pane has the window (the editor alone, the
+    // note alone, the Agenda) and the window is wide enough, the list stands beside that pane,
+    // open or closed as this device left it. While the editor and the note both show, it comes
+    // over them, no wider than itself
     val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
     val isTabletWindow = tablet?.isTablet == true
     // The view the two panes show, which they say once they are there; unknown without them
     val hasTabletPanes = isTabletWindow && singlePaneContent == null
     var tabletView by remember { mutableStateOf<TabletView?>(null) }
-    // The note edge to edge has nothing beside it: the panel comes over it
+    // The note edge to edge has nothing beside it: the rail leaves, and the list comes over it
     var isNoteFullScreen by remember { mutableStateOf(false) }
     LaunchedEffect(hasTabletPanes) {
         if (!hasTabletPanes) {
@@ -146,6 +150,40 @@ internal fun MobileTwoPaneLayout(
     }
     val isPanelBeside = isTabletWindow && showsOnePane && isWideForPanel
     var isPanelDocked by remember { mutableStateOf(tablet?.settings?.isPanelDocked() == true) }
+    // How much of the list beside a pane shows, 0 to 1. Once the list is no longer its own (both
+    // panes show again), it leaves at once: an empty card has nothing to slide away
+    val panelBesideShown = key(isTabletWindow) {
+        animateFloatAsState(
+            targetValue = if (isPanelBeside && isPanelDocked) 1f else 0f,
+            animationSpec = if (isPanelBeside) tween(CONTENT_ANIMATION_DURATION) else snap(),
+            label = "panel beside",
+        )
+    }
+    // How much of the rail shows, 0 to 1: all of it, but beside the note edge to edge
+    val showsRail = isTabletWindow && !isNoteFullScreen
+    val railShown = key(isTabletWindow) {
+        animateFloatAsState(
+            targetValue = if (showsRail) 1f else 0f,
+            animationSpec = tween(CONTENT_ANIMATION_DURATION),
+            label = "tablet rail",
+        )
+    }
+    val isRailInSight by remember(railShown) { derivedStateOf { railShown.value > 0f } }
+    // What the rail and the list take of the two panes' width, now and in the view they are going
+    // to: they lay what they show out for the width they are going to
+    val latestPanelBesideShown by rememberUpdatedState(panelBesideShown)
+    val latestRailShown by rememberUpdatedState(railShown)
+    val canPanelBeBeside by rememberUpdatedState(isTabletWindow && isWideForPanel && isPanelDocked)
+    val panelBesideSpace = remember(density) {
+        val list = with(density) { TabletPanelSpace.roundToPx() }
+        val rail = with(density) { TabletRailSpace.roundToPx() }
+        PanelBesideSpace(
+            now = { (list * latestPanelBesideShown.value).roundToInt() + (rail * latestRailShown.value).roundToInt() },
+            there = { onePane, edgeToEdge ->
+                if (edgeToEdge) 0 else rail + if (onePane && canPanelBeBeside) list else 0
+            },
+        )
+    }
     var isPanelOver by remember { mutableStateOf(false) }
     val isPanelOverOpen = isTabletWindow && !isPanelBeside && isPanelOver
     val latestIsTabletWindow by rememberUpdatedState(isTabletWindow)
@@ -163,7 +201,12 @@ internal fun MobileTwoPaneLayout(
             isPanelOver = false
         }
     }
-    // The panel over the panes covers the editor, as the open drawer does: the keyboard closes
+    fun openPanel() {
+        if (latestIsPanelBeside) dockPanel(true) else isPanelOver = true
+    }
+    // Whether the list shows, beside a pane or over the two: what the rail's first button tells
+    val isListOpen = if (isPanelBeside) isPanelDocked else isPanelOver
+    // The list over the panes covers the editor, as the open drawer does: the keyboard closes
     val focusManager = LocalFocusManager.current
     LaunchedEffect(isPanelOverOpen) {
         if (isPanelOverOpen) focusManager.clearFocus()
@@ -211,17 +254,23 @@ internal fun MobileTwoPaneLayout(
         }
     }
 
-    // The panel, the same in the drawer, beside a pane and over the two: it goes from one to the
-    // other with all it remembers
-    val panelContent: @Composable () -> Unit = {
-        ActionBarDrawerContent(
+    // A tablet's rail: at the window's edge, and with the list where the window shows none
+    val rail: @Composable () -> Unit = {
+        MobileDrawerRail(
             actionBarUiState = actionBarUiState,
             onClose = { closePanel() },
             beforeFilesIcon = beforeFilesIcon,
             beforeSettingsIcon = beforeSettingsIcon,
+            isListOpen = isListOpen,
+            // As the phone's bottom bar opens the drawer
+            onMenu = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
+            onShowList = { openPanel() },
         )
     }
-    val panel = if (tablet == null) panelContent else rememberMovable(panelContent)
+    // The list of notes, the same in the drawer, beside a pane and over the two: it goes from one
+    // to the other with all it remembers
+    val listContent: @Composable () -> Unit = { PanelList(actionBarUiState) }
+    val list = if (tablet == null) listContent else rememberMovable(listContent)
 
     // The drawer, with its scrim, reaches down over the strip under the navigation bar to the screen's
     // bottom edge, as the bottom bar does: the strip goes on with what is above it. The screen
@@ -229,18 +278,20 @@ internal fun MobileTwoPaneLayout(
     // the handle floats in the bar's own bottom margin, and the note takes the height. Réglages, over
     // the screen, hides the bar: it goes back up. Without a backdrop (iOS), these modifiers do nothing
     val backdrop = LocalNavigationBarBackdrop.current
-    // The box is for a tablet's panel over its panes, which lies over all of this, the bars included
-    Box(modifier = modifier, propagateMinConstraints = true) {
     ModalDrawer(
         // Closed, the drawer waits left of the screen, where a phone on its side has its camera
         // cutout: past the padding it would show there. The clip is after the reach: it goes with
-        // the drawer over the strip
-        modifier = Modifier
+        // the drawer over the strip. On a tablet it goes on over the status bar too, where the list
+        // over the panes reaches, and what it holds starts where it did
+        modifier = modifier
             .reachingTheBottomEdge(backdrop)
-            .clipToBounds()
+            .then(
+                if (isTabletWindow) Modifier.reachingTheTopEdge(backdrop).clipToBounds().clearOfTheTopEdge(backdrop)
+                else Modifier.clipToBounds()
+            )
             .keepDrawerOnResize(drawerState),
         drawerState = drawerState,
-        // A tablet's panel is not in the drawer, and no swipe brings an empty one
+        // A tablet's rail and list are not in the drawer, and no swipe brings an empty one
         gesturesEnabled = !isTabletWindow,
         drawerBackgroundColor = Notee.colors.drawerBg,
         drawerContentColor = Notee.colors.textDefault,
@@ -255,7 +306,15 @@ internal fun MobileTwoPaneLayout(
                     .clearOfTheBottomEdge(LocalNavigationBarBackdrop.current)
                     .fillMaxSize()
                     .noFocusWhileDrawerClosed(drawerState),
-            ) { panel() }
+            ) {
+                ActionBarDrawerContent(
+                    actionBarUiState = actionBarUiState,
+                    onClose = { closePanel() },
+                    beforeFilesIcon = beforeFilesIcon,
+                    beforeSettingsIcon = beforeSettingsIcon,
+                    list = list,
+                )
+            }
         },
         content = {
             val floatingBarState = remember { PrettyViewFloatingBarState() }
@@ -304,18 +363,17 @@ internal fun MobileTwoPaneLayout(
 
                     CompositionLocalProvider(LocalPrettyViewFloatingBarState provides floatingBarState) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            if (isTabletWindow) PanelBeside(isOpen = isPanelBeside && isPanelDocked, hasPanel = isPanelBeside) {
-                                if (isPanelBeside) panel()
+                        // A tablet's rail and cards stand on the window's own colour
+                        Row(modifier = Modifier.fillMaxSize().then(if (isTabletWindow) Modifier.background(Notee.colors.windowBg) else Modifier)) {
+                            if (isTabletWindow && (showsRail || isRailInSight)) TabletRail(shown = { railShown.value }, content = rail)
+                            if (isTabletWindow) PanelBeside(isOpen = isPanelBeside && isPanelDocked, shown = { panelBesideShown.value }) {
+                                if (isPanelBeside) list()
                             }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .noFocusWhile { latestIsPanelOverOpen },
-                            ) {
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            Box(modifier = Modifier.fillMaxSize().noFocusWhile { latestIsPanelOverOpen }) {
                             if (singlePaneContent != null) {
-                                singlePaneContent()
+                                // Beside the rail, a screen alone keeps a card's margin from it
+                                Box(Modifier.padding(start = if (isTabletWindow) TabletPaneMargin else 0.dp)) { singlePaneContent() }
                             } else if (areTabletPanes && tablet != null) {
                                 TabletTwoPanes(
                                     settings = tablet.settings,
@@ -326,14 +384,13 @@ internal fun MobileTwoPaneLayout(
                                     hasRoomForBars = hasRoomForPrettyBar,
                                     editor = editorPane,
                                     rendered = renderedPane,
-                                    actionBar = actionBar,
                                     opensAsLeft = !wasPhone,
                                     onViewShown = { view, isFullScreen ->
                                         tabletView = view
                                         isNoteFullScreen = isFullScreen
                                     },
-                                    // With both panes back, the panel beside them leaves
-                                    widthFromPanel = if (isPanelBeside && isPanelDocked) TabletPanelSpace else 0.dp,
+                                    // With both panes back, the list beside them leaves
+                                    panel = panelBesideSpace,
                                 )
                             } else {
                                 SwitchPaneContent(
@@ -350,6 +407,14 @@ internal fun MobileTwoPaneLayout(
                                     )
                                 }
                             }
+                            }
+                            if (isTabletWindow && !isPanelBeside) PanelOver(
+                                isOpen = isPanelOverOpen,
+                                onDismiss = { isPanelOver = false },
+                                // Edge to edge the window has no rail: the list brings it
+                                rail = if (showsRail) null else rail,
+                                list = list,
+                            )
                             }
                         }
                         }
@@ -376,12 +441,6 @@ internal fun MobileTwoPaneLayout(
             }
         },
     )
-    if (isTabletWindow && !isPanelBeside) PanelOver(
-        isOpen = isPanelOverOpen,
-        onDismiss = { isPanelOver = false },
-        content = panel,
-    )
-    }
 }
 
 // The same content wherever it is called from: moved, it keeps what it remembers (a scroll, a
@@ -392,18 +451,24 @@ private fun rememberMovable(content: @Composable () -> Unit): @Composable () -> 
     return remember { movableContentOf { latest() } }
 }
 
-// How wide a tablet's window must be for the panel to stand beside a pane: the panel, and a pane
-// about as wide as a phone
+// How wide a tablet's window must be for the list to stand beside a pane: the rail, the list, and
+// a pane about as wide as a phone
 private val PanelBesideFromWidth = 720.dp
-private val TabletPanelWidth = 320.dp
-// What the panel takes of the window's width beside a pane, its margin with it
+// The list's card: with the rail, as wide as the phone's panel
+private val TabletPanelWidth = 264.dp
+// What the list takes of the window's width beside a pane, its margin with it
 private val TabletPanelSpace: Dp = TabletPanelWidth + TabletPaneMargin
+// What the rail's column keeps free right of its widest capsule
+private val TabletRailMargin = 7.dp
+// What the rail takes of the window's width: up to the edge of that capsule. What stands beside it
+// brings a margin of its own, so a card is as far from the rail's capsules as from another card
+private val TabletRailSpace: Dp = MobileRailWidth - TabletRailMargin
 private val PanelOverShadow = 16.dp
 
 const val TabletPanelTag = "tablet_panel"
 
-// The phone's panel in one piece: a card on the window's colour like the panes where it stands
-// beside one, the drawer's own shape where it comes over them
+// A tablet's list of notes: beside a pane, a card on the window's colour like the panes; over the
+// two panes, the drawer's sheet, in one piece with the rail
 @Composable
 private fun PanelCard(
     isOpen: Boolean,
@@ -427,25 +492,38 @@ private fun PanelCard(
     ) { content() }
 }
 
-// A tablet's panel beside the pane that has the window: the pane makes room for it. Once the
-// panel is no longer its own (both panes show again), it leaves at once: an empty card has
-// nothing to slide away
+// A tablet's rail, at the window's left edge whatever shows beside it. It leaves to the left as
+// [shown] goes from 1 to 0, and what is beside it takes its place
 @Composable
-private fun PanelBeside(isOpen: Boolean, hasPanel: Boolean, content: @Composable () -> Unit) {
-    val shown by animateFloatAsState(
-        targetValue = if (isOpen) 1f else 0f,
-        animationSpec = if (hasPanel) tween(CONTENT_ANIMATION_DURATION) else snap(),
-        label = "panel beside",
-    )
+private fun TabletRail(shown: () -> Float, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .layout { measurable, constraints ->
+                val own = MobileRailWidth.roundToPx()
+                val space = TabletRailSpace.roundToPx()
+                val placeable = measurable.measure(constraints.copy(minWidth = own, maxWidth = own))
+                val width = (space * shown()).roundToInt()
+                layout(width, placeable.height) { placeable.place(width - space, 0) }
+            }
+            // Its last button ends where the cards do
+            .padding(bottom = TabletPaneMargin),
+    ) { content() }
+}
+
+// A tablet's list beside the pane that has the window: the pane makes room for it, as much as
+// [shown] of the list, 0 to 1
+@Composable
+private fun PanelBeside(isOpen: Boolean, shown: () -> Float, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxHeight()
             .clipToBounds()
-            // As wide as what shows of it: the panel keeps its width and slides in from the left
+            // As wide as what shows of it: the list keeps its width and slides in from the rail
             .layout { measurable, constraints ->
                 val full = TabletPanelSpace.roundToPx()
                 val placeable = measurable.measure(constraints.copy(minWidth = full, maxWidth = full))
-                val width = (full * shown).roundToInt()
+                val width = (full * shown()).roundToInt()
                 layout(width, placeable.height) { placeable.place(width - full, 0) }
             }
             .padding(start = TabletPaneMargin, bottom = TabletPaneMargin),
@@ -454,31 +532,42 @@ private fun PanelBeside(isOpen: Boolean, hasPanel: Boolean, content: @Composable
     }
 }
 
-// A tablet's panel over the editor and the note, where the drawer would cover them whole: the
-// phone's drawer, no wider than the panel. It holds the window's left edge from the screen's top
-// to its bottom, over the status bar and the strip under the navigation bar, and so does its
-// scrim: nothing of the window shows around it
+// A tablet's list over the editor and the note, which beside them would leave them too little
+// room. It is the phone's open drawer, in one piece with the rail and no card (« quand le left
+// panel est flottant il y a un petit gap autour du panel, il est mal intégré »): against the rail,
+// their line between them, from the screen's top edge to its bottom edge over the system's bars,
+// its right corners rounded, a shadow and no border, with a scrim on what it leaves in sight. The
+// rail stays in reach beside it. Where the window shows no rail (the note edge to edge), the list
+// brings [rail] with it
 @Composable
-private fun PanelOver(isOpen: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    // The slide is read where it is drawn: a frame of it redraws the panel and its scrim, and
+private fun PanelOver(
+    isOpen: Boolean,
+    onDismiss: () -> Unit,
+    rail: (@Composable () -> Unit)?,
+    list: @Composable () -> Unit,
+) {
+    // The slide is read where it is drawn: a frame of it redraws the list and its scrim, and
     // composes nothing
     val shown = animateFloatAsState(if (isOpen) 1f else 0f, tween(CONTENT_ANIMATION_DURATION), label = "panel over")
     val isInSight by remember { derivedStateOf { shown.value > 0f } }
     val backdrop = LocalNavigationBarBackdrop.current
     val shape = RoundedCornerShape(topEnd = CornerShapeMaxSize, bottomEnd = CornerShapeMaxSize)
     val closeLabel = stringResource(Res.string.drawer_button_close)
-    // Closed, the panel waits left of the window, where a device on its side may have its camera
-    // cutout: past the padding it would show there, and take a touch. The clip is after the two
-    // reaches: it goes with the panel over the bars
+    // What the sheet has left of its line: the rail itself, or the rest of the column of the rail
+    // that stands in the window, which ends inside the panes' room
+    val railPart = if (rail != null) MobileRailWidth else TabletRailMargin
+    // Closed, the list waits left of the panes, behind the rail: nothing of it is drawn there, and
+    // it takes no touch. The clip is after the two reaches: it goes with the list over the bars
     Box(Modifier.fillMaxSize().reachingTheBottomEdge(backdrop).reachingTheTopEdge(backdrop).clipToBounds()) {
         if (isOpen || isInSight) Box(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(start = railPart)
                 .graphicsLayer { alpha = shown.value }
                 .background(Color.Black.copy(alpha = 0.32f))
                 .then(
                     if (isOpen) Modifier
-                        // What a screen reader says of the scrim: it closes the panel
+                        // What a screen reader says of the scrim: it closes the list
                         .semantics { contentDescription = closeLabel }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -490,19 +579,23 @@ private fun PanelOver(isOpen: Boolean, onDismiss: () -> Unit, content: @Composab
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .width(TabletPanelWidth)
-                // Closed, it waits left of the window, its shadow with it
+                .width(railPart + TabletPanelWidth)
+                // Closed, it waits left of the panes, its shadow with it
                 .graphicsLayer { translationX = -(size.width + PanelOverShadow.toPx()) * (1f - shown.value) }
                 .shadow(elevation = if (isOpen || isInSight) PanelOverShadow else 0.dp, shape = shape),
         ) {
             PanelCard(isOpen = isOpen, modifier = Modifier.fillMaxSize(), shape = shape, isFramed = false) {
                 // The rail's column and its line go on behind the bars, to the screen's two edges
                 Row(Modifier.fillMaxSize()) {
-                    Box(Modifier.width(MobileRailWidth).fillMaxHeight().background(Notee.colors.windowBg))
+                    Box(Modifier.width(railPart).fillMaxHeight().background(Notee.colors.windowBg))
                     Box(Modifier.width(1.dp).fillMaxHeight().background(Notee.colors.cardBorder))
                 }
                 // What it shows starts under the status bar and ends above the strip, as in the drawer
-                Box(Modifier.clearOfTheBottomEdge(backdrop).clearOfTheTopEdge(backdrop).fillMaxSize()) { content() }
+                Row(Modifier.clearOfTheBottomEdge(backdrop).clearOfTheTopEdge(backdrop).fillMaxSize()) {
+                    Box(Modifier.width(railPart).fillMaxHeight()) { if (rail != null) rail() }
+                    Spacer(Modifier.width(1.dp))
+                    Box(Modifier.weight(1f).fillMaxHeight()) { list() }
+                }
             }
         }
     }
@@ -511,10 +604,11 @@ private fun PanelOver(isOpen: Boolean, onDismiss: () -> Unit, content: @Composab
 @Composable
 internal fun ActionBarDrawerContent(
     actionBarUiState: ActionBarUiState,
-    // Closes what holds the panel: the drawer, or the panel itself beside a tablet's panes
+    // Closes the drawer that holds the panel
     onClose: () -> Unit,
     beforeFilesIcon: @Composable RowScope.() -> Unit = {},
     beforeSettingsIcon: @Composable RowScope.() -> Unit = {},
+    list: @Composable () -> Unit = { PanelList(actionBarUiState) },
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         MobileDrawerRail(
@@ -529,14 +623,15 @@ internal fun ActionBarDrawerContent(
                 .width(1.dp)
                 .background(Notee.colors.cardBorder),
         )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(Notee.colors.drawerBg),
-        ) {
-            actionBarUiState.explorerContent.invoke(actionBarUiState)
-        }
+        Box(modifier = Modifier.weight(1f).fillMaxHeight()) { list() }
+    }
+}
+
+// The list of notes with what stands around it: the search, the spaces
+@Composable
+private fun PanelList(actionBarUiState: ActionBarUiState) {
+    Column(modifier = Modifier.fillMaxSize().background(Notee.colors.drawerBg)) {
+        actionBarUiState.explorerContent.invoke(actionBarUiState)
     }
 }
 

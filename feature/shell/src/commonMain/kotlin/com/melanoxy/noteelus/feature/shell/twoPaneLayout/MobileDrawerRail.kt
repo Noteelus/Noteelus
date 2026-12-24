@@ -56,6 +56,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.BookmarkP
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.BoxPlus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.SelectAll
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Selector
@@ -71,6 +72,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.action_item_export
 import com.melanoxy.noteelus.core.resources.action_item_new_note
+import com.melanoxy.noteelus.core.resources.action_bar_drawer
 import com.melanoxy.noteelus.core.resources.drawer_button_close
 import com.melanoxy.noteelus.core.resources.drawer_button_settings
 import com.melanoxy.noteelus.core.resources.explorer_menu_create
@@ -106,6 +108,11 @@ fun MobileDrawerRail(
     onClose: () -> Unit,
     beforeFilesIcon: @Composable RowScope.() -> Unit = {},
     beforeSettingsIcon: @Composable RowScope.() -> Unit = {},
+    // A tablet's rail stays at the window's edge while its list is closed: its first button then
+    // opens the list, as the phone's bottom bar does, and a tool that acts on the list shows it
+    isListOpen: Boolean = true,
+    onMenu: () -> Unit = {},
+    onShowList: () -> Unit = {},
 ) {
     val colors = Notee.colors
     val capsuleBg = if (colors.isDark) colors.headerBg else colors.cardBg
@@ -120,6 +127,11 @@ fun MobileDrawerRail(
     val hasUpdate = LocalAppUpdater.current?.state?.collectAsState()?.value?.advertisedUpdate != null
 
     val onAction = actionBarUiState.onActionClick
+    // What acts on the list's rows: the list comes with it
+    val onListAction: (ActionBarAction) -> Unit = { action ->
+        if (!isListOpen) onShowList()
+        onAction(action)
+    }
 
     Column(
         modifier = Modifier
@@ -136,11 +148,11 @@ fun MobileDrawerRail(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // 1. Close button (clean, no coral underline)
+            // 1. Close button (clean, no coral underline), or the way to the list while it is closed
             NoteeIconButton(
-                icon = NoteeIconPack.X,
-                onClick = onClose,
-                tooltip = Res.string.drawer_button_close,
+                icon = if (isListOpen) NoteeIconPack.X else ActionbarIconPack.Menu2,
+                onClick = if (isListOpen) onClose else onMenu,
+                tooltip = if (isListOpen) Res.string.drawer_button_close else Res.string.action_bar_drawer,
                 size = MobileDrawerHeaderButtonSize,
                 iconSize = MobileDrawerHeaderIconSize,
                 tint = colors.icon,
@@ -184,12 +196,12 @@ fun MobileDrawerRail(
                             NoteeMenuEntry.Action(
                                 label = stringResource(Res.string.explorer_tool_new_folder),
                                 icon = ActionbarIconPack.FolderPlus,
-                                onClick = { onAction(ActionBarAction.CreateNewFolder) },
+                                onClick = { onListAction(ActionBarAction.CreateNewFolder) },
                             ),
                             NoteeMenuEntry.Action(
                                 label = stringResource(Res.string.explorer_tool_new_container),
                                 icon = ActionbarIconPack.BoxPlus,
-                                onClick = { onAction(ActionBarAction.CreateNewContainer) },
+                                onClick = { onListAction(ActionBarAction.CreateNewContainer) },
                             ),
                         ),
                     )
@@ -311,7 +323,8 @@ fun MobileDrawerRail(
                 Box(modifier = pickingBg) {
                     NoteeIconButton(
                         icon = ActionbarIconPack.SelectAll,
-                        onClick = { onAction(ActionBarAction.SetExplorerPicking(!isPicking)) },
+                        // With the list closed, it opens the list on a selection: one left on stays
+                        onClick = { onListAction(ActionBarAction.SetExplorerPicking(!isListOpen || !isPicking)) },
                         tooltip = Res.string.explorer_menu_select,
                         size = MobileRailActionButtonSize,
                         iconSize = MobileRailActionIconSize,
@@ -338,28 +351,28 @@ fun MobileDrawerRail(
                                 NoteeMenuEntry.Action(
                                     label = stringResource(Res.string.explorer_tool_show_open_note),
                                     icon = ActionbarIconPack.Focus2,
-                                    onClick = { onAction(ActionBarAction.FocusSelectedExplorerElementOnExplorer) },
+                                    onClick = { onListAction(ActionBarAction.FocusSelectedExplorerElementOnExplorer) },
                                 ),
                                 NoteeMenuEntry.Action(
                                     label = stringResource(Res.string.explorer_tool_expand_all),
                                     icon = ActionbarIconPack.Selector,
-                                    onClick = { onAction(ActionBarAction.ExpandAllExplorerItems) },
+                                    onClick = { onListAction(ActionBarAction.ExpandAllExplorerItems) },
                                 ),
                                 NoteeMenuEntry.Action(
                                     label = stringResource(Res.string.explorer_tool_collapse_all),
                                     icon = ActionbarIconPack.SelectorInverted,
-                                    onClick = { onAction(ActionBarAction.CollapseAllExplorerItems) },
+                                    onClick = { onListAction(ActionBarAction.CollapseAllExplorerItems) },
                                 ),
                                 NoteeMenuEntry.Divider,
                                 NoteeMenuEntry.Action(
                                     label = stringResource(Res.string.explorer_tool_move_up),
                                     icon = ActionbarIconPack.ArrowMoveUp,
-                                    onClick = { onAction(ActionBarAction.MoveExplorerSelectedItemUp) },
+                                    onClick = { onListAction(ActionBarAction.MoveExplorerSelectedItemUp) },
                                 ),
                                 NoteeMenuEntry.Action(
                                     label = stringResource(Res.string.explorer_tool_move_down),
                                     icon = ActionbarIconPack.ArrowMoveDown,
-                                    onClick = { onAction(ActionBarAction.MoveExplorerSelectedItemDown) },
+                                    onClick = { onListAction(ActionBarAction.MoveExplorerSelectedItemDown) },
                                 ),
                             ),
                         )

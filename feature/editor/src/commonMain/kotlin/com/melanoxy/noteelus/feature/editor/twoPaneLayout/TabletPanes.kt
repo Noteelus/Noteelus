@@ -59,7 +59,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -67,7 +66,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.melanoxy.noteelus.core.common.CONTENT_ANIMATION_DURATION
@@ -81,7 +79,6 @@ import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.ExpandTraffic
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.MinimizeTraffic
-import com.melanoxy.noteelus.core.designsystem.theme.ActionBarSize
 import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
 import com.melanoxy.noteelus.core.designsystem.theme.CoralOrangeColor
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeMaxSize
@@ -97,8 +94,10 @@ import com.melanoxy.noteelus.core.resources.tablet_handle_editor_alone
 import com.melanoxy.noteelus.core.resources.tablet_handle_note_alone
 import com.melanoxy.noteelus.core.resources.tablet_handle_show_both
 import com.melanoxy.noteelus.core.resources.window_control_button_maximize_minimize_composition_screen
+import com.melanoxy.noteelus.feature.pane.LocalPaneAhead
 import com.melanoxy.noteelus.feature.pane.LocalPaneInUseOfTwo
 import com.melanoxy.noteelus.feature.pane.LocalPaneTouchBand
+import com.melanoxy.noteelus.feature.pane.PaneAhead
 import com.melanoxy.noteelus.feature.pane.PaneInUse
 import com.melanoxy.noteelus.feature.pane.PaneTouchBand
 import com.melanoxy.noteelus.feature.pane.PrettyIslandMode
@@ -117,7 +116,8 @@ import org.jetbrains.compose.resources.stringResource
 // dragged to an edge it gives the whole window to one pane, in landscape as in portrait, and so do
 // the three dots of the note's band, the desktop's: green for the note alone, coral for the editor
 // alone, amber for the note edge to edge. A pane alone keeps, on the edge the other went to, a
-// coral tab that brings it back; the editor alone has the phone's bottom bar too
+// coral tab that brings it back. The panel's rail holds the window's left edge beside them, and
+// opens the list of notes: no bottom bar
 
 // The gap between the two cards, which the handle's bar stands in
 internal val TabletPaneGap = 20.dp
@@ -235,6 +235,52 @@ internal fun tabletRestingPlace(place: Float, velocity: Float, notches: List<Flo
     return (listOf(0f) + notches + listOf(1f)).minBy { abs(it - heading) }
 }
 
+// What the two cards and the bar between them take of a window of [width], the handle at [place]:
+// [framed] is 1 for the note in its card, 0 for the note edge to edge, which has neither the margin
+// nor the tab's strip around it
+internal class TabletPaneWidths(val margin: Int, val halfGap: Int, val bar: Int, val editor: Int, val rendered: Int)
+
+internal fun tabletPaneWidths(
+    width: Int,
+    place: Float,
+    framed: Float,
+    gapPx: Float,
+    marginPx: Float,
+    stripPx: Float,
+    minPanePx: Float,
+): TabletPaneWidths {
+    val margin = (marginPx * framed).roundToInt()
+    val strip = (stripPx * framed).roundToInt()
+    val halfGap = (gapPx / 2f).roundToInt()
+    val widest = (width - 2 * margin).coerceAtLeast(0)
+    val narrowest = minPanePx.roundToInt().coerceAtMost(widest)
+    // The bar's centre runs from the middle of the right edge's gap, the editor alone, to the
+    // middle of the left edge's, the note alone: the tab stands where the bar came to rest
+    val barMin = margin + strip - halfGap
+    val barMax = width - margin - strip + halfGap
+    val bar = (barMax - (barMax - barMin) * place).roundToInt()
+    // A pane too narrow keeps its least width and slides out of the window with the handle
+    return TabletPaneWidths(
+        margin = margin,
+        halfGap = halfGap,
+        bar = bar,
+        editor = (bar - halfGap - margin).coerceIn(narrowest, widest),
+        rendered = (width - margin - (bar + halfGap)).coerceIn(narrowest, widest),
+    )
+}
+
+// What stands beside the panes takes of the window's width (a tablet's rail, and its list beside
+// a pane alone), read while laying out: the two panes know from it the width they are going to
+@Stable
+internal class PanelBesideSpace(
+    // What it takes now, on its way in or out too
+    val now: () -> Int,
+    // What it takes once the panes show one of them alone or both, the note edge to edge or not
+    val there: (onePane: Boolean, edgeToEdge: Boolean) -> Int,
+)
+
+internal val NoPanelBeside = PanelBesideSpace(now = { 0 }, there = { _, _ -> 0 })
+
 // The view the tablet opens on: the one this device left for this orientation, widened to both
 // panes when it would hide the pane the user is in (paneIndex: 0 the editor, 1 the rendered note)
 internal fun tabletViewToOpen(kept: TabletView, paneIndex: Int): TabletView =
@@ -262,7 +308,6 @@ internal fun TabletTwoPanes(
     hasRoomForBars: Boolean,
     editor: @Composable () -> Unit,
     rendered: @Composable () -> Unit,
-    actionBar: @Composable (ActionBarUiState) -> Unit,
     modifier: Modifier = Modifier,
     // The app opens on a tablet: the view is the one it was left on, and the pane index follows it.
     // Otherwise the window has just turned from a phone's into a tablet's, and the pane the user
@@ -271,8 +316,8 @@ internal fun TabletTwoPanes(
     // The view in the window, both panes or one alone, and whether the note is edge to edge,
     // whenever either changes
     onViewShown: (TabletView, Boolean) -> Unit = { _, _ -> },
-    // The width a panel beside the one pane takes, which the two panes get back once both show
-    widthFromPanel: Dp = 0.dp,
+    // The width the rail and the list beside the panes take
+    panel: PanelBesideSpace = NoPanelBeside,
 ) {
     val windowInfo = LocalWindowInfo.current
     val isLandscape by remember(windowInfo) {
@@ -292,8 +337,8 @@ internal fun TabletTwoPanes(
             state.turnTo(tabletViewToOpen(settings.view(isLandscape), paneIndex), settings.split(isLandscape))
         }
     }
-    // Whatever asks for the pane that is out of the window (« Modifier dans l'éditeur », the
-    // bottom bar's switch) opens it beside the other
+    // Whatever asks for the pane that is out of the window (« Modifier dans l'éditeur ») opens it
+    // beside the other
     LaunchedEffect(paneIndex) {
         if (isOpeningAsLeft) {
             isOpeningAsLeft = false
@@ -330,8 +375,7 @@ internal fun TabletTwoPanes(
         hasRoomForBars = hasRoomForBars,
         editor = editor,
         rendered = rendered,
-        actionBar = actionBar,
-        widthFromPanel = widthFromPanel,
+        panel = panel,
         onViewChosen = { view, split ->
             settings.setView(isLandscape, view)
             when (view) {
@@ -356,35 +400,47 @@ internal fun TabletPanes(
     hasRoomForBars: Boolean,
     editor: @Composable () -> Unit,
     rendered: @Composable () -> Unit,
-    actionBar: @Composable (ActionBarUiState) -> Unit,
     // The user moved the handle: what it shows now is his choice, to keep
     onViewChosen: (TabletView, Float) -> Unit,
     // The pane he last touched, 0 the editor, 1 the rendered note
     onPaneTouched: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    // The width a panel beside the one pane takes, which the two panes get back once both show
-    widthFromPanel: Dp = 0.dp,
+    // The width the rail and the list beside the panes take
+    panel: PanelBesideSpace = NoPanelBeside,
 ) {
     val density = LocalDensity.current
     val gapPx = with(density) { TabletPaneGap.toPx() }
     val marginPx = with(density) { TabletPaneMargin.toPx() }
     val stripPx = with(density) { TabletTabStrip.toPx() }
     val minPanePx = with(density) { TabletPaneMinWidth.toPx() }
-    var widthPx by remember { mutableFloatStateOf(0f) }
+    // The window's width, kept while it is measured: what lays out in that pass reads that pass's
+    var widthPx by remember { mutableIntStateOf(0) }
+    // That width with what stands beside the panes: the same all the way in or out of the rail
+    // and of the list, so that nothing read from it changes while they move
+    var widthWithPanelPx by remember { mutableIntStateOf(0) }
 
     // A pane the handle has pushed out of the window is not composed, as on the phone
     val isRenderedShown by remember(state) { derivedStateOf { state.position.value > 0.0005f } }
     val isEditorShown by remember(state) { derivedStateOf { state.position.value < 0.9995f } }
 
+    // The width the panes are going to: the window's, less what stands beside them in the view
+    // that is coming
+    val widthThere = remember(state, panel) {
+        { widthWithPanelPx - panel.there(state.view != TabletView.Both, state.isFullScreen) }
+    }
     // The handle goes where the view says, unless a finger holds it. Between the panes that is
-    // the notch nearest to where it was left, among those this width has
-    LaunchedEffect(state, state.view, state.split, state.settles, widthPx) {
-        if (state.isDragging) return@LaunchedEffect
-        val place = when {
-            state.view != TabletView.Both -> TabletPanesState.placeOf(state.view, state.split)
-            widthPx <= 0f -> state.split
-            else -> tabletNotches(widthPx, minPanePx, gapPx, marginPx).minBy { abs(it - state.split) }
+    // the notch nearest to where it was left, among those the width they are going to has
+    val place by remember(state, widthThere, density) {
+        derivedStateOf {
+            when {
+                state.view != TabletView.Both -> TabletPanesState.placeOf(state.view, state.split)
+                widthWithPanelPx <= 0 -> state.split
+                else -> tabletNotches(widthThere().toFloat(), minPanePx, gapPx, marginPx).minBy { abs(it - state.split) }
+            }
         }
+    }
+    LaunchedEffect(state, place, state.settles) {
+        if (state.isDragging) return@LaunchedEffect
         state.position.animateTo(place, spring(dampingRatio = 0.82f, stiffness = 380f))
     }
 
@@ -428,8 +484,30 @@ internal fun TabletPanes(
         label = "note full screen",
     )
     // The notches a handle let go may stop on: those of the width the two panes will have
-    val widthFromPanelPx = with(density) { widthFromPanel.toPx() }
-    fun notches() = tabletNotches(widthPx + widthFromPanelPx, minPanePx, gapPx, marginPx)
+    fun notches() = tabletNotches(
+        (widthWithPanelPx - panel.there(false, false)).toFloat(), minPanePx, gapPx, marginPx,
+    )
+
+    // Where each card is going, for what it shows to be laid out once for there and not on every
+    // frame of the way (PaneAhead). The editor's card keeps its left edge, the note's its right one
+    val aheads = remember(state, panel, density, widthThere) {
+        val now = { tabletPaneWidths(widthPx, state.position.value, 1f - fullScreen.value, gapPx, marginPx, stripPx, minPanePx) }
+        val there = {
+            tabletPaneWidths(widthThere(), place, if (state.isFullScreen) 0f else 1f, gapPx, marginPx, stripPx, minPanePx)
+        }
+        val isHeld = { state.isDragging }
+        PaneAhead(
+            widthAhead = { there().editor - now().editor },
+            isLeaving = { place == 1f },
+            isHeld = isHeld,
+            alignsEnd = { false },
+        ) to PaneAhead(
+            widthAhead = { there().rendered - now().rendered },
+            isLeaving = { place == 0f },
+            isHeld = isHeld,
+            alignsEnd = { true },
+        )
+    }
 
     // The note's island docks into a bar while it is unfolded, or while the keyboard is up for the
     // note: typing in the editor beside it leaves the island where it floats
@@ -451,8 +529,7 @@ internal fun TabletPanes(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
-            .background(Notee.colors.windowBg)
-            .onSizeChanged { widthPx = it.width.toFloat() },
+            .background(Notee.colors.windowBg),
         content = {
             Box(Modifier.layoutId(TabletSlot.Editor)) {
                 if (isEditorShown) PaneCard(
@@ -460,16 +537,10 @@ internal fun TabletPanes(
                     tag = TabletEditorCardTag,
                     onTouched = { onPaneTouched(0) },
                 ) {
-                    Column(Modifier.fillMaxSize()) {
-                        // Its tabs in a band the height and the colour of the note's
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            CompositionLocalProvider(LocalTabsInBand provides true) { editor() }
-                        }
-                        // The phone's bottom bar, with the ways to the drawer and to the note, only
-                        // where the editor is alone: beside the note, the island and the handle do
-                        if (state.view == TabletView.Editor && hasRoomForBars) {
-                            Box(Modifier.fillMaxWidth().height(ActionBarSize)) { actionBar(actionBarUiState) }
-                        }
+                    // Its tabs in a band the height and the colour of the note's. No bottom bar: the
+                    // rail opens the list, and the handle's tab brings the note back
+                    CompositionLocalProvider(LocalTabsInBand provides true, LocalPaneAhead provides aheads.first) {
+                        editor()
                     }
                 }
             }
@@ -484,7 +555,9 @@ internal fun TabletPanes(
                 ) {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            CompositionLocalProvider(LocalPaneTouchBand provides band) { rendered() }
+                            CompositionLocalProvider(LocalPaneTouchBand provides band, LocalPaneAhead provides aheads.second) {
+                                rendered()
+                            }
                             if (hasRoomForBars && !noteBarDocks) PrettyViewFloatingIslands(
                                 state = floatingBarState,
                                 actionBarUiState = actionBarUiState,
@@ -505,12 +578,12 @@ internal fun TabletPanes(
                 state = state,
                 // A finger going left gives the note, on the right, more of the width
                 onDrag = { deltaPx ->
-                    if (widthPx > 0f) scope.launch {
+                    if (widthPx > 0) scope.launch {
                         state.position.snapTo((state.position.value - deltaPx / widthPx).coerceIn(0f, 1f))
                     }
                 },
                 onLetGo = { velocityPx ->
-                    val velocity = if (widthPx > 0f) -velocityPx / widthPx else 0f
+                    val velocity = if (widthPx > 0) -velocityPx / widthPx else 0f
                     choose(tabletRestingPlace(state.position.value, velocity, notches()))
                 },
                 fullScreen = { fullScreen.value },
@@ -526,37 +599,23 @@ internal fun TabletPanes(
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        // Edge to edge, the note has neither the margin nor the tab's strip around it
-        val framed = 1f - fullScreen.value
-        val margin = (marginPx * framed).roundToInt()
-        val strip = (stripPx * framed).roundToInt()
-        val halfGap = (gapPx / 2f).roundToInt()
-        val widest = (width - 2 * margin).coerceAtLeast(0)
-        val narrowest = minPanePx.roundToInt().coerceAtMost(widest)
-        // The bar's centre runs from the middle of the right edge's gap, the editor alone, to the
-        // middle of the left edge's, the note alone: the tab stands where the bar came to rest
-        val barMin = margin + strip - halfGap
-        val barMax = width - margin - strip + halfGap
-        val bar = (barMax - (barMax - barMin) * state.position.value).roundToInt()
-        val paneHeight = (height - margin).coerceAtLeast(0)
-
-        // A pane too narrow keeps its least width and slides out of the window with the handle
-        val editorRight = bar - halfGap
-        val editorWidth = (editorRight - margin).coerceIn(narrowest, widest)
-        val renderedLeft = bar + halfGap
-        val renderedWidth = (width - margin - renderedLeft).coerceIn(narrowest, widest)
+        // Before the panes are measured: each lays its content out from it for where it is going
+        widthPx = width
+        widthWithPanelPx = width + panel.now()
+        val panes = tabletPaneWidths(width, state.position.value, 1f - fullScreen.value, gapPx, marginPx, stripPx, minPanePx)
+        val paneHeight = (height - panes.margin).coerceAtLeast(0)
 
         val renderedPlaceable = measurables.first { it.layoutId == TabletSlot.Rendered }
-            .measure(Constraints.fixed(renderedWidth, paneHeight))
+            .measure(Constraints.fixed(panes.rendered, paneHeight))
         val editorPlaceable = measurables.first { it.layoutId == TabletSlot.Editor }
-            .measure(Constraints.fixed(editorWidth, paneHeight))
+            .measure(Constraints.fixed(panes.editor, paneHeight))
         val handlePlaceable = measurables.first { it.layoutId == TabletSlot.Handle }
             .measure(Constraints(maxWidth = width, minHeight = paneHeight, maxHeight = paneHeight))
 
         layout(width, height) {
-            editorPlaceable.place(editorRight - editorWidth, 0)
-            renderedPlaceable.place(renderedLeft, 0)
-            handlePlaceable.place(bar - handlePlaceable.width / 2, 0)
+            editorPlaceable.place(panes.bar - panes.halfGap - panes.editor, 0)
+            renderedPlaceable.place(panes.bar + panes.halfGap, 0)
+            handlePlaceable.place(panes.bar - handlePlaceable.width / 2, 0)
         }
     }
     }

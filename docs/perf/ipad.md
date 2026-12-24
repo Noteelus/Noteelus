@@ -82,10 +82,27 @@ whole columns of its font (the long demo note has wide tables, so each column is
 anyway; and a strip narrower than a column at the right edge no longer took a tap), and the panes'
 handle no longer restarting its spring when the width changes without moving its place.
 
-What would make these gestures smooth is to lay the text out less often while a width moves: for
-the width the pane is going to, once, the card's edge passing over it (a change of view knows where
-it goes); or in steps while the bar is dragged. Both change what the text does during the motion,
-so they wait for the owner's word (see the backlog).
+**The text is now laid out for the width its pane is going to** (the owner's choice: « Vues mises
+en page à l'arrivée, barre par paliers »). A change of view knows where it goes: each pane lays its
+content out once for the arrival width, and the card's edge passes over it (`PaneAhead`,
+`Modifier.laidOutForWhereThePaneGoes`; a pane that leaves keeps the layout it had). Under a finger
+the text is laid out again only every 8 columns of the editor's font and every 24 dp of the note.
+
+Measured on films of the simulator's screen (`xcrun simctl io <simulator> recordVideo --codec h264
+--force x.mov`, which holds one image per change of the screen; the images counted between the
+first and the last change of a gesture), long demo note, panel docked, dark theme, release build:
+
+| Gesture | Before: time, images drawn of those due | After |
+|---|---|---|
+| both panes to the note alone | 547 ms, 29 of 34 | 358 ms, 20 of 22 |
+| the note alone to both panes | 720 ms, 20 of 44, longest wait 123 ms | 285 ms, 15 of 18, longest wait 38 ms |
+| both panes to the editor alone | 853 ms, 26 of 52 | 490 ms, 18 of 30 |
+| the editor alone to both panes | 440 ms, 12 of 27 | 320 ms, 20 of 20 |
+| the bar dragged across (two drags) | 38 of 116, then 20 of 131 | 75 of 115, then 74 of 112 |
+
+Still there, seen in a trace of the new build: 34 to 47 ms of a change of view go to
+`CancellationException`s, one per flow a pane was collecting when it leaves the composition
+(Kotlin/Native captures a stack for each). Not changed.
 
 ## On the iPad itself
 
