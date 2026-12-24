@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.feature.editor.items.mediaEditor
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect

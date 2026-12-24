@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.whiteboard
+package com.melanoxy.noteelus.data.search
 
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase

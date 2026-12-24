@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.whiteboard
+package com.melanoxy.noteelus.feature.whiteboard
 
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardAlignOp
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardAnchorSide

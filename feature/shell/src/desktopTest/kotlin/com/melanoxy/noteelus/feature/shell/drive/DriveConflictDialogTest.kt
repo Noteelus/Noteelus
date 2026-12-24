@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.drive
+package com.melanoxy.noteelus.feature.shell.drive
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull

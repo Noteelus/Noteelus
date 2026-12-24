@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.feature.shell.explorer
 
 import androidx.compose.ui.geometry.Rect
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
