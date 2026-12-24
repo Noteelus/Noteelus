@@ -20,6 +20,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      HAS_SNAP_CREDS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,8 +41,6 @@ jobs:
 
       - name: Publish snap to Snap Store
         if: env.HAS_SNAP_CREDS == 'true'
-        env:
-          HAS_SNAP_CREDS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
         uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1.2.0
         with:
           store_login: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
