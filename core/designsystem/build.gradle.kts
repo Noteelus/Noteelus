@@ -29,5 +29,9 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.navigationevent.compose)
         }
+        desktopTest.dependencies {
+            // The scene a tree is composed in without a window
+            implementation(projects.testing.core)
+        }
     }
 }
