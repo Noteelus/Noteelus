@@ -93,7 +93,8 @@ class ScrollSync {
     // on a phone opens where the editor was
     internal var editorScroll by mutableStateOf<ScrollState?>(null)
     // The text the editor shows, its tables lined up: offsets of the note go through it
-    internal var editorLayout by mutableStateOf<EditorLayout?>(null)
+    internal var editorLayout: EditorLayout? = null
+    internal var hasEditorLayout by mutableStateOf(false)
     internal var editorBufferId by mutableStateOf(-1L)
     internal var editorText = ""
     internal var editorTextVersion by mutableIntStateOf(0)
@@ -180,8 +181,16 @@ class ScrollSync {
     }
 
     fun onEditorLayout(result: EditorLayout) {
+        val prev = editorLayout
         editorLayout = result
-        editorLayoutVersion++
+        if (!hasEditorLayout) hasEditorLayout = true
+        if (prev == null ||
+            prev.noteLength != result.noteLength ||
+            prev.layout.lineCount != result.layout.lineCount ||
+            prev.layout.size.height != result.layout.size.height
+        ) {
+            editorLayoutVersion++
+        }
     }
 }
 
@@ -387,7 +396,7 @@ fun ScrollSyncEffect(sync: ScrollSync) {
 
 private fun ScrollSync.isEditorReady(): Boolean {
     val scroll = editorScroll ?: return false
-    return isEditorComposed && scroll.viewportSize > 0 && editorLayout != null
+    return isEditorComposed && scroll.viewportSize > 0 && hasEditorLayout
 }
 
 // The editor's layout, once it is that of the text the editor holds: a letter is in the text a

@@ -85,6 +85,9 @@ fun noteeClusterLength(text: String, index: Int, end: Int = text.length): Int {
     return length
 }
 
+private fun isSimpleNonCombining(code: Int): Boolean =
+    code in 0x20..0x7E || (code in 0xA0..0x2FF && code != 0xAD)
+
 // What the line from start to end shows, its pads in and its identifiers folded out.
 // padCursor/hiddenCursor start at the first pad/hidden at or after `start` when sorted lists are
 // provided, avoiding HashMap allocations.
@@ -112,9 +115,14 @@ private fun appendPiecesOf(
             var index = 0
             while (index < beforeLen) {
                 val ch = before[index].code
-                if (ch in 0x20..0x7E && (index + 1 >= beforeLen || before[index + 1].code in 0x20..0x7E)) {
+                if (ch in 0x20..0x7E && (index + 1 >= beforeLen || isSimpleNonCombining(before[index + 1].code))) {
                     out.add(true, at, index, 1, column, 1)
                     column++
+                    index++
+                } else if (ch in 0xA0..0x2FF && ch != 0xAD && (index + 1 >= beforeLen || isSimpleNonCombining(before[index + 1].code))) {
+                    val width = widthOf?.columnsOf(ch) ?: 1
+                    out.add(true, at, index, 1, column, width)
+                    column += width
                     index++
                 } else {
                     val length = noteeClusterLength(before, index, beforeLen)
@@ -129,9 +137,14 @@ private fun appendPiecesOf(
             var afterIndex = 0
             while (afterIndex < afterLen) {
                 val ch = after[afterIndex].code
-                if (ch in 0x20..0x7E && (afterIndex + 1 >= afterLen || after[afterIndex + 1].code in 0x20..0x7E)) {
+                if (ch in 0x20..0x7E && (afterIndex + 1 >= afterLen || isSimpleNonCombining(after[afterIndex + 1].code))) {
                     out.add(true, at, beforeLen + afterIndex, 1, column, 1)
                     column++
+                    afterIndex++
+                } else if (ch in 0xA0..0x2FF && ch != 0xAD && (afterIndex + 1 >= afterLen || isSimpleNonCombining(after[afterIndex + 1].code))) {
+                    val width = widthOf?.columnsOf(ch) ?: 1
+                    out.add(true, at, beforeLen + afterIndex, 1, column, width)
+                    column += width
                     afterIndex++
                 } else {
                     val length = noteeClusterLength(after, afterIndex, afterLen)
@@ -149,9 +162,14 @@ private fun appendPiecesOf(
             continue
         }
         val ch = table[at].code
-        if (ch in 0x20..0x7E && (at + 1 >= end || table[at + 1].code in 0x20..0x7E)) {
+        if (ch in 0x20..0x7E && (at + 1 >= end || isSimpleNonCombining(table[at + 1].code))) {
             out.add(false, at, at, 1, column, 1)
             column++
+            at++
+        } else if (ch in 0xA0..0x2FF && ch != 0xAD && (at + 1 >= end || isSimpleNonCombining(table[at + 1].code))) {
+            val width = widthOf?.columnsOf(ch) ?: 1
+            out.add(false, at, at, 1, column, width)
+            column += width
             at++
         } else {
             val length = noteeClusterLength(table, at, end)
@@ -466,30 +484,71 @@ private fun windowLineInto(
                 outPads += if (shiftOffset == 0) pad else NoteeShownPad(curAt - shiftOffset, pad.before, pad.after, pad.marks)
             }
         } else {
-            padParts.clear()
-            if (leftCutAt == curAt) {
-                padParts += WindowPart(leftCutSpaces, leftCutIsBefore, null)
-                leftCutAt = -1
-            }
-            val beforeLen = pad.before.length
-            val padMarks = pad.marks
-            for (k in idx until groupEnd) {
-                if (!isShown(k)) continue
-                val pIdxInPad = buf.index[k]
-                val pLen = buf.length[k]
-                val slice = if (pIdxInPad < beforeLen) {
-                    pad.before.substring(pIdxInPad, pIdxInPad + pLen)
+            var handledFast = false
+            if (pad.marks.isEmpty() && leftCutAt != curAt && rightCutAt != curAt) {
+                if (isInsideJoined(curAt)) {
+                    handledFast = true
                 } else {
-                    pad.after.substring(pIdxInPad - beforeLen, pIdxInPad - beforeLen + pLen)
+                    val beforeLen = pad.before.length
+                    var bStart = -1
+                    var bEnd = -1
+                    var bCount = 0
+                    var aStart = -1
+                    var aEnd = -1
+                    var aCount = 0
+                    for (k in idx until groupEnd) {
+                        if (!isShown(k)) continue
+                        val pIdxInPad = buf.index[k]
+                        val pLen = buf.length[k]
+                        if (pIdxInPad < beforeLen) {
+                            if (bStart < 0) bStart = pIdxInPad
+                            else if (pIdxInPad != bEnd) { bCount = -1; break }
+                            bEnd = pIdxInPad + pLen
+                            bCount += pLen
+                        } else {
+                            val aIdx = pIdxInPad - beforeLen
+                            if (aStart < 0) aStart = aIdx
+                            else if (aIdx != aEnd) { aCount = -1; break }
+                            aEnd = aIdx + pLen
+                            aCount += pLen
+                        }
+                    }
+                    if (bCount >= 0 && aCount >= 0 && bCount == (if (bStart < 0) 0 else bEnd - bStart) && aCount == (if (aStart < 0) 0 else aEnd - aStart)) {
+                        val bStr = if (bStart < 0) "" else if (bStart == 0 && bEnd == beforeLen) pad.before else pad.before.substring(bStart, bEnd)
+                        val aStr = if (aStart < 0) "" else if (aStart == 0 && aEnd == pad.after.length) pad.after else pad.after.substring(aStart, aEnd)
+                        if (bStr.isNotEmpty() || aStr.isNotEmpty()) {
+                            outPads += NoteeShownPad(curAt - shiftOffset, bStr, aStr, emptyList())
+                        }
+                        handledFast = true
+                    }
                 }
-                val mark = if (padMarks.isEmpty()) null else padMarks.firstOrNull { pIdxInPad >= it.from && pIdxInPad < it.to }
-                padParts += WindowPart(slice, pIdxInPad < beforeLen, mark)
             }
-            if (rightCutAt == curAt) {
-                padParts += WindowPart(rightCutSpaces, rightCutIsBefore, null)
-                rightCutAt = -1
+            if (!handledFast) {
+                padParts.clear()
+                if (leftCutAt == curAt) {
+                    padParts += WindowPart(leftCutSpaces, leftCutIsBefore, null)
+                    leftCutAt = -1
+                }
+                val beforeLen = pad.before.length
+                val padMarks = pad.marks
+                for (k in idx until groupEnd) {
+                    if (!isShown(k)) continue
+                    val pIdxInPad = buf.index[k]
+                    val pLen = buf.length[k]
+                    val slice = if (pIdxInPad < beforeLen) {
+                        pad.before.substring(pIdxInPad, pIdxInPad + pLen)
+                    } else {
+                        pad.after.substring(pIdxInPad - beforeLen, pIdxInPad - beforeLen + pLen)
+                    }
+                    val mark = if (padMarks.isEmpty()) null else padMarks.firstOrNull { pIdxInPad >= it.from && pIdxInPad < it.to }
+                    padParts += WindowPart(slice, pIdxInPad < beforeLen, mark)
+                }
+                if (rightCutAt == curAt) {
+                    padParts += WindowPart(rightCutSpaces, rightCutIsBefore, null)
+                    rightCutAt = -1
+                }
+                flushBoundaryAt(curAt)
             }
-            flushBoundaryAt(curAt)
         }
         idx = groupEnd
     }
@@ -515,8 +574,14 @@ private fun windowLineInto(
 
 // The table cut to the columns from scroll to scroll + columns: its pads trimmed to the window, the
 // text of the note out of it hidden, and its identifiers folded still hidden
-internal fun noteeWindowOf(table: String, aligned: NoteeAlignedTable, widthOf: NoteeCharacterWidth?, scroll: Int, columns: Int): NoteeAlignedTable {
-    val lines = EditorLines(table)
+internal fun noteeWindowOf(
+    table: String,
+    aligned: NoteeAlignedTable,
+    widthOf: NoteeCharacterWidth?,
+    scroll: Int,
+    columns: Int,
+    lines: EditorLines = EditorLines(table),
+): NoteeAlignedTable {
     val pads = aligned.pads
     val hidden = aligned.hidden
     val windowPads = ArrayList<NoteeShownPad>(pads.size)
@@ -548,8 +613,8 @@ internal fun noteeWindowOfCached(
     prevDelimRow: Pair<String, NoteeRowWindowCacheEntry>?,
     nextRowCache: MutableMap<String, NoteeRowWindowCacheEntry>,
     onDelimRow: (String, NoteeRowWindowCacheEntry) -> Unit,
+    lines: EditorLines = EditorLines(table),
 ): NoteeAlignedTable {
-    val lines = EditorLines(table)
     val pads = aligned.pads
     val hidden = aligned.hidden
     val windowPads = ArrayList<NoteeShownPad>(pads.size)

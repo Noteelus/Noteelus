@@ -125,25 +125,43 @@ internal fun DrawScope.drawWideTableEdges(
     val length = layout.layoutInput.text.length
     val first = layout.getLineForOffset((shown?.toShown(table.start) ?: table.start).coerceIn(0, length))
     val last = layout.getLineForOffset((shown?.toShown(table.end) ?: table.end).coerceIn(0, length))
+    val tableTop = layout.getLineTop(first)
     val bottom = layout.getLineBottom(last)
     val right = left + table.columns * columnWidth
     val fade = 2.5f * columnWidth
-    for (line in first..last) {
-        val isCurrent = line == currentLine
-        val colour = if (isCurrent) currentBackground else background
-        val inset = if (isCurrent) 1f else 0f
-        val top = layout.getLineTop(line) + inset
-        val height = layout.getLineBottom(line) - inset - top
-        if (table.scroll > 0) drawRect(
-            Brush.horizontalGradient(listOf(colour, colour.copy(alpha = 0f)), startX = left + inset, endX = left + fade),
-            topLeft = Offset(left + inset, top),
-            size = Size(fade - inset, height),
-        )
-        if (table.scroll < table.maxScroll) drawRect(
-            Brush.horizontalGradient(listOf(colour.copy(alpha = 0f), colour), startX = right - fade, endX = right + 1f),
-            topLeft = Offset(right - fade, top),
-            size = Size(fade + 1f, height),
-        )
+    val showLeft = table.scroll > 0
+    val showRight = table.scroll < table.maxScroll
+
+    if (showLeft || showRight) {
+        val leftBgBrush = if (showLeft) {
+            Brush.horizontalGradient(listOf(background, background.copy(alpha = 0f)), startX = left, endX = left + fade)
+        } else null
+        val rightBgBrush = if (showRight) {
+            Brush.horizontalGradient(listOf(background.copy(alpha = 0f), background), startX = right - fade, endX = right + 1f)
+        } else null
+
+        fun drawBand(top: Float, bandBottom: Float, inset: Float, leftBrush: Brush?, rightBrush: Brush?) {
+            val h = bandBottom - top
+            if (h <= 0f) return
+            if (leftBrush != null) drawRect(leftBrush, topLeft = Offset(left + inset, top), size = Size(fade - inset, h))
+            if (rightBrush != null) drawRect(rightBrush, topLeft = Offset(right - fade, top), size = Size(fade + 1f, h))
+        }
+
+        if (currentLine in first..last) {
+            val curTop = layout.getLineTop(currentLine)
+            val curBottom = layout.getLineBottom(currentLine)
+            drawBand(tableTop, curTop, 0f, leftBgBrush, rightBgBrush)
+            val leftCurBrush = if (showLeft) {
+                Brush.horizontalGradient(listOf(currentBackground, currentBackground.copy(alpha = 0f)), startX = left + 1f, endX = left + fade)
+            } else null
+            val rightCurBrush = if (showRight) {
+                Brush.horizontalGradient(listOf(currentBackground.copy(alpha = 0f), currentBackground), startX = right - fade, endX = right + 1f)
+            } else null
+            drawBand(curTop + 1f, curBottom - 1f, 1f, leftCurBrush, rightCurBrush)
+            drawBand(curBottom, bottom, 0f, leftBgBrush, rightBgBrush)
+        } else {
+            drawBand(tableTop, bottom, 0f, leftBgBrush, rightBgBrush)
+        }
     }
     // The bar, at the foot of the last line
     val height = 2.dp.toPx()

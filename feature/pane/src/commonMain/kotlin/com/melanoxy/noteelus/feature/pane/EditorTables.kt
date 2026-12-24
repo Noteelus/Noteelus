@@ -95,6 +95,10 @@ class EditorView(
     // Whether this view shows a text as the other does
     fun showsAs(other: EditorView): Boolean =
         columns == other.columns && results === other.results && scrolls == other.scrolls && resultStyle == other.resultStyle && errorStyle == other.errorStyle
+
+    // Whether everything except per-table horizontal scroll offsets matches
+    fun sameNonScrollAs(other: EditorView): Boolean =
+        columns == other.columns && results === other.results && resultStyle == other.resultStyle && errorStyle == other.errorStyle
 }
 
 // The column each table cut to the editor's width is scrolled to, by its rank among the note's tables.
@@ -111,19 +115,20 @@ class EditorTableScrolls {
     private var followedSelection: TextRange? = null
     private var followedView: Any? = null
     private var fraction = 0f
+    private var fractionRank = -1
 
     fun snapshot(): Map<Int, Int> = HashMap(columns)
 
     // After the text or the selection changed, or what moves the caret's column (the results, which
     // come a moment after a key, or the editor's width): the caret's table scrolled so that the caret
     // shows, a few columns from the edge. columnOf gives the caret's table and its column there
-    fun follow(text: String, selection: TextRange, view: Any?, wide: List<NoteeWideTable>, columnOf: (Int) -> Pair<Int, Int>?): Boolean {
+    fun follow(text: String, selection: TextRange, view: Any?, wide: () -> List<NoteeWideTable>, columnOf: (Int) -> Pair<Int, Int>?): Boolean {
         if (selection == followedSelection && view == followedView && text == followedText) return false
         followedText = text
         followedSelection = selection
         followedView = view
         val caret = selection.end
-        val table = wide.firstOrNull { caret >= it.start && caret <= it.end } ?: return false
+        val table = wide().firstOrNull { caret >= it.start && caret <= it.end } ?: return false
         val (rank, column) = columnOf(caret) ?: return false
         val next = noteeScrollToShow(table.scroll, column, table.columns, table.width)
         if (next == table.scroll) return false
@@ -131,14 +136,21 @@ class EditorTableScrolls {
         return true
     }
 
-    // The table scrolled by a number of columns, the parts of one kept for the next move
+    // The table scrolled by a number of columns, the parts of one kept for the next move.
+    // Accumulates against the latest stored column so rapid events before recomposition never
+    // overwrite each other using a stale table.scroll snapshot.
     fun scrollBy(table: NoteeWideTable, by: Float) {
+        if (fractionRank != table.rank) {
+            fractionRank = table.rank
+            fraction = 0f
+        }
         val total = fraction + by
         val whole = total.toInt()
         fraction = total - whole
         if (whole == 0) return
-        val next = (table.scroll + whole).coerceIn(0, table.maxScroll)
-        if (next == table.scroll) {
+        val current = (columns[table.rank] ?: table.scroll).coerceIn(0, table.maxScroll)
+        val next = (current + whole).coerceIn(0, table.maxScroll)
+        if (next == current) {
             fraction = 0f
             return
         }
@@ -213,24 +225,57 @@ class EditorTablesTransformation(private val aligner: NoteeTableAligner, view: E
         private set
     private var lastSource: AnnotatedString? = null
     private var lastResult: TransformedText? = null
+    private var lastShownText: String? = null
+    private var lastEditorShown: NoteeEditorShown? = null
 
     val maxColumns: Int get() = view.columns
 
     // The note as the editor shows it, and its tables cut to its width
-    fun viewOf(text: String, of: EditorView = view): NoteeEditorShown = aligner.viewOf(text, of.columns, of.resultsFor(text), of::scrollOf)
+    fun viewOf(text: String, of: EditorView = view): NoteeEditorShown {
+        if (of === view && text === lastShownText) lastEditorShown?.let { return it }
+        val computed = aligner.viewOf(text, of.columns, of.resultsFor(text), of::scrollOf)
+        if (of === view) {
+            lastShownText = text
+            lastEditorShown = computed
+        }
+        return computed
+    }
 
     // The note as the editor shows it, null when it shows it as typed
     fun shownOf(text: String): NoteeShownText? = viewOf(text).shown
+
+    private fun withCachedView(next: EditorView, text: String, shown: NoteeEditorShown): EditorTablesTransformation =
+        EditorTablesTransformation(aligner, next).also {
+            it.lastShownText = text
+            it.lastEditorShown = shown
+        }
 
     // This transformation for another view, or another one when the text would show otherwise. The
     // field keeps one as long as it can: given another, it starts some of its work again, and a click
     // that came at that moment, as the editor appears and learns its width, was lost
     fun forView(next: EditorView, text: String): EditorTablesTransformation {
         if (next.showsAs(view)) return this
-        val now = shownOf(text)
-        val then = viewOf(text, next).shown
-        if (now?.text != then?.text || now?.resultsSignature() != then?.resultsSignature()) return EditorTablesTransformation(aligner, next)
+        val cached = if (text === lastShownText) lastEditorShown else null
+        if (cached != null && view.sameNonScrollAs(next)) {
+            val scrollChanged = cached.wideTables.any { t ->
+                next.scrollOf(t.rank).coerceIn(0, t.maxScroll) != t.scroll
+            }
+            if (!scrollChanged) {
+                view = next
+                return this
+            }
+            val nextShown = aligner.viewOf(text, next.columns, next.resultsFor(text), next::scrollOf)
+            return withCachedView(next, text, nextShown)
+        }
+        val now = (cached ?: viewOf(text)).shown
+        val nextEditorShown = aligner.viewOf(text, next.columns, next.resultsFor(text), next::scrollOf)
+        val then = nextEditorShown.shown
+        if (now?.text != then?.text || now?.resultsSignature() != then?.resultsSignature()) {
+            return withCachedView(next, text, nextEditorShown)
+        }
         view = next
+        lastShownText = text
+        lastEditorShown = nextEditorShown
         return this
     }
 
@@ -269,10 +314,21 @@ fun shownAnnotated(
 ): AnnotatedString {
     val builder = AnnotatedString.Builder(shown.shownLength)
     builder.append(shown.text)
-    fun startOf(start: Int, end: Int) = if (start < end) shown.startToShown(start) else shown.toShown(start)
-    fun endOf(start: Int, end: Int) = if (start < end) shown.endToShown(end) else shown.toShown(start)
-    for (span in source.spanStyles) builder.addStyle(span.item, startOf(span.start, span.end), endOf(span.start, span.end))
-    for (paragraph in source.paragraphStyles) builder.addStyle(paragraph.item, startOf(paragraph.start, paragraph.end), endOf(paragraph.start, paragraph.end))
+    val mapper = shown.rangeMapper()
+    fun startOf(start: Int, end: Int) = if (start < end) mapper.startToShown(start) else mapper.toShown(start)
+    fun endOf(start: Int, end: Int) = if (start < end) mapper.endToShown(end) else mapper.toShown(start)
+    for (span in source.spanStyles) {
+        val s = startOf(span.start, span.end)
+        val e = endOf(span.start, span.end)
+        if (span.start < span.end && s >= e) continue
+        builder.addStyle(span.item, s, e)
+    }
+    for (paragraph in source.paragraphStyles) {
+        val s = startOf(paragraph.start, paragraph.end)
+        val e = endOf(paragraph.start, paragraph.end)
+        if (paragraph.start < paragraph.end && s >= e) continue
+        builder.addStyle(paragraph.item, s, e)
+    }
     for (mark in source.getStringAnnotations(0, source.length)) {
         builder.addStringAnnotation(mark.tag, mark.item, startOf(mark.start, mark.end), endOf(mark.start, mark.end))
     }

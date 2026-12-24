@@ -115,17 +115,65 @@ class NoteeShownText(val note: String, pads: List<NoteeShownPad>, hidden: List<N
     }
 
     // How many characters of the note before this offset are hidden
-    private fun hiddenBeforeOffset(offset: Int): Int {
+    private fun hiddenFromAfter(offset: Int): Int {
         var low = 0
         var high = hiddenCount
         while (low < high) {
             val middle = (low + high) ushr 1
             if (hiddenFrom[middle] < offset) low = middle + 1 else high = middle
         }
-        val last = low - 1
+        return low
+    }
+
+    private fun hiddenBeforeOffset(offset: Int): Int {
+        val last = hiddenFromAfter(offset) - 1
         if (last < 0) return 0
         return hiddenBefore[last] + minOf(offset, hiddenTo[last]) - hiddenFrom[last]
     }
+
+    // Monotonic cursor for mapping sorted spans without repeated binary searches.
+    // Falls back to binary search whenever an offset moves backward.
+    class RangeMapper internal constructor(private val shown: NoteeShownText) {
+        private var padIdx = 0
+        private var hiddenIdx = 0
+        private var lastOffset = -1
+
+        private fun advanceOrSeek(offset: Int) {
+            if (offset < lastOffset) {
+                padIdx = shown.padFrom(offset)
+                hiddenIdx = shown.hiddenFromAfter(offset)
+            } else {
+                while (padIdx < shown.count && shown.at[padIdx] < offset) padIdx++
+                while (hiddenIdx < shown.hiddenCount && shown.hiddenFrom[hiddenIdx] < offset) hiddenIdx++
+            }
+            lastOffset = offset
+        }
+
+        private fun hiddenBeforeAt(offset: Int): Int {
+            val last = hiddenIdx - 1
+            if (last < 0) return 0
+            return shown.hiddenBefore[last] + minOf(offset, shown.hiddenTo[last]) - shown.hiddenFrom[last]
+        }
+
+        fun toShown(offset: Int): Int {
+            advanceOrSeek(offset)
+            val shifted = offset + shown.padsBefore[padIdx] - hiddenBeforeAt(offset)
+            return if (padIdx < shown.count && shown.at[padIdx] == offset) shifted + shown.beforeLength[padIdx] else shifted
+        }
+
+        fun startToShown(offset: Int): Int {
+            advanceOrSeek(offset)
+            val shifted = offset + shown.padsBefore[padIdx] - hiddenBeforeAt(offset)
+            return if (padIdx < shown.count && shown.at[padIdx] == offset) shifted + shown.padLength[padIdx] else shifted
+        }
+
+        fun endToShown(offset: Int): Int {
+            advanceOrSeek(offset)
+            return offset + shown.padsBefore[padIdx] - hiddenBeforeAt(offset)
+        }
+    }
+
+    fun rangeMapper(): RangeMapper = RangeMapper(this)
 
     // Where the caret at this offset of the note is drawn: between the two parts of a pad there, at
     // the cut in a hidden text
@@ -1006,6 +1054,9 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
     ) {
         var fullWidth = initialFullWidth
         val windows = HashMap<Long, NoteeAlignedTable>()
+        private var cachedLines: EditorLines? = null
+
+        fun editorLines(tableLines: String): EditorLines = cachedLines ?: EditorLines(tableLines).also { cachedLines = it }
     }
 
     // A table of the note, where it is, its results and its lining up
@@ -1059,22 +1110,28 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
                 table.lined.windows.getOrPut(winKey) {
                     val cfg = WindowCacheConfig(table.lined.widths, table.lined.alignments, scroll, maxColumns)
                     val prevCache = windowRowCaches[cfg]
-                    val nextRows = HashMap<String, NoteeRowWindowCacheEntry>()
-                    var nextDelim: Pair<String, NoteeRowWindowCacheEntry>? = null
-                    val windowed = noteeWindowOfCached(
-                        table = table.lines,
-                        aligned = aligned,
-                        widthOf = widthOf,
-                        scroll = scroll,
-                        columns = maxColumns,
-                        tableResults = table.results,
-                        prevRowCache = prevCache?.rows ?: emptyMap(),
-                        prevDelimRow = prevCache?.delimRow,
-                        nextRowCache = nextRows,
-                        onDelimRow = { rowText, entry -> nextDelim = rowText to entry },
-                    )
-                    nextWindowCaches[cfg] = TableWindowCache(nextRows, nextDelim)
-                    windowed
+                    val tableLines = table.lined.editorLines(table.lines)
+                    if (prevCache != null || table.lined.windows.isEmpty()) {
+                        val nextRows = HashMap<String, NoteeRowWindowCacheEntry>()
+                        var nextDelim: Pair<String, NoteeRowWindowCacheEntry>? = null
+                        val windowed = noteeWindowOfCached(
+                            table = table.lines,
+                            aligned = aligned,
+                            widthOf = widthOf,
+                            scroll = scroll,
+                            columns = maxColumns,
+                            tableResults = table.results,
+                            prevRowCache = prevCache?.rows ?: emptyMap(),
+                            prevDelimRow = prevCache?.delimRow,
+                            nextRowCache = nextRows,
+                            onDelimRow = { rowText, entry -> nextDelim = rowText to entry },
+                            lines = tableLines,
+                        )
+                        nextWindowCaches[cfg] = TableWindowCache(nextRows, nextDelim)
+                        windowed
+                    } else {
+                        noteeWindowOf(table.lines, aligned, widthOf, scroll, maxColumns, lines = tableLines)
+                    }
                 }
             }
             for (pad in shownTable.pads) pads += NoteeShownPad(table.start + pad.at, pad.before, pad.after, pad.marks)

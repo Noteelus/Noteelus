@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.feature.pane
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import com.melanoxy.noteelus.core.notee.NOTEE_HEADER_ROW
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.NoteeData
@@ -8,6 +11,7 @@ import com.melanoxy.noteelus.core.notee.NoteeResultWay
 import com.melanoxy.noteelus.core.notee.NoteeShownResult
 import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.NoteeTableAligner
+import com.melanoxy.noteelus.core.notee.NoteeWideTable
 import com.melanoxy.noteelus.core.notee.findNoteeStyleMarks
 import com.melanoxy.noteelus.core.notee.mayHaveNoteeInlineMarkup
 import com.melanoxy.noteelus.core.notee.noteeCellWrite
@@ -382,6 +386,123 @@ class NoteeOptimizationEdgeCasesTest {
                     assertEquals(expectedMarks, actualMarks, "marks mismatch at step=$step scroll=$scroll")
                 }
             }
+        }
+    }
+
+    @Test
+    fun editorTableScrollsAccumulatesRapidEventsWithoutStaleOverwrite() {
+        val scrolls = EditorTableScrolls()
+        val staleTable0 = NoteeWideTable(rank = 0, start = 0, end = 200, width = 100, columns = 40, scroll = 0)
+        // Multiple rapid events within the same frame all carry stale scroll = 0
+        scrolls.scrollBy(staleTable0, 3f)
+        scrolls.scrollBy(staleTable0, 1f)
+        scrolls.scrollBy(staleTable0, 2f)
+        assertEquals(6, scrolls.snapshot()[0])
+        assertEquals(3, scrolls.version)
+
+        // Fractional accumulation across events on the same table
+        scrolls.scrollBy(staleTable0, 0.4f)
+        scrolls.scrollBy(staleTable0, 0.4f)
+        assertEquals(6, scrolls.snapshot()[0])
+        scrolls.scrollBy(staleTable0, 0.4f)
+        assertEquals(7, scrolls.snapshot()[0])
+
+        // Switching rank resets carried fraction
+        val table1 = NoteeWideTable(rank = 1, start = 250, end = 450, width = 80, columns = 40, scroll = 0)
+        scrolls.scrollBy(table1, 0.8f)
+        assertEquals(null, scrolls.snapshot()[1])
+
+        // Clamping at maxScroll resets fraction and does not overshoot
+        scrolls.scrollBy(staleTable0, 500f)
+        assertEquals(60, scrolls.snapshot()[0])
+        scrolls.scrollBy(staleTable0, -100f)
+        assertEquals(0, scrolls.snapshot()[0])
+    }
+
+    @Test
+    fun editorTableTransformationAndShownAnnotatedDropHiddenSpansAndMatchFreshReference() {
+        val rows = List(150) { r ->
+            "| Série café #$r | éèêàç € « texte très long numéro $r » | a\u0301 combiné | 😊 ok | ${100 + r} | =colb |"
+        }
+        val note = buildString {
+            appendLine("# Bibliothèque")
+            appendLine()
+            appendLine("Table: fr")
+            appendLine("| Titre | Détails | Accent | Émoji | Valeur | Calc |")
+            appendLine("|:---|:---|:---|:---:|---:|---|")
+            rows.forEach { appendLine(it) }
+        }
+        val annotated = AnnotatedString.Builder(note).apply {
+            var at = 0
+            var colorIdx = 0
+            val palette = listOf(Color.Red, Color.Blue, Color.Green, Color.Magenta)
+            while (at < note.length) {
+                val end = (at + 7).coerceAtMost(note.length)
+                addStyle(SpanStyle(color = palette[colorIdx++ % palette.size]), at, end)
+                at += 9
+            }
+        }.toAnnotatedString()
+        assertTrue(annotated.spanStyles.size > 1_000)
+
+        val blocks = parseNoteeBlocks(note)
+        val values = noteeValuesOf(blocks)
+        val editorResults = com.melanoxy.noteelus.core.notee.NoteeEditorResults(
+            bufferId = 1L,
+            text = note,
+            results = noteeEditorResultsOf(
+                text = note,
+                blocks = blocks,
+                values = values,
+                textOf = { data -> (data as? NoteeData.Text)?.text ?: data.toString() },
+                inlineOf = { NoteeShownValue("", isChip = false) },
+            ),
+        )
+        val shownResults = EditorShownResults(editorResults, EditorResultsWay.After)
+        val aligner = NoteeTableAligner()
+        val maxColumns = 38
+        val baseView = EditorView(maxColumns, shownResults, emptyMap(), SpanStyle(color = Color.Gray), SpanStyle(color = Color.Red))
+        var transformation = EditorTablesTransformation(aligner, baseView)
+
+        val probeMaxScroll = transformation.viewOf(note).wideTables.single().maxScroll
+        val scrollSamples = listOf(0, 5, 17, 32, probeMaxScroll / 2, probeMaxScroll).distinct()
+        for (scroll in scrollSamples) {
+            val nextView = EditorView(maxColumns, shownResults, mapOf(0 to scroll), SpanStyle(color = Color.Gray), SpanStyle(color = Color.Red))
+            transformation = transformation.forView(nextView, note)
+            val actualEditorShown = transformation.viewOf(note)
+            val expectedEditorShown = NoteeTableAligner().viewOf(note, maxColumns, shownResults.resultsFor(note)) { scroll }
+
+            assertEquals(expectedEditorShown.shown?.text, actualEditorShown.shown?.text, "shown.text mismatch at scroll=$scroll")
+            val shown = assertNotNull(actualEditorShown.shown)
+
+            // Verify RangeMapper matches binary-search methods identically (forward and backward jumps)
+            val mapper = shown.rangeMapper()
+            val offsets = listOf(0, 1, 20, shown.noteLength / 4, shown.noteLength / 2, shown.noteLength * 3 / 4, shown.noteLength, shown.noteLength / 3, 12, 0)
+            for (off in offsets) {
+                assertEquals(shown.toShown(off), mapper.toShown(off), "RangeMapper.toShown($off) at scroll=$scroll")
+                assertEquals(shown.startToShown(off), mapper.startToShown(off), "RangeMapper.startToShown($off) at scroll=$scroll")
+                assertEquals(shown.endToShown(off), mapper.endToShown(off), "RangeMapper.endToShown($off) at scroll=$scroll")
+            }
+
+            // Verify shownAnnotated drops all hidden 0-length spans and matches visible spans exactly
+            val mapped = shownAnnotated(annotated, shown, resultStyle = SpanStyle(color = Color.Gray), errorStyle = SpanStyle(color = Color.Red))
+            assertEquals(shown.text, mapped.text)
+            assertTrue(
+                mapped.spanStyles.none { it.start >= it.end },
+                "expected zero empty spans after filtering hidden spans at scroll=$scroll",
+            )
+            val expectedVisible = annotated.spanStyles.mapNotNull { span ->
+                val s = if (span.start < span.end) shown.startToShown(span.start) else shown.toShown(span.start)
+                val e = if (span.start < span.end) shown.endToShown(span.end) else shown.toShown(span.start)
+                if (span.start < span.end && s >= e) null else Triple(span.item, s, e)
+            }
+            val actualNonResult = mapped.spanStyles.filter { it.item != SpanStyle(color = Color.Gray) && it.item != SpanStyle(color = Color.Red) || expectedVisible.any { ev -> ev.first == it.item && ev.second == it.start && ev.third == it.end } }
+            for (ev in expectedVisible) {
+                assertTrue(
+                    mapped.spanStyles.any { it.item == ev.first && it.start == ev.second && it.end == ev.third },
+                    "missing visible span $ev at scroll=$scroll",
+                )
+            }
+            assertTrue(actualNonResult.size <= mapped.spanStyles.size)
         }
     }
 }

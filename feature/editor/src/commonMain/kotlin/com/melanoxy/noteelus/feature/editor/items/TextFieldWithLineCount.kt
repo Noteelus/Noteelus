@@ -231,7 +231,10 @@ fun TextFieldWithLineCount(
     val (noteLineStarts, setNoteLineStarts) = remember { mutableStateOf(listOf(0)) }
     val (lineHeight, setLineHeight) = remember { mutableStateOf(0f) }
     val (currentLine, setCurrentLine) = remember { mutableStateOf(0) }
-    val textLayoutResultState = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val latestLayoutRef = remember { arrayOfNulls<TextLayoutResult>(1) }
+    var hasLayout by remember { mutableStateOf(false) }
+    var popupLayoutVersion by remember { mutableIntStateOf(0) }
+    val hasLayoutPopup = rememberUpdatedState((suggestions != null && !suggestions.asChips) || linkField != null)
     var isFieldFocused by remember { mutableStateOf(false) }
     val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current
     val keyboardInUse = LocalSoftKeyboardInUse.current
@@ -285,14 +288,24 @@ fun TextFieldWithLineCount(
     // Each character beyond ASCII measured once in the editor's font: the columns it is drawn over,
     // none for one drawn over a part of a column, as the wide ones and the emoji another font draws
     val tableAligner = remember(editorStyle, columnWidth) {
+        val asciiExt = IntArray(0x300) { Int.MIN_VALUE }
         val columns = HashMap<Int, Int?>()
+        fun measureCode(code: Int): Int? {
+            val character = if (code < 0x10000) code.toChar().toString()
+            else charArrayOf(Char(0xD800 + ((code - 0x10000) shr 10)), Char(0xDC00 + ((code - 0x10000) and 0x3FF))).concatToString()
+            val drawn = textMeasurer.measure(AnnotatedString(character), style = editorStyle).getHorizontalPosition(character.length, usePrimaryDirection = true) / columnWidth
+            val whole = drawn.roundToInt()
+            return whole.takeIf { columnWidth > 0f && whole >= 1 && abs(drawn - whole) < 0.02f }
+        }
         NoteeTableAligner { code ->
-            columns.getOrPut(code) {
-                val character = if (code < 0x10000) code.toChar().toString()
-                else charArrayOf(Char(0xD800 + ((code - 0x10000) shr 10)), Char(0xDC00 + ((code - 0x10000) and 0x3FF))).concatToString()
-                val drawn = textMeasurer.measure(AnnotatedString(character), style = editorStyle).getHorizontalPosition(character.length, usePrimaryDirection = true) / columnWidth
-                val whole = drawn.roundToInt()
-                whole.takeIf { columnWidth > 0f && whole >= 1 && abs(drawn - whole) < 0.02f }
+            if (code in 0 until 0x300) {
+                val cached = asciiExt[code]
+                if (cached != Int.MIN_VALUE) return@NoteeTableAligner cached.takeIf { it >= 0 }
+                val measured = measureCode(code)
+                asciiExt[code] = measured ?: -1
+                measured
+            } else {
+                columns.getOrPut(code) { measureCode(code) }
             }
         }
     }
@@ -382,7 +395,7 @@ fun TextFieldWithLineCount(
     val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, viewNow())) }
     // The caret moved or the text changed: the caret's table, cut to the width, scrolls to show it
     // An identifier shown again in a cut table comes into view with its caret
-    tableScrolls.follow(textFieldValue.text, textFieldValue.selection, Triple(columns, noteResults, unfolded), tables.current.viewOf(textFieldValue.text, viewNow()).wideTables) { offset ->
+    tableScrolls.follow(textFieldValue.text, textFieldValue.selection, Triple(columns, noteResults, unfolded), { tables.current.viewOf(textFieldValue.text, viewNow()).wideTables }) { offset ->
         tableAligner.columnOf(textFieldValue.text, columns, shownResults.resultsFor(textFieldValue.text), offset)
     }
     tables.current = tables.current.forView(viewNow(), textFieldValue.text)
@@ -394,16 +407,16 @@ fun TextFieldWithLineCount(
     // What the wheel and the finger over a table cut to the width read, as now
     val tableScrollInput = remember { EditorTableScrollInput() }
     tableScrollInput.columnWidth = columnWidth
-    tableScrollInput.tableAt = { y -> wideTableAt(textLayoutResultState.value?.takeIf { it.layoutInput.text.text == shownText }, shown, wideTables, y) }
+    tableScrollInput.tableAt = { y -> wideTableAt(latestLayoutRef[0]?.takeIf { it.layoutInput.text.text == shownText }, shown, wideTables, y) }
     tableScrollInput.onScroll = { table, by -> tableScrolls.scrollBy(table, by) }
     // Where an offset of the note is in the text shown, and back
     fun toShown(offset: Int, layout: TextLayoutResult) = (shown?.toShown(offset) ?: offset).coerceIn(0, layout.layoutInput.text.length)
     // The field's layout, once it is that of the text shown
-    fun currentLayout() = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == shownText }
+    fun currentLayout() = latestLayoutRef[0]?.takeIf { it.layoutInput.text.text == shownText }
     // The layout of a text shown, the field's when it has laid it out, else laid out the same way:
     // a key can come before the field lays out the newest text
     fun layoutOfShown(newShown: NoteeShownText, annotated: AnnotatedString): TextLayoutResult =
-        textLayoutResultState.value?.takeIf { it.layoutInput.text.text == newShown.text }
+        latestLayoutRef[0]?.takeIf { it.layoutInput.text.text == newShown.text }
             ?: textMeasurer.measure(
                 if (newShown.isTheNote) annotated else shownAnnotated(annotated, newShown, resultStyle, errorStyle),
                 style = editorStyle,
@@ -454,7 +467,7 @@ fun TextFieldWithLineCount(
     // scroll for it
     val unfoldOfLastLayout = remember { arrayOfNulls<EditorUnfolded>(1) }
 
-    textLayoutResultState.value?.let { textLayoutResult ->
+    latestLayoutRef[0]?.let { textLayoutResult ->
         val cursorPosition = textFieldValue.selection.end
         setCurrentLine(textLayoutResult.getLineForOffset(toShown(cursorPosition, textLayoutResult)))
     }
@@ -465,8 +478,8 @@ fun TextFieldWithLineCount(
     // keeps bringing the caret back in sight, as it always did
     val startsScrolled = remember { platformIsDesktop() && scrollState.value > 0 }
     val startedWith = remember { textFieldValue.text to textFieldValue.selection }
-    LaunchedEffect(textFieldValue.selection, textLayoutResultState.value) {
-        textLayoutResultState.value?.let { textLayoutResult ->
+    LaunchedEffect(textFieldValue.selection, hasLayout, currentLine, lineCount) {
+        latestLayoutRef[0]?.let { textLayoutResult ->
             if (startsScrolled && startedWith == (textFieldValue.text to textFieldValue.selection)) return@let
             val isAllSelected = !textFieldValue.selection.collapsed &&
                 textFieldValue.selection.min == 0 &&
@@ -520,6 +533,7 @@ fun TextFieldWithLineCount(
     // The choices as a menu, at the word being typed, while its line is in sight: scrolled away, the
     // menu goes with it until it comes back, and its keys go to the note meanwhile
     val menuWord = suggestions?.takeIf { !it.asChips }?.let { choices ->
+        popupLayoutVersion
         currentLayout()?.let { layout -> layout.getCursorRect(toShown(choices.suggestions.trigger.from.coerceIn(0, textFieldValue.text.length), layout)) }
             ?.takeIf { it.bottom > scrollState.value && it.top < scrollState.value + scrollState.viewportSize }
     }
@@ -835,7 +849,9 @@ fun TextFieldWithLineCount(
                                 setLineCount(result.lineCount)
                                 setNoteLineStarts(noteLineStartsOf(result))
                                 setLineHeight(result.multiParagraph.height / result.lineCount)
-                                textLayoutResultState.value = result
+                                latestLayoutRef[0] = result
+                                if (!hasLayout) hasLayout = true
+                                if (hasLayoutPopup.value) popupLayoutVersion++
                                 val cursorPosition = textFieldValue.selection.end
                                 setCurrentLine(result.getLineForOffset(toShown(cursorPosition, result)))
                                 val isNearBottom = currentLine >= result.lineCount - 3
@@ -895,6 +911,7 @@ fun TextFieldWithLineCount(
                     // The link field opens under the start of the selection, and the note takes the
                     // focus back once it closes, the cursor where the field left it
                     if (linkField != null) {
+                        popupLayoutVersion
                         val layout = currentLayout()
                         val at = layout?.getCursorRect(toShown(linkField.edit.start.coerceIn(0, textFieldValue.text.length), layout))
                         Box(
