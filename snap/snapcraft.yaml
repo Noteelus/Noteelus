@@ -1,7 +1,7 @@
 name: noteelus
 title: Noteelus
 base: core24
-version: "1.0.281"
+version: "1.0.297"
 summary: Minimalist offline notebook with live budgets, maps & vaults
 description: |
   Noteelus is a quiet, minimalist offline notebook for everyday notes, budgets,
@@ -47,9 +47,9 @@ apps:
 parts:
   noteelus:
     plugin: nil
-    source: https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.281/Noteelus-1.0.281-linux-x86_64.AppImage
+    source: https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.297/Noteelus-1.0.297-linux-x86_64.AppImage
     source-type: file
-    source-checksum: sha256/6f1f3a46159429e928cc3a0ceb4d591c2f07a3c56121660f3426babdcf15a8e5
+    source-checksum: sha256/876b4de7fb3c20b2c7c470dfc4235fcde2a3c44899ef462e4ed0a6cae4d80c00
     stage-packages:
       - libasound2t64
       - libgomp1
@@ -64,7 +64,7 @@ parts:
       - libegl1
       - libsecret-tools
     override-build: |
-      cp "$CRAFT_PART_SRC/Noteelus-1.0.281-linux-x86_64.AppImage" "$CRAFT_PART_BUILD/Noteelus.AppImage"
+      cp "$CRAFT_PART_SRC/Noteelus-1.0.297-linux-x86_64.AppImage" "$CRAFT_PART_BUILD/Noteelus.AppImage"
       chmod +x "$CRAFT_PART_BUILD/Noteelus.AppImage"
       cd "$CRAFT_PART_BUILD"
       ./Noteelus.AppImage --appimage-extract >/dev/null
@@ -120,7 +120,7 @@ parts:
       done
 
       exec "$JAVA_BIN" \
-          -Djpackage.app-version=1.0.281 \
+          -Djpackage.app-version=1.0.297 \
           -Dcompose.application.resources.dir="$APP_DIR/resources" \
           -Dcompose.application.configure.swing.globals=true \
           -Dskiko.library.path="$APP_DIR" \
