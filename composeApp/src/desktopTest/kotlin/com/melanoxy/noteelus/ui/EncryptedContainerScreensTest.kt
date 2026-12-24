@@ -23,8 +23,8 @@ import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
-import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
+import com.melanoxy.noteelus.feature.settings.SettingsScreen
+import com.melanoxy.noteelus.feature.settings.SettingsSection
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.feature.settings
 
 import com.melanoxy.noteelus.feature.capture.data.ActiveBrowserTab
 import com.melanoxy.noteelus.feature.capture.data.BgraFrame
@@ -18,9 +18,6 @@ import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.feature.capture.ui.RegionSelectionResult
-import com.melanoxy.noteelus.ui.screens.settings.PrecomputedSettingsIndex
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSearchEntry
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSection
 import com.melanoxy.noteelus.feature.shell.window.requestSettingsAtCaptureUnlessLocked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

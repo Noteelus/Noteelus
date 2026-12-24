@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.tiny
+package com.melanoxy.noteelus.feature.tiny
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString

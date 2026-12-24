@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -142,7 +142,7 @@ private val CLIPBOARD_LIMIT_OPTIONS = listOf(50, 200, 500, 1000)
 private val VIDEO_FPS_OPTIONS = listOf(15, 24, 30, 60)
 
 @Composable
-internal fun CaptureSettingsSection(showHeader: Boolean = true) {
+fun CaptureSettingsSection(showHeader: Boolean = true) {
     if (!platformIsDesktop()) return
     val state by DesktopCaptureBridge.settingsFlow.collectAsState()
     val controller = DesktopCaptureBridge.controller ?: return
@@ -716,7 +716,7 @@ private fun isStandaloneModifierKey(key: Key): Boolean = when (key) {
     else -> false
 }
 
-internal fun mapComposeKeyToJvm(key: Key, utf16CodePoint: Int = 0): Int? {
+fun mapComposeKeyToJvm(key: Key, utf16CodePoint: Int = 0): Int? {
     val direct = when (key) {
         Key.A -> 0x41
         Key.B -> 0x42

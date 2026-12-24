@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.ZipEntry
+import com.melanoxy.noteelus.feature.explorer.zipBytesAtMost
 import com.melanoxy.noteelus.testing.core.javaZip
 import com.melanoxy.noteelus.testing.core.rawZip
 import com.melanoxy.noteelus.testing.core.deflated

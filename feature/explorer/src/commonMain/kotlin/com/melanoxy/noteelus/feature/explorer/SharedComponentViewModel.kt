@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.feature.explorer
 
 import com.melanoxy.noteelus.feature.editor.items.noteExport.EmailNoteAttachmentItem
 import com.melanoxy.noteelus.feature.editor.items.noteExport.EmailNoteDialogState
@@ -4826,7 +4826,7 @@ fun actionStateItems(
 
 // The zip whole, never more than most bytes: null beyond, before it is all read. Its size is
 // asked first; a file that does not say it is read in pieces up to the bound
-internal suspend fun zipBytesAtMost(file: PlatformFile, most: Long): ByteArray? {
+suspend fun zipBytesAtMost(file: PlatformFile, most: Long): ByteArray? {
     val size = runCatching { file.getSize() }.getOrNull()
     if (size != null && size > most) return null
     return file.getStream().use { stream ->

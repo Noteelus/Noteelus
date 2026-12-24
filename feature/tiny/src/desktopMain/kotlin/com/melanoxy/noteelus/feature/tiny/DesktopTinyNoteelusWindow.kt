@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.tiny
+package com.melanoxy.noteelus.feature.tiny
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +44,7 @@ import javax.swing.SwingUtilities
  * main Noteelus library window, accumulating each opened file as a tab.
  */
 @Composable
-internal fun DesktopTinyNoteelusHost(
+fun DesktopTinyNoteelusHost(
     externalFileOpenQueue: ExternalFileOpenQueue,
     session: TinyExternalSession,
     appearance: UserPreferencesEntity,

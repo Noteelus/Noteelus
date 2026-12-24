@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -89,7 +89,7 @@ private val SemanticAmber = Color(0xFFD98A2B)
 private val SemanticRed = Color(0xFFD94A4A)
 
 @Composable
-internal fun SemanticSettingsSection(showHeader: Boolean = true) {
+fun SemanticSettingsSection(showHeader: Boolean = true) {
     val state by SemanticSearchBridge.settingsFlow.collectAsState()
     val controller = SemanticSearchBridge.controller ?: return
 

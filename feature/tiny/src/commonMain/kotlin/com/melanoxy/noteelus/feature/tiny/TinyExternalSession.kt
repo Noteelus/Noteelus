@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.tiny
+package com.melanoxy.noteelus.feature.tiny
 
 import com.melanoxy.noteelus.data.importing.ImportRefusal
 import com.melanoxy.noteelus.data.importing.ImportRefused
@@ -13,14 +13,14 @@ import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.memoryForAnImport
 import com.melanoxy.noteelus.core.platform.noteTitleFor
-import com.melanoxy.noteelus.ui.components.DocumentImportSummary
-import com.melanoxy.noteelus.ui.components.IMPORTED_EXTENSIONS
+import com.melanoxy.noteelus.feature.explorer.DocumentImportSummary
+import com.melanoxy.noteelus.feature.explorer.IMPORTED_EXTENSIONS
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.ui.components.importLostLine
-import com.melanoxy.noteelus.ui.components.normalizeImportTitle
-import com.melanoxy.noteelus.ui.components.saveAndSummarizeImportedNotes
-import com.melanoxy.noteelus.ui.components.zipBytesAtMost
-import com.melanoxy.noteelus.ui.components.lossWordResource
+import com.melanoxy.noteelus.feature.explorer.importLostLine
+import com.melanoxy.noteelus.feature.explorer.normalizeImportTitle
+import com.melanoxy.noteelus.feature.explorer.saveAndSummarizeImportedNotes
+import com.melanoxy.noteelus.feature.explorer.zipBytesAtMost
+import com.melanoxy.noteelus.feature.explorer.lossWordResource
 import com.melanoxy.noteelus.core.common.NativeText
 import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.CancellationException
@@ -338,7 +338,7 @@ class TinyExternalSession(
      * preserving any live edits made in Tiny Noteelus and persisting embedded rich-doc pictures
      * into [noteFiles]. Successfully integrated tabs are closed automatically.
      */
-    internal suspend fun integrateTabs(
+    suspend fun integrateTabs(
         tabIds: List<Long>,
         targetSpaceId: Long?,
         targetPlace: NotePlace?,

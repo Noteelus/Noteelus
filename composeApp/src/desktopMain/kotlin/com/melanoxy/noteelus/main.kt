@@ -52,8 +52,8 @@ import com.melanoxy.noteelus.feature.shell.window.ReopenFromTheMacDock
 import com.melanoxy.noteelus.feature.shell.window.reopenWindowFromDock
 import com.melanoxy.noteelus.feature.shell.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.feature.shell.window.isMac
-import com.melanoxy.noteelus.ui.tiny.DesktopTinyNoteelusHost
-import com.melanoxy.noteelus.ui.tiny.TinyExternalSession
+import com.melanoxy.noteelus.feature.tiny.DesktopTinyNoteelusHost
+import com.melanoxy.noteelus.feature.tiny.TinyExternalSession
 import com.melanoxy.noteelus.ui.window.KeepTheWindow
 import com.melanoxy.noteelus.ui.window.setMinimumSizeKeepingTheSize
 import com.melanoxy.noteelus.ui.window.placeOnScreens

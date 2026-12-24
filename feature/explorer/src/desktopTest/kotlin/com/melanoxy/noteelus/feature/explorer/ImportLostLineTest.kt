@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.feature.explorer
 
 import com.melanoxy.noteelus.data.importing.ImportLoss
 import kotlin.test.Test

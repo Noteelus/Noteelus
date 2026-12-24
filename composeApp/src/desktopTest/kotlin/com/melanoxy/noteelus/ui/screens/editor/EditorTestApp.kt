@@ -45,7 +45,7 @@ import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.noteeSharedBlocksOf
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.core.notee.code.utils.SearchOptionType
-import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.feature.explorer.SharedComponentViewModel
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.feature.shell.explorer.FolderElement
 import com.melanoxy.noteelus.feature.shell.explorer.NoteElement

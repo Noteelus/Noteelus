@@ -40,7 +40,7 @@ import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.notes.services.chainUncaughtExceptionHandler
-import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.feature.explorer.SharedComponentViewModel
 import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import com.melanoxy.noteelus.feature.pane.PaneNoteHeaderController
 import com.melanoxy.noteelus.feature.editor.composition.encodePosterJpeg
@@ -85,7 +85,7 @@ val appModules = module {
     single<FileSaver> { FileKitSaver() }
     single<FilePicker> { FileKitPicker() }
     single { ExternalFileOpenQueue() }
-    single { com.melanoxy.noteelus.ui.tiny.TinyExternalSession(getOrNull()) }
+    single { com.melanoxy.noteelus.feature.tiny.TinyExternalSession(getOrNull()) }
 }
 
 val databaseModule = module {

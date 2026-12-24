@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.feature.explorer
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import kotlinx.coroutines.flow.first
 
-internal data class ExternalImportDestination(
+data class ExternalImportDestination(
     val spaceId: Long,
     val spaceName: String,
     val place: NotePlace,
@@ -18,13 +18,13 @@ internal data class ExternalImportDestination(
     val isIndented: Boolean,
 )
 
-internal data class ExternalImportChoices(
+data class ExternalImportChoices(
     val destinations: List<ExternalImportDestination>,
     val hasLockedContainers: Boolean,
     val showSpaceHeaders: Boolean,
 )
 
-internal fun buildExternalImportChoices(spacesTree: SpacesTree): ExternalImportChoices {
+fun buildExternalImportChoices(spacesTree: SpacesTree): ExternalImportChoices {
     val activeBranch = spacesTree.activeBranch()
     val orderedBranches = if (activeBranch == null) {
         spacesTree.spaces
@@ -88,7 +88,7 @@ internal fun buildExternalImportChoices(spacesTree: SpacesTree): ExternalImportC
     )
 }
 
-internal fun defaultExternalImportDestination(
+fun defaultExternalImportDestination(
     choices: ExternalImportChoices,
     activePlace: NotePlace?,
     activeSpaceId: Long?,
@@ -103,7 +103,7 @@ internal fun defaultExternalImportDestination(
     return choices.destinations.firstOrNull()
 }
 
-internal suspend fun resolveAutoImportDestination(noteRepository: NoteRepository): Pair<Long?, NotePlace?> {
+suspend fun resolveAutoImportDestination(noteRepository: NoteRepository): Pair<Long?, NotePlace?> {
     val spacesTree = noteRepository.getSpacesTreeFlow().first()
     val activePlace = noteRepository.noteEditorSession.editorStateFlow.value.place
     val choices = buildExternalImportChoices(spacesTree)

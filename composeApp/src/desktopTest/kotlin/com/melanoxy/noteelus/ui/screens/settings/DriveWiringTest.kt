@@ -15,6 +15,8 @@ import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.feature.settings.SettingsScreen
+import com.melanoxy.noteelus.feature.settings.SettingsSection
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictHost
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictQueue
 import com.melanoxy.noteelus.feature.shell.drive.ProvideDriveConflictQueue

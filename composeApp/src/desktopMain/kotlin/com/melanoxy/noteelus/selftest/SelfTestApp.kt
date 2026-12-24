@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.NoteeEvent
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.di.initKoin
-import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.feature.explorer.SharedComponentViewModel
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.feature.pane.CompositionItem

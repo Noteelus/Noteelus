@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.feature.settings
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer

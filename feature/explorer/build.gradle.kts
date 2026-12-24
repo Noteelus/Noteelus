@@ -22,6 +22,8 @@ kotlin {
             implementation(projects.feature.pane)
             implementation(projects.feature.editor)
             implementation(projects.feature.keychain)
+            // The paths the data modules hand back
+            implementation(libs.okio)
         }
     }
 }

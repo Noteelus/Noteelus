@@ -4,6 +4,8 @@ import com.melanoxy.noteelus.data.importing.ImportLoss
 import com.melanoxy.noteelus.data.importing.ImportRefusal
 import com.melanoxy.noteelus.data.importing.ImportRefused
 import com.melanoxy.noteelus.data.importing.ImportedNote
+import com.melanoxy.noteelus.feature.explorer.importLostLine
+import com.melanoxy.noteelus.feature.explorer.zipBytesAtMost
 import com.melanoxy.noteelus.testing.core.PdfBuilder
 import com.melanoxy.noteelus.testing.core.TestZipEntry
 import com.melanoxy.noteelus.testing.core.buildSinglePagePdf

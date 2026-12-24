@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.tiny
+package com.melanoxy.noteelus.feature.tiny
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -86,7 +86,7 @@ import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteeManager
-import com.melanoxy.noteelus.ui.components.IMPORTED_EXTENSIONS
+import com.melanoxy.noteelus.feature.explorer.IMPORTED_EXTENSIONS
 import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip

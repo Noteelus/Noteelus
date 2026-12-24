@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.tiny
+package com.melanoxy.noteelus.feature.tiny
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,8 +55,8 @@ import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.AppLockState
 import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.ui.components.buildExternalImportChoices
-import com.melanoxy.noteelus.ui.components.defaultExternalImportDestination
+import com.melanoxy.noteelus.feature.explorer.buildExternalImportChoices
+import com.melanoxy.noteelus.feature.explorer.defaultExternalImportDestination
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
@@ -466,7 +466,7 @@ private fun TinyUnlockBeforeIntegrateDialog(
 }
 
 @Composable
-internal fun TinyUnsavedCloseDialog(
+fun TinyUnsavedCloseDialog(
     onSaveAndClose: () -> Unit,
     onDiscardAndClose: () -> Unit,
     onCancel: () -> Unit,

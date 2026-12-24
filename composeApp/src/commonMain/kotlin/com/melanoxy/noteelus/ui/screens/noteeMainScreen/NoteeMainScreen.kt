@@ -75,7 +75,7 @@ import com.melanoxy.noteelus.feature.pane.items.noteeWhiteboard.LocalWhiteboardP
 import com.melanoxy.noteelus.feature.pane.items.noteeWhiteboard.WhiteboardPeekHost
 import com.melanoxy.noteelus.feature.editor.whiteboard.StandaloneWhiteboardWorkspace
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardPeekNote
-import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
+import com.melanoxy.noteelus.feature.settings.SettingsScreen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalKeptScroll
 import com.melanoxy.noteelus.core.designsystem.components.LeftRightSide
 import com.melanoxy.noteelus.feature.editor.twoPaneLayout.TwoPaneLayout
@@ -104,7 +104,7 @@ import com.melanoxy.noteelus.core.resources.top_bar_search_file_in_note
 import com.melanoxy.noteelus.core.resources.top_bar_search_locked_many
 import com.melanoxy.noteelus.core.resources.top_bar_search_locked_one
 import com.melanoxy.noteelus.core.resources.top_bar_search_page_badge
-import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.feature.explorer.SharedComponentViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.core.filekit.InitFileKit

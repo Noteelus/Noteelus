@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.feature.settings
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -195,7 +195,7 @@ import com.melanoxy.noteelus.core.platform.buildGitHubCrashIssueUrl
 import com.melanoxy.noteelus.core.platform.clearCrashLog
 import com.melanoxy.noteelus.core.platform.readCrashLog
 import com.melanoxy.noteelus.core.common.getPlatform
-import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.feature.explorer.SharedComponentViewModel
 import com.melanoxy.noteelus.core.common.explorerDateLabel
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox

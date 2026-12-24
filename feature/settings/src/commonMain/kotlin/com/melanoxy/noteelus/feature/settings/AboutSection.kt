@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.feature.settings
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

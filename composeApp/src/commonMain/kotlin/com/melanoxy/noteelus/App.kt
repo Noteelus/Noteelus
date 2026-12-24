@@ -19,9 +19,9 @@ import com.melanoxy.noteelus.core.platform.formatCrashReportMarkdown
 import com.melanoxy.noteelus.core.platform.readPendingCrashReport
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.filekit.FilePicker
-import com.melanoxy.noteelus.ui.tiny.TinyExternalSession
-import com.melanoxy.noteelus.ui.tiny.TinyNoteelusScreen
-import com.melanoxy.noteelus.ui.tiny.TinyUnsavedCloseDialog
+import com.melanoxy.noteelus.feature.tiny.TinyExternalSession
+import com.melanoxy.noteelus.feature.tiny.TinyNoteelusScreen
+import com.melanoxy.noteelus.feature.tiny.TinyUnsavedCloseDialog
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogHost
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogs
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +61,7 @@ import com.melanoxy.noteelus.feature.shell.update.AppUpdateDialog
 import com.melanoxy.noteelus.feature.shell.update.LocalAppUpdateBannerHost
 import com.melanoxy.noteelus.feature.shell.update.LocalAppUpdater
 import kotlinx.coroutines.delay
-import com.melanoxy.noteelus.ui.screens.settings.CrashReportDialog
+import com.melanoxy.noteelus.feature.settings.CrashReportDialog
 import com.melanoxy.noteelus.core.common.getAppVersion
 import androidx.compose.material.Scaffold
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +80,7 @@ import com.melanoxy.noteelus.core.designsystem.utils.BackAtTheRootLeaves
 import com.melanoxy.noteelus.core.designsystem.utils.LocalKeptScroll
 import com.melanoxy.noteelus.feature.shell.lock.LockScreen
 import com.melanoxy.noteelus.feature.shell.lock.SetPasswordDialog
-import com.melanoxy.noteelus.ui.screens.settings.LockSettingsDialogHost
+import com.melanoxy.noteelus.feature.settings.LockSettingsDialogHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictHost
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictQueue

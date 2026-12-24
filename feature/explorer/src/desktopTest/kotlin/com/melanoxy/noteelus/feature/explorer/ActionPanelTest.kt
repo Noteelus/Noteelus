@@ -1,11 +1,10 @@
-package com.melanoxy.noteelus.ui.components.items.actionBar
+package com.melanoxy.noteelus.feature.explorer
 
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionStateItem
 import com.melanoxy.noteelus.feature.shell.actionBar.ExportMenuRow
 import com.melanoxy.noteelus.feature.shell.actionBar.PanelCell
 import com.melanoxy.noteelus.feature.shell.actionBar.buildPanelCells
-import com.melanoxy.noteelus.ui.components.actionStateItems
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

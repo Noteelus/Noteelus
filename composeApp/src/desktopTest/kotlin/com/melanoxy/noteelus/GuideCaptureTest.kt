@@ -70,9 +70,9 @@ import com.melanoxy.noteelus.data.mcp.McpSpaceChoice
 import com.melanoxy.noteelus.data.mcp.McpToastNotification
 import com.melanoxy.noteelus.core.designsystem.window.captureWindowShadow
 import com.melanoxy.noteelus.ui.mcp.McpToastCard
-import com.melanoxy.noteelus.ui.screens.settings.McpActivityCard
-import com.melanoxy.noteelus.ui.screens.settings.McpClientsCard
-import com.melanoxy.noteelus.ui.screens.settings.McpControlsCard
+import com.melanoxy.noteelus.feature.settings.McpActivityCard
+import com.melanoxy.noteelus.feature.settings.McpClientsCard
+import com.melanoxy.noteelus.feature.settings.McpControlsCard
 import com.melanoxy.noteelus.data.search.semantic.NotesMapChunkInfo
 import com.melanoxy.noteelus.data.search.semantic.NotesMapCluster
 import com.melanoxy.noteelus.data.search.semantic.NotesMapCoverage
@@ -96,7 +96,7 @@ import com.melanoxy.noteelus.feature.notesmap.NotesMapFilterState
 import com.melanoxy.noteelus.feature.notesmap.NotesMapLabels
 import com.melanoxy.noteelus.feature.notesmap.NotesMapSpaceOption
 import com.melanoxy.noteelus.feature.notesmap.NotesMapViewMode
-import com.melanoxy.noteelus.ui.screens.settings.SemanticSettingsSection
+import com.melanoxy.noteelus.feature.settings.SemanticSettingsSection
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaMagnetInstanceEntity
@@ -173,7 +173,7 @@ import com.melanoxy.noteelus.feature.whiteboard.cameraToFitBounds
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.feature.keychain.KeychainScreen
-import com.melanoxy.noteelus.ui.screens.settings.PhoneInstallDialog
+import com.melanoxy.noteelus.feature.settings.PhoneInstallDialog
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

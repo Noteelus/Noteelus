@@ -27,8 +27,8 @@ import com.melanoxy.noteelus.feature.capture.data.mapShortcutCharToJvm
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
-import com.melanoxy.noteelus.ui.screens.settings.CaptureSettingsSection
-import com.melanoxy.noteelus.ui.screens.settings.mapComposeKeyToJvm
+import com.melanoxy.noteelus.feature.settings.CaptureSettingsSection
+import com.melanoxy.noteelus.feature.settings.mapComposeKeyToJvm
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking

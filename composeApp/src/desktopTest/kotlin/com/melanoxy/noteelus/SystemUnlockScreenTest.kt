@@ -25,7 +25,7 @@ import com.melanoxy.noteelus.data.notes.lock.SystemAnswer
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
-import com.melanoxy.noteelus.ui.screens.settings.LockSection
+import com.melanoxy.noteelus.feature.settings.LockSection
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -50,7 +50,7 @@ import com.melanoxy.noteelus.core.resources.lock_system_switch_windows_hello
 import com.melanoxy.noteelus.core.resources.lock_system_use_touch_id
 import com.melanoxy.noteelus.core.resources.lock_system_use_windows_hello
 import com.melanoxy.noteelus.core.resources.lock_title
-import com.melanoxy.noteelus.ui.screens.settings.LockSettingsDialogHost
+import com.melanoxy.noteelus.feature.settings.LockSettingsDialogHost
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module

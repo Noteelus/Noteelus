@@ -26,7 +26,7 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSectionHeader
-import com.melanoxy.noteelus.ui.screens.settings.driveSettingsRows
+import com.melanoxy.noteelus.feature.settings.driveSettingsRows
 import com.melanoxy.noteelus.core.designsystem.theme.MaxPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

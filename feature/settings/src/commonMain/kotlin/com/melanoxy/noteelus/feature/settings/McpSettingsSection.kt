@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -230,7 +230,7 @@ internal fun McpSettingsContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun McpControlsCard(
+fun McpControlsCard(
     state: DesktopMcpSettingsSnapshot,
     onSetEnabled: (Boolean) -> Unit = {},
     onSetWriteEnabled: (Boolean) -> Unit = {},
@@ -323,7 +323,7 @@ internal fun McpControlsCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun McpClientsCard(
+fun McpClientsCard(
     state: DesktopMcpSettingsSnapshot,
     feedbackMessage: String? = null,
     onInstallClient: (McpClientApp) -> Unit = {},
@@ -408,7 +408,7 @@ internal fun McpClientsCard(
 }
 
 @Composable
-internal fun McpActivityCard(
+fun McpActivityCard(
     state: DesktopMcpSettingsSnapshot,
     onClearActivity: () -> Unit = {},
     onOpenNote: (Long) -> Unit = {},

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.feature.explorer
 
 import com.melanoxy.noteelus.data.importing.ImportLoss
 import com.melanoxy.noteelus.data.importing.ImportRefusal
@@ -53,19 +53,19 @@ import com.melanoxy.noteelus.core.resources.snackbar_notes_imported
 import org.jetbrains.compose.resources.StringResource
 
 // What Importer offers in the picker dialog (the zip reader is added beside it).
-internal val IMPORTED_EXTENSIONS = listOf("md", "markdown", "txt", "json", "docx", "odt", "rtf", "html", "htm", "pdf")
+val IMPORTED_EXTENSIONS = listOf("md", "markdown", "txt", "json", "docx", "odt", "rtf", "html", "htm", "pdf")
 
 // Android's picker shows every file; .doc is tried alongside IMPORTED_EXTENSIONS so picking an old Word file tells why it is refused.
 private val TRIED_EXTENSIONS = IMPORTED_EXTENSIONS + "doc"
 private const val MAX_IMPORT_TITLE_LENGTH = 120
 
-internal data class DocumentImportSummary(
+data class DocumentImportSummary(
     val importedNotes: Int,
     val message: String?,
     val isSuccess: Boolean,
 )
 
-internal suspend fun importDocumentFiles(
+suspend fun importDocumentFiles(
     files: List<PlatformFile>,
     place: NotePlace?,
     noteRepository: NoteRepository,
@@ -95,7 +95,7 @@ internal suspend fun importDocumentFiles(
     )
 }
 
-internal suspend fun saveAndSummarizeImportedNotes(
+suspend fun saveAndSummarizeImportedNotes(
     notes: List<Pair<String, String>>,
     place: NotePlace?,
     noteRepository: NoteRepository,
@@ -213,7 +213,7 @@ internal class ImportedDocuments(
     }
 }
 
-internal fun importLostLine(
+fun importLostLine(
     losses: Map<ImportLoss, Int>,
     words: (ImportLoss) -> String,
     line: (String) -> String,
@@ -230,7 +230,7 @@ internal fun importLostLine(
     return line(parts.joinToString(", "))
 }
 
-internal fun normalizeImportTitle(raw: String): String {
+fun normalizeImportTitle(raw: String): String {
     val singleLine = buildString {
         var needSpace = false
         for (ch in raw) {
@@ -269,7 +269,7 @@ private suspend fun buildImportLostLine(losses: Map<ImportLoss, Int>): String? {
     return getString(Res.string.import_lost_line, items)
 }
 
-internal fun lossWordResource(loss: ImportLoss): StringResource = when (loss) {
+fun lossWordResource(loss: ImportLoss): StringResource = when (loss) {
     ImportLoss.Footnotes -> Res.string.import_lost_footnotes
     ImportLoss.Comments -> Res.string.import_lost_comments
     ImportLoss.TextBoxes -> Res.string.import_lost_text_boxes
