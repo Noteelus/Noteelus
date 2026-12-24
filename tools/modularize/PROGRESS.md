@@ -173,6 +173,19 @@ Vérifications de fin d'étape (copie de vérification, suite complète de tous 
 | `3e0c17008` (fin étape 5) | 4178 tests, 1 rouge (`PaneTextsTest`, harnais corrigé depuis) | 54/54 fixes, 641/650 animées (défilements en cours) | 40 lignes, réussi, Drive présent | propres |
 | `992258cdf` (fin, 24 décembre) | 421 classes, 4178 tests, 0 rouge | 54/54 fixes, 650/650 animées | 40 lignes, réussi, Drive présent, vidéo par AVFoundation (bibliothèque native lue dans le jar de `:core:platform`) | propres |
 
-## Dernière commande verte
+## Contrôles de l'étape 6 (24 décembre, version 1.0.280)
 
-`bash verify-stage.sh` dans la copie de vérification au dernier commit (tableau ci-dessus), puis les contrôles de l'étape 6 : `:androidApp:assembleRelease` ouvert sur l'émulateur, `:composeApp:wasmJsBrowserDistribution`, `:composeApp:linkDebugFrameworkIosSimulatorArm64`, `./tools/release.sh`.
+| Contrôle | Résultat |
+|---|---|
+| Schémas Room | les 29 fichiers de `core/database/schemas/` sont ceux du monolithe (`00042c2ab`), octet pour octet |
+| `:composeApp:linkDebugFrameworkIosSimulatorArm64` | réussi (122 s) |
+| `:composeApp:wasmJsBrowserDistribution` | réussi (459 s), ressources sous `composeResources/com.melanoxy.noteelus.core.resources/` |
+| `./tools/release.sh` (les cinq installeurs, 451 s) | réussi : self-test de l'app réduite passé, Drive présent ; `.pkg` Apple silicon et Intel, `.exe` Windows, AppImage Linux, `.apk` ; deltas depuis 1.0.271, 1.0.277 et 1.0.278 (39 Mo sur 117 pour le bureau : tous les jars de l'app changent de nom) |
+| App du `.pkg` | 1.0.280, signature valide, 148 jars dont un par module ; les deux bibliothèques natives dans le jar de `:core:platform`, les fonds de capture et les icônes de barre de menus dans celui de `:feature:capture`, l'APK dans `resources/install` |
+| APK release (R8) sur l'émulateur `Small_Phone_API_35` | installé et ouvert : note d'accueil, explorateur, réglages (1.0.280), saisie dans le pane, agenda ; aucun plantage. Émulateur lancé en `-read-only` (l'ancienne installation qui s'y trouve est signée d'une autre clé) : rien n'y a été gardé |
+| `tools/installer/test-linux.sh` (Ubuntu 22.04 dans Docker) | passé : self-test et poignée de main MCP ; Docker refermé |
+| Mesures finales (`docs/perf/build-times.md`) | écran d'agenda 6,2 s (49,5 avant), parser + tests 9,3 s (53,9), parser + un test 7,5 s (53,9), sans changement 2,4 s (1,6) |
+
+Non fait : l'installeur Windows n'a pas été lancé (pas de Windows ici) ; `/Applications/Noteelus.app` n'a pas été remplacée, Noteelus y tournait en `--mcp` (les installeurs sont dans `dist/` du dépôt principal) ; rien n'est publié sur le site.
+
+Dans ce terminal, `pkgbuild` écrit « write: Permission denied » sur sa sortie d'erreur, même pour un paquet d'essai vide : sans effet sur le paquet.
