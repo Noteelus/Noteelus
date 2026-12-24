@@ -1426,7 +1426,7 @@
     <string name="composition_map_show_visited">Ziyaret edilen ülkeleri vurgula</string>
     <string name="composition_map_show_graticule">Izgara / Koordinat ağı</string>
     <string name="composition_map_show_shadow">Kıta gölgeleri</string>
-    <string name="composition_map_move_globe">Küreyi taşı (X / Y)</string>
+    <string name="composition_map_move_globe">Küreyi taşı</string>
     <string name="composition_map_unresolved_place">Bilinmeyen yer: %1$s</string>
     <string name="composition_map_edit">Düzenle</string>
     <string name="composition_map_delete">Haritayı sil</string>

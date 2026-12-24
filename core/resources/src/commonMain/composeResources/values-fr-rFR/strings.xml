@@ -1418,7 +1418,7 @@
     <string name="composition_map_show_visited">Souligner pays visités</string>
     <string name="composition_map_show_graticule">Grille / Graticule</string>
     <string name="composition_map_show_shadow">Ombres des continents</string>
-    <string name="composition_map_move_globe">Déplacer le globe (X / Y)</string>
+    <string name="composition_map_move_globe">Déplacer le globe</string>
     <string name="composition_map_unresolved_place">Lieu introuvable : %1$s</string>
     <string name="composition_map_edit">Modifier</string>
     <string name="composition_map_delete">Supprimer la carte</string>

@@ -1399,7 +1399,7 @@
     <string name="composition_map_show_visited">高亮已到访国家/地区</string>
     <string name="composition_map_show_graticule">网格 / 经纬网</string>
     <string name="composition_map_show_shadow">大陆阴影</string>
-    <string name="composition_map_move_globe">移动地球仪 (X / Y)</string>
+    <string name="composition_map_move_globe">移动地球仪</string>
     <string name="composition_map_unresolved_place">未知地点：%1$s</string>
     <string name="composition_map_edit">编辑</string>
     <string name="composition_map_delete">删除地图</string>

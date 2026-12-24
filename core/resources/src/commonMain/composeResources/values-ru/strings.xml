@@ -1480,7 +1480,7 @@
     <string name="composition_map_show_visited">Выделять посещённые страны</string>
     <string name="composition_map_show_graticule">Координатная сетка</string>
     <string name="composition_map_show_shadow">Тени континентов</string>
-    <string name="composition_map_move_globe">Сдвиг глобуса (X / Y)</string>
+    <string name="composition_map_move_globe">Переместить глобус</string>
     <string name="composition_map_unresolved_place">Неизвестное место: %1$s</string>
     <string name="composition_map_edit">Изменить</string>
     <string name="composition_map_delete">Удалить карту</string>

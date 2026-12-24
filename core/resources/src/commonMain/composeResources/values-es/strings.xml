@@ -1426,7 +1426,7 @@
     <string name="composition_map_show_visited">Resaltar países visitados</string>
     <string name="composition_map_show_graticule">Cuadrícula / Retícula</string>
     <string name="composition_map_show_shadow">Sombras de continentes</string>
-    <string name="composition_map_move_globe">Mover globo (X / Y)</string>
+    <string name="composition_map_move_globe">Mover el globo</string>
     <string name="composition_map_unresolved_place">Lugar desconocido: %1$s</string>
     <string name="composition_map_edit">Editar</string>
     <string name="composition_map_delete">Eliminar mapa</string>

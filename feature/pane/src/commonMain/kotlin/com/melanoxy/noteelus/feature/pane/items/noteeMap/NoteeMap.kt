@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.feature.pane.items.noteeMap
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,9 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -79,8 +76,10 @@ import com.melanoxy.noteelus.core.notee.WorldAtlas
 import com.melanoxy.noteelus.core.notee.formatMapDistance
 import com.melanoxy.noteelus.core.notee.normalizeNoteeMapView
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeFullWindow
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.WhiteboardIcons
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
@@ -644,36 +643,44 @@ private fun NoteeMapSurface(
                         ) {
                             if (is3d) {
                                 val moveDesc = stringResource(Res.string.composition_map_move_globe)
-                                MoveGlobeMiniBtn(
-                                    active = panMode3d,
-                                    a11yLabel = moveDesc,
-                                    palette = palette,
-                                    onClick = {
-                                        placingMode = false
-                                        panMode3d = !panMode3d
-                                    },
-                                )
+                                NoteeTooltip(label = moveDesc, labelResourceId = null) {
+                                    MoveGlobeMiniBtn(
+                                        active = panMode3d,
+                                        a11yLabel = moveDesc,
+                                        palette = palette,
+                                        onClick = {
+                                            placingMode = false
+                                            panMode3d = !panMode3d
+                                        },
+                                    )
+                                }
                                 VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
                             }
                             val zoomInDesc = stringResource(Res.string.composition_map_zoom_in)
-                            ZoomMiniBtn("+", zoomInDesc, palette) { camera.zoomBy(scope, 1.38f, is3d, onCommitView) }
+                            NoteeTooltip(label = zoomInDesc, labelResourceId = null) {
+                                ZoomMiniBtn("+", zoomInDesc, palette) { camera.zoomBy(scope, 1.38f, is3d, onCommitView) }
+                            }
                             VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
                             val zoomOutDesc = stringResource(Res.string.composition_map_zoom_out)
-                            ZoomMiniBtn("−", zoomOutDesc, palette) { camera.zoomBy(scope, 1f / 1.38f, is3d, onCommitView) }
+                            NoteeTooltip(label = zoomOutDesc, labelResourceId = null) {
+                                ZoomMiniBtn("−", zoomOutDesc, palette) { camera.zoomBy(scope, 1f / 1.38f, is3d, onCommitView) }
+                            }
                             VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
                             val recenterDesc = stringResource(Res.string.composition_map_recenter)
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 26.dp, height = 24.dp)
-                                    .clickable(role = Role.Button) {
-                                        panMode3d = false
-                                        camera.recenterOrWorld(scope, stops, activeIndex.coerceAtLeast(0), cardOpen, is3d, onCommitView)
-                                    }
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .semantics { contentDescription = recenterDesc },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(ActionbarIconPack.Focus2, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(12.dp))
+                            NoteeTooltip(label = recenterDesc, labelResourceId = null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 26.dp, height = 24.dp)
+                                        .clickable(role = Role.Button) {
+                                            panMode3d = false
+                                            camera.recenterOrWorld(scope, stops, activeIndex.coerceAtLeast(0), cardOpen, is3d, onCommitView)
+                                        }
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .semantics { contentDescription = recenterDesc },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(ActionbarIconPack.Focus2, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(12.dp))
+                                }
                             }
                         }
                     }
@@ -1078,28 +1085,13 @@ private fun MoveGlobeMiniBtn(
             },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = if (active) palette.accent else palette.textMuted
-        Canvas(modifier = Modifier.size(12.dp)) {
-            val w = size.width
-            val h = size.height
-            val cx = w * 0.5f
-            val cy = h * 0.5f
-            val sw = 1.25.dp.toPx()
-            val head = 2.2.dp.toPx()
-            val pad = 1.dp.toPx()
-            // Horizontal & vertical cross axes
-            drawLine(tint, Offset(pad, cy), Offset(w - pad, cy), sw, cap = StrokeCap.Round)
-            drawLine(tint, Offset(cx, pad), Offset(cx, h - pad), sw, cap = StrokeCap.Round)
-            // 4 crisp arrowheads
-            drawLine(tint, Offset(cx - head, pad + head), Offset(cx, pad), sw, cap = StrokeCap.Round)
-            drawLine(tint, Offset(cx + head, pad + head), Offset(cx, pad), sw, cap = StrokeCap.Round)
-            drawLine(tint, Offset(cx - head, h - pad - head), Offset(cx, h - pad), sw, cap = StrokeCap.Round)
-            drawLine(tint, Offset(cx + head, h - pad - head), Offset(cx, h - pad), sw, cap = StrokeCap.Round)
-            drawLine(tint, Offset(pad + head, cy - head), Offset(pad, cy), sw, cap = StrokeCap.Round)
-            drawLine(tint, Offset(pad + head, cy + head), Offset(pad, cy), sw, cap = StrokeCap.Round)
-            drawLine(tint, Offset(w - pad - head, cy - head), Offset(w - pad, cy), sw, cap = StrokeCap.Round)
-            drawLine(tint, Offset(w - pad - head, cy + head), Offset(w - pad, cy), sw, cap = StrokeCap.Round)
-        }
+        // The whiteboard's hand: the same action, moving the view instead of turning what it shows
+        Icon(
+            WhiteboardIcons.HandPan,
+            contentDescription = null,
+            tint = if (active) palette.accent else palette.textMuted,
+            modifier = Modifier.size(14.dp),
+        )
     }
 }
 

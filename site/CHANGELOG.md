@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.290] - 2026-12-24
+- Maps: the button that moves a 3D globe instead of turning it is now a hand, and each button of the zoom bar shows its name under the pointer.
+
 ## [1.0.288] - 2026-12-24
 - Scrolling a long note or the editor takes about half the processor time it took, on iPad and iPhone above all: less heat and battery.
 - Maps: every French commune of 2,000 inhabitants and more is now found offline, Bourgoin-Jallieu and Évry-Courcouronnes included. Two towns of the same name are told apart by their department.

@@ -1423,7 +1423,7 @@
     <string name="composition_map_show_visited">Highlight visited countries</string>
     <string name="composition_map_show_graticule">Grid / Graticule</string>
     <string name="composition_map_show_shadow">Continent shadows</string>
-    <string name="composition_map_move_globe">Move globe (X / Y)</string>
+    <string name="composition_map_move_globe">Move the globe</string>
     <string name="composition_map_unresolved_place">Unknown place: %1$s</string>
     <string name="composition_map_edit">Edit</string>
     <string name="composition_map_delete">Delete map</string>
