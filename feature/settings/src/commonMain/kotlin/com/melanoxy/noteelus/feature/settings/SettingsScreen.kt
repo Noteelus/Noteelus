@@ -31,6 +31,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import com.melanoxy.noteelus.core.common.getAppVersion
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.common.platformIsWeb
+import com.melanoxy.noteelus.core.common.window.TabletModePreference
+import com.melanoxy.noteelus.core.common.window.TabletSettings
+import com.melanoxy.noteelus.core.common.window.platformFollowsTheWindow
+import com.melanoxy.noteelus.core.resources.settings_tablet_mode_auto
+import com.melanoxy.noteelus.core.resources.settings_tablet_mode_description
+import com.melanoxy.noteelus.core.resources.settings_tablet_mode_phone
+import com.melanoxy.noteelus.core.resources.settings_tablet_mode_tablet
+import com.melanoxy.noteelus.core.resources.settings_tablet_mode_title
 import com.melanoxy.noteelus.core.designsystem.settings.CollapsibleSettingsSection
 import com.melanoxy.noteelus.core.designsystem.settings.FontChoiceOption
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsAccentDots
@@ -451,6 +459,7 @@ fun SettingsScreen(
     appUpdater: AppUpdater? = currentKoinScope().getOrNull(),
     crashEventReporter: CrashEventReporter? = currentKoinScope().getOrNull(),
     clipboardController: SecureClipboardController? = currentKoinScope().getOrNull(),
+    tabletSettings: TabletSettings? = currentKoinScope().getOrNull(),
     lanDiskWriter: LanDirectDiskWriter? = currentKoinScope().getOrNull(),
     sharedDriveService: SharedDriveService? = currentKoinScope().getOrNull(),
     lanSpaceService: LanSpaceService? = currentKoinScope().getOrNull(),
@@ -1312,6 +1321,10 @@ fun SettingsScreen(
                                     onCheckedChange = { checked -> launchPref { setAnimateGifs(checked) } },
                                 )
                             },
+                            // Only the Android and iOS apps arrange their screens from the window's size
+                            if (tabletSettings == null || !platformFollowsTheWindow()) null else {
+                                { TabletModeRow(tabletSettings) }
+                            },
                         )
                     }
                     }
@@ -1905,6 +1918,31 @@ private fun rememberSharingSettingsCallbacks(
         },
         onJoinLanRoom = { room, peer ->
             dispatchOrRun(ActionBarAction.JoinLanRoom(room, peer)) { lanSpaceService?.joinLanRoom(room, peer) }
+        },
+    )
+}
+
+// Réglages > Apparence, on Android and iOS: two panes side by side, or the phone's one
+@Composable
+private fun TabletModeRow(tabletSettings: TabletSettings) {
+    val mode by tabletSettings.mode.collectAsState()
+    SettingsRow(
+        label = stringResource(Res.string.settings_tablet_mode_title),
+        description = stringResource(Res.string.settings_tablet_mode_description),
+        below = {
+            SettingsSegmented(
+                options = TabletModePreference.entries.map { option ->
+                    stringResource(
+                        when (option) {
+                            TabletModePreference.Auto -> Res.string.settings_tablet_mode_auto
+                            TabletModePreference.Tablet -> Res.string.settings_tablet_mode_tablet
+                            TabletModePreference.Phone -> Res.string.settings_tablet_mode_phone
+                        }
+                    )
+                },
+                selectedIndex = TabletModePreference.entries.indexOf(mode),
+                onSelect = { index -> tabletSettings.setMode(TabletModePreference.entries[index]) },
+            )
         },
     )
 }

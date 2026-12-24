@@ -871,6 +871,11 @@
     <string name="settings_animate_gifs">GIF'leri oynat</string>
     <string name="settings_animate_gifs_on">Açık, notta GIF oynatılır</string>
     <string name="settings_animate_gifs_off">Kapalı, GIF ilk karesini gösterir</string>
+    <string name="settings_tablet_mode_title">Tablet modu</string>
+    <string name="settings_tablet_mode_description">Geniş ekranda notu ve düzenleyiciyi yan yana gösterir. Otomatik, pencerenin boyutunu izler.</string>
+    <string name="settings_tablet_mode_auto">Otomatik</string>
+    <string name="settings_tablet_mode_tablet">Tablet</string>
+    <string name="settings_tablet_mode_phone">Telefon</string>
     <string name="settings_auto_backup">Otomatik yedekleme</string>
     <string name="settings_auto_backup_detail">Her gün tüm notlar bir ZIP dosyasında; son 7 yedek saklanır</string>
     <string name="settings_auto_backup_folder">Klasör: %1$s</string>

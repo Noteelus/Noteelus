@@ -31,9 +31,10 @@ enum class TabletView(val id: Int) {
 }
 
 // A window is a tablet's from this width, and only with this height: a phone on its side is wide
-// enough and still a phone
+// enough and still a phone. 540 and not 480: at Android's smallest display size a phone is about
+// 485 dp on its short side
 const val TABLET_MIN_WIDTH_DP = 600f
-const val TABLET_MIN_HEIGHT_DP = 480f
+const val TABLET_MIN_HEIGHT_DP = 540f
 
 // The class of a window of this size. Only the Android and iOS apps follow the window
 // ([followsTheWindow]); the desktop app is always Desktop, and the web keeps what it had before

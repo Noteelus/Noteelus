@@ -907,6 +907,11 @@
     <string name="settings_animate_gifs">Анимация GIF</string>
     <string name="settings_animate_gifs_on">Вкл.: GIF воспроизводится в заметке</string>
     <string name="settings_animate_gifs_off">Выкл.: для GIF показан первый кадр</string>
+    <string name="settings_tablet_mode_title">Режим планшета</string>
+    <string name="settings_tablet_mode_description">На широком экране заметка и редактор показываются рядом. «Авто» следует размеру окна.</string>
+    <string name="settings_tablet_mode_auto">Авто</string>
+    <string name="settings_tablet_mode_tablet">Планшет</string>
+    <string name="settings_tablet_mode_phone">Телефон</string>
     <string name="settings_auto_backup">Автоматическое резервное копирование</string>
     <string name="settings_auto_backup_detail">Каждый день все заметки сохраняются в ZIP; хранятся последние 7 копий</string>
     <string name="settings_auto_backup_folder">Папка: %1$s</string>

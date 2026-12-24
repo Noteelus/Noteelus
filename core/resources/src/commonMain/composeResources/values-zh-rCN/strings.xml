@@ -853,6 +853,11 @@
     <string name="settings_animate_gifs">播放 GIF 动画</string>
     <string name="settings_animate_gifs_on">开启，笔记中的 GIF 将动态播放</string>
     <string name="settings_animate_gifs_off">关闭，GIF 仅显示第一帧</string>
+    <string name="settings_tablet_mode_title">平板模式</string>
+    <string name="settings_tablet_mode_description">在宽屏上并排显示笔记和编辑器。“自动”会跟随窗口大小。</string>
+    <string name="settings_tablet_mode_auto">自动</string>
+    <string name="settings_tablet_mode_tablet">平板</string>
+    <string name="settings_tablet_mode_phone">手机</string>
     <string name="settings_auto_backup">自动备份</string>
     <string name="settings_auto_backup_detail">每天将所有笔记打包为 ZIP 备份；保留最近 7 份</string>
     <string name="settings_auto_backup_folder">文件夹：%1$s</string>

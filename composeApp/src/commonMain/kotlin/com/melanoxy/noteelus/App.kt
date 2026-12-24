@@ -7,6 +7,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.core.common.getPlatform
+import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
+import com.melanoxy.noteelus.core.common.window.TabletSettings
+import com.melanoxy.noteelus.core.designsystem.window.LocalWindowClass
+import com.melanoxy.noteelus.core.designsystem.window.ProvideWindowClass
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.platform.CrashAutoSendOutcome
 import com.melanoxy.noteelus.core.platform.CrashEventReporter
@@ -123,6 +127,13 @@ import org.koin.compose.currentKoinScope
 private lateinit var snackbarHostState: SnackbarHostState
 private lateinit var noteeDialogBoxState: MutableState<NoteeDialogBoxStateItem?>
 
+// Apart from App, so that a change of class composes this again and not the whole of it
+@Composable
+private fun ReportWindowClass(noteeManager: NoteeManager) {
+    val windowClass = LocalWindowClass.current
+    LaunchedEffect(noteeManager, windowClass) { noteeManager.setWindowClass(windowClass) }
+}
+
 @Composable
 fun App(
     appConfiguration: AppConfiguration,
@@ -138,11 +149,17 @@ fun App(
     CompositionLocalProvider(
         LocalAppConfiguration provides appConfiguration
     ) {
+        // Around everything that lays itself out: the window's class, under Réglages' « Mode tablette »
+        val tabletSettings = currentKoinScope().getOrNull<TabletSettings>()
+            ?: remember { TabletSettings(InMemoryDeviceSettings()) }
+        val tabletMode by tabletSettings.mode.collectAsState()
+        ProvideWindowClass(tabletMode) {
         // First, so that every other Back handler of the app comes before it
         BackAtTheRootLeaves(onBackAtTheRoot)
 
         // ---- DI -----
         val noteeManager = currentKoinScope().get<NoteeManager>()
+        ReportWindowClass(noteeManager)
         val noteRepository = currentKoinScope().get<NoteRepository>()
         val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
         val driveSync = currentKoinScope().get<DriveSync>()
@@ -627,6 +644,7 @@ fun App(
 
         }
         } // AppLanguageEnvironment
+        } // ProvideWindowClass
 
     }
 

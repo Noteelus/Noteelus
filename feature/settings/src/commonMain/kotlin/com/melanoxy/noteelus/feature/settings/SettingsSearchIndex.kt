@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import com.melanoxy.noteelus.data.search.foldForDeepSearch
+import com.melanoxy.noteelus.core.common.window.platformFollowsTheWindow
+import com.melanoxy.noteelus.core.resources.settings_tablet_mode_description
+import com.melanoxy.noteelus.core.resources.settings_tablet_mode_title
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.about_crash_log
 import com.melanoxy.noteelus.core.resources.capture_settings_clipboard_enabled
@@ -422,6 +425,7 @@ fun rememberSettingsSearchEntries(
     hasPhoneInstaller: Boolean,
     showDesktopInstall: Boolean = !isDesktop,
     hasAppUpdater: Boolean,
+    hasTabletMode: Boolean = platformFollowsTheWindow(),
 ): List<SettingsSearchEntry> {
     val secGeneral = stringResource(Res.string.settings_section_general)
     val secGoogle = stringResource(Res.string.settings_section_google)
@@ -500,6 +504,8 @@ fun rememberSettingsSearchEntries(
     val tDarkBg = stringResource(Res.string.settings_dark_background)
     val tAccent = stringResource(Res.string.settings_accent)
     val tGifs = stringResource(Res.string.settings_animate_gifs)
+    val tTabletMode = stringResource(Res.string.settings_tablet_mode_title)
+    val tTabletModeDesc = stringResource(Res.string.settings_tablet_mode_description)
 
     val tLineNumbers = stringResource(Res.string.settings_line_numbers)
     val tAlignTables = stringResource(Res.string.settings_align_tables)
@@ -541,6 +547,7 @@ fun rememberSettingsSearchEntries(
         hasPhoneInstaller,
         showDesktopInstall,
         hasAppUpdater,
+        hasTabletMode,
         secGeneral,
         secGoogle,
         secLan,
@@ -632,6 +639,7 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("app_dark_bg", SettingsSection.APPEARANCE, tDarkBg, "", secAppearance, "graphite ink mocha moka noir encre fond sombre nuance"))
             add(SettingsSearchEntry("app_accent", SettingsSection.APPEARANCE, tAccent, "", secAppearance, "coral blue green violet gold corail bleu vert or couleur accentuation"))
             add(SettingsSearchEntry("app_gifs", SettingsSection.APPEARANCE, tGifs, "", secAppearance, "motion animation gifs images animées"))
+            add(SettingsSearchEntry("app_tablet_mode", SettingsSection.APPEARANCE, tTabletMode, tTabletModeDesc, secAppearance, "ipad tablet phone layout wide screen split view two panes tablette téléphone grand écran volets", isAvailable = hasTabletMode))
 
             // EDITOR
             add(SettingsSearchEntry("ed_line_num", SettingsSection.EDITOR, tLineNumbers, "", secEditor, "gutter numbers numéros de ligne"))

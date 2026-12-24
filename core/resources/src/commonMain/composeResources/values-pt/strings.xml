@@ -871,6 +871,11 @@
     <string name="settings_animate_gifs">Animar GIFs</string>
     <string name="settings_animate_gifs_on">Ativado, o GIF é reproduzido na nota</string>
     <string name="settings_animate_gifs_off">Desativado, o GIF mostra o primeiro quadro</string>
+    <string name="settings_tablet_mode_title">Modo tablet</string>
+    <string name="settings_tablet_mode_description">Em uma tela larga, mostra a nota e o editor lado a lado. Auto segue o tamanho da janela.</string>
+    <string name="settings_tablet_mode_auto">Auto</string>
+    <string name="settings_tablet_mode_tablet">Tablet</string>
+    <string name="settings_tablet_mode_phone">Telefone</string>
     <string name="settings_auto_backup">Backup automático</string>
     <string name="settings_auto_backup_detail">Todos os dias, todas as notas em um zip; os últimos 7 são mantidos</string>
     <string name="settings_auto_backup_folder">Pasta: %1$s</string>

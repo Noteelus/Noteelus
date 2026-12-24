@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.core.common.NativeText
+import com.melanoxy.noteelus.core.common.window.WindowClass
+import com.melanoxy.noteelus.core.common.window.platformWindowClass
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,6 +87,10 @@ interface NoteeManager {
             window = windowBoundsStateFlow.value,
             isEditorFolded = isFirstScreenToFoldStateFlow.value,
         )
+
+    // The class of the app's window, which App measures and reports here for what is not composed
+    val windowClassStateFlow: StateFlow<WindowClass>
+    fun setWindowClass(windowClass: WindowClass)
 
     val busySnackBarStateFlow: StateFlow<NativeText?>
     fun setBusySnackBar(messageNativeText: NativeText?)
@@ -171,6 +177,15 @@ class NoteeManagerImpl : NoteeManager {
     private val isFirstScreenToFoldMutableStateFlow = MutableStateFlow(false)
     private val isSecondScreenToFoldMutableStateFlow = MutableStateFlow(false)
 
+
+    // ---- WINDOW CLASS ----
+
+    private val windowClassMutableStateFlow = MutableStateFlow(platformWindowClass())
+    override val windowClassStateFlow = windowClassMutableStateFlow.asStateFlow()
+
+    override fun setWindowClass(windowClass: WindowClass) {
+        windowClassMutableStateFlow.value = windowClass
+    }
 
     // ---- EVENT ----
 

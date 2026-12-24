@@ -867,6 +867,11 @@
     <string name="settings_animate_gifs">Animer les GIF</string>
     <string name="settings_animate_gifs_on">Activé, un GIF s'anime dans la note</string>
     <string name="settings_animate_gifs_off">Désactivé, un GIF montre sa première image</string>
+    <string name="settings_tablet_mode_title">Mode tablette</string>
+    <string name="settings_tablet_mode_description">Sur un grand écran, affiche la note et son éditeur côte à côte. Auto suit la taille de la fenêtre.</string>
+    <string name="settings_tablet_mode_auto">Auto</string>
+    <string name="settings_tablet_mode_tablet">Tablette</string>
+    <string name="settings_tablet_mode_phone">Téléphone</string>
 <!-- RÉGLAGES V2: AUTO BACKUP -->
     <string name="settings_auto_backup">Sauvegarde automatique</string>
     <string name="settings_auto_backup_detail">Chaque jour, toutes les notes dans un zip ; les 7 dernières sont gardées</string>

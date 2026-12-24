@@ -37,8 +37,8 @@ Found on the web the same day (to check again on the day of the install):
 ### 2.1 One window class, from the real window
 
 - `core/designsystem`: `enum class WindowClass { Compact, Tablet, Desktop }`, `LocalWindowClass`, and a pure `windowClassOf(widthDp, heightDp, platform, preference)`:
-  - desktop JVM: always `Desktop`; web: as today (`Desktop` from 720 dp, else `Compact`);
-  - Android and iOS: `Tablet` when width >= 600 dp **and** height >= 480 dp, else `Compact` (a phone in landscape stays a phone);
+  - desktop JVM: always `Desktop`; web: as today, the class of its platform category (`Desktop` or `Compact`, fixed at page load); its own `TwoPaneLayout` keeps the live switch at 720 dp, so the web layout is not chosen from the window class;
+  - Android and iOS: `Tablet` when width >= 600 dp **and** height >= 540 dp, else `Compact` (a phone in landscape stays a phone, also at Android's smallest display size, about 1080x485 dp);
   - the owner's preference `Auto / Tablet / Phone` (in `DeviceSettings`) can force `Compact`, or `Tablet` when the window is at least 600 dp wide.
 - Measured once at the root from `LocalWindowInfo.current.containerSize` (already used by `keyboardLeavesNoRoom`). The iOS `AppConfiguration` takes the same source, which also fixes the dialogs in Split View.
 - `Platform`, `PlatformCategory` and `platformIsDesktop()` do not change (`Platform` is serialised). The 29 layout sites read the window class, the 30 input sites keep reading touch, the 33 OS sites stay. On the desktop the class is always `Desktop` and on a phone always `Compact`, so both get exactly today's values.
@@ -80,7 +80,7 @@ The owner, the same day, while lot 1 was being built: *« Autorise le full scree
 |---|---|---|---|
 | 1 | iOS builds and runs: Swift import, search path, shared scheme, `Local.xcconfig` (ignored) for `TEAM_ID`, Info.plist (arm64, photo usage text), window size, safe areas, Koin guard, demo notes | the app opens on the iPad and iPhone simulators | Sonnet for the edits, Opus for what the first run shows |
 | 2 | Window class: enum, local, resolver, preference and its Settings row (7 locales), the flow into the view model | unit tests of the breakpoints, `StringResourcesTest` | Sonnet |
-| 3 | Tablet shell, look B: shared layout, the rendered note first, the editor on the right behind the coral handle with its knob (dragged to an edge, it folds that pane), the floating island, the drawer for the rest, state kept across a change of class, the layout sites that look B touches | whole-app tests at 1194x834, 834x1194, 375x834 with a live resize (text, scroll, focus kept) | Fable for the look, Opus for state and focus, Sonnet for the sites |
+| 3 | Tablet shell, look B: shared layout, the rendered note first, the editor on the right behind the coral handle with its knob (dragged to an edge, it folds that pane), the floating island, the drawer for the rest, state kept across a change of class, the layout sites that look B touches, `SharedComponentViewModel` collecting the window class flow (left from lot 2; its first value is `Compact`, so collect it, do not read it once); no mobile release before this lot, the Settings row of lot 2 does nothing yet | whole-app tests at 1194x834, 834x1194, 375x834 with a live resize (text, scroll, focus kept) | Fable for the look, Opus for state and focus, Sonnet for the sites |
 | 4 | Keyboard: IME and safe areas on iOS and Android tablets, Cmd shortcuts, focus rules | simulator and emulator runs, key tests | Opus |
 | 5 | Agenda, Settings in two columns, Notes Map check, whiteboard stylus | targeted tests, captures | Sonnet, Opus for the whiteboard input |
 | 6 | Drive on iPad: PKCE and token core in common code (new, the desktop's own code is left alone), `IosDriveAuth` with `ASWebAuthenticationSession`, Keychain, the Drive warning and padlock in the iOS header | tests with a mock engine and a fake browser, a real sign-in on the simulator | Opus |

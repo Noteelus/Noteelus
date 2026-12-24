@@ -370,6 +370,7 @@ val repositoryModule = module {
             appLock = getOrNull(),
         )
     }
+    single { com.melanoxy.noteelus.core.common.window.TabletSettings(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
     single { com.melanoxy.noteelus.data.agenda.AgendaPreferences(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
     single { com.melanoxy.noteelus.data.agenda.AgendaSyncLog() }
     single {

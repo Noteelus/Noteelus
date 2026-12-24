@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.core.common.window
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +32,7 @@ class TabletSettings(private val settings: DeviceSettings) {
         ((settings.int(splitKey(isLandscape)) ?: DEFAULT_SPLIT_PER_MILLE) / 1000f).coerceIn(MIN_SPLIT, MAX_SPLIT)
 
     fun setSplit(isLandscape: Boolean, fraction: Float) {
-        settings.setInt(splitKey(isLandscape), (fraction.coerceIn(MIN_SPLIT, MAX_SPLIT) * 1000f).toInt())
+        settings.setInt(splitKey(isLandscape), (fraction.coerceIn(MIN_SPLIT, MAX_SPLIT) * 1000f).roundToInt())
     }
 
     private fun viewKey(isLandscape: Boolean) = if (isLandscape) KEY_VIEW_LANDSCAPE else KEY_VIEW_PORTRAIT
