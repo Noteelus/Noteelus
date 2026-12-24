@@ -3,7 +3,7 @@ package com.melanoxy.noteelus
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

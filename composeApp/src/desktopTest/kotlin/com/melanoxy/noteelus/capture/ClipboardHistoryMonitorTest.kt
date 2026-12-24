@@ -25,7 +25,7 @@ import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope

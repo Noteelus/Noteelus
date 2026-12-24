@@ -24,7 +24,7 @@ import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_X
 import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_Y
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res

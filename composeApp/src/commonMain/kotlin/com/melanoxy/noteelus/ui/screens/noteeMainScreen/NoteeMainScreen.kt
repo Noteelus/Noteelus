@@ -74,7 +74,7 @@ import com.melanoxy.noteelus.feature.shell.explorer.LocalExplorerDrag
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.LocalWhiteboardPeekHost
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.WhiteboardPeekHost
 import com.melanoxy.noteelus.ui.components.items.whiteboard.StandaloneWhiteboardWorkspace
-import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPeekNote
+import com.melanoxy.noteelus.feature.whiteboard.WhiteboardPeekNote
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalKeptScroll
 import com.melanoxy.noteelus.core.designsystem.components.LeftRightSide

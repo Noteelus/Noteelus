@@ -44,7 +44,7 @@ import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.data.notes.services.restoreLayoutFrom
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

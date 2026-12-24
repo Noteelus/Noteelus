@@ -20,9 +20,9 @@ import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardGeometry
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardHistory
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardJsonCodec
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardOperations
-import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardEditorState
-import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardElementIndexCache
-import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardTool
+import com.melanoxy.noteelus.feature.whiteboard.WhiteboardEditorState
+import com.melanoxy.noteelus.feature.whiteboard.WhiteboardElementIndexCache
+import com.melanoxy.noteelus.feature.whiteboard.WhiteboardTool
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

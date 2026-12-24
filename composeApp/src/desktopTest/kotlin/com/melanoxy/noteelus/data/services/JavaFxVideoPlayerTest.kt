@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.core.platform.heldVideoCount
 import com.melanoxy.noteelus.core.platform.letGoOfVideos
 import com.melanoxy.noteelus.core.platform.mp4QuarterTurnOf
 import com.melanoxy.noteelus.core.platform.openedInTries
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull

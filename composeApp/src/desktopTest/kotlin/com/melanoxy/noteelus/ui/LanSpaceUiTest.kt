@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

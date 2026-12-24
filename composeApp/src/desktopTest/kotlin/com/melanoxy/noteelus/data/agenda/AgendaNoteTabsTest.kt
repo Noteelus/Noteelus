@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.screens.agenda.buildAgendaNoteTabItems
 import com.melanoxy.noteelus.ui.screens.agenda.collectAgendaTabNotes
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking

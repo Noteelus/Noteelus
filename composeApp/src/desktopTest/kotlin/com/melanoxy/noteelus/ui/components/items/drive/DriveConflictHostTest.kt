@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictHost
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictQueue
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

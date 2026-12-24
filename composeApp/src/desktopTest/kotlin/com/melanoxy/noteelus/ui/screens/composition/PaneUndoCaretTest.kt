@@ -8,7 +8,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

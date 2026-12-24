@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.data.drive.DriveQuota
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.SecondaryDriveStatus
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res

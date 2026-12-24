@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.core.notee.parseNoteeInline
 import com.melanoxy.noteelus.core.notee.parseNoteeInlineWithMap
 import com.melanoxy.noteelus.core.notee.readsAsNoteeParagraphs
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.composition_menu_edit_in_editor

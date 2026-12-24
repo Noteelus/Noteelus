@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.common.getString
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res

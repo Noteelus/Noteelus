@@ -55,7 +55,7 @@ import com.melanoxy.noteelus.ui.capture.resolveSelectionAfterCanvasTap
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import kotlin.math.abs
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import org.jetbrains.skia.EncodedImageFormat

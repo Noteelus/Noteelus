@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialog
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogHost
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSectionHeader
 import com.melanoxy.noteelus.ui.screens.settings.driveSettingsRows

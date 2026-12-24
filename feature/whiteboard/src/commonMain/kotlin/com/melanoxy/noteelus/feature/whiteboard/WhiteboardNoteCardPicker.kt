@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.whiteboard
+package com.melanoxy.noteelus.feature.whiteboard
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

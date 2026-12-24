@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
 import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.first

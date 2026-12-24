@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.whiteboard
+package com.melanoxy.noteelus.feature.whiteboard
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue

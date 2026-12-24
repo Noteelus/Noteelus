@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.data.notes.lock.keepWindowSecure
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.feature.shell.window.MacTitleBar
 import com.melanoxy.noteelus.feature.shell.window.requestSettingsUnlessLocked

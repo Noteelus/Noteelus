@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind
 import com.melanoxy.noteelus.data.keychain.KeychainRecord
 import com.melanoxy.noteelus.data.notes.keychain.PasswordHistoryItem
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainEntryView
 import com.melanoxy.noteelus.ui.screens.keychain.PasswordGeneratorSheet
 import com.melanoxy.noteelus.ui.screens.keychain.QuickFillPaletteContent

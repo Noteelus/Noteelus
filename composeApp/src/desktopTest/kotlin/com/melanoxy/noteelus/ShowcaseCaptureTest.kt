@@ -74,7 +74,7 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaxi
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors

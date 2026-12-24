@@ -21,7 +21,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteL
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialog
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSection

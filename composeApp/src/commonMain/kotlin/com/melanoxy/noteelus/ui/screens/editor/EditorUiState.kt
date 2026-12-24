@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.melanoxy.noteelus.feature.shell.noteLinkPicker.NoteLinkChoice
-import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardPickableNote
+import com.melanoxy.noteelus.feature.whiteboard.WhiteboardPickableNote
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
 

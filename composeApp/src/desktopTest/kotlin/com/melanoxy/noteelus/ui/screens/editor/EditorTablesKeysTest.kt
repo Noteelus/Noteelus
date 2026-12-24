@@ -23,6 +23,7 @@ import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.notee.NoteeShownText
 import com.melanoxy.noteelus.core.notee.NoteeTableAligner
+import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.awt.datatransfer.DataFlavor

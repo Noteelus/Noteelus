@@ -130,7 +130,7 @@ import com.melanoxy.noteelus.core.notee.format.insertWhiteboard
 import com.melanoxy.noteelus.core.notee.noteeBoardElementIdAtOffset
 import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
-import com.melanoxy.noteelus.ui.components.items.whiteboard.whiteboardPickableNotesOf
+import com.melanoxy.noteelus.feature.whiteboard.whiteboardPickableNotesOf
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.WhiteboardIcons
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileSymlink

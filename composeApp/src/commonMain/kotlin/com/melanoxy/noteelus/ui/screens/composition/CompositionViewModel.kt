@@ -485,9 +485,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhite
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.NoteeWhiteboardSettingsUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.NoteeWhiteboardUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeWhiteboard.StoredBoardImage
-import com.melanoxy.noteelus.ui.components.items.whiteboard.WhiteboardNoteCardDisplay
-import com.melanoxy.noteelus.ui.components.items.whiteboard.extractWhiteboardCardExcerpt
-import com.melanoxy.noteelus.ui.components.items.whiteboard.whiteboardPickableNotesOf
+import com.melanoxy.noteelus.feature.whiteboard.WhiteboardNoteCardDisplay
+import com.melanoxy.noteelus.feature.whiteboard.extractWhiteboardCardExcerpt
+import com.melanoxy.noteelus.feature.whiteboard.whiteboardPickableNotesOf
 import com.melanoxy.noteelus.core.common.randomUUID
 import kotlin.math.roundToInt
 import com.melanoxy.noteelus.core.resources.whiteboard_label

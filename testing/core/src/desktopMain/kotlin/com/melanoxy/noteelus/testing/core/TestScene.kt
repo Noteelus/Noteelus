@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus.ui.screens.editor
+package com.melanoxy.noteelus.testing.core
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.whiteboard
+package com.melanoxy.noteelus.feature.whiteboard
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp

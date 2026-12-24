@@ -26,7 +26,7 @@ import com.melanoxy.noteelus.data.capture.SingleKeyHotkeyStack
 import com.melanoxy.noteelus.data.capture.mapShortcutCharToJvm
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.CaptureSettingsSection
 import com.melanoxy.noteelus.ui.screens.settings.mapComposeKeyToJvm
 import com.melanoxy.noteelus.core.designsystem.theme.Notee

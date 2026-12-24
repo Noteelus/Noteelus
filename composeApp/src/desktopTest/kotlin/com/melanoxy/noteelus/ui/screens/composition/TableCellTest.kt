@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.core.notee.NoteeEdit
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

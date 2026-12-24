@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.ui.capture.extractUrlHost
 import com.melanoxy.noteelus.ui.capture.extractUrlSpans
 import com.melanoxy.noteelus.ui.capture.normalizePreviewUrl
 import com.melanoxy.noteelus.ui.capture.shouldOfferExpandInHover
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import org.jetbrains.skia.Paint

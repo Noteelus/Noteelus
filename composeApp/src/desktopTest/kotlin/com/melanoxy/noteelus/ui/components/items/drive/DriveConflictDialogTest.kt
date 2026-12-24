@@ -7,7 +7,7 @@ import com.melanoxy.noteelus.data.drive.ConflictSide
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictDialog
 import com.melanoxy.noteelus.feature.shell.drive.firstDifferingLines
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res

@@ -18,7 +18,7 @@ import com.melanoxy.noteelus.ui.screens.composition.pageEndsOf
 import com.melanoxy.noteelus.ui.screens.composition.pdfOfNote
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking

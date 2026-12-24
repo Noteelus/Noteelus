@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.ui.geometry.Rect
 import com.melanoxy.noteelus.core.filekit.drop.ClipboardPaste
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

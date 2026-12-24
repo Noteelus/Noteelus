@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.core.notee.NoteeFoldWords
 import com.melanoxy.noteelus.core.notee.noteeFoldsOf
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
+import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking

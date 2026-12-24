@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.notee.NoteeTableAligner
+import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.ui.components.items.EditorDropLine
 import com.melanoxy.noteelus.ui.components.items.EditorLayout
 import com.melanoxy.noteelus.ui.components.items.editorDropLineAt
