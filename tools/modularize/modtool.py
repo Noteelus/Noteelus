@@ -387,7 +387,8 @@ def text_files():
 
 def rename(graph):
     sources = graph.sources
-    new_package = {path: (s.folder_package if s.module != APP else s.package) for path, s in sources.items()}
+    # The app's own files too, since its last stage: what is left of it lives under app.*
+    new_package = {path: s.folder_package for path, s in sources.items()}
     moved = {path for path, s in sources.items() if new_package[path] != s.package}
     if not moved:
         print("Every package already matches its folder")

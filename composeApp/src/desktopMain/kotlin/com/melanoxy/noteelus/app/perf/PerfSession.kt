@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ComposeToolingApi::class)
 
-package com.melanoxy.noteelus.perf
+package com.melanoxy.noteelus.app.perf
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi

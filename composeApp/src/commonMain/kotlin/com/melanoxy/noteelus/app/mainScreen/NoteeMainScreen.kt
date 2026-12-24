@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.noteeMainScreen
+package com.melanoxy.noteelus.app.mainScreen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

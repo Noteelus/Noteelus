@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.room3.Room
 import com.melanoxy.noteelus.core.database.NoteeDatabase

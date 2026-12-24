@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
@@ -73,7 +74,7 @@ import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
 import com.melanoxy.noteelus.feature.pane.LocalWindowTitleBarHostsMaximizedNoteHeader
 import com.melanoxy.noteelus.feature.pane.PaneNoteHeader
 import com.melanoxy.noteelus.feature.pane.PaneNoteHeaderController
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

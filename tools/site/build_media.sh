@@ -12,7 +12,7 @@ FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
 command -v "$FFMPEG" >/dev/null 2>&1 || { echo "ffmpeg not found at $FFMPEG"; exit 1; }
 PY="$(tools/site/pillow_python.sh)"
 OPT="tools/site/optimize_images.py"
-[ -d "$RAW" ] || { echo "Missing $RAW. Run: NOTEELUS_CAPTURE_SHOWCASE=1 ./gradlew :composeApp:desktopTest --tests com.melanoxy.noteelus.ShowcaseCaptureTest"; exit 1; }
+[ -d "$RAW" ] || { echo "Missing $RAW. Run: NOTEELUS_CAPTURE_SHOWCASE=1 ./gradlew :composeApp:desktopTest --tests com.melanoxy.noteelus.app.ShowcaseCaptureTest"; exit 1; }
 
 mkdir -p "$ASSETS" "$CLIPS" "$GIFS"
 

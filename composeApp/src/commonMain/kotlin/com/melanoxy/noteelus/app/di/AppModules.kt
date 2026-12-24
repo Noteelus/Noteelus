@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.di
+package com.melanoxy.noteelus.app.di
 
 import com.melanoxy.noteelus.core.database.buildNoteeDatabase
 import com.melanoxy.noteelus.feature.pane.NoteSnapshotter

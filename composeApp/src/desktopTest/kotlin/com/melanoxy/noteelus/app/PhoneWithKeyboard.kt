@@ -1,6 +1,6 @@
 @file:OptIn(InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.node.ModifierNodeElement

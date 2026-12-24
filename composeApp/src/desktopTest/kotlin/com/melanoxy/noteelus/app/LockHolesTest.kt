@@ -1,5 +1,6 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
+import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.core.resources.settings_section_notes_and_data
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -30,13 +31,13 @@ import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.data.notes.lock.keepWindowSecure
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.feature.shell.window.MacTitleBar
 import com.melanoxy.noteelus.feature.shell.window.requestSettingsUnlessLocked
-import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
-import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
+import com.melanoxy.noteelus.app.window.takeHistoryKeyUnlessLocked
+import com.melanoxy.noteelus.app.window.takeHistoryMouseButtonUnlessLocked
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.NativeText
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile

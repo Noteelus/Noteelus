@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.app.importExport
 
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.feature.pane.NoteRaster
 import com.melanoxy.noteelus.feature.pane.NoteSnapshotHost
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding

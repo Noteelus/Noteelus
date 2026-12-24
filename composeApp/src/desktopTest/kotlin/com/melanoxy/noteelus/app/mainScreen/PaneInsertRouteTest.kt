@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.ui.screens.noteeMainScreen
+package com.melanoxy.noteelus.app.mainScreen
 
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.PaneInsertKind
 import com.melanoxy.noteelus.feature.editor.EditorEvent
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.async

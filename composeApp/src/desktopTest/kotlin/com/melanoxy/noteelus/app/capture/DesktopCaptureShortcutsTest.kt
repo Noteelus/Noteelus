@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.app.capture
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,7 +25,7 @@ import com.melanoxy.noteelus.feature.capture.data.DesktopGlobalHotkeyRegistry
 import com.melanoxy.noteelus.feature.capture.data.SingleKeyHotkeyStack
 import com.melanoxy.noteelus.feature.capture.data.mapShortcutCharToJvm
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.feature.settings.CaptureSettingsSection
 import com.melanoxy.noteelus.feature.settings.mapComposeKeyToJvm

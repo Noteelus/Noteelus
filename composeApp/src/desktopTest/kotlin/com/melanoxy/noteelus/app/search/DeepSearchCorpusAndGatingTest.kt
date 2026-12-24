@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.search
+package com.melanoxy.noteelus.app.search
 
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
@@ -7,7 +7,13 @@ import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.database.model.spacesTreeOf
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
+import com.melanoxy.noteelus.data.search.DeepSearchCorpusCache
+import com.melanoxy.noteelus.data.search.DeepSearchEngine
+import com.melanoxy.noteelus.data.search.DeepSearchResultKind
+import com.melanoxy.noteelus.data.search.GatedDeepSearchCorpusFlow
+import com.melanoxy.noteelus.data.search.buildDeepSearchCorpus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow

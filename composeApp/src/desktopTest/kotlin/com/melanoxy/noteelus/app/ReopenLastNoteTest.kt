@@ -1,8 +1,9 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

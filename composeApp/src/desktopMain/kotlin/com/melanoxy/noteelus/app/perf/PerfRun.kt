@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.perf
+package com.melanoxy.noteelus.app.perf
 
 import com.melanoxy.noteelus.data.notes.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.core.database.model.DesktopLayout

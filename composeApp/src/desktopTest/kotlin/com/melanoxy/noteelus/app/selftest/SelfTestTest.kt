@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.selftest
+package com.melanoxy.noteelus.app.selftest
 
 import java.io.File
 import kotlin.io.path.createTempDirectory

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,10 +27,10 @@ import com.melanoxy.noteelus.feature.editor.composition.NoteePaneTextWriter
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.NoteePaneBlock
 import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
-import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_X
-import com.melanoxy.noteelus.ui.screens.editor.EDITOR_FIRST_LINE_Y
+import com.melanoxy.noteelus.app.editor.EDITOR_FIRST_LINE_X
+import com.melanoxy.noteelus.app.editor.EDITOR_FIRST_LINE_Y
 import com.melanoxy.noteelus.feature.editor.EditorScreen
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking

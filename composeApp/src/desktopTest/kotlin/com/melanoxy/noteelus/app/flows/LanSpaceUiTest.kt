@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.app.flows
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +19,9 @@ import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
-import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
+import com.melanoxy.noteelus.app.mainScreen.ExplorerContent
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineScope

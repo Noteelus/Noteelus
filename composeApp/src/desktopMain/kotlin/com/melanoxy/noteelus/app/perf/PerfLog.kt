@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.perf
+package com.melanoxy.noteelus.app.perf
 
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skiko.SkikoRenderDelegate

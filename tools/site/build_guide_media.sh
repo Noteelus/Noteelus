@@ -8,7 +8,7 @@ OUT="site/assets/guide"
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
 
 command -v "$FFMPEG" >/dev/null 2>&1 || { echo "ffmpeg not found at $FFMPEG"; exit 1; }
-[ -d "$RAW" ] || { echo "Missing $RAW. Run: NOTEELUS_CAPTURE_GUIDE=1 ./gradlew :composeApp:desktopTest --tests com.melanoxy.noteelus.GuideCaptureTest"; exit 1; }
+[ -d "$RAW" ] || { echo "Missing $RAW. Run: NOTEELUS_CAPTURE_GUIDE=1 ./gradlew :composeApp:desktopTest --tests com.melanoxy.noteelus.app.GuideCaptureTest"; exit 1; }
 
 mkdir -p "$OUT"
 

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.app.vault
 
 import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.core.crypto.RecoveryKey
@@ -28,7 +28,7 @@ import com.melanoxy.noteelus.testing.data.indexOf
 import com.melanoxy.noteelus.testing.data.keyFileOfVersion
 import com.melanoxy.noteelus.testing.data.snapshot
 import com.melanoxy.noteelus.testing.data.zipOfContainer
-import com.melanoxy.noteelus.ui.screens.editor.InMemoryBackupFolder
+import com.melanoxy.noteelus.app.editor.InMemoryBackupFolder
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

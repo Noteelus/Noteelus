@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -54,14 +54,14 @@ import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
-import com.melanoxy.noteelus.perf.SyntheticArranNote
+import com.melanoxy.noteelus.app.perf.SyntheticArranNote
 import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTable
 import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableColumnUiState
 import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableUiState
-import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
-import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
-import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteeManager
-import com.melanoxy.noteelus.ui.screens.editor.ScriptedFilePicker
+import com.melanoxy.noteelus.app.editor.RecordingFileSaver
+import com.melanoxy.noteelus.app.editor.RecordingNoteSharer
+import com.melanoxy.noteelus.app.editor.RecordingNoteeManager
+import com.melanoxy.noteelus.app.editor.ScriptedFilePicker
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.AppearanceState
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

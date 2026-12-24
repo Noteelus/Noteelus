@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.modularize
+package com.melanoxy.noteelus.app.guards
 
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.io.File

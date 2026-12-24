@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -27,7 +27,7 @@ import com.melanoxy.noteelus.feature.pane.paneItemMenuEntries
 import com.melanoxy.noteelus.feature.pane.toolbarWrite
 import com.melanoxy.noteelus.feature.pane.writePaneInsert
 import com.melanoxy.noteelus.feature.editor.items.toolbar.ToolbarItemAction
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableStateFlow

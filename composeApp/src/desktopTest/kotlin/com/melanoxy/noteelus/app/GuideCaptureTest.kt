@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarEventView
 import com.melanoxy.noteelus.data.agenda.AgendaCalendarSyncStatus
@@ -69,7 +70,7 @@ import com.melanoxy.noteelus.data.mcp.McpServerRunState
 import com.melanoxy.noteelus.data.mcp.McpSpaceChoice
 import com.melanoxy.noteelus.data.mcp.McpToastNotification
 import com.melanoxy.noteelus.core.designsystem.window.captureWindowShadow
-import com.melanoxy.noteelus.ui.mcp.McpToastCard
+import com.melanoxy.noteelus.app.mcp.McpToastCard
 import com.melanoxy.noteelus.feature.settings.McpActivityCard
 import com.melanoxy.noteelus.feature.settings.McpClientsCard
 import com.melanoxy.noteelus.feature.settings.McpControlsCard
@@ -170,7 +171,7 @@ import com.melanoxy.noteelus.feature.whiteboard.WhiteboardEditorState
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardNoteCardDisplay
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardRenderAssets
 import com.melanoxy.noteelus.feature.whiteboard.cameraToFitBounds
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.feature.keychain.KeychainScreen
 import com.melanoxy.noteelus.feature.settings.PhoneInstallDialog

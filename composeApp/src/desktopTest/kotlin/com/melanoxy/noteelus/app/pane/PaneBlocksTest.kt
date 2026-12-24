@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.feature.pane.PaneInsertKind
 import com.melanoxy.noteelus.feature.pane.items.noteeDetails.DetailsBodyBottom
 import com.melanoxy.noteelus.feature.pane.items.noteeDetails.DetailsOutline
 import com.melanoxy.noteelus.feature.pane.writePaneMove
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking

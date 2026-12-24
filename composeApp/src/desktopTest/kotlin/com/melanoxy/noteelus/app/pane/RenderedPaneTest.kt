@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.isSpecified
@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeCellWritten
 import com.melanoxy.noteelus.core.platform.NoteeKeyInfo
 import com.melanoxy.noteelus.core.notee.NoteeKey
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.core.designsystem.theme.ElectricBlueColor
 import com.melanoxy.noteelus.core.designsystem.theme.PhoenixRedColor
 import com.melanoxy.noteelus.core.designsystem.theme.SteamyGrayColor

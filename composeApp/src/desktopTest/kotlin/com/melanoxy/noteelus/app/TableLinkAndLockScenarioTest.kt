@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
@@ -9,11 +9,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.testing.core.FakeDriveAuth
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus.selftest
+package com.melanoxy.noteelus.app.selftest
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider

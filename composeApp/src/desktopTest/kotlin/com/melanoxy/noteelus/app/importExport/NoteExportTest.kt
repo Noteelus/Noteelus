@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.app.importExport
 
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
@@ -16,8 +16,8 @@ import com.melanoxy.noteelus.feature.pane.PdfPageSpec
 import com.melanoxy.noteelus.feature.pane.jpegOfNote
 import com.melanoxy.noteelus.feature.pane.pageEndsOf
 import com.melanoxy.noteelus.feature.pane.pdfOfNote
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
+import com.melanoxy.noteelus.app.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.RecordingFileSaver
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.darkNoteeColors
 import kotlinx.coroutines.awaitCancellation

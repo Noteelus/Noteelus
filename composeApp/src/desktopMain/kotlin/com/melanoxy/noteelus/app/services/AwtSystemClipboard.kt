@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.app.services
 
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation

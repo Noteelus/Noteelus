@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.app.flows
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,9 +20,9 @@ import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.feature.pane.items.noteeNoteLink.NoteeNoteLinkState
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialog
 import com.melanoxy.noteelus.feature.pane.CompositionItem
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
-import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
+import com.melanoxy.noteelus.app.mainScreen.ExplorerContent
 import com.melanoxy.noteelus.feature.settings.SettingsScreen
 import com.melanoxy.noteelus.feature.settings.SettingsSection
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

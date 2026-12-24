@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.app.services
 
 import com.melanoxy.noteelus.data.notes.services.AutoBackup
 import com.melanoxy.noteelus.data.notes.services.BACKUP_FILE_NAME
@@ -16,7 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import com.melanoxy.noteelus.ui.screens.editor.InMemoryBackupFolder
+import com.melanoxy.noteelus.app.editor.InMemoryBackupFolder
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.File

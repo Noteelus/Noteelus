@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -9,11 +9,12 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.core.database.entities.folder.FOLDER_TABLE_NAME
 import com.melanoxy.noteelus.core.database.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

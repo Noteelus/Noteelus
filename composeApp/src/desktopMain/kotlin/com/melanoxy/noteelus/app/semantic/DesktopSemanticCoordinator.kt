@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.semantic
+package com.melanoxy.noteelus.app.semantic
 
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
@@ -52,7 +52,7 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticVectorCodec
 import com.melanoxy.noteelus.data.search.semantic.SemanticVectorMemoryCache
 import com.melanoxy.noteelus.data.search.semantic.SimilarNoteItem
 import com.melanoxy.noteelus.data.search.semantic.SimilarNotesEngine
-import com.melanoxy.noteelus.di.getOrNullIfOpen
+import com.melanoxy.noteelus.app.di.getOrNullIfOpen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

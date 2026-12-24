@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.app.settings
 
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.feature.settings.SettingsScreen
 import com.melanoxy.noteelus.feature.settings.SettingsSection
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.first

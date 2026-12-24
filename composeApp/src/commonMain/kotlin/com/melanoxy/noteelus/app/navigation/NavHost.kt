@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.navigation
+package com.melanoxy.noteelus.app.navigation
 
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -11,7 +11,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.melanoxy.noteelus.ui.screens.noteeMainScreen.NoteeMainRoute
+import com.melanoxy.noteelus.app.mainScreen.NoteeMainRoute
 
 @Composable
 fun AppNavigation(

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository.noteRepository
+package com.melanoxy.noteelus.app.notes
 
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.HEAD_ONLY
@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.openNoteSiblingMetasFlow
 import com.melanoxy.noteelus.testing.data.VaultFixture
 import com.melanoxy.noteelus.feature.pane.PaneNoteHeaderController
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

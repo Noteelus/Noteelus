@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.app.services
 
 import com.melanoxy.noteelus.core.notee.NoteePictureCrop
 import com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine

@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.app.importExport
 
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel

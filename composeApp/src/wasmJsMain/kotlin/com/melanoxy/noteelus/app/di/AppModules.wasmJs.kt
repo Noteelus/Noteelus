@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.di
+package com.melanoxy.noteelus.app.di
 
 import com.melanoxy.noteelus.data.agenda.AgendaReminderNotifier
 import com.melanoxy.noteelus.data.agenda.CalendarApiClient
@@ -39,11 +39,11 @@ import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.notes.services.SealedPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.core.platform.VideoPlayer
-import com.melanoxy.noteelus.data.services.WebAgendaReminderNotifier
-import com.melanoxy.noteelus.data.services.WebEmailComposer
-import com.melanoxy.noteelus.data.services.WebFileOpener
+import com.melanoxy.noteelus.app.services.WebAgendaReminderNotifier
+import com.melanoxy.noteelus.app.services.WebEmailComposer
+import com.melanoxy.noteelus.app.services.WebFileOpener
 import com.melanoxy.noteelus.core.platform.WebFileStorageManager
-import com.melanoxy.noteelus.data.services.WebMediaEditorEngine
+import com.melanoxy.noteelus.app.services.WebMediaEditorEngine
 import com.melanoxy.noteelus.core.platform.WebPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.WebSoundPlayer
 import com.melanoxy.noteelus.core.platform.WebVideoPlayer

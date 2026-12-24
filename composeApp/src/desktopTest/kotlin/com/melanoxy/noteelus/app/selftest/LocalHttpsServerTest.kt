@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.selftest
+package com.melanoxy.noteelus.app.selftest
 
 import kotlinx.coroutines.runBlocking
 import java.io.IOException

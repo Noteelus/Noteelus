@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.ui.tiny
+package com.melanoxy.noteelus.app.tiny
 
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.feature.tiny.TinyExternalSession
 import com.melanoxy.noteelus.feature.tiny.TinyTabLoadState
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.TemporaryFolder

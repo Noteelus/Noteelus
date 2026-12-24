@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.selftest
+package com.melanoxy.noteelus.app.selftest
 
 import com.melanoxy.noteelus.core.common.isAStoredName
 import java.awt.image.BufferedImage

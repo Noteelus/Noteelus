@@ -1,9 +1,9 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.app.importExport
 
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.feature.pane.NoteSnapshotHost
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

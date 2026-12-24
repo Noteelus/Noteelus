@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.app.flows
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
 import com.melanoxy.noteelus.feature.shell.explorer.explorerMenuEntries
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.feature.shell.space.LanDirectReceiveDialog
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.feature.settings.SettingsScreen
 import com.melanoxy.noteelus.feature.settings.SettingsSection

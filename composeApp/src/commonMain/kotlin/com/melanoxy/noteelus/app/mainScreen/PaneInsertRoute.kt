@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.noteeMainScreen
+package com.melanoxy.noteelus.app.mainScreen
 
 import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import com.melanoxy.noteelus.feature.pane.PaneInsertKind

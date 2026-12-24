@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.key.Key
@@ -17,7 +17,7 @@ import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.isAnEmptyLine
 import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.runBlocking
 import javax.swing.SwingUtilities

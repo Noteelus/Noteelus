@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.demo
+package com.melanoxy.noteelus.app.demo
 
 import com.melanoxy.noteelus.data.notes.demo.DEMO_CONTAINERS
 import com.melanoxy.noteelus.data.notes.demo.DEMO_FILES
@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.feature.pane.items.noteeNoteLink.NoteeNoteLinkState
 import com.melanoxy.noteelus.feature.pane.CompositionItem
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

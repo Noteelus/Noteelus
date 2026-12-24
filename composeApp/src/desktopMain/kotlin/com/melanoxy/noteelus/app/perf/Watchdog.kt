@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.perf
+package com.melanoxy.noteelus.app.perf
 
 import java.lang.management.ManagementFactory
 import java.util.concurrent.locks.LockSupport

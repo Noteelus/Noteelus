@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.core.platform.NoteeKeyStore
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.main
 import kotlinx.coroutines.runBlocking
 import org.koin.mp.KoinPlatform
 import java.awt.EventQueue

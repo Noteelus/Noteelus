@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.modularize
+package com.melanoxy.noteelus.app.guards
 
 import com.melanoxy.noteelus.data.lan.LanMessage
 import com.melanoxy.noteelus.core.notee.whiteboard.BoardColor

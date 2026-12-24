@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.di
+package com.melanoxy.noteelus.app.di
 
 import com.melanoxy.noteelus.core.platform.AndroidRecoveryKeyPrinter
 import com.melanoxy.noteelus.core.platform.RecoveryKeyPrinter

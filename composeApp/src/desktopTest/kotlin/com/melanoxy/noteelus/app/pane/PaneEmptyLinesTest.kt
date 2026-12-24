@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
@@ -15,7 +15,7 @@ import com.melanoxy.noteelus.feature.pane.NoteeShownKey
 import com.melanoxy.noteelus.feature.pane.isAnEmptyLine
 import com.melanoxy.noteelus.feature.pane.replaceKeepingSelection
 import com.melanoxy.noteelus.feature.pane.typed
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultTextSize
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding

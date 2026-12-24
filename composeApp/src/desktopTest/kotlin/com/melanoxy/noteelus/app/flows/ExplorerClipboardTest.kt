@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.app.flows
 
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -8,9 +8,9 @@ import com.melanoxy.noteelus.feature.shell.explorer.FolderElement
 import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
 import com.melanoxy.noteelus.feature.shell.explorer.fades
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
-import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
+import com.melanoxy.noteelus.app.mainScreen.ExplorerContent
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.noteeMainScreen
+package com.melanoxy.noteelus.app.mainScreen
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,7 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.feature.shell.explorer.ExplorerElement
 import com.melanoxy.noteelus.feature.shell.explorer.matchesExplorerQuery
 import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking

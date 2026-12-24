@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.app.guards
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +18,7 @@ import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking

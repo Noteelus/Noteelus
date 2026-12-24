@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.demo
+package com.melanoxy.noteelus.app.demo
 
 import com.melanoxy.noteelus.data.notes.demo.DEMO_CONTAINERS
 import com.melanoxy.noteelus.data.notes.demo.DEMO_ROOT_FOLDERS
@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.core.common.NOTIFICATIONS_SWITCH
 import com.melanoxy.noteelus.core.common.UPDATE_SWITCH
-import com.melanoxy.noteelus.di.initKoin
+import com.melanoxy.noteelus.app.di.initKoin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking

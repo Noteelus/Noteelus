@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths
 import java.io.File

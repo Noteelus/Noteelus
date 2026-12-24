@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import com.melanoxy.noteelus.core.database.model.LayoutMode
 import com.melanoxy.noteelus.data.notes.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
-import com.melanoxy.noteelus.ui.window.MIN_WINDOW_HEIGHT
-import com.melanoxy.noteelus.ui.window.MIN_WINDOW_WIDTH
+import com.melanoxy.noteelus.app.window.MIN_WINDOW_HEIGHT
+import com.melanoxy.noteelus.app.window.MIN_WINDOW_WIDTH
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import java.io.File

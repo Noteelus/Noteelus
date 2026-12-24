@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
-import com.melanoxy.noteelus.di.initKoin
+import com.melanoxy.noteelus.app.di.initKoin
 import com.melanoxy.noteelus.core.filekit.core.PlatformDirectory
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.core.designsystem.utils.ProvideSoftKeyboard

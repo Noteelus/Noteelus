@@ -1,10 +1,10 @@
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.app.importExport
 
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.core.platform.ClipboardSharer
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
+import com.melanoxy.noteelus.app.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.RecordingNoteSharer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking

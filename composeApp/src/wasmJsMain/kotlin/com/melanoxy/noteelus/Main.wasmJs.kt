@@ -18,8 +18,8 @@ import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.installWebAudioUnlockHook
 import com.melanoxy.noteelus.core.platform.installWebVideoUnlockHook
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
-import com.melanoxy.noteelus.di.initKoin
-import com.melanoxy.noteelus.ui.web.WebAuthGate
+import com.melanoxy.noteelus.app.di.initKoin
+import com.melanoxy.noteelus.app.web.WebAuthGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged

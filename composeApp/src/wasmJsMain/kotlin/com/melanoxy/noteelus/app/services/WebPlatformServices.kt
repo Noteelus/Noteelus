@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.app.services
 
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.melanoxy.noteelus.core.platform.EditedImageResult

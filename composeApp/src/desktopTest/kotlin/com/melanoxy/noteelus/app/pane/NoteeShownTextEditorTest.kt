@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.feature.pane.NoteeShownTextEditor
 import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
 import com.melanoxy.noteelus.feature.pane.editOf
 import com.melanoxy.noteelus.feature.pane.typed
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

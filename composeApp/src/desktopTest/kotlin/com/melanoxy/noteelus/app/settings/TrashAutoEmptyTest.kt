@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.app.settings
 
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

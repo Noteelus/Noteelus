@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import com.melanoxy.noteelus.feature.pane.CompositionItem
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import androidx.compose.ui.text.TextRange
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest

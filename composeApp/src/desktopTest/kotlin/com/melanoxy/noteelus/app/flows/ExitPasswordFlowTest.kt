@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.app.flows
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
-import com.melanoxy.noteelus.PhoneWithKeyboard
+import com.melanoxy.noteelus.app.PhoneWithKeyboard
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
@@ -35,7 +35,7 @@ import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogHost
 import com.melanoxy.noteelus.feature.shell.vault.ExitQuestion
 import com.melanoxy.noteelus.feature.shell.vault.exitLinesOf
 import com.melanoxy.noteelus.feature.shell.vault.read
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.app.flows
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialog
 import com.melanoxy.noteelus.feature.shell.vault.ContainerDialogHost
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsCard
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSectionHeader
@@ -135,7 +135,7 @@ class MergeDialogTest {
         TestScene(411, 914) {
             CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(411.dp, 914.dp)) {
                 NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
-                    Box(Modifier.fillMaxSize().background(Notee.colors.windowBg).then(com.melanoxy.noteelus.PhoneWithKeyboard(statusBarHeight = 50, keyboardHeight = 363))) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.windowBg).then(com.melanoxy.noteelus.app.PhoneWithKeyboard(statusBarHeight = 50, keyboardHeight = 363))) {
                         ContainerDialogHost(dialogs, null)
                     }
                 }

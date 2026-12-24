@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.editor
+package com.melanoxy.noteelus.app.editor
 
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity

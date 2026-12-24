@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.notee
+package com.melanoxy.noteelus.app.notee
 
 import androidx.compose.ui.graphics.isSpecified
 import com.melanoxy.noteelus.core.notee.NoteeBlock
@@ -38,7 +38,7 @@ import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
 import com.melanoxy.noteelus.feature.pane.NOTEE_CHIP_TAG
 import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.feature.pane.NOTEE_UNKNOWN_DIRECTIVE_TAG
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.testing.fixtures.RepoPaths

@@ -54,9 +54,9 @@ import com.melanoxy.noteelus.feature.shell.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.feature.shell.window.isMac
 import com.melanoxy.noteelus.feature.tiny.DesktopTinyNoteelusHost
 import com.melanoxy.noteelus.feature.tiny.TinyExternalSession
-import com.melanoxy.noteelus.ui.window.KeepTheWindow
-import com.melanoxy.noteelus.ui.window.setMinimumSizeKeepingTheSize
-import com.melanoxy.noteelus.ui.window.placeOnScreens
+import com.melanoxy.noteelus.app.window.KeepTheWindow
+import com.melanoxy.noteelus.app.window.setMinimumSizeKeepingTheSize
+import com.melanoxy.noteelus.app.window.placeOnScreens
 import com.melanoxy.noteelus.data.notes.services.restoreLayoutFrom
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.window.WindowPosition
@@ -70,8 +70,8 @@ import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.AppLockState
 import com.melanoxy.noteelus.feature.shell.window.requestSettingsAtCaptureUnlessLocked
 import com.melanoxy.noteelus.feature.shell.window.requestSettingsUnlessLocked
-import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
-import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
+import com.melanoxy.noteelus.app.window.takeHistoryKeyUnlessLocked
+import com.melanoxy.noteelus.app.window.takeHistoryMouseButtonUnlessLocked
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import androidx.compose.runtime.DisposableEffect
 import java.awt.AWTEvent
@@ -97,9 +97,9 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.feature.agenda.DesktopAgendaReminderToastWindow
 import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureCoordinator
 import com.melanoxy.noteelus.core.platform.MacLoginItemNative
-import com.melanoxy.noteelus.data.semantic.DesktopSemanticCoordinator
+import com.melanoxy.noteelus.app.semantic.DesktopSemanticCoordinator
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
-import com.melanoxy.noteelus.data.mcp.DesktopMcpCoordinator
+import com.melanoxy.noteelus.app.mcp.DesktopMcpCoordinator
 import com.melanoxy.noteelus.data.mcp.MCP_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.runMcpStdioBridge
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
@@ -111,7 +111,7 @@ import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.platform.DesktopSingleInstanceServer
 import com.melanoxy.noteelus.core.platform.DesktopGraphicsConfig
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
-import com.melanoxy.noteelus.data.services.SaveOnExit
+import com.melanoxy.noteelus.app.services.SaveOnExit
 import com.melanoxy.noteelus.data.notes.services.StartupCrashGuard
 import com.melanoxy.noteelus.core.platform.SystemAccessibility
 import com.melanoxy.noteelus.core.platform.SystemTrust
@@ -119,16 +119,16 @@ import com.melanoxy.noteelus.core.platform.extractFileArguments
 import com.melanoxy.noteelus.core.platform.tryForwardToRunningInstance
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.feature.shell.update.LocalAppUpdater
-import com.melanoxy.noteelus.di.initKoin
+import com.melanoxy.noteelus.app.di.initKoin
 import com.melanoxy.noteelus.core.filekit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.core.filekit.core.PlatformDirectory
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
-import com.melanoxy.noteelus.selftest.SELF_TEST_ARGUMENT
-import com.melanoxy.noteelus.selftest.runSelfTest
-import com.melanoxy.noteelus.demo.DEMO_ARGUMENT
-import com.melanoxy.noteelus.demo.holdTheDataFolder
-import com.melanoxy.noteelus.demo.runDemo
-import com.melanoxy.noteelus.perf.PerfRun
+import com.melanoxy.noteelus.app.selftest.SELF_TEST_ARGUMENT
+import com.melanoxy.noteelus.app.selftest.runSelfTest
+import com.melanoxy.noteelus.app.demo.DEMO_ARGUMENT
+import com.melanoxy.noteelus.app.demo.holdTheDataFolder
+import com.melanoxy.noteelus.app.demo.runDemo
+import com.melanoxy.noteelus.app.perf.PerfRun
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -514,7 +514,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             onPreviewKeyEvent = { event ->
                 if (DesktopCaptureBridge.isRecordingShortcut) return@Window false
                 takeHistoryKeyUnlessLocked(event, koin.getOrNull<AppLock>(), noteSession, historyScope) ||
-                    com.melanoxy.noteelus.ui.window.takeFilesKeyUnlessLocked(event, koin.getOrNull<AppLock>(), koin.getOrNull<com.melanoxy.noteelus.core.platform.NoteeManager>())
+                    com.melanoxy.noteelus.app.window.takeFilesKeyUnlessLocked(event, koin.getOrNull<AppLock>(), koin.getOrNull<com.melanoxy.noteelus.core.platform.NoteeManager>())
             },
         ) {
             LaunchedEffect(Unit) {

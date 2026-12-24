@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.selftest
+package com.melanoxy.noteelus.app.selftest
 
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -11,7 +11,7 @@ import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.NoteeEvent
 import com.melanoxy.noteelus.core.platform.NoteeManager
-import com.melanoxy.noteelus.di.initKoin
+import com.melanoxy.noteelus.app.di.initKoin
 import com.melanoxy.noteelus.feature.explorer.SharedComponentViewModel
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.feature.pane.items.noteeApi.NoteeApiStatus

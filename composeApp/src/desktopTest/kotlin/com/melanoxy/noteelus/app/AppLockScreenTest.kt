@@ -1,5 +1,6 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
+import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.core.resources.settings_section_lock
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.input.key.Key
@@ -17,7 +18,7 @@ import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.isActive
 import org.koin.core.module.dsl.viewModel
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

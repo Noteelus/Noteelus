@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.editor
+package com.melanoxy.noteelus.app.editor
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue

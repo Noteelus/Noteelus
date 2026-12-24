@@ -1,6 +1,6 @@
 @file:OptIn(InternalComposeTracingApi::class)
 
-package com.melanoxy.noteelus.ui.screens.noteeMainScreen
+package com.melanoxy.noteelus.app.mainScreen
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -43,7 +43,7 @@ import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.lock.PasswordCheck
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
 import com.melanoxy.noteelus.data.notes.services.restoreLayoutFrom
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

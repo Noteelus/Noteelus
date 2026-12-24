@@ -1,6 +1,6 @@
 @file:OptIn(InternalComposeUiApi::class)
 
-package com.melanoxy.noteelus.ui.components
+package com.melanoxy.noteelus.app.importExport
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -44,8 +44,8 @@ import com.melanoxy.noteelus.feature.pane.PdfSizeUnit
 import com.melanoxy.noteelus.feature.pane.bandsFor
 import com.melanoxy.noteelus.feature.pane.parsePageRange
 import com.melanoxy.noteelus.feature.pane.toPdfPageSpec
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
+import com.melanoxy.noteelus.app.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.RecordingFileSaver
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

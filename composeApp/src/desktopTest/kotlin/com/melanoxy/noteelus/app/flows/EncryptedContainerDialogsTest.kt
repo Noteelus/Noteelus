@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui
+package com.melanoxy.noteelus.app.flows
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
@@ -25,7 +25,7 @@ import com.melanoxy.noteelus.core.crypto.RecoveryKey
 import com.melanoxy.noteelus.core.crypto.RecoveryKeyReading
 import com.melanoxy.noteelus.feature.shell.vault.formatRecoveryKeyLines
 import com.melanoxy.noteelus.feature.shell.vault.groupedKey
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.feature.shell.explorer.matchesExplorerQuery
 import kotlinx.coroutines.delay

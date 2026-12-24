@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.editor
+package com.melanoxy.noteelus.app.editor
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width

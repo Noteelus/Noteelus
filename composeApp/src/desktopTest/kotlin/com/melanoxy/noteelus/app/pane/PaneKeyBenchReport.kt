@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import com.melanoxy.noteelus.feature.editor.composition.noteeValueWords
 import kotlinx.coroutines.runBlocking

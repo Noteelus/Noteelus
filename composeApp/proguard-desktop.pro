@@ -68,7 +68,7 @@
 -keep class com.melanoxy.noteelus.data.agenda.** { *; }
 -keep class com.melanoxy.noteelus.feature.capture.data.** { *; }
 -keep class com.melanoxy.noteelus.data.mcp.** { *; }
--keep class com.melanoxy.noteelus.data.semantic.** { *; }
+-keep class com.melanoxy.noteelus.app.semantic.** { *; }
 # The same classes where the split into modules put them: a pattern for a package that came
 # whole from one kept above, a rule by class for a file that joined a package kept only in part.
 # tools/modularize/proguard_check.py checks that nothing those patterns kept has fallen out
@@ -108,8 +108,8 @@
 -keep class com.melanoxy.noteelus.feature.keychain.DesktopQuickFillWindowKt { *; }
 -keep class com.melanoxy.noteelus.feature.keychain.DesktopQuickFillWindowKt$* { *; }
 -keep class com.melanoxy.noteelus.core.notee.whiteboard.** { *; }
--keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardUser32 { *; }
--keep class com.melanoxy.noteelus.data.services.AwtSystemClipboard$WinClipboardKernel32 { *; }
+-keep class com.melanoxy.noteelus.app.services.AwtSystemClipboard$WinClipboardUser32 { *; }
+-keep class com.melanoxy.noteelus.app.services.AwtSystemClipboard$WinClipboardKernel32 { *; }
 -keep class com.melanoxy.noteelus.data.notes.services.StartupCrashGuard$WinMessageBoxUser32 { *; }
 
 # ONNX Runtime (EmbeddingGemma 2 local semantic search)

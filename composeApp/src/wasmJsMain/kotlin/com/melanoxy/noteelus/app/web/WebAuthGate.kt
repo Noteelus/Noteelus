@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.web
+package com.melanoxy.noteelus.app.web
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background

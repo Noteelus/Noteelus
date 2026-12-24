@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,6 +17,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.melanoxy.noteelus.App
+import com.melanoxy.noteelus.closeWindow
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.DriveSync
@@ -31,10 +33,10 @@ import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.testing.core.FakeFolderDao
 import com.melanoxy.noteelus.testing.core.FakeNoteDao
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.data.services.SaveOnExit
+import com.melanoxy.noteelus.app.services.SaveOnExit
 import com.melanoxy.noteelus.feature.editor.drive.DriveExitSyncDialog
 import androidx.compose.material3.MaterialTheme
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.core.common.getString

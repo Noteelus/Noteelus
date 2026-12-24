@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus
+package com.melanoxy.noteelus.app
 
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.database.model.LayoutMode
@@ -8,8 +8,9 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
-import com.melanoxy.noteelus.ui.window.screenBounds
+import com.melanoxy.noteelus.app.window.screenBounds
 import com.melanoxy.noteelus.core.database.dao.NoteDao
+import com.melanoxy.noteelus.main
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.mp.KoinPlatform

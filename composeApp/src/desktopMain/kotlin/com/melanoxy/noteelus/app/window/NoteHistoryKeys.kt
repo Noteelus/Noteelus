@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.window
+package com.melanoxy.noteelus.app.window
 
 import androidx.compose.ui.input.key.KeyEvent
 import com.melanoxy.noteelus.core.common.PlatformOs

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.drive
+package com.melanoxy.noteelus.app.drive
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -15,7 +15,7 @@ import com.melanoxy.noteelus.feature.shell.drive.DriveWarning
 import com.melanoxy.noteelus.feature.shell.drive.DriveWarningIcon
 import com.melanoxy.noteelus.feature.shell.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.feature.shell.drive.driveProblemOf
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.feature.shell.noteeTab.NoteeTabUiState

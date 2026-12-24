@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.perf
+package com.melanoxy.noteelus.app.perf
 
 // The arithmetic of the perf run, apart from any window so that a test can feed it made-up times.
 // Every time is in nanoseconds of System.nanoTime(), every result in milliseconds

@@ -109,7 +109,7 @@ import com.melanoxy.noteelus.core.designsystem.components.NoteeSnackbarVisuals
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogSteps
-import com.melanoxy.noteelus.ui.navigation.AppNavigation
+import com.melanoxy.noteelus.app.navigation.AppNavigation
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.core.designsystem.theme.AppLanguageEnvironment
 import kotlinx.coroutines.CoroutineScope

@@ -257,8 +257,13 @@ kotlin {
     }
 }
 
-// Until the split of this module is over, its files are still in the packages they had
-tasks.named("verifyModulePackages") { enabled = false }
+// What is left here is the app itself, under app.*. The root package keeps the four files the
+// systems start it by: main.kt (MainKt, the desktop's main class), MainViewController.kt (called
+// from Swift), Main.wasmJs.kt, and App.kt, which each of them shows
+tasks.named<VerifyModulePackages>("verifyModulePackages") {
+    modulePackage.set("com.melanoxy.noteelus.app")
+    keptPackages.set(listOf("com.melanoxy.noteelus"))
+}
 
 // How the desktop tests run (a JVM for each class, nothing of the owner's within reach) is in
 // build-logic, for every module. The app's own tests also read the resources the build generates

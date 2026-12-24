@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.vault
+package com.melanoxy.noteelus.app.vault
 
 import com.melanoxy.noteelus.core.crypto.KeyFileOpening
 import com.melanoxy.noteelus.core.crypto.PieceKind
@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.data.notes.vault.sealedPiecesOf
 import com.melanoxy.noteelus.testing.data.PASSWORD
 import com.melanoxy.noteelus.testing.data.VaultFixture
 import com.melanoxy.noteelus.testing.data.indexOf
-import com.melanoxy.noteelus.ui.screens.editor.InMemoryBackupFolder
+import com.melanoxy.noteelus.app.editor.InMemoryBackupFolder
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray

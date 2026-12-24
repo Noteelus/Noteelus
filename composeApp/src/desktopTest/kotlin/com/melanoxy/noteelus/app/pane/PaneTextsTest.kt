@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
@@ -26,7 +26,7 @@ import com.melanoxy.noteelus.feature.pane.NoteeShownTextEditor
 import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
 import com.melanoxy.noteelus.feature.pane.PANE_DETAILS_EMPTY_BODY_TAG
 import com.melanoxy.noteelus.feature.pane.typed
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking

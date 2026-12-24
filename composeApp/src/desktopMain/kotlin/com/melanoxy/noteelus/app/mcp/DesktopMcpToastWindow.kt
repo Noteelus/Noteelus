@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.mcp
+package com.melanoxy.noteelus.app.mcp
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

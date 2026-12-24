@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.settings
+package com.melanoxy.noteelus.app.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.feature.settings.SettingsSection
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictHost
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictQueue
 import com.melanoxy.noteelus.feature.shell.drive.ProvideDriveConflictQueue
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.flow.Flow

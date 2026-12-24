@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.composition
+package com.melanoxy.noteelus.app.pane
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.text.AnnotatedString
@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.feature.pane.NoteeShownKey
 import com.melanoxy.noteelus.feature.pane.NoteeShownTextEditor
 import com.melanoxy.noteelus.feature.pane.NoteeShownWritten
 import com.melanoxy.noteelus.feature.pane.typed
-import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.app.editor.EditorTestApp
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res

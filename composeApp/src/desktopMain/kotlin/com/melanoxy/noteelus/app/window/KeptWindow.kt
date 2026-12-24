@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.window
+package com.melanoxy.noteelus.app.window
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.di
+package com.melanoxy.noteelus.app.di
 
 import com.melanoxy.noteelus.core.common.CRASH_REPORT_SWITCH
 import com.melanoxy.noteelus.core.common.DRIVE_SWITCH
@@ -28,7 +28,7 @@ import com.melanoxy.noteelus.core.platform.desktopNoteeKeyStore
 import com.melanoxy.noteelus.core.platform.BrowserOpener
 import com.melanoxy.noteelus.core.platform.DesktopBrowserOpener
 import com.melanoxy.noteelus.core.platform.DesktopFileOpener
-import com.melanoxy.noteelus.data.services.AwtSystemClipboard
+import com.melanoxy.noteelus.app.services.AwtSystemClipboard
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.notes.vault.SealedFileOpener
 import com.melanoxy.noteelus.data.notes.vault.SealedSoundPlayer

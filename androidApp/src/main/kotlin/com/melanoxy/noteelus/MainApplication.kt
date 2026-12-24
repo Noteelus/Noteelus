@@ -7,7 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import com.melanoxy.noteelus.core.common.NOTEE_DATABASE_NAME
 import com.melanoxy.noteelus.data.notes.demo.DemoContent
 import android.app.Application
-import com.melanoxy.noteelus.di.initKoin
+import com.melanoxy.noteelus.app.di.initKoin
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.component.KoinComponent

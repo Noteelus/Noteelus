@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.app.services
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.testing.core.FakeFolderDao
 import com.melanoxy.noteelus.testing.core.FakeNoteDao
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.di.repositoryModule
+import com.melanoxy.noteelus.app.di.repositoryModule
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +112,7 @@ class CrashNetTest {
         assertContains(log, Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"""))
         assertContains(log, "Noteelus 9.9.9 — TestOS 1.0 (x64), Java 21")
         assertContains(log, "java.lang.IllegalStateException: the first one")
-        assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
+        assertContains(log, "at com.melanoxy.noteelus.app.services.CrashNetTest")
         assertTrue(log.indexOf("the first one") < log.indexOf("the second one"))
     }
 
@@ -265,7 +265,7 @@ class CrashNetTest {
         kotlin.test.assertFalse("secr" in log, log)
         assertContains(log, "java.lang.IllegalStateException")
         assertContains(log, "Caused by: java.lang.RuntimeException")
-        assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
+        assertContains(log, "at com.melanoxy.noteelus.app.services.CrashNetTest")
     }
 
     // A message of several lines may hold a note's text, and a line of it may start as a frame
@@ -279,7 +279,7 @@ class CrashNetTest {
         val log = storage.crashLog.single()
         kotlin.test.assertFalse("midi" in log || "minuit" in log || "secrets" in log || "secret token" in log, log)
         assertContains(log, "java.lang.IllegalStateException")
-        assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
+        assertContains(log, "at com.melanoxy.noteelus.app.services.CrashNetTest")
     }
 
     @Test

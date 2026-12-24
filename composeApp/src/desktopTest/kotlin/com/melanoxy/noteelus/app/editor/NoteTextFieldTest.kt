@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.screens.editor
+package com.melanoxy.noteelus.app.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -24,8 +24,8 @@ import com.melanoxy.noteelus.core.notee.code.parser.ParseResult
 import com.melanoxy.noteelus.core.notee.code.prettify.parser.Prettify
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalSoftKeyboardInUse
-import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString
-import com.melanoxy.noteelus.ui.screens.composition.kotlinCodeWithAnUnclosedString
+import com.melanoxy.noteelus.app.pane.jsonCodeWithALongString
+import com.melanoxy.noteelus.app.pane.kotlinCodeWithAnUnclosedString
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.searchbar_replace_hint

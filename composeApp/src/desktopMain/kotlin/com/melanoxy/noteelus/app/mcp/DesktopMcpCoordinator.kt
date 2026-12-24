@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.mcp
+package com.melanoxy.noteelus.app.mcp
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -11,6 +11,27 @@ import com.melanoxy.noteelus.core.database.dao.DocumentFileDao
 import com.melanoxy.noteelus.core.database.databaseFile
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.data.mcp.DesktopMcpAttachmentPort
+import com.melanoxy.noteelus.data.mcp.DesktopMcpBridge
+import com.melanoxy.noteelus.data.mcp.DesktopMcpClientInstaller
+import com.melanoxy.noteelus.data.mcp.DesktopMcpClipboardPort
+import com.melanoxy.noteelus.data.mcp.DesktopMcpController
+import com.melanoxy.noteelus.data.mcp.DesktopMcpHttpServer
+import com.melanoxy.noteelus.data.mcp.DesktopMcpSettingsSnapshot
+import com.melanoxy.noteelus.data.mcp.DesktopMcpTokenStore
+import com.melanoxy.noteelus.data.mcp.MCP_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.mcp.MCP_RUNTIME_FILE_NAME
+import com.melanoxy.noteelus.data.mcp.MCP_SWITCH
+import com.melanoxy.noteelus.data.mcp.McpActivityEntry
+import com.melanoxy.noteelus.data.mcp.McpClientApp
+import com.melanoxy.noteelus.data.mcp.McpClientInstallStatus
+import com.melanoxy.noteelus.data.mcp.McpServerEngine
+import com.melanoxy.noteelus.data.mcp.McpServerRunState
+import com.melanoxy.noteelus.data.mcp.McpSettingsStore
+import com.melanoxy.noteelus.data.mcp.McpSpaceChoice
+import com.melanoxy.noteelus.data.mcp.McpToastNotification
+import com.melanoxy.noteelus.data.mcp.McpUiActionsPort
+import com.melanoxy.noteelus.data.mcp.maskMcpToken
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.common.DeviceSettings
@@ -28,7 +49,6 @@ import com.melanoxy.noteelus.core.platform.MemoryNoteeKeyStore
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
-import com.melanoxy.noteelus.ui.mcp.DesktopMcpToastWindow
 import com.melanoxy.noteelus.core.common.getAppVersion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
