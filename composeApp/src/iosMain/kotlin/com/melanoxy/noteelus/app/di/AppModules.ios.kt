@@ -31,8 +31,8 @@ import com.melanoxy.noteelus.core.platform.IosMediaEditorEngine
 import com.melanoxy.noteelus.core.platform.OutsideVideoPlayer
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveClient
-import com.melanoxy.noteelus.core.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.core.drive.driveHttpClient
+import com.melanoxy.noteelus.data.drive.IosDriveAuth
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.LOCK_KEYCHAIN_SERVICE
@@ -70,8 +70,7 @@ actual fun platformModule() = module {
     }
     single<MediaEditorEngine> { IosMediaEditorEngine() }
     single<DeviceSettings> { IosDeviceSettings() }
-    // Until the sign-in of this platform is built: Drive is not set up, and sync stays off
-    single<DriveAuth> { UnavailableDriveAuth() }
+    single<DriveAuth> { IosDriveAuth(driveHttpClient(Darwin)) }
     single { DriveClient(driveHttpClient(Darwin), get()) }
     single<com.melanoxy.noteelus.data.agenda.CalendarAuth> {
         com.melanoxy.noteelus.data.agenda.UnavailableCalendarAuth()
