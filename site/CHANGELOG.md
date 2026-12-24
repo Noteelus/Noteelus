@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.296] - 2026-12-24
+- Tablet mode: the bottom bar and its orange switch are gone. The rail of the panel stays at the left edge of the window, and its first button opens the list of notes and closes it. Beside a single pane the list is a card. Over the editor and the note it opens attached to the rail, as on a phone.
+- Tablet mode: going from the note to the editor or to both is quicker on a long note, and dragging the bar between them is smoother.
+- Tablet mode: the app could close when the list of notes moved beside the note. Fixed.
+- iPad, iPhone: a crash report you agree to send now says where in the app the crash happened. It still carries no text from your notes.
+
 ## [1.0.295] - 2026-12-24
 - Mac, Windows, Linux: closing Noteelus while the smart search is still reading notes or pictures no longer crashes the app.
 
