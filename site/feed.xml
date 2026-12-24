@@ -8,6 +8,90 @@
   <updated>2026-12-24T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.297</id>
+    <title>Noteelus v1.0.297</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.297"/>
+    <summary type="text">- Screenshot editor: the Highlighter tool now reads text lines on the screenshot. It shows a live vertical capsule preview sized to the line under the pointer, locks smoothly along the line when dragging horizontally, highlights a word on double-click, and uses Option (Alt on Windows/Linux) for a free rectangle. - Mac: clicking a file or link in the tray popover or hover preview opens Finder or your browser without bringing Noteelus&#x27;s hidden main window in front of other apps.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.296</id>
+    <title>Noteelus v1.0.296</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.296"/>
+    <summary type="text">- Tablet mode: the bottom bar and its orange switch are gone. The rail of the panel stays at the left edge of the window, and its first button opens the list of notes and closes it. Beside a single pane the list is a card. Over the editor and the note it opens attached to the rail, as on a phone. - Tablet mode: going from the note to the editor or to both is quicker on a long note, and dragging the bar between them is smoother. - Tablet mode: the app could close when the list of notes moved beside the note. Fixed. - iPad, iPhone: a crash report you agree to send now says where in the app the c</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.295</id>
+    <title>Noteelus v1.0.295</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.295"/>
+    <summary type="text">- Mac, Windows, Linux: closing Noteelus while the smart search is still reading notes or pictures no longer crashes the app.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.292</id>
+    <title>Noteelus v1.0.292</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.292"/>
+    <summary type="text">- Sharing: a file shared by link or QR code can be protected with a 4-digit code. The page asks for it before it shows the files, and five wrong tries block it until you give a new one.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.291</id>
+    <title>Noteelus v1.0.291</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.291"/>
+    <summary type="text">- Sharing: Share by link / QR code gives a file or a note to someone on the same Wi-Fi who does not have Noteelus. They scan the code or open the link in a browser and download it from your device. A note arrives as a PDF with its attached files. No size limit. From Mac, Windows, Linux, Android, iPhone and iPad. - Sharing between two Noteelus devices: files saved to the disk no longer have a size limit (150 MB before). They go from disk to disk, and the free space is checked first. Both devices need this version. - Sharing between two Noteelus devices: a transfer longer than 30 seconds is no l</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.290</id>
+    <title>Noteelus v1.0.290</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.290"/>
+    <summary type="text">- Maps: the button that moves a 3D globe instead of turning it is now a hand, and each button of the zoom bar shows its name under the pointer.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.288</id>
+    <title>Noteelus v1.0.288</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.288"/>
+    <summary type="text">- Scrolling a long note or the editor takes about half the processor time it took, on iPad and iPhone above all: less heat and battery. - Maps: every French commune of 2,000 inhabitants and more is now found offline, Bourgoin-Jallieu and Évry-Courcouronnes included. Two towns of the same name are told apart by their department.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.287</id>
+    <title>Noteelus v1.0.287</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.287"/>
+    <summary type="text">- Pictures: Extract text, in a picture&#x27;s menu, reads the text of a photo, a receipt or a screenshot on the device itself. The text shows first and can be corrected, then goes under the picture or to the clipboard. On Mac, iPhone, iPad, Android, Windows, and on Linux with Tesseract installed. On Android it reads the Latin alphabet, and Chinese when the app is in Chinese. - Mac: Extract Text (OCR) in the tray menu now finds the language of the text by itself, Chinese included (macOS 13 or later).</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.286</id>
+    <title>Noteelus v1.0.286</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.286"/>
+    <summary type="text">- Maps: when a town is not in the offline list, the button under the search now says Search again with online results. Each result is marked offline or online. - Maps: Dunkerque shows under its French name instead of Dunkirk.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.285</id>
+    <title>Noteelus v1.0.285</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.285"/>
+    <summary type="text">- Maps: the search for a stop now knows more than 62,000 cities and towns offline, instead of 7,467. In France, 1,900 towns instead of 61. - Maps: a search online shows its results first, with the places before the streets, shops and bus stops of the same name, and says when the service did not answer. - Maps: choosing a town in the editor&#x27;s list writes its coordinates when its name alone is not enough to find it again.</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.283</id>
+    <title>Noteelus v1.0.283</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.283"/>
+    <summary type="text">- Media: a Filter button on the selected file shows the files similar to it, excludes them, or excludes every file a note uses. The same choices are in each file&#x27;s menu. - Media: active filters now stand first in the row of file types, each with a cross to remove it. They add up with one another, with the file types and with the search. - Tablet mode: the handle between the editor and the note is the desktop&#x27;s coral bar with its three grips. A pane that has the window to itself keeps a small tab on the edge, which brings the other one back. - Tablet mode: the note has its header as on the desk</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.282</id>
+    <title>Noteelus v1.0.282</title>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.282"/>
+    <summary type="text">- Tablet mode: the editor is now on the left and the note on the right, as on the desktop. - Tablet mode: the notes panel no longer covers the screen. It stands beside the note or the editor when one of them has the window, and comes over them, no wider than itself, when both show. - Whiteboard on touch screens: a second finger moves and zooms the board without leaving a mark, a stylus draws while a finger moves the board, and the eraser end of a stylus erases. - iPhone and iPad: the Agenda has a close button.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.281</id>
     <title>Noteelus v1.0.281</title>
     <updated>2026-12-24T00:00:00Z</updated>
@@ -97,89 +181,5 @@
     <updated>2026-12-21T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.260"/>
     <summary type="text">- Fixed the three-dots (•••) menu button on Files (Fichiers) gallery tiles sitting shifted inward on touch/mobile when unselected; it now aligns flush top-right and slides smoothly beside the selection badge when selected or hovered. - Improved Noteelus Anywhere (/anywhere/) sign-in persistence: page reloads stay signed in via tab-scoped sessionStorage, and an optional Remember this device toggle (off by default) keeps your temporary token across tabs and enables 1-click Continue as… reconnects without re-picking your Google account.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.259</id>
-    <title>Noteelus v1.0.259</title>
-    <updated>2026-12-21T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.259"/>
-    <summary type="text">- Fixed the Files (Fichiers) gallery flagging active whiteboard .noteeboard files and board-embedded images as unused 0 note remnants; whiteboards now link cleanly to their note, display the board or note title instead of fichier.noteeboard, and hide the external Open action on raw .noteeboard files. - Hardened remnant cleanup in Files (Fichiers) so local reference and safety checks always complete before trashing any remote Google Drive copy, preventing partial Drive deletions on protected files.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.258</id>
-    <title>Noteelus v1.0.258</title>
-    <updated>2026-12-21T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.258"/>
-    <summary type="text">- Launched Noteelus Anywhere (/anywhere/), the Compose Multiplatform WebAssembly app with Google Drive sync, encrypted vault support, Pretty View startup, direct Skia image decoding, RAM-only Range streaming for encrypted audio/video (with Safari support), and 1-click autoplay unlock. - Added file diagnostics and cleanup in the Files (Fichiers) gallery: note usage counts, detection of corrupted files, local remnants, and Google Drive duplicates, plus cleanup actions. - Added zero-config Send by email sharing across Explorer menus (notes, folders, containers) and attachments, consolidated attac</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.255</id>
-    <title>Noteelus v1.0.255</title>
-    <updated>2026-12-20T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.255"/>
-    <summary type="text">- Added direct peer-to-peer LAN file and note sending with receive settings (save to disk, add to the open note, or create a new note), sequential incoming offer queueing, and hardened transfer handling. - Grouped Trash notes in Settings by origin with colored cards, a filter field, and icon actions. - Decluttered the mobile Weekly Agenda view with compact pluralized day summaries while keeping all event details and actions accessible. - Redesigned Webclip cards as a compact mini-browser address bar. - Cleaned up the Audio Player by removing the duplicate duration label and moving the Google D</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.254</id>
-    <title>Noteelus v1.0.254</title>
-    <updated>2026-12-20T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.254"/>
-    <summary type="text">- Added native Linux (x86_64 AppImage, FUSE 3) support with full desktop feature parity: - XDG data/config directory compliance ($XDG_DATA_HOME, $XDG_CONFIG_HOME), $APPIMAGE-aware autostart &amp; MCP stdio bridge, and hardened XDG Desktop Portal file dialogs (x11:&lt;hex&gt; window handle). - Secret Service (secret-tool) keystore backed by an automatic encrypted machine-bound file keystore fallback (LinuxFileNoteeKeyStore, AES-256-GCM) when no keyring daemon is active. - X11 global hotkeys via JNA libX11.so.6, X11/Wayland screenshots (grim + multi-resolution Robot), PNG clipboard (wl-copy/xclip), concea</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.253</id>
-    <title>Noteelus v1.0.253</title>
-    <updated>2026-12-18T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.253"/>
-    <summary type="text">- Overhauled local semantic search and multimodal embeddings (EmbeddingGemma 2): - Added anisotropy removal and note centroids (including linked attachments) in Similar Notes, plus adaptive z-score/margin thresholding and confidence-weighted RRF across DeepSearch (⌘P), Explorer, Files Gallery, Agenda, Settings, and Clipboard History, dramatically cutting false positives. - Split ONNX Runtime mutexes (text, vision, audio) with interactive query priority so background image/audio indexing never stalls search, added a binary tokenizer cache (tokenizer.json.nbt), increased Vision/Audio CPU paralle</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.252</id>
-    <title>Noteelus v1.0.252</title>
-    <updated>2026-12-18T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.252"/>
-    <summary type="text">- Added YouTube-style left/right double-tap seeking (±5s) in mobile fullscreen and large-view video playback, with rapid follow-up tap chaining (+10s, +15s, -5s…), reliable thumb-hold double-tap timing, and a translucent seek indicator badge while keeping single-tap control toggling intact.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.250</id>
-    <title>Noteelus v1.0.250</title>
-    <updated>2026-12-18T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.250"/>
-    <summary type="text">- Enriched the built-in onboarding demo notes (without adding extra notes) with an embedded Infinite Whiteboard (schema-atlas.noteeboard) in *Atlas — Notes techniques* and *Syntaxe*, plus a Webclip bookmark card in *Syntaxe*.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.249</id>
-    <title>Noteelus v1.0.249</title>
-    <updated>2026-12-18T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.249"/>
-    <summary type="text">- Cached appDataDirectory() on Desktop and replaced repeated Windows attrib.exe subprocess calls with Java NIO dos:hidden. - Virtualized editor LineNumbers to only compose visible viewport lines and cached gutter metrics and map fence checks, eliminating lag on long notes. - Skipped full-document syntax highlighting on selection-only cursor movements in NoteEditorSession. - Switched Windows Launch at Startup to direct JNA registry access, removed synchronous browser-launch waits on macOS/Linux, and batched FileDeviceSettings disk flushes.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.248</id>
-    <title>Noteelus v1.0.248</title>
-    <updated>2026-12-18T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.248"/>
-    <summary type="text">- Fixed severe UI and typing lag on Windows by caching getPlatform() once and replacing the per-recomposition wmic subprocess with a single JNA Windows registry lookup (SystemManufacturer). - Fixed an Android crash in Notes Map (IllegalArgumentException: Software rendering doesn&#x27;t support RuntimeShader) by rendering RuntimeShader directly on the hardware-accelerated Compose canvas instead of an offscreen ImageBitmap, with automatic Compose oval fallback on software canvases. - Fixed crash report URL truncation for oversized crash.log entries so the newest crash&#x27;s exception header and top stack</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.247</id>
-    <title>Noteelus v1.0.247</title>
-    <updated>2026-12-18T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.247"/>
-    <summary type="text">- Replaced the legacy macOS osascript notification fallback with native UserNotifications (UNUserNotificationCenter) integration in libnoteelus_capture.dylib: Agenda reminders now appear as genuine macOS Notification Center banners with the Noteelus app icon, structured title/subtitle/body hierarchy, Notification Center thread grouping, foreground presentation, click-to-open navigation to the exact task or event (including cold launches), and scheduled delivery when reminders are queued.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.246</id>
-    <title>Noteelus v1.0.246</title>
-    <updated>2026-12-18T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.246"/>
-    <summary type="text">- Fixed the Notes Map mobile portrait layout: split the top bar into a 2-row compact header so Search, Spaces, Filters, and Close stay unclipped, prevented the bottom legend from colliding with zoom controls, and balanced labels across unindexed rings. - Fixed the Whiteboard mobile editor chrome so floating toolbars stay clear of the phone status bar and navigation bar (safeDrawingPadding), and fixed camera jumps when releasing one finger after a two-finger Hand pinch-zoom.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.245</id>
-    <title>Noteelus v1.0.245</title>
-    <updated>2026-12-18T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.245"/>
-    <summary type="text">- Removed the 50 MiB file limits across MCP (attach_file and read_attachment), Semantic Search media/document indexing (including loopback HTTP Range streaming for encrypted audio and video without writing plaintext temp files to disk), and .zip import (refactored ZipArchive and DEFLATE to stream from disk via RandomAccessByteSource on Desktop, Android, and iOS).</summary>
   </entry>
 </feed>
