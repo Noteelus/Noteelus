@@ -5,9 +5,11 @@ All notable releases of Noteelus are documented here.
 ## [1.0.288] - 2026-12-24
 - Maps: every French commune of 2,000 inhabitants and more is now found offline, Bourgoin-Jallieu and Évry-Courcouronnes included. Two towns of the same name are told apart by their department.
 
-## [1.0.286] - 2026-12-24
+## [1.0.287] - 2026-12-24
 - Pictures: **Extract text**, in a picture's menu, reads the text of a photo, a receipt or a screenshot on the device itself. The text shows first and can be corrected, then goes under the picture or to the clipboard. On Mac, iPhone, iPad, Android, Windows, and on Linux with Tesseract installed. On Android it reads the Latin alphabet, and Chinese when the app is in Chinese.
 - Mac: **Extract Text (OCR)** in the tray menu now finds the language of the text by itself, Chinese included (macOS 13 or later).
+
+## [1.0.286] - 2026-12-24
 - Maps: when a town is not in the offline list, the button under the search now says **Search again with online results**. Each result is marked offline or online.
 - Maps: Dunkerque shows under its French name instead of Dunkirk.
 
