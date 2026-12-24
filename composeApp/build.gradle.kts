@@ -161,6 +161,7 @@ kotlin {
             implementation(projects.feature.shell)
             implementation(projects.feature.whiteboard)
             implementation(projects.feature.pane)
+            implementation(projects.feature.editor)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
