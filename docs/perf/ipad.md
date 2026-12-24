@@ -87,6 +87,15 @@ the width the pane is going to, once, the card's edge passing over it (a change 
 it goes); or in steps while the bar is dragged. Both change what the text does during the motion,
 so they wait for the owner's word (see the backlog).
 
+## On the iPad itself
+
+Only what needs no gesture, the same day, on the owner's iPad over the cable (release builds, the
+app started cold by `xcrun xctrace record --device <the iPad's name> --launch`): the first frame
+comes 163 to 206 ms after the launch, 1.0.283 no slower than 1.0.282, and an `Animation Hitches`
+recording of the app at rest shows no frame drawn. Gestures on a real iPad are the owner's to make:
+`xcrun xctrace record --template 'Animation Hitches' --device <the iPad's name> --attach Noteelus`
+while he makes them gives the frames really lost there.
+
 ## What the simulator does not say
 
 - The iPad's own times: its processor, its 120 Hz screen if it has one, its memory.
