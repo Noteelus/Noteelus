@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.shell.noteeTab
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,6 +34,9 @@ fun NoteeTabItem(
     content: @Composable () -> Unit
 ) {
     val isDesktop = platformIsDesktop()
+    // In a tablet's band a tab is drawn as the desktop draws it
+    val isRoomy = isDesktop || LocalTabsInBand.current
+    val isBand = !isDesktop && LocalTabsInBand.current
     val clickModifier = when {
         !clickEnabled -> Modifier
         !selected -> Modifier.clickable(role = Role.Tab, onClick = onClick)
@@ -46,16 +50,21 @@ fun NoteeTabItem(
     }
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(topStart = if (isDesktop) 8.dp else 4.dp, topEnd = if (isDesktop) 8.dp else 4.dp))
+            .clip(RoundedCornerShape(topStart = if (isRoomy) 8.dp else 4.dp, topEnd = if (isRoomy) 8.dp else 4.dp))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .then(clickModifier),
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(
-            LocalContentColor provides if (selected) selectedTabColor else if (isDesktop) Notee.colors.textMuted else MaterialTheme.colorScheme.surfaceTint
+            LocalContentColor provides if (selected) selectedTabColor else if (isRoomy) Notee.colors.textMuted else MaterialTheme.colorScheme.surfaceTint
         ) {
             ProvideTextStyle(
-                MaterialTheme.typography.bodyLarge.copy(
+                // The size of the title in the note's band beside it
+                if (isBand) MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = if (selected) 14.sp else 13.sp,
+                    lineHeight = 18.sp,
+                ) else MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     fontSize = if (selected) MaterialTheme.typography.bodyLarge.fontSize else MaterialTheme.typography.bodyLarge.fontSize * 0.9f
                 )

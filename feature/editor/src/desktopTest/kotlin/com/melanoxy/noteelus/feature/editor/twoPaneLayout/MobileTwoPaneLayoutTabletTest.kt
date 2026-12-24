@@ -80,7 +80,7 @@ class MobileTwoPaneLayoutTabletTest {
                         )
                     }
                 },
-                secondContent = { FakePane(FakeNoteTag, composed) },
+                secondContent = { FakePane(FakeNoteTag, composed) { FakeBand() } },
                 actionBar = {},
                 adaptToSoftKeyboard = false,
                 tablet = if (hasTablet) remember(isTablet) { TabletLayout(isTablet, settings) } else null,
@@ -181,7 +181,7 @@ class MobileTwoPaneLayoutTabletTest {
         assertFalse(scene.panelShows(), "a note chosen in it sends it away")
         assertFalse(settings.isPanelDocked())
 
-        scene.clickTag(TabletHandleNoteAloneTag)
+        scene.clickTag(TabletDotNoteAloneTag)
         val noteLeft = scene.noteLeft()
         scene.send(TwoPaneEvent.ToggleDrawerOpening)
         assertTrue(scene.noteLeft() > noteLeft + 300f, "the note at ${scene.noteLeft()}")
@@ -194,6 +194,30 @@ class MobileTwoPaneLayoutTabletTest {
         assertEquals(noteLeft, scene.noteLeft(), 0.5f)
         assertFalse(scene.panelShows())
         assertFalse(settings.isPanelDocked())
+    }
+
+    // Edge to edge, the note has nothing beside it: a panel that stood beside it leaves, one asked
+    // for comes over it, and the panel is back beside the note once the full screen is left
+    @Test
+    fun thePanelComesOverTheNoteEdgeToEdge() {
+        val scene = mount()
+        scene.become(tablet = true)
+        scene.clickTag(TabletDotNoteAloneTag)
+        scene.send(TwoPaneEvent.ToggleDrawerOpening)
+        assertTrue(scene.noteLeft() > 300f, "the panel beside the note, at ${scene.noteLeft()}")
+
+        scene.clickTag(TabletDotFullScreenTag)
+        assertEquals(0f, scene.noteLeft(), 0.5f)
+        assertFalse(scene.panelShows(), "nothing beside the note edge to edge")
+        scene.send(TwoPaneEvent.OpenDrawer)
+        assertTrue(scene.panelShows(), "the panel over the note")
+        assertEquals(0f, scene.noteLeft(), 0.5f)
+        scene.send(TwoPaneEvent.CloseDrawer)
+        assertFalse(scene.panelShows())
+
+        scene.clickTag(TabletDotFullScreenTag)
+        assertTrue(scene.noteLeft() > 300f, "the panel beside the note again, at ${scene.noteLeft()}")
+        assertTrue(settings.isPanelDocked())
     }
 
     // A note to reveal in the explorer asks for the panel: it opens one that is closed and never
@@ -215,7 +239,7 @@ class MobileTwoPaneLayoutTabletTest {
         scene.settle()
         assertFalse(scene.panelShows(), "a tap beside it sends it away")
 
-        scene.clickTag(TabletHandleNoteAloneTag)
+        scene.clickTag(TabletDotNoteAloneTag)
         scene.send(TwoPaneEvent.OpenDrawer)
         assertTrue(scene.panelShows() && settings.isPanelDocked(), "the panel beside the note")
         scene.send(TwoPaneEvent.OpenDrawer)

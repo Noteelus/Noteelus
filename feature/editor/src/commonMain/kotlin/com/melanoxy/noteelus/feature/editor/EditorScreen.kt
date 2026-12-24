@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.editor
 
+import com.melanoxy.noteelus.feature.shell.noteeTab.LocalTabsInBand
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import androidx.compose.foundation.border
@@ -156,7 +157,7 @@ fun EditorScreen(
         modifier = Modifier
             .onFocusChanged { editorUiState.searchBarEditorUiState.editorHasFocus = it.hasFocus }
             .leadsTheScroll(scrollSync, SyncSide.Editor)
-            .padding(top = if (isDesktop) 0.dp else SmallPadding)
+            .padding(top = if (isDesktop || LocalTabsInBand.current) 0.dp else SmallPadding)
             .padding(horizontal = if (isDesktop) DefaultPadding else 0.dp)
             .fillMaxSize()
             .background(if (isDesktop) Notee.colors.windowBg else MaterialTheme.colorScheme.primaryContainer)

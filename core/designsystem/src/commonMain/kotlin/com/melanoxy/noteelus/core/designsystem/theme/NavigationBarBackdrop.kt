@@ -95,6 +95,11 @@ class NavigationBarBackdrop(
     internal fun reach(density: Density): Int =
         if (isCovered) 0 else (insets.getBottom(density) - ime.getBottom(density)).coerceAtLeast(0)
 
+    // The status bar's height, in pixels: what a tablet's panel laid over the window reaches up over,
+    // to the screen's top edge. Nothing while Réglages holds the screen, as for the strip below: the
+    // panel closing behind it would show over the status bar
+    internal fun statusTop(density: Density): Int = if (isCovered) 0 else statusBars.getTop(density)
+
     // How far the bottom bar may slide down into the strip now, in pixels (see barSlide)
     internal fun slide(density: Density): Int = if (!allowBarSlide) 0 else with(density) {
         barSlide(
@@ -201,6 +206,35 @@ fun Modifier.reachingTheBottomEdge(backdrop: NavigationBarBackdrop?): Modifier =
 // For what the drawer shows: it ends where it did, the panel's colour going on under it
 fun Modifier.clearOfTheBottomEdge(backdrop: NavigationBarBackdrop?): Modifier =
     if (backdrop == null) this else hangingBy { -backdrop.reach(this) }
+
+// For what is laid over a whole window (a tablet's panel over its panes, with its scrim): it reaches
+// up over the status bar too, to the screen's top edge, and takes the room it was given. Nothing
+// without a backdrop
+fun Modifier.reachingTheTopEdge(backdrop: NavigationBarBackdrop?): Modifier =
+    if (backdrop == null) this else layout { measurable, constraints ->
+        val by = if (constraints.hasBoundedHeight) backdrop.statusTop(this) else 0
+        val placeable = measurable.measure(
+            constraints.copy(
+                minHeight = constraints.minHeight + by,
+                maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight + by else constraints.maxHeight,
+            )
+        )
+        layout(placeable.width, (placeable.height - by).coerceAtLeast(0)) { placeable.place(0, -by) }
+    }
+
+// For what such a panel shows: it starts where it did, under the status bar, the panel's colour
+// going on above it
+fun Modifier.clearOfTheTopEdge(backdrop: NavigationBarBackdrop?): Modifier =
+    if (backdrop == null) this else layout { measurable, constraints ->
+        val by = if (constraints.hasBoundedHeight) backdrop.statusTop(this) else 0
+        val placeable = measurable.measure(
+            constraints.copy(
+                minHeight = (constraints.minHeight - by).coerceAtLeast(0),
+                maxHeight = if (constraints.hasBoundedHeight) (constraints.maxHeight - by).coerceAtLeast(0) else constraints.maxHeight,
+            )
+        )
+        layout(placeable.width, placeable.height + by) { placeable.place(0, by) }
+    }
 
 private const val SlideFadeMillis = 180
 

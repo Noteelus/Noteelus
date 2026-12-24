@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.feature.shell.noteeTab
 
+import com.melanoxy.noteelus.core.designsystem.theme.paneBand
+import com.melanoxy.noteelus.core.designsystem.theme.TouchBandHeight
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Column
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +74,14 @@ import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 
+// Whether the tabs stand in a band as high as the rendered note's and drawn like it, as a tablet
+// shows them, the editor beside the note. A phone keeps its slim strip
+val LocalTabsInBand = compositionLocalOf { false }
+
+// Clear of the round corner of the card the band is in
+private val BandStartPadding = 12.dp
+private val BandEndPadding = 6.dp
+
 @Composable
 fun NoteeTabContent(
     modifier: Modifier = Modifier,
@@ -90,6 +104,7 @@ fun NoteeTabContent(
     }
 
     val isDesktop = platformIsDesktop()
+    val isBand = !isDesktop && LocalTabsInBand.current
     var editingNoteId by remember { mutableStateOf<Long?>(null) }
     val editingDraftState = remember { mutableStateOf(TextFieldValue("")) }
     var lastTabClick by remember { mutableStateOf<Pair<Long, TimeMark>?>(null) }
@@ -125,9 +140,16 @@ fun NoteeTabContent(
         editingNoteId = null
     }
 
+    Column(modifier = modifier) {
     Row(
-        modifier = modifier.background(if (isDesktop) Notee.colors.windowBg else MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = if (isDesktop) 0.dp else SmallPadding),
+        modifier = when {
+            isDesktop -> Modifier.background(Notee.colors.windowBg)
+            isBand -> Modifier
+                .height(TouchBandHeight)
+                .background(Notee.colors.paneBand)
+                .padding(start = BandStartPadding, end = BandEndPadding)
+            else -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = SmallPadding)
+        },
         verticalAlignment = Alignment.Bottom
     ) {
 
@@ -187,11 +209,11 @@ fun NoteeTabContent(
                                 modifier = Modifier
                                     .wrapContentSize()
                                     .padding(
-                                        top = if (isDesktop) 4.dp else 0.dp,
-                                        bottom = if (isDesktop) 4.dp else SmallPadding,
+                                        top = if (isBand) 7.dp else if (isDesktop) 4.dp else 0.dp,
+                                        bottom = if (isBand) 7.dp else if (isDesktop) 4.dp else SmallPadding,
                                     )
-                                    // Room around the title: the Mac has width to spare, the phone keeps it tight
-                                    .padding(horizontal = if (isDesktop) MediumPadding else DefaultPadding),
+                                    // Room around the title: the Mac and the tablet have width to spare, the phone keeps it tight
+                                    .padding(horizontal = if (isBand) 12.dp else if (isDesktop) MediumPadding else DefaultPadding),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (noteTabStateItem.icon != null) {
@@ -238,16 +260,20 @@ fun NoteeTabContent(
 
         if (showAdditionalOptions) {
             AdditionalTabOptionContent(
-                modifier = if (isDesktop) {
+                modifier = if (isDesktop || isBand) {
                     Modifier.align(Alignment.CenterVertically)
                 } else {
                     Modifier.padding(bottom = SmallPadding)
                 },
                 onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction,
                 isMinimal = isMinimal,
+                isBand = isBand,
             )
         }
 
+    }
+    // The line the note's band ends with
+    if (isBand) HorizontalDivider(thickness = 1.dp, color = Notee.colors.cardBorder.copy(alpha = 0.85f))
     }
 
 }

@@ -12,6 +12,10 @@ val MediumPadding = 8.dp
 val BigPadding = 16.dp
 val MaxPadding = 24.dp
 
+// ---- BAND ----
+// The band at the top of a pane on a tablet: the note's title and dots, the editor's tabs and buttons
+val TouchBandHeight = 44.dp
+
 // ---- TEXT ----
 val MediumTextSize = 16.sp
 val DefaultTextSize = 14.sp

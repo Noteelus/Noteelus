@@ -86,7 +86,8 @@ import com.melanoxy.noteelus.core.resources.explorer_tool_show_open_note
 import com.melanoxy.noteelus.core.resources.whiteboard_insert_inline
 import org.jetbrains.compose.resources.stringResource
 
-private val MobileRailWidth = 56.dp
+// Also what a tablet's panel over its panes carries on behind the system's bars
+val MobileRailWidth = 56.dp
 private val MobileRailActionButtonSize = 34.dp
 private val MobileRailActionIconSize = 18.dp
 private val MobileRailCapsuleShape = RoundedCornerShape(50)

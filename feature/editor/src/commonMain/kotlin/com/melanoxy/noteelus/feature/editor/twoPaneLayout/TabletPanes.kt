@@ -1,7 +1,11 @@
 package com.melanoxy.noteelus.feature.editor.twoPaneLayout
 
+import com.melanoxy.noteelus.feature.shell.noteeTab.LocalTabsInBand
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,9 +15,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,11 +50,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -63,23 +70,37 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.melanoxy.noteelus.core.common.CONTENT_ANIMATION_DURATION
 import com.melanoxy.noteelus.core.common.window.TabletSettings
 import com.melanoxy.noteelus.core.common.window.TabletView
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretLeft
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.ExpandTraffic
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.MinimizeTraffic
 import com.melanoxy.noteelus.core.designsystem.theme.ActionBarSize
+import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
+import com.melanoxy.noteelus.core.designsystem.theme.CoralOrangeColor
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeMaxSize
+import com.melanoxy.noteelus.core.designsystem.theme.DustyGrayColor
+import com.melanoxy.noteelus.core.designsystem.theme.ForestGreenColor
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.TitaniumGrayColor
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.designsystem.utils.notSystemGestures
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.tablet_handle_editor_alone
 import com.melanoxy.noteelus.core.resources.tablet_handle_note_alone
 import com.melanoxy.noteelus.core.resources.tablet_handle_show_both
+import com.melanoxy.noteelus.core.resources.window_control_button_maximize_minimize_composition_screen
 import com.melanoxy.noteelus.feature.pane.LocalPaneInUseOfTwo
+import com.melanoxy.noteelus.feature.pane.LocalPaneTouchBand
 import com.melanoxy.noteelus.feature.pane.PaneInUse
+import com.melanoxy.noteelus.feature.pane.PaneTouchBand
 import com.melanoxy.noteelus.feature.pane.PrettyIslandMode
 import com.melanoxy.noteelus.feature.pane.PrettyViewDockedBar
 import com.melanoxy.noteelus.feature.pane.PrettyViewFloatingBarState
@@ -90,13 +111,13 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-// A tablet's two panes, look B « Feuille » (docs/design/tablet-ios.md): the phone grown up. The
-// editor is on the left and the rendered note, with its floating island, on the right, as on the
-// desktop and as the phone's two pages; between them the coral handle with its knob. Dragged, the
-// handle stops on a few notches; dragged to an edge, or sent there by one of the knob's two arrows,
-// it gives the whole window to one pane, in landscape as in portrait. The note alone keeps a half
-// knob on its left edge, where the editor went; the editor alone keeps the phone's bottom bar:
-// either brings the other pane back
+// A tablet's two panes (docs/design/tablet-ios.md): the desktop's arrangement, sized for a finger.
+// The editor is on the left and the rendered note, with its floating island, on the right; between
+// them the desktop's coral bar with its three grips. Dragged, the bar stops on a few notches;
+// dragged to an edge it gives the whole window to one pane, in landscape as in portrait, and so do
+// the three dots of the note's band, the desktop's: green for the note alone, coral for the editor
+// alone, amber for the note edge to edge. A pane alone keeps, on the edge the other went to, a
+// coral tab that brings it back; the editor alone has the phone's bottom bar too
 
 // The gap between the two cards, which the handle's bar stands in
 internal val TabletPaneGap = 20.dp
@@ -106,21 +127,30 @@ internal val TabletPaneMargin = MediumPadding
 internal val TabletPaneMinWidth = 280.dp
 // Where the handle may stop between the two edges, as the note's share of the width
 private val TabletNotches = listOf(1f / 3f, 0.5f, 2f / 3f)
+// A pane alone leaves, on the side the other went to, the gap the bar stood in: the tab stands there
+private val TabletTabStrip = TabletPaneGap - TabletPaneMargin
 // How wide the bar answers to a finger, along its whole height
 private val BarTouchWidth = 32.dp
-private val KnobSize = 40.dp
-private val KnobDockedSize = 52.dp
-// What the knob answers to: as tall as a finger everywhere; between the panes no wider than this,
-// so that a tap on the edge of a pane's text stays the pane's; docked, as wide as it is tall
-private val KnobTouchSize = 72.dp
-private val KnobTouchWidthBetween = 56.dp
-// The part of the way, from each edge, over which the handle turns into what waits on that edge
+// The bar as the desktop draws it: half the height, wider while it is held
+private val BarWidth = 8.dp
+private val BarWidthHeld = 12.dp
+private const val BarHeightShare = 0.5f
+// The tab a pane alone keeps on its edge: what shows, and what answers to a finger
+private val TabWidth = 16.dp
+private val TabHeight = 72.dp
+private val TabTouchWidth = 44.dp
+private val TabTouchHeight = 96.dp
+// The part of the way, from each edge, over which the bar turns into the tab
 private const val EdgeReach = 0.12f
+// One dot of the note's band: what shows, and how wide it answers
+private val DotSize = 18.dp
+private val DotTouchWidth = 40.dp
 
 const val TabletHandleTag = "tablet_handle"
-const val TabletHandleEditorAloneTag = "tablet_handle_editor_alone"
-const val TabletHandleNoteAloneTag = "tablet_handle_note_alone"
 const val TabletHandleShowBothTag = "tablet_handle_show_both"
+const val TabletDotNoteAloneTag = "tablet_dot_note_alone"
+const val TabletDotEditorAloneTag = "tablet_dot_editor_alone"
+const val TabletDotFullScreenTag = "tablet_dot_full_screen"
 const val TabletNoteCardTag = "tablet_note_card"
 const val TabletEditorCardTag = "tablet_editor_card"
 
@@ -141,10 +171,42 @@ internal class TabletPanesState(initialView: TabletView, initialSplit: Float) {
     var settles by mutableIntStateOf(0)
         private set
 
+    // The note edge to edge, with nothing around it: the amber dot. Only while the note is alone,
+    // and never kept: what this device remembers stays the view that showed before it
+    var isFullScreen by mutableStateOf(false)
+        private set
+    private var viewBeforeFullScreen = TabletView.Both
+
     fun show(view: TabletView, split: Float = this.split) {
         this.split = split
         this.view = view
+        if (view != TabletView.Rendered) isFullScreen = false
         settles++
+    }
+
+    fun showFullScreen() {
+        if (!isFullScreen) viewBeforeFullScreen = view
+        isFullScreen = true
+        // The bar leaves with the frame: a finger that held it lets go of nothing
+        isDragging = false
+        show(TabletView.Rendered)
+    }
+
+    // Leaves the full screen for what showed before it: both panes, or the note alone
+    fun leaveFullScreen() {
+        isFullScreen = false
+        show(if (viewBeforeFullScreen == TabletView.Both) TabletView.Both else TabletView.Rendered)
+    }
+
+    // The window turned to an orientation that keeps this view. Edge to edge the note stays so,
+    // and leaving the full screen then goes to that view
+    fun turnTo(view: TabletView, split: Float) {
+        if (isFullScreen) {
+            this.split = split
+            viewBeforeFullScreen = view
+        } else {
+            show(view, split)
+        }
     }
 
     companion object {
@@ -206,8 +268,9 @@ internal fun TabletTwoPanes(
     // Otherwise the window has just turned from a phone's into a tablet's, and the pane the user
     // is in stays in the window
     opensAsLeft: Boolean = false,
-    // The view in the window, both panes or one alone, whenever it changes
-    onViewShown: (TabletView) -> Unit = {},
+    // The view in the window, both panes or one alone, and whether the note is edge to edge,
+    // whenever either changes
+    onViewShown: (TabletView, Boolean) -> Unit = { _, _ -> },
     // The width a panel beside the one pane takes, which the two panes get back once both show
     widthFromPanel: Dp = 0.dp,
 ) {
@@ -226,7 +289,7 @@ internal fun TabletTwoPanes(
     LaunchedEffect(isLandscape) {
         if (shownLandscape != isLandscape) {
             shownLandscape = isLandscape
-            state.show(tabletViewToOpen(settings.view(isLandscape), paneIndex), settings.split(isLandscape))
+            state.turnTo(tabletViewToOpen(settings.view(isLandscape), paneIndex), settings.split(isLandscape))
         }
     }
     // Whatever asks for the pane that is out of the window (« Modifier dans l'éditeur », the
@@ -249,7 +312,7 @@ internal fun TabletTwoPanes(
         if (state.view == TabletView.Editor) floatingBarState.collapse()
     }
     val latestOnViewShown by rememberUpdatedState(onViewShown)
-    LaunchedEffect(state.view) { latestOnViewShown(state.view) }
+    LaunchedEffect(state.view, state.isFullScreen) { latestOnViewShown(state.view, state.isFullScreen) }
     // The search closed from elsewhere (the editor's own keys): the island folds with it
     floatingBarState.searchBarUiState?.let { search ->
         val isSearchOpen by search.isSearchBarEditorVisible.collectAsState()
@@ -305,6 +368,7 @@ internal fun TabletPanes(
     val density = LocalDensity.current
     val gapPx = with(density) { TabletPaneGap.toPx() }
     val marginPx = with(density) { TabletPaneMargin.toPx() }
+    val stripPx = with(density) { TabletTabStrip.toPx() }
     val minPanePx = with(density) { TabletPaneMinWidth.toPx() }
     var widthPx by remember { mutableFloatStateOf(0f) }
 
@@ -326,16 +390,43 @@ internal fun TabletPanes(
 
     val scope = rememberCoroutineScope()
     val latestOnViewChosen by rememberUpdatedState(onViewChosen)
-    fun choose(place: Float) {
-        val view = when (place) {
-            0f -> TabletView.Editor
-            1f -> TabletView.Rendered
-            else -> TabletView.Both
+    val latestOnPaneTouched by rememberUpdatedState(onPaneTouched)
+    val choose = remember(state) {
+        { place: Float ->
+            val view = when (place) {
+                0f -> TabletView.Editor
+                1f -> TabletView.Rendered
+                else -> TabletView.Both
+            }
+            val split = if (view == TabletView.Both) place else state.split
+            state.show(view, split)
+            latestOnViewChosen(view, split)
         }
-        val split = if (view == TabletView.Both) place else state.split
-        state.show(view, split)
-        latestOnViewChosen(view, split)
     }
+    // The note's band ends with the layout's three dots. The full screen is not a view the device
+    // keeps: it leaves what it remembers as it was
+    val dotTouch = remember { DotTouch() }
+    val band = remember(state) {
+        PaneTouchBand {
+            TabletBandDots(
+                state = state,
+                touch = dotTouch,
+                onNoteAlone = { choose(1f) },
+                onEditorAlone = { choose(0f) },
+                onFullScreen = {
+                    latestOnPaneTouched(1)
+                    state.showFullScreen()
+                },
+                onLeaveFullScreen = { state.leaveFullScreen() },
+            )
+        }
+    }
+    // 0 the note in its card, 1 the note edge to edge
+    val fullScreen = animateFloatAsState(
+        targetValue = if (state.isFullScreen) 1f else 0f,
+        animationSpec = tween(CONTENT_ANIMATION_DURATION),
+        label = "note full screen",
+    )
     // The notches a handle let go may stop on: those of the width the two panes will have
     val widthFromPanelPx = with(density) { widthFromPanel.toPx() }
     fun notches() = tabletNotches(widthPx + widthFromPanelPx, minPanePx, gapPx, marginPx)
@@ -370,7 +461,10 @@ internal fun TabletPanes(
                     onTouched = { onPaneTouched(0) },
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) { editor() }
+                        // Its tabs in a band the height and the colour of the note's
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            CompositionLocalProvider(LocalTabsInBand provides true) { editor() }
+                        }
                         // The phone's bottom bar, with the ways to the drawer and to the note, only
                         // where the editor is alone: beside the note, the island and the handle do
                         if (state.view == TabletView.Editor && hasRoomForBars) {
@@ -385,10 +479,12 @@ internal fun TabletPanes(
                     tag = TabletNoteCardTag,
                     onTouched = { onPaneTouched(1) },
                     modifier = Modifier.onFocusChanged { noteHasFocus = it.hasFocus },
+                    fullScreen = { fullScreen.value },
+                    dotTouch = dotTouch,
                 ) {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            rendered()
+                            CompositionLocalProvider(LocalPaneTouchBand provides band) { rendered() }
                             if (hasRoomForBars && !noteBarDocks) PrettyViewFloatingIslands(
                                 state = floatingBarState,
                                 actionBarUiState = actionBarUiState,
@@ -417,8 +513,7 @@ internal fun TabletPanes(
                     val velocity = if (widthPx > 0f) -velocityPx / widthPx else 0f
                     choose(tabletRestingPlace(state.position.value, velocity, notches()))
                 },
-                onEditorAlone = { choose(0f) },
-                onNoteAlone = { choose(1f) },
+                fullScreen = { fullScreen.value },
                 // Back where the handle last was between the panes. The place itself is kept as it
                 // is: a narrow window that has no notch there shows the nearest, and a wide one finds
                 // its own again
@@ -431,13 +526,17 @@ internal fun TabletPanes(
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        val margin = marginPx.roundToInt()
+        // Edge to edge, the note has neither the margin nor the tab's strip around it
+        val framed = 1f - fullScreen.value
+        val margin = (marginPx * framed).roundToInt()
+        val strip = (stripPx * framed).roundToInt()
         val halfGap = (gapPx / 2f).roundToInt()
         val widest = (width - 2 * margin).coerceAtLeast(0)
         val narrowest = minPanePx.roundToInt().coerceAtMost(widest)
-        // The bar's centre runs from just right of the window, the editor alone, to just left of it
-        val barMin = margin - halfGap
-        val barMax = width - margin + halfGap
+        // The bar's centre runs from the middle of the right edge's gap, the editor alone, to the
+        // middle of the left edge's, the note alone: the tab stands where the bar came to rest
+        val barMin = margin + strip - halfGap
+        val barMax = width - margin - strip + halfGap
         val bar = (barMax - (barMax - barMin) * state.position.value).roundToInt()
         val paneHeight = (height - margin).coerceAtLeast(0)
 
@@ -470,9 +569,13 @@ private fun PaneCard(
     tag: String,
     onTouched: () -> Unit,
     modifier: Modifier = Modifier,
+    // 0 a card, 1 the window itself: no corner, no border
+    fullScreen: () -> Float = { 0f },
+    dotTouch: DotTouch? = null,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(CornerShapeMaxSize)
+    val framed = 1f - fullScreen()
+    val shape = RoundedCornerShape(CornerShapeMaxSize * framed)
     val latestOnTouched by rememberUpdatedState(onTouched)
     Box(
         modifier = modifier
@@ -480,29 +583,34 @@ private fun PaneCard(
             .semantics { testTag = tag }
             .clip(shape)
             .background(background)
-            .border(1.dp, Notee.colors.cardBorder, shape)
-            // Seen on its way down to the pane, never taken from it
-            .pointerInput(Unit) {
+            .border(1.dp, Notee.colors.cardBorder.copy(alpha = Notee.colors.cardBorder.alpha * framed), shape)
+            // Seen on its way down to the pane, never taken from it, and answered once the pane's
+            // own controls have seen it: a touch on one of the band's dots is not a touch of the pane
+            .pointerInput(dotTouch) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    latestOnTouched()
+                    // Whatever an earlier touch left: a second finger on a dot is never read here
+                    dotTouch?.isOnDot = false
+                    if (dotTouch != null) awaitPointerEvent(PointerEventPass.Final)
+                    val isOnDot = dotTouch?.isOnDot == true
+                    dotTouch?.isOnDot = false
+                    if (!isOnDot) latestOnTouched()
                 }
             },
     ) { content() }
 }
 
-// The coral bar and its knob. Between the panes the knob carries two arrows, one for each pane to
-// take the window. On the left edge, the note alone, it is a half knob at mid-height, clear of the
-// note's island, and brings the editor back. On the right edge, the editor alone, it is gone: the
-// editor's bottom bar has the switch
+// The coral bar, the desktop's: half the height, three grips, wider while a finger holds it. Sent to
+// an edge it turns into the tab a pane alone keeps there, which brings the other pane back with a
+// tap or a drag: on the left edge for the editor, on the right edge for the note. Edge to edge,
+// the note has no tab: its one dot leaves the full screen
 @Composable
 private fun TabletHandle(
     state: TabletPanesState,
     onDrag: (Float) -> Unit,
     onLetGo: (Float) -> Unit,
-    onEditorAlone: () -> Unit,
-    onNoteAlone: () -> Unit,
     onShowBoth: () -> Unit,
+    fullScreen: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     // 0 between the panes, 1 on that edge: the left one, where the note has the window, and the
@@ -513,8 +621,7 @@ private fun TabletHandle(
     val towardsRight by remember(state) {
         derivedStateOf { ((EdgeReach - state.position.value) / EdgeReach).coerceIn(0f, 1f) }
     }
-    val isGone = state.view == TabletView.Editor && !state.isDragging && towardsRight >= 1f
-    val isDocked = state.view == TabletView.Rendered && !state.isDragging
+    val isDocked = state.view != TabletView.Both && !state.isDragging
 
     val draggableState = rememberDraggableState { onDrag(it) }
     val drag = Modifier.draggable(
@@ -530,94 +637,181 @@ private fun TabletHandle(
     // A handle that leaves while a finger holds it never hears the finger lift
     DisposableEffect(state) { onDispose { state.isDragging = false } }
 
-    val editorAloneLabel = stringResource(Res.string.tablet_handle_editor_alone)
-    val noteAloneLabel = stringResource(Res.string.tablet_handle_note_alone)
     val showBothLabel = stringResource(Res.string.tablet_handle_show_both)
+    val barWidth by animateDpAsState(
+        targetValue = if (state.isDragging) BarWidthHeld else BarWidth,
+        animationSpec = tween(CONTENT_ANIMATION_DURATION),
+        label = "bar width",
+    )
+    val barAlpha by animateFloatAsState(
+        targetValue = if (state.isDragging || isDocked) 1f else 0.7f,
+        animationSpec = tween(CONTENT_ANIMATION_DURATION),
+        label = "bar colour",
+    )
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
-            .width(KnobTouchSize)
+            .width(TabTouchWidth)
             .fillMaxHeight()
-            .semantics { testTag = TabletHandleTag },
-        contentAlignment = Alignment.TopCenter,
+            .semantics { testTag = TabletHandleTag }
+            .graphicsLayer { alpha = 1f - fullScreen() },
+        contentAlignment = Alignment.Center,
     ) {
-        if (isGone) return@Box
+        if (state.isFullScreen) return@BoxWithConstraints
 
-        // The bar, and the strip a finger takes it by
-        if (!isDocked) Box(
-            modifier = Modifier.width(BarTouchWidth).fillMaxHeight().then(drag),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .width(4.dp)
-                    .fillMaxHeight(0.46f)
-                    .graphicsLayer { alpha = (1f - maxOf(towardsLeft, towardsRight)).coerceIn(0f, 1f) }
-                    .background(Notee.colors.accent.copy(alpha = 0.55f), CircleShape),
-            )
-        }
-
+        // How far the bar has turned into the tab
+        val docked = maxOf(towardsLeft, towardsRight)
+        val paneHeight = maxHeight
+        // What answers: between the panes a strip along the whole height, which a finger drags; on
+        // an edge the tab's own reach, which a tap or a drag brings back
         Box(
             modifier = Modifier
-                // At mid-height, between the panes as on the left edge: the note's island has the
-                // bottom of that edge
-                .align(Alignment.Center)
-                .graphicsLayer { alpha = 1f - towardsRight }
-                .size(width = lerp(KnobTouchWidthBetween, KnobTouchSize, towardsLeft), height = KnobTouchSize)
+                .size(
+                    width = if (isDocked) TabTouchWidth else BarTouchWidth,
+                    height = if (isDocked) TabTouchHeight else paneHeight,
+                )
                 .notSystemGestures(outset = 8.dp)
                 .focusProperties { canFocus = false }
-                .then(drag),
+                .then(drag)
+                .then(
+                    if (isDocked) Modifier
+                        .semantics {
+                            testTag = TabletHandleShowBothTag
+                            contentDescription = showBothLabel
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onShowBoth,
+                        )
+                    else Modifier,
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            // What shows: the coral disc and its arrows
-            Row(
+            // What shows: one coral shape, the bar with its grips or the tab with its arrow
+            Box(
                 modifier = Modifier
-                    .size(lerp(KnobSize, KnobDockedSize, towardsLeft))
-                    .shadow(elevation = 6.dp, shape = CircleShape, clip = false)
-                    .clip(CircleShape)
-                    .background(Notee.colors.accent),
-                verticalAlignment = Alignment.CenterVertically,
+                    .size(
+                        width = lerp(barWidth, TabWidth, docked),
+                        height = lerp(paneHeight * BarHeightShare, TabHeight, docked),
+                    )
+                    .background(
+                        Notee.colors.accent.copy(alpha = barAlpha),
+                        RoundedCornerShape(lerp(4.dp, TabWidth / 2, docked)),
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                val tint = Notee.colors.onAccent
-                // Half out of the window, the knob shows its right half only
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (!isDocked) {
-                        Icon(ActionbarIconPack.ChevronLeft, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                Column(
+                    modifier = Modifier.graphicsLayer { alpha = 1f - docked },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    repeat(3) {
+                        Box(
+                            Modifier
+                                .size(width = 4.dp, height = 8.dp)
+                                .background(Notee.colors.onAccent.copy(alpha = 0.9f), CircleShape),
+                        )
                     }
                 }
-                Box(Modifier.weight(1f), contentAlignment = if (isDocked) Alignment.Center else Alignment.CenterStart) {
-                    Icon(ActionbarIconPack.ChevronRight, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                }
-            }
-            // What answers: each arrow is a button as tall and as wide as a finger
-            Row(Modifier.fillMaxSize()) {
-                if (isDocked) {
-                    KnobButton(showBothLabel, TabletHandleShowBothTag, onShowBoth, Modifier.weight(1f))
-                } else {
-                    // Each arrow sends the bar its way: left for the note, right for the editor
-                    KnobButton(noteAloneLabel, TabletHandleNoteAloneTag, onNoteAlone, Modifier.weight(1f))
-                    KnobButton(editorAloneLabel, TabletHandleEditorAloneTag, onEditorAlone, Modifier.weight(1f))
-                }
+                // The arrow points where the folded pane comes back from
+                Icon(
+                    imageVector = if (towardsLeft >= towardsRight) ActionbarIconPack.ChevronRight else ActionbarIconPack.ChevronLeft,
+                    contentDescription = null,
+                    tint = Notee.colors.onAccent,
+                    modifier = Modifier.size(14.dp).graphicsLayer { alpha = docked },
+                )
             }
         }
     }
 }
 
-// One arrow of the knob: nothing to see, the disc under it draws the arrow
+// A finger that came down on one of the band's dots: the dot says so on the touch's way up to the
+// card, which then leaves the choice of the pane to the dot
+private class DotTouch { var isOnDot = false }
+
+// The three dots at the end of the note's band, the desktop's, each as wide as a finger: green
+// gives the window to the note, coral to the editor, amber puts the note edge to edge. As on the
+// desktop, the note alone has no green dot, and the full screen has one dot only, which leaves it
 @Composable
-private fun KnobButton(label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RowScope.TabletBandDots(
+    state: TabletPanesState,
+    touch: DotTouch,
+    onNoteAlone: () -> Unit,
+    onEditorAlone: () -> Unit,
+    onFullScreen: () -> Unit,
+    onLeaveFullScreen: () -> Unit,
+) {
+    val fullScreenLabel = stringResource(Res.string.window_control_button_maximize_minimize_composition_screen)
+    if (state.isFullScreen) {
+        BandDot(touch, TitaniumGrayColor, NoteeIconPack.MinimizeTraffic, fullScreenLabel, TabletDotFullScreenTag, onLeaveFullScreen)
+        return
+    }
+    if (state.view == TabletView.Both) BandDot(
+        touch = touch,
+        color = ForestGreenColor,
+        icon = NoteeIconPack.CaretLeft,
+        label = stringResource(Res.string.tablet_handle_note_alone),
+        tag = TabletDotNoteAloneTag,
+        onClick = onNoteAlone,
+    )
+    BandDot(
+        touch = touch,
+        color = CoralOrangeColor,
+        icon = NoteeIconPack.CaretRight,
+        label = stringResource(Res.string.tablet_handle_editor_alone),
+        tag = TabletDotEditorAloneTag,
+        onClick = onEditorAlone,
+    )
+    BandDot(touch, AmberGoldColor, NoteeIconPack.ExpandTraffic, fullScreenLabel, TabletDotFullScreenTag, onFullScreen)
+}
+
+// One dot. No pointer hovers on a tablet to reveal its sign, so the sign always shows
+@Composable
+private fun RowScope.BandDot(
+    touch: DotTouch,
+    color: Color,
+    icon: ImageVector,
+    label: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxHeight()
+            .width(DotTouchWidth)
             .semantics {
                 testTag = tag
                 contentDescription = label
             }
+            .pointerInput(touch) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    touch.isOnDot = true
+                }
+            }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
             ),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = DustyGrayColor,
+            modifier = Modifier
+                .size(DotSize)
+                .graphicsLayer {
+                    val scale = if (isPressed) 0.86f else 1f
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .background(color, CircleShape),
+        )
+    }
 }

@@ -77,7 +77,7 @@ class TabletTwoPanesTest {
                             floatingBarState = remember { PrettyViewFloatingBarState() },
                             hasRoomForBars = true,
                             editor = { FakePane(FakeEditorTag, composed) },
-                            rendered = { FakePane(FakeNoteTag, composed) },
+                            rendered = { FakePane(FakeNoteTag, composed) { FakeBand() } },
                             actionBar = { Box(Modifier.fillMaxSize().semantics { testTag = FakeActionBarTag }) },
                             opensAsLeft = opensAsLeft,
                         )
@@ -108,10 +108,10 @@ class TabletTwoPanesTest {
         }
 
         // Where the handle stands, as the share of the width the note has on its right: its bar
-        // runs from 2 dp left of the window to 2 dp right of it
+        // runs from the middle of one edge's gap, 10 dp in, to the middle of the other's
         fun handlePlace(): Float {
             val handle = checkNotNull(scene.fullBoundsOf(tagged(TabletHandleTag)))
-            return 1f - (handle.center.x + 2f) / (windowSize.width + 4f)
+            return 1f - (handle.center.x - 10f) / (windowSize.width - 20f)
         }
 
         // A finger takes the bar, moves it to [toX], rests there so that nothing is thrown, lifts
@@ -149,10 +149,10 @@ class TabletTwoPanesTest {
     }
 
     @Test
-    fun theArrowsGiveTheWindowToOnePaneAndTheChoiceIsKeptAndReported() {
+    fun theDotsGiveTheWindowToOnePaneAndTheChoiceIsKeptAndReported() {
         val tablet = Tablet(WIDE, SHORT, firstPaneIndex = 1)
 
-        tablet.scene.clickTag(TabletHandleEditorAloneTag)
+        tablet.scene.clickTag(TabletDotEditorAloneTag)
         tablet.assertShows(TabletView.Editor)
         assertEquals(TabletView.Editor, settings.view(isLandscape = true))
         assertEquals(listOf(0), tablet.reported)
@@ -164,7 +164,7 @@ class TabletTwoPanesTest {
         assertEquals(TabletView.Both, settings.view(isLandscape = true))
         assertFalse(tablet.scene.isShown(FakeActionBarTag))
 
-        tablet.scene.clickTag(TabletHandleNoteAloneTag)
+        tablet.scene.clickTag(TabletDotNoteAloneTag)
         tablet.assertShows(TabletView.Rendered)
         assertEquals(TabletView.Rendered, settings.view(isLandscape = true))
         assertEquals(listOf(0, 1), tablet.reported)
@@ -190,7 +190,7 @@ class TabletTwoPanesTest {
     @Test
     fun aNewTabletOpensWhereTheLastOneWasLeft() {
         val first = Tablet(WIDE, SHORT, firstPaneIndex = 1)
-        first.scene.clickTag(TabletHandleEditorAloneTag)
+        first.scene.clickTag(TabletDotEditorAloneTag)
         Tablet(WIDE, SHORT, firstPaneIndex = first.paneIndex).assertShows(TabletView.Editor)
 
         val second = Tablet(SHORT, WIDE, firstPaneIndex = 1)
@@ -203,7 +203,7 @@ class TabletTwoPanesTest {
     @Test
     fun theAppOpenedAgainShowsTheEditorAloneAsItWasLeft() {
         val first = Tablet(WIDE, SHORT, firstPaneIndex = 1)
-        first.scene.clickTag(TabletHandleEditorAloneTag)
+        first.scene.clickTag(TabletDotEditorAloneTag)
 
         val again = Tablet(WIDE, SHORT, firstPaneIndex = 1, opensAsLeft = true)
         again.assertShows(TabletView.Editor)
@@ -221,7 +221,7 @@ class TabletTwoPanesTest {
         tablet.turn()
         tablet.assertShows(TabletView.Both)
 
-        tablet.scene.clickTag(TabletHandleEditorAloneTag)
+        tablet.scene.clickTag(TabletDotEditorAloneTag)
         tablet.turn()
         // Portrait was left on the note alone, and the editor is in use
         tablet.assertShows(TabletView.Both)
@@ -256,6 +256,71 @@ class TabletTwoPanesTest {
         tablet.assertShows(TabletView.Editor)
         assertEquals(TabletView.Editor, settings.view(isLandscape = true))
         assertEquals(0, tablet.reported.last())
+    }
+
+    // The amber dot puts the note edge to edge, and its one dot then brings back what showed
+    // before. The full screen is not a view the device keeps
+    @Test
+    fun theAmberDotPutsTheNoteEdgeToEdgeAndBack() {
+        val tablet = Tablet(WIDE, SHORT, firstPaneIndex = 1)
+        fun note() = checkNotNull(tablet.scene.fullBoundsOf(tagged(TabletNoteCardTag)))
+
+        tablet.scene.clickTag(TabletDotFullScreenTag)
+        tablet.assertShows(TabletView.Rendered)
+        assertEquals(0f, note().left, 0.5f)
+        assertEquals(WIDE.toFloat(), note().width, 0.5f)
+        assertEquals(SHORT.toFloat(), note().height, 0.5f)
+        assertFalse(tablet.scene.isShown(TabletHandleShowBothTag), "no tab around the note edge to edge")
+        assertFalse(tablet.scene.isShown(TabletDotEditorAloneTag), "one dot only")
+        assertEquals(TabletView.Both, settings.view(isLandscape = true), "what the device keeps")
+        assertEquals(listOf(1), tablet.reported, "the note is the pane in use")
+
+        tablet.scene.clickTag(TabletDotFullScreenTag)
+        tablet.assertShows(TabletView.Both)
+        assertEquals(TabletView.Both, settings.view(isLandscape = true))
+
+        // From the note alone, it goes back to the note alone, in its card beside the tab
+        tablet.scene.clickTag(TabletDotNoteAloneTag)
+        tablet.scene.clickTag(TabletDotFullScreenTag)
+        tablet.scene.clickTag(TabletDotFullScreenTag)
+        tablet.assertShows(TabletView.Rendered)
+        assertEquals(20f, note().left, 0.5f)
+        assertTrue(tablet.scene.isShown(TabletHandleShowBothTag))
+    }
+
+    // Turned while the note is edge to edge, the window keeps it so, and leaving the full screen
+    // goes to what that orientation keeps; the other orientation still has its own view
+    @Test
+    fun theFullScreenSurvivesATurnAndLeavesWhatEachOrientationKeeps() {
+        val tablet = Tablet(WIDE, SHORT, firstPaneIndex = 1, turnable = true)
+        tablet.assertShows(TabletView.Both)
+
+        tablet.scene.clickTag(TabletDotFullScreenTag)
+        tablet.turn()
+        tablet.assertShows(TabletView.Rendered)
+        assertFalse(tablet.scene.isShown(TabletHandleShowBothTag), "still edge to edge, without its tab")
+
+        // Upright, this device keeps the note alone
+        tablet.scene.clickTag(TabletDotFullScreenTag)
+        tablet.assertShows(TabletView.Rendered)
+        assertTrue(tablet.scene.isShown(TabletHandleShowBothTag))
+        assertEquals(TabletView.Rendered, settings.view(isLandscape = false))
+
+        tablet.turn()
+        tablet.assertShows(TabletView.Both)
+        assertEquals(TabletView.Both, settings.view(isLandscape = true))
+    }
+
+    // The editor alone keeps a tab on the right edge, which brings the note back
+    @Test
+    fun theTabOfTheEditorAloneBringsTheNoteBack() {
+        val tablet = Tablet(WIDE, SHORT, firstPaneIndex = 1)
+        tablet.scene.clickTag(TabletDotEditorAloneTag)
+        tablet.assertShows(TabletView.Editor)
+        val tab = checkNotNull(tablet.scene.fullBoundsOf(tagged(TabletHandleShowBothTag)))
+        assertTrue(tab.center.x > WIDE - 20f, "the tab at ${tab.center.x}")
+        tablet.scene.clickTag(TabletHandleShowBothTag)
+        tablet.assertShows(TabletView.Both)
     }
 
     // A drag that ends where it began goes back to its notch, though nothing it shows changed

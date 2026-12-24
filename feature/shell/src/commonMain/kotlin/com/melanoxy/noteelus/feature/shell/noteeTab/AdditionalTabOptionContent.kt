@@ -28,6 +28,7 @@ import com.melanoxy.noteelus.core.resources.tab_bar_to_minimal
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
+import com.melanoxy.noteelus.core.resources.searchbar_search_hint
 import com.melanoxy.noteelus.core.resources.tab_bar_next_note
 import com.melanoxy.noteelus.core.resources.tab_bar_previous_note
 import com.melanoxy.noteelus.core.designsystem.animatedIcon.AnimatedIcon
@@ -53,7 +54,12 @@ fun AdditionalTabOptionContent(
     // beside the note. On a desktop the owner finds them needless (12 November): the tabs, the
     // « + » after them and the explorer do it
     showsNoteButtons: Boolean = !platformIsDesktop(),
+    // In a tablet's band: every button the same square, as wide as a finger, its sign the same size
+    isBand: Boolean = false,
 ) {
+    val buttonSize = if (isBand) BandButtonSize else DefaultBarSize
+    val buttonTint = if (isBand) Notee.colors.textMuted else MaterialTheme.colorScheme.onTertiaryContainer
+    val groupGap = if (isBand) 2.dp else DefaultPadding
 
 
     var iconIsClicked by remember { mutableStateOf(isMinimal) } // todo remember saveable ?
@@ -67,7 +73,7 @@ fun AdditionalTabOptionContent(
 
     Row(
         // On a desktop the layout button is the last thing before the pane's edge: it keeps clear of it
-        modifier = modifier.height(DefaultBarSize).padding(start = DefaultPadding, end = if (platformIsDesktop()) TabBarEndGap else 0.dp),
+        modifier = modifier.height(buttonSize).padding(start = DefaultPadding, end = if (platformIsDesktop()) TabBarEndGap else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showsNoteButtons) {
@@ -75,34 +81,34 @@ fun AdditionalTabOptionContent(
                 icon = NoteeIconPack.FilePlus2,
                 onClick = { onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) },
                 tooltip = Res.string.action_item_new_note,
-                size = DefaultBarSize,
-                iconSize = if (platformIsDesktop()) 18.dp else 24.dp,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                size = buttonSize,
+                iconSize = if (isBand) BandIconSize else if (platformIsDesktop()) 18.dp else 24.dp,
+                tint = buttonTint,
             )
 
-            Spacer(Modifier.width(DefaultPadding))
+            Spacer(Modifier.width(groupGap))
 
             // The note of the tab before or after the open one, round the tabs: two chevrons in the
             // bars' icon buttons, side by side, in place of a stepper's pill
-            val chevronSize = if (platformIsDesktop()) 16.dp else 24.dp
+            val chevronSize = if (isBand) BandIconSize else if (platformIsDesktop()) 16.dp else 24.dp
             NoteeIconButton(
                 icon = ActionbarIconPack.ChevronLeft,
                 onClick = { onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked) },
                 tooltip = Res.string.tab_bar_previous_note,
-                size = DefaultBarSize,
+                size = buttonSize,
                 iconSize = chevronSize,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                tint = buttonTint,
             )
             NoteeIconButton(
                 icon = ActionbarIconPack.ChevronRight,
                 onClick = { onAdditionalTabAction(AdditionalTabAction.OnNextNoteClicked) },
                 tooltip = Res.string.tab_bar_next_note,
-                size = DefaultBarSize,
+                size = buttonSize,
                 iconSize = chevronSize,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                tint = buttonTint,
             )
 
-            Spacer(Modifier.width(DefaultPadding))
+            Spacer(Modifier.width(groupGap))
         }
 
         if(platformIsDesktop()){
@@ -131,6 +137,20 @@ fun AdditionalTabOptionContent(
                 )
             }
 
+        } else if (isBand) {
+
+            NoteeIconButton(
+                icon = if (iconIsClicked) NoteeIconPack.SearchOff else NoteeIconPack.Search,
+                onClick = {
+                    iconIsClicked = !iconIsClicked
+                    onAdditionalTabAction(AdditionalTabAction.OnToggleSearchBarForEditorClicked)
+                },
+                tooltip = Res.string.searchbar_search_hint,
+                size = buttonSize,
+                iconSize = BandIconSize,
+                tint = buttonTint,
+            )
+
         } else { // mobile
 
             Icon(
@@ -150,6 +170,10 @@ fun AdditionalTabOptionContent(
     }
 
 }
+
+// A button of a tablet's band, and its sign
+private val BandButtonSize = 36.dp
+private val BandIconSize = 20.dp
 
 // Between the tab bar's last button and the edge of its pane
 private val TabBarEndGap = 8.dp

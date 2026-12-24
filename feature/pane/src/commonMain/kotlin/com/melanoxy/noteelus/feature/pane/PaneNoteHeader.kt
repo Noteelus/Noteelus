@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.feature.pane
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -225,7 +228,11 @@ fun RowScope.PaneNoteHeader(
     controller: PaneNoteHeaderController,
     onEditingTitleChange: (Boolean) -> Unit = {},
     leadingContent: @Composable RowScope.() -> Unit = {},
+    // A tablet's band: larger text, and the way to the other notes always in sight, since no
+    // pointer hovers there to reveal it
+    isTouch: Boolean = false,
 ) {
+    val titleSize = if (isTouch) 14.sp else 12.sp
     val noteTitle by controller.noteTitleStateFlow.collectAsState()
     val currentNoteId by controller.currentNoteIdStateFlow.collectAsState()
     val notes by controller.notesInCurrentPlaceStateFlow.collectAsState()
@@ -274,11 +281,17 @@ fun RowScope.PaneNoteHeader(
                     onValueChange = { draft = it },
                     singleLine = true,
                     textStyle = TextStyle(
-                        fontSize = 12.sp,
+                        fontSize = titleSize,
                         fontWeight = FontWeight.Medium,
                         color = Notee.colors.text,
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    // The on-screen keyboard has no Enter key event: its Done renames too
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (draft.text.isNotBlank()) controller.renameCurrentNote(draft.text)
+                        setEditing(false)
+                    }),
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .widthIn(min = 100.dp, max = 320.dp)
@@ -313,15 +326,15 @@ fun RowScope.PaneNoteHeader(
                         },
                 )
             } else {
-                val showSwitcher = canNavigateNotes && (isHeaderHovered || isNotesMenuOpen)
+                val showSwitcher = canNavigateNotes && (isTouch || isHeaderHovered || isNotesMenuOpen)
                 Box(modifier = Modifier.weight(1f, fill = false).padding(start = MediumPadding)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = title,
                             style = TextStyle(
-                                fontSize = 12.sp,
+                                fontSize = titleSize,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isHeaderHovered || isNotesMenuOpen) Notee.colors.textMuted else Notee.colors.textMuted.copy(alpha = 0.72f),
+                                color = if (isTouch || isHeaderHovered || isNotesMenuOpen) Notee.colors.textMuted else Notee.colors.textMuted.copy(alpha = 0.72f),
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -365,8 +378,8 @@ fun RowScope.PaneNoteHeader(
                                 modifier = Modifier
                                     .padding(end = SmallPadding)
                                     .semantics { testTag = "pretty_top_bar_note_switcher" },
-                                size = SmallIconSize,
-                                backgroundPadding = 2.dp,
+                                size = if (isTouch) 32.dp else SmallIconSize,
+                                backgroundPadding = if (isTouch) 6.dp else 2.dp,
                                 label = switchNoteLabel,
                                 tooltip = Res.string.pane_header_switch_note,
                                 isSelected = isNotesMenuOpen,

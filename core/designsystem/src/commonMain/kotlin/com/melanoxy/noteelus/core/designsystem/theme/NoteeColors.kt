@@ -251,3 +251,7 @@ object Notee {
     val colors: NoteeColors
         @Composable @ReadOnlyComposable get() = LocalNoteeColors.current
 }
+
+// The band at the top of a pane: the header's colour in the dark, a pale grey in the light
+val NoteeColors.paneBand: Color
+    get() = if (isDark) headerBg else Color(0xFFF4F5F8)

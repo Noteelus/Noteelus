@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.feature.pane
 
+import com.melanoxy.noteelus.core.designsystem.theme.paneBand
+import com.melanoxy.noteelus.core.designsystem.theme.TouchBandHeight
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.feature.pane.items.noteeNoteLink.NoteeNoteLink
@@ -371,12 +373,14 @@ fun CompositionScreen(
         )
     ) {
 
-        val headerBandBg = if (Notee.colors.isDark) Notee.colors.headerBg else Color(0xFFF4F5F8)
+        val headerBandBg = Notee.colors.paneBand
         val hostTitleBarTakesMaximizedHeader = isFullScreen && LocalWindowTitleBarHostsMaximizedNoteHeader.current
-        if (isDesktopChrome && !hostTitleBarTakesMaximizedHeader && !embeddedUnderTabs) Column(
+        // A tablet's note has the desktop's band, taller, with its layout's dots at the end
+        val touchBand = LocalPaneTouchBand.current.takeIf { isTouch && !embeddedUnderTabs }
+        if (touchBand != null || (isDesktopChrome && !hostTitleBarTakesMaximizedHeader && !embeddedUnderTabs)) Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(32.dp)
+                .height(if (touchBand != null) TouchBandHeight else 32.dp)
                 .background(headerBandBg)
                 .testTag("composition_desktop_header_band"),
         ) {
@@ -399,6 +403,7 @@ fun CompositionScreen(
                         controller = headerController,
                         onEditingTitleChange = { isEditingTopBarTitle = it },
                         leadingContent = { PaneBackInTheBand(compositionUiState) },
+                        isTouch = touchBand != null,
                     )
                 } else {
                     Row(
@@ -409,7 +414,7 @@ fun CompositionScreen(
                     }
                 }
 
-                TrafficLightControls(
+                if (touchBand != null) touchBand.trailing(this) else TrafficLightControls(
                     modifier = Modifier,
                     windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
                 )

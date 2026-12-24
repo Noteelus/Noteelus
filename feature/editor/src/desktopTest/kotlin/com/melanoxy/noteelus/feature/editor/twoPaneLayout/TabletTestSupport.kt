@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.feature.editor.twoPaneLayout
 
+import com.melanoxy.noteelus.feature.pane.LocalPaneTouchBand
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -34,6 +40,13 @@ internal fun FakePane(tag: String, composed: MutableSet<String>, content: @Compo
         onDispose { composed -= tag }
     }
     Box(Modifier.fillMaxSize().semantics { testTag = tag }) { content() }
+}
+
+// Stands for the note's band: it hosts what the tablet's layout puts at its end, its three dots
+@Composable
+internal fun FakeBand() {
+    val band = LocalPaneTouchBand.current ?: return
+    Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.End) { band.trailing(this) }
 }
 
 internal fun tagged(tag: String): (SemanticsNode) -> Boolean =
