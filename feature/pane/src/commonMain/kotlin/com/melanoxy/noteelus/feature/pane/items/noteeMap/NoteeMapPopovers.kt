@@ -164,8 +164,8 @@ private val SettingsPanelWidth = 340.dp
 private val PanelShape = RoundedCornerShape(12.dp)
 private val SheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
 
-// Why an online search shows no place
-private enum class OnlineOutcome { Failed, Nothing }
+// How the online search of what is typed ended
+private enum class OnlineOutcome { Found, Nothing, Failed }
 
 // ---- ADD STEP POPOVER (HYBRID CITY/COUNTRY SEARCH + PLACE ON MAP + EXIF PHOTO) ----
 
@@ -312,7 +312,7 @@ internal fun NoteeMapAddPopover(
                 if (message != null) {
                     Text(
                         text = message,
-                        style = NoteeStyle().copy(fontSize = 11.sp, color = if (onlineOutcome == null) palette.textHint else palette.textMuted),
+                        style = NoteeStyle().copy(fontSize = 11.sp, color = palette.textMuted),
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                     )
                 }
@@ -380,7 +380,8 @@ internal fun NoteeMapAddPopover(
                 }
             }
 
-            if (query.trim().length >= 2) {
+            // Once Photon has answered for this name, asking again would show the same places
+            if (query.trim().length >= 2 && (onlineOutcome == null || onlineOutcome == OnlineOutcome.Failed)) {
                 val searchShape = RoundedCornerShape(7.dp)
                 Row(
                     modifier = Modifier
@@ -404,7 +405,7 @@ internal fun NoteeMapAddPopover(
                                     onlineOutcome = when {
                                         found == null -> OnlineOutcome.Failed
                                         found.isEmpty() -> OnlineOutcome.Nothing
-                                        else -> null
+                                        else -> OnlineOutcome.Found
                                     }
                                     resultsScroll.scrollTo(0)
                                 }

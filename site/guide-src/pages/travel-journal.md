@@ -24,7 +24,7 @@ Add an interactive **3D globe** or a **2D route map** directly inside any trip n
 
 1. Click the globe icon in the toolbar (or right-click an empty line) to insert a map.
 2. Hover over the map and click **+ Step** to add a stop in any of three ways:
-   - **Search for a city or country**: Type a city or country name to pick from over **7,400 places** completely offline. Need a smaller town, village, or neighborhood? Click **Search online (OSM)** in the same search menu to look it up on demand.
+   - **Search for a city or country**: Type a city or country name to pick from over **62,000 places** completely offline. Need a smaller town, village, or neighborhood? Click **Search again with online results** in the same search menu to look it up on demand.
    - **Detect a city from a photo**: Click **From photo EXIF** and choose a trip photo. Noteelus reads its GPS coordinates and capture date locally on your device, detects the nearest city automatically, drops the pin, and attaches the photo to the new stop.
    - **Place a pin directly**: Click **Place on map**, then click anywhere on the globe or 2D map.
 3. Click any stop to set a date, pick a transport mode (**Flight**, **Land**, **Boat**, or **Walk**), add a short note, or attach more photos. When you attach a photo to a stop that has no date yet, Noteelus fills in the capture date from the photo's metadata automatically.

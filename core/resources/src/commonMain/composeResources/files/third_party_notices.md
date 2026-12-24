@@ -357,3 +357,10 @@ SOFTWARE.
 - **Upstream URL**: https://download.geonames.org/export/dump/
 - **Licence (SPDX)**: CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)
 - **Attribution**: GeoNames (https://www.geonames.org/)
+
+## 8. OpenStreetMap and Photon (online search of the maps)
+
+- **Description**: The places found when a search on a map is run online, on the user's request only. Nothing of it is bundled with the app.
+- **Service**: Photon by komoot (https://photon.komoot.io)
+- **Licence of the data (SPDX)**: ODbL-1.0 (https://www.openstreetmap.org/copyright)
+- **Attribution**: © OpenStreetMap contributors

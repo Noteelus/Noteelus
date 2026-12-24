@@ -46,6 +46,7 @@ CORE_NAMES = {"Poitier": "Poitiers", "St.-Brieuc": "Saint-Brieuc"}
 
 # What a French reader types. A name is only added to a town that GeoNames also knows by it.
 FRENCH_NAMES = """
+FR Dunkerque
 ES Tolède Grenade Cordoue Séville Cadix Salamanque Ségovie Saragosse Pampelune Saint-Sébastien Gérone
 ES Tarragone Carthagène Valence La_Corogne Saint-Jacques-de-Compostelle Palma_de_Majorque Lérida Barcelone
 IT Vérone Sienne Pise Lucques Padoue Vicence Mantoue Ferrare Ravenne Modène Parme Plaisance Crémone Bergame
@@ -215,6 +216,8 @@ def main(dump):
             if (iso, key) not in french_done:
                 french_done.add((iso, key))
                 add_name(entry, french[iso][key])
+                if iso == "FR" and entry[0] & EXTENDED:  # Dunkerque, which GeoNames calls Dunkirk
+                    entry[4], entry[5] = french[iso][key], name
 
     data = write_index(entries)
     assert read_index(data) == entries

@@ -60,6 +60,7 @@ class NoteeMapExifAndAtlasTest {
             assertEquals(iso, index.search(typed, limit = 7).firstOrNull()?.iso, typed)
             assertEquals(iso, index.resolveName(typed)?.iso, typed)
         }
+        assertEquals("Dunkerque", index.search("Dunkerque", limit = 7).first().name)
         assertTrue(index.search("Tolède", limit = 7).any { it.iso == "ES" })
         assertTrue(index.search("Valence", limit = 7).map { it.iso }.containsAll(listOf("ES", "FR")))
 

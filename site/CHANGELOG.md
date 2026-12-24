@@ -5,6 +5,8 @@ All notable releases of Noteelus are documented here.
 ## [1.0.286] - 2026-12-24
 - Pictures: **Extract text**, in a picture's menu, reads the text of a photo, a receipt or a screenshot on the device itself. The text shows first and can be corrected, then goes under the picture or to the clipboard. On Mac, iPhone, iPad, Android, Windows, and on Linux with Tesseract installed. On Android it reads the Latin alphabet, and Chinese when the app is in Chinese.
 - Mac: **Extract Text (OCR)** in the tray menu now finds the language of the text by itself, Chinese included (macOS 13 or later).
+- Maps: when a town is not in the offline list, the button under the search now says **Search again with online results**. Each result is marked offline or online.
+- Maps: Dunkerque shows under its French name instead of Dunkirk.
 
 ## [1.0.285] - 2026-12-24
 - Maps: the search for a stop now knows more than 62,000 cities and towns offline, instead of 7,467. In France, 1,900 towns instead of 61.
