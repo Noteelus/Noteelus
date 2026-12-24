@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
@@ -175,6 +176,31 @@ class AgendaSideNoteTest {
             assertEquals(1, openCalls)
             assertTrue(scene.texts.any { it.first == "EDITOR_BODY" })
             assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_note_splitter" })
+            assertNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_side_note_unfold" })
+        }
+    }
+
+    @Test
+    fun anAgendaTooNarrowStandsAloneAndSaysSo() = runBlocking {
+        var fits: Boolean? = null
+        TestScene(width = 700) {
+            NoteeTheme {
+                AgendaNoteSplitPane(
+                    isSideNoteOpen = true,
+                    onOpenSideNote = {},
+                    splitRatio = 0.58f,
+                    onSplitRatioChange = {},
+                    agendaContent = { Text("AGENDA_BODY") },
+                    noteContent = { Text("EDITOR_BODY") },
+                    minWidthForSideNote = 720.dp,
+                    onSideNoteFitsChange = { fits = it },
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            assertEquals(false, fits)
+            assertTrue(scene.texts.any { it.first == "AGENDA_BODY" })
+            assertFalse(scene.texts.any { it.first == "EDITOR_BODY" })
             assertNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "agenda_side_note_unfold" })
         }
     }

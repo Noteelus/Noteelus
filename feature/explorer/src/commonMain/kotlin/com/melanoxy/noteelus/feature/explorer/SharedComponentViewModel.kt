@@ -463,9 +463,11 @@ private const val ZIP_SAID_WORKING_FROM = 8L shl 20
 
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
 // isDesktop chooses the first view: both side by side on desktop, one at a time on a phone
-class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewModel(), KoinComponent {
+class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDesktop()) : ViewModel(), KoinComponent {
 
-    private val hasDesktopSplit = isDesktop
+    // Whether the Agenda has its side note beside it: always on desktop, and on a tablet while the
+    // Agenda is wide enough (setAgendaSplitFits)
+    private var hasDesktopSplit = isDesktop
 
     // ---- DI ----
 
@@ -560,6 +562,14 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     fun setMobileAgendaMode(mode: AgendaMobileMode) {
         mobileAgendaModeMutableStateFlow.value = mode
+    }
+
+    // Says whether a tablet's Agenda has room for its side note. Without it the side note is hidden,
+    // and what the user last chose stays for the next time there is room
+    fun setAgendaSplitFits(fits: Boolean) {
+        if (isDesktop) return
+        hasDesktopSplit = fits
+        isAgendaSideNoteOpenMutableStateFlow.value = fits && agendaPreferences.sideNoteOpenFlow.value
     }
 
     fun setAgendaSideNoteOpen(open: Boolean) {
@@ -1833,7 +1843,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 closeNotesMap()
                 viewModelScope.launch {
                     noteRepository.openNoteAcrossSpaces(actionBarAction.noteId)
-                    if (!hasDesktopSplit) closeDrawer()
+                    if (!isDesktop) closeDrawer()
                 }
             }
 

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -39,6 +40,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.agenda.MAX_AGENDA_SIDE_NOTE_SPLIT_RATIO
 import com.melanoxy.noteelus.data.agenda.MIN_AGENDA_SIDE_NOTE_SPLIT_RATIO
@@ -70,6 +72,9 @@ fun AgendaNoteSplitPane(
     agendaContent: @Composable () -> Unit,
     noteContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    // Narrower than this, the Agenda stands alone: no side note and no way to open it
+    minWidthForSideNote: Dp = 0.dp,
+    onSideNoteFitsChange: (Boolean) -> Unit = {},
 ) {
     val splitterWidth = 14.dp
     BoxWithConstraints(
@@ -78,6 +83,11 @@ fun AgendaNoteSplitPane(
             .testTag("agenda_note_split_pane"),
     ) {
         val density = LocalDensity.current
+        val fitsSideNote = maxWidth >= minWidthForSideNote
+        DisposableEffect(fitsSideNote) {
+            onSideNoteFitsChange(fitsSideNote)
+            onDispose { onSideNoteFitsChange(false) }
+        }
         val containerHeight = maxHeight
         val totalPx = with(density) { (maxWidth - splitterWidth).coerceAtLeast(1.dp).toPx() }
         val minAgendaPx = with(density) { (if (maxWidth >= 720.dp) 380.dp else 240.dp).toPx() }
@@ -117,13 +127,15 @@ fun AgendaNoteSplitPane(
         Row(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
-                    .weight(if (isSideNoteOpen) clampedRatio.coerceAtLeast(0.01f) else 1f)
+                    .weight(if (fitsSideNote && isSideNoteOpen) clampedRatio.coerceAtLeast(0.01f) else 1f)
                     .fillMaxHeight(),
             ) {
                 agendaContent()
             }
 
-            if (!isSideNoteOpen) {
+            if (!fitsSideNote) {
+                // The Agenda keeps its place in the row, so that turning the tablet does not reset it
+            } else if (!isSideNoteOpen) {
                 NoteeTooltip(labelResourceId = Res.string.agenda_side_note_toggle_tooltip) {
                     Box(
                         modifier = Modifier

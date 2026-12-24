@@ -77,6 +77,7 @@ import com.melanoxy.noteelus.feature.editor.whiteboard.StandaloneWhiteboardWorks
 import com.melanoxy.noteelus.feature.whiteboard.WhiteboardPeekNote
 import com.melanoxy.noteelus.feature.settings.SettingsScreen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalKeptScroll
+import com.melanoxy.noteelus.core.common.window.WindowClass
 import com.melanoxy.noteelus.core.designsystem.window.LocalWindowClass
 import com.melanoxy.noteelus.core.designsystem.components.LeftRightSide
 import com.melanoxy.noteelus.feature.editor.twoPaneLayout.TwoPaneLayout
@@ -642,7 +643,8 @@ fun NoteeMainScreen(
                 sharedComponentViewModel.closeAgenda()
                 sharedComponentViewModel.openSettings()
             }
-            if (platformIsDesktop()) {
+            // A tablet shows the side note too, while the Agenda is wide enough for both
+            if (platformIsDesktop() || windowClass == WindowClass.Tablet) {
                 val agendaScope = rememberCoroutineScope()
                 val agendaSnapshotFlow = remember { MutableStateFlow<AgendaWeekSnapshot?>(null) }
                 val agendaTabListStateFlow: StateFlow<List<NoteTabStateItem>> = remember(
@@ -725,6 +727,8 @@ fun NoteeMainScreen(
                     onOpenSideNote = { sharedComponentViewModel.setAgendaSideNoteOpen(true) },
                     splitRatio = agendaSideNoteSplitRatio,
                     onSplitRatioChange = sharedComponentViewModel::setAgendaSideNoteSplitRatio,
+                    minWidthForSideNote = if (platformIsDesktop()) 0.dp else 720.dp,
+                    onSideNoteFitsChange = sharedComponentViewModel::setAgendaSplitFits,
                     agendaContent = {
                         AgendaScreen(
                             mobileMode = mobileAgendaMode,
