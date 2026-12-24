@@ -11,19 +11,24 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 class LanWebShareServerTest {
 
-    private val texts = LanSharePageTexts("fr", "2 fichiers pour vous", "Télécharger", "Gardez la fenêtre ouverte", { "$it octets" })
+    private val texts = LanSharePageTexts("fr", "2 fichiers pour vous", "Télécharger", "Gardez la fenêtre ouverte", "Entrez le code", "Continuer", "Code incorrect", "Code bloqué", { "$it octets" })
 
     private fun fileOf(name: String, bytes: ByteArray) = LanSharedFile(name, bytes.size.toLong()) { ByteArrayRandomAccessSource(bytes) }
 
@@ -131,6 +136,69 @@ class LanWebShareServerTest {
         }
         assertEquals(200, get(url).responseCode)
     }
+
+    private fun enter(url: String, code: String): HttpURLConnection = get(url, method = "POST").apply {
+        instanceFollowRedirects = false
+        doOutput = true
+        outputStream.use { it.write("code=$code".encodeToByteArray()) }
+    }
+
+    private fun HttpURLConnection.html() = (if (responseCode < 400) inputStream else errorStream).readBytes().decodeToString()
+
+    @Test
+    fun aProtectedShareShowsNothingBeforeItsCode() = share(fileOf("contrat.pdf", "secret".encodeToByteArray())) { session, url ->
+        val unprotected = linksOf(url).single()
+        session.askForCode(true)
+        val code = assertNotNull(session.state.value.code)
+        assertTrue(Regex("[0-9]{4}").matches(code), code)
+
+        val asked = get(url).html()
+        assertTrue("Entrez le code" in asked)
+        assertFalse("contrat" in asked || "2 fichiers pour vous" in asked, asked)
+        assertEquals(404, get(unprotected).responseCode)
+        val wrong = enter(url, wrongCodes(code).first())
+        assertEquals(403, wrong.responseCode)
+        assertTrue("Code incorrect" in wrong.html())
+
+        val right = enter(url, code)
+        assertEquals(303, right.responseCode)
+        val opened = url.substringBeforeLast('/') + right.getHeaderField("Location")
+        val link = url.substringBeforeLast('/') + Regex("href=\"([^\"]+)\"").find(get(opened).html())!!.groupValues[1]
+        assertEquals("secret", get(link).html())
+
+        // Another code closes what this one opened, and the page asks again
+        session.askForCode(true)
+        assertEquals(404, get(link).responseCode)
+        assertTrue("Entrez le code" in get(opened).html())
+        session.askForCode(false)
+        assertNull(session.state.value.code)
+        assertEquals("secret", get(linksOf(url).single()).html())
+    }
+
+    // Four figures are ten thousand codes: all at once or one by one, five tries and no more
+    @Test
+    fun wrongCodesBlockTheCodeUntilANewOne() = share(fileOf("a.txt", "a".encodeToByteArray())) { session, url ->
+        session.askForCode(true)
+        val code = session.state.value.code!!
+        val answers = coroutineScope {
+            wrongCodes(code).take(12).toList().map { wrong -> async(Dispatchers.IO) { enter(url, wrong).responseCode } }.awaitAll()
+        }
+        assertTrue(answers.all { it == 403 })
+        assertTrue(session.state.value.isCodeBlocked)
+        val blocked = enter(url, code)
+        assertEquals(403, blocked.responseCode)
+        assertTrue("Code bloqué" in blocked.html())
+
+        session.askForCode(true)
+        assertFalse(session.state.value.isCodeBlocked)
+        // Right codes are not tries
+        repeat(LAN_SHARE_CODE_TRIES + 1) { assertEquals(303, enter(url, session.state.value.code!!).responseCode) }
+        repeat(LAN_SHARE_CODE_TRIES - 1) { enter(url, wrongCodes(session.state.value.code!!).first()).responseCode }
+        assertFalse(session.state.value.isCodeBlocked)
+        assertEquals(303, enter(url, session.state.value.code!!).responseCode)
+    }
+
+    private fun wrongCodes(code: String) = (0..9_999).asSequence().map { it.toString().padStart(4, '0') }.filter { it != code }
 
     @Test
     fun aClosedShareAnswersNothingMore() = share(fileOf("a.txt", ByteArray(10))) { session, url ->

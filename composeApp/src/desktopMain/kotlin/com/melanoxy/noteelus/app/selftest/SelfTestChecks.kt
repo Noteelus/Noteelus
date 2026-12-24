@@ -973,7 +973,7 @@ private suspend fun SelfTestApp.preferences(): String {
 // fields ProGuard must not rename
 private suspend fun shareByLink(): String {
     val bytes = ByteArray(300_000) { (it * 31).toByte() }
-    val texts = LanSharePageTexts("en", title = null, download = "Download", keepOpen = "", sizeOf = { "$it" })
+    val texts = LanSharePageTexts("en", title = null, download = "Download", keepOpen = "", askCode = "", enterCode = "", wrongCode = "", blockedCode = "", sizeOf = { "$it" })
     val session = LanWebShareServer(hostAddress = { "127.0.0.1" })
         .open(listOf(LanSharedFile("self test.bin", bytes.size.toLong()) { ByteArrayRandomAccessSource(bytes) }), texts)
     try {

@@ -45,7 +45,9 @@ Cuando la otra persona está en la misma red Wi-Fi, puede descargar un archivo o
 2. La otra persona escanea el código QR, o abre el enlace en cualquier navegador, y pulsa **Descargar**. Una nota llega en PDF, acompañada de sus archivos adjuntos.
 3. Mantén la ventana abierta hasta que termine la descarga. El enlace deja de funcionar al cerrarla, o pasados diez minutos.
 
+Para proteger la descarga, activa **Proteger con un código de 4 cifras** en la ventana. La página pide entonces el código antes de mostrar los archivos. Dile el código a la otra persona: tras cinco intentos fallidos se bloquea, y la ventana ofrece uno nuevo.
+
 No hay límite de tamaño. Funciona desde Mac, Windows, Linux, Android, iPhone y iPad. La versión web no puede enviar archivos así, porque una página web no puede recibir conexiones.
 
 > [!warning] En una red de confianza
-> El archivo viaja sin cifrar por la red local. Evita las redes Wi-Fi públicas. Muchas redes de invitados también impiden que los dispositivos se vean entre sí, y entonces el enlace no se abre.
+> El archivo viaja sin cifrar por la red local, incluso con un código. Evita las redes Wi-Fi públicas. Muchas redes de invitados también impiden que los dispositivos se vean entre sí, y entonces el enlace no se abre.

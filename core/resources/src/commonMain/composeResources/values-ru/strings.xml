@@ -2639,7 +2639,7 @@
     <string name="lan_web_share_menu">Поделиться по ссылке / QR-коду</string>
     <string name="lan_web_share_disk_menu">Поделиться файлом с диска по ссылке / QR-коду</string>
     <string name="lan_web_share_title">Поделиться в этой сети</string>
-    <string name="lan_web_share_how">Отсканируйте код или откройте ссылку в браузере в той же сети Wi-Fi. Noteelus не требуется.</string>
+    <string name="lan_web_share_how">Отсканируйте QR-код или откройте ссылку в браузере в той же сети Wi-Fi. Noteelus не требуется.</string>
     <string name="lan_web_share_keep_open">Ссылка работает десять минут, пока это окно остаётся на экране. Файл передаётся по сети без шифрования: избегайте общедоступных сетей Wi-Fi.</string>
     <string name="lan_web_share_from_encrypted">Это содержимое из зашифрованного контейнера. Другой человек получит его без шифрования.</string>
     <string name="lan_web_share_no_network">Локальная сеть не найдена. Подключите это устройство к той же сети Wi-Fi, что и у другого человека, и повторите попытку.</string>
@@ -2649,6 +2649,14 @@
     <string name="lan_web_share_waiting">Ожидание другого человека…</string>
     <string name="lan_web_share_running">Идёт скачивание…</string>
     <string name="lan_web_share_page_keep_open">Эта страница работает, пока на устройстве отправителя открыт доступ.</string>
+    <string name="lan_web_share_protect">Защитить 4-значным кодом</string>
+    <string name="lan_web_share_code_hint">Сообщите этот код другому человеку: страница спросит его, прежде чем показать файлы.</string>
+    <string name="lan_web_share_code_blocked">Слишком много неверных кодов. Сообщите другому человеку новый.</string>
+    <string name="lan_web_share_new_code">Новый код</string>
+    <string name="lan_web_share_page_code">Введите 4-значный код, показанный на устройстве отправителя.</string>
+    <string name="lan_web_share_page_code_enter">Продолжить</string>
+    <string name="lan_web_share_page_code_wrong">Неверный код.</string>
+    <string name="lan_web_share_page_code_blocked">Слишком много попыток. Попросите у отправителя новый код.</string>
     <plurals name="lan_web_share_done"><item quantity="one">Скачано %1$d раз</item><item quantity="few">Скачано %1$d раза</item><item quantity="many">Скачано %1$d раз</item><item quantity="other">Скачано %1$d раза</item></plurals>
     <string name="lan_receive_destination_label">Сохранить в</string>
     <string name="lan_receive_dest_disk">Сохранить на диск</string>

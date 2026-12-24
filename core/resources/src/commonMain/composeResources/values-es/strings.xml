@@ -2577,7 +2577,7 @@
     <string name="lan_web_share_menu">Compartir por enlace / código QR</string>
     <string name="lan_web_share_disk_menu">Compartir un archivo del disco por enlace / código QR</string>
     <string name="lan_web_share_title">Compartir en esta red</string>
-    <string name="lan_web_share_how">Escanea el código o abre el enlace en un navegador, en la misma red Wi-Fi. No hace falta Noteelus.</string>
+    <string name="lan_web_share_how">Escanea el código QR o abre el enlace en un navegador, en la misma red Wi-Fi. No hace falta Noteelus.</string>
     <string name="lan_web_share_keep_open">El enlace funciona mientras esta ventana siga en pantalla, durante diez minutos. El archivo viaja sin cifrar por la red: evita las redes Wi-Fi públicas.</string>
     <string name="lan_web_share_from_encrypted">Este contenido procede de un contenedor cifrado. La otra persona lo recibe sin cifrar.</string>
     <string name="lan_web_share_no_network">No se ha encontrado ninguna red local. Conecta este dispositivo a la misma red Wi-Fi que la otra persona y vuelve a intentarlo.</string>
@@ -2587,6 +2587,14 @@
     <string name="lan_web_share_waiting">Esperando a la otra persona…</string>
     <string name="lan_web_share_running">Descarga en curso…</string>
     <string name="lan_web_share_page_keep_open">Esta página funciona mientras se comparte desde el dispositivo del remitente.</string>
+    <string name="lan_web_share_protect">Proteger con un código de 4 cifras</string>
+    <string name="lan_web_share_code_hint">Da este código a la otra persona: la página lo pide antes de mostrar los archivos.</string>
+    <string name="lan_web_share_code_blocked">Demasiados códigos incorrectos. Da uno nuevo a la otra persona.</string>
+    <string name="lan_web_share_new_code">Nuevo código</string>
+    <string name="lan_web_share_page_code">Introduce el código de 4 cifras que aparece en el dispositivo del remitente.</string>
+    <string name="lan_web_share_page_code_enter">Continuar</string>
+    <string name="lan_web_share_page_code_wrong">Código incorrecto.</string>
+    <string name="lan_web_share_page_code_blocked">Demasiados intentos. Pide un código nuevo al remitente.</string>
     <plurals name="lan_web_share_done"><item quantity="one">Descargado %1$d vez</item><item quantity="other">Descargado %1$d veces</item></plurals>
     <string name="lan_receive_destination_label">Guardar en</string>
     <string name="lan_receive_dest_disk">Guardar en disco</string>

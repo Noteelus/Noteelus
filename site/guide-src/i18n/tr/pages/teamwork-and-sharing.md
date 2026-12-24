@@ -45,7 +45,9 @@ Diğer kişi aynı Wi-Fi ağındaysa, Noteelus'a sahip olmasa da bir dosyayı ve
 2. Diğer kişi QR kodu tarar veya bağlantıyı herhangi bir tarayıcıda açar ve **İndir** düğmesine tıklar. Not, ekli dosyalarıyla birlikte PDF olarak gelir.
 3. İndirme bitene kadar pencereyi açık tutun. Pencereyi kapattığınızda veya on dakika sonra bağlantı çalışmaz.
 
+İndirmeyi korumak için pencerede **4 haneli kodla koru** seçeneğini açın. Sayfa, dosyaları göstermeden önce kodu ister. Kodu diğer kişiye söyleyin: beş yanlış denemeden sonra kod engellenir ve pencere yeni bir kod sunar.
+
 Boyut sınırı yoktur. Mac, Windows, Linux, Android, iPhone ve iPad'de çalışır. Web sürümü bu şekilde dosya gönderemez, çünkü bir web sayfası bağlantı kabul edemez.
 
 > [!warning] Güvendiğiniz bir ağda kullanın
-> Dosya yerel ağda şifrelenmeden iletilir. Herkese açık Wi-Fi ağlarından kaçının. Birçok misafir ağı cihazların birbirine ulaşmasını da engeller ve bağlantı açılmaz.
+> Dosya, kod kullanılsa bile yerel ağda şifrelenmeden iletilir. Herkese açık Wi-Fi ağlarından kaçının. Birçok misafir ağı cihazların birbirine ulaşmasını da engeller ve bağlantı açılmaz.

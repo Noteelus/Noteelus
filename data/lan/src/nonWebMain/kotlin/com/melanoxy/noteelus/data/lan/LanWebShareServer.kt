@@ -42,6 +42,7 @@ private const val MAX_CONNECTIONS = 16
 
 // More than any browser sends, and little enough that nobody fills the memory with it
 private const val MAX_REQUEST_BYTES = 16 * 1024
+private const val MAX_FORM_BYTES = 256
 private val REQUEST_TIMEOUT = 15.seconds
 
 // A reader that takes nothing for this long is gone, as a phone that left the Wi-Fi
@@ -49,8 +50,9 @@ private val STALLED_TIMEOUT = 60.seconds
 
 // The small web server of a share, the same on the computer, Android and iOS, on Ktor's sockets.
 // It listens on this device's address on the local network alone, answers
-// GET and HEAD at one address that cannot be guessed, and nothing else. Plain http: a browser
-// would refuse a certificate made here, so what is shared can be read by who listens to the network.
+// GET and HEAD at one address that cannot be guessed, the code of a protected share, and nothing
+// else. Plain http: a browser would refuse a certificate made here, so what is shared can be read by
+// who listens to the network, protected or not: the code stops who has the link, not who listens.
 // The parameters are what a test changes
 class LanWebShareServer(
     private val hostAddress: () -> String? = ::localNetworkAddress,
@@ -87,6 +89,7 @@ private class ServingLanWebShareSession(
     private val scope = CoroutineScope(SupervisorJob() + IoDispatcher)
     private val connections = Semaphore(MAX_CONNECTIONS)
     private val mutableState = MutableStateFlow(LanWebShareState(isOpen = true))
+    private val gate = MutableStateFlow<CodeGate?>(null)
 
     override val state: StateFlow<LanWebShareState> = mutableState.asStateFlow()
     override val offer = LanWebShareOffer.Serving("http://$host:${(server.localAddress as InetSocketAddress).port}$pagePath")
@@ -98,6 +101,30 @@ private class ServingLanWebShareSession(
             // The time is up for who has not started: a big file being downloaded is let finish
             mutableState.first { it.runningDownloads == 0 }
             close()
+        }
+    }
+
+    override fun askForCode(isAsked: Boolean) {
+        gate.value = if (isAsked) CodeGate(code = randomCode(), word = randomWord()) else null
+        showGate()
+    }
+
+    private fun showGate() = mutableState.update { state ->
+        val shown = gate.value
+        state.copy(code = shown?.code, isCodeBlocked = shown?.isBlocked == true)
+    }
+
+    // The word that opens the files for the right code. Each try is counted before it is looked at,
+    // so that many at once are not more than their number
+    private fun wordFor(code: String): String? {
+        while (true) {
+            val current = gate.value ?: return null
+            if (current.isBlocked) return null
+            if (!gate.compareAndSet(current, current.copy(tries = current.tries + 1))) continue
+            val isRight = code.isSameWordAs(current.code)
+            if (isRight) gate.update { if (it?.word == current.word) it.copy(tries = it.tries - 1) else it }
+            showGate()
+            return current.word.takeIf { isRight }
         }
     }
 
@@ -160,18 +187,40 @@ private class ServingLanWebShareSession(
     // True when a file was given to its last byte
     private suspend fun respond(request: WebRequest, output: ByteWriteChannel): Boolean {
         val isHead = request.method == "HEAD"
+        val path = request.path
+        val asked = gate.value
+        // A protected page is one step further, behind a word of its own. It is in the address and
+        // not in a cookie, which the browser inside another app does not hand to what downloads
+        val filesPath = if (asked == null) pagePath else "$pagePath/${asked.word}"
+        val isLink = path.isSameWordAs(pagePath)
+        if (request.method == "POST" && isLink) {
+            val word = asked?.let { wordFor(request.figuresOf(CODE_FIELD)) }
+            if (asked == null || word != null) {
+                output.writeRedirect(listOfNotNull(pagePath, word).joinToString("/"))
+            } else {
+                output.writePage("403 Forbidden", codePage(hasTried = true), isHead = false)
+            }
+            return false
+        }
         if (!isHead && request.method != "GET") {
             output.writeHead("405 Method Not Allowed", listOf("Allow" to "GET, HEAD", "Content-Length" to "0"))
             return false
         }
-        val path = request.path
-        if (path.isSameWordAs(pagePath)) {
-            val page = lanSharePage(files, texts, ::pathOf).encodeToByteArray()
-            output.writeHead("200 OK", listOf("Content-Type" to "text/html; charset=utf-8", "Content-Length" to page.size.toString()))
-            if (!isHead) output.writeFully(page)
+        if (path.isSameWordAs(filesPath)) {
+            output.writePage("200 OK", lanSharePage(files, texts) { index -> pathOf(filesPath, index) }, isHead)
             return false
         }
-        val file = files.withIndex().firstOrNull { (index, _) -> path.isSameWordAs(pathOf(index)) }?.value
+        if (isLink) {
+            output.writePage("200 OK", codePage(hasTried = false), isHead)
+            return false
+        }
+        // The page as the code before opened it, loaded again: back to the link, which asks for this one
+        val isOneStepFurther = path.length == pagePath.length + 1 + WORD_LENGTH && path.lastIndexOf('/') == pagePath.length
+        if (isOneStepFurther && path.substringBeforeLast('/').isSameWordAs(pagePath)) {
+            output.writeRedirect(pagePath)
+            return false
+        }
+        val file = files.withIndex().firstOrNull { (index, _) -> path.isSameWordAs(pathOf(filesPath, index)) }?.value
         val source = file?.open?.invoke()
         if (file == null || source == null) {
             output.writeHead("404 Not Found", listOf("Content-Length" to "0"))
@@ -237,11 +286,30 @@ private class ServingLanWebShareSession(
         return last == size - 1
     }
 
-    private fun pathOf(index: Int): String = "$pagePath/$index/${files[index].displayName.percentEncoded()}"
+    private fun codePage(hasTried: Boolean): String {
+        val problem = when {
+            gate.value?.isBlocked == true -> texts.blockedCode
+            hasTried -> texts.wrongCode
+            else -> null
+        }
+        return lanShareCodePage(texts, problem, action = pagePath, field = CODE_FIELD)
+    }
+
+    private fun pathOf(filesPath: String, index: Int): String = "$filesPath/$index/${files[index].displayName.percentEncoded()}"
 }
 
-// What the server reads of a request: a GET has nothing after its headers
-internal class WebRequest(val method: String, val path: String, val range: String?)
+private const val CODE_FIELD = "code"
+
+private data class CodeGate(val code: String, val word: String, val tries: Int = 0) {
+    val isBlocked: Boolean get() = tries >= LAN_SHARE_CODE_TRIES
+}
+
+// What the server reads of a request. body: the little form of the code, empty for anything else
+internal class WebRequest(val method: String, val path: String, val range: String?, val body: String = "") {
+    // Without the space a keyboard may add after them
+    fun figuresOf(name: String): String =
+        body.split('&').firstOrNull { it.substringBefore('=') == name }.orEmpty().substringAfter('=', "").filter { it in '0'..'9' }
+}
 
 // Null when it is not a request, or is longer than a browser's
 internal suspend fun readRequest(input: ByteReadChannel): WebRequest? {
@@ -260,11 +328,29 @@ internal suspend fun readRequest(input: ByteReadChannel): WebRequest? {
     val lines = bytes.decodeToString(0, end).split("\r\n")
     val (method, target, version) = lines.first().split(' ').takeIf { it.size == 3 } ?: return null
     if (!version.startsWith("HTTP/1.")) return null
-    val range = lines.drop(1).firstOrNull { it.substringBefore(':').equals("Range", ignoreCase = true) }
-    return WebRequest(method, target.substringBefore('?'), range?.substringAfter(':')?.trim())
+    fun header(name: String) = lines.drop(1).firstOrNull { it.substringBefore(':').equals(name, ignoreCase = true) }?.substringAfter(':')?.trim()
+    val bodyStart = end + END_OF_HEADERS.size
+    val bodySize = if (method == "POST") header("Content-Length")?.toIntOrNull() ?: 0 else 0
+    val bodyEnd = bodyStart + bodySize
+    if (bodySize !in 0..MAX_FORM_BYTES || bodyEnd > bytes.size) return null
+    while (length < bodyEnd) {
+        val read = input.readAvailable(bytes, length, bodyEnd - length)
+        if (read < 0) return null
+        length += read
+    }
+    return WebRequest(method, target.substringBefore('?'), header("Range"), bytes.decodeToString(bodyStart, bodyEnd))
 }
 
 private val END_OF_HEADERS = "\r\n\r\n".encodeToByteArray()
+
+private suspend fun ByteWriteChannel.writeRedirect(path: String) =
+    writeHead("303 See Other", listOf("Location" to path, "Content-Length" to "0"))
+
+private suspend fun ByteWriteChannel.writePage(status: String, html: String, isHead: Boolean) {
+    val page = html.encodeToByteArray()
+    writeHead(status, listOf("Content-Type" to "text/html; charset=utf-8", "Content-Length" to page.size.toString()))
+    if (!isHead) writeFully(page)
+}
 
 private suspend fun ByteWriteChannel.writeHead(status: String, headers: List<Pair<String, String>>) {
     val head = buildString {
@@ -279,7 +365,7 @@ private suspend fun ByteWriteChannel.writeHead(status: String, headers: List<Pai
 private val COMMON_HEADERS = listOf(
     "Connection" to "close",
     "Cache-Control" to "no-store",
-    "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     "Referrer-Policy" to "no-referrer",
     "X-Content-Type-Options" to "nosniff",
 )
@@ -289,7 +375,18 @@ private val COMMON_HEADERS = listOf(
 private fun randomWord(): String {
     val random = Uuid.random().toByteArray()
     // Not the bytes 6 and 8, where the version of the identifier is
-    return (random.take(6) + random.takeLast(6)).joinToString("") { WORD_LETTERS[it.toInt() and 31].toString() }
+    return (random.take(WORD_LENGTH / 2) + random.takeLast(WORD_LENGTH / 2)).joinToString("") { WORD_LETTERS[it.toInt() and 31].toString() }
+}
+
+private const val WORD_LENGTH = 12
+
+// As likely one as another: what is left above the last whole ten thousand is drawn again
+private fun randomCode(): String {
+    while (true) {
+        val bytes = Uuid.random().toByteArray()
+        val drawn = (bytes[0].toInt() and 0xFF shl 8) or (bytes[1].toInt() and 0xFF)
+        if (drawn < 60_000) return (drawn % 10_000).toString().padStart(LAN_SHARE_CODE_LENGTH, '0')
+    }
 }
 
 // Thirty-two, one for each value of five bits: thirty-one are left once i, l, o, 0 and 1 are out, so

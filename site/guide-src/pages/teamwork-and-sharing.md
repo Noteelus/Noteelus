@@ -45,7 +45,9 @@ When the other person is on the same Wi-Fi, they can download a file or a note s
 2. The other person scans the QR code, or opens the link in any browser, and clicks **Download**. A note arrives as a PDF, with its attached files beside it.
 3. Keep the window open until the download ends. The link stops working when you close it, or after ten minutes.
 
+To protect the download, turn on **Protect with a 4-digit code** in the window. The page then asks for the code before it shows the files. Tell the code to the other person: after five wrong tries it is blocked, and the window offers a new one.
+
 There is no size limit. This works from Mac, Windows, Linux, Android, iPhone, and iPad. The web version cannot send files this way, because a web page cannot receive connections.
 
 > [!warning] Use it on a network you trust
-> The file travels unencrypted on the local network. Avoid public Wi-Fi. Many guest networks also stop devices from reaching each other, and the link then does not open.
+> The file travels unencrypted on the local network, even with a code. Avoid public Wi-Fi. Many guest networks also stop devices from reaching each other, and the link then does not open.

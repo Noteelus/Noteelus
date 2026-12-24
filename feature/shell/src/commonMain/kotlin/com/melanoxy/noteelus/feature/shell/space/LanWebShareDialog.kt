@@ -1,7 +1,10 @@
 package com.melanoxy.noteelus.feature.shell.space
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -27,10 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -44,6 +52,7 @@ import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.core.designsystem.qr.QrCode
 import com.melanoxy.noteelus.core.designsystem.qr.QrTile
 import com.melanoxy.noteelus.core.designsystem.qr.QrTileSize
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitch
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
@@ -58,14 +67,22 @@ import com.melanoxy.noteelus.core.resources.composition_menu_download
 import com.melanoxy.noteelus.core.resources.desktop_install_copied
 import com.melanoxy.noteelus.core.resources.desktop_install_copy
 import com.melanoxy.noteelus.core.resources.lan_receive_more_files
+import com.melanoxy.noteelus.core.resources.lan_web_share_code_blocked
+import com.melanoxy.noteelus.core.resources.lan_web_share_code_hint
 import com.melanoxy.noteelus.core.resources.lan_web_share_done
 import com.melanoxy.noteelus.core.resources.lan_web_share_expired
 import com.melanoxy.noteelus.core.resources.lan_web_share_from_encrypted
 import com.melanoxy.noteelus.core.resources.lan_web_share_how
 import com.melanoxy.noteelus.core.resources.lan_web_share_keep_open
+import com.melanoxy.noteelus.core.resources.lan_web_share_new_code
 import com.melanoxy.noteelus.core.resources.lan_web_share_new_link
 import com.melanoxy.noteelus.core.resources.lan_web_share_no_network
+import com.melanoxy.noteelus.core.resources.lan_web_share_page_code
+import com.melanoxy.noteelus.core.resources.lan_web_share_page_code_blocked
+import com.melanoxy.noteelus.core.resources.lan_web_share_page_code_enter
+import com.melanoxy.noteelus.core.resources.lan_web_share_page_code_wrong
 import com.melanoxy.noteelus.core.resources.lan_web_share_page_keep_open
+import com.melanoxy.noteelus.core.resources.lan_web_share_protect
 import com.melanoxy.noteelus.core.resources.lan_web_share_running
 import com.melanoxy.noteelus.core.resources.lan_web_share_title
 import com.melanoxy.noteelus.core.resources.lan_web_share_unreadable
@@ -166,6 +183,7 @@ fun LanWebShareDialog(webShare: LanWebShare, load: suspend () -> LanWebShareCont
                     offer is LanWebShareOffer.Serving && state.isOpen -> {
                         KeepScreenOn()
                         OpenLink(offer.url, state)
+                        CodeProtection(state, onAsk = { session.askForCode(it) })
                         HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border, modifier = Modifier.padding(vertical = 2.dp))
                         if (shared?.isFromEncrypted == true) Quiet(stringResource(Res.string.lan_web_share_from_encrypted), Notee.colors.text)
                         Quiet(stringResource(Res.string.lan_web_share_keep_open))
@@ -208,6 +226,10 @@ private fun pageTexts(content: LanWebShareContent): LanSharePageTexts {
         title = content.title,
         download = stringResource(Res.string.composition_menu_download),
         keepOpen = stringResource(Res.string.lan_web_share_page_keep_open),
+        askCode = stringResource(Res.string.lan_web_share_page_code),
+        enterCode = stringResource(Res.string.lan_web_share_page_code_enter),
+        wrongCode = stringResource(Res.string.lan_web_share_page_code_wrong),
+        blockedCode = stringResource(Res.string.lan_web_share_page_code_blocked),
         sizeOf = { bytes -> sizes[bytes].orEmpty() },
     )
 }
@@ -288,6 +310,64 @@ private fun OpenLink(url: String, state: LanWebShareState) {
                 color = if (isRunning || isDone) Notee.colors.text else Notee.colors.textMuted,
             ),
         )
+    }
+}
+
+// The code the page asks for, on the same line as its switch: read aloud to the other person
+@Composable
+private fun CodeProtection(state: LanWebShareState, onAsk: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(CornerShapeInSize)
+    val code = state.code
+    // The first line takes the click, and the whole card shows the pointer over it
+    val interactions = remember { MutableInteractionSource() }
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(Notee.colors.insetBg)
+            .border(0.5.dp, Notee.colors.border, shape)
+            .indication(interactions, LocalIndication.current),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .toggleable(value = code != null, interactionSource = interactions, indication = null, role = Role.Switch, onValueChange = onAsk)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.lan_web_share_protect),
+                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                modifier = Modifier.weight(1f),
+            )
+            if (code != null && !state.isCodeBlocked) {
+                // Figure by figure for who listens to the screen, not a number of thousands
+                val spoken = code.toList().joinToString(" ")
+                Text(
+                    text = code,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = EditorStyle().copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, color = Notee.colors.accent),
+                    modifier = Modifier.semantics { contentDescription = spoken },
+                )
+            }
+            SettingsSwitch(checked = code != null)
+        }
+        if (code != null) Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(if (state.isCodeBlocked) Res.string.lan_web_share_code_blocked else Res.string.lan_web_share_code_hint),
+                style = NoteeStyle().copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = if (state.isCodeBlocked) Notee.colors.error else Notee.colors.textMuted,
+                ),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (state.isCodeBlocked) SmallActionButton(stringResource(Res.string.lan_web_share_new_code), emphasized = true) { onAsk(true) }
+        }
     }
 }
 

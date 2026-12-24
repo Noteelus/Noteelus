@@ -2580,7 +2580,7 @@
     <string name="lan_web_share_menu">Share by link / QR code</string>
     <string name="lan_web_share_disk_menu">Share a file from disk by link / QR code</string>
     <string name="lan_web_share_title">Share on this network</string>
-    <string name="lan_web_share_how">Scan the code, or open the link in any browser, on the same Wi-Fi. Noteelus is not needed.</string>
+    <string name="lan_web_share_how">Scan the QR code, or open the link in any browser, on the same Wi-Fi. Noteelus is not needed.</string>
     <string name="lan_web_share_keep_open">The link works while this window stays on the screen, for ten minutes. The file travels unencrypted on the network: avoid public Wi-Fi.</string>
     <string name="lan_web_share_from_encrypted">This comes from an encrypted container. The other person receives it unencrypted.</string>
     <string name="lan_web_share_no_network">No local network found. Connect this device to the same Wi-Fi as the other person, then try again.</string>
@@ -2590,6 +2590,14 @@
     <string name="lan_web_share_waiting">Waiting for the other person…</string>
     <string name="lan_web_share_running">Download in progress…</string>
     <string name="lan_web_share_page_keep_open">This page works while the share is open on the sender’s device.</string>
+    <string name="lan_web_share_protect">Protect with a 4-digit code</string>
+    <string name="lan_web_share_code_hint">Give this code to the other person: the page asks for it before it shows the files.</string>
+    <string name="lan_web_share_code_blocked">Too many wrong codes. Give the other person a new one.</string>
+    <string name="lan_web_share_new_code">New code</string>
+    <string name="lan_web_share_page_code">Enter the 4-digit code shown on the sender’s device.</string>
+    <string name="lan_web_share_page_code_enter">Continue</string>
+    <string name="lan_web_share_page_code_wrong">Wrong code.</string>
+    <string name="lan_web_share_page_code_blocked">Too many tries. Ask the sender for a new code.</string>
     <plurals name="lan_web_share_done"><item quantity="one">Downloaded %1$d time</item><item quantity="other">Downloaded %1$d times</item></plurals>
     <string name="lan_receive_destination_label">Save to</string>
     <string name="lan_receive_dest_disk">Save to disk</string>

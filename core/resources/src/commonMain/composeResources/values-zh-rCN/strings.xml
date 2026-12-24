@@ -2556,6 +2556,14 @@
     <string name="lan_web_share_waiting">正在等待对方…</string>
     <string name="lan_web_share_running">正在下载…</string>
     <string name="lan_web_share_page_keep_open">发送方设备上的分享保持开启时，此页面有效。</string>
+    <string name="lan_web_share_protect">使用 4 位数字码保护</string>
+    <string name="lan_web_share_code_hint">请将此数字码告诉对方：网页会先要求输入，然后才显示文件。</string>
+    <string name="lan_web_share_code_blocked">错误次数过多。请给对方一个新的数字码。</string>
+    <string name="lan_web_share_new_code">新数字码</string>
+    <string name="lan_web_share_page_code">请输入发送方设备上显示的 4 位数字码。</string>
+    <string name="lan_web_share_page_code_enter">继续</string>
+    <string name="lan_web_share_page_code_wrong">数字码错误。</string>
+    <string name="lan_web_share_page_code_blocked">尝试次数过多。请向发送方索取新的数字码。</string>
     <plurals name="lan_web_share_done"><item quantity="other">已下载 %1$d 次</item></plurals>
     <string name="lan_receive_destination_label">保存到</string>
     <string name="lan_receive_dest_disk">保存到磁盘</string>

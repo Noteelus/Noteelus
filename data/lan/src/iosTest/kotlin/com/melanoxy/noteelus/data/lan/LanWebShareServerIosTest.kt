@@ -24,7 +24,7 @@ class LanWebShareServerIosTest {
     fun itGivesAPageAndAFileAndOutlivesAReaderThatLeaves() = runBlocking {
         val bytes = ByteArray(8_000_000) { (it % 251).toByte() }
         val files = listOf(LanSharedFile("photo.jpg", bytes.size.toLong()) { ByteArrayRandomAccessSource(bytes) })
-        val session = LanWebShareServer({ "127.0.0.1" }).open(files, LanSharePageTexts("en", "A file for you", "Download", "Keep it open", { "$it" }))
+        val session = LanWebShareServer({ "127.0.0.1" }).open(files, LanSharePageTexts("en", "A file for you", "Download", "Keep it open", "Enter the code", "Continue", "Wrong code", "Blocked", { "$it" }))
         val url = assertIs<LanWebShareOffer.Serving>(session.offer).url
         val port = url.substringAfterLast(':').substringBefore('/').toInt()
         val path = "/" + url.substringAfterLast('/')

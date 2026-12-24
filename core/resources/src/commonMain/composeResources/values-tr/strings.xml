@@ -2577,7 +2577,7 @@
     <string name="lan_web_share_menu">Bağlantı / QR kodu ile paylaş</string>
     <string name="lan_web_share_disk_menu">Diskten bir dosyayı bağlantı / QR kodu ile paylaş</string>
     <string name="lan_web_share_title">Bu ağda paylaş</string>
-    <string name="lan_web_share_how">Aynı Wi-Fi ağında kodu tarayın veya bağlantıyı bir tarayıcıda açın. Noteelus gerekmez.</string>
+    <string name="lan_web_share_how">Aynı Wi-Fi ağında QR kodunu tarayın veya bağlantıyı bir tarayıcıda açın. Noteelus gerekmez.</string>
     <string name="lan_web_share_keep_open">Bağlantı, bu pencere ekranda kaldığı sürece on dakika çalışır. Dosya ağda şifrelenmeden iletilir: herkese açık Wi-Fi ağlarından kaçının.</string>
     <string name="lan_web_share_from_encrypted">Bu içerik şifreli bir kapsayıcıdan geliyor. Diğer kişi onu şifresiz alır.</string>
     <string name="lan_web_share_no_network">Yerel ağ bulunamadı. Bu cihazı diğer kişiyle aynı Wi-Fi ağına bağlayıp tekrar deneyin.</string>
@@ -2587,6 +2587,14 @@
     <string name="lan_web_share_waiting">Diğer kişi bekleniyor…</string>
     <string name="lan_web_share_running">İndiriliyor…</string>
     <string name="lan_web_share_page_keep_open">Bu sayfa, gönderenin cihazında paylaşım açık olduğu sürece çalışır.</string>
+    <string name="lan_web_share_protect">4 haneli kodla koru</string>
+    <string name="lan_web_share_code_hint">Bu kodu diğer kişiye verin: sayfa, dosyaları göstermeden önce bu kodu ister.</string>
+    <string name="lan_web_share_code_blocked">Çok fazla yanlış kod girildi. Diğer kişiye yeni bir kod verin.</string>
+    <string name="lan_web_share_new_code">Yeni kod</string>
+    <string name="lan_web_share_page_code">Gönderenin cihazında görünen 4 haneli kodu girin.</string>
+    <string name="lan_web_share_page_code_enter">Devam</string>
+    <string name="lan_web_share_page_code_wrong">Kod yanlış.</string>
+    <string name="lan_web_share_page_code_blocked">Çok fazla deneme yapıldı. Gönderenden yeni bir kod isteyin.</string>
     <plurals name="lan_web_share_done"><item quantity="one">%1$d kez indirildi</item><item quantity="other">%1$d kez indirildi</item></plurals>
     <string name="lan_receive_destination_label">Kaydedilecek yer</string>
     <string name="lan_receive_dest_disk">Diske kaydet</string>

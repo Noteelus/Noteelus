@@ -45,7 +45,9 @@ Quand l'autre personne est sur le même Wi-Fi, elle peut télécharger un fichie
 2. L'autre personne scanne le QR code, ou ouvre le lien dans n'importe quel navigateur, puis clique sur **Télécharger**. Une note arrive en PDF, accompagnée de ses pièces jointes.
 3. Gardez la fenêtre ouverte jusqu'à la fin du téléchargement. Le lien ne fonctionne plus dès que vous la fermez, ou après dix minutes.
 
+Pour protéger le téléchargement, activez **Protéger par un code à 4 chiffres** dans la fenêtre. La page demande alors le code avant de montrer les fichiers. Donnez ce code à l'autre personne : après cinq essais ratés il est bloqué, et la fenêtre en propose un nouveau.
+
 Il n'y a pas de limite de taille. Cela fonctionne depuis Mac, Windows, Linux, Android, iPhone et iPad. La version web ne peut pas envoyer de fichiers ainsi, car une page web ne peut pas recevoir de connexions.
 
 > [!warning] Sur un réseau de confiance
-> Le fichier circule en clair sur le réseau local. Évitez les Wi-Fi publics. Beaucoup de réseaux invités empêchent aussi les appareils de se joindre : le lien ne s'ouvre alors pas.
+> Le fichier circule en clair sur le réseau local, même avec un code. Évitez les Wi-Fi publics. Beaucoup de réseaux invités empêchent aussi les appareils de se joindre : le lien ne s'ouvre alors pas.

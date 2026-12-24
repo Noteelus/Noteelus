@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.292] - 2026-12-24
+- Sharing: a file shared by link or QR code can be protected with a 4-digit code. The page asks for it before it shows the files, and five wrong tries block it until you give a new one.
+
 ## [1.0.291] - 2026-12-24
 - Sharing: **Share by link / QR code** gives a file or a note to someone on the same Wi-Fi who does not have Noteelus. They scan the code or open the link in a browser and download it from your device. A note arrives as a PDF with its attached files. No size limit. From Mac, Windows, Linux, Android, iPhone and iPad.
 - Sharing between two Noteelus devices: files saved to the disk no longer have a size limit (150 MB before). They go from disk to disk, and the free space is checked first. Both devices need this version.
