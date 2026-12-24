@@ -346,16 +346,28 @@ val RestartPlaybackIcon: ImageVector by lazy {
         viewportHeight = 24f,
     ).apply {
         path(
-            fill = SolidColor(Color.Black),
+            fill = SolidColor(Color.Transparent),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
             pathBuilder = {
-                moveTo(5.5f, 6f)
-                lineTo(7.7f, 6f)
-                lineTo(7.7f, 18f)
-                lineTo(5.5f, 18f)
-                close()
-                moveTo(18.5f, 6.2f)
-                lineTo(9.5f, 12f)
-                lineTo(18.5f, 17.8f)
+                moveTo(5.13f, 7.71f)
+                arcTo(8.1f, 8.1f, 0f, isMoreThanHalf = true, isPositiveArc = true, 5.29f, 16.53f)
+                moveTo(5.13f, 3.71f)
+                lineTo(5.13f, 7.71f)
+                lineTo(9.13f, 7.71f)
+            },
+        )
+        path(
+            fill = SolidColor(Color.Black),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 0.9f,
+            strokeLineJoin = StrokeJoin.Round,
+            pathBuilder = {
+                moveTo(10.6f, 9.0f)
+                lineTo(15.6f, 12.0f)
+                lineTo(10.6f, 15.0f)
                 close()
             },
         )
