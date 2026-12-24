@@ -41,8 +41,8 @@ jobs:
 
       - name: Publish snap to Snap Store
         if: env.HAS_SNAP_CREDS == 'true'
-        uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1.2.0
-        with:
-          store_login: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-          snap: ${{ steps.snap.outputs.snap }}
-          release: ${{ inputs.release_channel || 'stable' }}
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          SNAP_FILE: ${{ steps.snap.outputs.snap }}
+          RELEASE_CHANNEL: ${{ inputs.release_channel || 'stable' }}
+        run: /snap/bin/snapcraft upload --release="$RELEASE_CHANNEL" "$SNAP_FILE"
