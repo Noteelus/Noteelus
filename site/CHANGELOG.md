@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.297] - 2026-12-24
+- Screenshot editor: the Highlighter tool now reads text lines on the screenshot. It shows a live vertical capsule preview sized to the line under the pointer, locks smoothly along the line when dragging horizontally, highlights a word on double-click, and uses Option (Alt on Windows/Linux) for a free rectangle.
+- Mac: clicking a file or link in the tray popover or hover preview opens Finder or your browser without bringing Noteelus's hidden main window in front of other apps.
+
 ## [1.0.296] - 2026-12-24
 - Tablet mode: the bottom bar and its orange switch are gone. The rail of the panel stays at the left edge of the window, and its first button opens the list of notes and closes it. Beside a single pane the list is a card. Over the editor and the note it opens attached to the rail, as on a phone.
 - Tablet mode: going from the note to the editor or to both is quicker on a long note, and dragging the bar between them is smoother.
