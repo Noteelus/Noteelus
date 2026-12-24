@@ -88,6 +88,10 @@ private class RecordingCapturePlatform(
     override fun endBackgroundCapture(restorePreviousApp: Boolean) {
         events += "endBg:$restorePreviousApp"
     }
+
+    override fun endBackgroundCaptureForExternalApp() {
+        events += "endBgExternal"
+    }
 }
 
 class BackgroundCaptureSessionControllerTest {
@@ -205,5 +209,41 @@ class BackgroundCaptureSessionControllerTest {
             listOf("isAppFrontmost:false", "rememberPrev", "beginBg", "reactivatePrev", "endBg:true"),
             platform.events,
         )
+    }
+
+    @Test
+    fun endForExternalAppEndsBackgroundSessionWithoutOpeningMainWindowOrRestoringTwice() {
+        val platform = RecordingCapturePlatform(appFrontmost = false)
+        val session = BackgroundCaptureSessionController(platform)
+
+        session.onPopoverOpening()
+        assertTrue(session.hasActiveSession)
+
+        session.endForExternalApp()
+        assertFalse(session.hasActiveSession)
+        assertEquals(
+            listOf("isAppFrontmost:false", "rememberPrev", "beginBg", "endBgExternal"),
+            platform.events,
+        )
+
+        session.onPopoverDismissed(hasOtherActiveOverlays = false)
+        assertFalse(session.hasActiveSession)
+        assertEquals(
+            listOf("isAppFrontmost:false", "rememberPrev", "beginBg", "endBgExternal"),
+            platform.events,
+        )
+    }
+
+    @Test
+    fun endForExternalAppWhenInactiveIsNoOp() {
+        val platform = RecordingCapturePlatform(appFrontmost = true)
+        val session = BackgroundCaptureSessionController(platform)
+
+        session.onPopoverOpening()
+        assertFalse(session.hasActiveSession)
+
+        session.endForExternalApp()
+        assertFalse(session.hasActiveSession)
+        assertEquals(listOf("isAppFrontmost:true"), platform.events)
     }
 }

@@ -151,6 +151,10 @@ class MacCapturePlatform : ForwardingVideoCapturePlatform {
         lib?.ncap_end_background_capture(if (restorePreviousApp) 1 else 0)
     }
 
+    override fun endBackgroundCaptureForExternalApp() {
+        lib?.ncap_end_background_capture(2)
+    }
+
     override fun configureOverlayWindow(windowTitle: String, isScreenOverlay: Boolean) {
         lib?.ncap_configure_overlay_window(windowTitle, if (isScreenOverlay) 1 else 0)
     }

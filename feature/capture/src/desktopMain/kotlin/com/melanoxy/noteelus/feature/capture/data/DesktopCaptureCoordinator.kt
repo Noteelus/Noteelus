@@ -1570,17 +1570,27 @@ class DesktopCaptureCoordinator(
         return false
     }
 
-    private fun openClipboardUrl(url: String) {
+    internal fun openClipboardUrl(url: String) {
         val normalized = normalizePreviewUrl(url) ?: return
         _uiState.update { it.copy(popoverVisible = false, clipboardPaletteVisible = false) }
-        backgroundSession.end(restorePreviousApp = false)
-        scope.launch(Dispatchers.IO) { openClipboardExternalUrl(normalized) }
+        val hadBgSession = backgroundSession.hasActiveSession
+        backgroundSession.endForExternalApp()
+        scope.launch(Dispatchers.IO) {
+            if (!openClipboardExternalUrl(normalized) && hadBgSession) {
+                platform.reactivatePreviousFrontApp()
+            }
+        }
     }
 
-    private fun revealClipboardFile(path: String) {
+    internal fun revealClipboardFile(path: String) {
         _uiState.update { it.copy(popoverVisible = false, clipboardPaletteVisible = false) }
-        backgroundSession.end(restorePreviousApp = false)
-        scope.launch(Dispatchers.IO) { revealFileInFileManager(path) }
+        val hadBgSession = backgroundSession.hasActiveSession
+        backgroundSession.endForExternalApp()
+        scope.launch(Dispatchers.IO) {
+            if (!revealFileInFileManager(path) && hadBgSession) {
+                platform.reactivatePreviousFrontApp()
+            }
+        }
     }
 
     private fun openExpandedClipboardPreview(entry: ClipboardEntry) {

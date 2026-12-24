@@ -112,6 +112,10 @@ private class FakeNativeSelectorPlatform(
         bgEvents += "endBg:$restorePreviousApp"
     }
 
+    override fun endBackgroundCaptureForExternalApp() {
+        bgEvents += "endBgExternal"
+    }
+
     override fun createTray(
         normalIconPath: String,
         recordingIconPath: String,
@@ -616,6 +620,21 @@ class NativeCaptureOverlayTest {
     }
 
     @Test
+    fun revealClipboardFileFromBackgroundTrayEndsSessionForExternalAppWithoutOpeningMainWindow() = runBlocking {
+        fakePlatform.appFrontmost = false
+
+        coordinator.openCapturePopover()
+        assertTrue(coordinator.uiState.value.popoverVisible)
+
+        coordinator.revealClipboardFile("/nonexistent-noteelus-test-dir/capture.mp4")
+
+        assertFalse(coordinator.uiState.value.popoverVisible)
+        assertTrue(fakePlatform.bgEvents.contains("endBgExternal"))
+        assertFalse(fakePlatform.bgEvents.contains("endBg:false"))
+        awaitCondition { fakePlatform.bgEvents.contains("reactivatePrev") }
+    }
+
+    @Test
     fun macOsNativeDylibLoadsAndVisionOcrIsFast() {
         val os = System.getProperty("os.name").orEmpty().lowercase()
         if ("mac" !in os) return
@@ -625,6 +644,7 @@ class NativeCaptureOverlayTest {
         assertTrue(mac.supportsNativeRegionSelector, "Native region selector should be supported on macOS")
         // Cancelling when no selector session is active must be a safe no-op
         mac.cancelNativeRegionSelector()
+        mac.endBackgroundCaptureForExternalApp()
 
         mac.warmupOcr()
         val pngFile = File(tempDir, "ocr-smoke.png")

@@ -70,9 +70,18 @@ internal class BackgroundCaptureSessionController(
     }
 
     fun end(restorePreviousApp: Boolean) {
+        popoverOpenedFromBackground = false
         if (isActive) {
             isActive = false
             platform.endBackgroundCapture(restorePreviousApp)
+        }
+    }
+
+    fun endForExternalApp() {
+        popoverOpenedFromBackground = false
+        if (isActive) {
+            isActive = false
+            platform.endBackgroundCaptureForExternalApp()
         }
     }
 }

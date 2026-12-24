@@ -418,6 +418,7 @@ static pid_t gPrevFrontAppPid = 0;
 static uint64_t gBgSessionGen = 0;
 static BOOL gBgSessionActive = NO;
 static BOOL gAutoSuppressedMainOnOverlayClick = NO;
+static BOOL gRestoreHiddenMainOnResign = NO;
 static CFAbsoluteTime gExplicitMainOpenUntil = 0.0;
 
 static BOOL ncap_is_capture_window_title(NSString *title) {
@@ -524,6 +525,7 @@ static void ncap_install_overlay_activation_guard_on_main(void) {
                          queue:[NSOperationQueue mainQueue]
                     usingBlock:^(__unused NSNotification *note) {
             if (CFAbsoluteTimeGetCurrent() < gExplicitMainOpenUntil) {
+                gRestoreHiddenMainOnResign = NO;
                 return;
             }
             if (gBgSessionActive) {
@@ -559,8 +561,9 @@ static void ncap_install_overlay_activation_guard_on_main(void) {
                 if (gHiddenMainWindows.count > 0) {
                     gAutoSuppressedMainOnOverlayClick = YES;
                 }
-            } else if (gAutoSuppressedMainOnOverlayClick) {
+            } else if (gAutoSuppressedMainOnOverlayClick || gRestoreHiddenMainOnResign) {
                 gAutoSuppressedMainOnOverlayClick = NO;
+                gRestoreHiddenMainOnResign = NO;
                 ncap_restore_hidden_main_windows_on_main();
             }
         }];
@@ -569,8 +572,9 @@ static void ncap_install_overlay_activation_guard_on_main(void) {
                         object:NSApp
                          queue:[NSOperationQueue mainQueue]
                     usingBlock:^(__unused NSNotification *note) {
-            if (!gBgSessionActive && gAutoSuppressedMainOnOverlayClick) {
+            if (!gBgSessionActive && (gAutoSuppressedMainOnOverlayClick || gRestoreHiddenMainOnResign)) {
                 gAutoSuppressedMainOnOverlayClick = NO;
+                gRestoreHiddenMainOnResign = NO;
                 ncap_restore_hidden_main_windows_on_main();
             }
         }];
@@ -583,6 +587,7 @@ void ncap_begin_background_capture(void) {
         gBgSessionGen++;
         gBgSessionActive = YES;
         gAutoSuppressedMainOnOverlayClick = NO;
+        gRestoreHiddenMainOnResign = NO;
         ncap_hide_visible_main_windows_on_main();
     });
 }
@@ -616,8 +621,38 @@ void ncap_end_background_capture(int32_t restorePrevApp) {
         uint64_t gen = ++gBgSessionGen;
         gBgSessionActive = NO;
         gAutoSuppressedMainOnOverlayClick = NO;
+        gRestoreHiddenMainOnResign = NO;
         if (restorePrevApp == 0) {
             gExplicitMainOpenUntil = CFAbsoluteTimeGetCurrent() + 0.6;
+            ncap_restore_hidden_main_windows_on_main();
+            return;
+        }
+        if (restorePrevApp == 2) {
+            NSRunningApplication *curFront = [NSWorkspace sharedWorkspace].frontmostApplication;
+            BOOL isFrontmost = [NSApp isActive] || (curFront && curFront.processIdentifier == getpid());
+            if (isFrontmost && gHiddenMainWindows.count > 0) {
+                gRestoreHiddenMainOnResign = YES;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1200 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+                    if (gBgSessionGen == gen && !gBgSessionActive && gRestoreHiddenMainOnResign) {
+                        NSRunningApplication *stillFront = [NSWorkspace sharedWorkspace].frontmostApplication;
+                        BOOL stillActive = [NSApp isActive] || (stillFront && stillFront.processIdentifier == getpid());
+                        if (stillActive && gPrevFrontAppPid > 0 && gPrevFrontAppPid != getpid()) {
+                            NSRunningApplication *prevApp = [NSRunningApplication runningApplicationWithProcessIdentifier:gPrevFrontAppPid];
+                            ncap_activate_prev_app_on_main(prevApp);
+                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(150 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+                                if (gBgSessionGen == gen && !gBgSessionActive && !gAutoSuppressedMainOnOverlayClick && gRestoreHiddenMainOnResign) {
+                                    gRestoreHiddenMainOnResign = NO;
+                                    ncap_restore_hidden_main_windows_on_main();
+                                }
+                            });
+                        } else {
+                            gRestoreHiddenMainOnResign = NO;
+                            ncap_restore_hidden_main_windows_on_main();
+                        }
+                    }
+                });
+                return;
+            }
             ncap_restore_hidden_main_windows_on_main();
             return;
         }
@@ -627,7 +662,7 @@ void ncap_end_background_capture(int32_t restorePrevApp) {
                 NSRunningApplication *prevApp = [NSRunningApplication runningApplicationWithProcessIdentifier:gPrevFrontAppPid];
                 ncap_activate_prev_app_on_main(prevApp);
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(80 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
-                    if (gBgSessionGen == gen && !gBgSessionActive && !gAutoSuppressedMainOnOverlayClick) {
+                    if (gBgSessionGen == gen && !gBgSessionActive && !gAutoSuppressedMainOnOverlayClick && !gRestoreHiddenMainOnResign) {
                         ncap_restore_hidden_main_windows_on_main();
                     }
                 });
