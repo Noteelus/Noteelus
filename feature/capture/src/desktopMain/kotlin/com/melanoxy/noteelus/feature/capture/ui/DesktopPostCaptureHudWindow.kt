@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -42,8 +42,8 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowHeightExtra
 import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowPadding
 import com.melanoxy.noteelus.core.designsystem.window.CaptureWindowShadowWidthExtra
-import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
-import com.melanoxy.noteelus.data.capture.CaptureWriteResult
+import com.melanoxy.noteelus.feature.capture.data.CaptureDestinationKind
+import com.melanoxy.noteelus.feature.capture.data.CaptureWriteResult
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault

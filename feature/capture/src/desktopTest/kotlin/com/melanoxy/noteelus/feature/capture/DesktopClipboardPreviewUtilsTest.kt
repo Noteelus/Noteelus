@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.feature.capture
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,13 +16,13 @@ import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.database.model.DarkBackground
 import com.melanoxy.noteelus.core.database.model.ThemeMode
-import com.melanoxy.noteelus.ui.capture.ClipboardHoverPreviewCard
-import com.melanoxy.noteelus.ui.capture.computeExpandedPreviewSizeDp
-import com.melanoxy.noteelus.ui.capture.countSearchMatches
-import com.melanoxy.noteelus.ui.capture.extractUrlHost
-import com.melanoxy.noteelus.ui.capture.extractUrlSpans
-import com.melanoxy.noteelus.ui.capture.normalizePreviewUrl
-import com.melanoxy.noteelus.ui.capture.shouldOfferExpandInHover
+import com.melanoxy.noteelus.feature.capture.ui.ClipboardHoverPreviewCard
+import com.melanoxy.noteelus.feature.capture.ui.computeExpandedPreviewSizeDp
+import com.melanoxy.noteelus.feature.capture.ui.countSearchMatches
+import com.melanoxy.noteelus.feature.capture.ui.extractUrlHost
+import com.melanoxy.noteelus.feature.capture.ui.extractUrlSpans
+import com.melanoxy.noteelus.feature.capture.ui.normalizePreviewUrl
+import com.melanoxy.noteelus.feature.capture.ui.shouldOfferExpandInHover
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme

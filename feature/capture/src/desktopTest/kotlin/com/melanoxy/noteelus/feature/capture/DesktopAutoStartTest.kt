@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.feature.capture
 
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.core.platform.DesktopMediaEditorEngine
@@ -6,13 +6,18 @@ import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.NoteeManagerImpl
-import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
-import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
-import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
-import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
-import com.melanoxy.noteelus.data.capture.DesktopWebClipService
-import com.melanoxy.noteelus.data.capture.NoOpDesktopCapturePlatform
+import com.melanoxy.noteelus.feature.capture.data.AutoStartCommandResult
+import com.melanoxy.noteelus.feature.capture.data.CaptureNoteWriter
+import com.melanoxy.noteelus.feature.capture.data.DesktopAutoStart
+import com.melanoxy.noteelus.feature.capture.data.DesktopAutoStartOs
+import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureBridge
+import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureCoordinator
+import com.melanoxy.noteelus.feature.capture.data.DesktopCapturePlatform
+import com.melanoxy.noteelus.feature.capture.data.DesktopWebClipService
+import com.melanoxy.noteelus.feature.capture.data.MacLoginItemBridge
+import com.melanoxy.noteelus.feature.capture.data.NoOpDesktopCapturePlatform
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
+import com.melanoxy.noteelus.feature.capture.data.WindowsAutoStartRegistryBridge
 import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp

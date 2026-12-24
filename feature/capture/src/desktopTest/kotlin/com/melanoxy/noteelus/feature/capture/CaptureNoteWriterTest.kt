@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.feature.capture
 
-import com.melanoxy.noteelus.data.capture.CaptureDestination
-import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
-import com.melanoxy.noteelus.data.capture.CaptureWriteResult
+import com.melanoxy.noteelus.feature.capture.data.CaptureDestination
+import com.melanoxy.noteelus.feature.capture.data.CaptureNoteWriter
+import com.melanoxy.noteelus.feature.capture.data.CaptureWriteResult
 import com.melanoxy.noteelus.testing.core.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp

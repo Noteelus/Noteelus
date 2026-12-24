@@ -1,6 +1,6 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.feature.capture
 
-import com.melanoxy.noteelus.data.capture.WebClipArticleExtractor
+import com.melanoxy.noteelus.feature.capture.data.WebClipArticleExtractor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

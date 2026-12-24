@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
 import com.melanoxy.noteelus.core.platform.isWebUrl
 import com.melanoxy.noteelus.core.notee.NoteeWebClipCrop
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
 import com.melanoxy.noteelus.core.notee.NoteeWebClipMode
 import com.melanoxy.noteelus.core.notee.extractDomainFromUrl
-import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
+import com.melanoxy.noteelus.feature.capture.ui.RegionSelectionResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.java.Java
 import io.ktor.client.plugins.HttpTimeout

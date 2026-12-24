@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
 import com.melanoxy.noteelus.core.notee.extractDomainFromUrl
 

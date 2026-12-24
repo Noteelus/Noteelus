@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas

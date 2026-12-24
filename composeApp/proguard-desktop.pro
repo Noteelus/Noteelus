@@ -66,7 +66,7 @@
 # Keychain & Agenda (@Serializable models + JNA Carbon/CoreGraphics/Win32 structures & callbacks)
 -keep class com.melanoxy.noteelus.data.keychain.** { *; }
 -keep class com.melanoxy.noteelus.data.agenda.** { *; }
--keep class com.melanoxy.noteelus.data.capture.** { *; }
+-keep class com.melanoxy.noteelus.feature.capture.data.** { *; }
 -keep class com.melanoxy.noteelus.data.mcp.** { *; }
 -keep class com.melanoxy.noteelus.data.semantic.** { *; }
 # The same classes where the split into modules put them: a pattern for a package that came

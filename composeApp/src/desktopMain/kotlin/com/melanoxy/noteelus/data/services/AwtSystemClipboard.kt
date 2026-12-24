@@ -40,7 +40,7 @@ class AwtSystemClipboard : SystemClipboard {
             "mac" in os -> copyMacConcealed(text)
             "win" in os -> copyWindowsConcealed(text)
             "linux" in os -> {
-                com.melanoxy.noteelus.data.capture.LinuxCapturePlatform.recordConcealedClipboardText(text)
+                com.melanoxy.noteelus.feature.capture.data.LinuxCapturePlatform.recordConcealedClipboardText(text)
                 false
             }
             else -> false

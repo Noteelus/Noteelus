@@ -1,12 +1,12 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import com.melanoxy.noteelus.data.capture.AnnotationStrokeSize
-import com.melanoxy.noteelus.data.capture.AnnotationTool
-import com.melanoxy.noteelus.data.capture.FreehandPoint
-import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
-import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
+import com.melanoxy.noteelus.feature.capture.data.AnnotationStrokeSize
+import com.melanoxy.noteelus.feature.capture.data.AnnotationTool
+import com.melanoxy.noteelus.feature.capture.data.FreehandPoint
+import com.melanoxy.noteelus.feature.capture.data.ScreenshotAnnotation
+import com.melanoxy.noteelus.feature.capture.data.ScreenshotAnnotationRenderer
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos

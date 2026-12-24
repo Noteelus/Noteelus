@@ -155,7 +155,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.core.common.PlatformOs
-import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
+import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureBridge
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveSync

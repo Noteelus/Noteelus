@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -67,7 +67,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 @Composable
-internal fun ClipboardHistoryListContent(
+fun ClipboardHistoryListContent(
     entries: List<ClipboardEntry>,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -465,7 +465,7 @@ private fun ClipboardEntryRow(
 }
 
 @Composable
-internal fun SmallActionChip(
+fun SmallActionChip(
     label: String,
     isActive: Boolean,
     onClick: () -> Unit,

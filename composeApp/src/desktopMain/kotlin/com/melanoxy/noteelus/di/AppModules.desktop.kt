@@ -241,11 +241,11 @@ actual fun platformModule() = module {
             DesktopLanTransport(settings = get(), scope = get())
         }
     }
-    single<com.melanoxy.noteelus.data.capture.DesktopCapturePlatform> {
-        com.melanoxy.noteelus.data.capture.DesktopCapturePlatformFactory.create()
+    single<com.melanoxy.noteelus.feature.capture.data.DesktopCapturePlatform> {
+        com.melanoxy.noteelus.feature.capture.data.DesktopCapturePlatformFactory.create()
     }
     single {
-        com.melanoxy.noteelus.data.capture.DesktopWebClipService(
+        com.melanoxy.noteelus.feature.capture.data.DesktopWebClipService(
             platform = get(),
             noteWriter = get(),
         )
@@ -254,7 +254,7 @@ actual fun platformModule() = module {
         if (System.getProperty(DRIVE_SWITCH) == "off") {
             com.melanoxy.noteelus.core.platform.UnavailableWebClipRefresher
         } else {
-            com.melanoxy.noteelus.data.capture.DesktopWebClipRefresher(
+            com.melanoxy.noteelus.feature.capture.data.DesktopWebClipRefresher(
                 platform = get(),
                 webClipService = get(),
                 noteRepository = get(),

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -108,14 +108,14 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
-import com.melanoxy.noteelus.data.capture.AnnotationBackgroundPreset
-import com.melanoxy.noteelus.data.capture.AnnotationBackgroundSpec
-import com.melanoxy.noteelus.data.capture.AnnotationStrokeSize
-import com.melanoxy.noteelus.data.capture.AnnotationTool
-import com.melanoxy.noteelus.data.capture.FreehandPoint
-import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
-import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
-import com.melanoxy.noteelus.data.capture.computeAnnotationBackgroundLayout
+import com.melanoxy.noteelus.feature.capture.data.AnnotationBackgroundPreset
+import com.melanoxy.noteelus.feature.capture.data.AnnotationBackgroundSpec
+import com.melanoxy.noteelus.feature.capture.data.AnnotationStrokeSize
+import com.melanoxy.noteelus.feature.capture.data.AnnotationTool
+import com.melanoxy.noteelus.feature.capture.data.FreehandPoint
+import com.melanoxy.noteelus.feature.capture.data.ScreenshotAnnotation
+import com.melanoxy.noteelus.feature.capture.data.ScreenshotAnnotationRenderer
+import com.melanoxy.noteelus.feature.capture.data.computeAnnotationBackgroundLayout
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.platform.FileStorageManager

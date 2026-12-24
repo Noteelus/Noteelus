@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
-import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
+import com.melanoxy.noteelus.feature.capture.ui.CaptureOverlayPurpose
+import com.melanoxy.noteelus.feature.capture.ui.RegionSelectionResult
 import org.jetbrains.skia.Bitmap as SkiaBitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType

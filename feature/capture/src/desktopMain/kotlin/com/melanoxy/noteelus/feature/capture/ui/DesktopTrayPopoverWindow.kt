@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -69,11 +69,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
-import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
+import com.melanoxy.noteelus.feature.capture.data.CaptureDestinationKind
 import com.melanoxy.noteelus.core.platform.CaptureShortcutAction
-import com.melanoxy.noteelus.data.capture.DesktopCaptureSettingsSnapshot
-import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
-import com.melanoxy.noteelus.data.capture.TrayAnchorRect
+import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureSettingsSnapshot
+import com.melanoxy.noteelus.feature.capture.data.DesktopGlobalHotkeyRegistry
+import com.melanoxy.noteelus.feature.capture.data.TrayAnchorRect
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
@@ -240,7 +240,7 @@ internal fun DesktopTrayPopoverWindow(
 }
 
 @Composable
-internal fun TrayPopoverCardContent(
+fun TrayPopoverCardContent(
     activeTab: Int,
     onActiveTabChange: (Int) -> Unit,
     isRecording: Boolean,

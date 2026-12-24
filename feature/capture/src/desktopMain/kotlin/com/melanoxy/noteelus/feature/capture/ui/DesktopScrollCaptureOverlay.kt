@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,11 +38,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
-import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
-import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
-import com.melanoxy.noteelus.data.capture.ScrollFrame
-import com.melanoxy.noteelus.data.capture.ScrollStitcher
-import com.melanoxy.noteelus.data.capture.StitchStepResult
+import com.melanoxy.noteelus.feature.capture.data.DesktopCapturePlatform
+import com.melanoxy.noteelus.feature.capture.data.DesktopGlobalHotkeyRegistry
+import com.melanoxy.noteelus.feature.capture.data.ScrollFrame
+import com.melanoxy.noteelus.feature.capture.data.ScrollStitcher
+import com.melanoxy.noteelus.feature.capture.data.StitchStepResult
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

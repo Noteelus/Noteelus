@@ -286,59 +286,6 @@ val selfTestResources = tasks.register<Sync>("selfTestResources") {
 }
 kotlin.sourceSets.getByName("desktopMain").resources.srcDir(selfTestResources)
 
-val macAvResourcesDir = layout.buildDirectory.dir("generated/macAvResources")
-val macAvSource = file("src/desktopMain/native/macos/noteelus_avplayer.m")
-val compileMacAvPlayerDylib = tasks.register<Exec>("compileMacAvPlayerDylib") {
-    onlyIf { System.getProperty("os.name").lowercase().contains("mac") }
-    inputs.file(macAvSource)
-    outputs.dir(macAvResourcesDir)
-    doFirst {
-        macAvResourcesDir.get().dir("macos").asFile.mkdirs()
-    }
-    val outDylib = macAvResourcesDir.get().file("macos/libnoteelus_avplayer.dylib").asFile.absolutePath
-    commandLine(
-        "sh",
-        "-c",
-        """
-        clang -Wall -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -shared -fobjc-arc -O2 \
-            -framework Foundation -framework AVFoundation -framework CoreMedia -framework CoreVideo \
-            -framework CoreGraphics -framework CoreImage -framework QuartzCore \
-            -install_name @rpath/libnoteelus_avplayer.dylib \
-            "${macAvSource.absolutePath}" -o "$outDylib" && \
-        codesign --force --sign - "$outDylib"
-        """.trimIndent(),
-    )
-}
-kotlin.sourceSets.getByName("desktopMain").resources.srcDir(compileMacAvPlayerDylib.map { macAvResourcesDir.get() })
-
-val macCaptureResourcesDir = layout.buildDirectory.dir("generated/macCaptureResources")
-val macCaptureSource = file("src/desktopMain/native/macos/noteelus_capture.m")
-val compileMacCaptureDylib = tasks.register<Exec>("compileMacCaptureDylib") {
-    onlyIf { System.getProperty("os.name").lowercase().contains("mac") }
-    inputs.file(macCaptureSource)
-    outputs.dir(macCaptureResourcesDir)
-    doFirst {
-        macCaptureResourcesDir.get().dir("macos").asFile.mkdirs()
-    }
-    val outDylib = macCaptureResourcesDir.get().file("macos/libnoteelus_capture.dylib").asFile.absolutePath
-    commandLine(
-        "sh",
-        "-c",
-        """
-        clang -Wall -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -shared -fobjc-arc -O2 \
-            -framework Foundation -framework AppKit -framework CoreGraphics -framework Carbon -framework AVFoundation \
-            -framework CoreMedia -framework CoreVideo -framework AudioToolbox -framework Vision \
-            -framework WebKit -framework QuartzCore -framework ImageIO -framework UserNotifications \
-            -framework CoreText \
-            -weak_framework ScreenCaptureKit -weak_framework ServiceManagement \
-            -install_name @rpath/libnoteelus_capture.dylib \
-            "${macCaptureSource.absolutePath}" -o "$outDylib" && \
-        codesign --force --sign - "$outDylib"
-        """.trimIndent(),
-    )
-}
-kotlin.sourceSets.getByName("desktopMain").resources.srcDir(compileMacCaptureDylib.map { macCaptureResourcesDir.get() })
-
 // The desktop app carries the Android .apk as a standalone resource file under
 // $APPDIR/resources/install/Noteelus.apk.bin (outside composeApp-desktop.jar) to hand to a phone
 // (Réglages > Installer sur mon téléphone). Keeping it outside the JAR shrinks composeApp-desktop.jar,

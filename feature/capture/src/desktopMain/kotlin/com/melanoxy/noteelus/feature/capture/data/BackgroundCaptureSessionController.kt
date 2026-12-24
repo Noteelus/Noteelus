@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
 /**
  * Coordinates the native background-capture session so opening the tray menu or

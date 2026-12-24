@@ -19,7 +19,7 @@ kotlin {
             implementation(projects.feature.editor)
             implementation(libs.kotlinx.serialization.json)
         }
-        getByName("desktopMain").dependencies {
+        desktopMain.dependencies {
             // The native capture libraries and the system's hotkeys
             implementation(libs.jna)
             implementation(libs.jna.platform)

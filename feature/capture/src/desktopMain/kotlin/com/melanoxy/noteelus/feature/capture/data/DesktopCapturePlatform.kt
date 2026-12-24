@@ -1,7 +1,7 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
-import com.melanoxy.noteelus.ui.capture.CaptureOverlayPurpose
-import com.melanoxy.noteelus.ui.capture.RegionSelectionResult
+import com.melanoxy.noteelus.feature.capture.ui.CaptureOverlayPurpose
+import com.melanoxy.noteelus.feature.capture.ui.RegionSelectionResult
 import kotlinx.serialization.Serializable
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle

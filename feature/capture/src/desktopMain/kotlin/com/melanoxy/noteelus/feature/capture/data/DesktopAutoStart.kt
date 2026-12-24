@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.services
+package com.melanoxy.noteelus.feature.capture.data
 
 import com.melanoxy.noteelus.core.platform.MacLoginItemNative
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT

@@ -1,13 +1,13 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.feature.capture
 
-import com.melanoxy.noteelus.data.capture.ActiveBrowserTab
-import com.melanoxy.noteelus.data.capture.BackgroundCaptureSessionController
-import com.melanoxy.noteelus.data.capture.BgraFrame
-import com.melanoxy.noteelus.data.capture.CaptureWindowInfo
-import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
-import com.melanoxy.noteelus.data.capture.FrontmostAppInfo
-import com.melanoxy.noteelus.data.capture.TrayAnchorRect
-import com.melanoxy.noteelus.data.capture.TrayEventAction
+import com.melanoxy.noteelus.feature.capture.data.ActiveBrowserTab
+import com.melanoxy.noteelus.feature.capture.data.BackgroundCaptureSessionController
+import com.melanoxy.noteelus.feature.capture.data.BgraFrame
+import com.melanoxy.noteelus.feature.capture.data.CaptureWindowInfo
+import com.melanoxy.noteelus.feature.capture.data.DesktopCapturePlatform
+import com.melanoxy.noteelus.feature.capture.data.FrontmostAppInfo
+import com.melanoxy.noteelus.feature.capture.data.TrayAnchorRect
+import com.melanoxy.noteelus.feature.capture.data.TrayEventAction
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

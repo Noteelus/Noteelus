@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
 import com.melanoxy.noteelus.core.platform.CaptureShortcutAction
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -164,7 +164,7 @@ object DesktopCaptureBridge {
     }
 }
 
-internal fun mapShortcutCharToJvm(ch: Char): Int? = when (ch) {
+fun mapShortcutCharToJvm(ch: Char): Int? = when (ch) {
     in 'A'..'Z' -> ch.code
     in 'a'..'z' -> ch.code - ('a'.code - 'A'.code)
     in '0'..'9' -> ch.code

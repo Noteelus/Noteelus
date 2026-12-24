@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.feature.capture
 
-import com.melanoxy.noteelus.data.capture.ScrollFrame
-import com.melanoxy.noteelus.data.capture.ScrollStitcher
-import com.melanoxy.noteelus.data.capture.StitchStepResult
+import com.melanoxy.noteelus.feature.capture.data.ScrollFrame
+import com.melanoxy.noteelus.feature.capture.data.ScrollStitcher
+import com.melanoxy.noteelus.feature.capture.data.StitchStepResult
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

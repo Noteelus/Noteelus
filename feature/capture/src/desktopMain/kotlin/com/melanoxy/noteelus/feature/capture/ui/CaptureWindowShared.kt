@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.VerticalScrollbar
@@ -74,7 +74,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import com.melanoxy.noteelus.core.designsystem.window.captureWindowShadow
-import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
+import com.melanoxy.noteelus.feature.capture.data.CaptureDestinationKind
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions

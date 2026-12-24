@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -30,13 +30,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.capture.AnnotationBackgroundPreset
-import com.melanoxy.noteelus.data.capture.AnnotationBackgroundSpec
-import com.melanoxy.noteelus.data.capture.AnnotationStrokeSize
-import com.melanoxy.noteelus.data.capture.AnnotationTool
-import com.melanoxy.noteelus.data.capture.ScreenshotAnnotation
-import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
-import com.melanoxy.noteelus.data.capture.computeAnnotationBackgroundLayout
+import com.melanoxy.noteelus.feature.capture.data.AnnotationBackgroundPreset
+import com.melanoxy.noteelus.feature.capture.data.AnnotationBackgroundSpec
+import com.melanoxy.noteelus.feature.capture.data.AnnotationStrokeSize
+import com.melanoxy.noteelus.feature.capture.data.AnnotationTool
+import com.melanoxy.noteelus.feature.capture.data.ScreenshotAnnotation
+import com.melanoxy.noteelus.feature.capture.data.ScreenshotAnnotationRenderer
+import com.melanoxy.noteelus.feature.capture.data.computeAnnotationBackgroundLayout
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import org.jetbrains.skia.Image as SkiaImage
 import kotlin.math.min

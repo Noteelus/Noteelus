@@ -60,7 +60,7 @@ import com.melanoxy.noteelus.ui.window.placeOnScreens
 import com.melanoxy.noteelus.data.notes.services.restoreLayoutFrom
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.window.WindowPosition
-import com.melanoxy.noteelus.data.capture.DesktopCaptureBridge
+import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureBridge
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.feature.shell.drive.DriveConflictQueue
@@ -95,7 +95,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaReminderService
 import com.melanoxy.noteelus.data.agenda.MacNotificationNative
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.feature.agenda.DesktopAgendaReminderToastWindow
-import com.melanoxy.noteelus.data.capture.DesktopCaptureCoordinator
+import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureCoordinator
 import com.melanoxy.noteelus.core.platform.MacLoginItemNative
 import com.melanoxy.noteelus.data.semantic.DesktopSemanticCoordinator
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT

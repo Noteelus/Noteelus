@@ -1,12 +1,12 @@
-package com.melanoxy.noteelus.data.capture.clipboard
+package com.melanoxy.noteelus.feature.capture.data.clipboard
 
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
-import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
-import com.melanoxy.noteelus.data.capture.DesktopCapturePlatform
-import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
-import com.melanoxy.noteelus.data.capture.copyPngToSystemClipboard
+import com.melanoxy.noteelus.feature.capture.data.CaptureNoteWriter
+import com.melanoxy.noteelus.feature.capture.data.DesktopCapturePlatform
+import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureSettings
+import com.melanoxy.noteelus.feature.capture.data.copyPngToSystemClipboard
 import com.melanoxy.noteelus.data.keychain.AutoTypePasteResult
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import kotlinx.coroutines.CoroutineScope

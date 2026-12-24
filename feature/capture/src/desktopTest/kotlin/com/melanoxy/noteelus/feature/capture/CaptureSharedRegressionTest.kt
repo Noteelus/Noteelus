@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.capture
+package com.melanoxy.noteelus.feature.capture
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,19 +14,19 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
+import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureSettings
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.core.database.model.ThemeMode
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
-import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
-import com.melanoxy.noteelus.ui.capture.DesktopClipboardPaletteContent
-import com.melanoxy.noteelus.ui.capture.TrayPopoverCardContent
-import com.melanoxy.noteelus.ui.capture.normalizeAndValidateWebClipUrl
-import com.melanoxy.noteelus.ui.capture.normalizeWebClipUrl
-import com.melanoxy.noteelus.ui.capture.rememberFilteredClipboardEntries
-import com.melanoxy.noteelus.ui.capture.rememberSkiaImageBitmap
+import com.melanoxy.noteelus.feature.capture.ui.ClipboardHistoryListContent
+import com.melanoxy.noteelus.feature.capture.ui.DesktopClipboardPaletteContent
+import com.melanoxy.noteelus.feature.capture.ui.TrayPopoverCardContent
+import com.melanoxy.noteelus.feature.capture.ui.normalizeAndValidateWebClipUrl
+import com.melanoxy.noteelus.feature.capture.ui.normalizeWebClipUrl
+import com.melanoxy.noteelus.feature.capture.ui.rememberFilteredClipboardEntries
+import com.melanoxy.noteelus.feature.capture.ui.rememberSkiaImageBitmap
 import com.melanoxy.noteelus.testing.core.TestScene
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import kotlinx.coroutines.CompletableDeferred

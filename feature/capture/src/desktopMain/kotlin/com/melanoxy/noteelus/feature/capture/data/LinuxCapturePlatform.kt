@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
 import com.melanoxy.noteelus.core.common.appDataDirectory
 import com.melanoxy.noteelus.core.platform.isOnThePath
@@ -413,7 +413,7 @@ class LinuxCapturePlatform : ForwardingVideoCapturePlatform {
         @Volatile
         private var concealedMarker: ConcealedMarker? = null
 
-        internal fun recordConcealedClipboardText(text: String, nowMs: Long = System.currentTimeMillis()) {
+        fun recordConcealedClipboardText(text: String, nowMs: Long = System.currentTimeMillis()) {
             concealedMarker = ConcealedMarker(sha256Hex(text), nowMs)
         }
 

@@ -363,7 +363,7 @@ val repositoryModule = module {
         )
     }
     single {
-        com.melanoxy.noteelus.data.capture.CaptureNoteWriter(
+        com.melanoxy.noteelus.feature.capture.data.CaptureNoteWriter(
             noteRepository = get(),
             noteFiles = get(),
             vault = getOrNull(),

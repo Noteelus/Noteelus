@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -52,10 +52,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.capture.AnnotationBackgroundPreset
-import com.melanoxy.noteelus.data.capture.AnnotationBackgroundSpec
-import com.melanoxy.noteelus.data.capture.BackgroundAspectRatio
-import com.melanoxy.noteelus.data.capture.ScreenshotAnnotationRenderer
+import com.melanoxy.noteelus.feature.capture.data.AnnotationBackgroundPreset
+import com.melanoxy.noteelus.feature.capture.data.AnnotationBackgroundSpec
+import com.melanoxy.noteelus.feature.capture.data.BackgroundAspectRatio
+import com.melanoxy.noteelus.feature.capture.data.ScreenshotAnnotationRenderer
 import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

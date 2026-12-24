@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.capture
+package com.melanoxy.noteelus.feature.capture.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -59,13 +59,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
-import com.melanoxy.noteelus.data.capture.CaptureAudioSource
-import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
-import com.melanoxy.noteelus.data.capture.CaptureWindowInfo
-import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
-import com.melanoxy.noteelus.data.capture.FrozenScreenSnapshot
-import com.melanoxy.noteelus.data.capture.SelectorScreenEntry
-import com.melanoxy.noteelus.data.capture.computeFrozenBackdropSourceRect
+import com.melanoxy.noteelus.feature.capture.data.CaptureAudioSource
+import com.melanoxy.noteelus.feature.capture.data.CaptureVideoFormat
+import com.melanoxy.noteelus.feature.capture.data.CaptureWindowInfo
+import com.melanoxy.noteelus.feature.capture.data.DesktopGlobalHotkeyRegistry
+import com.melanoxy.noteelus.feature.capture.data.FrozenScreenSnapshot
+import com.melanoxy.noteelus.feature.capture.data.SelectorScreenEntry
+import com.melanoxy.noteelus.feature.capture.data.computeFrozenBackdropSourceRect
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle

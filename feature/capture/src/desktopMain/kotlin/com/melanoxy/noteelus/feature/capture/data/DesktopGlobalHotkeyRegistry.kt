@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.capture
+package com.melanoxy.noteelus.feature.capture.data
 
 import com.melanoxy.noteelus.core.platform.CaptureShortcutAction
 import com.sun.jna.Callback
@@ -26,7 +26,7 @@ data class HotkeyBinding(
     val onTrigger: () -> Unit,
 )
 
-internal class SingleKeyHotkeyStack(
+class SingleKeyHotkeyStack(
     private val registerOsHotkey: (onTrigger: () -> Unit) -> (() -> Unit)?,
 ) {
     private data class Entry(val id: Long, val onTrigger: () -> Unit)
@@ -78,8 +78,8 @@ internal class SingleKeyHotkeyStack(
         top?.invoke()
     }
 
-    internal fun activeListenerCount(): Int = synchronized(lock) { listeners.size }
-    internal fun isSuspended(): Boolean = synchronized(lock) { suspensionTokens.isNotEmpty() }
+    fun activeListenerCount(): Int = synchronized(lock) { listeners.size }
+    fun isSuspended(): Boolean = synchronized(lock) { suspensionTokens.isNotEmpty() }
 
     private fun syncLocked() {
         val shouldRegister = listeners.isNotEmpty() && suspensionTokens.isEmpty()
@@ -534,7 +534,7 @@ class DesktopGlobalHotkeyRegistry(
             jvmKeyCodeToMacVk(code)
         }
 
-        internal fun resolveAwtShortcutKeyCode(awtEvent: KeyEvent): Int? {
+        fun resolveAwtShortcutKeyCode(awtEvent: KeyEvent): Int? {
             normalizeAwtKeyCodeToJvm(awtEvent.keyCode)?.let { return it }
             val ext = awtEvent.extendedKeyCode
             if ((ext and 0x01000000) != 0) {
@@ -561,7 +561,7 @@ class DesktopGlobalHotkeyRegistry(
             else -> null
         }
 
-        internal fun jvmKeyCodeToMacVk(code: Int): Int? = when (code) {
+        fun jvmKeyCodeToMacVk(code: Int): Int? = when (code) {
             KeyEvent.VK_A -> 0x00
             KeyEvent.VK_B -> 0x0B
             KeyEvent.VK_C -> 0x08
