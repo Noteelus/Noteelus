@@ -166,6 +166,9 @@ kotlin {
             implementation(projects.feature.agenda)
             implementation(projects.feature.notesmap)
             implementation(projects.feature.capture)
+            implementation(projects.feature.explorer)
+            implementation(projects.feature.settings)
+            implementation(projects.feature.tiny)
 
             implementation(libs.compose.material)
             implementation(libs.compose.material.icons.core)
