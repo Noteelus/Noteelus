@@ -1,8 +1,11 @@
 package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -205,6 +208,13 @@ fun ComicReaderOverlay(
     var lastInteractionMillis by remember { mutableLongStateOf(0L) }
     var scrubberDraggingIndex by remember { mutableStateOf<Int?>(null) }
     var scrubberPreviewImg by remember { mutableStateOf<ComicPageImage?>(null) }
+    var nextBannerDismissed by remember(sessionKey) { mutableStateOf(false) }
+
+    LaunchedEffect(controller.isOnLastSpread) {
+        if (!controller.isOnLastSpread) {
+            nextBannerDismissed = false
+        }
+    }
 
     val wakeHud: () -> Unit = {
         hudVisible = true
@@ -409,57 +419,34 @@ fun ComicReaderOverlay(
         }
 
         // Next Issue Floating Banner when on final spread
-        if (controller.isOnLastSpread && onOpenNextIssue != null && nextIssueTitle != null && !controller.isPageGridOpen && !controller.isCropModeActive) {
-            val bannerBottom = when {
-                !hudVisible && !controller.isFilmstripOpen -> 16.dp
-                controller.isFilmstripOpen -> if (isCompact) 248.dp else 196.dp
-                isCompact -> 132.dp
-                else -> 84.dp
-            }
-            ComicFloatingIsland(
-                isLightBackdrop = isLightBackdrop,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .safeDrawingPadding()
-                    .padding(end = if (isCompact) 10.dp else 16.dp, bottom = bannerBottom),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val primaryFg = if (isLightBackdrop) Color(0xFF181920) else Color.White
-                    val mutedFg = if (isLightBackdrop) Color(0xFF4B5563) else Color.White.copy(alpha = 0.65f)
-                    Column {
-                        Text(
-                            text = stringResource(Res.string.comic_end_of_issue),
-                            color = mutedFg,
-                            style = NoteeStyle().copy(fontSize = 10.sp),
-                        )
-                        Text(
-                            text = nextIssueTitle,
-                            color = primaryFg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Notee.colors.accent)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(role = Role.Button, onClick = onOpenNextIssue)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.comic_next_volume),
-                            color = Color.White,
-                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                        )
-                    }
-                }
+        val targetBannerBottom = when {
+            !hudVisible && !controller.isFilmstripOpen -> 16.dp
+            controller.isFilmstripOpen -> if (isCompact) 244.dp else 190.dp
+            isCompact -> 124.dp
+            else -> 72.dp
+        }
+        val bannerBottom by animateDpAsState(targetValue = targetBannerBottom)
+        AnimatedVisibility(
+            visible = controller.isOnLastSpread && !nextBannerDismissed && onOpenNextIssue != null && nextIssueTitle != null && !controller.isPageGridOpen && !controller.isCropModeActive,
+            enter = fadeIn() + slideInVertically { it / 3 },
+            exit = fadeOut() + slideOutVertically { it / 3 },
+            modifier = Modifier
+                .align(if (isCompact) Alignment.BottomCenter else Alignment.BottomEnd)
+                .safeDrawingPadding()
+                .padding(
+                    start = if (isCompact) 12.dp else 0.dp,
+                    end = if (isCompact) 12.dp else 16.dp,
+                    bottom = bannerBottom,
+                ),
+        ) {
+            if (nextIssueTitle != null && onOpenNextIssue != null) {
+                ComicNextIssueBanner(
+                    nextIssueTitle = nextIssueTitle,
+                    isCompact = isCompact,
+                    isLightBackdrop = isLightBackdrop,
+                    onOpenNextIssue = onOpenNextIssue,
+                    onDismiss = { nextBannerDismissed = true },
+                )
             }
         }
 
@@ -612,6 +599,91 @@ private fun ComicFloatingIsland(
         shadowElevation = 8.dp,
         content = content,
     )
+}
+
+@Composable
+private fun ComicNextIssueBanner(
+    nextIssueTitle: String,
+    isCompact: Boolean,
+    isLightBackdrop: Boolean,
+    onOpenNextIssue: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val primaryFg = if (isLightBackdrop) Color(0xFF181920) else Color.White
+    val mutedFg = if (isLightBackdrop) Color(0xFF4B5563) else Color.White.copy(alpha = 0.65f)
+    ComicFloatingIsland(
+        isLightBackdrop = isLightBackdrop,
+        shape = RoundedCornerShape(16.dp),
+        modifier = if (isCompact) {
+            Modifier.fillMaxWidth().widthIn(max = 420.dp)
+        } else {
+            Modifier.widthIn(min = 240.dp, max = 380.dp)
+        },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.comic_end_of_issue).uppercase(),
+                    color = mutedFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.6.sp,
+                    ),
+                )
+                Text(
+                    text = nextIssueTitle,
+                    color = primaryFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Notee.colors.accent)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(role = Role.Button, onClick = onOpenNextIssue)
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.comic_next_volume),
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                )
+                Icon(
+                    imageVector = ActionbarIconPack.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            HudIconButton(
+                icon = NoteeIconPack.X,
+                label = Res.string.composition_large_close,
+                active = false,
+                isLightBackdrop = isLightBackdrop,
+                buttonSize = 28.dp,
+                onClick = onDismiss,
+            )
+        }
+    }
 }
 
 @Composable
@@ -940,83 +1012,85 @@ private fun ComicTopHudBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Island 1: Title Island
-        ComicFloatingIsland(
-            isLightBackdrop = isLightBackdrop,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.weight(1f, fill = false),
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ComicFloatingIsland(
+                isLightBackdrop = isLightBackdrop,
+                shape = RoundedCornerShape(14.dp),
             ) {
-                HudIconButton(
-                    icon = NoteeIconPack.X,
-                    label = Res.string.composition_large_close,
-                    active = false,
-                    isLightBackdrop = isLightBackdrop,
-                    buttonSize = 32.dp,
-                    onClick = onClose,
-                )
-                Column(
-                    modifier = Modifier.weight(1f, fill = false).padding(horizontal = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    HudIconButton(
+                        icon = NoteeIconPack.X,
+                        label = Res.string.composition_large_close,
+                        active = false,
+                        isLightBackdrop = isLightBackdrop,
+                        buttonSize = 32.dp,
+                        onClick = onClose,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f, fill = false).padding(horizontal = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
                     ) {
-                        Text(
-                            text = title,
-                            color = titleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(badgeBg)
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = format.badgeLabel,
-                                color = badgeFg,
+                                text = title,
+                                color = titleColor,
                                 maxLines = 1,
-                                softWrap = false,
-                                style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                                modifier = Modifier.weight(1f, fill = false),
                             )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(badgeBg)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            ) {
+                                Text(
+                                    text = format.badgeLabel,
+                                    color = badgeFg,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                )
+                            }
+                        }
+                        if (topBarExtra != null) {
+                            topBarExtra()
                         }
                     }
-                    if (topBarExtra != null) {
-                        topBarExtra()
+                    if (onOpenPreviousIssue != null && previousIssueTitle != null) {
+                        HudIconButton(
+                            icon = ActionbarIconPack.ChevronLeft,
+                            label = Res.string.comic_prev_volume,
+                            active = false,
+                            isLightBackdrop = isLightBackdrop,
+                            buttonSize = 32.dp,
+                            onClick = { onActivity(); onOpenPreviousIssue() },
+                        )
                     }
-                }
-                if (onOpenPreviousIssue != null && previousIssueTitle != null) {
-                    HudIconButton(
-                        icon = ActionbarIconPack.ChevronLeft,
-                        label = Res.string.comic_prev_volume,
-                        active = false,
-                        isLightBackdrop = isLightBackdrop,
-                        buttonSize = 32.dp,
-                        onClick = { onActivity(); onOpenPreviousIssue() },
-                    )
-                }
-                if (onOpenNextIssue != null && nextIssueTitle != null) {
-                    HudIconButton(
-                        icon = ActionbarIconPack.ChevronRight,
-                        label = Res.string.comic_next_volume,
-                        active = false,
-                        isLightBackdrop = isLightBackdrop,
-                        buttonSize = 32.dp,
-                        onClick = { onActivity(); onOpenNextIssue() },
-                    )
+                    if (onOpenNextIssue != null && nextIssueTitle != null) {
+                        HudIconButton(
+                            icon = ActionbarIconPack.ChevronRight,
+                            label = Res.string.comic_next_volume,
+                            active = false,
+                            isLightBackdrop = isLightBackdrop,
+                            buttonSize = 32.dp,
+                            onClick = { onActivity(); onOpenNextIssue() },
+                        )
+                    }
                 }
             }
         }
-
-        Spacer(Modifier.weight(1f))
 
         // Island 2: Reading Mode Island
         ComicFloatingIsland(
