@@ -198,6 +198,44 @@ fun noteeTableHtmlFragment(
     return sb.toString()
 }
 
+// Dual raw slices of a rendered pane block selection: inlineRaw is safe to paste inside an existing
+// line (no block prefix like "# " or "> "), while blockRaw carries the block prefix when the entire
+// block is selected (or multi-line paragraph source) for pasting at block level or in the raw editor.
+data class NoteeRawSlices(
+    val inlineRaw: String,
+    val blockRaw: String?,
+)
+
+// Extracts both inlineRaw and blockRaw for shown offsets [shownFrom, shownTo) of blockRaw.
+// Plain code blocks return null so pasting never interprets markdown.
+fun noteePaneTextRawSlices(
+    blockRaw: String,
+    kind: NoteePaneText?,
+    shownFrom: Int,
+    shownTo: Int,
+    valueOf: ((String) -> NoteeShownValue)? = null,
+): NoteeRawSlices? {
+    if (kind?.isPlain == true) return null
+    val lines = if (kind == null) null else kind.linesOf(blockRaw) ?: return null
+    val text = if (kind == null) blockRaw else lines!!.textOf(blockRaw)
+    val inlineSlice = noteeInlineRawSlice(text, shownFrom, shownTo, valueOf) ?: return null
+    val fullLen = parseNoteeInline(text, valueOf).text.length
+    val isFullBlock = fullLen > 0 && shownFrom <= 0 && shownTo >= fullLen
+    val fullBlockRaw: String? = when (kind) {
+        NoteePaneText.Title, NoteePaneText.Quote -> if (isFullBlock) blockRaw else null
+        is NoteePaneText.ListItem -> if (isFullBlock) {
+            val item = noteeListOf(blockRaw)?.items?.getOrNull(kind.index)
+            val end = lines!!.ranges.lastOrNull()?.end
+            if (item != null && end != null && item.start <= end && end <= blockRaw.length) {
+                blockRaw.substring(item.start, end)
+            } else null
+        } else null
+        null -> if ('\n' in inlineSlice) inlineSlice else null
+        else -> null
+    }
+    return NoteeRawSlices(inlineRaw = inlineSlice, blockRaw = fullBlockRaw)
+}
+
 // Extracts a lossless raw Notee inline source slice for shown offsets [shownFrom, shownTo) of blockRaw.
 // Marks wrapping the slice boundary are kept balanced. Returns null when the range cannot be sliced cleanly.
 fun noteePaneTextRawSlice(
@@ -206,20 +244,7 @@ fun noteePaneTextRawSlice(
     shownFrom: Int,
     shownTo: Int,
     valueOf: ((String) -> NoteeShownValue)? = null,
-): String? {
-    // Plain code blocks stay plain text so pasting into a paragraph never interprets markdown.
-    if (kind?.isPlain == true) return null
-    val text = if (kind == null) blockRaw else kind.linesOf(blockRaw)?.textOf(blockRaw) ?: return null
-    val inlineSlice = noteeInlineRawSlice(text, shownFrom, shownTo, valueOf) ?: return null
-    // Preserve heading level (`# `, `## `, ...) and quote prefix (`> `) when the whole block is copied.
-    if (kind == NoteePaneText.Title || kind == NoteePaneText.Quote) {
-        val fullLen = parseNoteeInline(text, valueOf).text.length
-        if (fullLen > 0 && shownFrom <= 0 && shownTo >= fullLen) {
-            return blockRaw
-        }
-    }
-    return inlineSlice
-}
+): String? = noteePaneTextRawSlices(blockRaw, kind, shownFrom, shownTo, valueOf)?.let { it.blockRaw ?: it.inlineRaw }
 
 // Extracts a lossless raw Notee inline source slice for shown offsets [shownFrom, shownTo) of inlineSource.
 fun noteeInlineRawSlice(

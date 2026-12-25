@@ -463,6 +463,10 @@
     <string name="menu_text_copy">Copy</string>
     <string name="menu_text_paste">Paste</string>
     <string name="menu_text_select_all">Select all</string>
+    <string name="menu_text_select_all_note">Select entire note</string>
+    <string name="menu_text_extend_selection">Select blocks</string>
+    <string name="pane_selection_extend_up">Include block above</string>
+    <string name="pane_selection_extend_down">Include block below</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>

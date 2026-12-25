@@ -470,6 +470,10 @@
     <string name="menu_text_copy">Копировать</string>
     <string name="menu_text_paste">Вставить</string>
     <string name="menu_text_select_all">Выделить всё</string>
+    <string name="menu_text_select_all_note">Выделить всю заметку</string>
+    <string name="menu_text_extend_selection">Выделить блоки</string>
+    <string name="pane_selection_extend_up">Добавить блок выше</string>
+    <string name="pane_selection_extend_down">Добавить блок ниже</string>
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: десятичная запятая? пишите %1$s.%2$s или %1$s, %2$s для двух чисел</string>
     <string name="composition_graph_chip_unclosed_list">#SYNTAX [ не закрыта</string>
     <string name="composition_graph_chip_not_a_number">#TYPE %1$s не является числом</string>

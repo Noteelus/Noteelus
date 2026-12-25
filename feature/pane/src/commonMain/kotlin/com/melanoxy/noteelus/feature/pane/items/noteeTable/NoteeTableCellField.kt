@@ -35,15 +35,19 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
+import com.melanoxy.noteelus.core.notee.NoteeClipboardPayload
+import com.melanoxy.noteelus.core.platform.ProvideNoteeRichTextClipboard
+import com.melanoxy.noteelus.core.platform.SystemClipboard
+import com.melanoxy.noteelus.core.platform.detectGboardChipPaste
+import com.melanoxy.noteelus.core.platform.rememberNoteeRichClipboardController
+import org.koin.compose.currentKoinScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.feature.pane.LocalPaneMenuScope
-import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -149,7 +153,23 @@ internal fun NoteeTableCellField(
     }
     val latestToolbar by rememberUpdatedState(toolbar)
     val paneSelection = LocalPaneSelection.current
-    val clipboardManager = LocalClipboardManager.current
+    val systemClipboard = currentKoinScope().getOrNull<SystemClipboard>()
+    val pasteCellPayload: (NoteeClipboardPayload, TextRange?) -> Boolean = { payload, overrideRange ->
+        val raw = payload.rawForInline
+        if (!payload.hasFormatting || raw == null || raw == payload.plain || '\n' in raw || '\r' in raw || '\t' in raw) {
+            false
+        } else {
+            val now = (typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))).copy(composition = null)
+            val sel = overrideRange ?: now.selection
+            val nextText = now.text.replaceRange(sel.min.coerceIn(0, now.text.length), sel.max.coerceIn(0, now.text.length), raw)
+            val next = TextFieldValue(nextText, TextRange((sel.min + raw.length).coerceIn(0, nextText.length)))
+            typed = write(nextText, next)
+            true
+        }
+    }
+    val clipboardController = rememberNoteeRichClipboardController(
+        onPastePayload = { payload -> pasteCellPayload(payload, null) },
+    )
     // What the toolbar acts on while the cell has the focus
     val toolbarFocus = remember {
         object : NoteePaneFocus {
@@ -179,20 +199,7 @@ internal fun NoteeTableCellField(
             }
             // Cmd+B, Cmd+I and Cmd+U do what the toolbar's buttons do, and type nothing
             formatting != null -> { if (isDown) formatCell(formatting); true }
-            event.isPaneSelectionKey(Key.V) && run {
-                val raw = NoteeCopiedPaneSelection.rawSource
-                if (raw == null || '\n' in raw || '\r' in raw || '\t' in raw) false else {
-                    val clipText = runCatching { clipboardManager.getText()?.text }.getOrNull()
-                    if (clipText == null || clipText != NoteeCopiedPaneSelection.shownText) false else {
-                        val now = (typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))).copy(composition = null)
-                        val sel = now.selection
-                        val nextText = now.text.replaceRange(sel.min, sel.max, raw)
-                        val next = TextFieldValue(nextText, TextRange(sel.min + raw.length))
-                        typed = write(nextText, next)
-                        true
-                    }
-                }
-            } -> true
+            event.isPaneSelectionKey(Key.V) && clipboardController.pasteSync() -> true
             event.toShortcut() == KeyShortcut.UNDO -> { onUndo(); typed = null; base = null; isRefused = false; true }
             event.toShortcut() == KeyShortcut.REDO -> { onRedo(); typed = null; base = null; isRefused = false; true }
             // The typed character of these keys too, so that no tab or line end reaches the text
@@ -261,21 +268,31 @@ internal fun NoteeTableCellField(
             onDispose { drawerSwipeSuppression.release() }
         }
     }
-    BasicTextField(
-        value = renderedValue,
-        onValueChange = { changed ->
-            val currentShown = shownNow()
-            if (changed.text == currentShown) {
-                if (typed == null) base = latestSource
-                typed = changed
-            } else if (changed.text == renderedValue.text) {
-                if (typed == null) base = latestSource
-                val mapped = mapRangeAcrossDiff(changed.text, currentShown, changed.selection)
-                typed = TextFieldValue(currentShown, mapped)
-            } else {
-                typed = write(changed.text, changed)
-            }
-        },
+    val isDesktopPlatform = platformIsDesktop()
+    ProvideNoteeRichTextClipboard(
+        controller = clipboardController,
+        systemClipboard = systemClipboard,
+    ) {
+        BasicTextField(
+            value = renderedValue,
+            onValueChange = { changed ->
+                val currentShown = shownNow()
+                detectGboardChipPaste(currentShown, renderedValue.text, changed, isDesktopPlatform)?.let { (from, to, payload) ->
+                    if (pasteCellPayload(payload, TextRange(from, to))) {
+                        return@BasicTextField
+                    }
+                }
+                if (changed.text == currentShown) {
+                    if (typed == null) base = latestSource
+                    typed = changed
+                } else if (changed.text == renderedValue.text) {
+                    if (typed == null) base = latestSource
+                    val mapped = mapRangeAcrossDiff(changed.text, currentShown, changed.selection)
+                    typed = TextFieldValue(currentShown, mapped)
+                } else {
+                    typed = write(changed.text, changed)
+                }
+            },
         modifier = Modifier
             .focusRequester(focusRequester)
             .onGloballyPositioned { cellCoords = it }
@@ -320,6 +337,7 @@ internal fun NoteeTableCellField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         keyboardActions = KeyboardActions(onNext = { onMove(NoteeCellMove.Next) }),
     )
+    }
 
     // A text that would break the row is not written: the cell says so with its ring
     SideEffect { onRefusedChange(isRefused) }

@@ -4,6 +4,7 @@ package com.melanoxy.noteelus.core.platform
 // app read it. Android does not while the app is in the background
 interface SystemClipboard {
     fun text(): String?
+    fun html(): String? = null
     fun clear()
 
     // The recovery key's Copier (lot K3), marked as sensitive where the system hides such a text
@@ -27,8 +28,4 @@ interface SystemClipboard {
     // container opened since, and is not read at all: on Android 12 and later every read of a text
     // another app copied shows « Noteelus a collé depuis le presse-papiers »
     fun textCopiedSince(millis: Long): String? = text()
-
-    // Observes clipboard writes without reading the clipboard (avoids Android 12+ paste toasts).
-    // Returns an unsubscribe callback.
-    fun addOnChangedListener(listener: () -> Unit): () -> Unit = {}
 }

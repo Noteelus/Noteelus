@@ -88,10 +88,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import com.melanoxy.noteelus.core.notee.NoteeClipboardPayload
 import com.melanoxy.noteelus.core.notee.noteeLineEndOf
-import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
+import com.melanoxy.noteelus.core.platform.ProvideNoteeRichTextClipboard
+import com.melanoxy.noteelus.core.platform.SystemClipboard
+import com.melanoxy.noteelus.core.platform.detectGboardChipPaste
+import com.melanoxy.noteelus.core.platform.rememberNoteeRichClipboardController
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import org.koin.compose.currentKoinScope
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
@@ -606,30 +611,33 @@ fun TextFieldWithLineCount(
     // keyboard before the field, and Gboard undoes a letter of its own with Ctrl+Z: the shortcut is
     // taken before it there. A desktop has no such step and takes it in the preview
     // The list of choices goes first: while it shows, the arrows, Enter, Tab and Esc are its own
-    val clipboardManager = LocalClipboardManager.current
-    val pasteRawFromPane: () -> Boolean = {
-        val raw = if (readOnly) null else NoteeCopiedPaneSelection.rawSource
-        if (raw == null) false else {
-            val clipText = runCatching { clipboardManager.getText()?.text }.getOrNull()
-            if (clipText == null || clipText != NoteeCopiedPaneSelection.shownText) false else {
-                val current = newestValue()
-                val normalized = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\n", noteeLineEndOf(current.text))
-                val sel = current.selection
-                val next = TextFieldValue(
-                    text = current.text.replaceRange(sel.min, sel.max, normalized),
-                    selection = TextRange(sel.min + normalized.length),
-                    composition = null,
-                )
-                if (onStep != null) onStep { next } else guardedKeyChange(next)
-                true
-            }
+    val systemClipboard = currentKoinScope().getOrNull<SystemClipboard>()
+    val isDesktopPlatform = platformIsDesktop()
+    val pasteRawPayload: (NoteeClipboardPayload, TextRange?) -> Boolean = { payload, overrideRange ->
+        val raw = if (readOnly) null else payload.rawForBlock
+        if (!payload.hasFormatting || raw == null || raw == payload.plain) false else {
+            val current = newestValue()
+            val normalized = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\n", noteeLineEndOf(current.text))
+            val sel = overrideRange ?: current.selection
+            val start = sel.min.coerceIn(0, current.text.length)
+            val end = sel.max.coerceIn(start, current.text.length)
+            val next = TextFieldValue(
+                text = current.text.replaceRange(start, end, normalized),
+                selection = TextRange(start + normalized.length),
+                composition = null,
+            )
+            if (onStep != null) onStep { next } else guardedKeyChange(next)
+            true
         }
     }
+    val clipboardController = rememberNoteeRichClipboardController(
+        onPastePayload = { payload -> pasteRawPayload(payload, null) },
+    )
 
     Box(
         modifier = modifier
             .onInterceptKeyBeforeSoftKeyboard { takeShortcut(it) || takeSelectAll(it) }
-            .onPreviewKeyEvent { menu?.onKey(it) == true || takeEsc(it) || takeShortcut(it) || takeSelectAll(it) || it.isPasteKey() && (onPasteFiles() || pasteRawFromPane()) }
+            .onPreviewKeyEvent { menu?.onKey(it) == true || takeEsc(it) || takeShortcut(it) || takeSelectAll(it) || it.isPasteKey() && (onPasteFiles() || clipboardController.pasteSync()) }
             // The whole editor takes files, also under the last line of a short note, where they
             // go at the end. The pointer is read in the text's own place, wherever it is scrolled
             .onGloballyPositioned { fileDrop.area = it }
@@ -798,6 +806,10 @@ fun TextFieldWithLineCount(
                     NoSuggestions {
                     CompositionLocalProvider(LocalEditorTextMenus provides remember(tableHelp, mapHelp) { { tableHelp.contextMenuEntries() + mapHelp.contextMenuEntries() } }) {
                     EditorTableMenuKeepsTheSystemAway(tableHelp) {
+                    ProvideNoteeRichTextClipboard(
+                        controller = clipboardController,
+                        systemClipboard = systemClipboard,
+                    ) {
                     BasicTextField(
                         readOnly = readOnly,
                         modifier = Modifier
@@ -913,9 +925,14 @@ fun TextFieldWithLineCount(
                             .editorCaretInView(caretInView),
                         value = textFieldValue,
                         onValueChange = { new ->
+                            // Fallback for Gboard clipboard suggestion chips that bypass PasteKey and arrive via IME.
+                            val base = fieldBaseValue[0]
+                            val pasted = detectGboardChipPaste(newestValue().text, textFieldValue.text, new, isDesktopPlatform)?.let { (from, to, payload) ->
+                                pasteRawPayload(payload, TextRange(from, to))
+                            } == true
+                            if (pasted) return@BasicTextField
                             // A soft keyboard's Enter is a line end typed at the caret: in a table or map it is the key's
                             val suggestionOpen = menu != null && !menu.asChips && menu.shown.isNotEmpty()
-                            val base = fieldBaseValue[0]
                             val isTypedEnter = tableHelp.onTypedLineEnd(base, new, suggestionOpen, runStep) ||
                                 mapHelp.onTypedLineEnd(base, new, suggestionOpen, runStep)
                             if (!isTypedEnter && !tableHelp.suppressesSelection(base, new)) guardedChange(new)
@@ -964,6 +981,7 @@ fun TextFieldWithLineCount(
                             keyboardType = KeyboardType.Text
                         ),
                     )
+                    }
                     }
                     }
                     }

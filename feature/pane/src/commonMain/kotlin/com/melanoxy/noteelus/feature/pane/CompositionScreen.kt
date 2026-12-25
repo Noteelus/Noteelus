@@ -12,6 +12,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,11 +38,33 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveDown
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveUp
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ClipboardPaste
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cut
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
+import com.melanoxy.noteelus.core.designsystem.utils.LocalSuppressDrawerSwipe
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_large_close
+import com.melanoxy.noteelus.core.resources.composition_menu_delete
+import com.melanoxy.noteelus.core.resources.menu_text_copy
+import com.melanoxy.noteelus.core.resources.menu_text_cut
+import com.melanoxy.noteelus.core.resources.menu_text_paste
+import com.melanoxy.noteelus.core.resources.pane_selection_extend_down
+import com.melanoxy.noteelus.core.resources.pane_selection_extend_up
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -623,6 +647,7 @@ fun CompositionScreen(
         }
         paneSelection.builtProvider = { compositionUiState.builtTextStateFlow.value }
         paneSelection.blocksProvider = { paneBlocks }
+        paneSelection.itemKeysProvider = { shownItems.map { it.key } }
         paneSelection.clipboard = clipboardManager
         paneSelection.systemClipboard = systemClipboard
         paneSelection.onCopyText = compositionUiState.onCopyPaneSelection
@@ -633,6 +658,16 @@ fun CompositionScreen(
         paneSelection.onPasteFiles = compositionUiState.onPasteFiles
         paneSelection.onUndo = compositionUiState.onUndoPane
         paneSelection.onRedo = compositionUiState.onRedoPane
+        val drawerSwipeSuppression = LocalSuppressDrawerSwipe.current
+        val suppressDrawerForPaneSelection = isTouch && paneSelection.hasAnySelection
+        DisposableEffect(drawerSwipeSuppression, suppressDrawerForPaneSelection) {
+            if (!suppressDrawerForPaneSelection || drawerSwipeSuppression == null) {
+                onDispose {}
+            } else {
+                drawerSwipeSuppression.acquire()
+                onDispose { drawerSwipeSuppression.release() }
+            }
+        }
         Box(
             Modifier
                 .size(0.dp)
@@ -760,6 +795,27 @@ fun CompositionScreen(
                         }
                         .let { if (floatingScrollConnection != null) it.nestedScroll(floatingScrollConnection) else it }
                         .paneBlocksList(paneBlocks)
+                    .then(
+                        // While touch multi-block selection is active, tapping another block extends
+                        // the selection range to include it; tapping outside clears selection.
+                        if (!isTouch || !paneSelection.hasAnySelection) Modifier else Modifier.pointerInput(paneSelection) {
+                            val slop = viewConfiguration.touchSlop
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                if (down.type != PointerType.Touch) return@awaitEachGesture
+                                val up = waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
+                                if ((up.position - down.position).getDistance() >= slop) return@awaitEachGesture
+                                val winPos = paneBlocks.listCoordinates?.takeIf { it.isAttached }?.localToWindow(up.position) ?: up.position
+                                val hitKey = paneSelection.blockKeyAtWindow(winPos)
+                                if (hitKey != null) {
+                                    paneSelection.extendToBlock(hitKey)
+                                    up.consume()
+                                } else {
+                                    paneSelection.clear()
+                                }
+                            }
+                        }
+                    )
                     .pointerInput(paneSelection) {
                         val slop = viewConfiguration.touchSlop
                         awaitPointerEventScope {
@@ -948,6 +1004,15 @@ fun CompositionScreen(
                                 ),
                         )
                     }
+                    if (paneSelection.hasAnySelection) {
+                        PaneTouchSelectionBar(
+                            selection = paneSelection,
+                            isReadOnly = isReadOnlyNote || !canMoveBlocks,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 10.dp),
+                        )
+                    }
                 }
             }
         }
@@ -956,6 +1021,111 @@ fun CompositionScreen(
     }
 
 
+}
+
+// Floating pill shown on touch devices when cross-block / whole-note selection is active.
+@Composable
+private fun PaneTouchSelectionBar(
+    selection: PaneNoteSelection,
+    isReadOnly: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val canExtendUp = selection.canExtendByBlock(up = true)
+    val canExtendDown = selection.canExtendByBlock(up = false)
+    val iconColor = Notee.colors.text
+    val disabledColor = Notee.colors.textFaded.copy(alpha = 0.4f)
+    val dividerColor = Notee.colors.border
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = Notee.colors.menuBg,
+        border = BorderStroke(1.dp, dividerColor),
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            PaneTouchBarIconButton(
+                icon = ActionbarIconPack.ArrowMoveUp,
+                description = stringResource(Res.string.pane_selection_extend_up),
+                tint = if (canExtendUp) iconColor else disabledColor,
+                enabled = canExtendUp,
+                onClick = { selection.extendByBlock(up = true) },
+            )
+            PaneTouchBarIconButton(
+                icon = ActionbarIconPack.ArrowMoveDown,
+                description = stringResource(Res.string.pane_selection_extend_down),
+                tint = if (canExtendDown) iconColor else disabledColor,
+                enabled = canExtendDown,
+                onClick = { selection.extendByBlock(up = false) },
+            )
+            Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(dividerColor))
+            if (!isReadOnly) {
+                PaneTouchBarIconButton(
+                    icon = ActionbarIconPack.Cut,
+                    description = stringResource(Res.string.menu_text_cut),
+                    tint = iconColor,
+                    onClick = { selection.cutSelection() },
+                )
+            }
+            PaneTouchBarIconButton(
+                icon = ActionbarIconPack.Files,
+                description = stringResource(Res.string.menu_text_copy),
+                tint = iconColor,
+                onClick = {
+                    selection.copySelection()
+                    selection.clear()
+                },
+            )
+            if (!isReadOnly) {
+                PaneTouchBarIconButton(
+                    icon = ActionbarIconPack.ClipboardPaste,
+                    description = stringResource(Res.string.menu_text_paste),
+                    tint = iconColor,
+                    onClick = { selection.pasteOverSelection() },
+                )
+                PaneTouchBarIconButton(
+                    icon = ActionbarIconPack.Trash,
+                    description = stringResource(Res.string.composition_menu_delete),
+                    tint = Notee.colors.error,
+                    onClick = { selection.deleteSelection() },
+                )
+            }
+            Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(dividerColor))
+            PaneTouchBarIconButton(
+                icon = NoteeIconPack.X,
+                description = stringResource(Res.string.composition_large_close),
+                tint = Notee.colors.textMuted,
+                onClick = { selection.clear() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaneTouchBarIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    tint: Color,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 // Whether a point of the pane's list, at y, is under its last block, or the list is empty

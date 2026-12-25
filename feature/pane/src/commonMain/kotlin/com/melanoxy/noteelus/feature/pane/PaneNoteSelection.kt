@@ -28,7 +28,11 @@ import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.core.notee.NoteeClipboardMemory
+import com.melanoxy.noteelus.core.notee.NoteeClipboardPayload
+import com.melanoxy.noteelus.core.notee.ensureNoteeHtmlForClipboard
 import com.melanoxy.noteelus.core.platform.SystemClipboard
+import com.melanoxy.noteelus.core.platform.resolvePastePayload
 import com.melanoxy.noteelus.core.common.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.core.common.mapSelectionRangeAcrossDiff
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
@@ -52,20 +56,17 @@ import com.melanoxy.noteelus.core.resources.menu_text_paste
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
-// Keeps the lossless Notee 1 source of the latest multi-block pane copy so pasting back inside
-// Noteelus preserves headings, marks, lists, tables, variables and attachments; cleared on vault lock.
+// Thin facade over NoteeClipboardMemory preserving existing callers and vault-lock clearing.
 object NoteeCopiedPaneSelection {
-    var shownText: String? = null
-    var rawSource: String? = null
+    val shownText: String? get() = NoteeClipboardMemory.latest()?.plain
+    val rawSource: String? get() = NoteeClipboardMemory.latest()?.rawForBlock
 
     fun record(shown: String, raw: String) {
-        shownText = shown
-        rawSource = raw
+        NoteeClipboardMemory.record(NoteeClipboardPayload(plain = shown, inlineRaw = null, blockRaw = raw))
     }
 
     fun clear() {
-        shownText = null
-        rawSource = null
+        NoteeClipboardMemory.clear()
     }
 }
 
@@ -134,6 +135,7 @@ internal class PaneNoteSelection {
     // Current build of the pane
     var builtProvider: () -> PaneBuiltText? = { null }
     var blocksProvider: () -> PaneBlocks? = { null }
+    var itemKeysProvider: () -> List<String> = { emptyList() }
     var clipboard: ClipboardManager? = null
     var systemClipboard: SystemClipboard? = null
     var onCopyText: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null }
@@ -571,6 +573,72 @@ internal class PaneNoteSelection {
         return offset in sel.minSource..sel.maxSource
     }
 
+    // ---- TOUCH MULTI-BLOCK EXTENSION ----
+
+    private fun orderedBlockRanges(built: PaneBuiltText): List<Pair<String, IntRange>> =
+        itemKeysProvider().mapNotNull { key -> built.itemRangeOf(key)?.let { key to it } }
+
+    fun canExtendByBlock(up: Boolean): Boolean {
+        val sel = active ?: return false
+        val built = builtProvider()?.takeIf { it.bufferId == sel.bufferId } ?: return false
+        val ranges = orderedBlockRanges(built)
+        return if (up) ranges.any { it.second.first < sel.minSource }
+        else ranges.any { it.second.last + 1 > sel.maxSource }
+    }
+
+    fun extendByBlock(up: Boolean): Boolean {
+        val sel = active ?: return false
+        val built = builtProvider()?.takeIf { it.bufferId == sel.bufferId } ?: return false
+        val ranges = orderedBlockRanges(built)
+        val (newMin, newMax) = if (up) {
+            val prev = ranges.lastOrNull { it.second.first < sel.minSource } ?: return false
+            prev.second.first.coerceAtLeast(0) to sel.maxSource
+        } else {
+            val next = ranges.firstOrNull { it.second.last + 1 > sel.maxSource } ?: return false
+            sel.minSource to (next.second.last + 1).coerceAtMost(built.text.length)
+        }
+        active = sel.copy(
+            noteText = built.text,
+            anchor = PaneSelectionPoint(newMin),
+            end = PaneSelectionPoint(newMax),
+            singleBlockKey = null,
+            remoteRevision = built.remoteRevision,
+        )
+        return true
+    }
+
+    fun extendToBlock(itemKey: String): Boolean {
+        val sel = active ?: return false
+        val built = builtProvider()?.takeIf { it.bufferId == sel.bufferId } ?: return false
+        val targetRange = built.itemRangeOf(itemKey) ?: return false
+        val targetStart = targetRange.first.coerceIn(0, built.text.length)
+        val targetEnd = (targetRange.last + 1).coerceIn(targetStart, built.text.length)
+        val anchorStart = sel.anchor.sourceOffset.coerceIn(0, built.text.length)
+        val anchorEnd = sel.end.sourceOffset.coerceIn(0, built.text.length)
+        val newMin = minOf(anchorStart, anchorEnd, targetStart)
+        val newMax = maxOf(anchorStart, anchorEnd, targetEnd)
+        active = sel.copy(
+            noteText = built.text,
+            anchor = PaneSelectionPoint(newMin),
+            end = PaneSelectionPoint(newMax),
+            singleBlockKey = if (sel.singleBlockKey == itemKey) itemKey else null,
+            remoteRevision = built.remoteRevision,
+        )
+        return true
+    }
+
+    fun blockKeyAtWindow(windowPos: Offset): String? {
+        val blocks = blocksProvider() ?: return null
+        val listCoords = blocks.listCoordinates?.takeIf { it.isAttached } ?: return null
+        val inList = listCoords.windowToLocal(windowPos)
+        val ordered = itemKeysProvider()
+        for (key in ordered) {
+            val rect = blocks.bounds[key] ?: continue
+            if (inList.y in rect.top..rect.bottom) return key
+        }
+        return null
+    }
+
     // ---- CLIPBOARD & EDIT OPERATIONS ----
 
     fun copySelection(): Boolean {
@@ -582,8 +650,10 @@ internal class PaneNoteSelection {
             sel.minSource.coerceIn(0, sel.noteText.length),
             sel.maxSource.coerceIn(0, sel.noteText.length),
         )
-        NoteeCopiedPaneSelection.record(shown, raw)
-        writeRichToClipboard(shown, html, systemClipboard, clipboard)
+        val payload = NoteeClipboardPayload(plain = shown, inlineRaw = null, blockRaw = raw, html = html)
+        val richHtml = ensureNoteeHtmlForClipboard(shown, html, payload)
+        NoteeClipboardMemory.record(payload)
+        writeRichToClipboard(shown, richHtml, systemClipboard, clipboard)
         return true
     }
 
@@ -616,13 +686,12 @@ internal class PaneNoteSelection {
             clear()
             return true
         }
-        val clipText = runCatching { clipboard?.getText()?.text }.getOrNull() ?: return false
-        if (clipText.isEmpty()) return false
-        val rawMatch = NoteeCopiedPaneSelection.rawSource?.takeIf { NoteeCopiedPaneSelection.shownText == clipText }
-        return if (rawMatch != null) {
-            replaceSelectionWith(replacement = rawMatch, isRawNotee = true)
+        val payload = resolvePastePayload(entry = null, systemClipboard = systemClipboard, clipboardManager = clipboard) ?: return false
+        val raw = payload.rawForBlock
+        return if (payload.hasFormatting && raw != null) {
+            replaceSelectionWith(replacement = raw, isRawNotee = true)
         } else {
-            replaceSelectionWith(replacement = clipText, isRawNotee = false)
+            replaceSelectionWith(replacement = payload.plain, isRawNotee = false)
         }
     }
 
@@ -640,12 +709,12 @@ internal class PaneNoteSelection {
 
     fun pasteTextFromClipboard(afterBlockKey: String? = null): Boolean {
         if (onPasteFiles()) return true
-        val clipText = runCatching { clipboard?.getText()?.text }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return false
-        val rawMatch = NoteeCopiedPaneSelection.rawSource?.takeIf { NoteeCopiedPaneSelection.shownText == clipText }
-        return if (rawMatch != null) {
-            onPasteTextInPane(rawMatch, true, afterBlockKey)
+        val payload = resolvePastePayload(entry = null, systemClipboard = systemClipboard, clipboardManager = clipboard) ?: return false
+        val raw = payload.rawForBlock
+        return if (payload.hasFormatting && raw != null) {
+            onPasteTextInPane(raw, true, afterBlockKey)
         } else {
-            onPasteTextInPane(clipText, false, afterBlockKey)
+            onPasteTextInPane(payload.plain, false, afterBlockKey)
         }
     }
 

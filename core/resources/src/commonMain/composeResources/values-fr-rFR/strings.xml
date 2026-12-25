@@ -457,6 +457,10 @@
     <string name="menu_text_copy">Copier</string>
     <string name="menu_text_paste">Coller</string>
     <string name="menu_text_select_all">Tout sélectionner</string>
+    <string name="menu_text_select_all_note">Tout sélectionner (note)</string>
+    <string name="menu_text_extend_selection">Sélectionner des blocs</string>
+    <string name="pane_selection_extend_up">Inclure le bloc au-dessus</string>
+    <string name="pane_selection_extend_down">Inclure le bloc en dessous</string>
 
     <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s : virgule décimale ? écrire %1$s.%2$s, ou %1$s, %2$s pour deux nombres</string>

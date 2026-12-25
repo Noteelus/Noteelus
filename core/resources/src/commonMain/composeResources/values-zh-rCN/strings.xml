@@ -443,6 +443,10 @@
     <string name="menu_text_copy">复制</string>
     <string name="menu_text_paste">粘贴</string>
     <string name="menu_text_select_all">全选</string>
+    <string name="menu_text_select_all_note">全选整篇笔记</string>
+    <string name="menu_text_extend_selection">选择块</string>
+    <string name="pane_selection_extend_up">包含上方块</string>
+    <string name="pane_selection_extend_down">包含下方块</string>
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s：是要写小数吗？请写成 %1$s.%2$s，或写成 %1$s, %2$s 表示两个数字</string>
     <string name="composition_graph_chip_unclosed_list">#SYNTAX [ 未闭合</string>
     <string name="composition_graph_chip_not_a_number">#TYPE %1$s 不是数字</string>

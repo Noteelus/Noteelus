@@ -452,6 +452,10 @@
     <string name="menu_text_copy">Copiar</string>
     <string name="menu_text_paste">Colar</string>
     <string name="menu_text_select_all">Selecionar tudo</string>
+    <string name="menu_text_select_all_note">Selecionar toda a nota</string>
+    <string name="menu_text_extend_selection">Selecionar blocos</string>
+    <string name="pane_selection_extend_up">Incluir bloco acima</string>
+    <string name="pane_selection_extend_down">Incluir bloco abaixo</string>
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: vírgula decimal? escreva %1$s.%2$s, ou %1$s, %2$s para dois números</string>
     <string name="composition_graph_chip_unclosed_list">#SYNTAX [ nunca fechado</string>
     <string name="composition_graph_chip_not_a_number">#TYPE %1$s não é um número</string>

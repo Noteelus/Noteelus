@@ -635,4 +635,90 @@ class PaneNoteSelectionTest {
         assertTrue(pasteEmpty(emptyBlock, "# Billet retour"))
         app.waitForEditorText("Premier\n\n# Billet retour\n\nDernier")
     }
+
+    @Test
+    fun cutFormattedTextPreservesStyleViaPreCollapsePriming() = runBlocking {
+        val scene = openPaneScene()
+        val initial = "Bonjour **gras** fin\n\nAutre  ligne"
+        openNote(initial)
+        app.waitUntil("paragraph shown") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Bonjour gras fin" }
+        }
+        val pBounds = scene.boundsOf { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Bonjour gras fin" }
+        }!!
+        scene.clickAt(pBounds.left + 10f, pBounds.center.y)
+        app.waitUntil("paragraph focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Bonjour gras fin"
+        }
+        val selStart = charCenterInScene(scene, "Bonjour gras fin", "Bonjour ".length)
+        val selEnd = afterCharInScene(scene, "Bonjour gras fin", "Bonjour gras".length)
+        scene.clickAt(selStart.x, selStart.y)
+        scene.renderFrame()
+        scene.shiftClickAt(selEnd.x, selEnd.y)
+        scene.renderFrame()
+        app.clipboard.copiedHtml = null
+        scene.pressKey(Key.X, withCommandKey = true)
+        app.waitUntil("cut removed text and wrote rich html") {
+            scene.renderFrame()
+            app.clipboard.copiedHtml != null
+        }
+        val cutHtml = app.clipboard.copiedHtml!!
+        assertTrue(cutHtml.contains("<strong>gras</strong>"), "Expected bold HTML on Cut, got: $cutHtml")
+        assertTrue(cutHtml.contains("<!--noteelus-v1:"), "Expected embedded Notee metadata on Cut, got: $cutHtml")
+        clipboardManager.text = "gras"
+
+        val destPos = afterCharInScene(scene, "Autre  ligne", "Autre ".length)
+        scene.clickAt(destPos.x, destPos.y)
+        app.waitUntil("second line focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Autre  ligne"
+        }
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText("Bonjour  fin\n\nAutre **gras** ligne")
+    }
+
+    @Test
+    fun pastingFullHeadingMidSentenceUsesInlineRawWithoutHash() = runBlocking {
+        val scene = openPaneScene()
+        openNote("# **Billet** retour\n\nAller Lyon")
+        app.waitUntil("heading and paragraph shown") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Billet retour" } && scene.texts.any { it.first == "Aller Lyon" }
+        }
+        val hBounds = scene.boundsOf { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Billet retour" }
+        }!!
+        scene.clickAt(hBounds.left + 10f, hBounds.center.y)
+        app.waitUntil("heading focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Billet retour"
+        }
+        val hStart = charCenterInScene(scene, "Billet retour", 0)
+        val hEnd = afterCharInScene(scene, "Billet retour", "Billet retour".length)
+        scene.clickAt(hStart.x, hStart.y)
+        scene.renderFrame()
+        scene.shiftClickAt(hEnd.x, hEnd.y)
+        scene.renderFrame()
+        app.clipboard.copiedHtml = null
+        scene.pressKey(Key.C, withCommandKey = true)
+        app.waitUntil("heading copied") {
+            scene.renderFrame()
+            app.clipboard.copiedHtml != null
+        }
+        assertTrue(app.clipboard.copiedHtml!!.contains("<!--noteelus-v1:"))
+        clipboardManager.text = "Billet retour"
+
+        // Paste into the middle of "Aller Lyon" -> must insert inline "**Billet** retour", NOT "# **Billet** retour"
+        val midPos = afterCharInScene(scene, "Aller Lyon", "Aller ".length)
+        scene.clickAt(midPos.x, midPos.y)
+        app.waitUntil("paragraph focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Aller Lyon"
+        }
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText("# **Billet** retour\n\nAller **Billet** retourLyon")
+    }
 }

@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.core.platform
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.NativeClipboard
 import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary
@@ -17,6 +19,8 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.io.Reader
 import java.io.StringReader
 
 // Transferable carrying both UTF-8 HTML (String, Reader, InputStream flavors) and plain text so
@@ -61,6 +65,87 @@ actual fun plainTextOfClipEntry(entry: ClipEntry?): String? {
     if (!transferable.isDataFlavorSupported(DataFlavor.stringFlavor)) return null
     return runCatching { transferable.getTransferData(DataFlavor.stringFlavor) as? String }.getOrNull()
 }
+
+@OptIn(ExperimentalComposeUiApi::class)
+actual fun htmlOfClipEntry(entry: ClipEntry?): String? {
+    val transferable = entry?.nativeClipEntry as? Transferable ?: return null
+    return readHtmlFromTransferable(transferable)
+}
+
+actual fun readNativeClipboardHtml(): String? {
+    if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") {
+        return null
+    }
+    val awtHtml = runCatching {
+        Toolkit.getDefaultToolkit().systemClipboard.getContents(null)?.let(::readHtmlFromTransferable)
+    }.getOrNull()
+    if (!awtHtml.isNullOrEmpty()) return awtHtml
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    return if ("mac" in os) readMacClipboardHtml() else null
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+actual fun wrapPlatformClipboard(
+    delegate: Clipboard,
+    onSetClipEntry: suspend (ClipEntry?) -> Boolean,
+): Clipboard = object : Clipboard {
+    override val nativeClipboard: NativeClipboard
+        get() = delegate.nativeClipboard
+
+    override suspend fun getClipEntry(): ClipEntry? = delegate.getClipEntry()
+
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        if (!onSetClipEntry(clipEntry)) {
+            delegate.setClipEntry(clipEntry)
+        }
+    }
+}
+
+private fun readHtmlFromTransferable(transferable: Transferable): String? {
+    val flavors = runCatching { transferable.transferDataFlavors }.getOrNull() ?: return null
+    val preferred = listOf(
+        RichTextTransferable.HTML_STRING_FLAVOR,
+        RichTextTransferable.HTML_READER_FLAVOR,
+        RichTextTransferable.HTML_STREAM_FLAVOR,
+    )
+    val candidates = preferred.filter { transferable.isDataFlavorSupported(it) } +
+        flavors.filter { it.mimeType.startsWith("text/html", ignoreCase = true) }
+    for (flavor in candidates) {
+        val raw = runCatching {
+            when (val data = transferable.getTransferData(flavor)) {
+                is String -> data
+                is Reader -> data.use { it.readText() }
+                is InputStream -> data.use { it.readBytes().toString(Charsets.UTF_8) }
+                else -> null
+            }
+        }.getOrNull()?.trimEnd('\u0000')
+        if (!raw.isNullOrEmpty()) return stripCfHtmlHeader(raw)
+    }
+    return null
+}
+
+private fun stripCfHtmlHeader(raw: String): String {
+    if (!raw.startsWith("Version:")) return raw
+    val startIdx = Regex("""StartHTML:\s*(\d+)""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+    val endIdx = Regex("""EndHTML:\s*(\d+)""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+    val bytes = raw.toByteArray(Charsets.UTF_8)
+    if (startIdx != null && endIdx != null && startIdx in 0 until endIdx && endIdx <= bytes.size) {
+        return bytes.copyOfRange(startIdx, endIdx).toString(Charsets.UTF_8)
+    }
+    val htmlTag = raw.indexOf("<html", ignoreCase = true)
+    if (htmlTag >= 0) return raw.substring(htmlTag)
+    val fragStart = raw.indexOf("<!--StartFragment-->")
+    return if (fragStart >= 0) raw.substring(fragStart) else raw
+}
+
+private fun readMacClipboardHtml(): String? = runCatching {
+    NativeLibrary.getInstance("/System/Library/Frameworks/AppKit.framework/AppKit")
+    val pasteboard = Foundation.invoke("NSPasteboard", "generalPasteboard")
+    if (Foundation.isNil(pasteboard)) return null
+    val str = Foundation.invoke(pasteboard, "stringForType:", Foundation.nsString("public.html"))
+    if (Foundation.isNil(str)) return null
+    Foundation.toStringViaUTF8(str)?.takeIf { it.isNotEmpty() }
+}.getOrNull()
 
 actual fun writeNativeRichClipboard(plain: String, html: String): Boolean {
     if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") {

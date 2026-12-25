@@ -192,6 +192,7 @@ import com.melanoxy.noteelus.core.notee.noteePaneSelectionCopiedText
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionHtml
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionReplace
 import com.melanoxy.noteelus.core.notee.noteePaneTextRawSlice
+import com.melanoxy.noteelus.core.notee.noteePaneTextRawSlices
 import com.melanoxy.noteelus.core.notee.noteePaneTextSliceHtml
 import com.melanoxy.noteelus.core.notee.noteeShownCaretInBlock
 import com.melanoxy.noteelus.core.notee.noteeShownRangeInBlock
@@ -4583,6 +4584,7 @@ class CompositionViewModel(
                 shownRangeOf = toolbar.shownRangeOf,
                 copyHtml = toolbar.copyHtml,
                 copyRaw = toolbar.copyRaw,
+                copySlices = toolbar.copySlices,
                 pasteRaw = toolbar.pasteRaw,
                 pasteRawBlock = toolbar.pasteRawBlock,
             )
@@ -4758,6 +4760,9 @@ class CompositionViewModel(
         },
         copyRaw = calls.of3(owner, "${prefix}copy raw") { expected: NoteePaneBlock, shownFrom: Int, shownTo: Int ->
             noteePaneTextRawSlice(expected.text, kind, shownFrom, shownTo, shown::of)
+        },
+        copySlices = calls.of3(owner, "${prefix}copy slices") { expected: NoteePaneBlock, shownFrom: Int, shownTo: Int ->
+            noteePaneTextRawSlices(expected.text, kind, shownFrom, shownTo, shown::of)
         },
         pasteRaw = pasteRaw,
         pasteRawBlock = pasteRawBlock,

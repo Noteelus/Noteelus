@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.core.common.mapCompositionAcrossDiff
 import com.melanoxy.noteelus.core.common.mapRangeAcrossDiff
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneInsertionTarget
+import com.melanoxy.noteelus.core.notee.NoteeRawSlices
 import com.melanoxy.noteelus.core.notee.format.LinkEdit
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.format.linkEdit
@@ -102,6 +103,9 @@ data class NoteeShownToolbar(
     // Rich HTML & lossless raw Notee slice for copying inside this single block, plus inline raw paste.
     val copyHtml: (expected: NoteePaneBlock, shownFrom: Int, shownTo: Int) -> String? = { _, _, _ -> null },
     val copyRaw: (expected: NoteePaneBlock, shownFrom: Int, shownTo: Int) -> String? = { _, _, _ -> null },
+    val copySlices: (expected: NoteePaneBlock, shownFrom: Int, shownTo: Int) -> NoteeRawSlices? = { expected, from, to ->
+        copyRaw(expected, from, to)?.let { NoteeRawSlices(inlineRaw = it, blockRaw = null) }
+    },
     val pasteRaw: (expected: NoteePaneBlock, shown: String, selection: TextRange, rawSource: String) -> NoteeShownWritten = { _, _, _, _ -> NoteeShownWritten.Refused },
     // Writes raw multi-block/block-prefixed Notee source (e.g. "# Title", "> Quote") into an empty
     // or not-yet-written paragraph at its exact placement (top, middle, or section).

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.app.services
 
 import com.melanoxy.noteelus.core.platform.SystemClipboard
+import com.melanoxy.noteelus.core.platform.readNativeClipboardHtml
 import com.melanoxy.noteelus.core.platform.writeNativeRichClipboard
 import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
 import com.sun.jna.Native
@@ -22,6 +23,8 @@ class AwtSystemClipboard : SystemClipboard {
         val clipboard = Toolkit.getDefaultToolkit().systemClipboard
         return if (clipboard.isDataFlavorAvailable(DataFlavor.stringFlavor)) clipboard.getData(DataFlavor.stringFlavor) as? String else null
     }
+
+    override fun html(): String? = readNativeClipboardHtml()
 
     override fun clear() {
         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(""), null)
