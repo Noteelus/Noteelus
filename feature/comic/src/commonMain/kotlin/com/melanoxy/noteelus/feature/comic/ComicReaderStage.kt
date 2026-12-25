@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -75,10 +77,33 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
+ * Decides whether a completed single-pointer horizontal drag should turn the page.
+ * Returns -1 for swipe left (visual right: next in LTR, prev in RTL),
+ * +1 for swipe right (visual left: prev in LTR, next in RTL), or 0 for no turn.
+ */
+internal fun decideComicSwipeDirection(
+    totalX: Float,
+    totalY: Float,
+    lastDx: Float,
+    thresholdPx: Float,
+    flickDeltaPx: Float,
+    minFlickDistPx: Float,
+): Int {
+    val absX = abs(totalX)
+    val absY = abs(totalY)
+    if (absX <= absY * 1.25f) return 0
+    val passedDistance = absX >= thresholdPx
+    val passedFlick = absX >= minFlickDistPx && abs(lastDx) >= flickDeltaPx &&
+        ((totalX < 0f && lastDx < 0f) || (totalX > 0f && lastDx > 0f))
+    if (!passedDistance && !passedFlick) return 0
+    return if (totalX < 0f) -1 else 1
+}
+
+/**
  * Core page viewport supporting:
  * - Single page, Smart double-page (facing spreads), and Vertical continuous Webtoon mode
  * - Fit Page, Fit Width (smart vertical scroll), Fit Height, and Original 100% sizing
- * - Smooth free zoom/pan, pinch-to-zoom, double-tap zoom, mouse click zones, wheel scroll/turn
+ * - Smooth free zoom/pan, pinch-to-zoom, double-tap zoom, horizontal swipe page turn, tap to toggle HUD
  * - Interactive YACReader Magnifying Glass Loupe tracking pointer or touch drag
  */
 @Composable
@@ -136,11 +161,13 @@ internal fun ComicReaderStage(
     // Track pointer position & displayed page bounds in stage coordinates for the YACReader Loupe
     var stageRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var loupePointerInStage by remember { mutableStateOf<Offset?>(null) }
+    var swipeOffsetX by remember { mutableFloatStateOf(0f) }
     val pageBoundsInStage = remember { mutableStateMapOf<Int, Pair<Rect, ImageBitmap>>() }
 
-    // Clear stale bounds when spread changes
+    // Clear stale bounds and drag offset when spread changes
     LaunchedEffect(orderedIndices) {
         pageBoundsInStage.clear()
+        swipeOffsetX = 0f
     }
 
     BoxWithConstraints(
@@ -151,7 +178,7 @@ internal fun ComicReaderStage(
                 controller.viewportHeightPx = coords.size.height.toFloat()
             }
             // Pointer movement & mouse wheel handler
-            .pointerInput(controller.isLoupeActive, controller.fitMode, controller.readingDirection, controller.zoomScale) {
+            .pointerInput(controller.isLoupeActive, isTouch) {
                 awaitPointerEventScope {
                     var wheelAccum = 0f
                     while (true) {
@@ -159,7 +186,9 @@ internal fun ComicReaderStage(
                         val pos = event.changes.firstOrNull()?.position
                         when (event.type) {
                             PointerEventType.Move -> {
-                                onPointerActivity()
+                                if (!isTouch && event.changes.none { it.pressed }) {
+                                    onPointerActivity()
+                                }
                                 if (controller.isLoupeActive && pos != null) {
                                     loupePointerInStage = pos
                                 }
@@ -215,8 +244,8 @@ internal fun ComicReaderStage(
                     }
                 }
             }
-            // Touch / mouse tap zones + double tap zoom + loupe touch drag
-            .pointerInput(controller.isLoupeActive, controller.readingDirection, controller.zoomScale, isTouch) {
+            // Simple tap anywhere toggles HUD; double tap toggles zoom; loupe touch drag
+            .pointerInput(controller.isLoupeActive) {
                 if (controller.isLoupeActive) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -234,25 +263,14 @@ internal fun ComicReaderStage(
                     }
                 } else {
                     detectTapGestures(
-                        onTap = { tap ->
-                            onPointerActivity()
+                        onTap = {
                             if (controller.activePopover != ComicReaderPopover.NONE) {
                                 controller.dismissOverlays()
-                                return@detectTapGestures
-                            }
-                            if (controller.zoomScale > 1.05f) {
+                            } else {
                                 onToggleHud()
-                                return@detectTapGestures
-                            }
-                            val w = size.width.toFloat().coerceAtLeast(1f)
-                            when {
-                                tap.x < w * 0.24f -> controller.navigateVisualLeft()
-                                tap.x > w * 0.76f -> controller.navigateVisualRight()
-                                else -> onToggleHud()
                             }
                         },
                         onDoubleTap = {
-                            onPointerActivity()
                             if (controller.zoomScale > 1.05f) {
                                 controller.resetViewTransform()
                             } else {
@@ -263,59 +281,110 @@ internal fun ComicReaderStage(
                     )
                 }
             }
-            // Pinch-to-zoom, pan when zoomed, and horizontal swipe when fitted on touch
-            .pointerInput(controller.isLoupeActive, controller.zoomScale, controller.readingDirection, isTouch) {
+            // Pinch-to-zoom, 1-finger pan when zoomed, and horizontal page swipe across all fit modes
+            .pointerInput(controller.isLoupeActive) {
                 if (controller.isLoupeActive) return@pointerInput
+                val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    var swipeTotalX = 0f
-                    var swipeTotalY = 0f
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var prevPos = down.position
+                    var totalX = 0f
+                    var totalY = 0f
+                    var lastDx = 0f
                     var multiTouch = false
-                    do {
-                        val event = awaitPointerEvent()
-                        val pressedCount = event.changes.count { it.pressed }
-                        if (pressedCount >= 2) {
-                            multiTouch = true
-                            val zoomChange = event.calculateZoom()
-                            val panChange = event.calculatePan()
-                            if (zoomChange != 1f || panChange != Offset.Zero) {
-                                val nextScale = (controller.zoomScale * zoomChange).coerceIn(1f, 5f)
-                                controller.zoomScale = nextScale
-                                if (nextScale <= 1.02f) {
-                                    controller.panOffset = Offset.Zero
-                                } else {
-                                    val maxX = (size.width * (nextScale - 1f)) * 0.6f
-                                    val maxY = (size.height * (nextScale - 1f)) * 0.6f
-                                    controller.panOffset = Offset(
-                                        (controller.panOffset.x + panChange.x).coerceIn(-maxX, maxX),
-                                        (controller.panOffset.y + panChange.y).coerceIn(-maxY, maxY),
-                                    )
+                    var horizontalSwipeLocked = false
+                    var zoomPanLocked = false
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val pressedChanges = event.changes.filter { it.pressed }
+                            val pressedCount = pressedChanges.size
+                            if (pressedCount >= 2) {
+                                multiTouch = true
+                                horizontalSwipeLocked = false
+                                swipeOffsetX = 0f
+                                val zoomChange = event.calculateZoom()
+                                val panChange = event.calculatePan()
+                                if (zoomChange != 1f || panChange != Offset.Zero) {
+                                    val nextScale = (controller.zoomScale * zoomChange).coerceIn(1f, 5f)
+                                    controller.zoomScale = nextScale
+                                    if (nextScale <= 1.02f) {
+                                        controller.panOffset = Offset.Zero
+                                    } else {
+                                        val maxX = (size.width * (nextScale - 1f)) * 0.6f
+                                        val maxY = (size.height * (nextScale - 1f)) * 0.6f
+                                        controller.panOffset = Offset(
+                                            (controller.panOffset.x + panChange.x).coerceIn(-maxX, maxX),
+                                            (controller.panOffset.y + panChange.y).coerceIn(-maxY, maxY),
+                                        )
+                                    }
+                                    event.changes.forEach { it.consume() }
                                 }
-                                event.changes.forEach { it.consume() }
-                            }
-                        } else if (pressedCount == 1 && !multiTouch) {
-                            val pan = event.calculatePan()
-                            if (controller.zoomScale > 1.05f) {
-                                val maxX = (size.width * (controller.zoomScale - 1f)) * 0.6f
-                                val maxY = (size.height * (controller.zoomScale - 1f)) * 0.6f
-                                controller.panOffset = Offset(
-                                    (controller.panOffset.x + pan.x).coerceIn(-maxX, maxX),
-                                    (controller.panOffset.y + pan.y).coerceIn(-maxY, maxY),
-                                )
-                                event.changes.forEach { it.consume() }
-                            } else if (isTouch && controller.fitMode == ComicFitMode.FIT_PAGE) {
-                                swipeTotalX += pan.x
-                                swipeTotalY += pan.y
-                            }
-                        }
-                    } while (event.changes.any { it.pressed })
+                            } else if (pressedCount == 1 && !multiTouch) {
+                                val active = pressedChanges[0]
+                                val dx = active.position.x - prevPos.x
+                                val dy = active.position.y - prevPos.y
+                                prevPos = active.position
+                                totalX += dx
+                                totalY += dy
+                                if (abs(dx) > 0.5f) lastDx = dx
 
-                    if (!multiTouch && isTouch && controller.zoomScale <= 1.05f && controller.fitMode == ComicFitMode.FIT_PAGE) {
-                        val thresholdPx = with(density) { 64.dp.toPx() }
-                        if (abs(swipeTotalX) > thresholdPx && abs(swipeTotalX) > abs(swipeTotalY) * 1.4f) {
-                            if (swipeTotalX < 0f) controller.navigateVisualRight()
-                            else controller.navigateVisualLeft()
+                                if (controller.zoomScale > 1.05f) {
+                                    if (!zoomPanLocked && (abs(totalX) > touchSlop || abs(totalY) > touchSlop)) {
+                                        zoomPanLocked = true
+                                    }
+                                    if (zoomPanLocked) {
+                                        val maxX = (size.width * (controller.zoomScale - 1f)) * 0.6f
+                                        val maxY = (size.height * (controller.zoomScale - 1f)) * 0.6f
+                                        controller.panOffset = Offset(
+                                            (controller.panOffset.x + dx).coerceIn(-maxX, maxX),
+                                            (controller.panOffset.y + dy).coerceIn(-maxY, maxY),
+                                        )
+                                        active.consume()
+                                    }
+                                } else {
+                                    val isScrollableH = controller.fitMode == ComicFitMode.FIT_HEIGHT || controller.fitMode == ComicFitMode.ORIGINAL
+                                    val canSwipeLeft = !isScrollableH || horizontalScrollState.value >= horizontalScrollState.maxValue
+                                    val canSwipeRight = !isScrollableH || horizontalScrollState.value <= 0
+                                    val edgeEligible = (totalX < 0f && canSwipeLeft) || (totalX > 0f && canSwipeRight)
+                                    if (!horizontalSwipeLocked && abs(totalX) > touchSlop && abs(totalX) > abs(totalY) * 1.25f && edgeEligible) {
+                                        horizontalSwipeLocked = true
+                                    }
+                                    if (horizontalSwipeLocked) {
+                                        active.consume()
+                                        val spreads = controller.spreads
+                                        val spreadIdx = controller.currentSpreadIndex
+                                        val isRtl = controller.readingDirection == ComicReadingDirection.RTL
+                                        val targetExists = if (totalX < 0f) {
+                                            if (isRtl) spreadIdx > 0 else spreadIdx < spreads.lastIndex
+                                        } else {
+                                            if (isRtl) spreadIdx < spreads.lastIndex else spreadIdx > 0
+                                        }
+                                        val damping = if (targetExists) 0.65f else 0.25f
+                                        val maxDrag = size.width * 0.35f
+                                        swipeOffsetX = (totalX * damping).coerceIn(-maxDrag, maxDrag)
+                                    }
+                                }
+                            }
+                        } while (event.changes.any { it.pressed })
+
+                        if (horizontalSwipeLocked && !multiTouch) {
+                            val thresholdPx = with(density) { 48.dp.toPx() }
+                            val flickDeltaPx = with(density) { 12.dp.toPx() }
+                            val minFlickDistPx = with(density) { 20.dp.toPx() }
+                            val dir = decideComicSwipeDirection(
+                                totalX = totalX,
+                                totalY = totalY,
+                                lastDx = lastDx,
+                                thresholdPx = thresholdPx,
+                                flickDeltaPx = flickDeltaPx,
+                                minFlickDistPx = minFlickDistPx,
+                            )
+                            if (dir < 0) controller.navigateVisualRight()
+                            else if (dir > 0) controller.navigateVisualLeft()
                         }
+                    } finally {
+                        swipeOffsetX = 0f
                     }
                 }
             },
@@ -341,7 +410,7 @@ internal fun ComicReaderStage(
                     .graphicsLayer {
                         scaleX = controller.zoomScale
                         scaleY = controller.zoomScale
-                        translationX = controller.panOffset.x
+                        translationX = controller.panOffset.x + swipeOffsetX
                         translationY = controller.panOffset.y
                         rotationZ = rotation
                     },
@@ -556,8 +625,11 @@ private fun ComicWebtoonStage(
             .fillMaxSize()
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
-                    onPointerActivity()
-                    onToggleHud()
+                    if (controller.activePopover != ComicReaderPopover.NONE) {
+                        controller.dismissOverlays()
+                    } else {
+                        onToggleHud()
+                    }
                 })
             },
         contentAlignment = Alignment.TopCenter,

@@ -354,7 +354,14 @@ fun ComicReaderOverlay(
                 ComicReaderStage(
                     controller = controller,
                     isTouch = isTouch,
-                    onToggleHud = { hudVisible = !hudVisible },
+                    onToggleHud = {
+                        if (hudVisible) {
+                            hudVisible = false
+                        } else {
+                            hudVisible = true
+                            lastInteractionMillis += 1L
+                        }
+                    },
                     onPointerActivity = wakeHud,
                     modifier = Modifier.fillMaxSize(),
                 )

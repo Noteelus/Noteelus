@@ -115,6 +115,33 @@ class ComicReaderControllerTest {
         testScheduler.advanceUntilIdle()
     }
 
+    @Test
+    fun decideComicSwipeDirectionHandlesDistanceFlickVerticalAndJitter() {
+        val threshold = 48f
+        val flickDelta = 12f
+        val minFlickDist = 20f
+
+        // Swipe left past threshold -> -1 (visual right)
+        assertEquals(-1, decideComicSwipeDirection(-60f, 5f, -4f, threshold, flickDelta, minFlickDist))
+        // Swipe right past threshold -> +1 (visual left)
+        assertEquals(1, decideComicSwipeDirection(60f, -8f, 3f, threshold, flickDelta, minFlickDist))
+
+        // Fast flick below distance threshold still turns page
+        assertEquals(-1, decideComicSwipeDirection(-28f, 2f, -15f, threshold, flickDelta, minFlickDist))
+        assertEquals(1, decideComicSwipeDirection(28f, 3f, 14f, threshold, flickDelta, minFlickDist))
+
+        // Vertical scroll drag does not turn page
+        assertEquals(0, decideComicSwipeDirection(-60f, 55f, -10f, threshold, flickDelta, minFlickDist))
+        assertEquals(0, decideComicSwipeDirection(10f, 120f, 2f, threshold, flickDelta, minFlickDist))
+
+        // Small tap jitter below threshold does not turn page
+        assertEquals(0, decideComicSwipeDirection(-12f, 2f, -4f, threshold, flickDelta, minFlickDist))
+        assertEquals(0, decideComicSwipeDirection(8f, -1f, 3f, threshold, flickDelta, minFlickDist))
+
+        // Reversed last delta does not count as a flick
+        assertEquals(0, decideComicSwipeDirection(-28f, 2f, 15f, threshold, flickDelta, minFlickDist))
+    }
+
     private class FakeComicSession(
         override val pageCount: Int,
         manga: ComicMangaMode,
