@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.comic
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,24 +19,29 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -135,16 +141,22 @@ internal fun ComicFilmstripDrawer(
         }
     }
 
-    LazyRow(
-        state = listState,
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Color(0xEE121319))
-            .padding(vertical = 8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xEB161820),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+        shadowElevation = 8.dp,
     ) {
+        LazyRow(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         items(count = total, key = { it }) { pageIdx ->
             var thumb by remember(cache, pageIdx) { mutableStateOf<ComicPageImage?>(null) }
             LaunchedEffect(cache, pageIdx) { thumb = cache.getThumbnail(pageIdx) }
@@ -193,6 +205,7 @@ internal fun ComicFilmstripDrawer(
                     style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium),
                 )
             }
+        }
         }
     }
 }
@@ -318,10 +331,12 @@ internal fun ComicImageAdjustPopover(
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
-            .width(300.dp)
+            .widthIn(min = 240.dp, max = 310.dp)
+            .heightIn(max = 460.dp)
             .clip(shape)
             .background(POPOVER_BG)
             .border(1.dp, POPOVER_BORDER, shape)
+            .verticalScroll(rememberScrollState())
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -517,10 +532,12 @@ internal fun ComicInfoPopover(
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
-            .width(320.dp)
+            .widthIn(min = 240.dp, max = 310.dp)
+            .heightIn(max = 460.dp)
             .clip(shape)
             .background(POPOVER_BG)
             .border(1.dp, POPOVER_BORDER, shape)
+            .verticalScroll(rememberScrollState())
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -607,10 +624,12 @@ internal fun ComicBookmarksPopover(
 
     Column(
         modifier = modifier
-            .width(260.dp)
+            .widthIn(min = 240.dp, max = 310.dp)
+            .heightIn(max = 460.dp)
             .clip(shape)
             .background(POPOVER_BG)
             .border(1.dp, POPOVER_BORDER, shape)
+            .verticalScroll(rememberScrollState())
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -702,7 +721,7 @@ internal fun ComicNoteActionsPopover(
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
-            .width(270.dp)
+            .widthIn(min = 240.dp, max = 310.dp)
             .clip(shape)
             .background(POPOVER_BG)
             .border(1.dp, POPOVER_BORDER, shape)

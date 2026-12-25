@@ -182,3 +182,58 @@ val ComicSeriesStackIcon: ImageVector by lazy {
         moveTo(7.5f, 4f); lineTo(19f, 4f); lineTo(19f, 17f)
     }
 }
+
+val ComicFitPageIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicFitPage") {
+        // Outer frame
+        moveTo(4f, 3.5f); lineTo(20f, 3.5f); lineTo(20f, 20.5f); lineTo(4f, 20.5f); close()
+        // Inset corner brackets
+        moveTo(8f, 9.5f); lineTo(8f, 7.5f); lineTo(10f, 7.5f)
+        moveTo(14f, 7.5f); lineTo(16f, 7.5f); lineTo(16f, 9.5f)
+        moveTo(16f, 14.5f); lineTo(16f, 16.5f); lineTo(14f, 16.5f)
+        moveTo(10f, 16.5f); lineTo(8f, 16.5f); lineTo(8f, 14.5f)
+    }
+}
+
+val ComicFitWidthIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicFitWidth") {
+        // Left & right bars
+        moveTo(3.5f, 5f); lineTo(3.5f, 19f)
+        moveTo(20.5f, 5f); lineTo(20.5f, 19f)
+        // Horizontal double-headed arrow
+        moveTo(7f, 12f); lineTo(17f, 12f)
+        moveTo(9.5f, 9.5f); lineTo(7f, 12f); lineTo(9.5f, 14.5f)
+        moveTo(14.5f, 9.5f); lineTo(17f, 12f); lineTo(14.5f, 14.5f)
+    }
+}
+
+val ComicFitHeightIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicFitHeight") {
+        // Top & bottom bars
+        moveTo(5f, 3.5f); lineTo(19f, 3.5f)
+        moveTo(5f, 20.5f); lineTo(19f, 20.5f)
+        // Vertical double-headed arrow
+        moveTo(12f, 7f); lineTo(12f, 17f)
+        moveTo(9.5f, 9.5f); lineTo(12f, 7f); lineTo(14.5f, 9.5f)
+        moveTo(9.5f, 14.5f); lineTo(12f, 17f); lineTo(14.5f, 14.5f)
+    }
+}
+
+val ComicFitOriginalIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicFitOriginal") {
+        // Outer rounded-ish square frame
+        moveTo(4f, 4f); lineTo(20f, 4f); lineTo(20f, 20f); lineTo(4f, 20f); close()
+        // 1:1 mark
+        moveTo(8.5f, 9.5f); lineTo(9.5f, 8.5f); lineTo(9.5f, 15.5f)
+        moveTo(12f, 10.5f); lineTo(12.01f, 10.5f)
+        moveTo(12f, 13.5f); lineTo(12.01f, 13.5f)
+        moveTo(14.5f, 9.5f); lineTo(15.5f, 8.5f); lineTo(15.5f, 15.5f)
+    }
+}
+
+internal fun comicFitIconOf(fitMode: ComicFitMode): ImageVector = when (fitMode) {
+    ComicFitMode.FIT_PAGE -> ComicFitPageIcon
+    ComicFitMode.FIT_WIDTH -> ComicFitWidthIcon
+    ComicFitMode.FIT_HEIGHT -> ComicFitHeightIcon
+    ComicFitMode.ORIGINAL -> ComicFitOriginalIcon
+}
