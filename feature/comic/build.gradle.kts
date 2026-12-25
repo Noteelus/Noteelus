@@ -15,6 +15,7 @@ kotlin {
             implementation(projects.data.notes)
             implementation(projects.data.drive)
             implementation(projects.data.lan)
+            implementation(projects.data.update)
             implementation(projects.feature.shell)
             implementation(libs.coil.compose)
             implementation(libs.navigationevent.compose)

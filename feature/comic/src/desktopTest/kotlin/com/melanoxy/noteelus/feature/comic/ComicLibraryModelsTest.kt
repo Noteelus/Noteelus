@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.feature.comic
 import com.melanoxy.noteelus.core.platform.ComicFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ComicLibraryModelsTest {
 
@@ -77,6 +79,62 @@ class ComicLibraryModelsTest {
 
         val playlist = orderedPlaylistForComic(items[0], items)
         assertEquals(listOf("e1.cbz", "e2.cbz"), playlist.map { it.storedName })
+    }
+
+    @Test
+    fun floatingIslandStateHandlesScrollHysteresisAndModeTransitions() {
+        val state = ComicLibraryFloatingIslandState()
+        assertEquals(ComicIslandMode.Compact, state.mode)
+        assertFalse(state.isHiddenByScroll)
+
+        // Small downward scroll stays visible (below 28px threshold)
+        state.onScrollDelta(deltaY = -20f, isAtTop = false, isAtBottom = false)
+        assertFalse(state.isHiddenByScroll)
+
+        // Additional downward scroll crosses hide threshold
+        state.onScrollDelta(deltaY = -12f, isAtTop = false, isAtBottom = false)
+        assertTrue(state.isHiddenByScroll)
+
+        // Small upward scroll stays hidden (below 14px threshold)
+        state.onScrollDelta(deltaY = 10f, isAtTop = false, isAtBottom = false)
+        assertTrue(state.isHiddenByScroll)
+
+        // Additional upward scroll crosses show threshold
+        state.onScrollDelta(deltaY = 8f, isAtTop = false, isAtBottom = false)
+        assertFalse(state.isHiddenByScroll)
+
+        // Hide again, then hitting top or bottom immediately reveals
+        state.onScrollDelta(deltaY = -40f, isAtTop = false, isAtBottom = false)
+        assertTrue(state.isHiddenByScroll)
+        state.onScrollDelta(deltaY = -10f, isAtTop = true, isAtBottom = false)
+        assertFalse(state.isHiddenByScroll)
+
+        state.onScrollDelta(deltaY = -40f, isAtTop = false, isAtBottom = false)
+        assertTrue(state.isHiddenByScroll)
+        state.onScrollDelta(deltaY = -10f, isAtTop = false, isAtBottom = true)
+        assertFalse(state.isHiddenByScroll)
+
+        // keepVisible prevents hiding (e.g. active search query)
+        state.onScrollDelta(deltaY = -50f, isAtTop = false, isAtBottom = false, keepVisible = true)
+        assertFalse(state.isHiddenByScroll)
+
+        // openSearch / openActions reveal and block hiding; collapse returns to Compact
+        state.onScrollDelta(deltaY = -40f, isAtTop = false, isAtBottom = false)
+        assertTrue(state.isHiddenByScroll)
+        state.openSearch()
+        assertEquals(ComicIslandMode.Search, state.mode)
+        assertFalse(state.isHiddenByScroll)
+        state.onScrollDelta(deltaY = -50f, isAtTop = false, isAtBottom = false)
+        assertFalse(state.isHiddenByScroll)
+
+        state.openActions()
+        assertEquals(ComicIslandMode.Actions, state.mode)
+        assertFalse(state.isHiddenByScroll)
+        state.onScrollDelta(deltaY = -50f, isAtTop = false, isAtBottom = false)
+        assertFalse(state.isHiddenByScroll)
+
+        state.collapse()
+        assertEquals(ComicIslandMode.Compact, state.mode)
     }
 
     private fun comic(
