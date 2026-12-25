@@ -2819,4 +2819,18 @@
     <string name="comic_library_reset_filters">Show all</string>
     <string name="comic_library_open_note">Open note</string>
     <string name="comic_library_close_a11y">Close Library</string>
+    <string name="comic_sources_button">Sources</string>
+    <string name="comic_sources_title">External folders</string>
+    <string name="comic_sources_subtitle">Index comics stored outside Noteelus without copying them. Paths and thumbnails are kept on this device.</string>
+    <string name="comic_sources_add_folder">Add folder</string>
+    <string name="comic_sources_rescan_all">Rescan</string>
+    <string name="comic_sources_empty">No external folders added yet.</string>
+    <string name="comic_sources_include_pdfs">Include PDF files</string>
+    <string name="comic_sources_item_count">%1$d comics</string>
+    <string name="comic_sources_unavailable">Folder unavailable or permission revoked</string>
+    <string name="comic_sources_remove">Remove</string>
+    <string name="comic_sources_indexing">Indexing %1$d / %2$d…</string>
+    <string name="comic_sources_badge_external">External</string>
+    <string name="comic_sources_unsupported">External folders are not supported on web.</string>
+    <string name="comic_library_done">Done</string>
 </resources>

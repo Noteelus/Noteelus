@@ -2878,4 +2878,18 @@
     <string name="comic_library_reset_filters">Показать все</string>
     <string name="comic_library_open_note">Открыть заметку</string>
     <string name="comic_library_close_a11y">Закрыть библиотеку</string>
+    <string name="comic_sources_button">Источники</string>
+    <string name="comic_sources_title">Внешние папки</string>
+    <string name="comic_sources_subtitle">Индексируйте комиксы вне Noteelus без копирования. Пути и миниатюры хранятся на этом устройстве.</string>
+    <string name="comic_sources_add_folder">Добавить папку</string>
+    <string name="comic_sources_rescan_all">Переиндексировать</string>
+    <string name="comic_sources_empty">Внешние папки еще не добавлены.</string>
+    <string name="comic_sources_include_pdfs">Включать PDF</string>
+    <string name="comic_sources_item_count">Комиксов: %1$d</string>
+    <string name="comic_sources_unavailable">Папка недоступна или нет доступа</string>
+    <string name="comic_sources_remove">Убрать</string>
+    <string name="comic_sources_indexing">Индексация %1$d / %2$d…</string>
+    <string name="comic_sources_badge_external">Внешний</string>
+    <string name="comic_sources_unsupported">Внешние папки не поддерживаются в веб-версии.</string>
+    <string name="comic_library_done">Готово</string>
 </resources>

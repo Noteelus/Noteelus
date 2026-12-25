@@ -2814,4 +2814,18 @@
     <string name="comic_library_reset_filters">Tout afficher</string>
     <string name="comic_library_open_note">Ouvrir la note</string>
     <string name="comic_library_close_a11y">Fermer la bibliothèque</string>
+    <string name="comic_sources_button">Sources</string>
+    <string name="comic_sources_title">Dossiers externes</string>
+    <string name="comic_sources_subtitle">Indexez des BD situées hors de Noteelus sans les copier. Les chemins et miniatures sont conservés sur cet appareil.</string>
+    <string name="comic_sources_add_folder">Ajouter un dossier</string>
+    <string name="comic_sources_rescan_all">Réindexer</string>
+    <string name="comic_sources_empty">Aucun dossier externe ajouté.</string>
+    <string name="comic_sources_include_pdfs">Inclure les PDF</string>
+    <string name="comic_sources_item_count">%1$d BD</string>
+    <string name="comic_sources_unavailable">Dossier inaccessible ou permission retirée</string>
+    <string name="comic_sources_remove">Retirer</string>
+    <string name="comic_sources_indexing">Indexation %1$d / %2$d…</string>
+    <string name="comic_sources_badge_external">Externe</string>
+    <string name="comic_sources_unsupported">Les dossiers externes ne sont pas pris en charge sur le web.</string>
+    <string name="comic_library_done">Terminé</string>
 </resources>

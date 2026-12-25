@@ -232,6 +232,52 @@ interface FileStorageManager {
         }
     }
 
+    // Persistent JPEG cover thumbnails for Library comics (including external folder sources).
+    fun getComicCoverStoragePath(): String = "${getStoragePath()}/comic-covers"
+
+    fun comicCoverPathOf(cacheKey: String): String {
+        requirePlainFileName(cacheKey)
+        return (getComicCoverStoragePath().toPath() / "$cacheKey.jpg").toString()
+    }
+
+    suspend fun comicCoverExists(cacheKey: String): Boolean = withContext(Dispatchers.Default) {
+        fileExists(comicCoverPathOf(cacheKey))
+    }
+
+    suspend fun saveComicCover(cacheKey: String, data: ByteArray): String = withContext(Dispatchers.Default) {
+        requirePlainFileName(cacheKey)
+        val system = platformFileSystem
+        val folder = getComicCoverStoragePath().toPath()
+        system.createDirectories(folder)
+        val target = folder / "$cacheKey.jpg"
+        val part = folder / "$cacheKey.jpg.$randomUUID.part"
+        try {
+            system.write(part) { write(data) }
+            system.atomicMove(part, target)
+            target.toString()
+        } catch (t: Throwable) {
+            runCatching { system.delete(part, mustExist = false) }
+            throw t
+        }
+    }
+
+    suspend fun pruneComicCovers(keepKeys: Set<String>) {
+        withContext(Dispatchers.Default) {
+            val system = platformFileSystem
+            val folder = getComicCoverStoragePath().toPath()
+            if (!system.exists(folder)) return@withContext
+            val entries = runCatching { system.list(folder) }.getOrNull() ?: return@withContext
+            for (path in entries) {
+                val fileName = path.name
+                if (!fileName.endsWith(".jpg")) continue
+                val key = fileName.removeSuffix(".jpg")
+                if (key !in keepKeys) {
+                    runCatching { deleteFile(path.toString()) }
+                }
+            }
+        }
+    }
+
     // Persistent quantized peak/RMS waveform cache for local & evicted audio files (never sealed files).
     fun getWaveformStoragePath(): String = "${getStoragePath()}/audio-waveforms"
 

@@ -2816,4 +2816,18 @@
     <string name="comic_library_reset_filters">Mostrar todo</string>
     <string name="comic_library_open_note">Abrir nota</string>
     <string name="comic_library_close_a11y">Cerrar biblioteca</string>
+    <string name="comic_sources_button">Fuentes</string>
+    <string name="comic_sources_title">Carpetas externas</string>
+    <string name="comic_sources_subtitle">Indexa cómics fuera de Noteelus sin copiarlos. Las rutas y miniaturas se guardan en este dispositivo.</string>
+    <string name="comic_sources_add_folder">Añadir carpeta</string>
+    <string name="comic_sources_rescan_all">Reindexar</string>
+    <string name="comic_sources_empty">Aún no hay carpetas externas.</string>
+    <string name="comic_sources_include_pdfs">Incluir archivos PDF</string>
+    <string name="comic_sources_item_count">%1$d cómics</string>
+    <string name="comic_sources_unavailable">Carpeta no disponible o permiso revocado</string>
+    <string name="comic_sources_remove">Quitar</string>
+    <string name="comic_sources_indexing">Indexando %1$d / %2$d…</string>
+    <string name="comic_sources_badge_external">Externo</string>
+    <string name="comic_sources_unsupported">Las carpetas externas no son compatibles en la web.</string>
+    <string name="comic_library_done">Listo</string>
 </resources>

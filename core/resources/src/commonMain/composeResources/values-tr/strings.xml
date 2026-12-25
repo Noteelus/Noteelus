@@ -2816,4 +2816,18 @@
     <string name="comic_library_reset_filters">Tümünü göster</string>
     <string name="comic_library_open_note">Notu aç</string>
     <string name="comic_library_close_a11y">Kitaplığı kapat</string>
+    <string name="comic_sources_button">Kaynaklar</string>
+    <string name="comic_sources_title">Harici klasörler</string>
+    <string name="comic_sources_subtitle">Noteelus dışındaki çizgi romanları kopyalamadan dizinleyin. Yollar ve küçük resimler bu cihazda saklanır.</string>
+    <string name="comic_sources_add_folder">Klasör ekle</string>
+    <string name="comic_sources_rescan_all">Yeniden dizinle</string>
+    <string name="comic_sources_empty">Henüz harici klasör eklenmedi.</string>
+    <string name="comic_sources_include_pdfs">PDF dosyalarını dahil et</string>
+    <string name="comic_sources_item_count">%1$d çizgi roman</string>
+    <string name="comic_sources_unavailable">Klasör kullanılamıyor veya izin kaldırıldı</string>
+    <string name="comic_sources_remove">Kaldır</string>
+    <string name="comic_sources_indexing">Dizinleniyor %1$d / %2$d…</string>
+    <string name="comic_sources_badge_external">Harici</string>
+    <string name="comic_sources_unsupported">Harici klasörler web sürümünde desteklenmez.</string>
+    <string name="comic_library_done">Tamam</string>
 </resources>

@@ -21,6 +21,8 @@ import com.melanoxy.noteelus.core.platform.AvSoundPlayer
 import com.melanoxy.noteelus.core.platform.BrowserOpener
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.IosBrowserOpener
+import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
+import com.melanoxy.noteelus.core.platform.IosComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.IosPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.QuickLookFileOpener
@@ -64,6 +66,7 @@ actual fun platformModule() = module {
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Darwin)) }
     single<NoteeKeyStore> { KeychainNoteeKeyStore() }
     single<BackupFolder> { IosBackupFolder() }
+    single<ComicExternalFolderAccess> { IosComicExternalFolderAccess() }
     single<FileOpener> { QuickLookFileOpener() }
     single<BrowserOpener> { IosBrowserOpener() }
     single<SoundPlayer> { AvSoundPlayer() }

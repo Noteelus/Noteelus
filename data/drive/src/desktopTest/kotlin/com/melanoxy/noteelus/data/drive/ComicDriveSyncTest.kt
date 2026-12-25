@@ -56,18 +56,20 @@ class ComicDriveSyncTest {
         val syncA = ComicDriveSyncService(auth, client, dbA, repoA)
         val syncB = ComicDriveSyncService(auth, client, dbB, repoB)
 
-        // Device A reads Elfes T01 to page 21 with two bookmarks and adds a PDF to Comic Library
+        // Device A reads Elfes T01 to page 21 with two bookmarks, adds a PDF, and reads a local external comic
         repoA.updateProgress("elfes01.cbz", currentPage = 21, pageCount = 56, isRead = false, bookmarks = listOf(4, 21), directionOverride = "LTR")
         repoA.setPdfInComicLibrary("corto.pdf", included = true)
         repoA.updateMetadataOverrides("corto.pdf", titleOverride = "Corto Maltese", seriesOverride = "Corto", issueNumberOverride = "1", readingDirectionOverride = "LTR")
+        repoA.updateProgress("ext_0123456789abcdef01234567", currentPage = 9, pageCount = 32, isRead = false, bookmarks = listOf(9))
 
         val outA = syncA.syncAllAccounts()
         assertEquals(1, outA.syncedAccounts)
 
-        // Device B syncs -> receives progress, bookmarks, PDF comic-library flag & metadata overrides
+        // Device B syncs -> receives managed progress/flags, but NEVER device-local external folder entries
         val outB = syncB.syncAllAccounts()
         assertEquals(1, outB.syncedAccounts)
         assertTrue(outB.localChanged)
+        assertEquals(null, dbB.comicReadingStateDao().getByStoredName("ext_0123456789abcdef01234567"))
 
         val elfesOnB = dbB.comicReadingStateDao().getByStoredName("elfes01.cbz")!!
         assertEquals(21, elfesOnB.currentPage)

@@ -38,6 +38,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +76,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
@@ -122,6 +125,9 @@ import com.melanoxy.noteelus.core.resources.comic_library_view_series
 import com.melanoxy.noteelus.core.resources.comic_progress_page
 import com.melanoxy.noteelus.core.resources.comic_read_badge
 import com.melanoxy.noteelus.core.resources.comic_remove_from_library
+import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
+import com.melanoxy.noteelus.core.resources.comic_sources_button
+import com.melanoxy.noteelus.core.resources.comic_sources_indexing
 import com.melanoxy.noteelus.core.resources.color_custom_confirm
 import com.melanoxy.noteelus.feature.shell.actionBar.ComicLibraryEntrySign
 import org.jetbrains.compose.resources.stringResource
@@ -153,6 +159,8 @@ fun ComicLibraryScreen(
     onRemovePdfFromLibrary: (ComicLibraryItem) -> Unit,
     onOpenNote: ((Long) -> Unit)? = null,
     onImportComics: (() -> Unit)? = null,
+    onManageSources: (() -> Unit)? = null,
+    indexingProgress: Pair<Int, Int>? = null,
     onOpenDrawer: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -280,6 +288,16 @@ fun ComicLibraryScreen(
                             modifier = Modifier.semantics { contentDescription = searchHint },
                         )
                     }
+                    if (onManageSources != null) {
+                        NoteeIconButton(
+                            icon = ActionbarIconPack.Folder,
+                            onClick = onManageSources,
+                            tooltip = Res.string.comic_sources_button,
+                            size = 36.dp,
+                            iconSize = 18.dp,
+                            tint = colors.icon,
+                        )
+                    }
                     if (onImportComics != null) {
                         NoteeIconButton(
                             icon = ActionbarIconPack.Plus,
@@ -296,6 +314,35 @@ fun ComicLibraryScreen(
                         onQueryChange = onSearchQueryChange,
                         modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth(),
                     )
+                    if (onManageSources != null) {
+                        val sourcesShape = RoundedCornerShape(CornerShapeInSize)
+                        Row(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(sourcesShape)
+                                .background(colors.insetBg)
+                                .border(1.dp, colors.cardBorder, sourcesShape)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button, onClick = onManageSources)
+                                .padding(horizontal = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Folder,
+                                contentDescription = null,
+                                tint = colors.icon,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_sources_button),
+                                color = colors.text,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                            )
+                        }
+                    }
                     if (onImportComics != null) {
                         val importShape = RoundedCornerShape(CornerShapeInSize)
                         Row(
@@ -351,6 +398,32 @@ fun ComicLibraryScreen(
             }
 
             HorizontalDivider(color = colors.dividerSoft)
+
+            if (indexingProgress != null) {
+                val (done, total) = indexingProgress
+                val frac = if (total > 0) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.headerBg)
+                        .padding(horizontal = sidePadding, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.comic_sources_indexing, done, total),
+                        color = colors.accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                    )
+                    LinearProgressIndicator(
+                        progress = { frac },
+                        color = colors.accent,
+                        trackColor = colors.cardBorder,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
 
             // Responsive filter chips + Séries/Grille toggle bar
             val segShape = RoundedCornerShape(8.dp)
@@ -454,16 +527,34 @@ fun ComicLibraryScreen(
                                 style = NoteeStyle().copy(fontSize = 13.sp),
                                 modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth(),
                             )
-                            if (onImportComics != null) {
+                            if (onImportComics != null || onManageSources != null) {
                                 Spacer(Modifier.height(4.dp))
-                                Button(
-                                    onClick = onImportComics,
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(imageVector = ActionbarIconPack.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(text = stringResource(Res.string.comic_library_import))
+                                    if (onManageSources != null) {
+                                        Button(
+                                            onClick = onManageSources,
+                                            colors = ButtonDefaults.buttonColors(containerColor = colors.insetBg, contentColor = colors.text),
+                                            shape = RoundedCornerShape(CornerShapeInSize),
+                                        ) {
+                                            Icon(imageVector = ActionbarIconPack.FolderPlus, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(text = stringResource(Res.string.comic_sources_add_folder), maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                    if (onImportComics != null) {
+                                        Button(
+                                            onClick = onImportComics,
+                                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                                            shape = RoundedCornerShape(CornerShapeInSize),
+                                        ) {
+                                            Icon(imageVector = ActionbarIconPack.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(text = stringResource(Res.string.comic_library_import), maxLines = 1, softWrap = false)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -627,7 +718,7 @@ fun ComicLibraryScreen(
                 onToggleRead(editing, read)
                 editingItem = null
             },
-            onRemovePdf = if (editing.format == ComicFormat.PDF) {
+            onRemovePdf = if (!editing.isExternal && editing.format == ComicFormat.PDF) {
                 {
                     onRemovePdfFromLibrary(editing)
                     editingItem = null
@@ -909,6 +1000,21 @@ private fun ComicCoverTile(
                             .padding(horizontal = 5.dp, vertical = 2.dp),
                     ) {
                         Text("D→G", color = Color.White, style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold))
+                    }
+                }
+                if (item.isExternal) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.Folder,
+                            contentDescription = null,
+                            tint = Color(0xFFFBBF24),
+                            modifier = Modifier.size(11.dp),
+                        )
                     }
                 }
                 if (item.isOnlineOnly) {

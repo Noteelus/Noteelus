@@ -1,0 +1,363 @@
+package com.melanoxy.noteelus.feature.comic
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Refresh
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
+import com.melanoxy.noteelus.core.platform.ComicExternalSource
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.comic_library_done
+import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
+import com.melanoxy.noteelus.core.resources.comic_sources_empty
+import com.melanoxy.noteelus.core.resources.comic_sources_include_pdfs
+import com.melanoxy.noteelus.core.resources.comic_sources_indexing
+import com.melanoxy.noteelus.core.resources.comic_sources_item_count
+import com.melanoxy.noteelus.core.resources.comic_sources_remove
+import com.melanoxy.noteelus.core.resources.comic_sources_rescan_all
+import com.melanoxy.noteelus.core.resources.comic_sources_subtitle
+import com.melanoxy.noteelus.core.resources.comic_sources_title
+import com.melanoxy.noteelus.core.resources.comic_sources_unavailable
+import com.melanoxy.noteelus.core.resources.comic_sources_unsupported
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun ComicSourcesDialog(
+    sources: List<ComicExternalSource>,
+    isSupported: Boolean,
+    indexingProgress: Pair<Int, Int>?,
+    formatDisplayPath: (ComicExternalSource) -> String,
+    onAddFolder: () -> Unit,
+    onToggleIncludePdfs: (sourceId: String, include: Boolean) -> Unit,
+    onRescanSource: (sourceId: String) -> Unit,
+    onRescanAll: () -> Unit,
+    onRemoveSource: (sourceId: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = Notee.colors
+    val isIndexing = indexingProgress != null
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.dialogBg)
+                .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(Res.string.comic_sources_title),
+                    color = colors.text,
+                    style = NoteeStyle().copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    text = stringResource(Res.string.comic_sources_subtitle),
+                    color = colors.textMuted,
+                    style = NoteeStyle().copy(fontSize = SmallTextSize),
+                )
+            }
+
+            if (indexingProgress != null) {
+                val (done, total) = indexingProgress
+                val fraction = if (total > 0) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        text = stringResource(Res.string.comic_sources_indexing, done, total),
+                        color = colors.accent,
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                    )
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        color = colors.accent,
+                        trackColor = colors.cardBorder,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            when {
+                !isSupported -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.insetBg)
+                            .padding(16.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.comic_sources_unsupported),
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 13.sp),
+                        )
+                    }
+                }
+                sources.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.insetBg)
+                            .border(1.dp, colors.cardBorder, RoundedCornerShape(10.dp))
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Folder,
+                                contentDescription = null,
+                                tint = colors.textMuted,
+                                modifier = Modifier.size(28.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_sources_empty),
+                                color = colors.textMuted,
+                                style = NoteeStyle().copy(fontSize = 13.sp),
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (source in sources) {
+                            ComicSourceRow(
+                                source = source,
+                                displayPath = formatDisplayPath(source),
+                                enabled = !isIndexing,
+                                onToggleIncludePdfs = { include -> onToggleIncludePdfs(source.id, include) },
+                                onRescan = { onRescanSource(source.id) },
+                                onRemove = { onRemoveSource(source.id) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colors.dividerSoft)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isSupported) {
+                        Button(
+                            onClick = onAddFolder,
+                            enabled = !isIndexing,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = colors.onAccent,
+                            ),
+                            shape = RoundedCornerShape(CornerShapeInSize),
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.FolderPlus,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(Res.string.comic_sources_add_folder),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        if (sources.isNotEmpty()) {
+                            TextButton(
+                                onClick = onRescanAll,
+                                enabled = !isIndexing,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_sources_rescan_all),
+                                    color = colors.text,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(Res.string.comic_library_done),
+                        color = colors.accent,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComicSourceRow(
+    source: ComicExternalSource,
+    displayPath: String,
+    enabled: Boolean,
+    onToggleIncludePdfs: (Boolean) -> Unit,
+    onRescan: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.insetBg)
+            .border(1.dp, if (source.isAccessible) colors.cardBorder else colors.error.copy(alpha = 0.5f), shape)
+            .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = if (source.isAccessible) ActionbarIconPack.Folder else ActionbarIconPack.AlertTriangle,
+                contentDescription = null,
+                tint = if (source.isAccessible) colors.accent else colors.error,
+                modifier = Modifier.size(18.dp),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = source.displayName,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                )
+                Text(
+                    text = displayPath,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 11.sp),
+                )
+            }
+            NoteeIconButton(
+                icon = ActionbarIconPack.Refresh,
+                onClick = { if (enabled) onRescan() },
+                tooltip = Res.string.comic_sources_rescan_all,
+                size = 32.dp,
+                iconSize = 16.dp,
+                tint = if (enabled) colors.icon else colors.textHint,
+            )
+            NoteeIconButton(
+                icon = ActionbarIconPack.Trash,
+                onClick = onRemove,
+                tooltip = Res.string.comic_sources_remove,
+                size = 32.dp,
+                iconSize = 16.dp,
+                tint = colors.error,
+            )
+        }
+
+        if (!source.isAccessible) {
+            Text(
+                text = stringResource(Res.string.comic_sources_unavailable),
+                color = colors.error,
+                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                modifier = Modifier.padding(start = 26.dp),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(enabled = enabled, role = Role.Checkbox) { onToggleIncludePdfs(!source.includePdfs) }
+                    .padding(end = 6.dp),
+            ) {
+                Checkbox(
+                    checked = source.includePdfs,
+                    onCheckedChange = if (enabled) onToggleIncludePdfs else null,
+                    colors = CheckboxDefaults.colors(checkedColor = colors.accent),
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(Res.string.comic_sources_include_pdfs),
+                    color = colors.textMuted,
+                    style = NoteeStyle().copy(fontSize = 11.5.sp),
+                )
+            }
+            Text(
+                text = stringResource(Res.string.comic_sources_item_count, source.itemCount),
+                color = colors.textMuted,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+            )
+        }
+    }
+}

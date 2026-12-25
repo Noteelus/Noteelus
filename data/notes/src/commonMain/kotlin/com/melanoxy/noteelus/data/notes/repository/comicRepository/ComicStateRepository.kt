@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.notes.repository.comicRepository
 
 import com.melanoxy.noteelus.core.database.dao.ComicReadingStateDao
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
+import com.melanoxy.noteelus.core.platform.EXTERNAL_COMIC_KEY_PREFIX
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -265,7 +266,10 @@ class ComicStateRepository(
     }
 
     suspend fun exportPlainDtos(): List<ComicReadingStateDto> =
-        dao.getAll().map { it.toDto() }.sortedBy { it.storedName }
+        dao.getAll()
+            .filterNot { it.storedName.startsWith(EXTERNAL_COMIC_KEY_PREFIX) }
+            .map { it.toDto() }
+            .sortedBy { it.storedName }
 
     suspend fun mergeRemoteDtos(remote: List<ComicReadingStateDto>): Boolean {
         if (remote.isEmpty()) return false

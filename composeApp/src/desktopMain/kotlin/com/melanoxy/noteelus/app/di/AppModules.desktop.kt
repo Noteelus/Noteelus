@@ -36,6 +36,8 @@ import com.melanoxy.noteelus.data.notes.vault.SealedFileOpener
 import com.melanoxy.noteelus.data.notes.vault.SealedSoundPlayer
 import com.melanoxy.noteelus.data.notes.vault.SealedVideoPlayer
 import com.melanoxy.noteelus.core.platform.SystemClipboard
+import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
+import com.melanoxy.noteelus.core.platform.DesktopComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.DesktopPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.JavaFxSoundPlayer
@@ -106,6 +108,7 @@ actual fun platformModule() = module {
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Java)) }
     single<NoteeKeyStore> { appKeyStore() }
     single<BackupFolder> { DesktopBackupFolder() }
+    single<ComicExternalFolderAccess> { DesktopComicExternalFolderAccess() }
     // A sealed file is opened into the open/ folder first, for its app or its player
     single<FileOpener> {
         val koinScope = this

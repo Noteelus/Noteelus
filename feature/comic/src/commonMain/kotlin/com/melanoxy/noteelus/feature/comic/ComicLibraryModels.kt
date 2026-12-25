@@ -41,6 +41,9 @@ data class ComicLibraryItem(
     val progress: ComicCardProgress,
     val lastReadAt: Long = 0L,
     val comicInfo: ComicBookMetadata? = null,
+    val isExternal: Boolean = false,
+    val externalSourceId: String? = null,
+    val externalRelativePath: String? = null,
 ) {
     private val inferred: Pair<String?, String?>
         get() = inferComicSeriesAndIssue(displayCaption ?: fileName)

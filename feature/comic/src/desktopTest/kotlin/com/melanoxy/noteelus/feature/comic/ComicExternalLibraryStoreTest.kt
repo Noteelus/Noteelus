@@ -1,0 +1,140 @@
+package com.melanoxy.noteelus.feature.comic
+
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.platform.ComicBookInfo
+import com.melanoxy.noteelus.core.platform.ComicBookMetadata
+import com.melanoxy.noteelus.core.platform.ComicBookOpener
+import com.melanoxy.noteelus.core.platform.ComicBookSession
+import com.melanoxy.noteelus.core.platform.ComicExternalFileEntry
+import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
+import com.melanoxy.noteelus.core.platform.ComicExternalScanResult
+import com.melanoxy.noteelus.core.platform.ComicExternalSource
+import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.core.platform.ComicPageImage
+import com.melanoxy.noteelus.core.platform.FileStorageManagerImpl
+import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
+import com.melanoxy.noteelus.core.platform.externalComicKey
+import kotlinx.coroutines.test.runTest
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class ComicExternalLibraryStoreTest {
+
+    @Test
+    fun persistsSourcesIndexAndCoversIncrementallyAndPrunesOnRemove() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-store-test")
+        val prevHome = System.getProperty("user.home")
+        val prevData = System.getProperty("noteelus.dataDir")
+        try {
+            System.setProperty("noteelus.dataDir", tempHome.toString())
+            val storage = FileStorageManagerImpl()
+            val samplePng = ByteArrayOutputStream().also {
+                ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
+            }.toByteArray()
+            val sampleCover = com.melanoxy.noteelus.core.platform.decodeComicImageBitmap(samplePng, 64)!!
+
+            val source = ComicExternalSource(
+                id = "src_deadbeef01234567",
+                displayName = "Mes BD",
+                path = "/fake/comics",
+            )
+            var currentEntries = listOf(
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "Elfes/T01.cbz",
+                    uriOrPath = "/fake/comics/Elfes/T01.cbz",
+                    fileName = "T01.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 10_000L,
+                    lastModifiedMillis = 1_000L,
+                ),
+            )
+            var infoCalls = 0
+            var coverCalls = 0
+            var released = false
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource, includePdfs: Boolean): ComicExternalScanResult =
+                    ComicExternalScanResult(currentEntries, isAccessible = true)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo {
+                    infoCalls++
+                    return ComicBookInfo(
+                        format = entry.format,
+                        pageCount = 48,
+                        firstPageAspectRatio = 0.7f,
+                        metadata = ComicBookMetadata(title = "Tome 1", series = "Elfes", number = "1"),
+                    )
+                }
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage {
+                    coverCalls++
+                    return sampleCover
+                }
+                override suspend fun releaseFolder(source: ComicExternalSource) {
+                    released = true
+                }
+            }
+
+            // First add + scan indexes metadata and caches cover thumbnail on disk
+            val store1 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(store1.addFolder())
+            assertEquals(1, store1.sources.value.size)
+            assertEquals(1, store1.entries.value.size)
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+
+            val expectedKey = externalComicKey(source.id, "Elfes/T01.cbz")
+            val cachedPath = store1.coverPaths.value[expectedKey]
+            assertNotNull(cachedPath)
+            assertTrue(storage.comicCoverExists(expectedKey))
+
+            // Fresh store instance reloads sources, index, and cached cover immediately with zero I/O
+            val store2 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store2.loadCached()
+            assertEquals(1, store2.sources.value.size)
+            assertEquals(1, store2.entries.value.size)
+            assertEquals(48, store2.entries.value.single().pageCount)
+            assertEquals("Elfes", store2.entries.value.single().metadata?.series)
+            assertEquals(cachedPath, store2.coverPaths.value[expectedKey])
+
+            // Incremental rescan of unchanged file skips infoOf AND renderCover
+            store2.rescanAll()
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+
+            // Removing the source folder releases OS grant and prunes orphaned thumbnail
+            store2.removeFolder(source.id)
+            assertTrue(released)
+            assertTrue(store2.sources.value.isEmpty())
+            assertTrue(store2.entries.value.isEmpty())
+            assertFalse(storage.comicCoverExists(expectedKey))
+        } finally {
+            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
+            if (prevHome != null) System.setProperty("user.home", prevHome)
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+}

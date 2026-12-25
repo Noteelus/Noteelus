@@ -29,7 +29,9 @@ import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.notes.vault.SealedFileOpener
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.data.notes.services.MediaSoundPlayer
+import com.melanoxy.noteelus.core.platform.AndroidComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.AndroidPdfDocumentRenderer
+import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.data.notes.services.SealedPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.SoundPlayer
@@ -77,6 +79,7 @@ actual fun platformModule(
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(OkHttp)) }
     single<NoteeKeyStore> { AndroidNoteeKeyStore(androidContext()) }
     single<BackupFolder> { AndroidBackupFolder(androidContext()) }
+    single<ComicExternalFolderAccess> { AndroidComicExternalFolderAccess(androidContext()) }
     // A sealed file is opened into the open/ folder first, for the app that opens it
     single<FileOpener> {
         val koinScope = this

@@ -46,6 +46,8 @@ import com.melanoxy.noteelus.app.services.WebEmailComposer
 import com.melanoxy.noteelus.app.services.WebFileOpener
 import com.melanoxy.noteelus.core.platform.WebFileStorageManager
 import com.melanoxy.noteelus.app.services.WebMediaEditorEngine
+import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
+import com.melanoxy.noteelus.core.platform.UnsupportedComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.WebPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.WebSoundPlayer
 import com.melanoxy.noteelus.core.platform.WebVideoPlayer
@@ -110,6 +112,7 @@ actual fun platformModule() = module {
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Js)) }
     single<NoteeKeyStore> { NoNoteeKeyStore }
     single<BackupFolder> { NoOpWebBackupFolder }
+    single<ComicExternalFolderAccess> { UnsupportedComicExternalFolderAccess }
     single<FileOpener> {
         val koinScope = this
         SealedFileOpener(WebFileOpener()) { koinScope.getOrNullIfOpen<ContainerVault>() }

@@ -2816,4 +2816,18 @@
     <string name="comic_library_reset_filters">Mostrar tudo</string>
     <string name="comic_library_open_note">Abrir nota</string>
     <string name="comic_library_close_a11y">Fechar biblioteca</string>
+    <string name="comic_sources_button">Fontes</string>
+    <string name="comic_sources_title">Pastas externas</string>
+    <string name="comic_sources_subtitle">Indexe BDs fora do Noteelus sem copiá-las. Os caminhos e miniaturas ficam neste dispositivo.</string>
+    <string name="comic_sources_add_folder">Adicionar pasta</string>
+    <string name="comic_sources_rescan_all">Reindexar</string>
+    <string name="comic_sources_empty">Nenhuma pasta externa adicionada.</string>
+    <string name="comic_sources_include_pdfs">Incluir arquivos PDF</string>
+    <string name="comic_sources_item_count">%1$d BDs</string>
+    <string name="comic_sources_unavailable">Pasta indisponível ou permissão revogada</string>
+    <string name="comic_sources_remove">Remover</string>
+    <string name="comic_sources_indexing">Indexando %1$d / %2$d…</string>
+    <string name="comic_sources_badge_external">Externo</string>
+    <string name="comic_sources_unsupported">Pastas externas não são suportadas na web.</string>
+    <string name="comic_library_done">Concluído</string>
 </resources>

@@ -1,0 +1,142 @@
+package com.melanoxy.noteelus.core.platform
+
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.filekit.core.FileKit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
+import java.nio.file.StandardOpenOption
+import kotlin.io.path.isDirectory
+import kotlin.io.path.isHidden
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.name
+import kotlin.streams.asSequence
+import kotlin.time.Clock
+
+private const val MAX_EXTERNAL_SCAN_DEPTH = 12
+
+class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
+    override val isSupported: Boolean = true
+
+    override suspend fun pickFolder(): ComicExternalSource? {
+        val picked = runCatching { FileKit.pickDirectory() }.getOrNull() ?: return null
+        val rawPath = picked.path?.takeIf { it.isNotBlank() } ?: return null
+        val canonical = runCatching { File(rawPath).canonicalPath }.getOrDefault(rawPath)
+        val dir = File(canonical)
+        val display = dir.name.takeIf { it.isNotBlank() } ?: canonical
+        return ComicExternalSource(
+            id = externalComicSourceId(canonical),
+            displayName = display,
+            path = canonical,
+            addedAtMillis = Clock.System.now().toEpochMilliseconds(),
+        )
+    }
+
+    override suspend fun scanFolder(
+        source: ComicExternalSource,
+        includePdfs: Boolean,
+    ): ComicExternalScanResult = withContext(Dispatchers.IO) {
+        val rootPath: Path = runCatching { Paths.get(source.path).toRealPath() }.getOrNull()
+            ?: return@withContext ComicExternalScanResult(emptyList(), isAccessible = false)
+        if (!rootPath.isDirectory() || !Files.isReadable(rootPath)) {
+            return@withContext ComicExternalScanResult(emptyList(), isAccessible = false)
+        }
+        val entries = mutableListOf<ComicExternalFileEntry>()
+        val ok = runCatching {
+            Files.walk(rootPath, MAX_EXTERNAL_SCAN_DEPTH).use { stream ->
+                for (candidate in stream.asSequence()) {
+                    if (candidate == rootPath) continue
+                    val rel = runCatching { rootPath.relativize(candidate) }.getOrNull() ?: continue
+                    // Skip hidden files or files inside hidden directories (e.g. .Trash, .DS_Store, .git)
+                    if (rel.any { part -> part.name.startsWith('.') }) continue
+                    if (runCatching { candidate.isHidden() }.getOrDefault(false)) continue
+                    if (!candidate.isRegularFile()) continue
+                    val format = ComicFormat.fromFileName(candidate.name) ?: continue
+                    if (format == ComicFormat.PDF && !includePdfs) continue
+                    val attrs = runCatching { Files.readAttributes(candidate, java.nio.file.attribute.BasicFileAttributes::class.java) }.getOrNull()
+                    val relStr = rel.toString().replace('\\', '/')
+                    entries += ComicExternalFileEntry(
+                        sourceId = source.id,
+                        relativePath = relStr,
+                        uriOrPath = candidate.toString(),
+                        fileName = candidate.name,
+                        format = format,
+                        sizeBytes = attrs?.size(),
+                        lastModifiedMillis = attrs?.lastModifiedTime()?.toMillis() ?: 0L,
+                    )
+                }
+            }
+            true
+        }.getOrDefault(false)
+        if (!ok) {
+            return@withContext ComicExternalScanResult(emptyList(), isAccessible = false)
+        }
+        entries.sortWith { a, b -> ComicEntryNaturalComparator.compare(a.relativePath, b.relativePath) }
+        ComicExternalScanResult(
+            entries = entries,
+            isAccessible = true,
+            resolvedDisplayName = rootPath.name.takeIf { it.isNotBlank() } ?: source.displayName,
+        )
+    }
+
+    override suspend fun openRandomAccess(
+        entry: ComicExternalFileEntry,
+        source: ComicExternalSource,
+    ): RandomAccessByteSource? = withContext(Dispatchers.IO) {
+        val path = runCatching { Paths.get(entry.uriOrPath) }.getOrNull() ?: return@withContext null
+        val channel = runCatching { FileChannel.open(path, StandardOpenOption.READ) }.getOrNull() ?: return@withContext null
+        runCatching { DesktopFileChannelByteSource(channel) }
+            .onFailure { runCatching { channel.close() } }
+            .getOrNull()
+    }
+
+    override suspend fun openComicSession(
+        entry: ComicExternalFileEntry,
+        source: ComicExternalSource,
+        opener: ComicBookOpener,
+    ): ComicBookSession? = opener.open(entry.uriOrPath, entry.fileName)
+
+    override suspend fun infoOf(
+        entry: ComicExternalFileEntry,
+        source: ComicExternalSource,
+        opener: ComicBookOpener,
+    ): ComicBookInfo? = opener.infoOf(entry.uriOrPath, entry.fileName)
+
+    override suspend fun renderCover(
+        entry: ComicExternalFileEntry,
+        source: ComicExternalSource,
+        opener: ComicBookOpener,
+        maxWidthPx: Int,
+    ): ComicPageImage? = opener.renderCover(entry.uriOrPath, maxWidthPx, entry.fileName)
+
+    override fun formatDisplayPath(source: ComicExternalSource): String {
+        val home = System.getProperty("user.home")?.trimEnd('/', '\\')
+        if (!home.isNullOrBlank() && source.path.startsWith(home)) {
+            val rest = source.path.removePrefix(home)
+            return if (rest.isEmpty()) "~" else "~$rest"
+        }
+        return source.path
+    }
+}
+
+private class DesktopFileChannelByteSource(
+    private val channel: FileChannel,
+) : RandomAccessByteSource {
+    override val size: Long = channel.size()
+
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length <= 0 || position < 0L || position >= size) return 0
+        val bb = ByteBuffer.wrap(buffer, offset, length)
+        val n = channel.read(bb, position)
+        return if (n < 0) 0 else n
+    }
+
+    override fun close() {
+        runCatching { channel.close() }
+    }
+}

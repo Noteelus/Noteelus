@@ -2785,4 +2785,18 @@
     <string name="comic_library_reset_filters">显示全部</string>
     <string name="comic_library_open_note">打开笔记</string>
     <string name="comic_library_close_a11y">关闭书库</string>
+    <string name="comic_sources_button">来源</string>
+    <string name="comic_sources_title">外部文件夹</string>
+    <string name="comic_sources_subtitle">无需复制即可索引 Noteelus 外部的漫画。路径和缩略图保存在此设备上。</string>
+    <string name="comic_sources_add_folder">添加文件夹</string>
+    <string name="comic_sources_rescan_all">重新索引</string>
+    <string name="comic_sources_empty">尚未添加外部文件夹。</string>
+    <string name="comic_sources_include_pdfs">包含 PDF 文件</string>
+    <string name="comic_sources_item_count">%1$d 部漫画</string>
+    <string name="comic_sources_unavailable">文件夹不可用或权限已撤销</string>
+    <string name="comic_sources_remove">移除</string>
+    <string name="comic_sources_indexing">正在索引 %1$d / %2$d…</string>
+    <string name="comic_sources_badge_external">外部</string>
+    <string name="comic_sources_unsupported">网页版不支持外部文件夹。</string>
+    <string name="comic_library_done">完成</string>
 </resources>
