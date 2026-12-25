@@ -12,7 +12,46 @@ class ComicLibraryModelsTest {
         assertEquals("Blacksad" to "2", inferComicSeriesAndIssue("Blacksad_T.02_Arctic_Nation.cbr"))
         assertEquals("Akira" to "3", inferComicSeriesAndIssue("Akira Vol. 3.cbz"))
         assertEquals("One Piece" to "12", inferComicSeriesAndIssue("One Piece #012.cb7"))
+        assertEquals("Pepper & Carrot" to "1", inferComicSeriesAndIssue("Pepper & Carrot · Tome 1 — Potion d'envol.cbz"))
         assertEquals(null to null, inferComicSeriesAndIssue("Le Chateau des etoiles.cbt"))
+
+        assertEquals(
+            "Contes d'Hereva · Coup de génie",
+            cleanComicDisplayTitle("Contes d'Hereva · Coup de génie (CBZ)"),
+        )
+        assertEquals(
+            "Pepper & Carrot · Tome 4",
+            cleanComicDisplayTitle("Pepper & Carrot · Tome 4 (CBT TAR) · "),
+        )
+    }
+
+    @Test
+    fun sortsSeriesGroupsAndComputesMergedMetadataAndNextToRead() {
+        val e1 = comic("e1.cbz", "Elfes - T01 - Bleus.cbz", currentPage = 56, pageCount = 56, isRead = true, lastReadAt = 100L).copy(
+            progress = ComicCardProgress(
+                currentPage = 56,
+                pageCount = 56,
+                isRead = true,
+                writerOverride = "Jean-Luc Istin",
+                publisherOverride = "Soleil",
+                yearOverride = 2013,
+                summaryOverride = "Le peuple des Elfes bleus est menacé.",
+            ),
+        )
+        val e2 = comic("e2.cbz", "Elfes - T02 - Sylvains.cbz", currentPage = 12, pageCount = 54, isRead = false, lastReadAt = 400L)
+        val b1 = comic("b1.cbr", "Blacksad T01.cbr", currentPage = 48, pageCount = 48, isRead = true, lastReadAt = 200L)
+        val groups = groupComicsIntoSeries(listOf(e1, e2, b1), standaloneLabel = "Albums seuls")
+
+        assertEquals(listOf("Elfes", "Blacksad"), sortComicSeriesGroups(groups, ComicLibrarySort.RECENT).map { it.seriesName })
+        assertEquals(listOf("Blacksad", "Elfes"), sortComicSeriesGroups(groups, ComicLibrarySort.TITLE_AZ).map { it.seriesName })
+        assertEquals(listOf("Blacksad", "Elfes"), sortComicSeriesGroups(groups, ComicLibrarySort.PROGRESS).map { it.seriesName })
+
+        val elfes = groups.first { it.seriesName == "Elfes" }
+        assertEquals("e2.cbz", elfes.nextToReadItem.storedName)
+        assertEquals("Jean-Luc Istin", elfes.mergedMetadata?.writer)
+        assertEquals("Soleil", elfes.mergedMetadata?.publisher)
+        assertEquals(2013, elfes.mergedMetadata?.year)
+        assertEquals("Le peuple des Elfes bleus est menacé.", elfes.mergedMetadata?.summary)
     }
 
     @Test

@@ -2823,4 +2823,14 @@
     <string name="comic_backup_export_ok">备份已导出。</string>
     <string name="comic_backup_import_ok">已导入 %1$d 条漫画记录。</string>
     <string name="comic_backup_import_invalid">备份文件无效。</string>
+    <string name="comic_library_view_list">列表</string>
+    <string name="comic_library_sort_recent">最近</string>
+    <string name="comic_library_sort_title">A–Z</string>
+    <string name="comic_library_sort_progress">进度</string>
+    <string name="comic_library_series_continue">继续阅读 (%1$s)</string>
+    <string name="comic_library_series_start">开始阅读</string>
+    <string name="comic_library_series_volumes_heading">卷 (%1$d)</string>
+    <string name="comic_library_summary_heading">简介</string>
+    <string name="comic_library_back_to_library">漫画库</string>
+    <string name="comic_library_volumes_short">%1$d 卷</string>
 </resources>

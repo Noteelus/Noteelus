@@ -277,6 +277,54 @@ val ComicStarFilledIcon: ImageVector by lazy {
     }.build()
 }
 
+val ComicListViewIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicListView") {
+        moveTo(8.5f, 6.5f); lineTo(20f, 6.5f)
+        moveTo(8.5f, 12f); lineTo(20f, 12f)
+        moveTo(8.5f, 17.5f); lineTo(20f, 17.5f)
+        moveTo(4f, 6.5f); lineTo(4.01f, 6.5f)
+        moveTo(4f, 12f); lineTo(4.01f, 12f)
+        moveTo(4f, 17.5f); lineTo(4.01f, 17.5f)
+    }
+}
+
+val ComicPlayIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "ComicPlay",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            stroke = null,
+        ) {
+            moveTo(7.5f, 5f)
+            lineTo(19f, 12f)
+            lineTo(7.5f, 19f)
+            close()
+        }
+    }.build()
+}
+
+val ComicCheckIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicCheck", strokeWidth = 2.4f) {
+        moveTo(5f, 12.5f)
+        lineTo(9.5f, 17f)
+        lineTo(19f, 7f)
+    }
+}
+
+val ComicSortIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicSort") {
+        moveTo(8f, 5f); lineTo(8f, 19f)
+        moveTo(4.5f, 8.5f); lineTo(8f, 5f); lineTo(11.5f, 8.5f)
+        moveTo(16f, 19f); lineTo(16f, 5f)
+        moveTo(12.5f, 15.5f); lineTo(16f, 19f); lineTo(19.5f, 15.5f)
+    }
+}
+
 internal fun comicFitIconOf(fitMode: ComicFitMode): ImageVector = when (fitMode) {
     ComicFitMode.FIT_PAGE -> ComicFitPageIcon
     ComicFitMode.FIT_WIDTH -> ComicFitWidthIcon

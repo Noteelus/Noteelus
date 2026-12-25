@@ -2916,4 +2916,14 @@
     <string name="comic_backup_export_ok">Резервная копия сохранена.</string>
     <string name="comic_backup_import_ok">Импортировано записей: %1$d.</string>
     <string name="comic_backup_import_invalid">Некорректный файл резервной копии.</string>
+    <string name="comic_library_view_list">Список</string>
+    <string name="comic_library_sort_recent">Недавние</string>
+    <string name="comic_library_sort_title">А–Я</string>
+    <string name="comic_library_sort_progress">Прогресс</string>
+    <string name="comic_library_series_continue">Продолжить (%1$s)</string>
+    <string name="comic_library_series_start">Начать чтение</string>
+    <string name="comic_library_series_volumes_heading">Тома (%1$d)</string>
+    <string name="comic_library_summary_heading">Описание</string>
+    <string name="comic_library_back_to_library">Библиотека</string>
+    <string name="comic_library_volumes_short">%1$d т.</string>
 </resources>

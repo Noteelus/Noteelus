@@ -2857,4 +2857,14 @@
     <string name="comic_backup_export_ok">Backup exported.</string>
     <string name="comic_backup_import_ok">%1$d comic entries imported.</string>
     <string name="comic_backup_import_invalid">Invalid backup file.</string>
+    <string name="comic_library_view_list">List</string>
+    <string name="comic_library_sort_recent">Recent</string>
+    <string name="comic_library_sort_title">A–Z</string>
+    <string name="comic_library_sort_progress">Progress</string>
+    <string name="comic_library_series_continue">Continue (%1$s)</string>
+    <string name="comic_library_series_start">Start reading</string>
+    <string name="comic_library_series_volumes_heading">Volumes (%1$d)</string>
+    <string name="comic_library_summary_heading">Summary</string>
+    <string name="comic_library_back_to_library">Library</string>
+    <string name="comic_library_volumes_short">%1$d vol.</string>
 </resources>

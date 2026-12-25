@@ -2854,4 +2854,14 @@
     <string name="comic_backup_export_ok">Yedek dışa aktarıldı.</string>
     <string name="comic_backup_import_ok">%1$d çizgi roman kaydı içe aktarıldı.</string>
     <string name="comic_backup_import_invalid">Geçersiz yedek dosyası.</string>
+    <string name="comic_library_view_list">Liste</string>
+    <string name="comic_library_sort_recent">Son okunan</string>
+    <string name="comic_library_sort_title">A–Z</string>
+    <string name="comic_library_sort_progress">İlerleme</string>
+    <string name="comic_library_series_continue">Devam et (%1$s)</string>
+    <string name="comic_library_series_start">Okumaya başla</string>
+    <string name="comic_library_series_volumes_heading">Ciltler (%1$d)</string>
+    <string name="comic_library_summary_heading">Özet</string>
+    <string name="comic_library_back_to_library">Kütüphane</string>
+    <string name="comic_library_volumes_short">%1$d c.</string>
 </resources>

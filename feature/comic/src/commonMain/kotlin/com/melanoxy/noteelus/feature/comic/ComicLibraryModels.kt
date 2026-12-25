@@ -18,6 +18,17 @@ enum class ComicLibraryViewMode {
     GRID,
 }
 
+enum class ComicLibraryDisplayLayout {
+    GRID,
+    LIST,
+}
+
+enum class ComicLibrarySort {
+    RECENT,
+    TITLE_AZ,
+    PROGRESS,
+}
+
 enum class ComicReadStatus {
     UNREAD,
     READING,
@@ -127,14 +138,61 @@ data class ComicSeriesGroup(
     val readCount: Int get() = items.count { it.readStatus == ComicReadStatus.READ }
     val readingCount: Int get() = items.count { it.readStatus == ComicReadStatus.READING }
     val leadItem: ComicLibraryItem get() = items.first()
+    val isFavorite: Boolean get() = items.any { it.isFavorite }
+    val isOfflineUnavailable: Boolean get() = items.all { it.isOfflineUnavailable }
+    val isOnlineOnly: Boolean get() = items.all { it.isOnlineOnly }
+    val isExternal: Boolean get() = items.any { it.isExternal }
+    val effectiveManga: Boolean get() = items.any { it.effectiveManga }
+    val lastReadAt: Long get() = items.maxOfOrNull { it.lastReadAt } ?: 0L
+    val progressFraction: Float
+        get() = when {
+            items.isEmpty() -> 0f
+            items.size == 1 -> leadItem.progress.progressFraction
+            else -> (items.sumOf { it.progress.progressFraction.toDouble() } / items.size).toFloat().coerceIn(0f, 1f)
+        }
+    val nextToReadItem: ComicLibraryItem
+        get() = items.filter { it.readStatus == ComicReadStatus.READING }.maxByOrNull { it.lastReadAt }
+            ?: items.firstOrNull { it.readStatus == ComicReadStatus.UNREAD }
+            ?: leadItem
+    val mergedMetadata: ComicBookMetadata?
+        get() {
+            val metas = items.mapNotNull { it.effectiveMetadata }
+            if (metas.isEmpty()) return null
+            val first = metas.first()
+            return ComicBookMetadata(
+                title = seriesName,
+                series = seriesName,
+                writer = metas.firstNotNullOfOrNull { it.writer?.takeIf(String::isNotBlank) },
+                penciller = metas.firstNotNullOfOrNull { it.penciller?.takeIf(String::isNotBlank) },
+                publisher = metas.firstNotNullOfOrNull { it.publisher?.takeIf(String::isNotBlank) },
+                year = metas.mapNotNull { it.year }.minOrNull(),
+                genre = metas.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) },
+                summary = metas.firstNotNullOfOrNull { it.summary?.takeIf(String::isNotBlank) },
+                languageIso = first.languageIso,
+                manga = first.manga,
+            )
+        }
 }
 
 private val SERIES_PATTERNS = listOf(
-    // e.g. "Elfes - T01 - Le Crystal", "Blacksad T.02 Arctic-Nation", "Akira Tome 3"
-    Regex("""^(.+?)\s*[-–—_:.\s]+\s*(?:tome|t\.?|vol\.?|volume|v\.?|ch\.?|chapitre|#|n°|no\.?)\s*0*(\d+(?:\.\d+)?)\b.*$""", RegexOption.IGNORE_CASE),
+    // e.g. "Elfes - T01 - Le Crystal", "Blacksad T.02 Arctic-Nation", "Pepper & Carrot · Tome 1 — Potion"
+    Regex("""^(.+?)\s*[-–—·•_:.\s]+\s*(?:tome|t\.?|vol\.?|volume|v\.?|ch\.?|chapitre|#|n°|no\.?)\s*0*(\d+(?:\.\d+)?)\b.*$""", RegexOption.IGNORE_CASE),
     // e.g. "One Piece 012 (2024)"
     Regex("""^([A-Za-zÀ-ÿ'’\s]{3,}?)\s+0*(\d{1,4})(?:\s*[-–—(].*)?$"""),
 )
+
+private val TRAILING_FORMAT_PAREN_REGEX =
+    Regex("""\s*\(\s*(?:cbz|cbr|cb7|cbt|pdf)(?:\s+[a-z0-9._-]+)?\s*\)\s*$""", RegexOption.IGNORE_CASE)
+
+/**
+ * Strips redundant trailing format tags like `(CBZ)` / `(CBT TAR...)` and dangling separators when
+ * rendering inferred or fallback comic titles. Explicit manual overrides are never passed here.
+ */
+fun cleanComicDisplayTitle(raw: String): String =
+    raw.trim(' ', '-', '–', '—', '·', '•', '_', '.', ':', '/', '|')
+        .replace(TRAILING_FORMAT_PAREN_REGEX, "")
+        .trim(' ', '-', '–', '—', '·', '•', '_', '.', ':', '/', '|')
+        .ifBlank { raw.trim() }
 
 /**
  * Best-effort series name + issue number extraction from common French/English BD/Manga filenames
@@ -150,7 +208,7 @@ fun inferComicSeriesAndIssue(rawName: String): Pair<String?, String?> {
     if (clean.isEmpty()) return null to null
     for (pattern in SERIES_PATTERNS) {
         val m = pattern.matchEntire(clean) ?: continue
-        val series = m.groupValues[1].trim(' ', '-', '–', '—', '_', '.', ':')
+        val series = m.groupValues[1].trim(' ', '-', '–', '—', '·', '•', '_', '.', ':', '/', '|')
         val issue = m.groupValues[2].trim()
         if (series.length >= 2 && issue.isNotEmpty()) {
             return series to issue
@@ -237,6 +295,56 @@ fun groupComicsIntoSeries(
         )
     }
     return groups
+}
+
+fun sortComicSeriesGroups(
+    groups: List<ComicSeriesGroup>,
+    sort: ComicLibrarySort,
+): List<ComicSeriesGroup> {
+    if (groups.size <= 1) return groups
+    return when (sort) {
+        ComicLibrarySort.RECENT -> groups.sortedWith { a, b ->
+            val cmpRecent = b.lastReadAt.compareTo(a.lastReadAt)
+            if (cmpRecent != 0) return@sortedWith cmpRecent
+            val cmpFav = b.isFavorite.compareTo(a.isFavorite)
+            if (cmpFav != 0) return@sortedWith cmpFav
+            if (a.isStandaloneBucket != b.isStandaloneBucket) return@sortedWith if (a.isStandaloneBucket) 1 else -1
+            ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
+        }
+        ComicLibrarySort.TITLE_AZ -> groups.sortedWith { a, b ->
+            if (a.isStandaloneBucket != b.isStandaloneBucket) return@sortedWith if (a.isStandaloneBucket) 1 else -1
+            ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
+        }
+        ComicLibrarySort.PROGRESS -> groups.sortedWith { a, b ->
+            val cmpProg = b.progressFraction.compareTo(a.progressFraction)
+            if (cmpProg != 0) return@sortedWith cmpProg
+            ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
+        }
+    }
+}
+
+fun sortComicItems(
+    items: List<ComicLibraryItem>,
+    sort: ComicLibrarySort,
+): List<ComicLibraryItem> {
+    if (items.size <= 1) return items
+    return when (sort) {
+        ComicLibrarySort.RECENT -> items.sortedWith { a, b ->
+            val cmpRecent = b.lastReadAt.compareTo(a.lastReadAt)
+            if (cmpRecent != 0) return@sortedWith cmpRecent
+            val cmpFav = b.isFavorite.compareTo(a.isFavorite)
+            if (cmpFav != 0) return@sortedWith cmpFav
+            ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
+        }
+        ComicLibrarySort.TITLE_AZ -> items.sortedWith { a, b ->
+            ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
+        }
+        ComicLibrarySort.PROGRESS -> items.sortedWith { a, b ->
+            val cmpProg = b.progress.progressFraction.compareTo(a.progress.progressFraction)
+            if (cmpProg != 0) return@sortedWith cmpProg
+            ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
+        }
+    }
 }
 
 /**
