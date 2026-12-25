@@ -8,6 +8,13 @@
   <updated>2026-12-25T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.304</id>
+    <title>Noteelus v1.0.304</title>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.304"/>
+    <summary type="text">- Android and touch selection handles: excluded active selection handles from Android&#x27;s Back edge gesture, paused drawer swipe-to-open while editing or selecting text, and added comfortable horizontal padding on touch so the left selection handle is never clipped or intercepted at the screen edge. - Android and touch lossless paste: fixed copy snapshot expiry, Gboard composition diff detection, and pasting copied headings or formatted blocks into a new paragraph at the top of a note or onto an existing empty line so styling is preserved at the exact cursor location.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.303</id>
     <title>Noteelus v1.0.303</title>
     <updated>2026-12-25T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-22T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.270"/>
     <summary type="text">- Added an Install on my computer guide in Settings &gt; Notes &amp; data on mobile and web with Share, Copy, and Open actions for the macOS, Windows, and Linux desktop installers plus Google Drive sync steps. - Added 3 monospace editor fonts (JetBrains Mono, IBM Plex Mono, PT Mono) and 3 rendered view fonts (Inter, Literata, Nunito), with typography settings grouped by view. - Added standalone file import and direct LAN send support in Files.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.269</id>
-    <title>Noteelus v1.0.269</title>
-    <updated>2026-12-22T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.269"/>
-    <summary type="text">- Fixed stray backslash escapes before apostrophes in French crash-reporting labels.</summary>
   </entry>
 </feed>
