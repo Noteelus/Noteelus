@@ -215,6 +215,40 @@ sealed class NoteePaneText {
         override fun keepsKind(before: NoteeBlock?, after: NoteeBlock?) =
             before is NoteeBlock.Code && after is NoteeBlock.Code && before.language == after.language && before.title == after.title
     }
+
+    // A contiguous group of non-embed text lines inside a paragraph split by embed lines.
+    // Its index matches the segment counter incremented by attachmentItemsOf in endText().
+    data class ParagraphSegment(val index: Int) : NoteePaneText() {
+        override fun linesOf(block: String): NoteeTextLines? {
+            val ranges = noteeParagraphTextSegments(block).getOrNull(index) ?: return null
+            return NoteeTextLines(ranges, newLinePrefix = "")
+        }
+
+        override fun keepsKind(before: NoteeBlock?, after: NoteeBlock?): Boolean =
+            before is NoteeBlock.Paragraph && after is NoteeBlock.Paragraph
+    }
+}
+
+// Groups contiguous non-embed lines inside a paragraph block into text segments separated by embed lines.
+fun noteeParagraphTextSegments(block: String): List<List<NoteeTextRange>> {
+    val segments = mutableListOf<List<NoteeTextRange>>()
+    var current = mutableListOf<NoteeTextRange>()
+    var start = 0
+    while (true) {
+        var end = start
+        while (!isNoteeLineEnd(block, end)) end++
+        val embeds = readNoteeEmbeds(block.substring(start, end))
+        if (embeds == null) {
+            current += NoteeTextRange(start, end)
+        } else if (current.isNotEmpty()) {
+            segments += current
+            current = mutableListOf()
+        }
+        if (end == block.length) break
+        start = if (block.startsWith("\r\n", end)) end + 2 else end + 1
+    }
+    if (current.isNotEmpty()) segments += current
+    return segments
 }
 
 // What the pane writes into the block of note from start, text, when the text of that kind it

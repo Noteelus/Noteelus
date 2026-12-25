@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.core.notee
 
+import com.melanoxy.noteelus.core.notee.format.toggleBold
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -177,5 +178,65 @@ class NoteePaneTextsTest {
         assertEquals("a\n\nb", note.with(noteeLineRemoved(note, 3, 6)))
         assertEquals("a", "a\n\n---".with(noteeLineRemoved("a\n\n---", 3, 6)))
         assertEquals("b", "---\n\nb".with(noteeLineRemoved("---\n\nb", 0, 3)))
+    }
+
+    @Test
+    fun paragraphSegmentEditsTextAboveAndBelowEmbedWithoutTouchingEmbed() {
+        val block = "Lyon Part Dieu **17:22** - :hl[29/12/2026]\n![doc.pdf](doc.pdf)\nAprès le billet"
+        val note = "# Billet retour\n\n$block"
+        val blockStart = note.indexOf(block)
+        val seg0 = NoteePaneText.ParagraphSegment(0)
+        val seg1 = NoteePaneText.ParagraphSegment(1)
+
+        // Segment indexing matches contiguous non-embed line groups
+        assertEquals("Lyon Part Dieu **17:22** - :hl[29/12/2026]", seg0.linesOf(block)?.textOf(block))
+        assertEquals("Après le billet", seg1.linesOf(block)?.textOf(block))
+        assertNull(NoteePaneText.ParagraphSegment(2).linesOf(block))
+
+        // Typing at the end of segment 0 extends the highlight style before the caret and preserves the embed and segment 1
+        assertEquals(
+            "# Billet retour\n\nLyon Part Dieu **17:22** - :hl[29/12/2026 OK]\n![doc.pdf](doc.pdf)\nAprès le billet",
+            typed(note, block, seg0, 33, 33, " OK"),
+        )
+        // Typing at the end of segment 1 preserves segment 0 and the embed
+        assertEquals(
+            "# Billet retour\n\nLyon Part Dieu **17:22** - :hl[29/12/2026]\n![doc.pdf](doc.pdf)\nAprès le billet!",
+            typed(note, block, seg1, 15, 15, "!"),
+        )
+        // Mid-segment newline stays inside the segment
+        assertEquals(
+            "# Billet retour\n\nLyon\nPart Dieu **17:22** - :hl[29/12/2026]\n![doc.pdf](doc.pdf)\nAprès le billet",
+            typed(note, block, seg0, 4, 5, "\n"),
+        )
+        // Caret scoping keeps segment 0 and segment 1 separate
+        assertEquals(0, noteeShownCaretIfInBlock(blockStart, block, seg0, blockStart, ::valueOf))
+        assertNull(noteeShownCaretIfInBlock(blockStart, block, seg1, blockStart, ::valueOf))
+        val seg1Start = blockStart + block.indexOf("Après")
+        assertNull(noteeShownCaretIfInBlock(blockStart, block, seg0, seg1Start, ::valueOf))
+        assertEquals(0, noteeShownCaretIfInBlock(blockStart, block, seg1, seg1Start, ::valueOf))
+
+        // Formatting works on segment 0 without touching the embed
+        val bolded = noteePaneFormatEditOf(
+            note = note,
+            start = blockStart,
+            block = block,
+            kind = seg0,
+            shown = androidx.compose.ui.text.TextRange(0, 4),
+            format = { it.toggleBold() },
+            valueOf = ::valueOf,
+        )
+        assertEquals(
+            "**Lyon** Part Dieu **17:22** - :hl[29/12/2026]\n![doc.pdf](doc.pdf)\nAprès le billet",
+            bolded?.block,
+        )
+
+        // Raw slices stay inline for single-line segment 0 and populate blockRaw for multi-line
+        val singleSlice = noteePaneTextRawSlices(block, seg0, 0, 33, ::valueOf)
+        assertEquals("Lyon Part Dieu **17:22** - :hl[29/12/2026]", singleSlice?.inlineRaw)
+        assertNull(singleSlice?.blockRaw)
+        val multiBlock = "Ligne 1\nLigne 2\n![doc.pdf](doc.pdf)"
+        val multiSlice = noteePaneTextRawSlices(multiBlock, seg0, 0, 15, ::valueOf)
+        assertEquals("Ligne 1\nLigne 2", multiSlice?.inlineRaw)
+        assertEquals("Ligne 1\nLigne 2", multiSlice?.blockRaw)
     }
 }

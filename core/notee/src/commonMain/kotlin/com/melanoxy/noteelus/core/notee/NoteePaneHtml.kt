@@ -230,7 +230,7 @@ fun noteePaneTextRawSlices(
                 blockRaw.substring(item.start, end)
             } else null
         } else null
-        null -> if ('\n' in inlineSlice) inlineSlice else null
+        null, is NoteePaneText.ParagraphSegment -> if ('\n' in inlineSlice) inlineSlice else null
         else -> null
     }
     return NoteeRawSlices(inlineRaw = inlineSlice, blockRaw = fullBlockRaw)

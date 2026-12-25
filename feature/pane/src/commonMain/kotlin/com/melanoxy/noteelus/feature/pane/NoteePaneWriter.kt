@@ -93,6 +93,7 @@ fun NoteEditorSession.resolveRemoteEditedBlock(
         NoteePaneText.DetailsLabel -> found is NoteeBlock.Container
         NoteePaneText.Code -> found is NoteeBlock.Code
         is NoteePaneText.ListItem -> false
+        is NoteePaneText.ParagraphSegment -> found is NoteeBlock.Paragraph
     }
     if (!matchesKind) return null
     val current = if (kind == NoteePaneText.DetailsLabel) {

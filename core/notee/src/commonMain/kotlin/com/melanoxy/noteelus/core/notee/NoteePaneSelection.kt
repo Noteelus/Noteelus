@@ -160,6 +160,10 @@ fun noteeShownCaretIfInBlock(
             val upper = if (nextStart != null) minOf(partLast, nextStart - 1) else partLast
             lineStart to upper
         }
+        is NoteePaneText.ParagraphSegment -> {
+            val firstStart = blockStart + lines.ranges.first().start
+            firstStart to partLast
+        }
     }
     if (sourceOffset < minAllowed || sourceOffset > maxAllowed) return null
     return noteeShownCaretInBlock(blockStart, block, kind, sourceOffset, valueOf)

@@ -268,7 +268,7 @@ internal fun NoteeShownTextField(
                         } else {
                             paneSelection.replaceRangeWithRaw(block.start, block.start, payload.rawForBlock!!)
                         })
-                block != null && sel.min == 0 && sel.max == editor.committedText.length &&
+                block != null && tb?.isSubBlock != true && sel.min == 0 && sel.max == editor.committedText.length &&
                     payload.blockRaw != null && paneSelection != null &&
                     paneSelection.replaceRangeWithRaw(block.start, block.start + block.text.length, payload.blockRaw!!) -> true
                 payload.rawForInline != null && editor.pasteRaw(payload.rawForInline!!, sel) -> true

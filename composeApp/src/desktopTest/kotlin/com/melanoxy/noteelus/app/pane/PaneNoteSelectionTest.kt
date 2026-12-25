@@ -992,4 +992,53 @@ class PaneNoteSelectionTest {
         assertEquals("# Billet retour", pasted?.blockRaw)
         assertTrue(!onGetClipEntry(plainEntry), "Plain-only ClipEntry must fall through to default paste")
     }
+
+    @Test
+    fun tapAfterTextDirectlyAbovePdfPlacesCaretAndAllowsEditingAndEnter() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val initial = "# Billet retour\n\nLyon Part Dieu **17:22** - :hl[29/12/2026]\n![doc.pdf](doc.pdf)"
+        openNote(initial)
+        app.waitUntil("heading and line above pdf rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Billet retour" } &&
+                scene.texts.any { it.first == "Lyon Part Dieu 17:22 - 29/12/2026" }
+        }
+        val lineBounds = scene.texts.first { it.first == "Lyon Part Dieu 17:22 - 29/12/2026" }.second
+        // Tap to the right of the highlighted date, just like in the user screenshot
+        scene.touch(listOf(Offset(lineBounds.right + 40f, lineBounds.center.y)))
+        app.waitUntil("text segment becomes editable") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Lyon Part Dieu 17:22 - 29/12/2026"
+        }
+        scene.typeText(" OK")
+        app.waitForEditorText("# Billet retour\n\nLyon Part Dieu **17:22** - :hl[29/12/2026 OK]\n![doc.pdf](doc.pdf)")
+    }
+
+    @Test
+    fun pasteIntoEmptyLineAbovePdfSeparatesWithBlankLine() = runBlocking {
+        val scene = openPaneScene(isTouch = false)
+        val initial = "\n![doc.pdf](doc.pdf)"
+        openNote(initial)
+        app.waitUntil("pdf rendered with empty line above") {
+            scene.renderFrame()
+            scene.texts.any { it.first.contains("doc.pdf") }
+        }
+        val pdfBounds = scene.texts.first { it.first.contains("doc.pdf") }.second
+        scene.clickAt(pdfBounds.left, maxOf(10f, pdfBounds.top - 20f))
+        app.waitUntil("empty line focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == ""
+        }
+        val payload = com.melanoxy.noteelus.core.notee.NoteeClipboardPayload(
+            plain = "Billet retour\nLyon Part Dieu 17:22",
+            inlineRaw = "Billet retour\nLyon Part Dieu 17:22",
+            blockRaw = "# Billet retour\nLyon Part Dieu 17:22",
+            html = "<h1>Billet retour</h1><p>Lyon Part Dieu 17:22</p>",
+        )
+        val embeddedHtml = com.melanoxy.noteelus.core.notee.embedNoteeClipboardPayload(payload.html!!, payload)
+        clipboardManager.text = payload.plain
+        app.clipboard.copyRich(payload.plain, embeddedHtml)
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText("# Billet retour\nLyon Part Dieu 17:22\n\n![doc.pdf](doc.pdf)")
+    }
 }

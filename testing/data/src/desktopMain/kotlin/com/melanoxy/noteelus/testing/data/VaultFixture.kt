@@ -42,6 +42,7 @@ class FakeClipboard : SystemClipboard {
     @Volatile var copied: String? = null
     @Volatile var copiedHtml: String? = null
     override fun text(): String? = copied
+    override fun html(): String? = copiedHtml
     override fun clear() {
         copied = null
         copiedHtml = null

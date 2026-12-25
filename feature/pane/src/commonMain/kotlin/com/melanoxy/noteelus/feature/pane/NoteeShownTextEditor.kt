@@ -110,6 +110,9 @@ data class NoteeShownToolbar(
     // Writes raw multi-block/block-prefixed Notee source (e.g. "# Title", "> Quote") into an empty
     // or not-yet-written paragraph at its exact placement (top, middle, or section).
     val pasteRawBlock: ((expected: NoteePaneBlock?, rawSource: String) -> Boolean)? = null,
+    // True when this text field edits only a part of a block (a list item, callout title/body, or
+    // paragraph text segment split by embeds), so full-field block pastes never overwrite siblings.
+    val isSubBlock: Boolean = false,
 )
 
 // The link field open on a text of the pane: what it edits, and the selection of the shown text it

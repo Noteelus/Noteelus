@@ -33,11 +33,13 @@ internal suspend fun attachmentItemsOf(
     isDriveConnected: Boolean = false,
     evictedNames: Set<String> = emptySet(),
     knownSizes: Map<String, Long> = emptyMap(),
+    textSegmentItem: ((itemKey: String, segmentIndex: Int, segmentRaw: String) -> CompositionItem.Text)? = null,
 ): List<CompositionItem>? {
     val items = mutableListOf<CompositionItem>()
     val gallery = mutableListOf<NoteeAttachedFile>()
     var textStart = -1
     var textEnd = 0
+    var textSegmentIndex = 0
 
     fun nextKey() = "$key:${items.size}"
     fun endGallery() {
@@ -47,7 +49,10 @@ internal suspend fun attachmentItemsOf(
     }
     fun endText() {
         if (textStart < 0) return
-        items += CompositionItem.Text(nextKey(), styled(raw.substring(textStart, textEnd)))
+        val itemKey = nextKey()
+        val segIdx = textSegmentIndex++
+        val segRaw = raw.substring(textStart, textEnd)
+        items += textSegmentItem?.invoke(itemKey, segIdx, segRaw) ?: CompositionItem.Text(itemKey, styled(segRaw))
         textStart = -1
     }
 
@@ -120,9 +125,10 @@ internal suspend fun attachmentItemsOf(
         if (end == raw.length) break
         start = if (raw.startsWith("\r\n", end)) end + 2 else end + 1
     }
+    if (!isMadeOfEmbeds) return null
     endGallery()
     endText()
-    return items.takeIf { isMadeOfEmbeds }
+    return items
 }
 
 // The file of an embed when it is on this device, null when it is not
