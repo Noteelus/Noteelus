@@ -8,6 +8,13 @@
   <updated>2026-12-25T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.305</id>
+    <title>Noteelus v1.0.305</title>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.305"/>
+    <summary type="text">- Unified rich copy, cut, and paste: rebuilt the clipboard pipeline with embedded lossless Notee metadata inside clipboard HTML, a native AndroidClipboard wrapper, pre-collapse priming so Cut preserves formatting everywhere, and separate inline vs block payloads so a copied heading keeps #  on empty lines or in the raw editor while pasting cleanly inline inside existing text. - External HTML paste: pasting formatted content from browsers, email apps, Google Docs, or Slack now converts headings, bold, italic, underline, strikethrough, inline code, code blocks, links, quotes, and lists into Note</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.304</id>
     <title>Noteelus v1.0.304</title>
     <updated>2026-12-25T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-22T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.271"/>
     <summary type="text">- Fixed a staging race between background update pre-download and manual Download &amp; install that caused delta updates to fall back to the full installer, and added cooperative patch cancellation plus delta fallback diagnostics. - Added smooth edge fade on overflowing note tabs before trailing icons.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.270</id>
-    <title>Noteelus v1.0.270</title>
-    <updated>2026-12-22T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.270"/>
-    <summary type="text">- Added an Install on my computer guide in Settings &gt; Notes &amp; data on mobile and web with Share, Copy, and Open actions for the macOS, Windows, and Linux desktop installers plus Google Drive sync steps. - Added 3 monospace editor fonts (JetBrains Mono, IBM Plex Mono, PT Mono) and 3 rendered view fonts (Inter, Literata, Nunito), with typography settings grouped by view. - Added standalone file import and direct LAN send support in Files.</summary>
   </entry>
 </feed>
