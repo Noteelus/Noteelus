@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.301] - 2026-12-25
+- Library external folders and content fingerprinting: link external folders (local folders on Desktop, persistent SAF folders on Android, security-scoped folders on iOS) with incremental indexing, persistent cover caching, offline volume retention, and fast content fingerprints (`fp_`) that preserve reading progress, favorites, bookmarks, and metadata across drive moves, folder renames, and Drive/LAN sync.
+- Library favorites, rich metadata, and backup: add a Favorites filter and toggle, editable writer, artist, publisher, year, genre, and summary fields, French metadata auto-fill via BnF SRU, MangaDex FR, Wikipedia FR, and Open Library, plus portable JSON backup export and import inside Library Sources.
+- Library Editorial Catalog redesign: redesigned Library with a two-row header, always-visible search, Recent / A-Z / Progress sorting, compact Grid and rich Editorial List views, smart anti-crop framing for landscape covers, typographic editorial fallback covers, and a dedicated Series Detail view with synopsis and ordered volumes.
+
 ## [1.0.300] - 2026-12-25
 - Library: **Library** now has its own dedicated bookshelf icon in the left rail, mobile/tablet drawer, and quick actions (`Shift+Cmd+D` on Mac and iPad, `Ctrl+Shift+D` elsewhere) with standalone search, direct comic/PDF import, scrollable reading-status filters, Series and Grid views, a Continue Reading shelf, and metadata editing with a direct link to the source note. **Media** returns to its original layout while continuing to open comic attachments directly.
 - Comic reader: horizontal swipes turn pages across all fit modes (respecting Manga right-to-left order), single tap cleanly shows or hides the HUD, top and bottom controls now use floating islands adapted to phones and desktops (with a dedicated Fit mode menu), and the end-of-issue banner is now a compact, dismissible floating pill.

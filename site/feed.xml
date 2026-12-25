@@ -8,6 +8,13 @@
   <updated>2026-12-25T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.301</id>
+    <title>Noteelus v1.0.301</title>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.301"/>
+    <summary type="text">- Library external folders and content fingerprinting: link external folders (local folders on Desktop, persistent SAF folders on Android, security-scoped folders on iOS) with incremental indexing, persistent cover caching, offline volume retention, and fast content fingerprints (fp_) that preserve reading progress, favorites, bookmarks, and metadata across drive moves, folder renames, and Drive/LAN sync. - Library favorites, rich metadata, and backup: add a Favorites filter and toggle, editable writer, artist, publisher, year, genre, and summary fields, French metadata auto-fill via BnF SRU, </summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.300</id>
     <title>Noteelus v1.0.300</title>
     <updated>2026-12-25T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-22T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.267"/>
     <summary type="text">- Added in-app binary and tree delta updates (.ndelta, depth 3) across macOS Apple Silicon, macOS Intel, Windows, Linux AppImage, and Android with Zstandard (NBDZ) compression, deterministic JAR packaging, decoupled phone APK resources, and automatic full-installer fallback. - Added Linux AppImage update metadata (X-AppImage-* desktop entry fields, embedded .upd_info gh-releases-zsync string) and .AppImage.zsync release artifacts for AppManager and AppImageUpdate compatibility. - Improved Webclip cards to auto-fetch their initial snapshot, preserve block content on refresh, and support per-not</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.266</id>
-    <title>Noteelus v1.0.266</title>
-    <updated>2026-12-21T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.266"/>
-    <summary type="text">- Enforced automatic zero-knowledge key fingerprint (keyFp) verification and self-healing for encrypted Google Drive attachments and video posters: unlocked devices verify sealed files before uploading, automatically replace stale or mismatched Drive copies from healthy local copies, stamp legacy Drive files in place once without re-uploading, and refuse local eviction unless Drive holds a verified current-key copy, replacing the manual file recovery flow. - Refined desktop Explorer row hover interactions with an instant gradient hover pill, subtle 2dp icon nudge, and trailing icon tint transi</summary>
   </entry>
 </feed>
