@@ -8,6 +8,13 @@
   <updated>2026-12-25T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.307</id>
+    <title>Noteelus v1.0.307</title>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.307"/>
+    <summary type="text">- Touch selection on headings: dragging the right selection handle down from tall H1 headings onto blocks below now tracks continuously without dead zones or moving-hitbox drops, and tapping outside a selection dismisses it reliably. - Android native copy, cut, and paste: native toolbar Copy, Cut, and Paste now preserve Noteelus formatting and external HTML via AndroidClipboard.getClipEntry() and pre-collapse priming.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.306</id>
     <title>Noteelus v1.0.306</title>
     <updated>2026-12-25T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-23T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.278"/>
     <summary type="text">- Major performance optimization across rendered views, the editor, media storage, database flows, and search, eliminating lag on heavy notes including large multi-column Notee tables with images and checkboxes. - Virtualized large rendered Notee tables to the visible viewport with pre-measured column metrics, per-row state isolation, lazy cell menus and resize grips, and memoized thumbnails. - Accelerated Notee parsing and editing with lazy table and column nodes, primitive line buffers, inline markup fast-paths, cached table alignment and windowing, and asynchronous syntax highlighting on ve</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.277</id>
-    <title>Noteelus v1.0.277</title>
-    <updated>2026-12-23T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.277"/>
-    <summary type="text">- Added image embeds and interactive checkboxes inside Notee 1 tables. - Upgraded the video Media Editor with Zoom, Spotlight, Blur, and Speed effects, a hover-expanding effects pill with timeline drag-and-drop, a restart-from-beginning control, and a refined scissors icon. - Upgraded the screenshot Annotation Editor with a Background Tool (abstract wallpapers and live effect sliders), movable and editable annotations with live curved arrows, compact grouped tool capsules and dropdown pills, and click-elsewhere deselection. - Added a 3-2-1 recording countdown overlay with macOS video pre-warm,</summary>
   </entry>
 </feed>

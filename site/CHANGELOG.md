@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.307] - 2026-12-25
+- Touch selection on headings: dragging the right selection handle down from tall H1 headings onto blocks below now tracks continuously without dead zones or moving-hitbox drops, and tapping outside a selection dismisses it reliably.
+- Android native copy, cut, and paste: native toolbar Copy, Cut, and Paste now preserve Noteelus formatting and external HTML via `AndroidClipboard.getClipEntry()` and pre-collapse priming.
+
 ## [1.0.306] - 2026-12-25
 - Free cross-block touch selection: long-pressing directly on text (at rest or inside an active non-empty field) now selects the word immediately without triggering Noteelus's block menu or row drag, and sliding extends the selection continuously across headings, paragraphs, lists, dividers, and attachment cards.
 - Draggable selection handles and auto-scroll: added asymmetric, strictly non-overlapping start and end handles clamped inside screen margins and excluded from Android's Back gesture, with smooth edge auto-scroll, natural handle crossover, haptic feedback, and a fix preventing viewport jumps during selection drags.
