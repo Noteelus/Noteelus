@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.app.importExport
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.core.database.dao.NoteDao
 import com.melanoxy.noteelus.core.platform.ClipboardSharer
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
@@ -378,6 +380,88 @@ class ShareTest {
                 syncApp.noteeManager.busySnackBarStateFlow.value == null &&
                     !syncApp.sharedComponentViewModel.actionBarUiState.isSharingPubliclyStateFlow.value &&
                     syncApp.sharedComponentViewModel.actionBarUiState.sharingExplorerKeyStateFlow.value == null
+            }
+        } finally {
+            syncApp.close()
+        }
+    }
+
+    @Test
+    fun discoveredUniversalShareShowsExplorerBadgeAndClearsWhenStoppedRemotely(): Unit = runBlocking {
+        app.close()
+        val fakeDrive = com.melanoxy.noteelus.testing.core.FakeDrive()
+        val auth = com.melanoxy.noteelus.testing.core.FakeDriveAuth()
+        val client = com.melanoxy.noteelus.core.drive.DriveClient(
+            com.melanoxy.noteelus.core.drive.driveHttpClient(fakeDrive.engine()),
+            auth,
+        )
+        lateinit var serviceRef: com.melanoxy.noteelus.data.drive.SharedDriveService
+        val syncApp = EditorTestApp(
+            withVault = false,
+            driveAuth = auth,
+            sharedDriveServiceFactory = { db, repo, scope ->
+                com.melanoxy.noteelus.data.drive.SharedDriveService(
+                    auth = auth,
+                    drive = client,
+                    database = db,
+                    noteRepository = repo,
+                    scope = scope,
+                ).also { serviceRef = it }
+            },
+        )
+        try {
+            val (folder, notes) = syncApp.folder("Administratif", "Dégats des eaux" to "Constat")
+            val note = notes.single()
+            syncApp.userPreferencesRepository.setExplorerOpenFolderIds(setOf(folder.id), emptySet())
+
+            // Simulate another device having published this note as a legacy universal Drive folder (no itemKind)
+            val root = client.createFolder(
+                com.melanoxy.noteelus.data.drive.DRIVE_ROOT_NAME,
+                null,
+                mapOf(com.melanoxy.noteelus.core.drive.DRIVE_KIND to com.melanoxy.noteelus.core.drive.DRIVE_KIND_ROOT),
+            )
+            val exportsRoot = client.createFolder(
+                com.melanoxy.noteelus.core.drive.DRIVE_PUBLIC_EXPORTS_NAME,
+                root.id,
+                mapOf(com.melanoxy.noteelus.core.drive.DRIVE_KIND to com.melanoxy.noteelus.core.drive.DRIVE_KIND_PUBLIC_EXPORT_ROOT),
+            )
+            val exportFolder = client.createFolder(
+                "Dégats des eaux",
+                exportsRoot.id,
+                mapOf(
+                    com.melanoxy.noteelus.core.drive.DRIVE_KIND to com.melanoxy.noteelus.core.drive.DRIVE_KIND_PUBLIC_EXPORT_FOLDER,
+                    com.melanoxy.noteelus.core.drive.DRIVE_UUID to note.uuid,
+                ),
+            )
+
+            com.melanoxy.noteelus.testing.core.TestScene {
+                com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme {
+                    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+                        com.melanoxy.noteelus.app.mainScreen.ExplorerContent(syncApp.sharedComponentViewModel.actionBarUiState)
+                    }
+                }
+            }.use { scene ->
+                val hasSharedBadge: () -> Boolean = {
+                    scene.boundsOf {
+                        it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)
+                            ?.contains("Partagé publiquement") == true
+                    } != null
+                }
+                syncApp.waitUntil("note row rendered without badge before reconcile") {
+                    scene.boundsOf {
+                        it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                            ?.any { t -> t.text == "Dégats des eaux" } == true
+                    } != null
+                }
+                kotlin.test.assertFalse(hasSharedBadge())
+
+                serviceRef.refreshAllSharedOutManifests()
+                syncApp.waitUntil("shared badge appears after Drive reconciliation") { hasSharedBadge() }
+
+                // Removing the folder on Drive (stopped from another device) clears the badge on next sync
+                client.delete(exportFolder.id)
+                serviceRef.refreshAllSharedOutManifests()
+                syncApp.waitUntil("shared badge disappears after remote stop") { !hasSharedBadge() }
             }
         } finally {
             syncApp.close()

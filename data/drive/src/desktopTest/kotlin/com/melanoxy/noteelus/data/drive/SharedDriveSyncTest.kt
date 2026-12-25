@@ -655,4 +655,110 @@ class SharedDriveSyncTest {
         author.shared.stopPublicSharing(SHARED_KIND_NOTE, noteId)
         assertFalse(drive.isPubliclyReadable(ntlsFile.id))
     }
+
+    @Test
+    fun secondDeviceDiscoversUniversalAndManifestSharesFromDriveAndPropagatesStopAndModeSwitch(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val mac = authorDevice(drive)
+        val android = authorDevice(drive)
+
+        val space = mac.repo.ensureDefaultSpace("Personnel")
+        val cId = mac.repo.createContainer("Administratif")
+        val note1Id = mac.db.noteDao().upsert(
+            NoteEntity(folderId = null, containerId = cId, title = "Dégats des eaux", content = "Constat")
+        )
+        val note2Id = mac.db.noteDao().upsert(
+            NoteEntity(folderId = null, containerId = cId, title = "Carte d'identité", content = "Pièces")
+        )
+        val note1Uuid = mac.db.noteDao().getNoteById(note1Id).first()!!.uuid
+        val note2Uuid = mac.db.noteDao().getNoteById(note2Id).first()!!.uuid
+        mac.sync!!.syncNow()
+
+        val share1 = assertIs<SharePublicOutcome.Ok>(
+            mac.shared.shareItemPublicly(SHARED_KIND_NOTE, note1Id, accessMode = SHARED_MODE_UNIVERSAL)
+        )
+        val share2 = assertIs<SharePublicOutcome.Ok>(
+            mac.shared.shareItemPublicly(SHARED_KIND_NOTE, note2Id, accessMode = SHARED_MODE_READ_ONLY)
+        )
+        // Simulate legacy universal folders created before "itemKind" was written to appProperties
+        drive.files[share1.manifestFileId]!!.appProperties.remove("itemKind")
+
+        // Android syncs notes from Drive (its local sharedOut table starts empty)
+        android.sync!!.syncNow()
+        assertTrue(android.shared.sharedOutFlow.first().isEmpty())
+
+        // Reconciling via refreshAllSharedOutManifests discovers both outgoing shares without re-uploading docs
+        val docBefore = drive.childrenOf(drive.files[share1.manifestFileId]!!)
+            .single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_DOC }
+        val versionBefore = docBefore.version
+        android.shared.refreshAllSharedOutManifests()
+
+        val discovered = android.shared.sharedOutFlow.first().associateBy { it.itemKind to it.itemUuid }
+        assertEquals(2, discovered.size)
+
+        val out1 = assertNotNull(discovered[SHARED_KIND_NOTE to note1Uuid])
+        assertEquals(SHARED_MODE_UNIVERSAL, out1.accessMode)
+        assertEquals(share1.manifestFileId, out1.manifestFileId)
+        assertEquals(share1.shareUrl, out1.shareUrl)
+        assertEquals(versionBefore, docBefore.version, "Discovery should not redundantly rewrite existing Google Doc")
+
+        val out2 = assertNotNull(discovered[SHARED_KIND_NOTE to note2Uuid])
+        assertEquals(SHARED_MODE_READ_ONLY, out2.accessMode)
+        assertEquals(share2.manifestFileId, out2.manifestFileId)
+        assertEquals(share2.shareUrl, out2.shareUrl)
+
+        // Mode switch on Mac (READ_ONLY -> READ_WRITE) propagates to Android
+        val macOut2 = mac.shared.sharedOutFlow.first().single { it.itemUuid == note2Uuid }
+        assertIs<SharePublicOutcome.Ok>(mac.shared.setPublicShareMode(macOut2, SHARED_MODE_READ_WRITE))
+        android.shared.refreshAllSharedOutManifests()
+        assertEquals(
+            SHARED_MODE_READ_WRITE,
+            android.shared.sharedOutFlow.first().single { it.itemUuid == note2Uuid }.accessMode,
+        )
+
+        // Stopping share on Mac removes it on Android without resurrecting the deleted Drive folder
+        mac.shared.stopPublicSharing(SHARED_KIND_NOTE, note1Id)
+        android.shared.refreshAllSharedOutManifests()
+        val afterStop = android.shared.sharedOutFlow.first()
+        assertEquals(listOf(note2Uuid), afterStop.map { it.itemUuid })
+        val exportsRoot = drive.files.values.first {
+            it.appProperties[DRIVE_KIND] == com.melanoxy.noteelus.core.drive.DRIVE_KIND_PUBLIC_EXPORT_ROOT && !drive.isTrashed(it)
+        }
+        assertTrue(
+            drive.childrenOf(exportsRoot).none { !drive.isTrashed(it) && it.appProperties[com.melanoxy.noteelus.core.drive.DRIVE_UUID] == note1Uuid },
+            "Android must not resurrect a universal share stopped on Mac",
+        )
+    }
+
+    @Test
+    fun reconcileKeepsLocalSharedOutIntactWhenOfflineAndReusesExistingUniversalFolder(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val mac = authorDevice(drive)
+        val android = authorDevice(drive)
+
+        val space = mac.repo.ensureDefaultSpace("Personnel")
+        val fId = mac.repo.createFolder(FolderEntity(name = "Admin", spaceId = space.id))
+        val noteId = mac.db.noteDao().upsert(NoteEntity(folderId = fId, title = "Identité", content = "Scan"))
+        val noteUuid = mac.db.noteDao().getNoteById(noteId).first()!!.uuid
+        mac.sync!!.syncNow()
+
+        val share = assertIs<SharePublicOutcome.Ok>(
+            mac.shared.shareItemPublicly(SHARED_KIND_NOTE, noteId, accessMode = SHARED_MODE_UNIVERSAL)
+        )
+        android.sync!!.syncNow()
+
+        // Even if Android clicks Share before reconcile ran, it reuses the existing Drive folder (no duplicate)
+        val androidNoteId = android.db.driveDao().allNotes().single { it.uuid == noteUuid }.id
+        val reused = assertIs<SharePublicOutcome.Ok>(
+            android.shared.shareItemPublicly(SHARED_KIND_NOTE, androidNoteId, accessMode = SHARED_MODE_UNIVERSAL)
+        )
+        assertEquals(share.manifestFileId, reused.manifestFileId)
+
+        // When offline, reconciling must NOT drop existing local sharedOut entries
+        drive.beforeAnswer = { _, _ -> throw java.io.IOException("offline") }
+        android.shared.refreshAllSharedOutManifests()
+        val stillPresent = android.shared.sharedOutFlow.first()
+        assertEquals(1, stillPresent.size)
+        assertEquals(noteUuid, stillPresent.single().itemUuid)
+    }
 }

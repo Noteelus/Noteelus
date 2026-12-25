@@ -179,6 +179,7 @@ class SharedDriveService(
     private val outgoingMutex = Mutex()
     private val incomingMutex = Mutex()
     private val lastUploadedHashByOutKey = mutableMapOf<Triple<String, String, String>, String>()
+    private val lastReconciledManifestVersionByFileId = mutableMapOf<String, String>()
     private val lastPublishedContentByNoteUuid = mutableMapOf<String, String>()
     private val lastPublishedContribHashByLinkId = mutableMapOf<Long, String>()
 
@@ -230,6 +231,9 @@ class SharedDriveService(
         refreshJob = scope.launch(context) {
             if (!isHeld()) {
                 if (sharedDao.allSharedLinks().isNotEmpty()) syncAllSharedLinks()
+                if (signedInAccounts().isNotEmpty()) {
+                    reconcileSharedOutFromDrive()
+                }
                 if (sharedDao.allSharedOut().any { it.accessMode == SHARED_MODE_READ_WRITE && parseCsv(it.collaboratorManifestIdsCsv).isNotEmpty() }) {
                     refreshAllSharedOutManifests()
                 }
@@ -476,6 +480,7 @@ class SharedDriveService(
             json = json,
         )
         targetDrive.setPublicReaderPermission(manifestFile.id)
+        lastReconciledManifestVersionByFileId[manifestFile.id] = manifestVersionStamp(manifestFile)
 
         val now = clock.now().toEpochMilliseconds()
         val url = noteelusShareUrl(manifestFile.id)
@@ -528,6 +533,7 @@ class SharedDriveService(
 
     private suspend fun stopPublicSharingLocked(out: SharedOutEntity) {
         lastUploadedHashByOutKey.remove(Triple(out.accountKey, out.itemKind, out.itemUuid))
+        lastReconciledManifestVersionByFileId.remove(out.manifestFileId)
         val resolvedAccount = resolveDriveForAccount(out.accountKey)
         if (out.accessMode == SHARED_MODE_UNIVERSAL) {
             if (resolvedAccount != null && resolvedAccount.third is DriveAccount.SignedIn) {
@@ -589,13 +595,28 @@ class SharedDriveService(
         sharedDao.deleteSharedOut(out.accountKey, out.itemKind, out.itemUuid)
     }
 
+    suspend fun reconcileSharedOutFromDrive() {
+        withContext(context) {
+            outgoingMutex.withLock {
+                reconcileSharedOutFromDriveLocked()
+            }
+        }
+    }
+
     suspend fun refreshAllSharedOutManifests() {
         withContext(context) {
             var needsDriveSync = false
             outgoingMutex.withLock {
+                val newlyDiscovered = reconcileSharedOutFromDriveLocked()
                 val allOut = sharedDao.allSharedOut()
                 if (allOut.isEmpty()) return@withLock
                 for (out in allOut) {
+                    val outKey = Triple(out.accountKey, out.itemKind, out.itemUuid)
+                    if (outKey in newlyDiscovered &&
+                        !(out.accessMode == SHARED_MODE_READ_WRITE && parseCsv(out.collaboratorManifestIdsCsv).isNotEmpty())
+                    ) {
+                        continue
+                    }
                     try {
                         if (refreshSingleSharedOutLocked(out)) needsDriveSync = true
                     } catch (cancelled: CancellationException) {
@@ -607,6 +628,219 @@ class SharedDriveService(
             }
             if (needsDriveSync) runCatching { driveSync()?.syncNow() }
         }
+    }
+
+    private suspend fun reconcileSharedOutFromDriveLocked(): Set<Triple<String, String, String>> {
+        val newlyDiscovered = mutableSetOf<Triple<String, String, String>>()
+        for ((accountKey, targetDrive, _) in signedInAccounts()) {
+            try {
+                newlyDiscovered += reconcileAccountSharedOutLocked(accountKey, targetDrive)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best-effort discovery; keep existing local sharedOut rows intact on network/auth failure.
+            }
+        }
+        return newlyDiscovered
+    }
+
+    private data class DiscoveredRemoteShare(
+        val entity: SharedOutEntity,
+        val modifiedAtMillis: Long,
+    )
+
+    private suspend fun reconcileAccountSharedOutLocked(
+        accountKey: String,
+        targetDrive: DriveClient,
+    ): Set<Triple<String, String, String>> {
+        val rootId = findOrEnsureRootId(accountKey, targetDrive) ?: return emptySet()
+        val exportsRoot = targetDrive.findPublicExportsFolder(rootId)
+        val manifestsRoot = targetDrive.findShareManifestsFolder(rootId)
+        val exportChildren = exportsRoot?.let { targetDrive.listChildren(it.id) }.orEmpty()
+        val manifestChildren = manifestsRoot?.let { targetDrive.listChildren(it.id) }.orEmpty()
+
+        val localForAccount = sharedDao.allSharedOut().filter { it.accountKey == accountKey }
+        val localByKey = localForAccount.associateBy { it.itemKind to it.itemUuid }
+
+        val discoveredByKey = mutableMapOf<Pair<String, String>, DiscoveredRemoteShare>()
+        val remotePresentKeys = mutableSetOf<Pair<String, String>>()
+
+        // 1. Universal public export folders under Noteelus/Public Shares
+        for (child in exportChildren) {
+            if (child.appProperties[DRIVE_KIND] != DRIVE_KIND_PUBLIC_EXPORT_FOLDER) continue
+            val itemUuid = child.appProperties[DRIVE_UUID]?.takeIf { it.isNotBlank() } ?: continue
+            val itemKind = child.appProperties["itemKind"]?.takeIf { it in VALID_SHARED_KINDS }
+                ?: resolveLocalItemKindByUuid(itemUuid)
+                ?: continue
+            val key = itemKind to itemUuid
+            remotePresentKeys += key
+            if (!isShareableLocalItemPresent(itemKind, itemUuid)) continue
+
+            val existing = localByKey[key]
+            val modifiedMs = child.modifiedTime.toEpochMilliseconds()
+            val candidate = SharedOutEntity(
+                accountKey = accountKey,
+                itemKind = itemKind,
+                itemUuid = itemUuid,
+                driveFileId = child.id,
+                manifestFileId = child.id,
+                shareUrl = drivePublicFolderUrl(child.id),
+                sharedAttachmentIdsCsv = "",
+                sharedAtMillis = existing?.sharedAtMillis
+                    ?: child.createdTime.toEpochMilliseconds().takeIf { it > 0L }
+                    ?: modifiedMs.takeIf { it > 0L }
+                    ?: clock.now().toEpochMilliseconds(),
+                accessMode = SHARED_MODE_UNIVERSAL,
+                collaboratorManifestIdsCsv = "",
+            )
+            val prev = discoveredByKey[key]
+            if (prev == null || modifiedMs >= prev.modifiedAtMillis) {
+                discoveredByKey[key] = DiscoveredRemoteShare(candidate, modifiedMs)
+            }
+        }
+
+        // 2. Noteelus .ntls manifests under Noteelus/Shared (excluding collaborator contrib_* files)
+        for (child in manifestChildren) {
+            if (child.appProperties[DRIVE_KIND] != DRIVE_KIND_SHARE_MANIFEST) continue
+            val propUuid = child.appProperties[DRIVE_UUID]?.takeIf { it.isNotBlank() } ?: continue
+            if (propUuid.startsWith("contrib_")) continue
+            val propKind = child.appProperties["itemKind"]?.takeIf { it in VALID_SHARED_KINDS }
+                ?: resolveLocalItemKindByUuid(propUuid)
+
+            val versionStamp = manifestVersionStamp(child)
+            val existingByProp = propKind?.let { localByKey[it to propUuid] }
+            if (existingByProp != null &&
+                existingByProp.manifestFileId == child.id &&
+                existingByProp.accessMode != SHARED_MODE_UNIVERSAL &&
+                lastReconciledManifestVersionByFileId[child.id] == versionStamp
+            ) {
+                val key = existingByProp.itemKind to existingByProp.itemUuid
+                remotePresentKeys += key
+                if (isShareableLocalItemPresent(existingByProp.itemKind, existingByProp.itemUuid)) {
+                    val modifiedMs = child.modifiedTime.toEpochMilliseconds()
+                    val prev = discoveredByKey[key]
+                    if (prev == null || modifiedMs >= prev.modifiedAtMillis) {
+                        discoveredByKey[key] = DiscoveredRemoteShare(existingByProp, modifiedMs)
+                    }
+                }
+                continue
+            }
+
+            val raw = try {
+                targetDrive.download(child.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (propKind != null) remotePresentKeys += (propKind to propUuid)
+                continue
+            }
+            val manifest = tryParseShareManifest(raw) ?: continue
+            if (manifest.isContribution) continue
+            lastReconciledManifestVersionByFileId[child.id] = versionStamp
+
+            val itemKind = manifest.kind
+            val itemUuid = manifest.uuid
+            val key = itemKind to itemUuid
+            remotePresentKeys += key
+            if (!isShareableLocalItemPresent(itemKind, itemUuid)) continue
+
+            val existing = localByKey[key]
+            val mode = normalizeShareMode(manifest.accessMode).let {
+                if (it == SHARED_MODE_UNIVERSAL) SHARED_MODE_READ_ONLY else it
+            }
+            val rootDriveFileId = resolveRootDriveFileId(accountKey, itemKind, itemUuid, manifest)
+                ?: existing?.driveFileId
+                ?: ""
+            val attachmentIdsCsv = manifest.attachments
+                .map { it.driveFileId }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString(",")
+            val modifiedMs = child.modifiedTime.toEpochMilliseconds()
+            val candidate = SharedOutEntity(
+                accountKey = accountKey,
+                itemKind = itemKind,
+                itemUuid = itemUuid,
+                driveFileId = rootDriveFileId,
+                manifestFileId = child.id,
+                shareUrl = noteelusShareUrl(child.id),
+                sharedAttachmentIdsCsv = attachmentIdsCsv,
+                sharedAtMillis = existing?.sharedAtMillis
+                    ?: child.createdTime.toEpochMilliseconds().takeIf { it > 0L }
+                    ?: modifiedMs.takeIf { it > 0L }
+                    ?: clock.now().toEpochMilliseconds(),
+                accessMode = mode,
+                collaboratorManifestIdsCsv = existing?.collaboratorManifestIdsCsv.orEmpty(),
+            )
+            val prev = discoveredByKey[key]
+            if (prev == null || modifiedMs >= prev.modifiedAtMillis) {
+                discoveredByKey[key] = DiscoveredRemoteShare(candidate, modifiedMs)
+            }
+        }
+
+        // 3. Upsert newly discovered or remotely updated outgoing shares
+        val newlyDiscovered = mutableSetOf<Triple<String, String, String>>()
+        for ((key, discovered) in discoveredByKey) {
+            val existing = localByKey[key]
+            val target = discovered.entity
+            val outKey = Triple(accountKey, target.itemKind, target.itemUuid)
+            if (existing != target) {
+                sharedDao.upsertSharedOut(target)
+                if (existing == null) {
+                    newlyDiscovered += outKey
+                    if (target.accessMode == SHARED_MODE_UNIVERSAL) {
+                        val scope = collectUniversalScope(target.itemKind, target.itemUuid)
+                        if (scope != null) {
+                            val displayNames = buildAttachmentDisplayNames(scope.allNotes)
+                            lastUploadedHashByOutKey[outKey] = computeUniversalStructuralHash(
+                                target.itemKind,
+                                target.itemUuid,
+                                scope,
+                                displayNames,
+                            )
+                        }
+                    }
+                } else if (existing.manifestFileId != target.manifestFileId || existing.accessMode != target.accessMode) {
+                    lastUploadedHashByOutKey.remove(outKey)
+                }
+            }
+        }
+
+        // 4. Remove local sharedOut rows that were stopped/deleted on Drive from another device
+        for (local in localForAccount) {
+            val key = local.itemKind to local.itemUuid
+            if (key !in remotePresentKeys) {
+                sharedDao.deleteSharedOut(local.accountKey, local.itemKind, local.itemUuid)
+                lastUploadedHashByOutKey.remove(Triple(local.accountKey, local.itemKind, local.itemUuid))
+                lastReconciledManifestVersionByFileId.remove(local.manifestFileId)
+            }
+        }
+
+        return newlyDiscovered
+    }
+
+    private fun manifestVersionStamp(file: DriveFile): String =
+        "${file.version}:${file.modifiedTime.toEpochMilliseconds()}:${file.md5Checksum}"
+
+    private suspend fun resolveLocalItemKindByUuid(uuid: String): String? {
+        if (driveDao.allNotes().any { it.uuid == uuid && it.deletedAt == null }) return SHARED_KIND_NOTE
+        if (driveDao.allFolders().any { it.uuid == uuid && it.deletedAt == null }) return SHARED_KIND_FOLDER
+        if (driveDao.allContainers().any { it.uuid == uuid && it.deletedAt == null }) return SHARED_KIND_CONTAINER
+        return null
+    }
+
+    private suspend fun resolveRootDriveFileId(
+        accountKey: String,
+        itemKind: String,
+        itemUuid: String,
+        manifest: ShareManifest,
+    ): String? = when (itemKind) {
+        SHARED_KIND_NOTE -> driveDao.noteSyncRow(itemUuid, accountKey)?.fileId
+            ?: manifest.notes.firstOrNull { it.uuid == itemUuid }?.driveFileId
+            ?: manifest.notes.firstOrNull()?.driveFileId
+        SHARED_KIND_FOLDER -> driveDao.folderSyncRows(accountKey).firstOrNull { it.uuid == itemUuid }?.fileId
+        SHARED_KIND_CONTAINER -> driveDao.containerSyncRows(accountKey).firstOrNull { it.uuid == itemUuid }?.fileId
+        else -> null
     }
 
     private suspend fun refreshSingleSharedOutLocked(
@@ -687,6 +921,7 @@ class SharedDriveService(
             json = json,
         )
         targetDrive.setPublicReaderPermission(manifestFile.id)
+        lastReconciledManifestVersionByFileId[manifestFile.id] = manifestVersionStamp(manifestFile)
         lastUploadedHashByOutKey[outKey] = built.structuralHash
 
         sharedDao.upsertSharedOut(
@@ -1939,6 +2174,20 @@ class SharedDriveService(
         return if (isSecondary) email else ""
     }
 
+    private fun signedInAccounts(): List<Triple<String, DriveClient, DriveAccount.SignedIn>> = buildList {
+        val primary = auth.account.value
+        if (primary is DriveAccount.SignedIn) {
+            add(Triple("", drive, primary))
+        }
+        for (sec in auth.secondaryAccounts.value) {
+            val secAccount = sec.account
+            if (secAccount is DriveAccount.SignedIn) {
+                val secAuth = auth.authForSecondary(sec.email) ?: continue
+                add(Triple(sec.email.trim().lowercase(), drive.withAuth(secAuth), secAccount))
+            }
+        }
+    }
+
     private fun resolveDriveForAccount(accountKey: String): Triple<String, DriveClient, DriveAccount>? {
         if (accountKey.isEmpty()) {
             return Triple("", drive, auth.account.value)
@@ -2359,15 +2608,28 @@ class SharedDriveService(
             }
         }
         if (exportFolderId == null) {
-            exportFolderId = targetDrive.createFolder(
-                name = folderTitle,
-                parentId = exportsRootId,
-                appProperties = mapOf(
-                    DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_FOLDER,
-                    DRIVE_UUID to itemUuid,
-                ),
-            ).id
-            existingRootChildren = emptyList()
+            val existingRemote = targetDrive.listChildren(exportsRootId).firstOrNull {
+                it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_FOLDER &&
+                    it.appProperties[DRIVE_UUID] == itemUuid
+            }
+            if (existingRemote != null) {
+                exportFolderId = existingRemote.id
+                if (existingRemote.name != folderTitle) {
+                    targetDrive.rename(exportFolderId, folderTitle)
+                }
+                existingRootChildren = targetDrive.listChildren(exportFolderId)
+            } else {
+                exportFolderId = targetDrive.createFolder(
+                    name = folderTitle,
+                    parentId = exportsRootId,
+                    appProperties = mapOf(
+                        DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_FOLDER,
+                        DRIVE_UUID to itemUuid,
+                        "itemKind" to itemKind,
+                    ),
+                ).id
+                existingRootChildren = emptyList()
+            }
         } else {
             val meta = targetDrive.fileMetadata(exportFolderId)
             if (meta != null && meta.name != folderTitle) {
@@ -2759,6 +3021,12 @@ private fun normalizeShareMode(mode: String?): String = when (mode) {
     SHARED_MODE_READ_WRITE -> SHARED_MODE_READ_WRITE
     else -> SHARED_MODE_READ_ONLY
 }
+
+private val VALID_SHARED_KINDS = setOf(
+    SHARED_KIND_NOTE,
+    SHARED_KIND_FOLDER,
+    SHARED_KIND_CONTAINER,
+)
 
 private fun sanitizeUniversalFolderName(raw: String): String =
     raw.trim().replace(Regex("[/\\\\]"), "_").ifBlank { "Shared" }.take(120)
