@@ -210,7 +210,15 @@ fun noteePaneTextRawSlice(
     // Plain code blocks stay plain text so pasting into a paragraph never interprets markdown.
     if (kind?.isPlain == true) return null
     val text = if (kind == null) blockRaw else kind.linesOf(blockRaw)?.textOf(blockRaw) ?: return null
-    return noteeInlineRawSlice(text, shownFrom, shownTo, valueOf)
+    val inlineSlice = noteeInlineRawSlice(text, shownFrom, shownTo, valueOf) ?: return null
+    // Preserve heading level (`# `, `## `, ...) and quote prefix (`> `) when the whole block is copied.
+    if (kind == NoteePaneText.Title || kind == NoteePaneText.Quote) {
+        val fullLen = parseNoteeInline(text, valueOf).text.length
+        if (fullLen > 0 && shownFrom <= 0 && shownTo >= fullLen) {
+            return blockRaw
+        }
+    }
+    return inlineSlice
 }
 
 // Extracts a lossless raw Notee inline source slice for shown offsets [shownFrom, shownTo) of inlineSource.

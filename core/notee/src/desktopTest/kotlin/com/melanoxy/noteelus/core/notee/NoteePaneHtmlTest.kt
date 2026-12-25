@@ -100,6 +100,12 @@ class NoteePaneHtmlTest {
             noteeInlineRawSlice("Total **\$budget €** ok", 6, 10) { NoteeShownValue("80", isChip = false) },
         )
         assertNull(noteePaneTextRawSlice("```\n**bold**\n```", NoteePaneText.Code, 0, 8))
+
+        // Full-block Title and Quote copies preserve their block prefix; partial copies stay inline.
+        assertEquals("# Mon titre", noteePaneTextRawSlice("# Mon titre", NoteePaneText.Title, 0, 9))
+        assertEquals("## Sous-titre", noteePaneTextRawSlice("## Sous-titre", NoteePaneText.Title, 0, 10))
+        assertEquals("titre", noteePaneTextRawSlice("# Mon titre", NoteePaneText.Title, 4, 9))
+        assertEquals("> Citation", noteePaneTextRawSlice("> Citation", NoteePaneText.Quote, 0, 8))
     }
 
     @Test

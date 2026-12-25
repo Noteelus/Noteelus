@@ -27,4 +27,8 @@ interface SystemClipboard {
     // container opened since, and is not read at all: on Android 12 and later every read of a text
     // another app copied shows « Noteelus a collé depuis le presse-papiers »
     fun textCopiedSince(millis: Long): String? = text()
+
+    // Observes clipboard writes without reading the clipboard (avoids Android 12+ paste toasts).
+    // Returns an unsubscribe callback.
+    fun addOnChangedListener(listener: () -> Unit): () -> Unit = {}
 }

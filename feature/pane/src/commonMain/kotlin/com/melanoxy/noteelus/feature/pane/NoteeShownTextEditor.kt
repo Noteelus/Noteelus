@@ -497,13 +497,13 @@ class NoteeShownTextEditor(
         burst = null
     }
 
-    // Pastes lossless raw inline Notee source at the current selection (when compatible with this block).
-    fun pasteRaw(rawSource: String): Boolean {
+    // Pastes lossless raw inline Notee source at the given selection (when compatible with this block).
+    fun pasteRaw(rawSource: String, selection: TextRange = committed.selection): Boolean {
         if (isComposing) onValueChange(value.copy(composition = null))
         catchUp()
         val toolbar = editing.toolbar ?: return false
         val block = expected ?: return false
-        return when (val result = toolbar.pasteRaw(block, committed.text, committed.selection, rawSource)) {
+        return when (val result = toolbar.pasteRaw(block, committed.text, selection, rawSource)) {
             is NoteeShownWritten.Written -> {
                 expected = result.block
                 editingAtLastWrite = editing

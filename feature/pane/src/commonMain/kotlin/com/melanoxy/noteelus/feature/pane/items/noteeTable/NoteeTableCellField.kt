@@ -38,6 +38,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.feature.pane.LocalPaneMenuScope
 import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -237,6 +242,7 @@ internal fun NoteeTableCellField(
     val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
     val touchCaretTracker = LocalPaneTouchCaretTracker.current
     val paneBlocks = LocalPaneBlocks.current
+    val menuScope = LocalPaneMenuScope.current
     var cellCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
@@ -273,6 +279,24 @@ internal fun NoteeTableCellField(
             }
             .onInterceptKeyBeforeSoftKeyboard(keys)
             .onPreviewKeyEvent(keys)
+            .then(
+                // While editing a table cell on touch, suppress Noteelus's outer long-press menu/drag
+                // so Android's native text selection handles and toolbar work without conflict.
+                if (!isTouch) Modifier else Modifier.pointerInput(menuScope, paneBlocks) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Press) {
+                                val down = event.changes.firstOrNull { it.pressed }
+                                if (down != null && down.type == PointerType.Touch) {
+                                    menuScope?.menus?.suppressedDown = down.uptimeMillis
+                                    paneBlocks?.menus?.suppressedDown = down.uptimeMillis
+                                }
+                            }
+                        }
+                    }
+                }
+            )
             .then(
                 if (!isTouch) Modifier
                 else Modifier

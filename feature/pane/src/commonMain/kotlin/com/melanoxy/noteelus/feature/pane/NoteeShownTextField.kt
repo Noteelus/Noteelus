@@ -90,6 +90,7 @@ import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.core.common.platformIsDesktop
+import kotlin.time.Clock
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Eraser
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Link
@@ -250,26 +251,32 @@ internal fun NoteeShownTextField(
 
     // Handles lossless paste of Notee source copied from the rendered view (inline first, falling
     // back to multi-block replacement/insertion when pasting blocks or into incompatible lines).
+    val pasteRawAt: (String, TextRange) -> Boolean = { raw, sel ->
+        if (editor.pasteRaw(raw, sel)) true
+        else {
+            val tb = editor.editing.toolbar
+            val block = editor.expectedBlock
+            val minSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, sel.min) else null
+            val maxSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, sel.max) else null
+            when {
+                paneSelection != null && block != null && block.text.isEmpty() ->
+                    paneSelection.replaceRangeWithRaw(block.start, block.start, raw)
+                paneSelection != null && minSrc != null && maxSrc != null && minSrc < maxSrc ->
+                    paneSelection.replaceRangeWithRaw(minSrc, maxSrc, raw)
+                paneSelection != null && block == null ->
+                    paneSelection.onPasteTextInPane(raw, true, null)
+                paneSelection != null && tb != null ->
+                    paneSelection.onPasteTextInPane(raw, true, tb.textKey.substringBefore('#').ifEmpty { null })
+                else -> false
+            }
+        }
+    }
     val tryPasteRawFromClipboard: () -> Boolean = {
         val raw = NoteeCopiedPaneSelection.rawSource
         if (raw == null) false else {
             val clipText = runCatching { delegateClipboardManager.getText()?.text }.getOrNull()
             if (clipText == null || clipText != NoteeCopiedPaneSelection.shownText) false
-            else if (editor.pasteRaw(raw)) true
-            else {
-                val tb = editor.editing.toolbar
-                val block = editor.expectedBlock
-                val sel = editor.value.selection
-                val minSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, sel.min) else null
-                val maxSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, sel.max) else null
-                when {
-                    paneSelection != null && minSrc != null && maxSrc != null && minSrc < maxSrc ->
-                        paneSelection.replaceRangeWithRaw(minSrc, maxSrc, raw)
-                    paneSelection != null && tb != null ->
-                        paneSelection.onPasteTextInPane(raw, true, tb.textKey.substringBefore('#').ifEmpty { null })
-                    else -> false
-                }
-            }
+            else pasteRawAt(raw, editor.value.selection)
         }
     }
     val pasteHandler: () -> Boolean = remember(editor, paneSelection, delegateClipboardManager) {
@@ -653,9 +660,63 @@ internal fun NoteeShownTextField(
         }
     }
 
+    // Android keeps native AndroidClipboard on LocalClipboard, so we snapshot the current selection
+    // and observe zero-read primary clip changes to record raw Notee source + HTML on Copy/Cut
+    // without triggering Android 12+ paste toasts.
+    val isAndroidPlatform = getPlatform().platformOs == PlatformOs.ANDROID
+    val androidCopySnapshot = remember { AndroidCopySnapshot() }
+    val activeSel = editor.value.selection
+    val activeText = editor.value.text
+    if (isAndroidPlatform && hadFocus && !activeSel.collapsed && activeSel.max <= activeText.length) {
+        SideEffect {
+            val tb = editor.editing.toolbar
+            val block = editor.expectedBlock
+            val plain = activeText.substring(activeSel.min, activeSel.max)
+            val raw = if (tb != null && block != null) tb.copyRaw(block, activeSel.min, activeSel.max) else null
+            val html = if (tb != null && block != null) tb.copyHtml(block, activeSel.min, activeSel.max) else null
+            androidCopySnapshot.plain = plain
+            androidCopySnapshot.raw = raw
+            androidCopySnapshot.html = html
+            androidCopySnapshot.atMillis = Clock.System.now().toEpochMilliseconds()
+        }
+    }
+    DisposableEffect(systemClipboard, hadFocus, isAndroidPlatform) {
+        if (!isAndroidPlatform || !hadFocus || systemClipboard == null) {
+            onDispose {}
+        } else {
+            val unsubscribe = systemClipboard.addOnChangedListener {
+                val sel = editor.value.selection
+                val curText = editor.value.text
+                val now = Clock.System.now().toEpochMilliseconds()
+                val plain: String
+                val raw: String?
+                val html: String?
+                if (!sel.collapsed && sel.max <= curText.length) {
+                    plain = curText.substring(sel.min, sel.max)
+                    val tb = editor.editing.toolbar
+                    val block = editor.expectedBlock
+                    raw = if (tb != null && block != null) tb.copyRaw(block, sel.min, sel.max) else null
+                    html = if (tb != null && block != null) tb.copyHtml(block, sel.min, sel.max) else null
+                } else if (androidCopySnapshot.plain.isNotEmpty() && now - androidCopySnapshot.atMillis <= 600L) {
+                    // Covers Cut where BasicTextField clears the text just before the clipboard event fires.
+                    plain = androidCopySnapshot.plain
+                    raw = androidCopySnapshot.raw
+                    html = androidCopySnapshot.html
+                } else {
+                    return@addOnChangedListener
+                }
+                if (raw != null) NoteeCopiedPaneSelection.record(plain, raw) else NoteeCopiedPaneSelection.clear()
+                if (!html.isNullOrEmpty()) {
+                    runCatching { systemClipboard.copyRich(plain, html) }
+                }
+            }
+            onDispose(unsubscribe)
+        }
+    }
+
     // Android Compose Foundation checks that LocalClipboard.current is an actual AndroidClipboard
     // instance when extracting its native reference during touch/selection; keep the delegate on Android.
-    val effectiveClipboard = if (getPlatform().platformOs == PlatformOs.ANDROID) {
+    val effectiveClipboard = if (isAndroidPlatform) {
         delegateClipboard
     } else {
         richClipboard
@@ -668,6 +729,17 @@ internal fun NoteeShownTextField(
         BasicTextField(
         value = renderedValue,
         onValueChange = { changed ->
+            // Intercept Android floating toolbar / Gboard paste when pasting content copied from
+            // Noteelus's rendered pane so headings, bold, links, and colors keep their style.
+            if (changed.composition == null && changed.text != renderedValue.text) {
+                val (editStart, editEnd, typed) = editOf(renderedValue.text, changed.text, changed.selection.min)
+                val raw = NoteeCopiedPaneSelection.rawSource
+                if (raw != null && typed.isNotEmpty() && typed == NoteeCopiedPaneSelection.shownText && raw != typed) {
+                    if (pasteRawAt(raw, TextRange(editStart, editEnd))) {
+                        return@BasicTextField
+                    }
+                }
+            }
             editor.onValueChange(changed, baseText = renderedValue.text)
             if (hadFocus) {
                 pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
@@ -677,6 +749,24 @@ internal fun NoteeShownTextField(
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focusRequester)
+            .then(
+                // While editing on touch, let the platform's native long-press selection handles &
+                // toolbar own the gesture without competing with Noteelus's block menu or row drag.
+                if (!isTouch) Modifier else Modifier.pointerInput(menuScope, around.blocks) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Press) {
+                                val down = event.changes.firstOrNull { it.pressed }
+                                if (down != null && down.type == PointerType.Touch) {
+                                    menuScope?.menus?.suppressedDown = down.uptimeMillis
+                                    around.blocks?.menus?.suppressedDown = down.uptimeMillis
+                                }
+                            }
+                        }
+                    }
+                }
+            )
             .onFocusChanged { state ->
                 if (state.isFocused) {
                     hadFocus = true
@@ -834,6 +924,13 @@ internal fun NoteeShownTextField(
 
 // The pane's blocks and the item's « Insérer » around a text, as last composed, for its menu to read
 // when it opens
+private class AndroidCopySnapshot(
+    var plain: String = "",
+    var raw: String? = null,
+    var html: String? = null,
+    var atMillis: Long = 0L,
+)
+
 private class TextMenuAround {
     var blocks: PaneBlocks? = null
     var insert: PaneItemInsert? = null

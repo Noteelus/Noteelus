@@ -2020,20 +2020,29 @@ class CompositionViewModel(
                 noteeSourceEditOf("", 0, 0, normalized, shown?.let { it::of })?.text ?: normalized
             }
             val (written, caret) = if (afterBlockKey != null) {
-                val baseRange = anchorRange ?: return@edit value
-                val targetRange = if (built != null && built.text == note) {
-                    baseRange
-                } else {
-                    val latestState = noteEditorSession.editorStateFlow.value
-                    if (built == null || latestState.bufferId != bufferId || latestState.remoteRevision <= built.remoteRevision) {
-                        return@edit value
+                val baseRange = anchorRange
+                if (baseRange == null) {
+                    if (note.isEmpty()) {
+                        source to source.length
+                    } else {
+                        val (at, inserted, start) = noteeParagraphAtTheEndOf(note, source)
+                        note.replaceRange(at, at, inserted) to (start + source.length)
                     }
-                    val (mappedStart, mappedEndExclusive) = mapSelectionRangeAcrossDiff(built.text, note, baseRange.first, baseRange.last + 1)
-                    if (mappedEndExclusive <= mappedStart) return@edit value
-                    mappedStart..(mappedEndExclusive - 1)
+                } else {
+                    val targetRange = if (built != null && built.text == note) {
+                        baseRange
+                    } else {
+                        val latestState = noteEditorSession.editorStateFlow.value
+                        if (built == null || latestState.bufferId != bufferId || latestState.remoteRevision <= built.remoteRevision) {
+                            return@edit value
+                        }
+                        val (mappedStart, mappedEndExclusive) = mapSelectionRangeAcrossDiff(built.text, note, baseRange.first, baseRange.last + 1)
+                        if (mappedEndExclusive <= mappedStart) return@edit value
+                        mappedStart..(mappedEndExclusive - 1)
+                    }
+                    val (edit, start) = noteeBlockInsertEdit(note, targetRange, source) ?: return@edit value
+                    note.replaceRange(edit.start, edit.end, edit.text) to (start + source.length)
                 }
-                val (edit, start) = noteeBlockInsertEdit(note, targetRange, source) ?: return@edit value
-                note.replaceRange(edit.start, edit.end, edit.text) to (start + source.length)
             } else if (note.isEmpty()) {
                 source to source.length
             } else {
