@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-24T00:00:00Z</updated>
+  <updated>2026-12-25T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.298</id>
+    <title>Noteelus v1.0.298</title>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.298"/>
+    <summary type="text">- Drive sharing: public Drive shares (including folders without Noteelus and Noteelus links) now sync across all your devices. The shared globe icon, Settings &gt; Sharing, and the Share menu stay in sync on Android, iPhone, iPad, Mac, Windows, Linux, and Noteelus Anywhere when a share is created, switched, or stopped on another device.</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.297</id>
     <title>Noteelus v1.0.297</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-21T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.261"/>
     <summary type="text">- Made the desktop screenshot Annotation Editor window freely movable by dragging its top toolbar grip, margins, or footer bar without interfering with tool buttons or canvas drawing. - Added a direct Enregistrer… (⌘S / Ctrl+S) action in the Annotation Editor footer to export the annotated screenshot straight to any folder on your computer while keeping the editor open. - Added an Éditer button to the desktop clipboard expanded image preview so images opened from the tray/clipboard hover preview can be annotated directly in the Annotation Editor.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.260</id>
-    <title>Noteelus v1.0.260</title>
-    <updated>2026-12-21T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.260"/>
-    <summary type="text">- Fixed the three-dots (•••) menu button on Files (Fichiers) gallery tiles sitting shifted inward on touch/mobile when unselected; it now aligns flush top-right and slides smoothly beside the selection badge when selected or hovered. - Improved Noteelus Anywhere (/anywhere/) sign-in persistence: page reloads stay signed in via tab-scoped sessionStorage, and an optional Remember this device toggle (off by default) keeps your temporary token across tabs and enables 1-click Continue as… reconnects without re-picking your Google account.</summary>
   </entry>
 </feed>

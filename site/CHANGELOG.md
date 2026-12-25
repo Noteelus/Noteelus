@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.298] - 2026-12-25
+- Drive sharing: public Drive shares (including folders without Noteelus and Noteelus links) now sync across all your devices. The shared globe icon, Settings > Sharing, and the Share menu stay in sync on Android, iPhone, iPad, Mac, Windows, Linux, and Noteelus Anywhere when a share is created, switched, or stopped on another device.
+
 ## [1.0.297] - 2026-12-24
 - Screenshot editor: the Highlighter tool now reads text lines on the screenshot. It shows a live vertical capsule preview sized to the line under the pointer, locks smoothly along the line when dragging horizontally, highlights a word on double-click, and uses Option (Alt on Windows/Linux) for a free rectangle.
 - Mac: clicking a file or link in the tray popover or hover preview opens Finder or your browser without bringing Noteelus's hidden main window in front of other apps.
