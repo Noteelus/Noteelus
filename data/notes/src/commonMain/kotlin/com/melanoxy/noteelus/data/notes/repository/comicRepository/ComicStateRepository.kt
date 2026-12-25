@@ -36,6 +36,13 @@ data class ComicReadingStateDto(
     val issueNumberOverride: String? = null,
     val readingDirectionOverride: String? = null,
     val doublePageOffsetOverride: Int? = null,
+    val isFavorite: Boolean = false,
+    val summaryOverride: String? = null,
+    val writerOverride: String? = null,
+    val pencillerOverride: String? = null,
+    val publisherOverride: String? = null,
+    val yearOverride: Int? = null,
+    val genreOverride: String? = null,
     val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
 )
@@ -49,6 +56,12 @@ data class ComicStatesPayload(
 private val comicStateJson = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
+}
+
+private val comicStateBackupJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    prettyPrint = true
 }
 
 fun encodeComicBookmarks(bookmarks: List<Int>): String =
@@ -74,6 +87,13 @@ fun ComicReadingStateEntity.toDto(): ComicReadingStateDto = ComicReadingStateDto
     issueNumberOverride = issueNumberOverride,
     readingDirectionOverride = readingDirectionOverride,
     doublePageOffsetOverride = doublePageOffsetOverride,
+    isFavorite = isFavorite,
+    summaryOverride = summaryOverride,
+    writerOverride = writerOverride,
+    pencillerOverride = pencillerOverride,
+    publisherOverride = publisherOverride,
+    yearOverride = yearOverride,
+    genreOverride = genreOverride,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
 )
@@ -91,6 +111,13 @@ fun ComicReadingStateDto.toEntity(): ComicReadingStateEntity = ComicReadingState
     issueNumberOverride = issueNumberOverride?.takeIf { it.isNotBlank() },
     readingDirectionOverride = readingDirectionOverride?.takeIf { it == "LTR" || it == "RTL" },
     doublePageOffsetOverride = doublePageOffsetOverride?.let { it and 1 },
+    isFavorite = isFavorite,
+    summaryOverride = summaryOverride?.trim()?.takeIf { it.isNotEmpty() },
+    writerOverride = writerOverride?.trim()?.takeIf { it.isNotEmpty() },
+    pencillerOverride = pencillerOverride?.trim()?.takeIf { it.isNotEmpty() },
+    publisherOverride = publisherOverride?.trim()?.takeIf { it.isNotEmpty() },
+    yearOverride = yearOverride?.takeIf { it in 1800..2200 },
+    genreOverride = genreOverride?.trim()?.takeIf { it.isNotEmpty() },
     updatedAt = updatedAt,
     deletedAt = deletedAt,
 )
@@ -243,6 +270,22 @@ class ComicStateRepository(
         }
     }
 
+    suspend fun toggleFavorite(
+        storedName: String,
+        isFavorite: Boolean,
+        sealedContainerUuid: String? = null,
+    ) {
+        if (storedName.isBlank()) return
+        val now = clock.now().toEpochMilliseconds()
+        upsertScoped(storedName, sealedContainerUuid) { prev ->
+            (prev ?: ComicReadingStateEntity(storedName = storedName)).copy(
+                isFavorite = isFavorite,
+                updatedAt = now,
+                deletedAt = null,
+            )
+        }
+    }
+
     suspend fun updateMetadataOverrides(
         storedName: String,
         titleOverride: String?,
@@ -250,19 +293,103 @@ class ComicStateRepository(
         issueNumberOverride: String?,
         readingDirectionOverride: String?,
         sealedContainerUuid: String? = null,
+        isFavorite: Boolean? = null,
+        summaryOverride: String? = null,
+        writerOverride: String? = null,
+        pencillerOverride: String? = null,
+        publisherOverride: String? = null,
+        yearOverride: Int? = null,
+        genreOverride: String? = null,
+        updateExtendedMetadata: Boolean = false,
     ) {
         if (storedName.isBlank()) return
         val now = clock.now().toEpochMilliseconds()
         upsertScoped(storedName, sealedContainerUuid) { prev ->
-            (prev ?: ComicReadingStateEntity(storedName = storedName)).copy(
+            val base = prev ?: ComicReadingStateEntity(storedName = storedName)
+            base.copy(
                 titleOverride = titleOverride?.trim()?.takeIf { it.isNotEmpty() },
                 seriesOverride = seriesOverride?.trim()?.takeIf { it.isNotEmpty() },
                 issueNumberOverride = issueNumberOverride?.trim()?.takeIf { it.isNotEmpty() },
                 readingDirectionOverride = readingDirectionOverride?.takeIf { it == "LTR" || it == "RTL" },
+                isFavorite = isFavorite ?: base.isFavorite,
+                summaryOverride = if (updateExtendedMetadata) summaryOverride?.trim()?.takeIf { it.isNotEmpty() } else base.summaryOverride,
+                writerOverride = if (updateExtendedMetadata) writerOverride?.trim()?.takeIf { it.isNotEmpty() } else base.writerOverride,
+                pencillerOverride = if (updateExtendedMetadata) pencillerOverride?.trim()?.takeIf { it.isNotEmpty() } else base.pencillerOverride,
+                publisherOverride = if (updateExtendedMetadata) publisherOverride?.trim()?.takeIf { it.isNotEmpty() } else base.publisherOverride,
+                yearOverride = if (updateExtendedMetadata) yearOverride?.takeIf { it in 1800..2200 } else base.yearOverride,
+                genreOverride = if (updateExtendedMetadata) genreOverride?.trim()?.takeIf { it.isNotEmpty() } else base.genreOverride,
                 updatedAt = now,
                 deletedAt = null,
             )
         }
+    }
+
+    /**
+     * Migrates a plain reading-state row (e.g. legacy `ext_...` path hash to volume-independent
+     * `fp_...` content fingerprint). Merges with any existing target row using LWW and removes
+     * the old key so no duplicates remain.
+     */
+    suspend fun migrateKey(oldKey: String, newKey: String): Boolean {
+        if (oldKey.isBlank() || newKey.isBlank() || oldKey == newKey) return false
+        val changed = mutex.withLock {
+            val oldRow = dao.getByStoredName(oldKey) ?: return@withLock false
+            val existingNew = dao.getByStoredName(newKey)
+            val now = clock.now().toEpochMilliseconds()
+            val candidate = oldRow.copy(
+                storedName = newKey,
+                updatedAt = maxOf(oldRow.updatedAt, now),
+                deletedAt = null,
+            )
+            val target = if (existingNew == null) {
+                candidate
+            } else {
+                mergeComicStateDtos(
+                    local = listOf(existingNew.toDto()),
+                    remote = listOf(candidate.toDto()),
+                ).first().toEntity()
+            }
+            dao.upsert(target)
+            dao.deleteByStoredName(oldKey)
+            true
+        }
+        if (changed) onPlainStateChanged()
+        return changed
+    }
+
+    suspend fun exportBackupJson(): String {
+        val items = dao.getAll()
+            .filter { it.deletedAt == null }
+            .map { it.toDto() }
+            .sortedBy { it.storedName }
+        return comicStateBackupJson.encodeToString(
+            ComicStatesPayload.serializer(),
+            ComicStatesPayload(schemaVersion = 1, items = items),
+        )
+    }
+
+    /**
+     * Imports a portable JSON backup produced by [exportBackupJson], merging with existing rows via
+     * LWW. Returns `null` if [rawJson] is invalid, or the count of added/updated entries (`>= 0`).
+     */
+    suspend fun importBackupJson(rawJson: String): Int? {
+        val payload = runCatching {
+            comicStateBackupJson.decodeFromString(ComicStatesPayload.serializer(), rawJson)
+        }.getOrNull() ?: return null
+        val imported = payload.items.filter { it.storedName.isNotBlank() }
+        if (imported.isEmpty()) return 0
+
+        val changedCount = mutex.withLock {
+            val local = dao.getAll().map { it.toDto() }
+            val localByName = local.associateBy { it.storedName }
+            val merged = mergeComicStateDtos(local, imported)
+            val toUpsert = merged.filter { dto -> localByName[dto.storedName] != dto }
+            if (toUpsert.isNotEmpty()) {
+                dao.upsertAll(toUpsert.map { it.toEntity() })
+            }
+            toUpsert.size
+        }
+        if (changedCount > 0) onPlainStateChanged()
+        return changedCount
     }
 
     suspend fun exportPlainDtos(): List<ComicReadingStateDto> =

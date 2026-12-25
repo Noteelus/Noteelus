@@ -106,7 +106,8 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferen
     // 28: Explicit per-item reminder opt-in (`agenda_task.remindersEnabled`, `agenda_calendar_event_cache.remindersEnabled`), migrated via MIGRATION_27_28.
     // 29: Unify day/weekly tasks into board tasks (`boardStatus` + optional `dueDateIso`), migrated via MIGRATION_28_29.
     // 30: Synced comic reading progress, bookmarks, PDF comic-library opt-in, and metadata overrides (`comic_reading_state`), migrated via MIGRATION_29_30.
-    version = 30,
+    // 31: Comic favorites and rich French metadata overrides (`isFavorite`, `summaryOverride`, `writerOverride`, `pencillerOverride`, `publisherOverride`, `yearOverride`, `genreOverride`), migrated via MIGRATION_30_31.
+    version = 31,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 @ColumnTypeConverters(AccentColorConverter::class, ContainerColorConverter::class)

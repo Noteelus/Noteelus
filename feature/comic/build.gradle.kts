@@ -9,6 +9,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.core.crypto)
+            implementation(projects.core.filekit)
             implementation(projects.core.notee)
             implementation(projects.core.platform)
             implementation(projects.data.notes)

@@ -101,6 +101,7 @@ import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
+import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicBookSession
 import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.ComicPageImage
@@ -176,6 +177,7 @@ fun ComicReaderOverlay(
     nextIssueTitle: String? = null,
     onOpenPreviousIssue: (() -> Unit)? = null,
     onOpenNextIssue: (() -> Unit)? = null,
+    metadataOverride: ComicBookMetadata? = null,
     topBarExtra: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -491,12 +493,38 @@ fun ComicReaderOverlay(
             ) {
                 when (controller.activePopover) {
                     ComicReaderPopover.IMAGE_ADJUST -> ComicImageAdjustPopover(controller = controller)
-                    ComicReaderPopover.COMIC_INFO -> ComicInfoPopover(
-                        title = title,
-                        metadata = controller.session?.metadata,
-                        formatLabel = (controller.session?.format ?: format).badgeLabel,
-                        pageCount = controller.pageCount,
-                    )
+                    ComicReaderPopover.COMIC_INFO -> {
+                        val sessionMeta = controller.session?.metadata
+                        val mergedMeta = when {
+                            metadataOverride == null -> sessionMeta
+                            sessionMeta == null -> metadataOverride
+                            else -> ComicBookMetadata(
+                                title = metadataOverride.title ?: sessionMeta.title,
+                                series = metadataOverride.series ?: sessionMeta.series,
+                                number = metadataOverride.number ?: sessionMeta.number,
+                                volume = metadataOverride.volume ?: sessionMeta.volume,
+                                count = metadataOverride.count ?: sessionMeta.count,
+                                summary = metadataOverride.summary ?: sessionMeta.summary,
+                                writer = metadataOverride.writer ?: sessionMeta.writer,
+                                penciller = metadataOverride.penciller ?: sessionMeta.penciller,
+                                inker = metadataOverride.inker ?: sessionMeta.inker,
+                                colorist = metadataOverride.colorist ?: sessionMeta.colorist,
+                                publisher = metadataOverride.publisher ?: sessionMeta.publisher,
+                                year = metadataOverride.year ?: sessionMeta.year,
+                                genre = metadataOverride.genre ?: sessionMeta.genre,
+                                languageIso = metadataOverride.languageIso ?: sessionMeta.languageIso,
+                                manga = if (metadataOverride.manga != com.melanoxy.noteelus.core.platform.ComicMangaMode.UNKNOWN) metadataOverride.manga else sessionMeta.manga,
+                                pageCount = metadataOverride.pageCount ?: sessionMeta.pageCount,
+                                pageMetadata = sessionMeta.pageMetadata,
+                            )
+                        }
+                        ComicInfoPopover(
+                            title = title,
+                            metadata = mergedMeta,
+                            formatLabel = (controller.session?.format ?: format).badgeLabel,
+                            pageCount = controller.pageCount,
+                        )
+                    }
                     ComicReaderPopover.BOOKMARKS, ComicReaderPopover.GOTO_PAGE -> ComicBookmarksPopover(
                         controller = controller,
                         onDismiss = { controller.dismissOverlays() },

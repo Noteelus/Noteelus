@@ -56,20 +56,39 @@ class ComicDriveSyncTest {
         val syncA = ComicDriveSyncService(auth, client, dbA, repoA)
         val syncB = ComicDriveSyncService(auth, client, dbB, repoB)
 
-        // Device A reads Elfes T01 to page 21 with two bookmarks, adds a PDF, and reads a local external comic
+        // Device A reads Elfes T01 to page 21 with two bookmarks, adds a PDF, reads a content-fingerprinted
+        // external comic (`fp_`), and also has a legacy path-hashed entry (`ext_`).
         repoA.updateProgress("elfes01.cbz", currentPage = 21, pageCount = 56, isRead = false, bookmarks = listOf(4, 21), directionOverride = "LTR")
         repoA.setPdfInComicLibrary("corto.pdf", included = true)
         repoA.updateMetadataOverrides("corto.pdf", titleOverride = "Corto Maltese", seriesOverride = "Corto", issueNumberOverride = "1", readingDirectionOverride = "LTR")
         repoA.updateProgress("ext_0123456789abcdef01234567", currentPage = 9, pageCount = 32, isRead = false, bookmarks = listOf(9))
+        repoA.updateProgress("fp_abcdef0123456789abcdef01", currentPage = 14, pageCount = 46, isRead = false, bookmarks = listOf(14))
+        repoA.toggleFavorite("fp_abcdef0123456789abcdef01", isFavorite = true)
+        repoA.updateMetadataOverrides(
+            storedName = "fp_abcdef0123456789abcdef01",
+            titleOverride = "Le Serment",
+            seriesOverride = "Blacksad",
+            issueNumberOverride = "1",
+            readingDirectionOverride = "LTR",
+            writerOverride = "Juan Díaz Canales",
+            summaryOverride = "Une enquête à New York.",
+            updateExtendedMetadata = true,
+        )
 
         val outA = syncA.syncAllAccounts()
         assertEquals(1, outA.syncedAccounts)
 
-        // Device B syncs -> receives managed progress/flags, but NEVER device-local external folder entries
+        // Device B syncs -> receives managed + fingerprinted `fp_` entries, NEVER legacy path-hashed `ext_`
         val outB = syncB.syncAllAccounts()
         assertEquals(1, outB.syncedAccounts)
         assertTrue(outB.localChanged)
         assertEquals(null, dbB.comicReadingStateDao().getByStoredName("ext_0123456789abcdef01234567"))
+
+        val fpOnB = dbB.comicReadingStateDao().getByStoredName("fp_abcdef0123456789abcdef01")!!
+        assertEquals(14, fpOnB.currentPage)
+        assertTrue(fpOnB.isFavorite)
+        assertEquals("Juan Díaz Canales", fpOnB.writerOverride)
+        assertEquals("Une enquête à New York.", fpOnB.summaryOverride)
 
         val elfesOnB = dbB.comicReadingStateDao().getByStoredName("elfes01.cbz")!!
         assertEquals(21, elfesOnB.currentPage)
@@ -87,5 +106,29 @@ class ComicDriveSyncTest {
         val backOnA = syncA.syncAllAccounts()
         assertTrue(backOnA.localChanged)
         assertEquals(40, dbA.comicReadingStateDao().getByStoredName("elfes01.cbz")!!.currentPage)
+    }
+
+    @Test
+    fun exportsImportsAndMigratesComicBackupJson() = runBlocking {
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(10_000L))
+        val repoB = ComicStateRepository(dbB.comicReadingStateDao(), scopeB, clock = SteppingClock(20_000L))
+
+        repoA.updateProgress("ext_oldkey123456789012", currentPage = 7, pageCount = 44, isRead = false, bookmarks = listOf(7))
+        repoA.toggleFavorite("ext_oldkey123456789012", isFavorite = true)
+        assertTrue(repoA.migrateKey("ext_oldkey123456789012", "fp_newkey123456789012"))
+        assertEquals(null, dbA.comicReadingStateDao().getByStoredName("ext_oldkey123456789012"))
+        assertEquals(7, dbA.comicReadingStateDao().getByStoredName("fp_newkey123456789012")!!.currentPage)
+
+        val backupJson = repoA.exportBackupJson()
+        assertEquals(null, repoB.importBackupJson("{not valid json"))
+        assertEquals(1, repoB.importBackupJson(backupJson))
+        val restored = dbB.comicReadingStateDao().getByStoredName("fp_newkey123456789012")!!
+        assertEquals(7, restored.currentPage)
+        assertTrue(restored.isFavorite)
+        assertEquals(0, repoB.importBackupJson(backupJson))
     }
 }

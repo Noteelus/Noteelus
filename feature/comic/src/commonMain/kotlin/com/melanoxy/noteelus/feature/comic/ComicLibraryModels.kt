@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.core.platform.ComicFormat
 
 enum class ComicLibraryFilter {
     ALL,
+    FAVORITES,
     READING,
     UNREAD,
     READ,
@@ -44,9 +45,12 @@ data class ComicLibraryItem(
     val isExternal: Boolean = false,
     val externalSourceId: String? = null,
     val externalRelativePath: String? = null,
+    val isOfflineUnavailable: Boolean = false,
 ) {
     private val inferred: Pair<String?, String?>
         get() = inferComicSeriesAndIssue(displayCaption ?: fileName)
+
+    val isFavorite: Boolean get() = progress.isFavorite
 
     val effectiveTitle: String
         get() = progress.titleOverride?.takeIf { it.isNotBlank() }
@@ -70,6 +74,40 @@ data class ComicLibraryItem(
             ComicReadingDirection.RTL -> true
             ComicReadingDirection.LTR -> false
             null -> comicInfo?.manga?.isRightToLeft == true
+        }
+
+    val effectiveMetadata: ComicBookMetadata?
+        get() {
+            val base = comicInfo
+            val hasOverride = progress.titleOverride != null ||
+                progress.seriesOverride != null ||
+                progress.issueNumberOverride != null ||
+                progress.summaryOverride != null ||
+                progress.writerOverride != null ||
+                progress.pencillerOverride != null ||
+                progress.publisherOverride != null ||
+                progress.yearOverride != null ||
+                progress.genreOverride != null
+            if (base == null && !hasOverride) return null
+            return ComicBookMetadata(
+                title = progress.titleOverride?.takeIf { it.isNotBlank() } ?: base?.title ?: effectiveTitle,
+                series = progress.seriesOverride?.takeIf { it.isNotBlank() } ?: base?.series,
+                number = progress.issueNumberOverride?.takeIf { it.isNotBlank() } ?: base?.number,
+                volume = base?.volume,
+                count = base?.count,
+                summary = progress.summaryOverride?.takeIf { it.isNotBlank() } ?: base?.summary,
+                writer = progress.writerOverride?.takeIf { it.isNotBlank() } ?: base?.writer,
+                penciller = progress.pencillerOverride?.takeIf { it.isNotBlank() } ?: base?.penciller,
+                inker = base?.inker,
+                colorist = base?.colorist,
+                publisher = progress.publisherOverride?.takeIf { it.isNotBlank() } ?: base?.publisher,
+                year = progress.yearOverride ?: base?.year,
+                genre = progress.genreOverride?.takeIf { it.isNotBlank() } ?: base?.genre,
+                languageIso = base?.languageIso,
+                manga = base?.manga ?: if (effectiveManga) com.melanoxy.noteelus.core.platform.ComicMangaMode.YES_RIGHT_TO_LEFT else com.melanoxy.noteelus.core.platform.ComicMangaMode.UNKNOWN,
+                pageCount = base?.pageCount ?: progress.pageCount.takeIf { it > 0 },
+                pageMetadata = base?.pageMetadata.orEmpty(),
+            )
         }
 
     val readStatus: ComicReadStatus
@@ -130,15 +168,20 @@ fun filterComicLibrary(
     return items.filter { item ->
         val matchesFilter = when (filter) {
             ComicLibraryFilter.ALL -> true
+            ComicLibraryFilter.FAVORITES -> item.isFavorite
             ComicLibraryFilter.READING -> item.readStatus == ComicReadStatus.READING
             ComicLibraryFilter.UNREAD -> item.readStatus == ComicReadStatus.UNREAD
             ComicLibraryFilter.READ -> item.readStatus == ComicReadStatus.READ
         }
         if (!matchesFilter) return@filter false
         if (q.isEmpty()) return@filter true
+        val meta = item.effectiveMetadata
         item.effectiveTitle.lowercase().contains(q) ||
             item.effectiveSeries?.lowercase()?.contains(q) == true ||
-            item.comicInfo?.authorsLine?.lowercase()?.contains(q) == true ||
+            meta?.authorsLine?.lowercase()?.contains(q) == true ||
+            meta?.publisher?.lowercase()?.contains(q) == true ||
+            meta?.genre?.lowercase()?.contains(q) == true ||
+            meta?.summary?.lowercase()?.contains(q) == true ||
             item.originLabel.lowercase().contains(q) ||
             item.fileName.lowercase().contains(q)
     }

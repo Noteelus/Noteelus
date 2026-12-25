@@ -1,14 +1,82 @@
 package com.melanoxy.noteelus.core.platform
 
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.crypto.sha256
 import com.melanoxy.noteelus.core.crypto.sha256Hex
 import kotlinx.serialization.Serializable
 
 /**
- * Prefix for device-local external comic entries stored in `comic_reading_state` so cloud/LAN
- * sync cleanly excludes them while preserving local reading progress, bookmarks, and metadata.
+ * Prefix for legacy path-dependent external comic entries stored in `comic_reading_state`.
+ * Cloud/LAN sync excludes these because they are derived from local source IDs and paths.
  */
 const val EXTERNAL_COMIC_KEY_PREFIX = "ext_"
+
+/**
+ * Prefix for volume-independent content fingerprints computed from file size + head/mid/tail
+ * samples (`fp_<24-hex>`). Safe for Drive/LAN sync and cover caching because they contain no
+ * local filesystem path information.
+ */
+const val CONTENT_FINGERPRINT_KEY_PREFIX = "fp_"
+private const val FINGERPRINT_SAMPLE_BYTES = 64 * 1024
+
+private fun ByteArray.toLowerHex(limit: Int = size): String = buildString(limit * 2) {
+    val hex = "0123456789abcdef"
+    val count = minOf(limit, this@toLowerHex.size)
+    for (i in 0 until count) {
+        val b = this@toLowerHex[i].toInt() and 0xFF
+        append(hex[b ushr 4])
+        append(hex[b and 0x0F])
+    }
+}
+
+private suspend fun readFingerprintChunk(
+    source: RandomAccessByteSource,
+    offset: Long,
+    length: Int,
+): ByteArray {
+    if (length <= 0) return ByteArray(0)
+    val buffer = ByteArray(length)
+    var filled = 0
+    while (filled < length) {
+        val read = source.readAt(offset + filled, buffer, filled, length - filled)
+        if (read <= 0) break
+        filled += read
+    }
+    return if (filled == buffer.size) buffer else buffer.copyOf(filled)
+}
+
+/**
+ * Computes a fast (<1 ms) volume-independent content fingerprint (`fp_<24-hex>`) from file size
+ * plus up to three 64 KiB samples (head, middle, tail). Moving a folder across drives/volumes or
+ * renaming the file preserves the exact same fingerprint.
+ */
+suspend fun computeComicContentFingerprint(source: RandomAccessByteSource): String {
+    val size = source.size
+    if (size <= 0L) {
+        return "$CONTENT_FINGERPRINT_KEY_PREFIX${sha256("v1:0".encodeToByteArray()).toLowerHex(12)}"
+    }
+    val header = "v1:$size\u0000".encodeToByteArray()
+    val headLen = minOf(FINGERPRINT_SAMPLE_BYTES.toLong(), size).toInt()
+    val head = readFingerprintChunk(source, 0L, headLen)
+    val mid = if (size > FINGERPRINT_SAMPLE_BYTES * 2L) {
+        val midOffset = (size - FINGERPRINT_SAMPLE_BYTES) / 2L
+        readFingerprintChunk(source, midOffset, FINGERPRINT_SAMPLE_BYTES)
+    } else {
+        ByteArray(0)
+    }
+    val tail = if (size > FINGERPRINT_SAMPLE_BYTES.toLong()) {
+        readFingerprintChunk(source, size - FINGERPRINT_SAMPLE_BYTES, FINGERPRINT_SAMPLE_BYTES)
+    } else {
+        ByteArray(0)
+    }
+    val combined = ByteArray(header.size + head.size + mid.size + tail.size)
+    var pos = 0
+    header.copyInto(combined, pos); pos += header.size
+    head.copyInto(combined, pos); pos += head.size
+    mid.copyInto(combined, pos); pos += mid.size
+    tail.copyInto(combined, pos)
+    return "$CONTENT_FINGERPRINT_KEY_PREFIX${sha256(combined).toLowerHex(12)}"
+}
 
 fun externalComicKey(sourceId: String, relativePath: String): String {
     val normRel = relativePath.replace('\\', '/').trimStart('/')
@@ -79,6 +147,11 @@ interface ComicExternalFolderAccess {
         entry: ComicExternalFileEntry,
         source: ComicExternalSource,
     ): RandomAccessByteSource?
+
+    suspend fun computeFingerprint(
+        entry: ComicExternalFileEntry,
+        source: ComicExternalSource,
+    ): String? = openRandomAccess(entry, source)?.use { computeComicContentFingerprint(it) }
 
     suspend fun openComicSession(
         entry: ComicExternalFileEntry,

@@ -709,6 +709,51 @@ class NoteeDatabaseUpgradeTest {
     }
 
     @Test
+    fun aVersion30DatabaseMigratesTo31PreservingComicStatesAndAddingFavoritesAndMetadata() = runTest {
+        writeDatabaseFromSchema(30)
+        withoutRoom { connection ->
+            connection.execSQL("INSERT INTO space (id, uuid, name, position, creationInstant, updatedInstant) VALUES (1, 's1', 'Main', 0, 0, 0)")
+            connection.execSQL(
+                "INSERT INTO comic_reading_state (storedName, currentPage, pageCount, isRead, lastReadAt, bookmarksJson, isComicPdf, titleOverride, seriesOverride, updatedAt) " +
+                    "VALUES ('blacksad01.cbz', 18, 48, 0, 5000, '[5,18]', 0, 'Quelque part entre les ombres', 'Blacksad', 5000)"
+            )
+        }
+
+        val database = openDatabase()
+        val comicDao = database.comicReadingStateDao()
+        val existing = comicDao.getByStoredName("blacksad01.cbz")!!
+        assertEquals(18, existing.currentPage)
+        assertEquals("Blacksad", existing.seriesOverride)
+        assertEquals(false, existing.isFavorite)
+        assertEquals(null, existing.writerOverride)
+
+        comicDao.upsert(
+            existing.copy(
+                isFavorite = true,
+                writerOverride = "Juan Díaz Canales",
+                pencillerOverride = "Juanjo Guarnido",
+                publisherOverride = "Dargaud",
+                yearOverride = 2000,
+                genreOverride = "Polar",
+                summaryOverride = "John Blacksad enquête sur le meurtre de Natalia Wilford.",
+            ),
+        )
+        val updated = comicDao.getByStoredName("blacksad01.cbz")!!
+        assertEquals(true, updated.isFavorite)
+        assertEquals("Juan Díaz Canales", updated.writerOverride)
+        assertEquals("Juanjo Guarnido", updated.pencillerOverride)
+        assertEquals("Dargaud", updated.publisherOverride)
+        assertEquals(2000, updated.yearOverride)
+        assertEquals("Polar", updated.genreOverride)
+        assertEquals("John Blacksad enquête sur le meurtre de Natalia Wilford.", updated.summaryOverride)
+        database.close()
+
+        withoutRoom { connection ->
+            connection.assertAtCurrentSchema()
+        }
+    }
+
+    @Test
     fun aDatabaseOfANewerAppFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
         withoutRoom { it.execSQL("PRAGMA user_version = ${currentVersion + 1}") }

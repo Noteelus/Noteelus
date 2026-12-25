@@ -1,0 +1,170 @@
+package com.melanoxy.noteelus.feature.comic
+
+import com.melanoxy.noteelus.core.notee.NoteeApiFetch
+import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
+import com.melanoxy.noteelus.core.notee.NoteeApiRequest
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class ComicMetadataLookupServiceTest {
+
+    private class FakeApiFetcher(
+        private val handler: (NoteeApiRequest) -> NoteeApiFetch,
+    ) : NoteeApiFetcher {
+        val requests = mutableListOf<NoteeApiRequest>()
+        override suspend fun get(request: NoteeApiRequest): NoteeApiFetch {
+            requests += request
+            return handler(request)
+        }
+    }
+
+    @Test
+    fun parsesBnfUnimarcEnrichesFromWikipediaFrAndIncludesMangaDex() = runTest {
+        val bnfXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/" xmlns:mxc="info:lc/xmlns/marcxchange-v2">
+              <srw:numberOfRecords>1</srw:numberOfRecords>
+              <srw:records>
+                <srw:record>
+                  <srw:recordData>
+                    <mxc:record>
+                      <mxc:datafield tag="200">
+                        <mxc:subfield code="a">Blacksad</mxc:subfield>
+                        <mxc:subfield code="h">1</mxc:subfield>
+                        <mxc:subfield code="i">Quelque part entre les ombres</mxc:subfield>
+                      </mxc:datafield>
+                      <mxc:datafield tag="214">
+                        <mxc:subfield code="c">Dargaud</mxc:subfield>
+                        <mxc:subfield code="d">2000</mxc:subfield>
+                      </mxc:datafield>
+                      <mxc:datafield tag="606">
+                        <mxc:subfield code="a">Bandes dessinées</mxc:subfield>
+                      </mxc:datafield>
+                      <mxc:datafield tag="606">
+                        <mxc:subfield code="a">Polar</mxc:subfield>
+                      </mxc:datafield>
+                      <mxc:datafield tag="700">
+                        <mxc:subfield code="a">Díaz Canales</mxc:subfield>
+                        <mxc:subfield code="b">Juan</mxc:subfield>
+                        <mxc:subfield code="4">070</mxc:subfield>
+                      </mxc:datafield>
+                      <mxc:datafield tag="701">
+                        <mxc:subfield code="a">Guarnido</mxc:subfield>
+                        <mxc:subfield code="b">Juanjo</mxc:subfield>
+                        <mxc:subfield code="4">440</mxc:subfield>
+                      </mxc:datafield>
+                    </mxc:record>
+                  </srw:recordData>
+                </srw:record>
+              </srw:records>
+            </srw:searchRetrieveResponse>
+        """.trimIndent()
+
+        val wikiJson = """
+            {
+              "query": {
+                "pages": {
+                  "123": {
+                    "index": 1,
+                    "title": "Blacksad",
+                    "extract": "Blacksad est une série de bande dessinée de genre polar créée en 2000 par Juan Díaz Canales et Juanjo Guarnido."
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val mangaDexJson = """
+            {
+              "data": [
+                {
+                  "attributes": {
+                    "title": {"en": "Blacksad Manga"},
+                    "altTitles": [{"fr": "Blacksad FR"}],
+                    "description": {"fr": "Version [manga](https://example.com) en français."},
+                    "year": 2001,
+                    "tags": [
+                      {"attributes": {"name": {"fr": "Policier", "en": "Crime"}}}
+                    ]
+                  },
+                  "relationships": [
+                    {"type": "author", "attributes": {"name": "Juan Díaz Canales"}},
+                    {"type": "artist", "attributes": {"name": "Juanjo Guarnido"}}
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val fetcher = FakeApiFetcher { req ->
+            when (req.host) {
+                "catalogue.bnf.fr" -> NoteeApiFetch.Answer(bnfXml)
+                "fr.wikipedia.org" -> NoteeApiFetch.Answer(wikiJson)
+                "api.mangadex.org" -> NoteeApiFetch.Answer(mangaDexJson)
+                else -> NoteeApiFetch.HttpError(404)
+            }
+        }
+
+        val service = ComicMetadataLookupService(fetcher)
+        val results = service.searchFrench("Blacksad T01.cbz")
+
+        // Open Library fallback should NOT be called because we already have 3 FR hits
+        assertTrue(fetcher.requests.none { it.host == "openlibrary.org" })
+        // Wikipedia FR request must carry a proper User-Agent header
+        val wikiReq = fetcher.requests.first { it.host == "fr.wikipedia.org" }
+        assertTrue(wikiReq.headers.any { it.first == "User-Agent" && it.second.contains("Noteelus") })
+
+        val bnf = results.first { it.provider == ComicLookupProvider.BNF }
+        assertEquals("Quelque part entre les ombres", bnf.title)
+        assertEquals("Blacksad", bnf.series)
+        assertEquals("1", bnf.issueNumber)
+        assertEquals("Juan Díaz Canales", bnf.writer)
+        assertEquals("Juanjo Guarnido", bnf.penciller)
+        assertEquals("Dargaud", bnf.publisher)
+        assertEquals(2000, bnf.year)
+        assertEquals("Polar", bnf.genre)
+        // Cross-enriched summary from Wikipedia FR
+        assertTrue(bnf.summary?.contains("série de bande dessinée") == true)
+
+        val md = results.first { it.provider == ComicLookupProvider.MANGADEX }
+        assertEquals("Blacksad FR", md.title)
+        assertEquals("Version manga en français.", md.summary)
+        assertEquals("Policier", md.genre)
+        assertTrue(md.isManga)
+    }
+
+    @Test
+    fun fallsBackToOpenLibraryWhenFrenchSourcesReturnFewResultsAndHandlesOffline() = runTest {
+        val olJson = """
+            {
+              "docs": [
+                {
+                  "title": "Bone",
+                  "author_name": ["Jeff Smith"],
+                  "publisher": ["Delcourt"],
+                  "first_publish_year": 1991,
+                  "subject": ["Comics"]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val fallbackFetcher = FakeApiFetcher { req ->
+            when (req.host) {
+                "openlibrary.org" -> NoteeApiFetch.Answer(olJson)
+                else -> NoteeApiFetch.Answer("""{"data":[],"query":{"pages":{}}}""")
+            }
+        }
+        val results = ComicMetadataLookupService(fallbackFetcher).searchFrench("Bone")
+        assertEquals(1, results.size)
+        assertEquals(ComicLookupProvider.OPEN_LIBRARY, results.single().provider)
+        assertEquals("Jeff Smith", results.single().writer)
+        assertEquals("Delcourt", results.single().publisher)
+        assertEquals(1991, results.single().year)
+
+        val offlineService = ComicMetadataLookupService(FakeApiFetcher { NoteeApiFetch.NoNetwork })
+        assertTrue(offlineService.searchFrench("Anything").isEmpty())
+    }
+}

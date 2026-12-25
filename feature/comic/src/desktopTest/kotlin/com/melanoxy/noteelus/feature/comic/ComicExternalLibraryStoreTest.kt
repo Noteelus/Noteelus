@@ -137,4 +137,96 @@ class ComicExternalLibraryStoreTest {
             tempHome.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun migratesLegacyExtKeyToFingerprintAndRetainsOfflineEntries() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-migrate-test")
+        val prevHome = System.getProperty("user.home")
+        val prevData = System.getProperty("noteelus.dataDir")
+        try {
+            System.setProperty("noteelus.dataDir", tempHome.toString())
+            val storage = FileStorageManagerImpl()
+            val samplePng = ByteArrayOutputStream().also {
+                ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
+            }.toByteArray()
+            val sampleCover = com.melanoxy.noteelus.core.platform.decodeComicImageBitmap(samplePng, 64)!!
+
+            val source = ComicExternalSource(
+                id = "src_deadbeef01234567",
+                displayName = "SD Card",
+                path = "/fake/sd",
+            )
+            val fileEntry = ComicExternalFileEntry(
+                sourceId = source.id,
+                relativePath = "Blacksad/T01.cbz",
+                uriOrPath = "/fake/sd/Blacksad/T01.cbz",
+                fileName = "T01.cbz",
+                format = ComicFormat.CBZ,
+                sizeBytes = 25_000L,
+                lastModifiedMillis = 2_000L,
+            )
+            val fpKey = "fp_112233445566778899aabbcc"
+            var fingerprintToReturn: String? = null
+            var accessible = true
+            val migrations = mutableListOf<Pair<String, String>>()
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource, includePdfs: Boolean): ComicExternalScanResult =
+                    if (accessible) ComicExternalScanResult(listOf(fileEntry), isAccessible = true)
+                    else ComicExternalScanResult(emptyList(), isAccessible = false)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String? = fingerprintToReturn
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(entry.format, 52, 0.7f, ComicBookMetadata(title = "Tome 1", series = "Blacksad"))
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage = sampleCover
+            }
+
+            val store = ComicExternalLibraryStore(
+                storage = storage,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                onMigrateComicKey = { oldKey, newKey -> migrations += oldKey to newKey },
+            )
+            // Initial scan under legacy `ext_` key (simulating pre-upgrade index)
+            assertNotNull(store.addFolder())
+            val legacyKey = fileEntry.key
+            assertEquals(legacyKey, store.entries.value.single().key)
+            assertTrue(storage.comicCoverExists(legacyKey))
+
+            // Fingerprint becomes available -> migrates key + copies cover + calls onMigrateComicKey
+            fingerprintToReturn = fpKey
+            store.rescanAll()
+            assertEquals(fpKey, store.entries.value.single().key)
+            assertEquals(listOf(legacyKey to fpKey), migrations)
+            assertTrue(storage.comicCoverExists(fpKey))
+            assertFalse(storage.comicCoverExists(legacyKey))
+
+            // SD card removed -> marks source inaccessible, keeps entry AND cached cover intact!
+            accessible = false
+            store.rescanAll()
+            assertFalse(store.sources.value.single().isAccessible)
+            assertEquals(1, store.entries.value.size)
+            assertEquals(fpKey, store.entries.value.single().key)
+            assertTrue(storage.comicCoverExists(fpKey))
+        } finally {
+            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
+            if (prevHome != null) System.setProperty("user.home", prevHome)
+            tempHome.toFile().deleteRecursively()
+        }
+    }
 }

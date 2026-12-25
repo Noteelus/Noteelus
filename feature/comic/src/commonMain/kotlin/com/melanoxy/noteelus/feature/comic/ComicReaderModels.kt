@@ -63,6 +63,13 @@ data class ComicCardProgress(
     val issueNumberOverride: String? = null,
     val readingDirectionOverride: ComicReadingDirection? = null,
     val doublePageOffsetOverride: Int? = null,
+    val isFavorite: Boolean = false,
+    val summaryOverride: String? = null,
+    val writerOverride: String? = null,
+    val pencillerOverride: String? = null,
+    val publisherOverride: String? = null,
+    val yearOverride: Int? = null,
+    val genreOverride: String? = null,
 ) {
     val progressFraction: Float
         get() = when {

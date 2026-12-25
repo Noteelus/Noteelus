@@ -490,3 +490,15 @@ val MIGRATION_29_30 = object : Migration(29, 30) {
         )
     }
 }
+
+val MIGRATION_30_31 = object : Migration(30, 31) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `comic_reading_state` ADD COLUMN `isFavorite` INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE `comic_reading_state` ADD COLUMN `summaryOverride` TEXT")
+        connection.execSQL("ALTER TABLE `comic_reading_state` ADD COLUMN `writerOverride` TEXT")
+        connection.execSQL("ALTER TABLE `comic_reading_state` ADD COLUMN `pencillerOverride` TEXT")
+        connection.execSQL("ALTER TABLE `comic_reading_state` ADD COLUMN `publisherOverride` TEXT")
+        connection.execSQL("ALTER TABLE `comic_reading_state` ADD COLUMN `yearOverride` INTEGER")
+        connection.execSQL("ALTER TABLE `comic_reading_state` ADD COLUMN `genreOverride` TEXT")
+    }
+}

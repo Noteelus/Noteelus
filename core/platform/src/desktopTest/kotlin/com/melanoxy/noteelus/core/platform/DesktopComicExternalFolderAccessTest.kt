@@ -70,6 +70,30 @@ class DesktopComicExternalFolderAccessTest {
             assertTrue(firstEntry.key.startsWith(EXTERNAL_COMIC_KEY_PREFIX))
             assertNotEquals(firstEntry.key, withoutPdf.entries[1].key)
             assertEquals(firstEntry.key, externalComicKey(source.id, "Pepper & Carrot/Tome 1.cbz"))
+
+            // Volume-independent content fingerprint stays identical when copied/renamed across folders
+            val origFp = access.computeFingerprint(firstEntry, source)
+            assertNotNull(origFp)
+            assertTrue(origFp.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX))
+
+            val otherRoot = Files.createTempDirectory("noteelus-ext-comics-moved")
+            try {
+                val movedBytes = Files.readAllBytes(seriesDir.resolve("Tome 1.cbz"))
+                Files.write(otherRoot.resolve("Renamed_Copy.cbz"), movedBytes)
+                val otherSource = ComicExternalSource(
+                    id = externalComicSourceId(otherRoot.toString()),
+                    displayName = "Autre disque",
+                    path = otherRoot.toString(),
+                )
+                val movedEntry = access.scanFolder(otherSource, includePdfs = false).entries.single()
+                assertNotEquals(firstEntry.key, movedEntry.key)
+                assertEquals(origFp, access.computeFingerprint(movedEntry, otherSource))
+
+                val differentFp = access.computeFingerprint(withoutPdf.entries[1], source)
+                assertNotEquals(origFp, differentFp)
+            } finally {
+                otherRoot.toFile().deleteRecursively()
+            }
         } finally {
             root.toFile().deleteRecursively()
         }

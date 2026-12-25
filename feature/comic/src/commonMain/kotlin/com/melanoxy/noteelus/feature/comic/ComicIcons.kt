@@ -231,6 +231,52 @@ val ComicFitOriginalIcon: ImageVector by lazy {
     }
 }
 
+val ComicStarIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicStar") {
+        moveTo(12f, 3.2f)
+        lineTo(14.7f, 8.7f)
+        lineTo(20.8f, 9.6f)
+        lineTo(16.4f, 13.9f)
+        lineTo(17.4f, 19.9f)
+        lineTo(12f, 17.1f)
+        lineTo(6.6f, 19.9f)
+        lineTo(7.6f, 13.9f)
+        lineTo(3.2f, 9.6f)
+        lineTo(9.3f, 8.7f)
+        close()
+    }
+}
+
+val ComicStarFilledIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "ComicStarFilled",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(12f, 3.2f)
+            lineTo(14.7f, 8.7f)
+            lineTo(20.8f, 9.6f)
+            lineTo(16.4f, 13.9f)
+            lineTo(17.4f, 19.9f)
+            lineTo(12f, 17.1f)
+            lineTo(6.6f, 19.9f)
+            lineTo(7.6f, 13.9f)
+            lineTo(3.2f, 9.6f)
+            lineTo(9.3f, 8.7f)
+            close()
+        }
+    }.build()
+}
+
 internal fun comicFitIconOf(fitMode: ComicFitMode): ImageVector = when (fitMode) {
     ComicFitMode.FIT_PAGE -> ComicFitPageIcon
     ComicFitMode.FIT_WIDTH -> ComicFitWidthIcon

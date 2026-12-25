@@ -27,7 +27,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -51,6 +57,13 @@ import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
 import com.melanoxy.noteelus.core.platform.ComicExternalSource
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.comic_backup_export
+import com.melanoxy.noteelus.core.resources.comic_backup_export_ok
+import com.melanoxy.noteelus.core.resources.comic_backup_import
+import com.melanoxy.noteelus.core.resources.comic_backup_import_invalid
+import com.melanoxy.noteelus.core.resources.comic_backup_import_ok
+import com.melanoxy.noteelus.core.resources.comic_backup_section_hint
+import com.melanoxy.noteelus.core.resources.comic_backup_section_title
 import com.melanoxy.noteelus.core.resources.comic_library_done
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
@@ -76,10 +89,19 @@ internal fun ComicSourcesDialog(
     onRescanSource: (sourceId: String) -> Unit,
     onRescanAll: () -> Unit,
     onRemoveSource: (sourceId: String) -> Unit,
+    onExportBackup: (suspend () -> Boolean)? = null,
+    onImportBackup: (suspend () -> Int?)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
     val isIndexing = indexingProgress != null
+    val scope = rememberCoroutineScope()
+    var backupBusy by remember { mutableStateOf(false) }
+    var backupStatusText by remember { mutableStateOf<String?>(null) }
+    var backupStatusIsError by remember { mutableStateOf(false) }
+    var backupImportedCount by remember { mutableStateOf<Int?>(null) }
+    val exportOkMsg = stringResource(Res.string.comic_backup_export_ok)
+    val importInvalidMsg = stringResource(Res.string.comic_backup_import_invalid)
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -185,6 +207,105 @@ internal fun ComicSourcesDialog(
                                 onRemove = { onRemoveSource(source.id) },
                             )
                         }
+                    }
+                }
+            }
+
+            if (onExportBackup != null || onImportBackup != null) {
+                val backupShape = RoundedCornerShape(10.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(backupShape)
+                        .background(colors.insetBg)
+                        .border(1.dp, colors.cardBorder, backupShape)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.comic_backup_section_title),
+                        color = colors.text,
+                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        text = stringResource(Res.string.comic_backup_section_hint),
+                        color = colors.textMuted,
+                        style = NoteeStyle().copy(fontSize = 11.5.sp),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onExportBackup != null) {
+                            TextButton(
+                                enabled = !backupBusy,
+                                onClick = {
+                                    backupBusy = true
+                                    backupStatusText = null
+                                    backupImportedCount = null
+                                    scope.launch {
+                                        val ok = runCatching { onExportBackup() }.getOrDefault(false)
+                                        if (ok) {
+                                            backupStatusText = exportOkMsg
+                                            backupStatusIsError = false
+                                        }
+                                        backupBusy = false
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_backup_export),
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                        if (onImportBackup != null) {
+                            TextButton(
+                                enabled = !backupBusy,
+                                onClick = {
+                                    backupBusy = true
+                                    backupStatusText = null
+                                    backupImportedCount = null
+                                    scope.launch {
+                                        val count = runCatching { onImportBackup() }.getOrNull()
+                                        when {
+                                            count == null -> {
+                                                backupStatusText = importInvalidMsg
+                                                backupStatusIsError = true
+                                            }
+                                            else -> {
+                                                backupImportedCount = count
+                                                backupStatusIsError = false
+                                            }
+                                        }
+                                        backupBusy = false
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_backup_import),
+                                    color = colors.text,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                    val importedCount = backupImportedCount
+                    if (backupStatusText != null || importedCount != null) {
+                        Text(
+                            text = if (importedCount != null) {
+                                stringResource(Res.string.comic_backup_import_ok, importedCount)
+                            } else {
+                                backupStatusText.orEmpty()
+                            },
+                            color = if (backupStatusIsError) colors.error else colors.accent,
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                        )
                     }
                 }
             }

@@ -14,10 +14,14 @@ import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.filekit.FilePicker
+import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
+import com.melanoxy.noteelus.core.notee.NoteeNoNetwork
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
 import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.FileOpener
+import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
 import com.melanoxy.noteelus.core.platform.UnsupportedComicExternalFolderAccess
@@ -66,11 +70,24 @@ fun ComicLibraryWorkspace(
         koin.getOrNull<ComicExternalFolderAccess>() ?: UnsupportedComicExternalFolderAccess
     }
     val fileOpener = remember(koin) { koin.getOrNull<FileOpener>() }
+    val fileSaver = remember(koin) { koin.getOrNull<FileSaver>() }
+    val filePicker = remember(koin) { koin.getOrNull<FilePicker>() }
+    val apiFetcher = remember(koin) { koin.getOrNull<NoteeApiFetcher>() ?: NoteeNoNetwork }
+    val metadataLookup = remember(apiFetcher) { ComicMetadataLookupService(apiFetcher) }
     val deviceSettings = remember(koin) { koin.getOrNull<DeviceSettings>() }
     val preferences = remember(deviceSettings) { deviceSettings?.let(::ComicReaderPreferences) }
 
-    val externalStore = remember(storage, externalAccess, comicOpener) {
-        storage?.let { ComicExternalLibraryStore(it, externalAccess, comicOpener) }
+    val externalStore = remember(storage, externalAccess, comicOpener, comicStateRepository) {
+        storage?.let {
+            ComicExternalLibraryStore(
+                storage = it,
+                access = externalAccess,
+                opener = comicOpener,
+                onMigrateComicKey = { oldKey, newKey ->
+                    comicStateRepository?.migrateKey(oldKey, newKey)
+                },
+            )
+        }
     }
 
     val vaultState by (vault?.state ?: remember { MutableStateFlow(null) }).collectAsState()
@@ -194,6 +211,7 @@ fun ComicLibraryWorkspace(
                 isExternal = true,
                 externalSourceId = entry.sourceId,
                 externalRelativePath = entry.relativePath,
+                isOfflineUnavailable = source?.isAccessible == false,
             )
         }
 
@@ -231,18 +249,39 @@ fun ComicLibraryWorkspace(
             comicFullScreen = false
             activeComicPlaylist = playlist to idx
         },
-        onEditMetadata = { item, titleOvr, seriesOvr, issueOvr, manga ->
+        onEditMetadata = { item, update ->
             scope.launch {
                 comicStateRepository?.updateMetadataOverrides(
                     storedName = item.storedName,
-                    titleOverride = titleOvr,
-                    seriesOverride = seriesOvr,
-                    issueNumberOverride = issueOvr,
-                    readingDirectionOverride = if (manga) "RTL" else "LTR",
+                    titleOverride = update.title,
+                    seriesOverride = update.series,
+                    issueNumberOverride = update.issueNumber,
+                    readingDirectionOverride = if (update.isManga) "RTL" else "LTR",
+                    sealedContainerUuid = item.sealedContainerUuid,
+                    isFavorite = update.isFavorite,
+                    summaryOverride = update.summary,
+                    writerOverride = update.writer,
+                    pencillerOverride = update.penciller,
+                    publisherOverride = update.publisher,
+                    yearOverride = update.year,
+                    genreOverride = update.genre,
+                    updateExtendedMetadata = true,
+                )
+            }
+        },
+        onToggleFavorite = { item, isFav ->
+            scope.launch {
+                comicStateRepository?.toggleFavorite(
+                    storedName = item.storedName,
+                    isFavorite = isFav,
                     sealedContainerUuid = item.sealedContainerUuid,
                 )
             }
         },
+        onLookupMetadata = { query, seriesHint, issueHint ->
+            metadataLookup.searchFrench(query, seriesHint, issueHint)
+        },
+        onOpenOfflineItem = { sourcesDialogOpen = true },
         onToggleRead = { item, read ->
             scope.launch {
                 comicStateRepository?.markRead(
@@ -300,6 +339,23 @@ fun ComicLibraryWorkspace(
             onRemoveSource = { sourceId ->
                 scope.launch { externalStore.removeFolder(sourceId) }
             },
+            onExportBackup = if (comicStateRepository != null && fileSaver != null) {
+                {
+                    val json = comicStateRepository.exportBackupJson()
+                    fileSaver.saveFile(json.encodeToByteArray(), "noteelus-library-backup", "json")
+                }
+            } else null,
+            onImportBackup = if (comicStateRepository != null && filePicker != null) {
+                {
+                    val picked = filePicker.pickFiles(listOf("json")).firstOrNull()
+                    if (picked != null) {
+                        val raw = picked.readBytes().decodeToString()
+                        comicStateRepository.importBackupJson(raw)
+                    } else {
+                        0
+                    }
+                }
+            } else null,
             onDismiss = { sourcesDialogOpen = false },
         )
     }
@@ -385,6 +441,7 @@ fun ComicLibraryWorkspace(
                     nextIssueTitle = nextItem?.effectiveTitle,
                     onOpenPreviousIssue = prevItem?.let { { activeComicPlaylist = playlist to (idx - 1) } },
                     onOpenNextIssue = nextItem?.let { { activeComicPlaylist = playlist to (idx + 1) } },
+                    metadataOverride = currentItem.effectiveMetadata,
                 )
             }
         }
@@ -409,5 +466,12 @@ private fun comicCardProgressOf(
             else -> null
         },
         doublePageOffsetOverride = saved.doublePageOffsetOverride,
+        isFavorite = saved.isFavorite,
+        summaryOverride = saved.summaryOverride,
+        writerOverride = saved.writerOverride,
+        pencillerOverride = saved.pencillerOverride,
+        publisherOverride = saved.publisherOverride,
+        yearOverride = saved.yearOverride,
+        genreOverride = saved.genreOverride,
     )
 } else ComicCardProgress()
