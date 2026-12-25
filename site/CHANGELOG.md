@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.303] - 2026-12-25
+- Rendered note editing: copying a full heading or quote and pasting it now keeps its heading level or quote formatting across all platforms, including Android's floating Cut/Copy/Paste toolbar and Gboard clipboard paste.
+- Android and touch: long-pressing inside an active text or table cell field now belongs solely to the system text selection handles and toolbar without conflicting with Noteelus's block menu or drag gesture.
+
 ## [1.0.302] - 2026-12-25
 - Android: fixed a crash when tapping or selecting text inline inside a rendered note caused by Compose requiring its native AndroidClipboard instance.
 
