@@ -461,6 +461,8 @@
     <string name="menu_text_extend_selection">Sélectionner des blocs</string>
     <string name="pane_selection_extend_up">Inclure le bloc au-dessus</string>
     <string name="pane_selection_extend_down">Inclure le bloc en dessous</string>
+    <string name="pane_selection_handle_start">Poignée de début de sélection</string>
+    <string name="pane_selection_handle_end">Poignée de fin de sélection</string>
 
     <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s : virgule décimale ? écrire %1$s.%2$s, ou %1$s, %2$s pour deux nombres</string>

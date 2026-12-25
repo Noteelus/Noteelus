@@ -99,4 +99,37 @@ class NoteeClipboardCodecTest {
         NoteeClipboardMemory.clear()
         assertNull(NoteeClipboardMemory.latest())
     }
+
+    @Test
+    fun selectionRawSlicesPreserveHeadingPrefixAndInlineMarksAcrossBlocks() {
+        val note = "# Billet retour\n\nLyon **Part Dieu** 17:22\n\n---"
+
+        // Selecting full visible text of heading (starting at sourceOffset = 2 after "# ") preserves "# "
+        val fullTitle = noteePaneSelectionRawSlices(note, 2, "# Billet retour".length)
+        assertNotNull(fullTitle)
+        assertEquals("Billet retour", fullTitle.inlineRaw)
+        assertEquals("# Billet retour", fullTitle.blockRaw)
+
+        // Selecting partial heading keeps inlineRaw only
+        val partialTitle = noteePaneSelectionRawSlices(note, 9, "# Billet retour".length)
+        assertNotNull(partialTitle)
+        assertEquals("retour", partialTitle.inlineRaw)
+        assertNull(partialTitle.blockRaw)
+
+        // Multi-block selection starting at heading visible offset 2 preserves "# " and bold markup
+        val crossBlock = noteePaneSelectionRawSlices(note, 2, note.length)
+        assertNotNull(crossBlock)
+        assertNull(crossBlock.inlineRaw)
+        assertEquals(note, crossBlock.blockRaw)
+
+        // Deleting a heading starting at shownOffset 0 (sourceOffset = 2) leaves no orphaned "# "
+        val deleted = noteePaneSelectionReplace(note, 2, "# Billet retour".length, "")
+        assertNotNull(deleted)
+        assertEquals("Lyon **Part Dieu** 17:22\n\n---", deleted.first)
+
+        // Deleting from heading visible offset 0 across paragraph keeps trailing block cleanly
+        val cutTwo = noteePaneSelectionReplace(note, 2, note.indexOf("---"), "")
+        assertNotNull(cutTwo)
+        assertEquals("---", cutTwo.first.trimStart('\n'))
+    }
 }

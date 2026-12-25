@@ -456,6 +456,8 @@
     <string name="menu_text_extend_selection">Seleccionar bloques</string>
     <string name="pane_selection_extend_up">Incluir el bloque superior</string>
     <string name="pane_selection_extend_down">Incluir el bloque inferior</string>
+    <string name="pane_selection_handle_start">Controlador de inicio de selección</string>
+    <string name="pane_selection_handle_end">Controlador de fin de selección</string>
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: ¿coma decimal? escribe %1$s.%2$s, o %1$s, %2$s para dos números</string>
     <string name="composition_graph_chip_unclosed_list">#SYNTAX [ sin cerrar</string>
     <string name="composition_graph_chip_not_a_number">#TYPE %1$s no es un número</string>

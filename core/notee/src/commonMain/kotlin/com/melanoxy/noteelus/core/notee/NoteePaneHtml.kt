@@ -202,7 +202,7 @@ fun noteeTableHtmlFragment(
 // line (no block prefix like "# " or "> "), while blockRaw carries the block prefix when the entire
 // block is selected (or multi-line paragraph source) for pasting at block level or in the raw editor.
 data class NoteeRawSlices(
-    val inlineRaw: String,
+    val inlineRaw: String?,
     val blockRaw: String?,
 )
 

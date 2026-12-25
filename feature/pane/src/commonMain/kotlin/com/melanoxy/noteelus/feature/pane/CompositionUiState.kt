@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneCursorPlacement
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeGalleryPlace
+import com.melanoxy.noteelus.core.notee.NoteeRawSlices
 import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
 import com.melanoxy.noteelus.core.designsystem.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.feature.pane.items.noteeKeys.NoteeKeysUiState
@@ -94,6 +95,7 @@ data class CompositionUiState(
     // Note-wide selection actions in the rendered pane (Cmd/Ctrl+A, Shift+click, drag across blocks)
     val onCopyPaneSelection: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null },
     val onCopyPaneSelectionHtml: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null },
+    val onCopyPaneSelectionSlices: (noteText: String, minSource: Int, maxSource: Int) -> NoteeRawSlices? = { _, _, _ -> null },
     val onReplacePaneSelection: (
         expectedText: String,
         expectedRemoteRevision: Long,

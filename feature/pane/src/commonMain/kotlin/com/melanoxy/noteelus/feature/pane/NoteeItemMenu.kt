@@ -67,6 +67,7 @@ data class OpenItemMenu(
     val textEntries: List<NoteeMenuEntry> = emptyList(),
     val keepsTheFocus: Boolean = false,
     val isRightClick: Boolean = false,
+    val isExplicit: Boolean = false,
 )
 
 // Coordinates open menus across nested areas so only the innermost menu opens
@@ -83,6 +84,18 @@ class ItemMenuState {
     var suppressedDown: Long? = null
     private var held: OpenItemMenu? = null
     private var released: Long? = null
+    private var nextExplicitId: Long = -1L
+
+    fun openBlockMenu(key: String, offset: Offset = Offset(12f, 12f)) {
+        val id = nextExplicitId--
+        openMenu = OpenItemMenu(
+            key = key,
+            depth = Int.MAX_VALUE / 2,
+            downUptimeMillis = id,
+            offset = offset,
+            isExplicit = true,
+        )
+    }
 
     // Opens a menu unless a deeper area from the same gesture already opened its menu
     fun requestOpen(
@@ -191,7 +204,7 @@ class PaneTextEntries(val entries: List<NoteeMenuEntry>, val isTypedIn: Boolean)
 val LocalPaneTextMenus = staticCompositionLocalOf<PaneTextMenus?> { null }
 
 // The pane's menus and how deep the current area is, for an element that opens a menu of its own
-class PaneMenuScope(val menus: ItemMenuState, val depth: Int)
+class PaneMenuScope(val menus: ItemMenuState, val depth: Int, val key: String = "")
 
 val LocalPaneMenuScope = staticCompositionLocalOf<PaneMenuScope?> { null }
 
@@ -452,7 +465,7 @@ private fun PaneMenuBox(
 ) {
     val textMenus = remember { PaneTextMenus() }
     val paneSelection = LocalPaneSelection.current
-    val scope = remember(menus, depth) { PaneMenuScope(menus, depth) }
+    val scope = remember(menus, depth, key) { PaneMenuScope(menus, depth, key) }
     val open = menus.openMenu?.takeIf { it.key == key }
     val last = remember { LastMenu() }
     if (open != null) last.value = open

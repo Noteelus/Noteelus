@@ -944,12 +944,38 @@ internal fun PaneBlockFrame(
             modifier = Modifier
                 .matchParentSize()
                 .inGutter(Gutter)
-                .pointerInput(blocks, key, isMovable) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            when (awaitPointerEvent().type) {
-                                PointerEventType.Enter, PointerEventType.Move -> if (!blocks.isTouch && isMovable) blocks.hovered = key
-                                PointerEventType.Exit -> if (blocks.hovered == key) blocks.hovered = null
+                .pointerInput(blocks, key, isMovable, paneSelection) {
+                    if (!blocks.isTouch) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                when (awaitPointerEvent().type) {
+                                    PointerEventType.Enter, PointerEventType.Move -> if (isMovable) blocks.hovered = key
+                                    PointerEventType.Exit -> if (blocks.hovered == key) blocks.hovered = null
+                                }
+                            }
+                        }
+                    } else if (isMovable) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type != PointerEventType.Press) continue
+                                if (event.changes.count { it.pressed } != 1) continue
+                                val down = event.changes.firstOrNull { it.pressed } ?: continue
+                                if (down.type != PointerType.Touch) continue
+                                if (staysDownAndStill(down)) {
+                                    paneSelection?.clear()
+                                    blocks.selected = key
+                                    blocks.menus?.openBlockMenu(key)
+                                    takeTheLift(down)
+                                } else {
+                                    val up = awaitPointerEvent(PointerEventPass.Main).changes.firstOrNull { it.id == down.id }
+                                    if (up != null && !up.pressed && !up.isConsumed &&
+                                        (up.position - down.position).getDistance() < viewConfiguration.touchSlop
+                                    ) {
+                                        paneSelection?.clear()
+                                        blocks.selected = key
+                                    }
+                                }
                             }
                         }
                     }
@@ -1197,8 +1223,11 @@ internal suspend fun AwaitPointerEventScope.takeTheLift(down: PointerInputChange
 
 // True when the pointer stays down and does not move past the touch slop for the long-press delay,
 // read without consuming, so that a tap or a scroll goes on as without it
-internal suspend fun AwaitPointerEventScope.staysDownAndStill(down: PointerInputChange): Boolean =
-    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+internal suspend fun AwaitPointerEventScope.staysDownAndStill(
+    down: PointerInputChange,
+    timeoutMillis: Long = viewConfiguration.longPressTimeoutMillis,
+): Boolean =
+    withTimeoutOrNull(timeoutMillis) {
         var staysDown = true
         while (staysDown) {
             val event = awaitPointerEvent(PointerEventPass.Initial)

@@ -29,7 +29,14 @@ import com.melanoxy.noteelus.core.notee.noteePaneSelectionReplace
 import com.melanoxy.noteelus.core.notee.noteeShownRangeInBlock
 import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
+import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
 import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_node_actions
+import com.melanoxy.noteelus.core.resources.menu_text_copy
+import com.melanoxy.noteelus.core.resources.pane_selection_handle_end
+import com.melanoxy.noteelus.core.resources.pane_selection_handle_start
+import org.jetbrains.compose.resources.getString
 import com.melanoxy.noteelus.feature.editor.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.feature.editor.EditorScreen
 import com.melanoxy.noteelus.app.editor.EditorTestApp
@@ -80,11 +87,12 @@ class PaneNoteSelectionTest {
     private var paneScene: TestScene? = null
     private var editorScene: TestScene? = null
 
-    private fun openPaneScene(): TestScene = paneScene ?: TestScene {
+    private fun openPaneScene(isTouch: Boolean = false): TestScene = paneScene ?: TestScene {
         CompositionLocalProvider(
             LocalClipboard provides nativeClipboard,
             LocalClipboardManager provides clipboardManager,
             LocalUriHandler provides platformUriHandler,
+            LocalPaneIsTouch provides isTouch,
         ) {
             ProvideNoteeContextMenus {
                 NoteeTheme {
@@ -720,5 +728,188 @@ class PaneNoteSelectionTest {
         }
         scene.pressKey(Key.V, withCommandKey = true)
         app.waitForEditorText("# **Billet** retour\n\nAller **Billet** retourLyon")
+    }
+
+    @Test
+    fun touchLongPressSelectsWordWithHandlesWithoutOpeningBlockMenu() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val startHandleDesc = getString(Res.string.pane_selection_handle_start)
+        val endHandleDesc = getString(Res.string.pane_selection_handle_end)
+        val copyDesc = getString(Res.string.menu_text_copy)
+        openNote("# Billet retour\n\nLyon **Part Dieu** 17:22")
+        app.waitUntil("heading rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Billet retour" }
+        }
+        val billetPos = charCenterInScene(scene, "Billet retour", 2)
+        scene.touch(listOf(billetPos), isLongPress = true)
+        app.waitUntil("both selection handles appear and no block menu opens") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.popupCount == 0 &&
+                scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }.size == 1 &&
+                scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(endHandleDesc) == true }.size == 1
+        }
+        assertEquals(0, scene.popupCount, "Long-press on text must NOT open the block menu")
+        scene.clickOn { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(copyDesc) == true }
+        app.waitUntil("copied word") {
+            scene.renderFrame()
+            clipboardManager.text == "Billet"
+        }
+    }
+
+    @Test
+    fun touchLongPressAndDragAcrossBlocksCopiesLosslesslyWithHeadingPrefix() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val copyDesc = getString(Res.string.menu_text_copy)
+        val note = "# Billet retour\n\nLyon **Part Dieu** 17:22"
+        openNote(note)
+        app.waitUntil("blocks rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Billet retour" } && scene.texts.any { it.first == "Lyon Part Dieu 17:22" }
+        }
+        val startPos = charCenterInScene(scene, "Billet retour", 1)
+        val endPos = afterCharInScene(scene, "Lyon Part Dieu 17:22", "Lyon Part Dieu 17:22".length)
+        scene.touch(listOf(startPos, endPos), isLongPress = true, steps = 12)
+        app.waitUntil("selection bar appears") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(copyDesc) == true }.isNotEmpty()
+        }
+        app.clipboard.copiedHtml = null
+        scene.clickOn { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(copyDesc) == true }
+        app.waitUntil("copied cross-block selection") {
+            scene.renderFrame()
+            app.clipboard.copiedHtml != null
+        }
+        assertEquals("Billet retour\n\nLyon Part Dieu 17:22", clipboardManager.text)
+        val rawHtml = app.clipboard.copiedHtml!!
+        assertTrue(rawHtml.contains("<h1"), "Expected heading HTML, got: $rawHtml")
+        assertTrue(rawHtml.contains("<strong>Part Dieu</strong>"), "Expected bold HTML, got: $rawHtml")
+        assertEquals(note, NoteeCopiedPaneSelection.rawSource)
+    }
+
+    @Test
+    fun touchDragHandlesExtendUpAndDownAcrossBlocksAndAllowCrossover() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val startHandleDesc = getString(Res.string.pane_selection_handle_start)
+        val endHandleDesc = getString(Res.string.pane_selection_handle_end)
+        val copyDesc = getString(Res.string.menu_text_copy)
+        openNote("# Titre haut\n\nMilieu mot fin\n\nBas ligne")
+        app.waitUntil("blocks rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Milieu mot fin" } && scene.texts.any { it.first == "Bas ligne" }
+        }
+        // Long-press middle word "mot"
+        val motPos = charCenterInScene(scene, "Milieu mot fin", "Milieu ".length + 1)
+        scene.touch(listOf(motPos), isLongPress = true)
+        app.waitUntil("handles visible") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }.size == 1 &&
+                scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(endHandleDesc) == true }.size == 1
+        }
+        val midBounds = scene.texts.first { it.first == "Milieu mot fin" }.second
+        // Drag End handle down onto "Bas ligne"
+        val endHandle = scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(endHandleDesc) == true }!!
+        val basBounds = scene.texts.first { it.first == "Bas ligne" }.second
+        scene.touch(listOf(endHandle.center, Offset(basBounds.right + 24f, endHandle.center.y + (basBounds.center.y - midBounds.center.y))), steps = 10)
+        scene.renderFrame()
+        // Drag Start handle up onto "# Titre haut"
+        val startHandle = scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }!!
+        val hautBounds = scene.texts.first { it.first == "Titre haut" }.second
+        scene.touch(listOf(startHandle.center, Offset(hautBounds.left + 2f, startHandle.center.y + (hautBounds.center.y - midBounds.center.y))), steps = 10)
+        scene.renderFrame()
+        scene.clickOn { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(copyDesc) == true }
+        app.waitUntil("copied extended selection across all three blocks (got=${clipboardManager.text})") {
+            scene.renderFrame()
+            clipboardManager.text?.contains("Titre haut") == true && clipboardManager.text?.contains("Bas ligne") == true
+        }
+        assertTrue(NoteeCopiedPaneSelection.rawSource?.startsWith("# Titre haut") == true)
+
+        // Crossover: long-press "mot" again and drag Start handle DOWN past "mot" onto "Bas ligne"
+        clipboardManager.text = null
+        scene.touch(listOf(motPos), isLongPress = true)
+        app.waitUntil("handles visible for crossover") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }.size == 1
+        }
+        val crossStart = scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }!!
+        scene.touch(listOf(crossStart.center, Offset(basBounds.right + 24f, crossStart.center.y + (basBounds.center.y - midBounds.center.y))), steps = 10)
+        scene.renderFrame()
+        scene.clickOn { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(copyDesc) == true }
+        app.waitUntil("copied crossed-over selection (got=${clipboardManager.text})") {
+            scene.renderFrame()
+            clipboardManager.text?.contains("Bas ligne") == true
+        }
+    }
+
+    @Test
+    fun touchLongPressInsideFocusedFieldSwitchesToFreeSelectionHandles() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val startHandleDesc = getString(Res.string.pane_selection_handle_start)
+        val endHandleDesc = getString(Res.string.pane_selection_handle_end)
+        openNote("Premier bloc texte\n\nDeuxième bloc")
+        app.waitUntil("blocks rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Premier bloc texte" }
+        }
+        // First tap enters editing (BasicTextField)
+        val firstPos = charCenterInScene(scene, "Premier bloc texte", 2)
+        scene.touch(listOf(firstPos))
+        app.waitUntil("field focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Premier bloc texte"
+        }
+        // Long-press inside the focused field switches to free cross-block handles
+        val wordPos = charCenterInScene(scene, "Premier bloc texte", "Premier ".length + 1)
+        scene.touch(listOf(wordPos), isLongPress = true)
+        app.waitUntil("free selection handles replace editing field") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }.size == 1 &&
+                scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(endHandleDesc) == true }.size == 1
+        }
+    }
+
+    @Test
+    fun touchTapOutsideDismissesSelectionAndDotsOpensBlockMenu() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val startHandleDesc = getString(Res.string.pane_selection_handle_start)
+        val dotsDesc = getString(Res.string.a11y_node_actions)
+        openNote("# Billet retour\n\nAutre paragraphe")
+        app.waitUntil("blocks rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Billet retour" } && scene.texts.any { it.first == "Autre paragraphe" }
+        }
+        val billetPos = charCenterInScene(scene, "Billet retour", 2)
+        scene.touch(listOf(billetPos), isLongPress = true)
+        app.waitUntil("handles visible") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }.size == 1
+        }
+        // Tap outside clears selection
+        val otherBounds = scene.texts.first { it.first == "Autre paragraphe" }.second
+        scene.touch(listOf(Offset(otherBounds.center.x, otherBounds.center.y)))
+        app.waitUntil("selection dismissed") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }.isEmpty()
+        }
+        // Long-press again and tap ⋮ on the bar to open the block menu
+        scene.touch(listOf(billetPos), isLongPress = true)
+        app.waitUntil("bar visible") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(dotsDesc) == true }.size == 1
+        }
+        scene.clickOn { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(dotsDesc) == true }
+        app.waitUntil("block menu opens") {
+            scene.clockMillis += 100
+            scene.renderFrame()
+            scene.popupCount == 1
+        }
     }
 }

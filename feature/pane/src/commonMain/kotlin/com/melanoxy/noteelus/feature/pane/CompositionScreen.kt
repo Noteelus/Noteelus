@@ -43,22 +43,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
-import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveDown
-import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cut
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.SelectAll
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.utils.LocalSuppressDrawerSwipe
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_node_actions
 import com.melanoxy.noteelus.core.resources.composition_large_close
 import com.melanoxy.noteelus.core.resources.composition_menu_delete
 import com.melanoxy.noteelus.core.resources.menu_text_copy
 import com.melanoxy.noteelus.core.resources.menu_text_cut
 import com.melanoxy.noteelus.core.resources.menu_text_paste
-import com.melanoxy.noteelus.core.resources.pane_selection_extend_down
-import com.melanoxy.noteelus.core.resources.pane_selection_extend_up
+import com.melanoxy.noteelus.core.resources.menu_text_select_all_note
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -94,6 +94,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -652,6 +654,7 @@ fun CompositionScreen(
         paneSelection.systemClipboard = systemClipboard
         paneSelection.onCopyText = compositionUiState.onCopyPaneSelection
         paneSelection.onCopyHtml = compositionUiState.onCopyPaneSelectionHtml
+        paneSelection.onCopySlices = compositionUiState.onCopyPaneSelectionSlices
         paneSelection.onReplaceText = compositionUiState.onReplacePaneSelection
         paneSelection.onPasteTextInPane = compositionUiState.onPasteTextInPane
         paneSelection.onDeleteBlock = paneBlocks.onDelete
@@ -756,6 +759,7 @@ fun CompositionScreen(
             marginPx = with(LocalDensity.current) { 60.dp.toPx() },
         )
 
+        val haptic = LocalHapticFeedback.current
         CompositionLocalProvider(
             LocalUriHandler provides uriHandler,
             LocalPaneCarets provides carets,
@@ -796,22 +800,41 @@ fun CompositionScreen(
                         .let { if (floatingScrollConnection != null) it.nestedScroll(floatingScrollConnection) else it }
                         .paneBlocksList(paneBlocks)
                     .then(
-                        // While touch multi-block selection is active, tapping another block extends
-                        // the selection range to include it; tapping outside clears selection.
+                        // Long-lived Initial pass tracker for continuous touch slide right after a
+                        // long-press word selection (survives BasicTextField disposal on isEditing=false).
+                        if (!isTouch) Modifier else Modifier.pointerInput(paneSelection, paneBlocks) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val ptr = paneSelection.touchDragPointerId ?: continue
+                                    val change = event.changes.firstOrNull { it.id == ptr }
+                                    if (change == null || !change.pressed) {
+                                        change?.consume()
+                                        paneSelection.endTouchDrag()
+                                    } else if (event.type == PointerEventType.Move) {
+                                        change.consume()
+                                        val listPos = change.position
+                                        val winPos = paneBlocks.listCoordinates?.takeIf { it.isAttached }?.localToWindow(listPos) ?: listPos
+                                        if (paneSelection.updateInitialTouchDrag(ptr, winPos, listPos)) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    )
+                    .then(
+                        // While touch selection is active, a clean tap outside handles dismisses it.
                         if (!isTouch || !paneSelection.hasAnySelection) Modifier else Modifier.pointerInput(paneSelection) {
                             val slop = viewConfiguration.touchSlop
                             awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
                                 if (down.type != PointerType.Touch) return@awaitEachGesture
-                                val up = waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
-                                if ((up.position - down.position).getDistance() >= slop) return@awaitEachGesture
-                                val winPos = paneBlocks.listCoordinates?.takeIf { it.isAttached }?.localToWindow(up.position) ?: up.position
-                                val hitKey = paneSelection.blockKeyAtWindow(winPos)
-                                if (hitKey != null) {
-                                    paneSelection.extendToBlock(hitKey)
-                                    up.consume()
-                                } else {
+                                val up = waitForUpOrCancellation(pass = PointerEventPass.Main) ?: return@awaitEachGesture
+                                if (paneSelection.touchDragPointerId != null) return@awaitEachGesture
+                                if ((up.position - down.position).getDistance() < slop) {
                                     paneSelection.clear()
+                                    up.consume()
                                 }
                             }
                         }
@@ -931,7 +954,8 @@ fun CompositionScreen(
             ) {
 
                 itemsIndexed(items = shownItems, key = { _, item -> item.key }) { itemIndex, item ->
-                    CompositionLocalProvider(
+                    val haptic = LocalHapticFeedback.current
+        CompositionLocalProvider(
                         LocalPaneTopItemKey provides item.key,
                         LocalPaneTopItemIndex provides itemIndex,
                     ) {
@@ -1004,10 +1028,25 @@ fun CompositionScreen(
                                 ),
                         )
                     }
-                    if (paneSelection.hasAnySelection) {
+                    PaneTouchSelectionOverlay(
+                        selection = paneSelection,
+                        scrollState = scrollState,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    if (paneSelection.hasAnySelection && !paneSelection.isDraggingTouchHandle) {
+                        val blockMenuTarget = paneSelection.blockMenuTargetForActiveSelection()
+                        val isReadOnly = isReadOnlyNote || !canMoveBlocks
                         PaneTouchSelectionBar(
                             selection = paneSelection,
-                            isReadOnly = isReadOnlyNote || !canMoveBlocks,
+                            isReadOnly = isReadOnly,
+                            onOpenBlockMenu = if (isReadOnly || blockMenuTarget == null) null else {
+                                {
+                                    val (menuKey, blockKey) = blockMenuTarget
+                                    paneSelection.clear()
+                                    paneBlocks.selected = blockKey
+                                    itemMenuState.openBlockMenu(menuKey)
+                                }
+                            },
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .padding(top = 10.dp),
@@ -1028,12 +1067,10 @@ fun CompositionScreen(
 private fun PaneTouchSelectionBar(
     selection: PaneNoteSelection,
     isReadOnly: Boolean,
+    onOpenBlockMenu: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val canExtendUp = selection.canExtendByBlock(up = true)
-    val canExtendDown = selection.canExtendByBlock(up = false)
     val iconColor = Notee.colors.text
-    val disabledColor = Notee.colors.textFaded.copy(alpha = 0.4f)
     val dividerColor = Notee.colors.border
     Surface(
         modifier = modifier,
@@ -1047,21 +1084,6 @@ private fun PaneTouchSelectionBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            PaneTouchBarIconButton(
-                icon = ActionbarIconPack.ArrowMoveUp,
-                description = stringResource(Res.string.pane_selection_extend_up),
-                tint = if (canExtendUp) iconColor else disabledColor,
-                enabled = canExtendUp,
-                onClick = { selection.extendByBlock(up = true) },
-            )
-            PaneTouchBarIconButton(
-                icon = ActionbarIconPack.ArrowMoveDown,
-                description = stringResource(Res.string.pane_selection_extend_down),
-                tint = if (canExtendDown) iconColor else disabledColor,
-                enabled = canExtendDown,
-                onClick = { selection.extendByBlock(up = false) },
-            )
-            Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(dividerColor))
             if (!isReadOnly) {
                 PaneTouchBarIconButton(
                     icon = ActionbarIconPack.Cut,
@@ -1086,6 +1108,14 @@ private fun PaneTouchSelectionBar(
                     tint = iconColor,
                     onClick = { selection.pasteOverSelection() },
                 )
+            }
+            PaneTouchBarIconButton(
+                icon = ActionbarIconPack.SelectAll,
+                description = stringResource(Res.string.menu_text_select_all_note),
+                tint = iconColor,
+                onClick = { selection.selectAll() },
+            )
+            if (!isReadOnly) {
                 PaneTouchBarIconButton(
                     icon = ActionbarIconPack.Trash,
                     description = stringResource(Res.string.composition_menu_delete),
@@ -1094,6 +1124,14 @@ private fun PaneTouchSelectionBar(
                 )
             }
             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(dividerColor))
+            if (onOpenBlockMenu != null) {
+                PaneTouchBarIconButton(
+                    icon = ActionbarIconPack.Dots,
+                    description = stringResource(Res.string.a11y_node_actions),
+                    tint = iconColor,
+                    onClick = onOpenBlockMenu,
+                )
+            }
             PaneTouchBarIconButton(
                 icon = NoteeIconPack.X,
                 description = stringResource(Res.string.composition_large_close),
@@ -1114,7 +1152,7 @@ private fun PaneTouchBarIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(38.dp)
             .clip(RoundedCornerShape(999.dp))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,

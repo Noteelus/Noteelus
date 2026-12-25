@@ -98,7 +98,9 @@ import com.melanoxy.noteelus.core.resources.menu_text_select_all_note
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.math.abs
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.staticCompositionLocalOf
 
 // A text of the pane that can be typed in, in its laid-out look. At rest it is the text the pane
@@ -389,6 +391,15 @@ internal fun NoteeShownTextField(
                 isEditing = true
                 if (wasEditing) runCatching { focusRequester.requestFocus() }
             },
+            menuKey = { menuScope?.key?.ifEmpty { null } ?: topItemKey },
+            blockKey = { topItemKey },
+            shownOffsetOf = { src ->
+                val tb = editor.editing.toolbar
+                val block = editor.expectedBlock
+                if (tb != null && block != null && src in block.start..(block.start + block.text.length)) {
+                    tb.shownCaretOf(block, src)
+                } else null
+            },
         )
     }
     if (paneSelection != null && textKey.isNotEmpty()) {
@@ -457,6 +468,7 @@ internal fun NoteeShownTextField(
     val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
     val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
     val floatingBarState = LocalPrettyViewFloatingBarState.current
+    val haptic = LocalHapticFeedback.current
 
     if (!isEditing) {
         val rest = editor.restText(text, editing)
@@ -486,6 +498,23 @@ internal fun NoteeShownTextField(
                 isEditing = true
                 carets?.tapped(editor)
             },
+            onTouchLongPress = if (!isTouch || paneSelection == null || showsPlaceholder || rest.isEmpty()) null else { pointerId, localPos, at ->
+                val range = wordRangeAt(rest.text, at)
+                val tb = editor.editing.toolbar
+                val block = editor.expectedBlock
+                val startSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, range.start) else null
+                val endSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, range.end) else null
+                if (startSrc != null && endSrc != null) {
+                    val resolvedKey = tb?.textKey?.ifEmpty { null }
+                    val startPt = PaneSelectionPoint(startSrc, resolvedKey, range.start)
+                    val endPt = PaneSelectionPoint(endSrc, resolvedKey, range.end)
+                    val listCoords = around.blocks?.listCoordinates?.takeIf { it.isAttached }
+                    val selfCoords = linkMenu.coordinates?.takeIf { it.isAttached }
+                    val listPos = if (listCoords != null && selfCoords != null) listCoords.localPositionOf(selfCoords, localPos) else null
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    paneSelection.beginTouchWordSelection(pointerId, startPt, endPt, listPos)
+                } else false
+            },
             onMouseSelectionPress = if (paneSelection == null) null else { pointerId, localPos, downAt, isShift ->
                 val targetAt = if (showsPlaceholder) rest.length else downAt.coerceIn(0, rest.length)
                 val tb = editor.editing.toolbar
@@ -501,7 +530,11 @@ internal fun NoteeShownTextField(
             selectionRange = if (paneSelection == null) null else {
                 { paneSelection.shownRangeFor(textKey, rest.length, editor.expectedBlock, editor.editing.toolbar) }
             },
-            onTextLayout = { linkMenu.layout = it; laysOutRows?.laidOut(it) },
+            onTextLayout = {
+                linkMenu.layout = it
+                laysOutRows?.laidOut(it)
+                if (paneSelection?.hasAnySelection == true) paneSelection.touchLayoutTick++
+            },
             remoteCursors = if (paneRemoteCursors == null) null else resolveRemoteCursors,
         )
         return
@@ -710,17 +743,43 @@ internal fun NoteeShownTextField(
                 Rect(r.right - handleOutsetX, r.top - handleOutsetTop, r.right + handleOutsetX, r.bottom + handleOutsetBottom)
             }
             .then(
-                // While editing on touch, let the platform's native long-press selection handles &
-                // toolbar own the gesture without competing with Noteelus's block menu or row drag.
-                if (!isTouch) Modifier else Modifier.pointerInput(menuScope, around.blocks) {
+                // While editing on touch, suppress Noteelus's block menu/row drag on press. For
+                // non-empty fields, fire free cross-block word selection slightly before Compose's
+                // native long-press handles so dragging can leave the block immediately; empty lines
+                // keep Android's native Paste popup untouched.
+                if (!isTouch) Modifier else Modifier.pointerInput(menuScope, around.blocks, paneSelection) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.type == PointerEventType.Press) {
-                                val down = event.changes.firstOrNull { it.pressed }
-                                if (down != null && down.type == PointerType.Touch) {
-                                    menuScope?.menus?.suppressedDown = down.uptimeMillis
-                                    around.blocks?.menus?.suppressedDown = down.uptimeMillis
+                            if (event.type != PointerEventType.Press) continue
+                            if (event.changes.count { it.pressed } != 1) continue
+                            val down = event.changes.firstOrNull { it.pressed } ?: continue
+                            if (down.type != PointerType.Touch) continue
+                            menuScope?.menus?.suppressedDown = down.uptimeMillis
+                            around.blocks?.menus?.suppressedDown = down.uptimeMillis
+                            val textNow = editor.value.text
+                            if (paneSelection != null && textNow.isNotEmpty() && editor.linkField == null && editor.formulaField == null) {
+                                val earlyTimeout = (viewConfiguration.longPressTimeoutMillis - 50L).coerceAtLeast(250L)
+                                if (staysDownAndStill(down, timeoutMillis = earlyTimeout)) {
+                                    val laidOut = layout ?: continue
+                                    val at = laidOut.getOffsetForPosition(down.position).coerceIn(0, textNow.length)
+                                    val range = wordRangeAt(textNow, at)
+                                    val tb = editor.editing.toolbar
+                                    val block = editor.expectedBlock
+                                    val startSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, range.start) else null
+                                    val endSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, range.end) else null
+                                    if (startSrc != null && endSrc != null) {
+                                        val resolvedKey = tb?.textKey?.ifEmpty { null }
+                                        val startPt = PaneSelectionPoint(startSrc, resolvedKey, range.start)
+                                        val endPt = PaneSelectionPoint(endSrc, resolvedKey, range.end)
+                                        val listCoords = around.blocks?.listCoordinates?.takeIf { it.isAttached }
+                                        val selfCoords = linkMenu.coordinates?.takeIf { it.isAttached }
+                                        val listPos = if (listCoords != null && selfCoords != null) listCoords.localPositionOf(selfCoords, down.position) else null
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        if (paneSelection.beginTouchWordSelection(down.id, startPt, endPt, listPos)) {
+                                            isEditing = false
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -805,7 +864,12 @@ internal fun NoteeShownTextField(
         textStyle = fieldStyle,
         cursorBrush = SolidColor(Notee.colors.text),
         visualTransformation = NoteeShownTransformation,
-        onTextLayout = { layout = it; linkMenu.layout = it; laysOutRows?.laidOut(it) },
+        onTextLayout = {
+            layout = it
+            linkMenu.layout = it
+            laysOutRows?.laidOut(it)
+            if (paneSelection?.hasAnySelection == true) paneSelection.touchLayoutTick++
+        },
         decorationBox = { field ->
             // The placeholder where it was at rest, under the caret
             Box {
@@ -822,7 +886,8 @@ internal fun NoteeShownTextField(
     if (isTouch) {
         val activeSelection = editor.value.selection
         val activeIslandMode = floatingBarState?.islandMode
-        LaunchedEffect(hadFocus, isSoftKeyboardOpen, activeIslandMode, activeSelection, layout) {
+        val bringIntoViewCaret = if (activeSelection.collapsed) activeSelection.start else -1
+        LaunchedEffect(hadFocus, isSoftKeyboardOpen, activeIslandMode, bringIntoViewCaret, layout) {
             if (!hadFocus) return@LaunchedEffect
             withFrameNanos { }
             val laidOut = layout ?: return@LaunchedEffect
@@ -835,6 +900,7 @@ internal fun NoteeShownTextField(
                 val bottomInViewport = listCoords.localPositionOf(fieldCoords, Offset(0f, maxOf(startRect.bottom, endRect.bottom))).y
                 touchCaretTracker?.recordCaret(bottomInViewport)
             }
+            if (!activeSelection.collapsed) return@LaunchedEffect
             val target = Rect(
                 left = minOf(startRect.left, endRect.left),
                 top = minOf(startRect.top, endRect.top),
@@ -878,8 +944,11 @@ internal fun NoteeShownTextField(
         }
     }
     // A long press opens the item's menu once it has lasted: the field's selection wins. A right
-    // click opens it with what the text offers first
-    LaunchedEffect(isMenuOpen) { if (isMenuOpen && menuScope?.menus?.openMenu?.isRightClick != true) closeMenu() }
+    // click opens it with what the text offers first; explicit menu requests (e.g. from the bar) stay open
+    LaunchedEffect(isMenuOpen) {
+        val open = menuScope?.menus?.openMenu
+        if (isMenuOpen && open?.isRightClick != true && open?.isExplicit != true) closeMenu()
+    }
 }
 
 // The pane's blocks and the item's « Insérer » around a text, as last composed, for its menu to read

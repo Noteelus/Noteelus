@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
@@ -373,7 +375,24 @@ internal fun PaneHandle(
                     // The handle went away during a drag
                     dragger.end()
                 }
-            },
+            }
+            .then(
+                if (!blocks.isTouch) Modifier else Modifier.pointerInput(blocks, blockKey) {
+                    val slop = viewConfiguration.touchSlop
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type != PointerEventType.Press) continue
+                            val down = event.changes.firstOrNull { it.pressed } ?: continue
+                            if (down.type != PointerType.Touch) continue
+                            val up = waitForUpOrCancellation(pass = PointerEventPass.Main)
+                            if (up != null && !dragger.isDragging && (up.position - down.position).getDistance() < slop) {
+                                blocks.menus?.openBlockMenu(blockKey)
+                            }
+                        }
+                    }
+                }
+            ),
     ) {
         content(isHovered && !blocks.isTouch || isDragged)
     }

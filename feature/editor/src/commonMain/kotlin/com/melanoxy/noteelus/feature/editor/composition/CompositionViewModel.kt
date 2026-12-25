@@ -188,8 +188,10 @@ import com.melanoxy.noteelus.core.notee.NoteePieceLanding
 import com.melanoxy.noteelus.core.notee.noteeLineCountOf
 import com.melanoxy.noteelus.core.notee.NoteeCalloutType
 import com.melanoxy.noteelus.core.notee.NoteePaneText
+import com.melanoxy.noteelus.core.notee.NoteeRawSlices
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionCopiedText
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionHtml
+import com.melanoxy.noteelus.core.notee.noteePaneSelectionRawSlices
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionReplace
 import com.melanoxy.noteelus.core.notee.noteePaneTextRawSlice
 import com.melanoxy.noteelus.core.notee.noteePaneTextRawSlices
@@ -1606,6 +1608,7 @@ class CompositionViewModel(
         searchBarEditorUiState = { noteEditorSession.searchBarEditorUiState },
         onCopyPaneSelection = ::copyPaneSelection,
         onCopyPaneSelectionHtml = ::copyPaneSelectionHtml,
+        onCopyPaneSelectionSlices = ::copyPaneSelectionSlices,
         onReplacePaneSelection = ::replacePaneSelection,
         onPasteTextInPane = ::pasteTextInPane,
         onUndoPane = { noteEditorSession.undo(noteEditorSession.editorStateFlow.value.bufferId) },
@@ -1944,6 +1947,12 @@ class CompositionViewModel(
         val state = noteEditorSession.editorStateFlow.value
         val shown = endParagraph?.takeIf { it.bufferId == state.bufferId }?.shown
         return noteePaneSelectionHtml(noteText, minSource, maxSource, shown?.let { it::of })
+    }
+
+    private fun copyPaneSelectionSlices(noteText: String, minSource: Int, maxSource: Int): NoteeRawSlices? {
+        val state = noteEditorSession.editorStateFlow.value
+        val shown = endParagraph?.takeIf { it.bufferId == state.bufferId }?.shown
+        return noteePaneSelectionRawSlices(noteText, minSource, maxSource, shown?.let { it::of })
     }
 
     private fun replacePaneSelection(

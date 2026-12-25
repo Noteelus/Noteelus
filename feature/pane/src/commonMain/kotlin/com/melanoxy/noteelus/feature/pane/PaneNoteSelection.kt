@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.feature.pane
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.core.notee.NoteeClipboardMemory
 import com.melanoxy.noteelus.core.notee.NoteeClipboardPayload
+import com.melanoxy.noteelus.core.notee.NoteeRawSlices
 import com.melanoxy.noteelus.core.notee.ensureNoteeHtmlForClipboard
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.core.platform.resolvePastePayload
@@ -100,6 +102,40 @@ internal data class PaneActiveSelection(
             (anchor.textKey != null && anchor.textKey == end.textKey && anchor.shownOffset != end.shownOffset)
 }
 
+internal data class PaneHandleGeometry(
+    val x: Float,
+    val topY: Float,
+    val bottomY: Float,
+)
+
+// Finds a non-empty word/token range around offset in text for touch long-press selection.
+internal fun wordRangeAt(text: CharSequence, offset: Int): TextRange {
+    if (text.isEmpty()) return TextRange(0, 0)
+    var idx = offset.coerceIn(0, text.lastIndex)
+    if (offset >= text.length || (text[idx].isWhitespace() && idx > 0 && !text[idx - 1].isWhitespace())) {
+        idx = (idx - 1).coerceAtLeast(0)
+    }
+    fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_'
+    val ch = text[idx]
+    return when {
+        isWordChar(ch) -> {
+            var start = idx
+            var end = idx + 1
+            while (start > 0 && isWordChar(text[start - 1])) start--
+            while (end < text.length && isWordChar(text[end])) end++
+            TextRange(start, end)
+        }
+        !ch.isWhitespace() -> {
+            var start = idx
+            var end = idx + 1
+            while (start > 0 && !text[start - 1].isWhitespace() && !isWordChar(text[start - 1])) start--
+            while (end < text.length && !text[end].isWhitespace() && !isWordChar(text[end])) end++
+            TextRange(start, end)
+        }
+        else -> TextRange(idx, idx + 1)
+    }
+}
+
 internal class PaneTextTarget(
     val textKey: String,
     val coordinates: () -> LayoutCoordinates?,
@@ -107,6 +143,9 @@ internal class PaneTextTarget(
     val shownLength: () -> Int,
     val sourceOffsetOf: (shownOffset: Int) -> Int?,
     val selectSingle: (startShown: Int, endShown: Int) -> Unit,
+    val menuKey: () -> String? = { null },
+    val blockKey: () -> String? = { null },
+    val shownOffsetOf: (sourceOffset: Int) -> Int? = { null },
 )
 
 // Coordinates whole-note and cross-block selection (Cmd/Ctrl+A, Shift+click, mouse drag across blocks)
@@ -140,6 +179,7 @@ internal class PaneNoteSelection {
     var systemClipboard: SystemClipboard? = null
     var onCopyText: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null }
     var onCopyHtml: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null }
+    var onCopySlices: (noteText: String, minSource: Int, maxSource: Int) -> NoteeRawSlices? = { _, _, _ -> null }
     var onReplaceText: (
         expectedText: String,
         expectedRemoteRevision: Long,
@@ -177,6 +217,18 @@ internal class PaneNoteSelection {
     var isDraggingSelection: Boolean = false
         private set
 
+    // Active touch selection drag (initial long-press slide or teardrop handle drag)
+    var isDraggingTouchHandle by mutableStateOf(false)
+        private set
+    var touchDragPointerId: PointerId? = null
+        private set
+    var touchDragListPos by mutableStateOf<Offset?>(null)
+        private set
+    var touchLayoutTick by mutableIntStateOf(0)
+    private var touchDragFixedPoint: PaneSelectionPoint? = null
+    private var touchInitialWordStart: PaneSelectionPoint? = null
+    private var touchInitialWordEnd: PaneSelectionPoint? = null
+
     // Held keys typed immediately after replacing a multi-block selection before the new block mounts
     private var pendingHeld: NoteeFocusRequest? = null
 
@@ -213,6 +265,210 @@ internal class PaneNoteSelection {
         pressedPointerId = null
         pressStartPoint = null
         isDraggingSelection = false
+        endTouchDrag()
+    }
+
+    // ---- TOUCH WORD SELECTION, HANDLES & CROSS-BLOCK DRAG ----
+
+    fun beginTouchWordSelection(
+        pointerId: PointerId,
+        wordStart: PaneSelectionPoint,
+        wordEnd: PaneSelectionPoint,
+        listPos: Offset? = null,
+    ): Boolean {
+        val built = builtProvider() ?: return false
+        pendingHeld = null
+        val start = if (wordStart.sourceOffset <= wordEnd.sourceOffset) wordStart else wordEnd
+        val end = if (wordStart.sourceOffset <= wordEnd.sourceOffset) wordEnd else wordStart
+        active = PaneActiveSelection(
+            bufferId = built.bufferId,
+            noteText = built.text,
+            anchor = start,
+            end = end,
+            singleBlockKey = null,
+            remoteRevision = built.remoteRevision,
+        )
+        touchDragPointerId = pointerId
+        touchInitialWordStart = start
+        touchInitialWordEnd = end
+        touchDragFixedPoint = null
+        touchDragListPos = listPos
+        isDraggingTouchHandle = true
+        keepsFocus = true
+        runCatching { focusRequester.requestFocus() }
+        return true
+    }
+
+    fun updateInitialTouchDrag(
+        pointerId: PointerId,
+        windowPos: Offset,
+        listPos: Offset?,
+    ): Boolean {
+        if (touchDragPointerId != pointerId) return false
+        val current = active ?: return false
+        val built = builtProvider() ?: return false
+        val wordStart = touchInitialWordStart ?: return false
+        val wordEnd = touchInitialWordEnd ?: return false
+        touchDragListPos = listPos
+        val pt = pointAtWindow(windowPos, built, anchorHint = wordStart) ?: return false
+        val (newAnchor, newEnd) = when {
+            pt.sourceOffset < wordStart.sourceOffset ||
+                (pt.sourceOffset == wordStart.sourceOffset && pt.textKey != null && pt.textKey == wordStart.textKey && pt.shownOffset < wordStart.shownOffset) ->
+                wordEnd to pt
+            pt.sourceOffset > wordEnd.sourceOffset ||
+                (pt.sourceOffset == wordEnd.sourceOffset && pt.textKey != null && pt.textKey == wordEnd.textKey && pt.shownOffset > wordEnd.shownOffset) ->
+                wordStart to pt
+            else -> wordStart to wordEnd
+        }
+        if (newAnchor == current.anchor && newEnd == current.end) return false
+        active = current.copy(
+            noteText = built.text,
+            anchor = newAnchor,
+            end = newEnd,
+            singleBlockKey = null,
+            remoteRevision = built.remoteRevision,
+        )
+        return true
+    }
+
+    fun beginTouchHandleDrag(isStart: Boolean): Boolean {
+        val current = active ?: return false
+        touchDragPointerId = null
+        touchInitialWordStart = null
+        touchInitialWordEnd = null
+        touchDragFixedPoint = if (isStart) current.secondPoint else current.firstPoint
+        isDraggingTouchHandle = true
+        return true
+    }
+
+    fun updateTouchHandleDrag(windowPos: Offset, listPos: Offset?): Boolean {
+        val current = active ?: return false
+        val fixed = touchDragFixedPoint ?: return false
+        val built = builtProvider() ?: return false
+        touchDragListPos = listPos
+        val pt = pointAtWindow(windowPos, built, anchorHint = fixed) ?: return false
+        val samePoint = pt.sourceOffset == fixed.sourceOffset &&
+            (pt.textKey == fixed.textKey && pt.shownOffset == fixed.shownOffset || pt.textKey == null && fixed.textKey == null)
+        if (samePoint) return false
+        if (fixed == current.anchor && pt == current.end) return false
+        active = current.copy(
+            noteText = built.text,
+            anchor = fixed,
+            end = pt,
+            singleBlockKey = null,
+            remoteRevision = built.remoteRevision,
+        )
+        return true
+    }
+
+    fun endTouchDrag() {
+        touchDragPointerId = null
+        touchDragFixedPoint = null
+        touchInitialWordStart = null
+        touchInitialWordEnd = null
+        touchDragListPos = null
+        isDraggingTouchHandle = false
+    }
+
+    fun endpointGeometryIn(
+        isStart: Boolean,
+        containerCoords: LayoutCoordinates,
+        fallbackHeightPx: Float,
+    ): PaneHandleGeometry? {
+        if (!containerCoords.isAttached) return null
+        val sel = active ?: return null
+        val built = builtProvider()?.takeIf { it.bufferId == sel.bufferId } ?: return null
+        val pt = if (isStart) sel.firstPoint else sel.secondPoint
+
+        fun geomFromTarget(target: PaneTextTarget, shownOffset: Int): PaneHandleGeometry? {
+            val coords = target.coordinates()?.takeIf { it.isAttached } ?: return null
+            val layout = target.layout() ?: return null
+            val textLen = layout.layoutInput.text.length
+            val clamped = shownOffset.coerceIn(0, textLen)
+            val (localX, localTop, localBottom) = if (!isStart && clamped > 0 && textLen > 0 &&
+                layout.getLineStart(layout.getLineForOffset(clamped)) == clamped
+            ) {
+                val prev = layout.getBoundingBox(clamped - 1)
+                Triple(prev.right, prev.top, prev.bottom)
+            } else {
+                val r = layout.getCursorRect(clamped)
+                Triple(r.left, r.top, r.bottom)
+            }
+            val topInOverlay = containerCoords.localPositionOf(coords, Offset(localX, localTop))
+            val bottomInOverlay = containerCoords.localPositionOf(coords, Offset(localX, localBottom))
+            if (bottomInOverlay.y < -fallbackHeightPx || topInOverlay.y > containerCoords.size.height + fallbackHeightPx) {
+                return null
+            }
+            return PaneHandleGeometry(topInOverlay.x, topInOverlay.y, bottomInOverlay.y)
+        }
+
+        // 1. Direct textKey match
+        if (pt.textKey != null) {
+            val target = targets[pt.textKey]
+            if (target != null) {
+                geomFromTarget(target, pt.shownOffset)?.let { return it }
+            }
+        }
+
+        // 2. Search mounted text targets covering pt.sourceOffset (preferring interior overlap)
+        var bestFallback: PaneHandleGeometry? = null
+        for (target in targets.values) {
+            val shown = target.shownOffsetOf(pt.sourceOffset) ?: continue
+            val geom = geomFromTarget(target, shown) ?: continue
+            val tStart = target.sourceOffsetOf(0)
+            val tEnd = target.sourceOffsetOf(target.shownLength())
+            val overlapsInterior = tStart != null && tEnd != null && tEnd > sel.minSource && tStart < sel.maxSource
+            if (overlapsInterior) return geom
+            if (bestFallback == null) bestFallback = geom
+        }
+        if (bestFallback != null) return bestFallback
+
+        // 3. Non-text block fallback (PDF cards, images, dividers, tables)
+        val blocks = blocksProvider()
+        val listCoords = blocks?.listCoordinates?.takeIf { it.isAttached }
+        if (blocks != null && listCoords != null) {
+            var matchedRect: androidx.compose.ui.geometry.Rect? = null
+            for ((itemKey, rect) in blocks.bounds) {
+                val range = built.itemRangeOf(itemKey) ?: continue
+                val matches = if (isStart) {
+                    range.first == pt.sourceOffset || pt.sourceOffset in range
+                } else {
+                    range.last + 1 == pt.sourceOffset || pt.sourceOffset in range
+                }
+                if (matches) {
+                    matchedRect = rect
+                    break
+                }
+            }
+            matchedRect?.let { rect ->
+                val x = if (isStart) rect.left else rect.right
+                val top = if (isStart) rect.top else (rect.bottom - fallbackHeightPx).coerceAtLeast(rect.top)
+                val bottom = if (isStart) (rect.top + fallbackHeightPx).coerceAtMost(rect.bottom) else rect.bottom
+                val topInOverlay = containerCoords.localPositionOf(listCoords, Offset(x, top))
+                val bottomInOverlay = containerCoords.localPositionOf(listCoords, Offset(x, bottom))
+                if (bottomInOverlay.y >= -fallbackHeightPx && topInOverlay.y <= containerCoords.size.height + fallbackHeightPx) {
+                    return PaneHandleGeometry(topInOverlay.x, topInOverlay.y, bottomInOverlay.y)
+                }
+            }
+        }
+        return null
+    }
+
+    fun blockMenuTargetForActiveSelection(): Pair<String, String>? {
+        val sel = active ?: return null
+        val first = sel.firstPoint
+        if (first.textKey != null) {
+            val target = targets[first.textKey]
+            val mKey = target?.menuKey()
+            val bKey = target?.blockKey() ?: mKey
+            if (!mKey.isNullOrEmpty() && !bKey.isNullOrEmpty()) return mKey to bKey
+        }
+        sel.singleBlockKey?.let { return it to it }
+        val built = builtProvider()?.takeIf { it.bufferId == sel.bufferId } ?: return null
+        val key = itemKeysProvider().firstOrNull { itemKey ->
+            built.itemRangeOf(itemKey)?.let { sel.minSource in it } == true
+        } ?: return null
+        return key to key
     }
 
     fun selectBlock(itemKey: String): Boolean {
@@ -470,28 +726,42 @@ internal class PaneNoteSelection {
         // 2. Check if windowPos falls inside a non-text block (Attachment, Table, Divider, Graph, Variable, etc.)
         val blocks = blocksProvider()
         val listCoords = blocks?.listCoordinates?.takeIf { it.isAttached }
+        val anchorOffset = anchorHint?.sourceOffset ?: currentAnchor(currentBuilt).sourceOffset
+        fun offsetForBlock(range: IntRange, rect: androidx.compose.ui.geometry.Rect, inListY: Float): Int = when {
+            range.first >= anchorOffset -> (range.last + 1).coerceAtMost(currentBuilt.text.length)
+            range.last < anchorOffset -> range.first.coerceAtLeast(0)
+            inListY > rect.center.y -> (range.last + 1).coerceAtMost(currentBuilt.text.length)
+            else -> range.first.coerceAtLeast(0)
+        }
+        var nearestBlockRange: IntRange? = null
+        var nearestBlockRect: androidx.compose.ui.geometry.Rect? = null
+        var nearestBlockDy = Float.MAX_VALUE
+        var inListY = 0f
         if (blocks != null && listCoords != null) {
             val inList = listCoords.windowToLocal(windowPos)
+            inListY = inList.y
             for ((itemKey, rect) in blocks.bounds) {
+                val range = currentBuilt.itemRangeOf(itemKey) ?: continue
                 if (inList.y in rect.top..rect.bottom) {
-                    val hasTextTargetInside = targets.keys.any { it == itemKey || it.startsWith("$itemKey#") || it.startsWith("$itemKey:") }
-                    if (!hasTextTargetInside) {
-                        val range = currentBuilt.itemRangeOf(itemKey)
-                        if (range != null) {
-                            val anchorOffset = anchorHint?.sourceOffset ?: currentAnchor(currentBuilt).sourceOffset
-                            val offset = if (range.first >= anchorOffset || inList.y > rect.center.y) {
-                                (range.last + 1).coerceAtMost(currentBuilt.text.length)
-                            } else {
-                                range.first.coerceAtLeast(0)
-                            }
-                            return PaneSelectionPoint(offset)
-                        }
-                    }
+                    return PaneSelectionPoint(offsetForBlock(range, rect, inList.y))
+                }
+                val dy = when {
+                    inList.y < rect.top -> rect.top - inList.y
+                    inList.y > rect.bottom -> inList.y - rect.bottom
+                    else -> 0f
+                }
+                if (dy < nearestBlockDy) {
+                    nearestBlockDy = dy
+                    nearestBlockRange = range
+                    nearestBlockRect = rect
                 }
             }
         }
 
-        // 3. Fall back to the vertically nearest visible text target (e.g. pointer in a gap or margin)
+        // 3. Fall back to the vertically nearest visible text target or non-text block
+        if (nearestBlockRange != null && nearestBlockRect != null && nearestBlockDy < nearestDy) {
+            return PaneSelectionPoint(offsetForBlock(nearestBlockRange, nearestBlockRect, inListY))
+        }
         val fallback = nearestTarget ?: return null
         val coords = fallback.coordinates()?.takeIf { it.isAttached } ?: return null
         val layout = fallback.layout() ?: return null
@@ -646,11 +916,17 @@ internal class PaneNoteSelection {
         if (sel.minSource >= sel.maxSource) return false
         val shown = onCopyText(sel.noteText, sel.minSource, sel.maxSource) ?: return false
         val html = onCopyHtml(sel.noteText, sel.minSource, sel.maxSource)
-        val raw = sel.noteText.substring(
+        val slices = onCopySlices(sel.noteText, sel.minSource, sel.maxSource)
+        val fallbackRaw = sel.noteText.substring(
             sel.minSource.coerceIn(0, sel.noteText.length),
             sel.maxSource.coerceIn(0, sel.noteText.length),
         )
-        val payload = NoteeClipboardPayload(plain = shown, inlineRaw = null, blockRaw = raw, html = html)
+        val payload = NoteeClipboardPayload(
+            plain = shown,
+            inlineRaw = slices?.inlineRaw,
+            blockRaw = slices?.blockRaw ?: fallbackRaw,
+            html = html,
+        )
         val richHtml = ensureNoteeHtmlForClipboard(shown, html, payload)
         NoteeClipboardMemory.record(payload)
         writeRichToClipboard(shown, richHtml, systemClipboard, clipboard)

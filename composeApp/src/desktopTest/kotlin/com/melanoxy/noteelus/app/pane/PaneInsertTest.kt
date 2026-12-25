@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_node_actions
 import com.melanoxy.noteelus.core.resources.composition_menu_edit_in_editor
 import com.melanoxy.noteelus.core.resources.composition_menu_insert
 import com.melanoxy.noteelus.core.resources.composition_menu_move_down
@@ -75,6 +76,7 @@ class PaneInsertTest {
     private val up = runBlocking { getString(Res.string.composition_menu_move_up) }
     private val down = runBlocking { getString(Res.string.composition_menu_move_down) }
     private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
+    private val nodeActions = runBlocking { getString(Res.string.a11y_node_actions) }
     private fun label(kind: PaneInsertKind) = runBlocking { getString(kind.label) }
     private fun label(family: PaneInsertFamily) = runBlocking { getString(family.label) }
 
@@ -139,8 +141,18 @@ class PaneInsertTest {
 
     private suspend fun openMenuOn(text: String) {
         val bounds = boundsOfText(text)
-        if (isTouch) scene.touch(listOf(Offset(bounds.left + 4f, bounds.center.y)), isLongPress = true)
-        else scene.rightClickAt(bounds.left + 4f, bounds.center.y)
+        if (isTouch) {
+            // Touch long-press on text now starts word selection; open the block menu via ⋮ on the bar.
+            scene.touch(listOf(Offset(bounds.left + 4f, bounds.center.y)), isLongPress = true)
+            app.waitUntil("the selection bar shows '$nodeActions'") {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(nodeActions) == true }.isNotEmpty()
+            }
+            scene.clickOn { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(nodeActions) == true }
+        } else {
+            scene.rightClickAt(bounds.left + 4f, bounds.center.y)
+        }
         waitForMenu("the menu of '$text' is open, it shows ${menuLabels()}") { scene.popupCount == 1 && menuLabels().isNotEmpty() }
     }
 

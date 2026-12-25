@@ -20,6 +20,8 @@ import com.melanoxy.noteelus.core.notee.code.utils.highlightSearchText
 import com.melanoxy.noteelus.core.notee.code.utils.SearchBarEditorUiState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -147,6 +149,7 @@ internal fun NoteeInlineText(
     style: TextStyle,
     modifier: Modifier = Modifier,
     onTapAt: ((Int) -> Unit)? = null,
+    onTouchLongPress: ((pointerId: PointerId, localPos: Offset, offsetAtDown: Int) -> Boolean)? = null,
     onMouseSelectionPress: ((pointerId: PointerId, localPos: Offset, offsetAtDown: Int, isShift: Boolean) -> Boolean)? = null,
     selectionRange: (() -> TextRange?)? = null,
     onTextLayout: (TextLayoutResult) -> Unit = {},
@@ -184,10 +187,32 @@ internal fun NoteeInlineText(
     val selectionColor = LocalTextSelectionColors.current.backgroundColor
     val paneSelection = LocalPaneSelection.current
     val menuScope = LocalPaneMenuScope.current
+    val paneBlocks = LocalPaneBlocks.current
 
     val latestOnTapAt by rememberUpdatedState(onTapAt)
+    val latestOnTouchLongPress by rememberUpdatedState(onTouchLongPress)
     val latestOnMouseSelectionPress by rememberUpdatedState(onMouseSelectionPress)
     val latestShown by rememberUpdatedState(shown)
+    // On touch, long-press directly on text starts cross-block word selection and synchronously
+    // suppresses Noteelus's block menu & row drag for this press.
+    val touchLongPress = if (onTouchLongPress == null) Modifier else Modifier.pointerInput(paneSelection, menuScope, paneBlocks) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type != PointerEventType.Press) continue
+                if (event.changes.count { it.pressed } != 1) continue
+                val down = event.changes.firstOrNull { it.pressed } ?: continue
+                if (down.type != PointerType.Touch) continue
+                if (paneSelection?.hasAnySelection == true) continue
+                menuScope?.menus?.suppressedDown = down.uptimeMillis
+                paneBlocks?.menus?.suppressedDown = down.uptimeMillis
+                if (!staysDownAndStill(down)) continue
+                val at = if (latestShown.isEmpty()) 0 else layout?.getOffsetForPosition(down.position) ?: continue
+                if (latestShown.getLinkAnnotations(at, at + 1).isNotEmpty()) continue
+                latestOnTouchLongPress?.invoke(down.id, down.position, at)
+            }
+        }
+    }
     // The whole width takes a tap, so that one after the end of a line puts the caret there
     val taps = if (onTapAt == null && onMouseSelectionPress == null) Modifier else Modifier.fillMaxWidth().pointerInput(Unit) {
         awaitEachGesture {
@@ -205,7 +230,7 @@ internal fun NoteeInlineText(
                 }
             }
             val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-            if (paneSelection?.isDraggingSelection == true) return@awaitEachGesture
+            if (paneSelection?.isDraggingSelection == true || paneSelection?.isDraggingTouchHandle == true) return@awaitEachGesture
             if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
             val at = if (latestShown.isEmpty()) 0 else layout?.getOffsetForPosition(up.position) ?: return@awaitEachGesture
             if (latestShown.getLinkAnnotations(at, at + 1).isNotEmpty()) return@awaitEachGesture
@@ -235,6 +260,7 @@ internal fun NoteeInlineText(
                     }
                 }
             )
+            .then(touchLongPress)
             .then(taps)
     ) {
         Text(

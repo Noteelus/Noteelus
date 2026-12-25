@@ -456,6 +456,8 @@
     <string name="menu_text_extend_selection">Blokları seç</string>
     <string name="pane_selection_extend_up">Üstteki bloğu ekle</string>
     <string name="pane_selection_extend_down">Alttaki bloğu ekle</string>
+    <string name="pane_selection_handle_start">Seçim başlangıç tutamacı</string>
+    <string name="pane_selection_handle_end">Seçim bitiş tutamacı</string>
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: ondalık virgülü mü? %1$s.%2$s yazın veya iki sayı için %1$s, %2$s</string>
     <string name="composition_graph_chip_unclosed_list">#SYNTAX [ kapatılmamış</string>
     <string name="composition_graph_chip_not_a_number">#TYPE %1$s bir sayı değil</string>

@@ -179,6 +179,205 @@ fun noteePaneSelectionCopiedText(
     return renderCopiedBlocks(note, blocks, from, to, valueOf)
 }
 
+// Lossless Notee raw slices for a pane selection [minSource, maxSource).
+// For a single text block, delegates to noteePaneTextRawSlices (providing inlineRaw & blockRaw).
+// For multi-block selections, expands boundary offsets that sit at the start/end of a block's
+// visible text so block prefixes ("# ", "> ", "- ", "- [ ] ") are never stripped when copying.
+fun noteePaneSelectionRawSlices(
+    note: String,
+    minSource: Int,
+    maxSource: Int,
+    valueOf: ((String) -> NoteeShownValue)? = null,
+): NoteeRawSlices? {
+    val from = minSource.coerceIn(0, note.length)
+    val to = maxSource.coerceIn(from, note.length)
+    if (from >= to) return null
+    val blocks = parseNoteeBlocks(note)
+    val startBlock = blocks.firstOrNull { it !is NoteeBlock.Blank && it.end > from && it.start < to }
+    val endBlock = blocks.lastOrNull { it !is NoteeBlock.Blank && it.start < to && it.end > from }
+
+    if (startBlock != null && startBlock === endBlock) {
+        val raw = note.substring(startBlock.start, startBlock.end)
+        val single: NoteeRawSlices? = when (startBlock) {
+            is NoteeBlock.Title -> {
+                val range = noteeShownRangeInBlock(startBlock.start, raw, NoteePaneText.Title, from, to, valueOf)
+                range?.let { noteePaneTextRawSlices(raw, NoteePaneText.Title, it.min, it.max, valueOf) }
+            }
+            is NoteeBlock.Paragraph -> if (!hasAttachmentEmbedLine(raw)) {
+                val range = noteeShownRangeInBlock(startBlock.start, raw, null, from, to, valueOf)
+                range?.let { noteePaneTextRawSlices(raw, null, it.min, it.max, valueOf) }
+            } else null
+            is NoteeBlock.Quote -> if (readNoteeCallout(startBlock.text) == null) {
+                val range = noteeShownRangeInBlock(startBlock.start, raw, NoteePaneText.Quote, from, to, valueOf)
+                range?.let { noteePaneTextRawSlices(raw, NoteePaneText.Quote, it.min, it.max, valueOf) }
+            } else null
+            is NoteeBlock.ItemList -> {
+                val touched = startBlock.items.indices.filter { idx ->
+                    val range = noteeShownRangeInBlock(startBlock.start, raw, NoteePaneText.ListItem(idx), from, to, valueOf)
+                    range != null && !range.collapsed
+                }
+                if (touched.size == 1) {
+                    val idx = touched.single()
+                    val kind = NoteePaneText.ListItem(idx)
+                    val range = noteeShownRangeInBlock(startBlock.start, raw, kind, from, to, valueOf)
+                    range?.let { noteePaneTextRawSlices(raw, kind, it.min, it.max, valueOf) }
+                } else null
+            }
+            is NoteeBlock.Code -> if (!startBlock.language.startsWith("graph") && startBlock.language != "api") {
+                val range = noteeShownRangeInBlock(startBlock.start, raw, NoteePaneText.Code, from, to, valueOf)
+                range?.let { noteePaneTextRawSlices(raw, NoteePaneText.Code, it.min, it.max, valueOf) }
+            } else null
+            else -> null
+        }
+        if (single != null) return single
+    }
+
+    val effectiveMin = if (startBlock != null && from > startBlock.start &&
+        startsAtOrBeforeVisibleStart(startBlock, note.substring(startBlock.start, startBlock.end), from, valueOf)
+    ) {
+        startBlock.start
+    } else from
+
+    val effectiveMax = if (endBlock != null && to < endBlock.end &&
+        endsAtOrAfterVisibleEnd(endBlock, note.substring(endBlock.start, endBlock.end), to, valueOf)
+    ) {
+        endBlock.end
+    } else to
+
+    val hasPartialStart = startBlock != null && endBlock != null && startBlock !== endBlock && effectiveMin > startBlock.start
+    val hasPartialEnd = startBlock != null && endBlock != null && startBlock !== endBlock && effectiveMax < endBlock.end
+
+    if (hasPartialStart || hasPartialEnd) {
+        val startTailSlice = if (hasPartialStart) {
+            slicePartialBlockTail(startBlock!!, note.substring(startBlock.start, startBlock.end), effectiveMin, valueOf)
+        } else null
+        val endHeadSlice = if (hasPartialEnd) {
+            slicePartialBlockHead(endBlock!!, note.substring(endBlock.start, endBlock.end), effectiveMax, valueOf)
+        } else null
+        val midStart = if (startTailSlice != null) startBlock!!.end else effectiveMin
+        val midEnd = if (endHeadSlice != null) endBlock!!.start else effectiveMax
+        if (midStart <= midEnd) {
+            val assembled = buildString {
+                if (startTailSlice != null) append(startTailSlice)
+                append(note.substring(midStart, midEnd))
+                if (endHeadSlice != null) append(endHeadSlice)
+            }
+            if (assembled.isNotEmpty()) {
+                return NoteeRawSlices(inlineRaw = null, blockRaw = assembled)
+            }
+        }
+    }
+
+    val fallback = note.substring(effectiveMin, effectiveMax)
+    return if (fallback.isEmpty()) null else NoteeRawSlices(inlineRaw = null, blockRaw = fallback)
+}
+
+private fun startsAtOrBeforeVisibleStart(
+    block: NoteeBlock,
+    raw: String,
+    offset: Int,
+    valueOf: ((String) -> NoteeShownValue)?,
+): Boolean = when (block) {
+    is NoteeBlock.Title ->
+        noteeShownCaretInBlock(block.start, raw, NoteePaneText.Title, offset, valueOf)?.let { it <= 0 } == true
+    is NoteeBlock.Quote ->
+        readNoteeCallout(block.text) == null &&
+            noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, offset, valueOf)?.let { it <= 0 } == true
+    is NoteeBlock.ItemList ->
+        block.items.isNotEmpty() && offset <= block.items[0].end &&
+            noteeShownCaretInBlock(block.start, raw, NoteePaneText.ListItem(0), offset, valueOf)?.let { it <= 0 } == true
+    is NoteeBlock.Paragraph ->
+        !hasAttachmentEmbedLine(raw) &&
+            noteeShownCaretInBlock(block.start, raw, null, offset, valueOf)?.let { it <= 0 } == true
+    else -> false
+}
+
+private fun endsAtOrAfterVisibleEnd(
+    block: NoteeBlock,
+    raw: String,
+    offset: Int,
+    valueOf: ((String) -> NoteeShownValue)?,
+): Boolean = when (block) {
+    is NoteeBlock.Title -> {
+        val shownLen = NoteePaneText.Title.linesOf(raw)?.textOf(raw)?.let { parseNoteeInline(it, valueOf).text.length }
+            ?: return false
+        noteeShownCaretInBlock(block.start, raw, NoteePaneText.Title, offset, valueOf)?.let { it >= shownLen } == true
+    }
+    is NoteeBlock.Quote -> {
+        if (readNoteeCallout(block.text) != null) return false
+        val shownLen = NoteePaneText.Quote.linesOf(raw)?.textOf(raw)?.let { parseNoteeInline(it, valueOf).text.length }
+            ?: return false
+        noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, offset, valueOf)?.let { it >= shownLen } == true
+    }
+    is NoteeBlock.ItemList -> {
+        if (block.items.isEmpty()) return false
+        val lastIdx = block.items.lastIndex
+        val kind = NoteePaneText.ListItem(lastIdx)
+        val shownLen = kind.linesOf(raw)?.textOf(raw)?.let { parseNoteeInline(it, valueOf).text.length }
+            ?: return false
+        offset >= block.items[lastIdx].start &&
+            noteeShownCaretInBlock(block.start, raw, kind, offset, valueOf)?.let { it >= shownLen } == true
+    }
+    is NoteeBlock.Paragraph -> {
+        if (hasAttachmentEmbedLine(raw)) return false
+        val shownLen = parseNoteeInline(raw, valueOf).text.length
+        noteeShownCaretInBlock(block.start, raw, null, offset, valueOf)?.let { it >= shownLen } == true
+    }
+    else -> false
+}
+
+private fun slicePartialBlockTail(
+    block: NoteeBlock,
+    raw: String,
+    minSource: Int,
+    valueOf: ((String) -> NoteeShownValue)?,
+): String? = when (block) {
+    is NoteeBlock.Paragraph -> if (hasAttachmentEmbedLine(raw)) null else {
+        val shown = parseNoteeInline(raw, valueOf).text
+        val caret = noteeShownCaretInBlock(block.start, raw, null, minSource, valueOf) ?: return null
+        if (caret in 1 until shown.length) noteeInlineRawSlice(raw, caret, shown.length, valueOf) else null
+    }
+    is NoteeBlock.Title -> {
+        val text = NoteePaneText.Title.linesOf(raw)?.textOf(raw) ?: return null
+        val shown = parseNoteeInline(text, valueOf).text
+        val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.Title, minSource, valueOf) ?: return null
+        if (caret in 1 until shown.length) noteeInlineRawSlice(text, caret, shown.length, valueOf) else null
+    }
+    is NoteeBlock.Quote -> if (readNoteeCallout(block.text) != null) null else {
+        val text = NoteePaneText.Quote.linesOf(raw)?.textOf(raw) ?: return null
+        val shown = parseNoteeInline(text, valueOf).text
+        val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, minSource, valueOf) ?: return null
+        if (caret in 1 until shown.length) noteeInlineRawSlice(text, caret, shown.length, valueOf) else null
+    }
+    else -> null
+}
+
+private fun slicePartialBlockHead(
+    block: NoteeBlock,
+    raw: String,
+    maxSource: Int,
+    valueOf: ((String) -> NoteeShownValue)?,
+): String? = when (block) {
+    is NoteeBlock.Paragraph -> if (hasAttachmentEmbedLine(raw)) null else {
+        val shown = parseNoteeInline(raw, valueOf).text
+        val caret = noteeShownCaretInBlock(block.start, raw, null, maxSource, valueOf) ?: return null
+        if (caret in 1 until shown.length) noteeInlineRawSlice(raw, 0, caret, valueOf) else null
+    }
+    is NoteeBlock.Title -> {
+        val text = NoteePaneText.Title.linesOf(raw)?.textOf(raw) ?: return null
+        val shown = parseNoteeInline(text, valueOf).text
+        val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.Title, maxSource, valueOf) ?: return null
+        if (caret in 1 until shown.length) noteeInlineRawSlice(text, 0, caret, valueOf) else null
+    }
+    is NoteeBlock.Quote -> if (readNoteeCallout(block.text) != null) null else {
+        val text = NoteePaneText.Quote.linesOf(raw)?.textOf(raw) ?: return null
+        val shown = parseNoteeInline(text, valueOf).text
+        val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, maxSource, valueOf) ?: return null
+        if (caret in 1 until shown.length) noteeInlineRawSlice(text, 0, caret, valueOf) else null
+    }
+    else -> null
+}
+
 private fun renderCopiedBlocks(
     note: String,
     blocks: List<NoteeBlock>,
@@ -398,12 +597,24 @@ private fun replaceInScope(
     val leftKeep = if (startBlock != null && cutStart > startBlock.start) {
         trimBlockTail(note, startBlock, cutStart, valueOf)
     } else null
-    val actualReplaceStart = if (leftKeep != null) startBlock!!.start else cutStart
+    val actualReplaceStart = when {
+        leftKeep != null -> startBlock!!.start
+        startBlock != null && cutStart > startBlock.start &&
+            startsAtOrBeforeVisibleStart(startBlock, note.substring(startBlock.start, startBlock.end), cutStart, valueOf) ->
+            startBlock.start
+        else -> cutStart
+    }
 
     val rightKeep = if (endBlock != null && cutEnd < endBlock.end) {
         trimBlockHead(note, endBlock, cutEnd, valueOf)
     } else null
-    val actualReplaceEnd = if (rightKeep != null) endBlock!!.end else cutEnd
+    val actualReplaceEnd = when {
+        rightKeep != null -> endBlock!!.end
+        endBlock != null && cutEnd < endBlock.end &&
+            endsAtOrAfterVisibleEnd(endBlock, note.substring(endBlock.start, endBlock.end), cutEnd, valueOf) ->
+            endBlock.end
+        else -> cutEnd
+    }
 
     val middle = if (replacement.isEmpty()) {
         ""
