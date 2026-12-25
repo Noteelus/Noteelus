@@ -22,7 +22,8 @@ private fun jsSevenZipListEntries(
             try {
                 if (!window.__noteelusSevenZipLoader) {
                     window.__noteelusSevenZipLoader = (async function() {
-                        var mod = await import('./vendor/sevenzip/7zz.es6.js');
+                        var sevenZipUrl = './vendor/sevenzip/' + '7zz.es6.js';
+                        var mod = await import(/* webpackIgnore: true */ sevenZipUrl);
                         var resp = await fetch('./vendor/sevenzip/7zz.wasm');
                         if (!resp.ok) throw new Error('7zz.wasm HTTP ' + resp.status);
                         var wasmBuf = await resp.arrayBuffer();
@@ -64,7 +65,8 @@ private fun jsSevenZipExtractEntry(
             try {
                 if (!window.__noteelusSevenZipLoader) {
                     window.__noteelusSevenZipLoader = (async function() {
-                        var mod = await import('./vendor/sevenzip/7zz.es6.js');
+                        var sevenZipUrl = './vendor/sevenzip/' + '7zz.es6.js';
+                        var mod = await import(/* webpackIgnore: true */ sevenZipUrl);
                         var resp = await fetch('./vendor/sevenzip/7zz.wasm');
                         if (!resp.ok) throw new Error('7zz.wasm HTTP ' + resp.status);
                         var wasmBuf = await resp.arrayBuffer();

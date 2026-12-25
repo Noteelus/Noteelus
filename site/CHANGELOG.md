@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.299] - 2026-12-25
+- Comic book reader: open `.cbz`, `.cbr` (RAR4 and RAR5), `.cb7`, and `.cbt` archives directly in Noteelus on Mac, Windows, Linux, Android, iOS, and Noteelus Anywhere, plus an alternative **Read as comic** mode on any PDF attachment (classic PDF viewing stays the default).
+- Comic reader controls: single page, smart double-page spreads (cover alone, automatic wide spread detection, manual page pairing shift), Western LTR and Manga RTL (auto-detected from `ComicInfo.xml`), continuous vertical Webtoon strip, Fit Page / Width / Height / 100%, magnifying loupe (`Z`), hover scrubber and filmstrip drawer, all-pages grid (`G`), GPU brightness/contrast/gamma and 90° rotation, multiple bookmarks (`B`), `ComicInfo.xml` details (`I`), and direct note bridges (crop a panel or insert a page into a note).
+- Media > Comic Library: switch Media into **Comic Library** mode with a Continue Reading shelf, Series stacks and flat Grid views, All/Reading/Unread/Read filters, editable title/series/issue/Manga metadata, manual PDF opt-in, automatic Next/Previous issue navigation, and cross-device reading progress sync (Room, Google Drive, LAN, and encrypted AES-GCM sidecar inside locked containers).
+- Drive Online-Only & Tiny Noteelus: comic covers sync as lightweight posters, `.cbz`/`.cbt` stream page-by-page over HTTP Range, `.cbr`/`.cb7`/`.pdf` download with a live progress bar, and OS-opened comic files launch directly in Tiny Noteelus with folder sibling navigation and one-click import into Noteelus.
+
 ## [1.0.298] - 2026-12-25
 - Drive sharing: public Drive shares (including folders without Noteelus and Noteelus links) now sync across all your devices. The shared globe icon, Settings > Sharing, and the Share menu stay in sync on Android, iPhone, iPad, Mac, Windows, Linux, and Noteelus Anywhere when a share is created, switched, or stopped on another device.
 

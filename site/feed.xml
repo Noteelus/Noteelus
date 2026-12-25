@@ -8,6 +8,13 @@
   <updated>2026-12-25T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.299</id>
+    <title>Noteelus v1.0.299</title>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.299"/>
+    <summary type="text">- Comic book reader: open .cbz, .cbr (RAR4 and RAR5), .cb7, and .cbt archives directly in Noteelus on Mac, Windows, Linux, Android, iOS, and Noteelus Anywhere, plus an alternative Read as comic mode on any PDF attachment (classic PDF viewing stays the default). - Comic reader controls: single page, smart double-page spreads (cover alone, automatic wide spread detection, manual page pairing shift), Western LTR and Manga RTL (auto-detected from ComicInfo.xml), continuous vertical Webtoon strip, Fit Page / Width / Height / 100%, magnifying loupe (Z), hover scrubber and filmstrip drawer, all-pages</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.298</id>
     <title>Noteelus v1.0.298</title>
     <updated>2026-12-25T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-21T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.262"/>
     <summary type="text">- Added a freehand Pen (Dessiner) drawing tool to the desktop screenshot Annotation Editor, with smooth quadratic curve rendering, single-click dot placement, full stroke size and color support, Undo/Redo, and matching Skia PNG export. - Decluttered Files (Fichiers) gallery tiles: removed the redundant hover expand icon, rotated the tile menu icon into vertical three dots (⋮) stacked cleanly underneath the top-right selection circle, and arranged top-left status badges (🔒, ☁️, 0 note, duplicates) horizontally so they never overlap card icons.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.261</id>
-    <title>Noteelus v1.0.261</title>
-    <updated>2026-12-21T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.261"/>
-    <summary type="text">- Made the desktop screenshot Annotation Editor window freely movable by dragging its top toolbar grip, margins, or footer bar without interfering with tool buttons or canvas drawing. - Added a direct Enregistrer… (⌘S / Ctrl+S) action in the Annotation Editor footer to export the annotated screenshot straight to any folder on your computer while keeping the editor open. - Added an Éditer button to the desktop clipboard expanded image preview so images opened from the tray/clipboard hover preview can be annotated directly in the Annotation Editor.</summary>
   </entry>
 </feed>
