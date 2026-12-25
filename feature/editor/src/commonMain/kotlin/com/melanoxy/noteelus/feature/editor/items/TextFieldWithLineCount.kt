@@ -88,7 +88,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import com.melanoxy.noteelus.core.notee.noteeLineEndOf
+import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
@@ -603,10 +606,30 @@ fun TextFieldWithLineCount(
     // keyboard before the field, and Gboard undoes a letter of its own with Ctrl+Z: the shortcut is
     // taken before it there. A desktop has no such step and takes it in the preview
     // The list of choices goes first: while it shows, the arrows, Enter, Tab and Esc are its own
+    val clipboardManager = LocalClipboardManager.current
+    val pasteRawFromPane: () -> Boolean = {
+        val raw = if (readOnly) null else NoteeCopiedPaneSelection.rawSource
+        if (raw == null) false else {
+            val clipText = runCatching { clipboardManager.getText()?.text }.getOrNull()
+            if (clipText == null || clipText != NoteeCopiedPaneSelection.shownText) false else {
+                val current = newestValue()
+                val normalized = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\n", noteeLineEndOf(current.text))
+                val sel = current.selection
+                val next = TextFieldValue(
+                    text = current.text.replaceRange(sel.min, sel.max, normalized),
+                    selection = TextRange(sel.min + normalized.length),
+                    composition = null,
+                )
+                if (onStep != null) onStep { next } else guardedKeyChange(next)
+                true
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .onInterceptKeyBeforeSoftKeyboard { takeShortcut(it) || takeSelectAll(it) }
-            .onPreviewKeyEvent { menu?.onKey(it) == true || takeEsc(it) || takeShortcut(it) || takeSelectAll(it) || it.isPasteKey() && onPasteFiles() }
+            .onPreviewKeyEvent { menu?.onKey(it) == true || takeEsc(it) || takeShortcut(it) || takeSelectAll(it) || it.isPasteKey() && (onPasteFiles() || pasteRawFromPane()) }
             // The whole editor takes files, also under the last line of a short note, where they
             // go at the end. The pointer is read in the text's own place, wherever it is scrolled
             .onGloballyPositioned { fileDrop.area = it }

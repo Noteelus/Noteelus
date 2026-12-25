@@ -160,6 +160,20 @@ class PaneTextMenus {
         typedSources -= source
     }
 
+    // Paste interceptors registered by focused pane text fields so right-click Coller preserves
+    // lossless Notee source when pasting content copied from the rendered view.
+    private val pasteHandlers = mutableListOf<() -> Boolean>()
+
+    fun addPasteHandler(handler: () -> Boolean) {
+        pasteHandlers += handler
+    }
+
+    fun removePasteHandler(handler: () -> Boolean) {
+        pasteHandlers -= handler
+    }
+
+    fun handlePaste(): Boolean = pasteHandlers.any { it() }
+
     // The entries of what is under the pointer, then those of the text being typed in, then those
     // of the first text that has something to offer now, as Couper, Copier and Coller, in groups
     fun entriesNow(at: Offset? = null): PaneTextEntries {

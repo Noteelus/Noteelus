@@ -87,6 +87,7 @@ data class CompositionUiState(
     val searchBarEditorUiState: () -> SearchBarEditorUiState? = { null },
     // Note-wide selection actions in the rendered pane (Cmd/Ctrl+A, Shift+click, drag across blocks)
     val onCopyPaneSelection: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null },
+    val onCopyPaneSelectionHtml: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null },
     val onReplacePaneSelection: (
         expectedText: String,
         expectedRemoteRevision: Long,

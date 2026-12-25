@@ -13,6 +13,11 @@ interface SystemClipboard {
     // Copies a keychain secret with platform-concealed / transient markers when supported
     fun copySensitive(text: String) = copy(text)
 
+    // Copies plain text alongside an HTML representation so pasting into rich editors (Notes, Mail,
+    // Docs, Word, Slack) preserves formatting while plain-text targets read text().
+    // Returns true if the platform clipboard was updated with both representations.
+    fun copyRich(text: String, html: String): Boolean = false
+
     // Read only by the app in front (Android 10 and later): text() is then null in the background,
     // whatever the clipboard holds. Elsewhere null means it holds no text
     val isReadOnlyInFront: Boolean get() = false

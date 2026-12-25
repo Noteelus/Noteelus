@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.core.common.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.core.common.mapSelectionRangeAcrossDiff
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
@@ -134,7 +135,9 @@ internal class PaneNoteSelection {
     var builtProvider: () -> PaneBuiltText? = { null }
     var blocksProvider: () -> PaneBlocks? = { null }
     var clipboard: ClipboardManager? = null
+    var systemClipboard: SystemClipboard? = null
     var onCopyText: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null }
+    var onCopyHtml: (noteText: String, minSource: Int, maxSource: Int) -> String? = { _, _, _ -> null }
     var onReplaceText: (
         expectedText: String,
         expectedRemoteRevision: Long,
@@ -574,13 +577,19 @@ internal class PaneNoteSelection {
         val sel = active ?: return false
         if (sel.minSource >= sel.maxSource) return false
         val shown = onCopyText(sel.noteText, sel.minSource, sel.maxSource) ?: return false
+        val html = onCopyHtml(sel.noteText, sel.minSource, sel.maxSource)
         val raw = sel.noteText.substring(
             sel.minSource.coerceIn(0, sel.noteText.length),
             sel.maxSource.coerceIn(0, sel.noteText.length),
         )
         NoteeCopiedPaneSelection.record(shown, raw)
-        runCatching { clipboard?.setText(AnnotatedString(shown)) }
+        writeRichToClipboard(shown, html, systemClipboard, clipboard)
         return true
+    }
+
+    fun replaceRangeWithRaw(minSource: Int, maxSource: Int, raw: String): Boolean {
+        val built = builtProvider() ?: return false
+        return onReplaceText(built.text, built.remoteRevision, minSource, maxSource, raw, true, NoteeFocusRequest(0))
     }
 
     fun deleteSelection(): Boolean {

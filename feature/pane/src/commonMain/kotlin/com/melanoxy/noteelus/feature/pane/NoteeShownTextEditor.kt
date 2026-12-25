@@ -95,6 +95,10 @@ data class NoteeShownToolbar(
     val shownRangeOf: (expected: NoteePaneBlock, minSource: Int, maxSource: Int) -> TextRange? = { _, _, _ -> null },
     val shownCaretOf: (expected: NoteePaneBlock, sourceOffset: Int) -> Int? = { _, _ -> null },
     val onCursorChange: (startSource: Int, endSource: Int) -> Unit = { _, _ -> },
+    // Rich HTML & lossless raw Notee slice for copying inside this single block, plus inline raw paste.
+    val copyHtml: (expected: NoteePaneBlock, shownFrom: Int, shownTo: Int) -> String? = { _, _, _ -> null },
+    val copyRaw: (expected: NoteePaneBlock, shownFrom: Int, shownTo: Int) -> String? = { _, _, _ -> null },
+    val pasteRaw: (expected: NoteePaneBlock, shown: String, selection: TextRange, rawSource: String) -> NoteeShownWritten = { _, _, _, _ -> NoteeShownWritten.Refused },
 )
 
 // The link field open on a text of the pane: what it edits, and the selection of the shown text it
@@ -479,6 +483,29 @@ class NoteeShownTextEditor(
     fun onFocusLost() {
         if (isComposing) onValueChange(value.copy(composition = null))
         burst = null
+    }
+
+    // Pastes lossless raw inline Notee source at the current selection (when compatible with this block).
+    fun pasteRaw(rawSource: String): Boolean {
+        if (isComposing) onValueChange(value.copy(composition = null))
+        catchUp()
+        val toolbar = editing.toolbar ?: return false
+        val block = expected ?: return false
+        return when (val result = toolbar.pasteRaw(block, committed.text, committed.selection, rawSource)) {
+            is NoteeShownWritten.Written -> {
+                expected = result.block
+                editingAtLastWrite = editing
+                hasLocalWriteAhead = true
+                recentRemoteBeforeTexts.clear()
+                burst = null
+                val caret = (result.caret ?: committed.selection.max).coerceIn(0, result.shown.length)
+                committed = TextFieldValue(result.shown, TextRange(caret))
+                value = committed
+                true
+            }
+            NoteeShownWritten.Refused -> false
+            NoteeShownWritten.Stale -> { takeTheNote(); false }
+        }
     }
 
     // A key's rule rewrote the block this text is in, its text the same: the next key writes into

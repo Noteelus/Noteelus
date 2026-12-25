@@ -124,7 +124,17 @@ internal object NoteeTextContextMenu : TextContextMenu {
         val paneMenus = LocalPaneTextMenus.current
         if (paneMenus != null) {
             val latestLabels by rememberUpdatedState(labels)
-            val source = remember(textManager) { { textEntries(textManager, latestLabels, withSelectAll = false) } }
+            val source = remember(textManager, paneMenus) {
+                {
+                    textEntries(textManager, latestLabels, withSelectAll = false).map { item ->
+                        if (item.label == latestLabels.paste) {
+                            item.copy(onClick = { if (!paneMenus.handlePaste()) item.onClick() })
+                        } else {
+                            item
+                        }
+                    }
+                }
+            }
             DisposableEffect(paneMenus, source) {
                 paneMenus.add(source)
                 onDispose { paneMenus.remove(source) }

@@ -188,7 +188,10 @@ import com.melanoxy.noteelus.core.notee.noteeLineCountOf
 import com.melanoxy.noteelus.core.notee.NoteeCalloutType
 import com.melanoxy.noteelus.core.notee.NoteePaneText
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionCopiedText
+import com.melanoxy.noteelus.core.notee.noteePaneSelectionHtml
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionReplace
+import com.melanoxy.noteelus.core.notee.noteePaneTextRawSlice
+import com.melanoxy.noteelus.core.notee.noteePaneTextSliceHtml
 import com.melanoxy.noteelus.core.notee.noteeShownCaretInBlock
 import com.melanoxy.noteelus.core.notee.noteeShownRangeInBlock
 import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
@@ -1589,6 +1592,7 @@ class CompositionViewModel(
         builtTextStateFlow = _builtText.asStateFlow(),
         searchBarEditorUiState = { noteEditorSession.searchBarEditorUiState },
         onCopyPaneSelection = ::copyPaneSelection,
+        onCopyPaneSelectionHtml = ::copyPaneSelectionHtml,
         onReplacePaneSelection = ::replacePaneSelection,
         onPasteTextInPane = ::pasteTextInPane,
         onUndoPane = { noteEditorSession.undo(noteEditorSession.editorStateFlow.value.bufferId) },
@@ -1898,6 +1902,12 @@ class CompositionViewModel(
         val state = noteEditorSession.editorStateFlow.value
         val shown = endParagraph?.takeIf { it.bufferId == state.bufferId }?.shown
         return noteePaneSelectionCopiedText(noteText, minSource, maxSource, shown?.let { it::of })
+    }
+
+    private fun copyPaneSelectionHtml(noteText: String, minSource: Int, maxSource: Int): String? {
+        val state = noteEditorSession.editorStateFlow.value
+        val shown = endParagraph?.takeIf { it.bufferId == state.bufferId }?.shown
+        return noteePaneSelectionHtml(noteText, minSource, maxSource, shown?.let { it::of })
     }
 
     private fun replacePaneSelection(
@@ -4337,6 +4347,14 @@ class CompositionViewModel(
                     )
                 },
                 insertAfterLine = calls.of3(key, "insert after line") { expected, line, asBlock -> insertAfterLine(bufferId, expected, line, asBlock) },
+                pasteRaw = calls.of4(key, "paste raw") { expected, shownText, selection, rawSource ->
+                    itemsKept.touched(key)
+                    paneTextWriter.pasteRaw(
+                        bufferId, kind = null, expected, shownText, selection, rawSource, shown::of,
+                        styled = { source -> noteeEditableText(source, shown::of, colors) },
+                        writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text, lines.revision) },
+                    )
+                },
             ),
             onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
                 if (hasFocus) {
@@ -4459,6 +4477,9 @@ class CompositionViewModel(
                 sourceOffsetOf = toolbar.sourceOffsetOf,
                 textKey = toolbar.textKey,
                 shownRangeOf = toolbar.shownRangeOf,
+                copyHtml = toolbar.copyHtml,
+                copyRaw = toolbar.copyRaw,
+                pasteRaw = toolbar.pasteRaw,
             )
         }
         val editing = opened.copy(toolbar = toolbar)
@@ -4578,6 +4599,10 @@ class CompositionViewModel(
             },
             // Code is typed as it is: a mark there would be text
             takesMarks = !kind.isPlain,
+            pasteRaw = calls.of4(owner, "$key/paste raw") { expected, shownText, selection, rawSource ->
+                itemsKept.touched(owner)
+                paneTextWriter.pasteRaw(bufferId, kind, expected, shownText, selection, rawSource, shown::of, styled)
+            },
         ),
         blockNow = calls.of0(owner, "$key/block") { block },
     )
@@ -4595,6 +4620,7 @@ class CompositionViewModel(
         format: (NoteePaneBlock, String, TextRange, Boolean, (TextAndSelection) -> TextAndSelection) -> NoteeShownWritten,
         insertAfterLine: ((NoteePaneBlock, Int, (TextAndSelection, Int) -> TextAndSelection) -> Boolean)? = null,
         takesMarks: Boolean = true,
+        pasteRaw: (NoteePaneBlock, String, TextRange, String) -> NoteeShownWritten = { _, _, _, _ -> NoteeShownWritten.Refused },
     ) = NoteeShownToolbar(
         bufferId = bufferId,
         format = format,
@@ -4618,6 +4644,13 @@ class CompositionViewModel(
         onCursorChange = calls.of2(owner, "${prefix}cursor change") { startSource: Int, endSource: Int ->
             noteEditorSession.updatePaneCursor(bufferId, startSource, endSource)
         },
+        copyHtml = calls.of3(owner, "${prefix}copy html") { expected: NoteePaneBlock, shownFrom: Int, shownTo: Int ->
+            noteePaneTextSliceHtml(expected.text, kind, shownFrom, shownTo, shown::of)
+        },
+        copyRaw = calls.of3(owner, "${prefix}copy raw") { expected: NoteePaneBlock, shownFrom: Int, shownTo: Int ->
+            noteePaneTextRawSlice(expected.text, kind, shownFrom, shownTo, shown::of)
+        },
+        pasteRaw = pasteRaw,
     )
 
     // ---- THE TOOLBAR IN THE PANE (lot 6k) ----

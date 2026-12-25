@@ -112,6 +112,11 @@ import com.melanoxy.noteelus.core.notee.NoteeCellRect
 import com.melanoxy.noteelus.core.notee.NoteeColor
 import com.melanoxy.noteelus.feature.pane.tint
 import com.melanoxy.noteelus.core.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
+import com.melanoxy.noteelus.feature.pane.noteeTableSelectionHtml
+import com.melanoxy.noteelus.feature.pane.writeRichToClipboard
+import com.melanoxy.noteelus.core.platform.SystemClipboard
+import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.core.notee.noteeCopiedCells
 import com.melanoxy.noteelus.core.notee.noteePastedCells
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
@@ -280,6 +285,7 @@ fun NoteeTable(
     val latestUiState = rememberUpdatedState(uiState)
     val menus = LocalPaneMenuScope.current?.menus
     val clipboard = LocalClipboardManager.current
+    val systemClipboard = currentKoinScope().getOrNull<SystemClipboard>()
     // The system may refuse to open its clipboard: nothing is pasted then
     fun clipboardText(): String? = runCatching { clipboard.getText()?.text }.getOrNull()?.takeIf { it.isNotEmpty() }
 
@@ -319,11 +325,13 @@ fun NoteeTable(
             (rect.left..rect.right).map { column -> latest.rows.getOrNull(row)?.getOrNull(column)?.text.orEmpty() }
         }
         val text = noteeCopiedCells(shown)
+        val html = noteeTableSelectionHtml(rect, latest)
+        NoteeCopiedPaneSelection.clear()
         NoteeCopiedCellColours.text = text
         NoteeCopiedCellColours.colours = (rect.top..rect.bottom).map { row ->
             (rect.left..rect.right).map { column -> latest.backgrounds.getOrNull(row)?.getOrNull(column) }
         }
-        runCatching { clipboard.setText(AnnotatedString(text)) }
+        writeRichToClipboard(text, html, systemClipboard, clipboard)
     }
 
     fun paste(at: Pair<Int, Int>, text: String) {

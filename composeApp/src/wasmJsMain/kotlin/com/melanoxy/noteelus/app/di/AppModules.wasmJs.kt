@@ -57,6 +57,7 @@ import com.melanoxy.noteelus.data.notes.vault.SealedFileOpener
 import com.melanoxy.noteelus.data.notes.vault.SealedSoundPlayer
 import com.melanoxy.noteelus.data.notes.vault.SealedVideoPlayer
 import com.melanoxy.noteelus.core.platform.SystemClipboard
+import com.melanoxy.noteelus.core.platform.writeNativeRichClipboard
 import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import io.ktor.client.engine.js.Js
 import org.koin.dsl.module
@@ -100,6 +101,11 @@ private class WebSystemClipboard : SystemClipboard {
     override fun copy(text: String) {
         lastCopied = text
         jsCopyToClipboard(text)
+    }
+
+    override fun copyRich(text: String, html: String): Boolean {
+        lastCopied = text
+        return writeNativeRichClipboard(text, html)
     }
 }
 

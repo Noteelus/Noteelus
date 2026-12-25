@@ -115,6 +115,9 @@ class TableSelectionTest {
         scene.pressKey(Key.C, withCommandKey = true)
         app.waitUntil("the cells are copied, the clipboard holds '${clipboard.text}'") { clipboard.text != null }
         assertEquals("Musée\t12\t24\nCafé\t3\t", clipboard.text)
+        val tableHtml = app.clipboard.copiedHtml
+        assertTrue(tableHtml != null && tableHtml.contains("<table"), "Expected HTML table, got: $tableHtml")
+        assertTrue(tableHtml.contains("Musée") && tableHtml.contains("Café") && tableHtml.contains("24"), "Expected cell values in HTML: $tableHtml")
         assertEquals(note, app.editorText, "a copy writes nothing")
     }
 

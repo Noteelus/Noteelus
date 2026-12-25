@@ -29,6 +29,11 @@ class AndroidSystemClipboard(context: Context) : SystemClipboard {
 
     override fun copySensitive(text: String) = copy(text)
 
+    override fun copyRich(text: String, html: String): Boolean {
+        manager.setPrimaryClip(ClipData.newHtmlText("", text, html))
+        return true
+    }
+
     // The description says when the text was copied, and reading it shows no message: a text copied
     // before the container was opened is not read, so that the system does not say « Noteelus a collé
     // depuis le presse-papiers » for a text that cannot hold anything of it

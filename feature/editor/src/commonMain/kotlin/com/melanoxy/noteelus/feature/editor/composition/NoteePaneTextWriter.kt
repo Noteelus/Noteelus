@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.noteeChangeOf
 import com.melanoxy.noteelus.core.notee.noteePaneFormatEditOf
+import com.melanoxy.noteelus.core.notee.noteePaneRawPasteEditOf
 import com.melanoxy.noteelus.core.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.parseNoteeInline
@@ -173,6 +174,43 @@ class NoteePaneTextWriter(private val session: NoteEditorSession) {
             // What the field shows is not what the note shows: it takes the note's text again
             if (text == null || parseNoteeInline(text, valueOf).text != shown) return@writeIntoResolvedBlockOfNoteWithVersion null
             val edit = noteePaneFormatEditOf(note, resolved.start, current, kind, selection, function, valueOf, blocksCache::blocksOf, writesText)
+            if (edit == null) {
+                result = NoteeShownWritten.Refused
+                return@writeIntoResolvedBlockOfNoteWithVersion null
+            }
+            val (block, newText, caret) = edit
+            result = NoteeShownWritten.Written(NoteePaneBlock(resolved.start, block, session.currentRemoteRevision()).also(writing), styled(newText), caret)
+            listOf(noteeChangeOf(current, block).let { NoteeEdit(it.start, it.end, it.text) })
+        }
+        return when (val r = result) {
+            is NoteeShownWritten.Written -> if (written == null) NoteeShownWritten.Stale else NoteeShownWritten.Written(
+                r.block.withTextVersion(written.second),
+                r.shown,
+                r.caret,
+            )
+            else -> r
+        }
+    }
+
+    // Pastes raw inline Notee source copied from the rendered view into this block, preserving
+    // inline formatting and making the paste one Undo step. Returns Refused when multi-block or incompatible.
+    fun pasteRaw(
+        bufferId: Long,
+        kind: NoteePaneText?,
+        expected: NoteePaneBlock,
+        shown: String,
+        selection: TextRange,
+        rawSource: String,
+        valueOf: (String) -> NoteeShownValue,
+        styled: (String) -> AnnotatedString,
+        writing: (NoteePaneBlock) -> Unit = {},
+    ): NoteeShownWritten {
+        if (kind?.isPlain == true || rawSource.isEmpty()) return NoteeShownWritten.Refused
+        var result: NoteeShownWritten = NoteeShownWritten.Stale
+        val written = session.writeIntoResolvedBlockOfNoteWithVersion(bufferId, expected, kind = EditKind.Step) { note, resolved, current ->
+            val text = if (kind == null) current else kind.linesOf(current)?.textOf(current)
+            if (text == null || parseNoteeInline(text, valueOf).text != shown) return@writeIntoResolvedBlockOfNoteWithVersion null
+            val edit = noteePaneRawPasteEditOf(note, resolved.start, current, kind, selection.min, selection.max, rawSource, valueOf, blocksCache::blocksOf)
             if (edit == null) {
                 result = NoteeShownWritten.Refused
                 return@writeIntoResolvedBlockOfNoteWithVersion null

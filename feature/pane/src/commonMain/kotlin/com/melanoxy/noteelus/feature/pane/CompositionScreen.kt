@@ -87,6 +87,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
+import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.isFindOrReplaceShortcut
 import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
@@ -220,6 +221,7 @@ fun CompositionScreen(
         }
     }
     val clipboardManager = LocalClipboardManager.current
+    val systemClipboard = currentKoinScope().getOrNull<SystemClipboard>()
     // Closed at the lock of a container, before its key goes. Remembered rather than an effect, so
     // that the pane composes nothing more for it
     remember(compositionUiState) { LargeViewerLocks(compositionUiState, largeViewer, paneSelection) }
@@ -619,7 +621,9 @@ fun CompositionScreen(
         paneSelection.builtProvider = { compositionUiState.builtTextStateFlow.value }
         paneSelection.blocksProvider = { paneBlocks }
         paneSelection.clipboard = clipboardManager
+        paneSelection.systemClipboard = systemClipboard
         paneSelection.onCopyText = compositionUiState.onCopyPaneSelection
+        paneSelection.onCopyHtml = compositionUiState.onCopyPaneSelectionHtml
         paneSelection.onReplaceText = compositionUiState.onReplacePaneSelection
         paneSelection.onPasteTextInPane = compositionUiState.onPasteTextInPane
         paneSelection.onDeleteBlock = paneBlocks.onDelete

@@ -80,6 +80,7 @@ class PaneNoteSelectionTest {
 
     private fun openPaneScene(): TestScene = paneScene ?: TestScene {
         CompositionLocalProvider(
+            LocalClipboard provides nativeClipboard,
             LocalClipboardManager provides clipboardManager,
             LocalUriHandler provides platformUriHandler,
         ) {
@@ -95,6 +96,7 @@ class PaneNoteSelectionTest {
         CompositionLocalProvider(
             LocalAppConfiguration provides AppConfiguration(700.dp, 420.dp),
             LocalClipboard provides nativeClipboard,
+            LocalClipboardManager provides clipboardManager,
         ) {
             NoteeTheme {
                 EditorScreen(
@@ -518,5 +520,80 @@ class PaneNoteSelectionTest {
         clipboardManager.text = "Remplacement collé"
         scene.pressKey(Key.V, withControlKey = true)
         app.waitForEditorText("Préfixe — Intro distante\n\nRemplacement collé")
+    }
+
+    @Test
+    fun copyInPrettyViewWritesStyledHtmlAndPreservesStylesOnPasteInPaneAndRawEditor() = runBlocking {
+        val scene = openPaneScene()
+        val note = "Bonjour **gras** et :red[rouge] [lien](https://example.com)\n\nAutre paragraphe"
+        openNote(note)
+        app.waitUntil("styled paragraph drawn") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Bonjour gras et rouge lien" } &&
+                scene.texts.any { it.first == "Autre paragraphe" }
+        }
+
+        // 1. Multi-block copy (Cmd/Ctrl+A + C) writes styled HTML alongside plain text
+        scene.pressKey(Key.A, withControlKey = true)
+        scene.renderFrame()
+        scene.pressKey(Key.C, withControlKey = true)
+        scene.renderFrame()
+        assertEquals("Bonjour gras et rouge lien\n\nAutre paragraphe", clipboardManager.text)
+        val wholeHtml = app.clipboard.copiedHtml
+        assertTrue(wholeHtml != null && wholeHtml.contains("<strong>gras</strong>"), "Expected bold HTML, got: $wholeHtml")
+        assertTrue(wholeHtml.contains("#EA312C"), "Expected red color HTML, got: $wholeHtml")
+        assertTrue(wholeHtml.contains("href=\"https://example.com\""), "Expected link HTML, got: $wholeHtml")
+
+        // 2. Single-block selection inside first paragraph ("gras et rouge lien") -> rich HTML + lossless raw paste
+        val targetShown = "Bonjour gras et rouge lien"
+        val pBounds = scene.texts.first { it.first == targetShown }.second
+        scene.clickAt(pBounds.left + 10f, pBounds.center.y)
+        app.waitUntil("paragraph focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == targetShown
+        }
+        val selStart = charCenterInScene(scene, targetShown, "Bonjour ".length)
+        val selEnd = afterCharInScene(scene, targetShown, targetShown.length)
+        scene.clickAt(selStart.x, selStart.y)
+        scene.renderFrame()
+        scene.shiftClickAt(selEnd.x, selEnd.y)
+        scene.renderFrame()
+        app.clipboard.copiedHtml = null
+        scene.pressKey(Key.C, withCommandKey = true)
+        app.waitUntil("single-block rich copy completed") {
+            scene.renderFrame()
+            app.clipboard.copiedHtml != null
+        }
+        val inlineHtml = app.clipboard.copiedHtml!!
+        assertTrue(inlineHtml.contains("<strong>gras</strong>"), "Expected inline bold HTML, got: $inlineHtml")
+        assertTrue(inlineHtml.contains("#EA312C"), "Expected inline red color HTML, got: $inlineHtml")
+        assertTrue(inlineHtml.contains("href=\"https://example.com\""), "Expected inline link HTML, got: $inlineHtml")
+        assertEquals("gras et rouge lien", NoteeCopiedPaneSelection.shownText)
+        assertEquals("**gras** et :red[rouge] [lien](https://example.com)", NoteeCopiedPaneSelection.rawSource)
+        clipboardManager.text = "gras et rouge lien"
+
+        // Paste inline right after "Autre " (where ** opens cleanly) keeps bold, color, and link!
+        val secondMidPos = afterCharInScene(scene, "Autre paragraphe", "Autre ".length)
+        scene.clickAt(secondMidPos.x, secondMidPos.y)
+        app.waitUntil("second paragraph focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Autre paragraphe"
+        }
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText(
+            "Bonjour **gras** et :red[rouge] [lien](https://example.com)\n\nAutre **gras** et :red[rouge] [lien](https://example.com)paragraphe"
+        )
+
+        // Paste into a fresh empty note in the raw editor also inserts the lossless Notee source!
+        val edScene = openEditorScene()
+        openNote("")
+        app.waitUntil("raw editor ready") {
+            edScene.renderFrame()
+            app.editorViewModel.editorUiState.editorStateFlow.value.textFieldValue.text == ""
+        }
+        edScene.clickAt(80f, 80f)
+        edScene.renderFrame()
+        edScene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText("**gras** et :red[rouge] [lien](https://example.com)")
     }
 }

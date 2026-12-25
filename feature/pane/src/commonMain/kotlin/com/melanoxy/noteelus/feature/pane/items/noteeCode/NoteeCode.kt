@@ -54,10 +54,15 @@ import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Copy
 import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
+import com.melanoxy.noteelus.core.notee.noteeCodeHtml
+import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.feature.pane.LocalPaneSearch
 import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
 import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
 import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
+import com.melanoxy.noteelus.feature.pane.writeRichToClipboard
+import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.EditorStyle
 import com.melanoxy.noteelus.core.designsystem.theme.LocalEditorFont
@@ -175,6 +180,7 @@ private fun NoteeCodeBox(
     }
     val latestCode by rememberUpdatedState(codeText)
     val clipboardManager = LocalClipboardManager.current
+    val systemClipboard = currentKoinScope().getOrNull<SystemClipboard>()
 
     Box(
         modifier = modifier.then(
@@ -198,7 +204,8 @@ private fun NoteeCodeBox(
                 visible = isHovered || justCopied,
                 copied = justCopied,
                 onCopy = {
-                    runCatching { clipboardManager.setText(AnnotatedString(latestCode)) }
+                    NoteeCopiedPaneSelection.clear()
+                    writeRichToClipboard(latestCode, noteeCodeHtml(latestCode), systemClipboard, clipboardManager)
                     copyCount++
                 },
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),

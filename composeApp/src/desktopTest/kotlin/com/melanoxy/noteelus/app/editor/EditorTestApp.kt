@@ -393,6 +393,7 @@ class EditorTestApp(
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }
                 single<NoteSharer> { noteSharer }
+                single<com.melanoxy.noteelus.core.platform.SystemClipboard> { clipboard }
                 single<com.melanoxy.noteelus.core.platform.EmailComposer> { emailComposer }
                 single<FileOpener> {
                     if (vault != null) com.melanoxy.noteelus.data.notes.vault.SealedFileOpener(fileOpener) { vault } else fileOpener

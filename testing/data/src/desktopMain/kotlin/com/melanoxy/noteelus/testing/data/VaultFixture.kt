@@ -40,12 +40,20 @@ const val PASSWORD = "pain-et-lait"
 // The clipboard of a test: what was copied, and whether the lock emptied it
 class FakeClipboard : SystemClipboard {
     @Volatile var copied: String? = null
+    @Volatile var copiedHtml: String? = null
     override fun text(): String? = copied
     override fun clear() {
         copied = null
+        copiedHtml = null
     }
     override fun copy(text: String) {
         copied = text
+        copiedHtml = null
+    }
+    override fun copyRich(text: String, html: String): Boolean {
+        copied = text
+        copiedHtml = html
+        return false
     }
 }
 

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.app.services
 
 import com.melanoxy.noteelus.core.platform.SystemClipboard
+import com.melanoxy.noteelus.core.platform.writeNativeRichClipboard
 import com.melanoxy.noteelus.core.filekit.core.platform.mac.foundation.Foundation
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary
@@ -29,6 +30,9 @@ class AwtSystemClipboard : SystemClipboard {
     override fun copy(text: String) {
         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
     }
+
+    override fun copyRich(text: String, html: String): Boolean =
+        writeNativeRichClipboard(text, html)
 
     override fun copySensitive(text: String) {
         if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") {

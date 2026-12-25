@@ -35,7 +35,10 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import com.melanoxy.noteelus.core.database.model.isPaneSelectionKey
+import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -139,6 +142,7 @@ internal fun NoteeTableCellField(
     }
     val latestToolbar by rememberUpdatedState(toolbar)
     val paneSelection = LocalPaneSelection.current
+    val clipboardManager = LocalClipboardManager.current
     // What the toolbar acts on while the cell has the focus
     val toolbarFocus = remember {
         object : NoteePaneFocus {
@@ -166,6 +170,20 @@ internal fun NoteeTableCellField(
             }
             // Cmd+B, Cmd+I and Cmd+U do what the toolbar's buttons do, and type nothing
             formatting != null -> { if (isDown) formatCell(formatting); true }
+            event.isPaneSelectionKey(Key.V) && run {
+                val raw = NoteeCopiedPaneSelection.rawSource
+                if (raw == null || '\n' in raw || '\r' in raw || '\t' in raw) false else {
+                    val clipText = runCatching { clipboardManager.getText()?.text }.getOrNull()
+                    if (clipText == null || clipText != NoteeCopiedPaneSelection.shownText) false else {
+                        val now = (typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))).copy(composition = null)
+                        val sel = now.selection
+                        val nextText = now.text.replaceRange(sel.min, sel.max, raw)
+                        val next = TextFieldValue(nextText, TextRange(sel.min + raw.length))
+                        typed = write(nextText, next)
+                        true
+                    }
+                }
+            } -> true
             event.toShortcut() == KeyShortcut.UNDO -> { onUndo(); typed = null; base = null; isRefused = false; true }
             event.toShortcut() == KeyShortcut.REDO -> { onRedo(); typed = null; base = null; isRefused = false; true }
             // The typed character of these keys too, so that no tab or line end reaches the text
