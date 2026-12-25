@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.300] - 2026-12-25
+- Library: **Library** now has its own dedicated bookshelf icon in the left rail, mobile/tablet drawer, and quick actions (`Shift+Cmd+D` on Mac and iPad, `Ctrl+Shift+D` elsewhere) with standalone search, direct comic/PDF import, scrollable reading-status filters, Series and Grid views, a Continue Reading shelf, and metadata editing with a direct link to the source note. **Media** returns to its original layout while continuing to open comic attachments directly.
+- Comic reader: horizontal swipes turn pages across all fit modes (respecting Manga right-to-left order), single tap cleanly shows or hides the HUD, top and bottom controls now use floating islands adapted to phones and desktops (with a dedicated Fit mode menu), and the end-of-issue banner is now a compact, dismissible floating pill.
+
 ## [1.0.299] - 2026-12-25
 - Comic book reader: open `.cbz`, `.cbr` (RAR4 and RAR5), `.cb7`, and `.cbt` archives directly in Noteelus on Mac, Windows, Linux, Android, iOS, and Noteelus Anywhere, plus an alternative **Read as comic** mode on any PDF attachment (classic PDF viewing stays the default).
 - Comic reader controls: single page, smart double-page spreads (cover alone, automatic wide spread detection, manual page pairing shift), Western LTR and Manga RTL (auto-detected from `ComicInfo.xml`), continuous vertical Webtoon strip, Fit Page / Width / Height / 100%, magnifying loupe (`Z`), hover scrubber and filmstrip drawer, all-pages grid (`G`), GPU brightness/contrast/gamma and 90° rotation, multiple bookmarks (`B`), `ComicInfo.xml` details (`I`), and direct note bridges (crop a panel or insert a page into a note).
