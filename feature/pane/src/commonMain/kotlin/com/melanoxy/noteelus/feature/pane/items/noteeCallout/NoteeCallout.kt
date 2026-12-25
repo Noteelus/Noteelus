@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.pane.items.noteeCallout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -12,16 +13,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.notee.NoteeCalloutType
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
 import com.melanoxy.noteelus.feature.pane.NoteeInlineText
 import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextController
 import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
 import com.melanoxy.noteelus.core.designsystem.theme.AmberGoldColor
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -54,6 +59,11 @@ fun NoteeCallout(
     menuKey: String? = null,
 ) {
 
+    val titleController = if (titleEditing != null) remember { NoteeShownTextController() } else null
+    val bodyController = if (textEditing != null) remember { NoteeShownTextController() } else null
+    val paneSelection = LocalPaneSelection.current
+    val barTarget = bodyController ?: titleController
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -61,17 +71,32 @@ fun NoteeCallout(
             .height(IntrinsicSize.Min)
     ) {
 
-        VerticalDivider(
+        Row(
             modifier = Modifier
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(1.dp)),
-            thickness = 8.dp,
-            color = type.color()
-        )
+                .then(
+                    if (barTarget == null) Modifier else Modifier.pointerInput(titleController, bodyController, paneSelection) {
+                        detectTapGestures {
+                            if (titleController?.isEditing != true && bodyController?.isEditing != true) {
+                                paneSelection?.clear()
+                                barTarget.startEditingAt()
+                            }
+                        }
+                    }
+                )
+        ) {
+            VerticalDivider(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(1.dp)),
+                thickness = 8.dp,
+                color = type.color()
+            )
 
-        Spacer(
-            modifier = Modifier.width(MediumPadding)
-        )
+            Spacer(
+                modifier = Modifier.width(MediumPadding)
+            )
+        }
 
         Column(
             modifier = Modifier.weight(1f)
@@ -82,11 +107,13 @@ fun NoteeCallout(
             val titleStyle = NoteeStyle().copy(color = type.color(), textAlign = TextAlign.Start, fontWeight = FontWeight.Bold)
             if (titleEditing != null) NoteeShownTextField(
                 text = title ?: AnnotatedString(""), style = titleStyle, editing = titleEditing, menuKey = menuKey, placeholder = typeName,
+                controller = titleController,
             ) else NoteeInlineText(text = title ?: typeName, style = titleStyle)
 
             val textStyle = NoteeStyle().copy(color = Notee.colors.text, textAlign = TextAlign.Start, fontWeight = FontWeight.Normal)
             if (textEditing != null) NoteeShownTextField(
-                text = text, style = textStyle, editing = textEditing, menuKey = menuKey, showsNothingWhenEmpty = true,
+                text = text, style = textStyle, editing = textEditing, menuKey = menuKey, showsNothingWhenEmpty = false,
+                controller = bodyController,
             ) else if (text.isNotEmpty()) NoteeInlineText(text = text, style = textStyle)
 
         }

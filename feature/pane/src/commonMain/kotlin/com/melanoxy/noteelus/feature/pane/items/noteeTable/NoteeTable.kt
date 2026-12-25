@@ -271,7 +271,10 @@ fun NoteeTable(
         }
     }
 
+    val paneSelection = LocalPaneSelection.current
+
     fun onSelectCell(cell: Pair<Int, Int>) {
+        paneSelection?.clear()
         pendingFocus = null
         editing = cell
         selection = null
@@ -280,7 +283,6 @@ fun NoteeTable(
     val isInPane = LocalPaneMenuScope.current != null && uiState.onAction != null
     // Where the table is in the pane, and the pane's texts: an arrow at its edge leaves it for one
     val paneCarets = LocalPaneCarets.current
-    val paneSelection = LocalPaneSelection.current
     val tablePlace = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val latestUiState = rememberUpdatedState(uiState)
     val menus = LocalPaneMenuScope.current?.menus
@@ -466,6 +468,7 @@ fun NoteeTable(
             } else {
                 NoteeInlineText(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .padding(bottom = MediumPadding)
                         .then(
                             if (canEditCaption) Modifier.pointerInput(Unit) {

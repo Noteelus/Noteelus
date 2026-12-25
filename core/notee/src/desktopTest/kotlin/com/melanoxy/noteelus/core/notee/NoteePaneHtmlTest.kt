@@ -138,4 +138,39 @@ class NoteePaneHtmlTest {
         )
         assertNull(refused)
     }
+
+    @Test
+    fun rawInlinePasteAtStyleBoundaryLandsOutsidePrecedingStyle() {
+        val (hlEdit, _) = assertNotNull(
+            noteeRawInlinePasteEdit(":hl[29/12/2026]", 10, 10, "*Lyon*"),
+        )
+        assertEquals(
+            ":hl[29/12/2026]*Lyon*",
+            ":hl[29/12/2026]".replaceRange(hlEdit.start, hlEdit.end, hlEdit.text),
+        )
+
+        val (hl2Edit, _) = assertNotNull(
+            noteeRawInlinePasteEdit(":hl[29/12/2026]", 10, 10, ":hl[26/12]"),
+        )
+        assertEquals(
+            ":hl[29/12/2026]:hl[26/12]",
+            ":hl[29/12/2026]".replaceRange(hl2Edit.start, hl2Edit.end, hl2Edit.text),
+        )
+
+        val (boldHlEdit, _) = assertNotNull(
+            noteeRawInlinePasteEdit("**17:22**", 5, 5, ":hl[26/12]"),
+        )
+        assertEquals(
+            "**17:22**:hl[26/12]",
+            "**17:22**".replaceRange(boldHlEdit.start, boldHlEdit.end, boldHlEdit.text),
+        )
+
+        val (boldSpacedEdit, _) = assertNotNull(
+            noteeRawInlinePasteEdit("**17:22**", 5, 5, " *Lyon*"),
+        )
+        assertEquals(
+            "**17:22** *Lyon*",
+            "**17:22**".replaceRange(boldSpacedEdit.start, boldSpacedEdit.end, boldSpacedEdit.text),
+        )
+    }
 }

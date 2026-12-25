@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -57,7 +58,9 @@ import com.melanoxy.noteelus.core.designsystem.theme.LocalDrawsPdf
 import com.melanoxy.noteelus.core.notee.noteeCodeHtml
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.feature.pane.LocalPaneSearch
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
 import com.melanoxy.noteelus.feature.pane.LocalPictureLoads
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextController
 import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
 import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
 import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
@@ -94,21 +97,36 @@ fun NoteeCode(
     val forExport = LocalPictureLoads.current != null || LocalDrawsPdf.current
 
     if (editing != null) {
+        val controller = remember { NoteeShownTextController() }
+        val paneSelection = LocalPaneSelection.current
         // Typed in as plain text, in the same box and font as at rest
         NoteeCodeBox(
             modifier = modifier.fillMaxWidth(),
             codeText = code.text,
             forExport = forExport,
         ) {
-            NoteeShownTextField(
+            Box(
                 modifier = Modifier.fillMaxWidth()
                     .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
+                    .pointerInput(controller, paneSelection) {
+                        detectTapGestures {
+                            if (!controller.isEditing) {
+                                paneSelection?.clear()
+                                controller.startEditingAt()
+                            }
+                        }
+                    }
                     .padding(MediumPadding),
-                text = code,
-                style = EditorStyle(font = editorFont, lineSpacing = lineSpacing).copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
-                editing = editing,
-                menuKey = menuKey,
-            )
+            ) {
+                NoteeShownTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = code,
+                    style = EditorStyle(font = editorFont, lineSpacing = lineSpacing).copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
+                    editing = editing,
+                    menuKey = menuKey,
+                    controller = controller,
+                )
+            }
         }
         return
     }

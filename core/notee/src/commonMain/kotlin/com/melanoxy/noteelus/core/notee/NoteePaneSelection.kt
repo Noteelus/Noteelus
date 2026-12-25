@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.core.notee
 
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 
 private val DEFAULT_FOLD_WORDS = NoteeFoldWords("image", "video", "sound", "file")
 
@@ -210,11 +211,21 @@ fun noteePaneSelectionRawSlices(
             is NoteeBlock.Paragraph -> if (!hasAttachmentEmbedLine(raw)) {
                 val range = noteeShownRangeInBlock(startBlock.start, raw, null, from, to, valueOf)
                 range?.let { noteePaneTextRawSlices(raw, null, it.min, it.max, valueOf) }
-            } else null
+            } else {
+                singleSegmentKindOf(startBlock.start, raw, from, to)?.let { segKind ->
+                    val range = noteeShownRangeInBlock(startBlock.start, raw, segKind, from, to, valueOf)
+                    range?.let { noteePaneTextRawSlices(raw, segKind, it.min, it.max, valueOf) }
+                }
+            }
             is NoteeBlock.Quote -> if (readNoteeCallout(startBlock.text) == null) {
                 val range = noteeShownRangeInBlock(startBlock.start, raw, NoteePaneText.Quote, from, to, valueOf)
                 range?.let { noteePaneTextRawSlices(raw, NoteePaneText.Quote, it.min, it.max, valueOf) }
-            } else null
+            } else {
+                singleCalloutPartOf(startBlock.start, raw, from, to)?.let { calloutKind ->
+                    val range = noteeShownRangeInBlock(startBlock.start, raw, calloutKind, from, to, valueOf)
+                    range?.let { noteePaneTextRawSlices(raw, calloutKind, it.min, it.max, valueOf) }
+                }
+            }
             is NoteeBlock.ItemList -> {
                 val touched = startBlock.items.indices.filter { idx ->
                     val range = noteeShownRangeInBlock(startBlock.start, raw, NoteePaneText.ListItem(idx), from, to, valueOf)
@@ -597,6 +608,11 @@ private fun replaceInScope(
     if (!isRawNotee && startBlock != null && endBlock != null) {
         tryCleanBlockJoin(note, startBlock, endBlock, cutStart, cutEnd, replacement, lineEnd, valueOf)?.let { return it }
     }
+    if (isRawNotee && startBlock != null && startBlock === endBlock &&
+        replacement.isNotEmpty() && replacement.none { it == '\n' || it == '\r' }
+    ) {
+        tryRawInlineReplaceInBlock(note, startBlock, cutStart, cutEnd, replacement, valueOf)?.let { return it }
+    }
 
     val leftKeep = if (startBlock != null && cutStart > startBlock.start) {
         trimBlockTail(note, startBlock, cutStart, valueOf)
@@ -671,7 +687,63 @@ private fun tryCleanBlockJoin(
     lineEnd: String,
     valueOf: ((String) -> NoteeShownValue)?,
 ): Pair<String, Int>? {
-    // 1. Paragraph + Paragraph -> single Paragraph
+    // 1. Paragraph + Paragraph -> single Paragraph (or single ParagraphSegment inside a split paragraph)
+    if (startBlock === endBlock && startBlock is NoteeBlock.Paragraph) {
+        val raw = note.substring(startBlock.start, startBlock.end)
+        if (hasAttachmentEmbedLine(raw)) {
+            val segKind = singleSegmentKindOf(startBlock.start, raw, cutStart, cutEnd) ?: return null
+            val text = segKind.linesOf(raw)?.textOf(raw) ?: return null
+            val shown = parseNoteeInline(text, valueOf).text
+            val from = noteeShownCaretInBlock(startBlock.start, raw, segKind, cutStart, valueOf) ?: return null
+            val to = noteeShownCaretInBlock(startBlock.start, raw, segKind, cutEnd, valueOf) ?: return null
+            if (from >= to) return null
+            val edit = noteePaneTextEditOf(note, startBlock.start, raw, segKind, from, to, replacement, valueOf)
+            if (edit != null) {
+                val (newBlock, newText) = edit
+                val newNote = note.substring(0, startBlock.start) + newBlock + note.substring(startBlock.end)
+                val caretShown = (from + parseNoteeInline(replacement, valueOf).text.length).coerceIn(0, parseNoteeInline(newText, valueOf).text.length)
+                val caretOffset = noteeSourceOffsetOf(startBlock.start, newBlock, segKind, caretShown, valueOf) ?: startBlock.start
+                return newNote to caretOffset.coerceIn(0, newNote.length)
+            }
+            // Deleting the entire segment line(s) cleanly leaves a blank separator between surviving neighbors
+            if (replacement.isEmpty() && from == 0 && to == shown.length) {
+                val ranges = segKind.linesOf(raw)?.ranges ?: return null
+                val segStart = startBlock.start + ranges.first().start
+                val segEnd = startBlock.start + ranges.last().end
+                val (paraEdit, at) = noteeParagraphInPlaceOf(note, segStart, segEnd)
+                val newNote = note.replaceRange(paraEdit.start, paraEdit.end, paraEdit.text)
+                return newNote to at.coerceIn(0, newNote.length)
+            }
+            return null
+        }
+    }
+    if (startBlock === endBlock && startBlock is NoteeBlock.Quote && readNoteeCallout(startBlock.text) != null) {
+        val raw = note.substring(startBlock.start, startBlock.end)
+        val calloutKind = singleCalloutPartOf(startBlock.start, raw, cutStart, cutEnd) ?: return null
+        val text = calloutKind.linesOf(raw)?.textOf(raw) ?: return null
+        val from = noteeShownCaretInBlock(startBlock.start, raw, calloutKind, cutStart, valueOf) ?: return null
+        val to = noteeShownCaretInBlock(startBlock.start, raw, calloutKind, cutEnd, valueOf) ?: return null
+        if (from >= to) return null
+        val edit = noteePaneTextEditOf(note, startBlock.start, raw, calloutKind, from, to, replacement, valueOf) ?: return null
+        val (newBlock, newText) = edit
+        val cleanedBlock = if (calloutKind == NoteePaneText.CalloutTitle && replacement.isEmpty() && newText.isEmpty()) {
+            val titleLines = NoteePaneText.CalloutTitle.linesOf(raw)
+            if (titleLines != null) {
+                var mEnd = titleLines.ranges.first().start
+                while (mEnd > 0 && (raw[mEnd - 1] == ' ' || raw[mEnd - 1] == '\t')) mEnd--
+                val firstEnd = lineEndAfter(raw, 0)
+                val nl = if (firstEnd > 0 && raw.getOrNull(firstEnd - 1) == '\n') {
+                    if (firstEnd > 1 && raw[firstEnd - 2] == '\r') "\r\n" else "\n"
+                } else ""
+                val rest = if (firstEnd < raw.length) raw.substring(firstEnd) else ""
+                raw.substring(0, mEnd) + nl + rest
+            } else newBlock
+        } else newBlock
+        val newNote = note.substring(0, startBlock.start) + cleanedBlock + note.substring(startBlock.end)
+        val caretShown = (from + parseNoteeInline(replacement, valueOf).text.length).coerceIn(0, parseNoteeInline(newText, valueOf).text.length)
+        val caretOffset = noteeSourceOffsetOf(startBlock.start, cleanedBlock, calloutKind, caretShown, valueOf) ?: startBlock.start
+        return newNote to caretOffset.coerceIn(0, newNote.length)
+    }
     if (startBlock is NoteeBlock.Paragraph && endBlock is NoteeBlock.Paragraph) {
         val rawA = note.substring(startBlock.start, startBlock.end)
         val rawB = note.substring(endBlock.start, endBlock.end)
@@ -856,11 +928,38 @@ private fun trimBlockTail(
             else noteePaneTextEditOf(note, block.start, raw, NoteePaneText.Title, caret, shownLen, "", valueOf)?.first
         }
         is NoteeBlock.Quote -> {
-            if (readNoteeCallout(block.text) != null) return null
-            val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, cutStart, valueOf) ?: return null
-            val shownLen = NoteePaneText.Quote.linesOf(raw)?.textOf(raw)?.let { parseNoteeInline(it, valueOf).text.length } ?: return null
-            if (caret <= 0) null
-            else noteePaneTextEditOf(note, block.start, raw, NoteePaneText.Quote, caret, shownLen, "", valueOf)?.first
+            if (readNoteeCallout(block.text) != null) {
+                val titleLines = NoteePaneText.CalloutTitle.linesOf(raw)
+                val bodyLines = NoteePaneText.CalloutBody.linesOf(raw)
+                val titleEnd = titleLines?.ranges?.lastOrNull()?.end?.let { block.start + it } ?: -1
+                if (titleLines != null && cutStart <= titleEnd) {
+                    val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.CalloutTitle, cutStart, valueOf) ?: 0
+                    val shownLen = parseNoteeInline(titleLines.textOf(raw), valueOf).text.length
+                    val markerEnd = block.start + titleLines.ranges.first().start
+                    val trimmedTitle = if (caret <= 0) {
+                        val markerStart = block.start
+                        var mEnd = titleLines.ranges.first().start
+                        while (mEnd > 0 && (raw[mEnd - 1] == ' ' || raw[mEnd - 1] == '\t')) mEnd--
+                        note.substring(markerStart, block.start + mEnd)
+                    } else if (caret < shownLen) {
+                        val t = titleLines.textOf(raw)
+                        val keep = noteeSourceEditOf(t, caret, shownLen, "", valueOf)?.let { t.replaceRange(it.start, it.end, it.text) } ?: t
+                        note.substring(block.start, markerEnd) + keep
+                    } else raw.lineSequence().firstOrNull().orEmpty()
+                    trimmedTitle.takeIf { it.isNotEmpty() }
+                } else if (bodyLines != null) {
+                    val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.CalloutBody, cutStart, valueOf) ?: 0
+                    val shownLen = parseNoteeInline(bodyLines.textOf(raw), valueOf).text.length
+                    if (caret <= 0) raw.lineSequence().firstOrNull().orEmpty()
+                    else noteePaneTextEditOf(note, block.start, raw, NoteePaneText.CalloutBody, caret, shownLen, "", valueOf)?.first
+                        ?: raw.lineSequence().firstOrNull().orEmpty()
+                } else null
+            } else {
+                val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, cutStart, valueOf) ?: return null
+                val shownLen = NoteePaneText.Quote.linesOf(raw)?.textOf(raw)?.let { parseNoteeInline(it, valueOf).text.length } ?: return null
+                if (caret <= 0) null
+                else noteePaneTextEditOf(note, block.start, raw, NoteePaneText.Quote, caret, shownLen, "", valueOf)?.first
+            }
         }
         is NoteeBlock.ItemList -> {
             val lineEnd = noteeLineEndOf(note)
@@ -910,11 +1009,37 @@ private fun trimBlockHead(
             else noteePaneTextEditOf(note, block.start, raw, NoteePaneText.Title, 0, caret, "", valueOf)?.first
         }
         is NoteeBlock.Quote -> {
-            if (readNoteeCallout(block.text) != null) return null
-            val shown = NoteePaneText.Quote.linesOf(raw)?.textOf(raw)?.let { parseNoteeInline(it, valueOf).text } ?: return null
-            val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, cutEnd, valueOf) ?: return null
-            if (caret >= shown.length) null
-            else noteePaneTextEditOf(note, block.start, raw, NoteePaneText.Quote, 0, caret, "", valueOf)?.first
+            if (readNoteeCallout(block.text) != null) {
+                val titleLines = NoteePaneText.CalloutTitle.linesOf(raw)
+                val bodyLines = NoteePaneText.CalloutBody.linesOf(raw)
+                val titleEnd = titleLines?.ranges?.lastOrNull()?.end?.let { block.start + it } ?: -1
+                if (titleLines != null && cutEnd <= titleEnd) {
+                    val text = titleLines.textOf(raw)
+                    val shown = parseNoteeInline(text, valueOf).text
+                    val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.CalloutTitle, cutEnd, valueOf) ?: shown.length
+                    val firstLineEnd = lineEndAfter(raw, 0)
+                    val rest = if (firstLineEnd < raw.length) raw.substring(firstLineEnd) else ""
+                    if (caret >= shown.length) {
+                        var mEnd = titleLines.ranges.first().start
+                        while (mEnd > 0 && (raw[mEnd - 1] == ' ' || raw[mEnd - 1] == '\t')) mEnd--
+                        raw.substring(0, mEnd) + rest
+                    } else {
+                        noteePaneTextEditOf(note, block.start, raw, NoteePaneText.CalloutTitle, 0, caret, "", valueOf)?.first
+                            ?: raw
+                    }
+                } else if (bodyLines != null) {
+                    val text = bodyLines.textOf(raw)
+                    val shown = parseNoteeInline(text, valueOf).text
+                    val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.CalloutBody, cutEnd, valueOf) ?: shown.length
+                    if (caret >= shown.length) null
+                    else noteePaneTextEditOf(note, block.start, raw, NoteePaneText.CalloutBody, 0, caret, "", valueOf)?.first
+                } else null
+            } else {
+                val shown = NoteePaneText.Quote.linesOf(raw)?.textOf(raw)?.let { parseNoteeInline(it, valueOf).text } ?: return null
+                val caret = noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, cutEnd, valueOf) ?: return null
+                if (caret >= shown.length) null
+                else noteePaneTextEditOf(note, block.start, raw, NoteePaneText.Quote, 0, caret, "", valueOf)?.first
+            }
         }
         is NoteeBlock.ItemList -> {
             val lineEnd = noteeLineEndOf(note)
@@ -943,6 +1068,221 @@ private fun trimBlockHead(
         }
         else -> null
     }
+}
+
+private data class EditableFormatSpan(
+    val blockStart: Int,
+    val blockEnd: Int,
+    val kind: NoteePaneText?,
+)
+
+private fun collectEditableFormatSpans(
+    note: String,
+    blocks: List<NoteeBlock>,
+    minSource: Int,
+    maxSource: Int,
+    out: MutableList<EditableFormatSpan>,
+) {
+    for (block in blocks) {
+        if (block.end <= minSource || block.start >= maxSource) continue
+        val raw = note.substring(block.start, block.end)
+        when (block) {
+            is NoteeBlock.Title -> out += EditableFormatSpan(block.start, block.end, NoteePaneText.Title)
+            is NoteeBlock.Paragraph -> {
+                if (!hasAttachmentEmbedLine(raw)) {
+                    out += EditableFormatSpan(block.start, block.end, null)
+                } else {
+                    val segs = noteeParagraphTextSegments(raw)
+                    for (idx in segs.indices) {
+                        val ranges = segs[idx]
+                        val segStart = block.start + ranges.first().start
+                        val segEnd = block.start + ranges.last().end
+                        if (segEnd > minSource && segStart < maxSource) {
+                            out += EditableFormatSpan(block.start, block.end, NoteePaneText.ParagraphSegment(idx))
+                        }
+                    }
+                }
+            }
+            is NoteeBlock.Quote -> {
+                if (readNoteeCallout(block.text) == null) {
+                    out += EditableFormatSpan(block.start, block.end, NoteePaneText.Quote)
+                } else {
+                    val titleLines = NoteePaneText.CalloutTitle.linesOf(raw)
+                    if (titleLines != null &&
+                        block.start + titleLines.ranges.last().end > minSource &&
+                        block.start + titleLines.ranges.first().start < maxSource
+                    ) {
+                        out += EditableFormatSpan(block.start, block.end, NoteePaneText.CalloutTitle)
+                    }
+                    val bodyLines = NoteePaneText.CalloutBody.linesOf(raw)
+                    if (bodyLines != null &&
+                        block.start + bodyLines.ranges.last().end > minSource &&
+                        block.start + bodyLines.ranges.first().start < maxSource
+                    ) {
+                        out += EditableFormatSpan(block.start, block.end, NoteePaneText.CalloutBody)
+                    }
+                }
+            }
+            is NoteeBlock.ItemList -> {
+                block.items.indices.forEach { idx ->
+                    val kind = NoteePaneText.ListItem(idx)
+                    val lines = kind.linesOf(raw) ?: return@forEach
+                    val itemStart = block.start + lines.ranges.first().start
+                    val itemEnd = block.start + lines.ranges.last().end
+                    if (itemEnd > minSource && itemStart < maxSource) {
+                        out += EditableFormatSpan(block.start, block.end, kind)
+                    }
+                }
+            }
+            is NoteeBlock.Container -> {
+                val firstLine = raw.lineSequence().firstOrNull()
+                if (firstLine != null && block.start + firstLine.length > minSource && block.start < maxSource &&
+                    NoteePaneText.DetailsLabel.linesOf(firstLine) != null
+                ) {
+                    out += EditableFormatSpan(block.start, block.start + firstLine.length, NoteePaneText.DetailsLabel)
+                }
+                collectEditableFormatSpans(note, block.blocks, minSource, maxSource, out)
+            }
+            else -> Unit
+        }
+    }
+}
+
+// Applies a formatting toolbar transform across every editable text block overlapping
+// [minSource, maxSource) in a single pass (highest offset first so earlier offsets stay valid).
+// Returns the updated note and the new exclusive source range (newMin to newMax), or null if
+// nothing changed.
+fun noteePaneSelectionFormatEdit(
+    note: String,
+    minSource: Int,
+    maxSource: Int,
+    format: (TextAndSelection) -> TextAndSelection,
+    valueOf: ((String) -> NoteeShownValue)? = null,
+    blocksOf: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
+): Pair<String, Pair<Int, Int>>? {
+    val from = minSource.coerceIn(0, note.length)
+    val to = maxSource.coerceIn(from, note.length)
+    if (from >= to) return null
+    val spans = ArrayList<EditableFormatSpan>()
+    collectEditableFormatSpans(note, blocksOf(note), from, to, spans)
+    if (spans.isEmpty()) return null
+    // Sort reverse by blockStart, then reverse by kind order within the same block (e.g. CalloutBody before CalloutTitle, higher ParagraphSegment/ListItem before lower)
+    val ordered = spans.sortedWith(
+        compareByDescending<EditableFormatSpan> { it.blockStart }
+            .thenByDescending { span ->
+                when (val k = span.kind) {
+                    is NoteePaneText.ParagraphSegment -> k.index
+                    is NoteePaneText.ListItem -> k.index
+                    NoteePaneText.CalloutBody -> 1
+                    NoteePaneText.CalloutTitle -> 0
+                    else -> 0
+                }
+            }
+    )
+    var workingNote = note
+    var totalDelta = 0
+    var changed = false
+    val blockEndDeltas = HashMap<Int, Int>()
+    for (span in ordered) {
+        val blockStart = span.blockStart
+        val blockEnd = span.blockEnd + (blockEndDeltas[blockStart] ?: 0)
+        if (blockStart < 0 || blockEnd > workingNote.length || blockEnd < blockStart) continue
+        val blockText = workingNote.substring(blockStart, blockEnd)
+        val shownRange = noteeShownRangeInBlock(blockStart, blockText, span.kind, from, to, valueOf) ?: continue
+        if (shownRange.collapsed) continue
+        val formatted = noteePaneFormatEditOf(
+            note = workingNote,
+            start = blockStart,
+            block = blockText,
+            kind = span.kind,
+            shown = shownRange,
+            format = format,
+            valueOf = valueOf,
+            blocksOf = blocksOf,
+        ) ?: continue
+        if (formatted.block == blockText) continue
+        val delta = formatted.block.length - blockText.length
+        workingNote = workingNote.substring(0, blockStart) + formatted.block + workingNote.substring(blockEnd)
+        blockEndDeltas[blockStart] = (blockEndDeltas[blockStart] ?: 0) + delta
+        totalDelta += delta
+        changed = true
+    }
+    if (!changed) return null
+    val newMin = from.coerceIn(0, workingNote.length)
+    val newMax = (to + totalDelta).coerceIn(newMin, workingNote.length)
+    return workingNote to (newMin to newMax)
+}
+
+private fun singleSegmentKindOf(
+    blockStart: Int,
+    raw: String,
+    from: Int,
+    to: Int,
+): NoteePaneText.ParagraphSegment? {
+    val segments = noteeParagraphTextSegments(raw)
+    val idx = segments.indexOfFirst { ranges ->
+        val segStart = blockStart + ranges.first().start
+        val segEnd = blockStart + ranges.last().end
+        from >= segStart && to <= segEnd
+    }
+    return if (idx >= 0) NoteePaneText.ParagraphSegment(idx) else null
+}
+
+private fun singleCalloutPartOf(
+    blockStart: Int,
+    raw: String,
+    from: Int,
+    to: Int,
+): NoteePaneText? {
+    val titleLines = NoteePaneText.CalloutTitle.linesOf(raw)
+    if (titleLines != null) {
+        val titleStart = blockStart + titleLines.ranges.first().start
+        val titleEnd = blockStart + titleLines.ranges.last().end
+        if (from >= titleStart && to <= titleEnd) return NoteePaneText.CalloutTitle
+    }
+    val bodyLines = NoteePaneText.CalloutBody.linesOf(raw)
+    if (bodyLines != null) {
+        val bodyStart = blockStart + bodyLines.ranges.first().start
+        val bodyEnd = blockStart + bodyLines.ranges.last().end
+        if (from >= bodyStart && to <= bodyEnd) return NoteePaneText.CalloutBody
+    }
+    return null
+}
+
+private val BLOCK_PREFIX_REGEX = Regex("^(#{1,6}\\s|>\\s|[-*+]\\s|\\d+[.)]\\s)")
+
+private fun tryRawInlineReplaceInBlock(
+    note: String,
+    block: NoteeBlock,
+    cutStart: Int,
+    cutEnd: Int,
+    replacement: String,
+    valueOf: ((String) -> NoteeShownValue)?,
+): Pair<String, Int>? {
+    val raw = note.substring(block.start, block.end)
+    val kind: NoteePaneText? = when (block) {
+        is NoteeBlock.Paragraph -> if (!hasAttachmentEmbedLine(raw)) null else singleSegmentKindOf(block.start, raw, cutStart, cutEnd) ?: return null
+        is NoteeBlock.Title -> NoteePaneText.Title
+        is NoteeBlock.Quote -> if (readNoteeCallout(block.text) == null) NoteePaneText.Quote else singleCalloutPartOf(block.start, raw, cutStart, cutEnd) ?: return null
+        is NoteeBlock.ItemList -> {
+            val touched = block.items.indices.filter { idx ->
+                val range = noteeShownRangeInBlock(block.start, raw, NoteePaneText.ListItem(idx), cutStart, cutEnd, valueOf)
+                range != null && !range.collapsed
+            }
+            if (touched.size == 1) NoteePaneText.ListItem(touched.single()) else return null
+        }
+        else -> return null
+    }
+    val text = if (kind == null) raw else kind.linesOf(raw)?.textOf(raw) ?: return null
+    val shownLen = parseNoteeInline(text, valueOf).text.length
+    val from = noteeShownCaretInBlock(block.start, raw, kind, cutStart, valueOf) ?: return null
+    val to = noteeShownCaretInBlock(block.start, raw, kind, cutEnd, valueOf) ?: return null
+    if (from >= to) return null
+    if (from == 0 && to >= shownLen && BLOCK_PREFIX_REGEX.containsMatchIn(replacement)) return null
+    val (newBlock, _, caretShown) = noteePaneRawPasteEditOf(note, block.start, raw, kind, from, to, replacement, valueOf) ?: return null
+    val newNote = note.substring(0, block.start) + newBlock + note.substring(block.end)
+    val caretOffset = noteeSourceOffsetOf(block.start, newBlock, kind, caretShown, valueOf) ?: block.start
+    return newNote to caretOffset.coerceIn(0, newNote.length)
 }
 
 private fun hasAttachmentEmbedLine(raw: String): Boolean {

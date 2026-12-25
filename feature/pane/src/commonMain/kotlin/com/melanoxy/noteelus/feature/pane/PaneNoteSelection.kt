@@ -199,6 +199,7 @@ internal class PaneNoteSelection {
         focusRequest: NoteeFocusRequest?,
     ) -> Boolean = { _, _, _, _, _, _, _ -> false }
     var onPasteTextInPane: (text: String, isRawNotee: Boolean, afterBlockKey: String?) -> Boolean = { _, _, _ -> false }
+    var onFormatSelection: ((noteText: String, minSource: Int, maxSource: Int, tool: PrettyFormatTool) -> Pair<String, Pair<Int, Int>>?)? = null
     var onDeleteBlock: ((itemKey: String) -> Unit)? = null
     var suppressSingleBlockPressUptime: Long = -1L
     var onPasteFiles: () -> Boolean = { false }
@@ -535,10 +536,13 @@ internal class PaneNoteSelection {
                 }
             }
             active = null
+            endTouchDrag()
             return
         }
         if (built != null && built.bufferId == current.bufferId && built.text == current.noteText) return
-        if (built != null && built.bufferId == current.bufferId && built.remoteRevision > current.remoteRevision) {
+        if (built != null && built.bufferId == current.bufferId &&
+            (built.remoteRevision > current.remoteRevision || isDraggingTouchHandle || touchDragPointerId != null)
+        ) {
             val (mappedMin, mappedMax) = mapSelectionRangeAcrossDiff(current.noteText, built.text, current.minSource, current.maxSource)
             if (mappedMin < mappedMax) {
                 val nextAnchor = if (current.isForward) mappedMin else mappedMax
@@ -553,6 +557,7 @@ internal class PaneNoteSelection {
             }
         }
         active = null
+        endTouchDrag()
     }
 
     fun currentAnchor(built: PaneBuiltText): PaneSelectionPoint {
@@ -751,8 +756,29 @@ internal class PaneNoteSelection {
         if (blocks != null && listCoords != null) {
             val inList = listCoords.windowToLocal(windowPos)
             inListY = inList.y
+            val targetSpans = targets.values.mapNotNull { target ->
+                val coords = target.coordinates()?.takeIf { it.isAttached } ?: return@mapNotNull null
+                val topY = listCoords.localPositionOf(coords, Offset.Zero).y
+                val botY = listCoords.localPositionOf(coords, Offset(0f, coords.size.height.toFloat())).y
+                topY to botY
+            }
+            fun isContainerBounds(itemKey: String, rect: androidx.compose.ui.geometry.Rect): Boolean {
+                val enclosesOtherBlock = blocks.bounds.any { (otherKey, otherRect) ->
+                    otherKey != itemKey &&
+                        otherRect.top >= rect.top - 1f &&
+                        otherRect.bottom <= rect.bottom + 1f &&
+                        otherRect.height < rect.height - 2f
+                }
+                if (enclosesOtherBlock) return true
+                return targetSpans.any { (topY, botY) ->
+                    topY >= rect.top - 1f &&
+                        botY <= rect.bottom + 1f &&
+                        (botY - topY) < rect.height - 2f
+                }
+            }
             for ((itemKey, rect) in blocks.bounds) {
                 val range = currentBuilt.itemRangeOf(itemKey) ?: continue
+                if (isContainerBounds(itemKey, rect)) continue
                 if (inList.y in rect.top..rect.bottom) {
                     return PaneSelectionPoint(offsetForBlock(range, rect, inList.y))
                 }
@@ -922,6 +948,33 @@ internal class PaneNoteSelection {
 
     // ---- CLIPBOARD & EDIT OPERATIONS ----
 
+    fun formatSelection(tool: PrettyFormatTool): Boolean {
+        val current = active ?: return false
+        if (!current.hasSpan || current.minSource >= current.maxSource) return false
+        val formatter = onFormatSelection ?: return false
+        val (newNote, newBounds) = formatter(current.noteText, current.minSource, current.maxSource, tool) ?: return false
+        active = current.copy(
+            noteText = newNote,
+            anchor = PaneSelectionPoint(newBounds.first),
+            end = PaneSelectionPoint(newBounds.second),
+        )
+        return true
+    }
+
+    fun collapseSingleTargetForLink(): Boolean {
+        val current = active ?: return false
+        val key = current.firstPoint.textKey ?: return false
+        if (key != current.secondPoint.textKey) return false
+        val target = targets[key] ?: return false
+        val minShown = minOf(current.firstPoint.shownOffset, current.secondPoint.shownOffset)
+        val maxShown = maxOf(current.firstPoint.shownOffset, current.secondPoint.shownOffset)
+        if (minShown >= maxShown) return false
+        active = null
+        endTouchDrag()
+        target.selectSingle(minShown, maxShown)
+        return true
+    }
+
     fun copySelection(): Boolean {
         val sel = active ?: return false
         if (sel.minSource >= sel.maxSource) return false
@@ -968,13 +1021,18 @@ internal class PaneNoteSelection {
     }
 
     fun pasteOverSelection(): Boolean {
-        if (active == null) return false
+        val sel = active ?: return false
         if (onPasteFiles()) {
             clear()
             return true
         }
         val payload = resolvePastePayload(entry = null, systemClipboard = systemClipboard, clipboardManager = clipboard) ?: return false
-        val raw = payload.rawForBlock
+        val singleTarget = sel.firstPoint.textKey != null && sel.firstPoint.textKey == sel.secondPoint.textKey
+        val targetLen = if (singleTarget) targets[sel.firstPoint.textKey]?.shownLength() else null
+        val isPartialSingleText = singleTarget && targetLen != null &&
+            !(minOf(sel.firstPoint.shownOffset, sel.secondPoint.shownOffset) <= 0 &&
+                maxOf(sel.firstPoint.shownOffset, sel.secondPoint.shownOffset) >= targetLen)
+        val raw = if (isPartialSingleText) payload.rawForInline else payload.rawForBlock
         return if (payload.hasFormatting && raw != null) {
             replaceSelectionWith(replacement = raw, isRawNotee = true)
         } else {

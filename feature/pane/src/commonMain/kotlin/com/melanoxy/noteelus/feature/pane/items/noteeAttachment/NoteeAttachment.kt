@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -63,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -87,7 +90,11 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypeP
 import com.melanoxy.noteelus.feature.comic.ComicBookIcon
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.core.common.FileType
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
 import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.LocalPaneTouchCaretTracker
+import com.melanoxy.noteelus.feature.pane.paneTouchBringIntoViewMargin
 import com.melanoxy.noteelus.feature.pane.suppressPaneBlockClick
 import com.melanoxy.noteelus.core.designsystem.utils.driveSizeText
 import com.melanoxy.noteelus.core.designsystem.theme.BigIconSize
@@ -951,6 +958,7 @@ internal fun NoteeAttachmentEditableName(
     style: TextStyle = NoteeStyle().copy(fontWeight = FontWeight.Normal),
     showExtension: Boolean = false,
     onEditingChange: ((Boolean) -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val paneSelection = LocalPaneSelection.current
@@ -964,6 +972,7 @@ internal fun NoteeAttachmentEditableName(
     val currentOnRename by rememberUpdatedState(onRename)
     val currentEditableName by rememberUpdatedState(editableName)
     val currentOnEditingChange by rememberUpdatedState(onEditingChange)
+    val currentOnClick by rememberUpdatedState(onClick)
 
     fun setEditing(editing: Boolean) {
         if (isEditing != editing) {
@@ -982,12 +991,33 @@ internal fun NoteeAttachmentEditableName(
 
     if (isEditing && canRename) {
         val focusRequester = remember(sessionKey) { FocusRequester() }
+        val touchCaretTracker = LocalPaneTouchCaretTracker.current
+        val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
+        val bringIntoViewRequester = remember(sessionKey) { BringIntoViewRequester() }
+        val density = LocalDensity.current
+        val caretPadPx = with(density) { 60.dp.toPx() }
+        val maxPadTargetHeightPx = with(density) { 120.dp.toPx() }
+        var fieldCoords by remember(sessionKey) { mutableStateOf<LayoutCoordinates?>(null) }
         var hadFocus by remember(sessionKey) { mutableStateOf(false) }
         var finished by remember(sessionKey) { mutableStateOf(false) }
         LaunchedEffect(sessionKey) {
             runCatching { focusRequester.requestFocus() }
             withFrameNanos {}
             if (!hadFocus) runCatching { focusRequester.requestFocus() }
+        }
+        LaunchedEffect(hadFocus, isTouch) {
+            if (!hadFocus || !isTouch) return@LaunchedEffect
+            withFrameNanos {}
+            val tracker = touchCaretTracker
+            val computeBottom: () -> Float? = {
+                val listCoords = tracker?.listCoordinates
+                val liveField = fieldCoords
+                if (listCoords != null && listCoords.isAttached && liveField != null && liveField.isAttached) {
+                    listCoords.localPositionOf(liveField, androidx.compose.ui.geometry.Offset(0f, liveField.size.height.toFloat())).y
+                } else null
+            }
+            computeBottom()?.let { tracker?.recordCaret(it, liveProvider = computeBottom) }
+            runCatching { bringIntoViewRequester.bringIntoView() }
         }
         fun commit() {
             if (finished) return
@@ -1037,6 +1067,13 @@ internal fun NoteeAttachmentEditableName(
             modifier = modifier
                 .suppressPaneBlockClick(paneSelection)
                 .focusRequester(focusRequester)
+                .onGloballyPositioned { fieldCoords = it }
+                .then(
+                    if (!isTouch) Modifier
+                    else Modifier
+                        .paneTouchBringIntoViewMargin(caretPadPx, caretPadPx, maxPadTargetHeightPx)
+                        .bringIntoViewRequester(bringIntoViewRequester)
+                )
                 .semantics { testTag = ATTACHMENT_NAME_FIELD_TEST_TAG }
                 .onFocusChanged { state ->
                     if (state.isFocused) {
@@ -1073,7 +1110,7 @@ internal fun NoteeAttachmentEditableName(
                         .combinedClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = {},
+                            onClick = { currentOnClick?.invoke() },
                             onDoubleClick = {
                                 paneSelection?.clear()
                                 draft = TextFieldValue(currentEditableName, TextRange(0, currentEditableName.length))

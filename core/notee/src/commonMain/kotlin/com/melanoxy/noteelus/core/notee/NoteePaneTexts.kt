@@ -203,6 +203,13 @@ sealed class NoteePaneText {
 
         override fun linesOf(block: String): NoteeTextLines? {
             val starts = lineStartsOf(block)
+            if (starts.size == 2) {
+                var openerEnd = 0
+                while (!isNoteeLineEnd(block, openerEnd)) openerEnd++
+                val lineEnd = block.substring(openerEnd, starts[1])
+                if (lineEnd.isEmpty()) return null
+                return NoteeTextLines(listOf(NoteeTextRange(openerEnd, openerEnd)), newLinePrefix = "", emptyBefore = lineEnd)
+            }
             if (starts.size < 3) return null
             val ranges = (1 until starts.lastIndex).map { line ->
                 var end = starts[line]

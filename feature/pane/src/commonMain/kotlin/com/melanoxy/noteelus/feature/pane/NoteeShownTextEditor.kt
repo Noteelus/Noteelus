@@ -356,9 +356,10 @@ class NoteeShownTextEditor(
     // Opens the link field on the selection, or on the link the caret is in, unless no link can be
     // made of it. What it edits is read as the write will read it, from the block's own text: the
     // function writes nothing and only looks
-    fun openLinkField(selection: TextRange = committed.selection) {
+    fun openLinkField(selection: TextRange? = null) {
         if (isComposing) onValueChange(value.copy(composition = null))
-        linkField = linkEditAt(selection)?.let { NoteeShownLinkField(it, selection) }
+        val target = selection ?: committed.selection
+        linkField = linkEditAt(target)?.let { NoteeShownLinkField(it, target) }
         burst = null
     }
 
@@ -658,7 +659,27 @@ class NoteeShownTextEditor(
             return
         }
         // Enter comes as a typed line end, as a phone's keyboard gives it: a kind with a rule for
-        // it writes what the rule says, and the field writes nothing
+        // it writes what the rule says, and the field writes nothing. Also handle Gboard IME commits
+        // that arrive as "word\n" in a single onValueChange while composing.
+        val trailingNl = when {
+            typed.endsWith("\r\n") -> "\r\n"
+            typed.endsWith("\n") -> "\n"
+            typed.endsWith("\r") -> "\r"
+            else -> null
+        }
+        if (trailingNl != null && typed.length > trailingNl.length && editing.onKey != null) {
+            val prefix = typed.dropLast(trailingNl.length)
+            if (prefix.none { it == '\n' || it == '\r' }) {
+                write(TextFieldValue(old.substring(0, editStart) + prefix + old.substring(editEnd), TextRange(editStart + prefix.length)))
+                if (editing.onKey?.invoke(NoteeShownKey.Enter, expected, committed.selection.max, committed.text, ::onKeyWrote) == true) {
+                    burst = null
+                    value = committed
+                    return
+                }
+                typeAtSelection("\n")
+                return
+            }
+        }
         val isEnter = editStart == editEnd && (typed == "\n" || typed == "\r\n" || typed == "\r")
         if (isEnter && editing.onKey?.invoke(NoteeShownKey.Enter, expected, editStart, old, ::onKeyWrote) == true) {
             burst = null

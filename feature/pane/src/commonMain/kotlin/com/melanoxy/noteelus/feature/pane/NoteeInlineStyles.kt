@@ -203,12 +203,17 @@ internal fun NoteeInlineText(
                 if (event.changes.count { it.pressed } != 1) continue
                 val down = event.changes.firstOrNull { it.pressed } ?: continue
                 if (down.type != PointerType.Touch) continue
-                if (paneSelection?.hasAnySelection == true) continue
+                if (paneSelection?.hasAnySelection == true) {
+                    menuScope?.menus?.suppressedDown = down.uptimeMillis
+                    paneBlocks?.menus?.suppressedDown = down.uptimeMillis
+                    continue
+                }
+                if (isPointOnLink(layout, latestShown, down.position)) continue
                 menuScope?.menus?.suppressedDown = down.uptimeMillis
                 paneBlocks?.menus?.suppressedDown = down.uptimeMillis
                 if (!staysDownAndStill(down)) continue
                 val at = if (latestShown.isEmpty()) 0 else layout?.getOffsetForPosition(down.position) ?: continue
-                if (latestShown.getLinkAnnotations(at, at + 1).isNotEmpty()) continue
+                if (isPointOnLink(layout, latestShown, down.position)) continue
                 latestOnTouchLongPress?.invoke(down.id, down.position, at)
             }
         }
@@ -233,7 +238,7 @@ internal fun NoteeInlineText(
             if (paneSelection?.isDraggingSelection == true || paneSelection?.isDraggingTouchHandle == true) return@awaitEachGesture
             if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
             val at = if (latestShown.isEmpty()) 0 else layout?.getOffsetForPosition(up.position) ?: return@awaitEachGesture
-            if (latestShown.getLinkAnnotations(at, at + 1).isNotEmpty()) return@awaitEachGesture
+            if (isPointOnLink(layout, latestShown, up.position)) return@awaitEachGesture
             if (latestOnTapAt != null) {
                 paneSelection?.clear()
                 latestOnTapAt?.invoke(at)
@@ -298,6 +303,22 @@ internal fun NoteeInlineText(
                 )
             )
         }
+    }
+}
+
+private fun isPointOnLink(layout: TextLayoutResult?, shown: AnnotatedString, pos: Offset): Boolean {
+    val laidOut = layout ?: return false
+    if (shown.isEmpty()) return false
+    val at = laidOut.getOffsetForPosition(pos).coerceIn(0, shown.length)
+    val candidates = buildList {
+        if (at < shown.length) addAll(shown.getLinkAnnotations(at, at + 1))
+        if (at > 0) addAll(shown.getLinkAnnotations(at - 1, at))
+    }
+    val maxLen = laidOut.layoutInput.text.length
+    return candidates.any { link ->
+        val start = link.start.coerceIn(0, maxLen)
+        val end = link.end.coerceIn(start, maxLen)
+        (start until end).any { i -> laidOut.getBoundingBox(i).inflate(2f).contains(pos) }
     }
 }
 

@@ -208,6 +208,7 @@ internal fun NoteePdfCard(
                 style = NoteeStyle().copy(fontWeight = FontWeight.Medium),
                 showExtension = true,
                 onEditingChange = { isEditingName = it },
+                onClick = if (forExport) null else primaryOpen,
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,

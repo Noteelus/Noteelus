@@ -198,6 +198,16 @@ private fun noteeSourceEditFor(
             return accept(changed, spacesMayChange = false) { NoteeSourceEdit(editStart, editEnd, replacement) }
         }
 
+        val prefersOuterOnSpace = from == to && from > 0 &&
+            typed.isNotEmpty() && typed.all { it.isNoteeSpace() } &&
+            map.styles.any { (openFrom, _, closeFrom, closeTo) ->
+                closeFrom == insertAt && !deleted[openFrom] && !deleted[closeFrom] &&
+                    (from >= shown.length || map.sourceStart(from) >= closeTo)
+            }
+        if (prefersOuterOnSpace) {
+            b1StylePlaceEdit(source, map.styles, deleted, insertAt, typed, escaped) { text, place -> editWith(text, place) }
+                ?.let { return it }
+        }
         editWith(typed)?.let { return it }
         escaped?.let { editWith(it) }?.let { return it }
         if (typed.none { it == '\n' || it == '\r' }) {

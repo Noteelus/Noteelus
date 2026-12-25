@@ -80,8 +80,11 @@ class PaneNoteSelectionTest {
             get() = (entry?.nativeClipEntry as? Transferable)?.getTransferData(DataFlavor.stringFlavor) as? String
     }
 
+    private val openedUris = mutableListOf<String>()
     private val platformUriHandler = object : UriHandler {
-        override fun openUri(uri: String) {}
+        override fun openUri(uri: String) {
+            openedUris += uri
+        }
     }
 
     private var paneScene: TestScene? = null
@@ -127,6 +130,7 @@ class PaneNoteSelectionTest {
     }
 
     private suspend fun openNote(text: String) {
+        openedUris.clear()
         val (folder, notes) = app.folder("Folder ${opened++}", "Note" to text)
         app.ui { app.clickNote(folder, notes[0]) }
         app.waitForEditorText(text)
@@ -1040,5 +1044,141 @@ class PaneNoteSelectionTest {
         app.clipboard.copyRich(payload.plain, embeddedHtml)
         scene.pressKey(Key.V, withCommandKey = true)
         app.waitForEditorText("# Billet retour\nLyon Part Dieu 17:22\n\n![doc.pdf](doc.pdf)")
+    }
+
+    @Test
+    fun imeCommitWithTrailingNewlineTriggersBlockEnterRule() = runBlocking {
+        val seenKeys = mutableListOf<com.melanoxy.noteelus.feature.pane.NoteeShownKey>()
+        val editor = com.melanoxy.noteelus.feature.pane.NoteeShownTextEditor(
+            shown = AnnotatedString("Buy "),
+            block = com.melanoxy.noteelus.feature.pane.NoteePaneBlock(0, "- Buy "),
+            editing = com.melanoxy.noteelus.feature.pane.NoteeShownEditing(
+                block = com.melanoxy.noteelus.feature.pane.NoteePaneBlock(0, "- Buy "),
+                write = { expected, base, baseShown, from, to, typed, _ ->
+                    if ('\n' in typed || '\r' in typed) com.melanoxy.noteelus.feature.pane.NoteeShownWritten.Refused
+                    else {
+                        val next = baseShown.replaceRange(from, to, typed)
+                        val blk = com.melanoxy.noteelus.feature.pane.NoteePaneBlock(expected?.start ?: 0, "- $next")
+                        com.melanoxy.noteelus.feature.pane.NoteeShownWritten.Written(blk, AnnotatedString(next))
+                    }
+                },
+                isInNote = { true },
+                onUndo = {},
+                onRedo = {},
+                onFocusChange = { _, _ -> },
+                onKey = { key, _, _, shown, _ ->
+                    seenKeys += key
+                    key == com.melanoxy.noteelus.feature.pane.NoteeShownKey.Enter && shown == "Buy milk"
+                },
+            ),
+        )
+        editor.startAt(4)
+        editor.onValueChange(
+            androidx.compose.ui.text.input.TextFieldValue("Buy milk\n", TextRange(9)),
+            baseText = "Buy ",
+        )
+        assertEquals("Buy milk", editor.committedText)
+        assertEquals(listOf(com.melanoxy.noteelus.feature.pane.NoteeShownKey.Enter), seenKeys)
+    }
+
+    @Test
+    fun touchSelectionAbovePdfDoesNotHighlightPdfCard() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val initial = "Billet **retour** Lyon\n![doc.pdf](doc.pdf)"
+        openNote(initial)
+        app.waitUntil("text and pdf rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Billet retour Lyon" } &&
+                scene.texts.any { it.first.contains("doc.pdf") }
+        }
+        val copyDesc = getString(Res.string.menu_text_copy)
+        val billetPos = charCenterInScene(scene, "Billet retour Lyon", 2)
+        scene.touch(listOf(billetPos), isLongPress = true)
+        app.waitUntil("selection bar visible") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(copyDesc) == true }.size == 1
+        }
+        val built = app.compositionViewModel.compositionUiState.builtTextStateFlow.value!!
+        val pdfItem = app.compositionViewModel.compositionUiState.compositionItemListStateFlow.value
+            .filterIsInstance<CompositionItem.Attachment>().first()
+        val pdfRange = built.itemRangeOf(pdfItem.key)!!
+        val lineEnd = initial.indexOf('\n')
+        assertTrue(pdfRange.first > lineEnd, "Expected PDF itemRangeOf ($pdfRange) to start after newline ($lineEnd)")
+    }
+
+    @Test
+    fun detectGboardChipPasteGuardsCompositionAndClipboard() {
+        com.melanoxy.noteelus.core.notee.NoteeClipboardMemory.clear()
+        val payload = com.melanoxy.noteelus.core.notee.NoteeClipboardPayload(
+            plain = "Lyon",
+            inlineRaw = "**Lyon**",
+            blockRaw = "**Lyon**",
+        )
+        com.melanoxy.noteelus.core.notee.NoteeClipboardMemory.record(payload)
+
+        // Composing text must never trigger chip paste
+        assertNull(
+            com.melanoxy.noteelus.core.platform.detectGboardChipPaste(
+                baseCommitted = "De ",
+                renderedText = "De ",
+                changed = androidx.compose.ui.text.input.TextFieldValue("De Lyon", TextRange(7), composition = TextRange(3, 7)),
+                isDesktop = false,
+                currentClipboardPlain = "Lyon",
+            ),
+        )
+        // Mismatched clipboard plain must reject stale memory hit
+        assertNull(
+            com.melanoxy.noteelus.core.platform.detectGboardChipPaste(
+                baseCommitted = "De ",
+                renderedText = "De ",
+                changed = androidx.compose.ui.text.input.TextFieldValue("De Lyon", TextRange(7)),
+                isDesktop = false,
+                currentClipboardPlain = "Paris",
+            ),
+        )
+        // Exact clipboard match without composition triggers paste
+        val hit = com.melanoxy.noteelus.core.platform.detectGboardChipPaste(
+            baseCommitted = "De ",
+            renderedText = "De ",
+            changed = androidx.compose.ui.text.input.TextFieldValue("De Lyon", TextRange(7)),
+            isDesktop = false,
+            currentClipboardPlain = "Lyon",
+        )
+        assertNotNull(hit)
+        assertEquals(3, hit.first)
+        assertEquals(3, hit.second)
+        assertEquals("**Lyon**", hit.third.inlineRaw)
+    }
+
+    @Test
+    fun touchToolbarFormatsActivePaneSelectionAndWhitespaceRightOfLinkPlacesCaret() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val initial = "# Billet retour\n\nVoir [doc](https://example.com)"
+        openNote(initial)
+        app.waitUntil("note rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Billet retour" } &&
+                scene.texts.any { it.first == "Voir doc" }
+        }
+        val updated = app.compositionViewModel.compositionUiState.onFormatPaneSelection(
+            initial,
+            "# Billet ".length,
+            "# Billet retour".length,
+            com.melanoxy.noteelus.feature.pane.PrettyFormatTool.Bold,
+        )
+        assertNotNull(updated)
+        assertTrue(updated.first.startsWith("# Billet **retour**"), updated.first)
+
+        // Tap whitespace well to the right of the short link "Voir doc" -> places caret instead of opening link
+        val docRight = charCenterInScene(scene, "Voir doc", "Voir doc".lastIndex)
+        val rightWhitespace = Offset(docRight.x + 180f, docRight.y)
+        scene.touch(listOf(rightWhitespace), isLongPress = false)
+        app.waitUntil("link line opened for editing") {
+            scene.clockMillis += 40
+            scene.renderFrame()
+            scene.allBoundsOf { SemanticsProperties.EditableText in it.config }.isNotEmpty()
+        }
+        assertTrue(openedUris.isEmpty(), "Tapping whitespace right of link must not open the URL (opened=$openedUris)")
     }
 }

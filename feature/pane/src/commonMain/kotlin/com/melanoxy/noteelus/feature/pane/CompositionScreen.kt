@@ -113,6 +113,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.melanoxy.noteelus.core.platform.SystemClipboard
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.isFindOrReplaceShortcut
@@ -600,9 +601,11 @@ fun CompositionScreen(
         paneBlocks.lastBlockKey = lastBlockKey
         // Read by the gestures below the last block, which keep running across builds
         paneBlocks.canInsert = canMoveBlocks
+        val carets = remember { PaneCarets() }
+        val softwareKeyboardController = LocalSoftwareKeyboardController.current
         // A click below the last block, or Texte from the menu there: an empty paragraph to type in.
         // The same function while the pane's state is, so that the menu there is not composed again
-        val openTheEndParagraph = remember(compositionUiState) {
+        val openTheEndParagraph = remember(compositionUiState, carets, softwareKeyboardController) {
             {
                 val current = endParagraph
                 val currentBuffer = latestActiveBufferId
@@ -617,7 +620,11 @@ fun CompositionScreen(
                         }
                     }
                     endParagraph = opened
+                } else {
+                    carets.take(current.key, caret = Int.MAX_VALUE)
+                    softwareKeyboardController?.show()
                 }
+                Unit
             }
         }
         if (floatingBarState != null && isTouch) {
@@ -631,7 +638,18 @@ fun CompositionScreen(
                         isAutoEndParagraph = false
                     }
                 }
-                floatingBarState.onFormatTool = compositionUiState.onFormatPaneTool
+                floatingBarState.onFormatTool = { tool ->
+                    if (paneSelection.hasAnySelection) {
+                        if (tool == PrettyFormatTool.Link) {
+                            paneSelection.collapseSingleTargetForLink()
+                            compositionUiState.onFormatPaneTool(tool)
+                        } else if (!paneSelection.formatSelection(tool)) {
+                            compositionUiState.onFormatPaneTool(tool)
+                        }
+                    } else {
+                        compositionUiState.onFormatPaneTool(tool)
+                    }
+                }
             }
         }
         val floatingScrollConnection = remember(floatingBarState, scrollState, isTouch) {
@@ -657,6 +675,7 @@ fun CompositionScreen(
         paneSelection.onCopySlices = compositionUiState.onCopyPaneSelectionSlices
         paneSelection.onReplaceText = compositionUiState.onReplacePaneSelection
         paneSelection.onPasteTextInPane = compositionUiState.onPasteTextInPane
+        paneSelection.onFormatSelection = compositionUiState.onFormatPaneSelection
         paneSelection.onDeleteBlock = paneBlocks.onDelete
         paneSelection.onPasteFiles = compositionUiState.onPasteFiles
         paneSelection.onUndo = compositionUiState.onUndoPane
@@ -718,7 +737,6 @@ fun CompositionScreen(
             }
         }
 
-        val carets = remember { PaneCarets() }
         paneBlocks.onInsert = { itemKey, kind ->
             if (itemKey != null && itemKey == endParagraph?.key && kind != PaneInsertKind.Text) {
                 endParagraph = null
@@ -879,22 +897,46 @@ fun CompositionScreen(
                         }
                     )
                     .then(
-                        // While touch selection is active, a clean tap outside handles dismisses it.
+                        // While touch selection is active, a clean tap outside handles dismisses it
+                        // on Initial pass so the underlying card/header/table does not also activate.
                         // Always attached on touch so flipping hasAnySelection never mutates the modifier chain mid-gesture.
                         if (!isTouch) Modifier else Modifier.pointerInput(paneSelection) {
                             val slop = viewConfiguration.touchSlop
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
-                                if (down.type != PointerType.Touch || !paneSelection.hasAnySelection) return@awaitEachGesture
-                                val cur = paneSelection.touchHandleLayout
-                                if (cur?.startRect?.contains(down.position) == true || cur?.endRect?.contains(down.position) == true) {
-                                    return@awaitEachGesture
-                                }
-                                val up = waitForUpOrCancellation(pass = PointerEventPass.Main) ?: return@awaitEachGesture
-                                if (!paneSelection.hasAnySelection || paneSelection.isDraggingTouchHandle || paneSelection.touchDragPointerId != null) return@awaitEachGesture
-                                if ((up.position - down.position).getDistance() < slop) {
-                                    paneSelection.clear()
-                                    up.consume()
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.type != PointerEventType.Press) continue
+                                    if (!paneSelection.hasAnySelection || paneSelection.isDraggingTouchHandle || paneSelection.touchDragPointerId != null) continue
+                                    if (event.changes.count { it.pressed } != 1) continue
+                                    val down = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
+                                    if (down.type != PointerType.Touch) continue
+                                    val cur = paneSelection.touchHandleLayout
+                                    if (cur?.startRect?.contains(down.position) == true || cur?.endRect?.contains(down.position) == true) continue
+                                    val startPos = down.position
+                                    val ptrId = down.id
+                                    var cleanTap = true
+                                    while (true) {
+                                        val next = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (next.changes.count { it.pressed } > 1) {
+                                            cleanTap = false
+                                            break
+                                        }
+                                        val change = next.changes.firstOrNull { it.id == ptrId } ?: break
+                                        if ((change.position - startPos).getDistance() >= slop) {
+                                            cleanTap = false
+                                            break
+                                        }
+                                        if (!change.pressed) {
+                                            if (cleanTap && paneSelection.hasAnySelection &&
+                                                !paneSelection.isDraggingTouchHandle &&
+                                                paneSelection.touchDragPointerId == null
+                                            ) {
+                                                paneSelection.clear()
+                                                change.consume()
+                                            }
+                                            break
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -980,7 +1022,8 @@ fun CompositionScreen(
                         if (isBelow) {
                             if (floatingBarState != null && floatingBarState.islandMode != PrettyIslandMode.Compact) {
                                 floatingBarState.collapse()
-                            } else if (isShift) {
+                            }
+                            if (isShift) {
                                 paneSelection.builtProvider()?.let { paneSelection.extendTo(PaneSelectionPoint(it.text.length)) }
                             } else {
                                 paneSelection.clear()
@@ -994,7 +1037,8 @@ fun CompositionScreen(
                         if (isAbove && !up.isConsumed) {
                             if (floatingBarState != null && floatingBarState.islandMode != PrettyIslandMode.Compact) {
                                 floatingBarState.collapse()
-                            } else if (isShift) {
+                            }
+                            if (isShift) {
                                 paneSelection.extendTo(PaneSelectionPoint(0))
                             } else {
                                 paneSelection.clear()
@@ -1559,8 +1603,19 @@ private fun withPlacedParagraph(items: List<CompositionItem>, placed: PlacedPara
     }
     if (items.any { it.key == placed.item.key }) return items
     val anchor = items.indexOfFirst { it.key == placed.anchorKey }
-    if (anchor < 0) return items
-    return items.toMutableList().apply { add(if (placed.after) anchor + 1 else anchor, placed.item) }
+    if (anchor >= 0) {
+        return items.toMutableList().apply { add(if (placed.after) anchor + 1 else anchor, placed.item) }
+    }
+    var changed = false
+    val mapped = items.map { item ->
+        if (item !is CompositionItem.Details) return@map item
+        val updated = withPlacedParagraph(item.items, placed)
+        if (updated !== item.items) {
+            changed = true
+            item.copy(items = updated)
+        } else item
+    }
+    return if (changed) mapped else items
 }
 
 // Opens the links of the rendered pane through the note's chosen browser (if any) or the platform default.

@@ -55,6 +55,7 @@ data class CompositionUiState(
         else onInsertBlock(fallbackItemKey, kind)
     },
     val onFormatPaneTool: (PrettyFormatTool) -> Unit = {},
+    val onFormatPaneSelection: (noteText: String, minSource: Int, maxSource: Int, tool: PrettyFormatTool) -> Pair<String, Pair<Int, Int>>? = { _, _, _, _ -> null },
     val onDeleteBlock: (itemKey: String) -> Unit = {},
     // « Ajouter une image à côté »: the files chosen in the app's file dialog, written as picture
     // embeds by write, which puts them beside the picture its menu was opened on

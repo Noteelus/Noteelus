@@ -731,6 +731,7 @@ internal fun PaneBlockFrame(
                             if (event.changes.count { it.pressed } != 1) continue
                             if (blocks.selected == key) blocks.isPressOnTheSelected = true
                             val down = event.changes.firstOrNull { it.pressed } ?: continue
+                            if (paneSelection?.hasAnySelection == true) continue
                             // A line or an item a long press holds moves with the finger after it, as
                             // a picture does: its menu waits for the finger to lift without moving
                             val held = rows.pieceAt(down.position)
@@ -905,14 +906,37 @@ internal fun PaneBlockFrame(
                         }
                     }
                 }
-                .pointerInput(blocks, key, gapMenuDepth) {
-                    if (!blocks.isTouch) return@pointerInput
+                .pointerInput(blocks, key, group, index, gapMenuDepth) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
-                        val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
-                        if (lifted == null) {
-                            openGapMenu(blocks, key, rows.frame, gapMenuDepth, down)
-                            takeTheLift(down)
+                        val isSecondary = currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed
+                        if (isSecondary) return@awaitEachGesture
+                        val up = if (!blocks.isTouch) waitForUpOrCancellation() else {
+                            val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
+                            if (lifted == null) {
+                                openGapMenu(blocks, key, rows.frame, gapMenuDepth, down)
+                                takeTheLift(down)
+                                return@awaitEachGesture
+                            }
+                            lifted.up
+                        } ?: return@awaitEachGesture
+                        if (!up.isConsumed) {
+                            paneSelection?.clear()
+                            blocks.onGapClicked(key, group.getOrNull(index + 1))
+                        }
+                    }
+                }
+        ) else if (isMovable && blocks.isTouch) Box(
+            modifier = Modifier
+                .matchParentSize()
+                .inGapBelow(BlockSpacing, Gutter)
+                .pointerInput(blocks, key, group, index) {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                        if (!up.isConsumed) {
+                            paneSelection?.clear()
+                            blocks.onGapClicked(key, group.getOrNull(index + 1))
                         }
                     }
                 }

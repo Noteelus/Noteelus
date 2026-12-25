@@ -84,15 +84,28 @@ fun resolvePastePayload(
     clipboardManager: ClipboardManager?,
 ): NoteeClipboardPayload? {
     val entryPlain = plainTextOfClipEntry(entry)?.takeIf { it.isNotEmpty() }
-    val cmPlain = runCatching { clipboardManager?.getText()?.text }.getOrNull()?.takeIf { it.isNotEmpty() }
-    val sysPlain = runCatching { systemClipboard?.text() }.getOrNull()?.takeIf { it.isNotEmpty() }
-    val plain = entryPlain ?: cmPlain ?: sysPlain ?: return null
+    var sysPlainLoaded = false
+    var sysPlainCache: String? = null
+    fun loadSysPlain(): String? {
+        if (!sysPlainLoaded) {
+            sysPlainLoaded = true
+            sysPlainCache = runCatching { systemClipboard?.text() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        }
+        return sysPlainCache
+    }
+    val plain = entryPlain
+        ?: runCatching { clipboardManager?.getText()?.text }.getOrNull()?.takeIf { it.isNotEmpty() }
+        ?: loadSysPlain()
+        ?: return null
     val entryHtml = htmlOfClipEntry(entry)?.takeIf { it.isNotEmpty() }
-    val html = entryHtml ?: if (sysPlain == null || sysPlain == plain) {
-        runCatching { systemClipboard?.html() }.getOrNull()?.takeIf { it.isNotEmpty() }
-            ?: runCatching { readNativeClipboardHtml() }.getOrNull()?.takeIf { it.isNotEmpty() }
-    } else {
-        null
+    val html = entryHtml ?: run {
+        val sysPlain = loadSysPlain()
+        if (sysPlain == null || sysPlain == plain) {
+            runCatching { systemClipboard?.html() }.getOrNull()?.takeIf { it.isNotEmpty() }
+                ?: runCatching { readNativeClipboardHtml() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
     }
     return resolveNoteeClipboardPayload(plain, html)
 }
@@ -104,17 +117,17 @@ fun detectGboardChipPaste(
     renderedText: String,
     changed: TextFieldValue,
     isDesktop: Boolean,
+    currentClipboardPlain: String? = null,
 ): Triple<Int, Int, NoteeClipboardPayload>? {
-    if (isDesktop || changed.text == baseCommitted) return null
-    val (editStart, editEnd, typed) = diffEditRange(baseCommitted, changed.text, changed.selection.min)
+    if (isDesktop || changed.composition != null || changed.text == baseCommitted || changed.text == renderedText) return null
+    val baseForDiff = if (renderedText != baseCommitted) renderedText else baseCommitted
+    val (editStart, editEnd, typed) = diffEditRange(baseForDiff, changed.text, changed.selection.min)
     if (typed.isEmpty()) return null
-    val deltaLen = changed.text.length - renderedText.length
-    val isPasteEvent = if (changed.composition == null) {
-        changed.text != renderedText
-    } else {
-        typed.length > 1 && deltaLen >= typed.length
+    if (currentClipboardPlain != null) {
+        if (typed != currentClipboardPlain) return null
+    } else if (typed.length < 2) {
+        return null
     }
-    if (!isPasteEvent) return null
     val payload = NoteeClipboardMemory.findByPlain(typed) ?: return null
     if (!payload.hasFormatting) return null
     return Triple(editStart, editEnd, payload)

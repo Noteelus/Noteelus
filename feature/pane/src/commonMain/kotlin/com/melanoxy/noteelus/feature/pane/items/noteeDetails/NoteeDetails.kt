@@ -23,6 +23,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,7 +51,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.CaretRight
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
 import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.feature.pane.NoteeInlineText
 import com.melanoxy.noteelus.feature.pane.NoteeShownEditing
 import com.melanoxy.noteelus.feature.pane.NoteeShownTextController
@@ -113,6 +119,8 @@ fun NoteeDetails(
         val latestOnOpenChange by rememberUpdatedState(onOpenChange)
         val latestIsEditingTitle by rememberUpdatedState(isEditingTitle)
         val paneSelection = LocalPaneSelection.current
+        val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
+        val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         var headerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val caretRightEdgePx = with(LocalDensity.current) { (MediumPadding + SmallIconSize + MediumPadding / 2).toPx() }
@@ -140,23 +148,28 @@ fun NoteeDetails(
                                 }
                             }
                         }
-                        .pointerInput(titleController, caretRightEdgePx) {
-                            val doubleTapSlop = maxOf(viewConfiguration.touchSlop, 12.dp.toPx())
-                            val doubleClickWindow = minOf(viewConfiguration.doubleTapTimeoutMillis, DetailsDoubleClickMaxMillis)
+                        .pointerInput(titleController, caretRightEdgePx, isTouch) {
+                            val doubleTapSlop = maxOf(viewConfiguration.touchSlop, if (isTouch) 36.dp.toPx() else 12.dp.toPx())
+                            val doubleClickWindow = minOf(viewConfiguration.doubleTapTimeoutMillis, if (isTouch) 400L else DetailsDoubleClickMaxMillis)
                             var lastTapUptime = 0L
                             var lastTapPos = Offset.Unspecified
                             var openBeforeLastTap = false
+                            var pendingToggleJob: Job? = null
                             awaitEachGesture {
                                 val down = awaitFirstDown()
                                 val isSecondaryOrTertiary = currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed
                                 val isMouseShift = down.type == PointerType.Mouse && currentEvent.keyboardModifiers.isShiftPressed
                                 if (isSecondaryOrTertiary || isMouseShift) {
+                                    pendingToggleJob?.cancel()
+                                    pendingToggleJob = null
                                     lastTapPos = Offset.Unspecified
                                     return@awaitEachGesture
                                 }
                                 val isOnCaret = down.position.x < caretRightEdgePx
                                 val up = waitForUpOrCancellation()
                                 if (up == null) {
+                                    pendingToggleJob?.cancel()
+                                    pendingToggleJob = null
                                     lastTapPos = Offset.Unspecified
                                     return@awaitEachGesture
                                 }
@@ -164,10 +177,14 @@ fun NoteeDetails(
                                 val isLongPress = up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis
                                 val movedPastSlop = (up.position - down.position).getDistance() >= viewConfiguration.touchSlop
                                 if (isDragging || isLongPress || movedPastSlop) {
+                                    pendingToggleJob?.cancel()
+                                    pendingToggleJob = null
                                     lastTapPos = Offset.Unspecified
                                     return@awaitEachGesture
                                 }
                                 if (latestIsEditingTitle) {
+                                    pendingToggleJob?.cancel()
+                                    pendingToggleJob = null
                                     lastTapPos = Offset.Unspecified
                                     if (isOnCaret) {
                                         focusManager.clearFocus()
@@ -176,12 +193,16 @@ fun NoteeDetails(
                                     return@awaitEachGesture
                                 }
                                 if (isOnCaret) {
+                                    pendingToggleJob?.cancel()
+                                    pendingToggleJob = null
                                     lastTapPos = Offset.Unspecified
                                     latestOnOpenChange(!latestIsOpen)
                                     return@awaitEachGesture
                                 }
                                 val windowPos = headerCoords?.takeIf { it.isAttached }?.localToWindow(up.position)
                                 if (windowPos != null && titleController.hasLinkAt(windowPos)) {
+                                    pendingToggleJob?.cancel()
+                                    pendingToggleJob = null
                                     lastTapPos = Offset.Unspecified
                                     return@awaitEachGesture
                                 }
@@ -189,15 +210,26 @@ fun NoteeDetails(
                                     (up.position - lastTapPos).getDistance() < doubleTapSlop &&
                                     up.uptimeMillis - lastTapUptime < doubleClickWindow
                                 if (isDouble) {
+                                    pendingToggleJob?.cancel()
+                                    pendingToggleJob = null
                                     lastTapPos = Offset.Unspecified
-                                    latestOnOpenChange(openBeforeLastTap)
+                                    if (!isTouch) latestOnOpenChange(openBeforeLastTap)
                                     paneSelection?.clear()
                                     titleController.startEditingAt(windowPos)
                                 } else {
                                     lastTapUptime = up.uptimeMillis
                                     lastTapPos = up.position
                                     openBeforeLastTap = latestIsOpen
-                                    latestOnOpenChange(!latestIsOpen)
+                                    if (isTouch) {
+                                        pendingToggleJob?.cancel()
+                                        pendingToggleJob = scope.launch {
+                                            delay(220L)
+                                            lastTapPos = Offset.Unspecified
+                                            latestOnOpenChange(!latestIsOpen)
+                                        }
+                                    } else {
+                                        latestOnOpenChange(!latestIsOpen)
+                                    }
                                 }
                             }
                         }

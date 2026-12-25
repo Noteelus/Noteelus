@@ -114,6 +114,8 @@ internal fun Modifier.cellSelection(
             down.consume()
             isSelecting = true
         } else if (isTouch) {
+            // Preserve native text selection handles and Paste inside an actively focused cell.
+            if (focused() == cell) return@awaitEachGesture
             // Null once the press stayed down and still for the long press's delay
             val isLetGo = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                 while (true) {
@@ -123,6 +125,7 @@ internal fun Modifier.cellSelection(
                 true
             }
             if (isLetGo != null) return@awaitEachGesture
+            if (focused() == cell) return@awaitEachGesture
             // A long press inside the selection opens its menu over the whole of it. The finger's
             // lift is taken, or the cell would read it as a tap and end the selection
             if (selection()?.rect?.contains(cell) == true) {

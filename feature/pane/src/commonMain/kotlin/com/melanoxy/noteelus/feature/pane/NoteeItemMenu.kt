@@ -508,6 +508,7 @@ private fun PaneMenuBox(
                         } else if (!allowsLongPress) {
                             menus.suppressedDown = down.uptimeMillis
                         } else if (event.changes.count { it.pressed } == 1 && staysDownAndStill(down)) {
+                            if (down.type == PointerType.Touch && paneSelection?.hasAnySelection == true) continue
                             if (menus.suppressedDown == down.uptimeMillis) continue
                             menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)).entries)
                         }

@@ -77,7 +77,9 @@ import com.melanoxy.noteelus.core.platform.addNoteeTextContextMenuItem
 import com.melanoxy.noteelus.core.platform.detectGboardChipPaste
 import com.melanoxy.noteelus.core.platform.rememberNoteeRichClipboardController
 import org.koin.compose.currentKoinScope
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.designsystem.linkField.NoteeFormulaField
@@ -241,6 +243,13 @@ internal fun NoteeShownTextField(
         }
     }
     val systemClipboard = currentKoinScope().getOrNull<SystemClipboard>()
+    val clipboardManager = LocalClipboardManager.current
+    val touchCaretTracker = LocalPaneTouchCaretTracker.current
+    val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
+    val softwareKeyboardController = LocalSoftwareKeyboardController.current
+    val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
+    val floatingBarState = LocalPrettyViewFloatingBarState.current
+    val haptic = LocalHapticFeedback.current
     val paneSelection = LocalPaneSelection.current
     val paneRemoteCursors = LocalPaneRemoteCursors.current
     val topItemKey = LocalPaneTopItemKey.current
@@ -268,7 +277,7 @@ internal fun NoteeShownTextField(
                         } else {
                             paneSelection.replaceRangeWithRaw(block.start, block.start, payload.rawForBlock!!)
                         })
-                block != null && tb?.isSubBlock != true && sel.min == 0 && sel.max == editor.committedText.length &&
+                block != null && tb?.isSubBlock != true && editor.committedText.isNotEmpty() && sel.min == 0 && sel.max == editor.committedText.length &&
                     payload.blockRaw != null && paneSelection != null &&
                     paneSelection.replaceRangeWithRaw(block.start, block.start + block.text.length, payload.blockRaw!!) -> true
                 payload.rawForInline != null && editor.pasteRaw(payload.rawForInline!!, sel) -> true
@@ -410,7 +419,31 @@ internal fun NoteeShownTextField(
     }
     // A text that lost the focus a moment ago still has its field until the next frame: it is asked
     // for the focus there, since no new field comes that would take it (arrows held down, 14 November)
-    val takeCaret = remember(editor) {
+    val recordTouchCaret: (Int, Int) -> Unit = { minCaret, maxCaret ->
+        if (isTouch) {
+            val tracker = touchCaretTracker
+            val listCoords = tracker?.listCoordinates ?: around.blocks?.listCoordinates
+            val fieldCoords = linkMenu.coordinates
+            val laidOut = linkMenu.layout
+            if (tracker != null && listCoords != null && listCoords.isAttached && fieldCoords != null && fieldCoords.isAttached && laidOut != null) {
+                val computeBottom: () -> Float? = {
+                    val liveList = tracker.listCoordinates ?: around.blocks?.listCoordinates
+                    val liveField = linkMenu.coordinates
+                    val liveLayout = linkMenu.layout
+                    if (liveList != null && liveList.isAttached && liveField != null && liveField.isAttached && liveLayout != null) {
+                        val textLen = liveLayout.layoutInput.text.length
+                        val sRect = liveLayout.getCursorRect(minCaret.coerceIn(0, textLen))
+                        val eRect = liveLayout.getCursorRect(maxCaret.coerceIn(0, textLen))
+                        liveList.localPositionOf(liveField, Offset(0f, maxOf(sRect.bottom, eRect.bottom))).y
+                    } else null
+                }
+                computeBottom()?.let { bottomInViewport ->
+                    tracker.recordCaret(bottomInViewport, liveProvider = computeBottom)
+                }
+            }
+        }
+    }
+    val takeCaret = remember(editor, isTouch, softwareKeyboardController) {
         { caret: Int ->
             paneSelection?.clear()
             editor.startAt(caret)
@@ -418,6 +451,7 @@ internal fun NoteeShownTextField(
             reportLocalCursor(editor.value.selection)
             isEditing = true
             runCatching { focusRequester.requestFocus() }
+            if (isTouch) softwareKeyboardController?.show()
             Unit
         }
     }
@@ -451,8 +485,10 @@ internal fun NoteeShownTextField(
                 editor.startAt(targetAt)
                 pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
                 reportLocalCursor(editor.value.selection)
+                recordTouchCaret(editor.value.selection.min, editor.value.selection.max)
                 isEditing = true
                 carets?.tapped(editor)
+                if (isTouch) softwareKeyboardController?.show()
             }
             controller.hasLinkAtWindowOffset = { windowPos -> linkMenu.hasInteractiveAt(windowPos) }
         }
@@ -463,12 +499,6 @@ internal fun NoteeShownTextField(
             }
         }
     }
-
-    val touchCaretTracker = LocalPaneTouchCaretTracker.current
-    val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
-    val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
-    val floatingBarState = LocalPrettyViewFloatingBarState.current
-    val haptic = LocalHapticFeedback.current
 
     if (!isEditing) {
         val rest = editor.restText(text, editing)
@@ -485,18 +515,10 @@ internal fun NoteeShownTextField(
                 editor.startAt(targetAt)
                 pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
                 reportLocalCursor(editor.value.selection)
-                if (isTouch) {
-                    val listCoords = touchCaretTracker?.listCoordinates ?: around.blocks?.listCoordinates
-                    val fieldCoords = linkMenu.coordinates
-                    val laidOut = linkMenu.layout
-                    if (listCoords != null && listCoords.isAttached && fieldCoords != null && fieldCoords.isAttached && laidOut != null) {
-                        val caretBottomLocal = laidOut.getCursorRect(targetAt.coerceIn(0, laidOut.layoutInput.text.length)).bottom
-                        val bottomInViewport = listCoords.localPositionOf(fieldCoords, Offset(0f, caretBottomLocal)).y
-                        touchCaretTracker?.recordCaret(bottomInViewport)
-                    }
-                }
+                recordTouchCaret(editor.value.selection.min, editor.value.selection.max)
                 isEditing = true
                 carets?.tapped(editor)
+                if (isTouch) softwareKeyboardController?.show()
             },
             onTouchLongPress = if (!isTouch || paneSelection == null || showsPlaceholder || rest.isEmpty()) null else { pointerId, localPos, at ->
                 val range = wordRangeAt(rest.text, at)
@@ -651,8 +673,12 @@ internal fun NoteeShownTextField(
             // Backspace at the start: the rule of the text's kind (an empty item leaves its list, an
             // item or a paragraph joins the one above); where there is none, the caret goes to the end
             // of the text above, so that the key is never lost
-            event.key == Key.Backspace && (onKey != null || carets != null) && editor.value.selection == TextRange.Zero && editor.value.composition == null -> {
+            event.key == Key.Backspace && (onKey != null || carets != null) && editor.value.selection == TextRange.Zero &&
+                (editor.value.composition == null || editor.value.composition?.start == 0) -> {
                 val isDown = event.type == KeyEventType.KeyDown
+                if (isDown && editor.value.composition != null) {
+                    editor.onValueChange(editor.value.copy(composition = null), baseText = editor.value.text)
+                }
                 val wrote = isDown && onKey != null && onKey(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote)
                 val above = if (wrote) null else carets?.next(editor, false)
                 if (isDown && above != null) above(Int.MAX_VALUE)
@@ -668,10 +694,18 @@ internal fun NoteeShownTextField(
             }
             // Enter with a rule of its kind, or before the text the focus was sent to has it, is a
             // key here, and the field types no line end; else it is a line end typed in the text.
-            // A selection does not change the rule, which is where the caret is in no kind
-            (event.key == Key.Enter || event.key == Key.NumPadEnter) && !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed &&
-                editor.value.composition == null ->
-                event.type == KeyEventType.KeyDown && editor.enterKey()
+            // Flush active IME composition on KeyDown before running enterKey so Gboard Enter commits
+            // and triggers the block's Enter rule on the first tap.
+            (event.key == Key.Enter || event.key == Key.NumPadEnter) && !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed -> {
+                if (event.type == KeyEventType.KeyDown) {
+                    if (editor.value.composition != null) {
+                        editor.onValueChange(editor.value.copy(composition = null))
+                    }
+                    editor.enterKey()
+                } else {
+                    false
+                }
+            }
             else -> false
         }
     }
@@ -708,7 +742,15 @@ internal fun NoteeShownTextField(
                 clipboardController.primeCopy()
             }
             // Fallback for Gboard clipboard suggestion chips that bypass PasteKey and arrive via IME.
-            detectGboardChipPaste(editor.committedText, renderedValue.text, changed, isDesktopPlatform)?.let { (from, to, payload) ->
+            val chipPaste = if (!isDesktopPlatform && changed.composition == null && changed.text != renderedValue.text) {
+                val currentClipPlain = runCatching { systemClipboard?.text() }.getOrNull()?.takeIf { it.isNotEmpty() }
+                    ?: runCatching { clipboardManager.getText()?.text }.getOrNull()?.takeIf { it.isNotEmpty() }
+                detectGboardChipPaste(editor.committedText, renderedValue.text, changed, isDesktopPlatform, currentClipPlain)
+            } else null
+            chipPaste?.let { (from, to, payload) ->
+                if (renderedValue.composition != null) {
+                    editor.onValueChange(renderedValue.copy(composition = null), baseText = renderedValue.text)
+                }
                 if (pastePayloadAt(payload, TextRange(from, to))) {
                     return@BasicTextField
                 }
@@ -765,9 +807,14 @@ internal fun NoteeShownTextField(
                             if (paneSelection != null && textNow.isNotEmpty() && editor.linkField == null && editor.formulaField == null) {
                                 val earlyTimeout = (viewConfiguration.longPressTimeoutMillis - 50L).coerceAtLeast(250L)
                                 if (staysDownAndStill(down, timeoutMillis = earlyTimeout)) {
+                                    if (editor.value.composition != null) {
+                                        editor.onValueChange(editor.value.copy(composition = null), baseText = editor.value.text)
+                                    }
+                                    val committedNow = editor.value.text
+                                    if (committedNow.isEmpty()) continue
                                     val laidOut = layout ?: continue
-                                    val at = laidOut.getOffsetForPosition(down.position).coerceIn(0, textNow.length)
-                                    val range = wordRangeAt(textNow, at)
+                                    val at = laidOut.getOffsetForPosition(down.position).coerceIn(0, committedNow.length)
+                                    val range = wordRangeAt(committedNow, at)
                                     val tb = editor.editing.toolbar
                                     val block = editor.expectedBlock
                                     val startSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, range.start) else null
@@ -898,12 +945,7 @@ internal fun NoteeShownTextField(
             val textLen = laidOut.layoutInput.text.length
             val startRect = laidOut.getCursorRect(activeSelection.min.coerceIn(0, textLen))
             val endRect = laidOut.getCursorRect(activeSelection.max.coerceIn(0, textLen))
-            val listCoords = touchCaretTracker?.listCoordinates ?: around.blocks?.listCoordinates
-            val fieldCoords = linkMenu.coordinates
-            if (listCoords != null && listCoords.isAttached && fieldCoords != null && fieldCoords.isAttached) {
-                val bottomInViewport = listCoords.localPositionOf(fieldCoords, Offset(0f, maxOf(startRect.bottom, endRect.bottom))).y
-                touchCaretTracker?.recordCaret(bottomInViewport)
-            }
+            recordTouchCaret(activeSelection.min, activeSelection.max)
             if (!activeSelection.collapsed) return@LaunchedEffect
             val target = Rect(
                 left = minOf(startRect.left, endRect.left),

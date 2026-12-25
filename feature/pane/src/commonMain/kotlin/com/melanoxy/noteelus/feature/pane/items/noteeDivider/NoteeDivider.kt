@@ -15,7 +15,7 @@ fun NoteeDivider(
 ) {
 
     HorizontalDivider(
-        modifier = modifier.fillMaxWidth().padding(BigPadding),
+        modifier = modifier.fillMaxWidth().padding(horizontal = BigPadding, vertical = 6.dp),
         thickness = 2.dp,
         color = Notee.colors.borderSoft
     )

@@ -326,4 +326,12 @@ class NoteeShownEditStylesTest {
         assertNull(refused)
         assertTrue(rejectedSeen)
     }
+
+    @Test
+    fun spaceAtEndOfDirectiveOrCodeEscapesStyle() {
+        assertEquals(":hl[29/12/2026] ", change(":hl[29/12/2026]", 10, 10, " "))
+        assertEquals("`code` ", change("`code`", 4, 4, " "))
+        assertEquals(":hl[29/12/2026] suite", change(":hl[29/12/2026]suite", 10, 10, " "))
+        assertEquals(":hl[clés] b", change(":hl[clé] b", 3, 3, "s"))
+    }
 }

@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.pane.items.noteeList
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import com.melanoxy.noteelus.feature.pane.LocalPaneRows
 import com.melanoxy.noteelus.feature.pane.PaneRows
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.core.designsystem.components.RoundedCornerCheckbox
 import androidx.compose.runtime.key
@@ -27,7 +29,9 @@ import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowRight
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
 import com.melanoxy.noteelus.feature.pane.NoteeInlineText
+import com.melanoxy.noteelus.feature.pane.NoteeShownTextController
 import com.melanoxy.noteelus.feature.pane.NoteeShownTextField
 import com.melanoxy.noteelus.feature.pane.PaneItemPartMenuArea
 import com.melanoxy.noteelus.core.resources.Res
@@ -79,6 +83,8 @@ fun NoteeList(
 @Composable
 private fun NoteeListItemRow(item: NoteeListItemUiState, rows: PaneRows?, index: Int) {
     val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val controller = if (item.editing != null) remember { NoteeShownTextController() } else null
+    val paneSelection = LocalPaneSelection.current
     if (rows != null) DisposableEffect(rows, index) { onDispose { rows.forgetItem(index, placed[0]) } }
     Row(
         modifier = Modifier.padding(start = BigPadding * item.level)
@@ -101,7 +107,18 @@ private fun NoteeListItemRow(item: NoteeListItemUiState, rows: PaneRows?, index:
             }
         } else {
             Text(
-                modifier = Modifier.widthIn(min = BigPadding),
+                modifier = Modifier
+                    .widthIn(min = BigPadding)
+                    .then(
+                        if (controller == null) Modifier else Modifier.pointerInput(controller, paneSelection) {
+                            detectTapGestures {
+                                if (!controller.isEditing) {
+                                    paneSelection?.clear()
+                                    controller.startEditingAt()
+                                }
+                            }
+                        }
+                    ),
                 text = item.number ?: if (item.level == 0) "•" else "◦",
                 style = NoteeStyle().copy(
                     fontWeight = FontWeight.Normal
@@ -114,7 +131,7 @@ private fun NoteeListItemRow(item: NoteeListItemUiState, rows: PaneRows?, index:
         val editing = item.editing
         if (editing != null) NoteeShownTextField(
             modifier = textModifier, text = item.text, style = textStyle, editing = editing, menuKey = item.menuKey,
-            paneRows = rows, paneRow = index,
+            paneRows = rows, paneRow = index, controller = controller,
         ) else NoteeInlineText(modifier = textModifier, text = item.text, style = textStyle)
 
     }

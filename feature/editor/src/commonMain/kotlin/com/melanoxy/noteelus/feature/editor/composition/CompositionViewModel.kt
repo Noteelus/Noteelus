@@ -83,8 +83,11 @@ import com.melanoxy.noteelus.feature.editor.FileDropPlace
 import com.melanoxy.noteelus.core.notee.withNoteeEdits
 import kotlinx.coroutines.flow.asStateFlow
 import com.melanoxy.noteelus.core.notee.noteeParagraphAtTheEndOf
+import com.melanoxy.noteelus.core.notee.noteeBlockInsertAfterLineEdit
 import com.melanoxy.noteelus.core.notee.noteeBlockInsertAtEmptyLineEdit
 import com.melanoxy.noteelus.core.notee.noteeBlockInsertBeforeEdit
+import com.melanoxy.noteelus.core.notee.noteeKeepsItsBlocks
+import com.melanoxy.noteelus.core.notee.noteeParagraphTextSegments
 import com.melanoxy.noteelus.core.notee.noteeBlockInsertEdit
 import com.melanoxy.noteelus.core.notee.noteeBlockInsertInContainerEdit
 import com.melanoxy.noteelus.core.notee.noteeEditBetween
@@ -191,6 +194,7 @@ import com.melanoxy.noteelus.core.notee.NoteeCalloutType
 import com.melanoxy.noteelus.core.notee.NoteePaneText
 import com.melanoxy.noteelus.core.notee.NoteeRawSlices
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionCopiedText
+import com.melanoxy.noteelus.core.notee.noteePaneSelectionFormatEdit
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionHtml
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionRawSlices
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionReplace
@@ -1240,6 +1244,7 @@ class CompositionViewModel(
         val noteId: Long? = null,
         val byHistory: Boolean = false,
         val remoteRevision: Long = 0L,
+        val partRanges: Map<String, IntRange> = emptyMap(),
     )
 
     private val sourceStartsFlow = MutableStateFlow(ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap()))
@@ -1468,6 +1473,7 @@ class CompositionViewModel(
         .mapLatest { (editorState, sections, answers) ->
             val words = currentValueWords()
             val starts = mutableMapOf<String, PaneItemSource>()
+            val partRanges = mutableMapOf<String, IntRange>()
             val calls = PaneCalls(itemsKept::generationOf)
             val builtItems = compositionItemsOf(
                 bufferId = editorState.bufferId,
@@ -1482,10 +1488,11 @@ class CompositionViewModel(
                 starts = starts,
                 calls = calls,
                 buildTextVersion = editorState.textVersion,
+                partRanges = partRanges,
             )
             val nextStarts = ItemSourceStarts(
                 editorState.bufferId, editorState.textFieldValue.text, starts, editorState.noteId, editorState.byHistory,
-                editorState.remoteRevision,
+                editorState.remoteRevision, partRanges,
             )
             // The parse of a short note never suspends, so it does not see on its own that a newer text
             // cancelled it: without this the pane would show the older text
@@ -1591,6 +1598,7 @@ class CompositionViewModel(
             }
         },
         onFormatPaneTool = ::applyPaneFormatTool,
+        onFormatPaneSelection = ::applyPaneSelectionFormatTool,
         onDeleteBlock = ::deleteItem,
         isOneBlock = ::isOneBlock,
         canMoveBlocksStateFlow = combine(
@@ -1641,7 +1649,7 @@ class CompositionViewModel(
                                 noteId = built.starts.noteId,
                                 byHistory = built.starts.byHistory,
                                 rangeOf = { key -> built.starts.starts[key]?.takeIf { it.group == "" }?.range },
-                                itemRangeOf = { key -> built.starts.starts[key]?.range },
+                                itemRangeOf = { key -> built.starts.partRanges[key] ?: built.starts.starts[key]?.range },
                                 remoteRevision = built.starts.remoteRevision,
                             )
                         }
@@ -1657,6 +1665,19 @@ class CompositionViewModel(
 
     private fun syncOpenReadOnlyNote() = syncSharedLinks(viewModelScope, sharedDriveService)
 
+    private fun prettyFormatFunction(tool: PrettyFormatTool): ((TextAndSelection) -> TextAndSelection)? = when (tool) {
+        PrettyFormatTool.Bold -> TextAndSelection::toggleBold
+        PrettyFormatTool.Italic -> TextAndSelection::toggleItalic
+        PrettyFormatTool.Underline -> TextAndSelection::toggleUnderline
+        PrettyFormatTool.Strikethrough -> TextAndSelection::toggleStrikethrough
+        PrettyFormatTool.Highlight -> TextAndSelection::toggleHighlight
+        PrettyFormatTool.ColorRed -> { it -> it.toggleTextColor(TextColor.Red) }
+        PrettyFormatTool.ColorGreen -> { it -> it.toggleTextColor(TextColor.Green) }
+        PrettyFormatTool.ColorBlue -> { it -> it.toggleTextColor(TextColor.Blue) }
+        PrettyFormatTool.Clear -> TextAndSelection::clearFormatting
+        PrettyFormatTool.Link -> null
+    }
+
     private fun applyPaneFormatTool(tool: PrettyFormatTool) {
         val state = noteEditorSession.editorStateFlow.value
         val focus = noteEditorSession.paneFocus?.takeIf { it.bufferId == state.bufferId }
@@ -1668,23 +1689,39 @@ class CompositionViewModel(
             focus.link()
             return
         }
-        val fn: (TextAndSelection) -> TextAndSelection = when (tool) {
-            PrettyFormatTool.Bold -> TextAndSelection::toggleBold
-            PrettyFormatTool.Italic -> TextAndSelection::toggleItalic
-            PrettyFormatTool.Underline -> TextAndSelection::toggleUnderline
-            PrettyFormatTool.Strikethrough -> TextAndSelection::toggleStrikethrough
-            PrettyFormatTool.Highlight -> TextAndSelection::toggleHighlight
-            PrettyFormatTool.ColorRed -> { it -> it.toggleTextColor(TextColor.Red) }
-            PrettyFormatTool.ColorGreen -> { it -> it.toggleTextColor(TextColor.Green) }
-            PrettyFormatTool.ColorBlue -> { it -> it.toggleTextColor(TextColor.Blue) }
-            PrettyFormatTool.Clear -> TextAndSelection::clearFormatting
-            PrettyFormatTool.Link -> return
-        }
+        val fn = prettyFormatFunction(tool) ?: return
         val before = state.textFieldValue.text
         focus.format(fn)
         if (noteEditorSession.editorStateFlow.value.textFieldValue.text == before && tool != PrettyFormatTool.Clear) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_select_text_to_format))
         }
+    }
+
+    private fun applyPaneSelectionFormatTool(
+        noteText: String,
+        minSource: Int,
+        maxSource: Int,
+        tool: PrettyFormatTool,
+    ): Pair<String, Pair<Int, Int>>? {
+        if (isOpenNoteReadOnlyStateFlow.value) return null
+        val state = noteEditorSession.editorStateFlow.value
+        if (state.textFieldValue.text != noteText || minSource >= maxSource) return null
+        val fn = prettyFormatFunction(tool) ?: return null
+        val shown = endParagraph?.takeIf { it.bufferId == state.bufferId }?.shown
+        val result = noteePaneSelectionFormatEdit(
+            note = noteText,
+            minSource = minSource,
+            maxSource = maxSource,
+            format = fn,
+            valueOf = shown?.let { it::of },
+        ) ?: return null
+        val (newNote, newRange) = result
+        noteEditorSession.edit(state.bufferId, EditKind.Step) { cur ->
+            if (cur.text == noteText) {
+                cur.copy(text = newNote, selection = TextRange(newRange.second.coerceIn(0, newNote.length)))
+            } else cur
+        }
+        return newNote to newRange
     }
 
 
@@ -2195,6 +2232,7 @@ class CompositionViewModel(
         calls: PaneCalls = PaneCalls(),
         buildTextVersion: Long = 0L,
         forceOpenSections: Boolean = false,
+        partRanges: MutableMap<String, IntRange>? = null,
     ): List<CompositionItem> = try {
 
         val buildRevision = if (starts != null) noteEditorSession.currentRemoteRevision() else 0L
@@ -2356,6 +2394,32 @@ class CompositionViewModel(
                     editing = if (isTooNew) null else paragraphSegmentEditing(bufferId, itemKey, ownerKey, segIdx, lines, shown, colors, calls),
                 )
             }
+        fun recordSplitPartRanges(parts: List<CompositionItem>, lines: NoteePaneBlock) {
+            if (partRanges == null) return
+            val segments = noteeParagraphTextSegments(lines.text)
+            var segIdx = 0
+            parts.forEach { part ->
+                when (part) {
+                    is CompositionItem.Text -> {
+                        val seg = segments.getOrNull(segIdx++)
+                        if (seg != null && seg.isNotEmpty()) {
+                            val rStart = lines.start + seg.first().start
+                            val rEnd = (lines.start + seg.last().end - 1).coerceAtLeast(rStart)
+                            partRanges[part.key] = rStart..rEnd
+                        }
+                    }
+                    is CompositionItem.Attachment -> {
+                        val places = part.uiState.files.mapNotNull { it.place }
+                        if (places.isNotEmpty()) {
+                            val rStart = lines.start + places.minOf { it.lineStart }
+                            val rEnd = (lines.start + places.maxOf { it.lineEnd } - 1).coerceAtLeast(rStart)
+                            partRanges[part.key] = rStart..rEnd
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        }
         suspend fun pinnedSpanItems(span: PinnedSpan, scopeBlocks: List<NoteeBlock>, group: String): List<CompositionItem> {
             isPinnedShown = true
             val key = pinnedText!!.key
@@ -2381,6 +2445,7 @@ class CompositionViewModel(
                 starts?.put(part.key, source)
                 withActions(part, bufferId, lines.takeIf { !isTooNew }, calls, openNoteId, isLanNote)
             }.also { items ->
+                recordSplitPartRanges(items, lines)
                 val last = items.lastOrNull()
                 previousFocus = last?.let(::caretKeyOf) ?: previousFocus
             }
@@ -2453,7 +2518,7 @@ class CompositionViewModel(
                     if (parts != null) return parts.map { part ->
                         starts?.put(part.key, source)
                         withActions(part, bufferId, lines.takeIf { !isTooNew }, calls, openNoteId, isLanNote)
-                    }
+                    }.also { items -> recordSplitPartRanges(items, lines) }
                 }
                 if (!isTooNew) takeSelectionCaretIn(text, block, key, shown)
 
@@ -4534,19 +4599,70 @@ class CompositionViewModel(
             }))
         }
 
-    // A click in a gap between two blocks of the pane's own list: a line after the block over it, or
-    // before the first block. Where empty lines of the note are there, the pane puts the caret on
-    // them, and nothing is opened. A gap inside a section opens nothing: its blocks are no anchor
-    private fun openParagraphInGap(aboveKey: String?, belowKey: String?) {
-        val items = compositionUiState.compositionItemListStateFlow.value
-        val above = items.firstOrNull { it.key == aboveKey }
-        val below = items.firstOrNull { it.key == belowKey }
-        val next = if (aboveKey == null) items.firstOrNull() else above?.let { items.getOrNull(items.indexOf(it) + 1) }
-        if (next?.isAnEmptyLine == true) return
-        when {
-            above != null -> openParagraphAt(above.key, after = true)
-            aboveKey == null && below != null -> openParagraphAt(below.key, after = false)
+    // A click in a gap between two blocks (top-level, inside :::details, or between adjacent
+    // parts of a split paragraph): opens a focused paragraph there when no empty line exists yet.
+    private fun findCompositionItemRecursive(items: List<CompositionItem>, key: String?): Pair<List<CompositionItem>, CompositionItem>? {
+        if (key == null) return null
+        for (item in items) {
+            if (item.key == key) return items to item
+            if (item is CompositionItem.Details) {
+                findCompositionItemRecursive(item.items, key)?.let { return it }
+            }
         }
+        return null
+    }
+
+    private fun openParagraphInGap(aboveKey: String?, belowKey: String?) {
+        val rootItems = compositionUiState.compositionItemListStateFlow.value
+        val aboveFound = findCompositionItemRecursive(rootItems, aboveKey)
+        val belowFound = findCompositionItemRecursive(rootItems, belowKey)
+        val above = aboveFound?.second
+        val below = belowFound?.second
+        val siblings = aboveFound?.first ?: belowFound?.first ?: rootItems
+        val next = if (aboveKey == null) siblings.firstOrNull() else above?.let { siblings.getOrNull(siblings.indexOf(it) + 1) }
+        if (next?.isAnEmptyLine == true) return
+        val built = sourceStarts
+        if (above != null && below != null && built.starts[above.key] != null && built.starts[above.key] == built.starts[below.key]) {
+            val partRange = built.partRanges[above.key]
+            if (partRange != null) {
+                openSplitParagraphAfter(above.key, partRange.last + 1, built.starts[above.key]!!)
+                return
+            }
+        }
+        when {
+            above != null -> openPlacedParagraph(anchorKey = above.key, after = true, inside = false, requireTopLevel = false)
+            aboveKey == null && below != null -> openPlacedParagraph(anchorKey = below.key, after = false, inside = false, requireTopLevel = false)
+        }
+    }
+
+    private fun openSplitParagraphAfter(anchorKey: String, splitLineEnd: Int, source: PaneItemSource): Boolean {
+        val end = endParagraph?.takeIf { !it.isTooNew && it.bufferId == noteEditorSession.editorStateFlow.value.bufferId } ?: return false
+        val built = sourceStarts
+        if (built.bufferId != end.bufferId) return false
+        val anchor = built.text.substring(source.start, source.end)
+        val place: (String, String) -> Triple<Int, String, Int>? = { note, text ->
+            if (!note.startsWith(anchor, source.start)) null
+            else noteeBlockInsertAfterLineEdit(note, splitLineEnd, text)?.let { (edit, start) -> Triple(edit.start, edit.text, start) }
+        }
+        val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
+        val editing = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, PaneCalls(), place)
+        val created = PlacedParagraph(
+            anchorKey = anchorKey,
+            after = true,
+            inside = false,
+            item = CompositionItem.Text(
+                key = key,
+                text = AnnotatedString(""),
+                editing = editing.copy(onFocusChange = { hasFocus, lines ->
+                    editing.onFocusChange(hasFocus, lines)
+                    if (!hasFocus && placedParagraph.value?.item?.key == key) placedParagraph.value = null
+                }),
+                isNew = true,
+            ),
+        )
+        lastPlacedParagraph = created
+        placedParagraph.value = created
+        return true
     }
 
     // An empty paragraph right after or right before the picture anchorKey, with the focus. Its first
@@ -5167,6 +5283,13 @@ class CompositionViewModel(
         if (block != null && moveBlockWithEmptyLineAbove(bufferId, key, block, caret, shown, wrote)) return@keys true
         if (key != NoteeShownKey.Enter) return@keys false
         if (block == null) return@keys true
+        val bodyLines = NoteePaneText.CalloutBody.linesOf(block.text)
+        val firstBodyRange = bodyLines?.ranges?.firstOrNull()
+        if (firstBodyRange != null && firstBodyRange.start == firstBodyRange.end) {
+            pendingFocus = PendingFocus(bodyKey, NoteeFocusRequest(0))
+            paragraphPinChanges.update { it + 1 }
+            return@keys true
+        }
         writeAtBlock(bufferId, block) { note, current ->
             var lineEnd = 0
             while (!isNoteeLineEnd(current, lineEnd)) lineEnd++
@@ -5248,27 +5371,108 @@ class CompositionViewModel(
             styled = styled,
             calls = calls,
             owner = owner,
-            onKey = paragraphSegmentKeys(bufferId, segmentIndex),
+            onKey = paragraphSegmentKeys(bufferId, segmentIndex, shown),
         )
+        val segToolbar = base.toolbar?.let { tb ->
+            tb.copy(
+                format = calls.of5(owner, "$itemKey/seg-format") { expected, shownText, selection, writesText, function ->
+                    itemsKept.touched(owner)
+                    tb.format(expected, shownText, selection, writesText, function).also { res ->
+                        if (res is NoteeShownWritten.Written) {
+                            pinnedParagraph = PinnedParagraph(owner, res.block.start, res.block.text, res.block.revision)
+                        }
+                    }
+                },
+                pasteRaw = calls.of4(owner, "$itemKey/seg-paste") { expected, shownText, selection, rawSource ->
+                    itemsKept.touched(owner)
+                    tb.pasteRaw(expected, shownText, selection, rawSource).also { res ->
+                        if (res is NoteeShownWritten.Written) {
+                            pinnedParagraph = PinnedParagraph(owner, res.block.start, res.block.text, res.block.revision)
+                        }
+                    }
+                },
+                insertAfter = calls.of2(owner, "$itemKey/seg-insert-after") { expected, function ->
+                    val state = noteEditorSession.editorStateFlow.value
+                    val note = state.textFieldValue.text
+                    val segEnd = if (expected != null && state.bufferId == bufferId && currentBlockOf(note, expected, owned = null) != null) {
+                        kind.linesOf(expected.text)?.ranges?.lastOrNull()?.end?.let { expected.start + it }
+                    } else null
+                    if (expected != null && segEnd != null && segEnd < expected.start + expected.text.trimEnd('\n', '\r').length) {
+                        val (written, sel) = paneBlockOf(note, expected.start..(expected.start + expected.text.length - 1), function) ?: return@of2
+                        val (edit, start) = noteeBlockInsertAfterLineEdit(note, segEnd, written) ?: return@of2
+                        noteEditorSession.edit(bufferId, EditKind.Step) { value ->
+                            if (value.text != note) value
+                            else TextFieldValue(
+                                note.withNoteeEdits(listOf(edit)),
+                                TextRange(start + sel.start, start + sel.end),
+                            )
+                        }
+                    } else {
+                        tb.insertAfter(expected, function)
+                    }
+                },
+                captureInsertionTarget = calls.of2(owner, "$itemKey/seg-capture-insert") { expected, line ->
+                    val state = noteEditorSession.editorStateFlow.value
+                    val note = state.textFieldValue.text
+                    if (expected != null && state.bufferId == bufferId && !isNoteeOfANewerVersion(note) && currentBlockOf(note, expected, owned = null) != null) {
+                        val ranges = kind.linesOf(expected.text)?.ranges
+                        val targetRange = ranges?.getOrNull(line) ?: ranges?.lastOrNull()
+                        val lineEnd = targetRange?.end?.let { expected.start + it }
+                        if (lineEnd != null && lineEnd < expected.start + expected.text.trimEnd('\n', '\r').length) {
+                            return@of2 PaneInsertionTarget.AfterLine(bufferId, note, lineEnd)
+                        }
+                    }
+                    tb.captureInsertionTarget?.invoke(expected, line)
+                },
+            )
+        }
         return base.copy(
+            toolbar = segToolbar,
             write = calls.of7(owner, "$itemKey/seg-write") { expected, baseText, baseShown, from, to, typed, burst ->
                 itemsKept.touched(owner)
                 val res = paneTextWriter.write(bufferId, kind, expected, baseText, baseShown, from, to, typed, burst, shown::of, styled)
                 if (res is NoteeShownWritten.Written) {
                     pinnedParagraph = PinnedParagraph(owner, res.block.start, res.block.text, res.block.revision)
-                } else if (res == NoteeShownWritten.Refused && expected != null && from == 0 && to == baseShown.length && typed.isEmpty()) {
-                    val paragraph = newParagraphKey(bufferId)
-                    var removed = false
-                    writeAtBlock(bufferId, expected) { note, current ->
-                        val ranges = kind.linesOf(current)?.ranges ?: return@writeAtBlock null
-                        val segStart = expected.start + ranges.first().start
-                        val segEnd = expected.start + ranges.last().end
-                        val (edit, at) = noteeParagraphInPlaceOf(note, segStart, segEnd)
-                        openParagraph(bufferId, paragraph, at, note, edit)
-                        removed = true
-                        edit
+                } else if (res == NoteeShownWritten.Refused && expected != null && typed.isEmpty() && from < to) {
+                    if (from == 0 && to == baseShown.length) {
+                        val paragraph = newParagraphKey(bufferId)
+                        var removed = false
+                        writeAtBlock(bufferId, expected) { note, current ->
+                            val ranges = kind.linesOf(current)?.ranges ?: return@writeAtBlock null
+                            val segStart = expected.start + ranges.first().start
+                            val segEnd = expected.start + ranges.last().end
+                            val (edit, at) = noteeParagraphInPlaceOf(note, segStart, segEnd)
+                            openParagraph(bufferId, paragraph, at, note, edit)
+                            removed = true
+                            edit
+                        }
+                        if (removed) return@of7 NoteeShownWritten.Written(expected, AnnotatedString(""), caret = 0)
+                    } else {
+                        // Deleting the last char of one line inside a multi-line ParagraphSegment
+                        var edited = false
+                        writeAtBlock(bufferId, expected) { note, current ->
+                            val ranges = kind.linesOf(current)?.ranges ?: return@writeAtBlock null
+                            val segStart = expected.start + ranges.first().start
+                            val segEnd = expected.start + ranges.last().end
+                            val segText = current.substring(ranges.first().start, ranges.last().end)
+                            val edit = noteeSourceEditOf(segText, from, to, "", shown::of, keepsKind = { true }) ?: return@writeAtBlock null
+                            val newSeg = segText.replaceRange(edit.start, edit.end, edit.text)
+                            val candidate = note.replaceRange(segStart, segEnd, newSeg)
+                            val valid = noteeKeepsItsBlocks(
+                                parseNoteeBlocks(note),
+                                parseNoteeBlocks(candidate),
+                                expected.start,
+                                expected.start + current.length,
+                                expected.start + current.length - (segEnd - segStart) + newSeg.length,
+                            )
+                            if (!valid) return@writeAtBlock null
+                            pinnedParagraph = null
+                            selectionCaretToFocus = SelectionCaretToFocus(candidate, segStart + edit.start, null)
+                            edited = true
+                            NoteeEdit(segStart, segEnd, newSeg)
+                        }
+                        if (edited) return@of7 NoteeShownWritten.Stale
                     }
-                    if (removed) return@of7 NoteeShownWritten.Written(expected, AnnotatedString(""), caret = 0)
                 }
                 res
             },
@@ -5287,20 +5491,72 @@ class CompositionViewModel(
         )
     }
 
-    private fun paragraphSegmentKeys(bufferId: Long, segmentIndex: Int): NoteeShownKeys = keys@{ key, block, _, _, _ ->
-        if (key != NoteeShownKey.EnterRefused || block == null || block.text.isEmpty()) return@keys false
+    private fun paragraphSegmentKeys(bufferId: Long, segmentIndex: Int, shownValues: NoteeShownValues): NoteeShownKeys = keys@{ key, block, caret, shown, _ ->
+        if (block == null || block.text.isEmpty()) return@keys false
         val kind = NoteePaneText.ParagraphSegment(segmentIndex)
-        val paragraph = newParagraphKey(bufferId)
-        var opened = false
-        writeAtBlock(bufferId, block) { note, current ->
-            val ranges = kind.linesOf(current)?.ranges ?: return@writeAtBlock null
-            val segEnd = block.start + ranges.last().end
-            val (edit, at) = noteeParagraphAfter(note, segEnd)
-            openParagraph(bufferId, paragraph, at, note, edit)
-            opened = true
-            edit
+        if (key == NoteeShownKey.BackspaceAtStart && segmentIndex == 0) {
+            val note = noteEditorSession.editorStateFlow.value.textFieldValue.text
+            val ranges = kind.linesOf(block.text)?.ranges ?: return@keys false
+            if (ranges.first().start != 0 || currentBlockOf(note, block, owned = null) == null) return@keys false
+            val joinAbove = noteeParagraphJoinedToTheOneAbove(note, block.start) ?: return@keys false
+            val joinedText = note.replaceRange(joinAbove.first.start, joinAbove.first.end, joinAbove.first.text)
+            writeAtBlock(bufferId, block) { _, _ ->
+                pinnedParagraph = null
+                selectionCaretToFocus = SelectionCaretToFocus(joinedText, joinAbove.second, null)
+                joinAbove.first
+            }
+            return@keys true
         }
-        opened
+        if (key != NoteeShownKey.EnterRefused) return@keys false
+        when {
+            caret <= 0 -> {
+                var handled = false
+                writeAtBlock(bufferId, block) { note, current ->
+                    val ranges = kind.linesOf(current)?.ranges ?: return@writeAtBlock null
+                    val nl = noteeLineEndOf(note)
+                    val edit = if (ranges.first().start == 0) {
+                        noteeEmptyLineBefore(note, block.start)
+                    } else {
+                        val at = block.start + ranges.first().start
+                        NoteeEdit(at, at, nl)
+                    }
+                    val candidate = note.replaceRange(edit.start, edit.end, edit.text)
+                    val nextCaret = if (ranges.first().start == 0) block.start + edit.text.length else block.start + ranges.first().start + nl.length
+                    pinnedParagraph = null
+                    selectionCaretToFocus = SelectionCaretToFocus(candidate, nextCaret, null)
+                    handled = true
+                    edit
+                }
+                handled
+            }
+            caret < shown.length -> {
+                var handled = false
+                writeAtBlock(bufferId, block) { note, current ->
+                    val srcAt = noteeSourceOffsetOf(block.start, current, kind, caret, shownValues::of) ?: return@writeAtBlock null
+                    val nl = noteeLineEndOf(note)
+                    val edit = NoteeEdit(srcAt, srcAt, nl)
+                    val candidate = note.replaceRange(edit.start, edit.end, edit.text)
+                    pinnedParagraph = null
+                    selectionCaretToFocus = SelectionCaretToFocus(candidate, srcAt + nl.length, null)
+                    handled = true
+                    edit
+                }
+                handled
+            }
+            else -> {
+                val paragraph = newParagraphKey(bufferId)
+                var opened = false
+                writeAtBlock(bufferId, block) { note, current ->
+                    val ranges = kind.linesOf(current)?.ranges ?: return@writeAtBlock null
+                    val segEnd = block.start + ranges.last().end
+                    val (edit, at) = noteeParagraphAfter(note, segEnd)
+                    openParagraph(bufferId, paragraph, at, note, edit)
+                    opened = true
+                    edit
+                }
+                opened
+            }
+        }
     }
 
     // Enter in a paragraph, or in a quote, where its text can take no line end, which the note would

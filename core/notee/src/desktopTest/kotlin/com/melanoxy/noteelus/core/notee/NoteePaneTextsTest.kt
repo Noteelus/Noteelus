@@ -1,9 +1,12 @@
 package com.melanoxy.noteelus.core.notee
 
 import com.melanoxy.noteelus.core.notee.format.toggleBold
+import com.melanoxy.noteelus.core.notee.format.toggleHighlight
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // What typing in a title, an item, a quote, a callout, a section title or a code body of the pane
 // writes, and what their keys and menus write (docs/design/pane-editable.md, lot 6f)
@@ -238,5 +241,92 @@ class NoteePaneTextsTest {
         val multiSlice = noteePaneTextRawSlices(multiBlock, seg0, 0, 15, ::valueOf)
         assertEquals("Ligne 1\nLigne 2", multiSlice?.inlineRaw)
         assertEquals("Ligne 1\nLigne 2", multiSlice?.blockRaw)
+    }
+
+    @Test
+    fun rawInlinePasteAndCalloutOrSegmentDeletesStayIntact() {
+        // A1: Pasting formatted inline text over a single word keeps everything on one line
+        val para = "Arrive at 16:00 today"
+        val pStart = para.indexOf("16:00")
+        assertEquals(
+            "Arrive at **17:22** today",
+            noteePaneSelectionReplace(para, pStart, pStart + 5, "**17:22**", isRawNotee = true, valueOf = ::valueOf)?.first,
+        )
+        val heading = "# Billet aller Lyon"
+        val hStart = heading.indexOf("aller")
+        assertEquals(
+            "# Billet **retour** Lyon",
+            noteePaneSelectionReplace(heading, hStart, hStart + 5, "**retour**", isRawNotee = true, valueOf = ::valueOf)?.first,
+        )
+        val list = "- Buy milk today"
+        val lStart = list.indexOf("milk")
+        assertEquals(
+            "- Buy **oatmilk** today",
+            noteePaneSelectionReplace(list, lStart, lStart + 4, "**oatmilk**", isRawNotee = true, valueOf = ::valueOf)?.first,
+        )
+        val quote = "> Stay calm now"
+        val qStart = quote.indexOf("calm")
+        assertEquals(
+            "> Stay **strong** now",
+            noteePaneSelectionReplace(quote, qStart, qStart + 4, "**strong**", isRawNotee = true, valueOf = ::valueOf)?.first,
+        )
+
+        // A5: Deleting Callout title leaves '> [!tip]\n> Body' intact (never '> [!tip] > Body')
+        val callout = "> [!tip] Title\n> Body"
+        val tStart = callout.indexOf("Title")
+        assertEquals(
+            "> [!tip]\n> Body",
+            noteePaneSelectionReplace(callout, tStart, tStart + 5, "", isRawNotee = false, valueOf = ::valueOf)?.first,
+        )
+        // A5: Copying & deleting bold word inside Callout and ParagraphSegment keeps balanced '**'
+        val boldCallout = "> [!tip] Watch **out**\n> Body"
+        val bcFrom = boldCallout.indexOf("out")
+        assertEquals(
+            "**out**",
+            noteePaneSelectionRawSlices(boldCallout, bcFrom, bcFrom + 5, ::valueOf)?.inlineRaw,
+        )
+        assertEquals(
+            "> [!tip] Watch \n> Body",
+            noteePaneSelectionReplace(boldCallout, bcFrom, bcFrom + 5, "", isRawNotee = false, valueOf = ::valueOf)?.first,
+        )
+        val segNote = "Billet **retour** aujourd'hui\n![billet.pdf](billet.pdf)"
+        val sFrom = segNote.indexOf("retour")
+        assertEquals(
+            "**retour**",
+            noteePaneSelectionRawSlices(segNote, sFrom, sFrom + 8, ::valueOf)?.inlineRaw,
+        )
+        assertEquals(
+            "Billet  aujourd'hui\n![billet.pdf](billet.pdf)",
+            noteePaneSelectionReplace(segNote, sFrom, sFrom + 8, "", isRawNotee = false, valueOf = ::valueOf)?.first,
+        )
+    }
+
+    @Test
+    fun selectionFormatEditFormatsMultipleBlocksAndParagraphSegments() {
+        val note = "# Billet retour\n\nLyon **17:22** ok\n![doc.pdf](doc.pdf)"
+        val from = note.indexOf("retour")
+        val to = note.indexOf("ok") + 2
+        val (formatted, range) = assertNotNull(
+            noteePaneSelectionFormatEdit(
+                note = note,
+                minSource = from,
+                maxSource = to,
+                format = com.melanoxy.noteelus.core.notee.format.TextAndSelection::toggleHighlight,
+                valueOf = ::valueOf,
+            ),
+        )
+        assertTrue(formatted.contains("# Billet :hl[retour]"), formatted)
+        assertTrue(formatted.contains(":hl[Lyon **17:22** ok]"), formatted)
+        assertTrue(formatted.endsWith("\n![doc.pdf](doc.pdf)"), formatted)
+        assertTrue(range.first == from && range.second > to, "Unexpected range $range")
+    }
+
+    @Test
+    fun emptyCodeFenceAcceptsTypedLine() {
+        val empty = "```\n```"
+        assertEquals(
+            "```\nval x = 1\n```",
+            typed(empty, empty, NoteePaneText.Code, 0, 0, "val x = 1"),
+        )
     }
 }

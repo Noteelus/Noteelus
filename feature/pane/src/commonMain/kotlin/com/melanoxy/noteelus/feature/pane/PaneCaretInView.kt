@@ -20,16 +20,29 @@ internal class PaneTouchCaretTracker {
     var listCoordinates: LayoutCoordinates? = null
     var lastCaretBottomInViewportPx: Float? = null
         private set
+    private var liveCaretBottomProvider: (() -> Float?)? = null
     var hasFocusedField: Boolean = false
         private set
 
-    fun recordCaret(bottomInViewportPx: Float) {
+    fun recordCaret(bottomInViewportPx: Float, liveProvider: (() -> Float?)? = null) {
+        lastCaretBottomInViewportPx = bottomInViewportPx
+        if (liveProvider != null) {
+            liveCaretBottomProvider = liveProvider
+        }
+        hasFocusedField = true
+    }
+
+    fun recordFallbackCaret(bottomInViewportPx: Float) {
         lastCaretBottomInViewportPx = bottomInViewportPx
         hasFocusedField = true
     }
 
+    fun currentCaretBottomInViewportPx(): Float? =
+        liveCaretBottomProvider?.invoke() ?: lastCaretBottomInViewportPx
+
     fun clear() {
         lastCaretBottomInViewportPx = null
+        liveCaretBottomProvider = null
         hasFocusedField = false
     }
 }
@@ -55,11 +68,11 @@ internal fun KeepsPaneCaretOverKeyboard(
             val before = viewportBefore
             viewportBefore = viewport
             if (viewport <= 0 || viewport >= before || !tracker.hasFocusedField) return@collect
-            val caretBottom = tracker.lastCaretBottomInViewportPx ?: return@collect
+            val caretBottom = tracker.currentCaretBottomInViewportPx() ?: return@collect
             val needed = caretBottom - (viewport - marginPx)
             if (needed > 0f) {
                 val consumed = scrollState.dispatchRawDelta(needed)
-                tracker.recordCaret((caretBottom - consumed).coerceAtLeast(0f))
+                tracker.recordFallbackCaret((caretBottom - consumed).coerceAtLeast(0f))
             }
         }
     }

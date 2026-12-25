@@ -319,13 +319,23 @@ fun noteeRawInlinePasteEdit(
         insertShownAt >= afterDelete.text.length -> map.sourceEnd(afterDelete.text.lastIndex)
         else -> map.sourceEnd(insertShownAt - 1)
     }
-    candidates += primary
-    if (insertShownAt in 1 until afterDelete.text.length) {
-        candidates += map.sourceStart(insertShownAt)
-    }
+    val atStyleBoundary = insertShownAt <= 0 ||
+        insertShownAt >= afterDelete.text.length ||
+        map.styles.any { it[2] == primary && map.sourceStart(insertShownAt) >= it[3] }
     val deletedFlags = BooleanArray(clearedSource.length)
-    for (place in b1StylePlaces(clearedSource, map.styles, deletedFlags, primary)) {
-        candidates += place
+    val outerPlaces = b1StylePlaces(clearedSource, map.styles, deletedFlags, primary)
+    if (atStyleBoundary) {
+        candidates.addAll(outerPlaces)
+        candidates += primary
+        if (insertShownAt in 1 until afterDelete.text.length) {
+            candidates += map.sourceStart(insertShownAt)
+        }
+    } else {
+        candidates += primary
+        if (insertShownAt in 1 until afterDelete.text.length) {
+            candidates += map.sourceStart(insertShownAt)
+        }
+        candidates.addAll(outerPlaces)
     }
 
     val expectedInsertedStyles = noteeShownStylesOf(insertedInline)
@@ -333,6 +343,7 @@ fun noteeRawInlinePasteEdit(
     val expectedPrefixStyles = beforeStyles.subList(0, insertShownAt)
     val expectedSuffixStyles = beforeStyles.subList(insertShownAt, beforeStyles.size)
 
+    var subsetMatchFallback: Pair<String, Int>? = null
     var textMatchFallback: Pair<String, Int>? = null
     for (place in candidates) {
         val pos = place.coerceIn(0, clearedSource.length)
@@ -342,17 +353,22 @@ fun noteeRawInlinePasteEdit(
         if (parsed.text != expectedShown) continue
         val styles = noteeShownStylesOf(parsed)
         val insertedSlice = styles.subList(insertShownAt, expectedCaret)
-        val keepsInsertedStyles = insertedSlice.indices.all { i -> expectedInsertedStyles[i].all { it in insertedSlice[i] } }
+        val exactInsertedStyles = insertedSlice == expectedInsertedStyles
+        val keepsInsertedStyles = exactInsertedStyles ||
+            insertedSlice.indices.all { i -> expectedInsertedStyles[i].all { it in insertedSlice[i] } }
         val keepsAroundStyles = styles.subList(0, insertShownAt) == expectedPrefixStyles &&
             styles.subList(expectedCaret, styles.size) == expectedSuffixStyles
-        if (keepsInsertedStyles && keepsAroundStyles) {
+        if (exactInsertedStyles && keepsAroundStyles) {
             return NoteeSourceEdit(0, inlineSource.length, candidateSource) to expectedCaret
+        }
+        if (subsetMatchFallback == null && keepsInsertedStyles && keepsAroundStyles) {
+            subsetMatchFallback = candidateSource to expectedCaret
         }
         if (textMatchFallback == null && keepsInsertedStyles) {
             textMatchFallback = candidateSource to expectedCaret
         }
     }
-    return textMatchFallback?.let { (src, caret) -> NoteeSourceEdit(0, inlineSource.length, src) to caret }
+    return (subsetMatchFallback ?: textMatchFallback)?.let { (src, caret) -> NoteeSourceEdit(0, inlineSource.length, src) to caret }
 }
 
 // Writes raw inline Notee source into a pane block at [shownFrom, shownTo), validating that the
