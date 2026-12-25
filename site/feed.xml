@@ -8,6 +8,13 @@
   <updated>2026-12-25T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.302</id>
+    <title>Noteelus v1.0.302</title>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.302"/>
+    <summary type="text">- Android: fixed a crash when tapping or selecting text inline inside a rendered note caused by Compose requiring its native AndroidClipboard instance.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.301</id>
     <title>Noteelus v1.0.301</title>
     <updated>2026-12-25T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-22T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.268"/>
     <summary type="text">- Added anonymous crash diagnostics (opt-out in Settings &gt; About, scoped to the latest app release) to help detect and fix crashes faster. - Hardened security across Google Drive sync and shared links, WebClip fetches, delta and full app updates, LAN rooms, local MCP server, encrypted vault snapshots, Android Autofill and intents, crash log redaction, and Noteelus Anywhere web sandboxing. - Improved sealed video streaming fallback and suppressed benign shutdown interrupts.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.267</id>
-    <title>Noteelus v1.0.267</title>
-    <updated>2026-12-22T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.267"/>
-    <summary type="text">- Added in-app binary and tree delta updates (.ndelta, depth 3) across macOS Apple Silicon, macOS Intel, Windows, Linux AppImage, and Android with Zstandard (NBDZ) compression, deterministic JAR packaging, decoupled phone APK resources, and automatic full-installer fallback. - Added Linux AppImage update metadata (X-AppImage-* desktop entry fields, embedded .upd_info gh-releases-zsync string) and .AppImage.zsync release artifacts for AppManager and AppImageUpdate compatibility. - Improved Webclip cards to auto-fetch their initial snapshot, preserve block content on refresh, and support per-not</summary>
   </entry>
 </feed>

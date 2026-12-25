@@ -87,6 +87,8 @@ import com.melanoxy.noteelus.core.designsystem.linkField.NoteeFormulaField
 import com.melanoxy.noteelus.core.designsystem.linkField.NoteeLinkField
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.Eraser
@@ -651,9 +653,16 @@ internal fun NoteeShownTextField(
         }
     }
 
+    // Android Compose Foundation checks that LocalClipboard.current is an actual AndroidClipboard
+    // instance when extracting its native reference during touch/selection; keep the delegate on Android.
+    val effectiveClipboard = if (getPlatform().platformOs == PlatformOs.ANDROID) {
+        delegateClipboard
+    } else {
+        richClipboard
+    }
     val renderedValue = editor.value
     CompositionLocalProvider(
-        LocalClipboard provides richClipboard,
+        LocalClipboard provides effectiveClipboard,
         LocalClipboardManager provides richClipboardManager,
     ) {
         BasicTextField(

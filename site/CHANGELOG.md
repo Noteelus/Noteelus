@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.302] - 2026-12-25
+- Android: fixed a crash when tapping or selecting text inline inside a rendered note caused by Compose requiring its native AndroidClipboard instance.
+
 ## [1.0.301] - 2026-12-25
 - Library external folders and content fingerprinting: link external folders (local folders on Desktop, persistent SAF folders on Android, security-scoped folders on iOS) with incremental indexing, persistent cover caching, offline volume retention, and fast content fingerprints (`fp_`) that preserve reading progress, favorites, bookmarks, and metadata across drive moves, folder renames, and Drive/LAN sync.
 - Library favorites, rich metadata, and backup: add a Favorites filter and toggle, editable writer, artist, publisher, year, genre, and summary fields, French metadata auto-fill via BnF SRU, MangaDex FR, Wikipedia FR, and Open Library, plus portable JSON backup export and import inside Library Sources.
