@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.309] - 2026-12-25
+- Rendered view editing and clipboard fixes: inline pasting inside a single text block no longer splits into separate blocks, Android Gboard Enter and Backspace during IME composition work reliably, typing space at the end of highlight, color, underline, or code spans escapes outside the style, and pasting at style boundaries lands outside the preceding style.
+- Touch selection, formatting, and links: formatting toolbar actions now apply directly to active touch selections (including multi-block selections), handle dragging across open details sections stays smooth, tapping outside dismisses selection cleanly without activating underlying cards or headers, and tapping whitespace beside a link places the cursor while long-pressing a link restores Edit/Remove link actions.
+- Ergonomics and dead tap zones: completed editing, selection, copy, and deletion for text segments adjacent to attachments and inside callouts, made empty code fences and callout bodies directly editable, removed dead tap zones across dividers, empty-line gaps, code, quote, callout, and list margins, table captions, and PDF titles, and improved touch double-tap on details headers and keyboard/caret tracking.
+
 ## [1.0.308] - 2026-12-25
 - Editable text next to attachments: text lines directly above or below PDFs and other attachments (separated by a single newline) are now editable directly in the rendered view. Tapping on or after the line places the cursor, typing, formatting, copy/paste, and cross-block touch selection all work, and pressing Enter opens a clean line between the text and the attachment.
 - Pasting onto empty lines above blocks: pasting formatted or multi-block content onto an empty line directly above an attachment or block now keeps a blank separator line automatically.
