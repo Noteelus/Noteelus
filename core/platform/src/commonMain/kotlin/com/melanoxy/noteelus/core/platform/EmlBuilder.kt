@@ -270,10 +270,10 @@ fun noteToEmailHtml(
     attachmentDisplayNames: Map<String, String> = emptyMap(),
 ): String {
     val rawHtml = noteToGoogleDocHtml(title, content, attachmentDisplayNames)
-    val bodyStart = rawHtml.indexOf("<body>")
-    val bodyEnd = rawHtml.lastIndexOf("</body>")
-    val innerBody = if (bodyStart >= 0 && bodyEnd > bodyStart) {
-        rawHtml.substring(bodyStart + "<body>".length, bodyEnd)
+    val bodyOpen = Regex("<body\\b[^>]*>", RegexOption.IGNORE_CASE).find(rawHtml)
+    val bodyEnd = rawHtml.lastIndexOf("</body>", ignoreCase = true)
+    val innerBody = if (bodyOpen != null && bodyEnd > bodyOpen.range.last) {
+        rawHtml.substring(bodyOpen.range.last + 1, bodyEnd)
     } else {
         rawHtml
     }

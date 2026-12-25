@@ -48,8 +48,15 @@ import com.melanoxy.noteelus.core.drive.PublicDriveDownloader
 import com.melanoxy.noteelus.core.drive.driveAccountEmail
 import com.melanoxy.noteelus.core.drive.itemUuid
 import com.melanoxy.noteelus.core.drive.kind
+import com.melanoxy.noteelus.core.notee.GoogleDocInlineImage
+import com.melanoxy.noteelus.core.notee.NoteeLinked
+import com.melanoxy.noteelus.core.notee.NoteeNoteLink
 import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.core.notee.noteToGoogleDocHtml
+import com.melanoxy.noteelus.core.notee.noteeLinkedUuidsOf
+import com.melanoxy.noteelus.core.notee.noteeLinkedValuesOf
+import com.melanoxy.noteelus.core.notee.parseNoteeBlocksUnprobed
+import kotlin.io.encoding.Base64
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
@@ -2639,36 +2646,8 @@ class SharedDriveService(
 
         val rootChildren = existingRootChildren ?: emptyList()
 
-        // Sync folders if sharing a container
-        val folderIdByUuid = mutableMapOf<String, String>()
-        val existingFolderChildren = rootChildren.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_FOLDER }
+        // Sync attachments BEFORE Google Docs so each Doc can embed Drive URLs for its attachments
         val keptSubfolderIds = mutableSetOf<String>()
-        for ((folder, notes) in scope.folders) {
-            val fTitle = sanitizeUniversalFolderName(folder.name.ifBlank { "Folder" })
-            val existingSub = existingFolderChildren.firstOrNull { it.appProperties[DRIVE_UUID] == folder.uuid }
-            val subId = if (existingSub != null) {
-                if (existingSub.name != fTitle) targetDrive.rename(existingSub.id, fTitle)
-                existingSub.id
-            } else {
-                targetDrive.createFolder(
-                    name = fTitle,
-                    parentId = exportFolderId,
-                    appProperties = mapOf(
-                        DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_FOLDER,
-                        DRIVE_UUID to folder.uuid,
-                    ),
-                ).id
-            }
-            keptSubfolderIds += subId
-            folderIdByUuid[folder.uuid] = subId
-            val subChildren = if (existingSub != null) targetDrive.listChildren(subId) else emptyList()
-            syncUniversalDocsInFolder(targetDrive, subId, notes, subChildren, displayNames)
-        }
-
-        // Sync root-level notes (single note, folder notes, or container root notes)
-        syncUniversalDocsInFolder(targetDrive, exportFolderId, scope.rootNotes, rootChildren, displayNames)
-
-        // Sync attachments (directly inside exportFolderId for a single note, or in an Attachments subfolder otherwise)
         val hasAttachments = displayNames.isNotEmpty()
         val existingAttSubfolder = rootChildren.firstOrNull {
             it.appProperties[DRIVE_KIND] == DRIVE_KIND_ATTACHMENTS
@@ -2697,15 +2676,8 @@ class SharedDriveService(
             existingAttChildren = emptyList()
         }
 
-        // Delete stale subfolders no longer in scope
-        for (child in rootChildren) {
-            val kind = child.appProperties[DRIVE_KIND]
-            if ((kind == DRIVE_KIND_PUBLIC_EXPORT_FOLDER || kind == DRIVE_KIND_ATTACHMENTS) && child.id !in keptSubfolderIds) {
-                runCatchingIgnoreNotFound { targetDrive.delete(child.id) }
-            }
-        }
-
-        // Sync attachments inside attFolderId
+        // Sync attachments inside attFolderId and record their shareable Drive URLs
+        val attachmentUrls = mutableMapOf<String, String>()
         val byStored = existingAttChildren
             .filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT }
             .associateBy { it.appProperties[DRIVE_STORED_NAME].orEmpty() }
@@ -2736,6 +2708,7 @@ class SharedDriveService(
                     if (existingAtt.name != displayName) {
                         targetDrive.rename(existingAtt.id, displayName)
                     }
+                    attachmentUrls[storedName] = drivePublicShareUrl(existingAtt.id)
                     continue
                 }
                 val onDrive = driveAttachmentsByName[storedName]
@@ -2743,7 +2716,7 @@ class SharedDriveService(
                     DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT,
                     DRIVE_STORED_NAME to storedName,
                 )
-                if (onDrive != null) {
+                val syncedFile = if (onDrive != null) {
                     targetDrive.copyFile(
                         fileId = onDrive.id,
                         name = displayName,
@@ -2764,6 +2737,43 @@ class SharedDriveService(
                         localStorage!!.readPiece(localInfo.second, offset, length) ?: error("Attachment disappeared during share")
                     }
                 }
+                attachmentUrls[storedName] = drivePublicShareUrl(syncedFile.id)
+            }
+        }
+
+        // Sync folders if sharing a container
+        val folderIdByUuid = mutableMapOf<String, String>()
+        val existingFolderChildren = rootChildren.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_FOLDER }
+        for ((folder, notes) in scope.folders) {
+            val fTitle = sanitizeUniversalFolderName(folder.name.ifBlank { "Folder" })
+            val existingSub = existingFolderChildren.firstOrNull { it.appProperties[DRIVE_UUID] == folder.uuid }
+            val subId = if (existingSub != null) {
+                if (existingSub.name != fTitle) targetDrive.rename(existingSub.id, fTitle)
+                existingSub.id
+            } else {
+                targetDrive.createFolder(
+                    name = fTitle,
+                    parentId = exportFolderId,
+                    appProperties = mapOf(
+                        DRIVE_KIND to DRIVE_KIND_PUBLIC_EXPORT_FOLDER,
+                        DRIVE_UUID to folder.uuid,
+                    ),
+                ).id
+            }
+            keptSubfolderIds += subId
+            folderIdByUuid[folder.uuid] = subId
+            val subChildren = if (existingSub != null) targetDrive.listChildren(subId) else emptyList()
+            syncUniversalDocsInFolder(targetDrive, subId, notes, subChildren, displayNames, attachmentUrls)
+        }
+
+        // Sync root-level notes (single note, folder notes, or container root notes)
+        syncUniversalDocsInFolder(targetDrive, exportFolderId, scope.rootNotes, rootChildren, displayNames, attachmentUrls)
+
+        // Delete stale subfolders no longer in scope
+        for (child in rootChildren) {
+            val kind = child.appProperties[DRIVE_KIND]
+            if ((kind == DRIVE_KIND_PUBLIC_EXPORT_FOLDER || kind == DRIVE_KIND_ATTACHMENTS) && child.id !in keptSubfolderIds) {
+                runCatchingIgnoreNotFound { targetDrive.delete(child.id) }
             }
         }
 
@@ -2802,6 +2812,7 @@ class SharedDriveService(
         notes: List<NoteEntity>,
         existingChildren: List<DriveFile>,
         displayNames: Map<String, String>,
+        attachmentUrls: Map<String, String>,
     ) {
         val existingDocs = existingChildren
             .filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_DOC }
@@ -2817,7 +2828,16 @@ class SharedDriveService(
         }
         for (note in notes) {
             val docTitle = sanitizeUniversalFolderName(note.title.ifBlank { "Untitled" })
-            val html = noteToGoogleDocHtml(note.title, note.content, displayNames)
+            val inlineImages = buildInlineImagesForNote(note.content)
+            val linkedOf = buildLinkedNotesLookup(note)
+            val html = noteToGoogleDocHtml(
+                title = note.title,
+                content = note.content,
+                attachmentDisplayNames = displayNames,
+                attachmentUrls = attachmentUrls,
+                inlineImages = inlineImages,
+                linkedOf = linkedOf,
+            )
             val existingDoc = existingDocs[note.uuid]
             if (existingDoc != null) {
                 targetDrive.update(
@@ -2845,13 +2865,105 @@ class SharedDriveService(
         }
     }
 
+    private suspend fun buildInlineImagesForNote(content: String): Map<String, GoogleDocInlineImage> {
+        val localStorage = storage ?: return emptyMap()
+        val names = attachmentNamesOf(content)
+        if (names.isEmpty()) return emptyMap()
+        val result = linkedMapOf<String, GoogleDocInlineImage>()
+        var totalBytes = 0L
+        for (storedName in names) {
+            val ext = storedName.substringAfterLast('.', "").lowercase()
+            val mimeType = when (ext) {
+                "png" -> "image/png"
+                "jpg", "jpeg" -> "image/jpeg"
+                "gif" -> "image/gif"
+                else -> continue
+            }
+            val path = "${localStorage.getStoragePath()}/$storedName"
+            val size = runCatching { localStorage.fileSize(path) }.getOrNull() ?: continue
+            if (size <= 0L || size > MAX_INLINE_IMAGE_BYTES || totalBytes + size > MAX_INLINE_IMAGES_TOTAL_BYTES) {
+                continue
+            }
+            val bytes = runCatching { localStorage.readPiece(path, 0L, size.toInt()) }.getOrNull() ?: continue
+            if (bytes.size.toLong() != size || !isValidRasterImage(ext, bytes)) continue
+            result[storedName] = GoogleDocInlineImage(mimeType = mimeType, base64 = Base64.encode(bytes))
+            totalBytes += size
+        }
+        return result
+    }
+
+    private fun isValidRasterImage(ext: String, bytes: ByteArray): Boolean = when (ext) {
+        "png" -> bytes.size >= 8 &&
+            bytes[0] == 0x89.toByte() &&
+            bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() &&
+            bytes[3] == 0x47.toByte()
+        "jpg", "jpeg" -> bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() &&
+            bytes[1] == 0xD8.toByte() &&
+            bytes[2] == 0xFF.toByte()
+        "gif" -> bytes.size >= 6 &&
+            bytes[0] == 0x47.toByte() &&
+            bytes[1] == 0x49.toByte() &&
+            bytes[2] == 0x46.toByte() &&
+            bytes[3] == 0x38.toByte()
+        else -> false
+    }
+
+    private suspend fun buildLinkedNotesLookup(note: NoteEntity): (NoteeNoteLink) -> NoteeLinked {
+        val blocks = parseNoteeBlocksUnprobed(note.content)
+        val linkedUuids = noteeLinkedUuidsOf(blocks)
+        if (linkedUuids.isEmpty()) return { NoteeLinked.Absent }
+        val loadedByUuid = mutableMapOf<String, NoteEntity?>()
+        val encryptedByUuid = mutableSetOf<String>()
+        for (uuid in linkedUuids) {
+            if (uuid == note.uuid) continue
+            val noteRow = driveDao.note(uuid) ?: run {
+                loadedByUuid[uuid] = null
+                continue
+            }
+            val entity = sharedDao.noteById(noteRow.id)
+            if (entity == null) {
+                loadedByUuid[uuid] = null
+                continue
+            }
+            val containerId = entity.containerId ?: entity.folderId?.let { sharedDao.folderById(it)?.containerId }
+            val encrypted = !entity.holdsItsText || entity.waitsForSeal ||
+                (containerId?.let { sharedDao.containerById(it)?.isEncrypted } == true)
+            if (encrypted) {
+                encryptedByUuid += uuid
+            } else {
+                loadedByUuid[uuid] = entity
+            }
+        }
+        return { link ->
+            when {
+                link.uuid == note.uuid -> NoteeLinked.Itself
+                link.uuid in encryptedByUuid -> NoteeLinked.Locked
+                else -> {
+                    val entity = loadedByUuid[link.uuid]
+                    if (entity == null) {
+                        NoteeLinked.Absent
+                    } else {
+                        NoteeLinked.Found(
+                            noteId = entity.id,
+                            title = entity.title,
+                            isTrashed = entity.deletedAt != null,
+                            values = noteeLinkedValuesOf(parseNoteeBlocksUnprobed(entity.content), link.name),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     private fun computeUniversalStructuralHash(
         itemKind: String,
         itemUuid: String,
         scope: UniversalScope,
         displayNames: Map<String, String>,
     ): String = buildString {
-        append("U|").append(itemKind).append('|').append(itemUuid).append('|').append(scope.title).append('|')
+        append("U2|").append(itemKind).append('|').append(itemUuid).append('|').append(scope.title).append('|')
         scope.folders.forEach { (f, notes) ->
             append("F:").append(f.uuid).append(':').append(f.name).append(':').append(f.position).append(';')
             notes.forEach { n ->
@@ -3015,6 +3127,9 @@ class SharedDriveService(
         private const val SHARED_HOLDER_FOLDER_NAME = "__shared_note__"
     }
 }
+
+private const val MAX_INLINE_IMAGE_BYTES = 1_500_000L
+private const val MAX_INLINE_IMAGES_TOTAL_BYTES = 2_500_000L
 
 private fun normalizeShareMode(mode: String?): String = when (mode) {
     SHARED_MODE_UNIVERSAL -> SHARED_MODE_UNIVERSAL

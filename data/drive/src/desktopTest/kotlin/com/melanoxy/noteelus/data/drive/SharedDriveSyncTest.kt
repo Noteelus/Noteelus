@@ -761,4 +761,147 @@ class SharedDriveSyncTest {
         assertEquals(1, stillPresent.size)
         assertEquals(noteUuid, stillPresent.single().itemUuid)
     }
+
+    @Test
+    fun universalShareConvertsRichNoteeContentInlinesValidPngLinksAttachmentsAndBlocksEncryptedLinks(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val author = authorDevice(drive)
+
+        val space = author.repo.ensureDefaultSpace("Personnel")
+        val fId = author.repo.createFolder(FolderEntity(name = "Voyage", spaceId = space.id))
+
+        // Valid minimal PNG header/bytes (1x1 transparent PNG)
+        val validPngBytes = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4.toByte(), 0x89.toByte(),
+            0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54,
+            0x78, 0x9C.toByte(), 0x63, 0x00, 0x01, 0x00, 0x00, 0x05,
+            0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4.toByte(),
+            0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
+            0xAE.toByte(), 0x42, 0x60, 0x82.toByte(),
+        )
+        val storedPng = "aaaaaaaa-1111-2222-3333-444444444444.png"
+        val pngPath = "${author.storage.getStoragePath()}/$storedPng"
+        author.storage.saveFileNamed(storedPng, validPngBytes)
+        author.db.documentFileDao().upsert(
+            DocumentFileEntity(
+                filePath = pngPath,
+                fileName = "carte_kyoto.png",
+                fileExtension = "png",
+                fileSize = validPngBytes.size.toLong(),
+            )
+        )
+
+        val pdfBytes = "%PDF-1.4 sample".encodeToByteArray()
+        val storedPdf = "bbbbbbbb-1111-2222-3333-444444444444.pdf"
+        val pdfPath = "${author.storage.getStoragePath()}/$storedPdf"
+        author.storage.saveFileNamed(storedPdf, pdfBytes)
+        author.db.documentFileDao().upsert(
+            DocumentFileEntity(
+                filePath = pdfPath,
+                fileName = "billets_train.pdf",
+                fileExtension = "pdf",
+                fileSize = pdfBytes.size.toLong(),
+            )
+        )
+
+        // Encrypted container with a sealed note — must show locked icon and never leak UUID or content when linked
+        val zero = kotlin.time.Instant.fromEpochMilliseconds(0)
+        val sealedContainerId = author.db.containerDao().insertLast(
+            ContainerEntity(name = "Coffre", spaceId = space.id, isEncrypted = true)
+        )
+        val secretNoteId = author.db.noteDao().upsert(
+            NoteEntity(
+                folderId = null,
+                containerId = sealedContainerId,
+                title = "",
+                content = "",
+                creationInstant = zero,
+                updatedInstant = zero,
+                sealedHead = byteArrayOf(1),
+                sealedBody = byteArrayOf(2),
+            )
+        )
+        val secretUuid = author.db.noteDao().getNoteById(secretNoteId).first()!!.uuid
+
+        val noteContent = """
+            ::notee{v=1}
+            ::var-num[Budget]{budget=200}
+            ::note[Coffre secret]{coffre=$secretUuid}
+
+            Départ :hl[confirmé] en :red[avril] et :u[préparé]. Budget : ${'$'}budget €.
+            Table: Frais
+            | Poste | Montant |
+            |:---|---:|
+            | Vol | 120 |
+            | Hôtel | 80 |
+            | Total | =sum(frais.montant) |
+
+            > [!tip]+ Pense-bête
+            > Vérifier **les passeports**.
+
+            :::details[Checklist]
+            - [x] Assurance
+            - [ ] Adaptateur
+            :::
+
+            ![Carte]($storedPng){w=80% align=center}
+            ![Billets]($storedPdf)
+
+            Secret lié : ${'$'}coffre.code
+        """.trimIndent()
+
+        val noteId = author.db.noteDao().upsert(
+            NoteEntity(folderId = fId, title = "Séjour Japon", content = noteContent)
+        )
+        author.sync!!.syncNow()
+
+        val share = assertIs<SharePublicOutcome.Ok>(
+            author.shared.shareItemPublicly(SHARED_KIND_NOTE, noteId, accessMode = SHARED_MODE_UNIVERSAL)
+        )
+        val exportFolder = drive.files[share.manifestFileId]!!
+        val children = drive.childrenOf(exportFolder)
+        val doc = children.single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_PUBLIC_EXPORT_DOC }
+        val html = doc.content
+
+        val pngAtt = children.single { it.name == "carte_kyoto.png" }
+        val pdfAtt = children.single { it.name == "billets_train.pdf" }
+
+        // Styled & evaluated HTML
+        assertTrue(html.contains("background-color: #FFF499;"), "Highlight should use background-color span")
+        assertTrue(html.contains("color: #EA312C;\">avril</span>"))
+        assertTrue(html.contains("<u>préparé</u>"))
+        assertTrue(html.contains("Budget : 200 €."))
+        assertTrue(html.contains(">200<"))
+        assertTrue(html.contains("border-left: 3.5pt solid #74C579;"))
+        assertTrue(html.contains("Pense-bête"))
+        assertTrue(html.contains("<strong>les passeports</strong>"))
+        assertTrue(html.contains("Checklist"))
+        assertTrue(html.contains("&#9745;"))
+        assertTrue(html.contains("&#9744;"))
+
+        // Inline image & clickable Drive attachment links
+        assertTrue(html.contains("data:image/png;base64,"), "Valid PNG should be embedded inline")
+        assertTrue(html.contains(drivePublicShareUrl(pngAtt.id)))
+        assertTrue(html.contains(drivePublicShareUrl(pdfAtt.id)))
+        assertTrue(html.contains("carte_kyoto.png"))
+        assertTrue(html.contains("billets_train.pdf"))
+
+        // Zero raw syntax, zero UUID leaks, zero encrypted note data leaks
+        assertFalse(html.contains(":hl["))
+        assertFalse(html.contains(":red["))
+        assertFalse(html.contains(":u["))
+        assertFalse(html.contains("::var"))
+        assertFalse(html.contains("::notee"))
+        assertFalse(html.contains(":::details"))
+        assertFalse(html.contains("=sum("))
+        assertFalse(html.contains("\$budget"))
+        assertFalse(html.contains(storedPng))
+        assertFalse(html.contains(storedPdf))
+        assertFalse(html.contains(secretUuid))
+        assertTrue(html.contains("&#128274;"), "Encrypted linked note should show a locked icon")
+        assertTrue(html.contains("#NOM?"), "Formula referencing an encrypted linked note should evaluate to NoteLocked (#NOM?)")
+    }
 }
