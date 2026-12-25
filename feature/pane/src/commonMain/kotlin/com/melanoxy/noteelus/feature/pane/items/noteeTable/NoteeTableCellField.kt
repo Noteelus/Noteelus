@@ -276,6 +276,10 @@ internal fun NoteeTableCellField(
         BasicTextField(
             value = renderedValue,
             onValueChange = { changed ->
+                // Prime copy/cut payload synchronously before native Android Copy/Cut collapses or deletes selection.
+                if (!renderedValue.selection.collapsed && (changed.selection.collapsed || changed.text != renderedValue.text)) {
+                    clipboardController.primeCopy()
+                }
                 val currentShown = shownNow()
                 detectGboardChipPaste(currentShown, renderedValue.text, changed, isDesktopPlatform)?.let { (from, to, payload) ->
                     if (pasteCellPayload(payload, TextRange(from, to))) {

@@ -29,4 +29,5 @@ expect fun writeNativeRichClipboard(plain: String, html: String): Boolean
 expect fun wrapPlatformClipboard(
     delegate: Clipboard,
     onSetClipEntry: suspend (ClipEntry?) -> Boolean,
+    onGetClipEntry: suspend (ClipEntry?) -> Boolean = { false },
 ): Clipboard

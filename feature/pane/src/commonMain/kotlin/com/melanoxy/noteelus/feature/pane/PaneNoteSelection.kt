@@ -108,6 +108,15 @@ internal data class PaneHandleGeometry(
     val bottomY: Float,
 )
 
+internal data class PaneHandleLayout(
+    val startGeom: PaneHandleGeometry?,
+    val endGeom: PaneHandleGeometry?,
+    val startRect: androidx.compose.ui.geometry.Rect?,
+    val endRect: androidx.compose.ui.geometry.Rect?,
+    val startKnob: Offset?,
+    val endKnob: Offset?,
+)
+
 // Finds a non-empty word/token range around offset in text for touch long-press selection.
 internal fun wordRangeAt(text: CharSequence, offset: Int): TextRange {
     if (text.isEmpty()) return TextRange(0, 0)
@@ -225,6 +234,7 @@ internal class PaneNoteSelection {
     var touchDragListPos by mutableStateOf<Offset?>(null)
         private set
     var touchLayoutTick by mutableIntStateOf(0)
+    var touchHandleLayout: PaneHandleLayout? = null
     private var touchDragFixedPoint: PaneSelectionPoint? = null
     private var touchInitialWordStart: PaneSelectionPoint? = null
     private var touchInitialWordEnd: PaneSelectionPoint? = null
@@ -265,6 +275,7 @@ internal class PaneNoteSelection {
         pressedPointerId = null
         pressStartPoint = null
         isDraggingSelection = false
+        touchHandleLayout = null
         endTouchDrag()
     }
 
@@ -709,7 +720,7 @@ internal class PaneNoteSelection {
             val coords = target.coordinates()?.takeIf { it.isAttached } ?: continue
             val layout = target.layout() ?: continue
             val local = coords.windowToLocal(windowPos)
-            if (local.y >= 0f && local.y <= coords.size.height && local.x >= -48f && local.x <= coords.size.width + 48f) {
+            if (local.y >= 0f && local.y <= coords.size.height) {
                 return pointInTarget(target, layout, coords, local)
             }
             val dy = when {

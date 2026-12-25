@@ -703,6 +703,10 @@ internal fun NoteeShownTextField(
         BasicTextField(
         value = renderedValue,
         onValueChange = { changed ->
+            // Prime copy/cut payload synchronously before native Android Copy/Cut collapses or deletes selection.
+            if (!renderedValue.selection.collapsed && (changed.selection.collapsed || changed.text != renderedValue.text)) {
+                clipboardController.primeCopy()
+            }
             // Fallback for Gboard clipboard suggestion chips that bypass PasteKey and arrive via IME.
             detectGboardChipPaste(editor.committedText, renderedValue.text, changed, isDesktopPlatform)?.let { (from, to, payload) ->
                 if (pastePayloadAt(payload, TextRange(from, to))) {

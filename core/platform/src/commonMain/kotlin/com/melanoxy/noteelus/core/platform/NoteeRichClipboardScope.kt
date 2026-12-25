@@ -165,17 +165,24 @@ fun ProvideNoteeRichTextClipboard(
     }
 
     val wrappedClipboard = remember(delegateClipboard, systemClipboard, controller) {
-        wrapPlatformClipboard(delegateClipboard) { clipEntry ->
-            val entryPlain = plainTextOfClipEntry(clipEntry)
-            val payload = controller.consumePrimedCopy(entryPlain)
-                ?: controller.liveCopyIfMatching(entryPlain)
-                ?: return@wrapPlatformClipboard false
-            if (writePayload(payload)) return@wrapPlatformClipboard true
-            val richHtml = ensureNoteeHtmlForClipboard(payload.plain, payload.html, payload) ?: return@wrapPlatformClipboard false
-            val richEntry = runCatching { richClipEntryOf(payload.plain, richHtml) }.getOrNull() ?: return@wrapPlatformClipboard false
-            delegateClipboard.setClipEntry(richEntry)
-            true
-        }
+        wrapPlatformClipboard(
+            delegate = delegateClipboard,
+            onSetClipEntry = { clipEntry ->
+                val entryPlain = plainTextOfClipEntry(clipEntry)
+                val payload = controller.consumePrimedCopy(entryPlain)
+                    ?: controller.liveCopyIfMatching(entryPlain)
+                    ?: return@wrapPlatformClipboard false
+                if (writePayload(payload)) return@wrapPlatformClipboard true
+                val richHtml = ensureNoteeHtmlForClipboard(payload.plain, payload.html, payload) ?: return@wrapPlatformClipboard false
+                val richEntry = runCatching { richClipEntryOf(payload.plain, richHtml) }.getOrNull() ?: return@wrapPlatformClipboard false
+                delegateClipboard.setClipEntry(richEntry)
+                true
+            },
+            onGetClipEntry = { entry ->
+                val payload = resolvePastePayload(entry, systemClipboard, delegateClipboardManager)
+                payload != null && controller.onPastePayload(payload)
+            },
+        )
     }
 
     val wrappedClipboardManager = remember(delegateClipboardManager, systemClipboard, controller) {

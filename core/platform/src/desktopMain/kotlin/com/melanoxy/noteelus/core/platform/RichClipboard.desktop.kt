@@ -88,6 +88,7 @@ actual fun readNativeClipboardHtml(): String? {
 actual fun wrapPlatformClipboard(
     delegate: Clipboard,
     onSetClipEntry: suspend (ClipEntry?) -> Boolean,
+    onGetClipEntry: suspend (ClipEntry?) -> Boolean,
 ): Clipboard = object : Clipboard {
     override val nativeClipboard: NativeClipboard
         get() = delegate.nativeClipboard

@@ -824,14 +824,74 @@ fun CompositionScreen(
                         }
                     )
                     .then(
+                        // Static Initial-pass handler for dragging teardrop selection handles without
+                        // putting any pointerInput on the sibling PaneTouchSelectionOverlay Box (which
+                        // would otherwise intercept scroll and tap-to-dismiss events meant for LazyColumn).
+                        // Always attached on touch so flipping hasAnySelection never mutates the modifier chain mid-gesture.
+                        if (!isTouch) Modifier else Modifier.pointerInput(paneSelection, paneBlocks) {
+                            val grabMaxYPx = HandleGrabOffsetMaxY.toPx()
+                            val grabMaxXPx = HandleGrabOffsetMaxX.toPx()
+                            val anchorInsetYPx = HandleAnchorInsetY.toPx()
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.type != PointerEventType.Press) continue
+                                    if (!paneSelection.hasAnySelection || paneSelection.touchDragPointerId != null) continue
+                                    val down = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
+                                    if (down.type != PointerType.Touch) continue
+                                    val cur = paneSelection.touchHandleLayout ?: continue
+                                    val hitStart = cur.startRect?.contains(down.position) == true
+                                    val hitEnd = cur.endRect?.contains(down.position) == true
+                                    if (!hitStart && !hitEnd) continue
+                                    val isStart = when {
+                                        hitStart && !hitEnd -> true
+                                        hitEnd && !hitStart -> false
+                                        else -> {
+                                            val dStart = cur.startKnob?.let { (down.position - it).getDistance() } ?: Float.MAX_VALUE
+                                            val dEnd = cur.endKnob?.let { (down.position - it).getDistance() } ?: Float.MAX_VALUE
+                                            dStart <= dEnd
+                                        }
+                                    }
+                                    val geom = (if (isStart) cur.startGeom else cur.endGeom) ?: continue
+                                    down.consume()
+                                    val anchorY = geom.bottomY - minOf((geom.bottomY - geom.topY) / 2f, anchorInsetYPx)
+                                    val grabOffsetY = (anchorY - down.position.y).coerceIn(-grabMaxYPx, 0f)
+                                    val grabOffsetX = (geom.x - down.position.x).coerceIn(-grabMaxXPx, grabMaxXPx)
+                                    if (!paneSelection.beginTouchHandleDrag(isStart)) continue
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    try {
+                                        while (true) {
+                                            val next = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = next.changes.firstOrNull { it.id == down.id } ?: break
+                                            change.consume()
+                                            if (!change.pressed) break
+                                            val target = Offset(change.position.x + grabOffsetX, change.position.y + grabOffsetY)
+                                            val winPos = paneBlocks.listCoordinates?.takeIf { it.isAttached }?.localToWindow(target) ?: target
+                                            if (paneSelection.updateTouchHandleDrag(winPos, target)) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        }
+                                    } finally {
+                                        paneSelection.endTouchDrag()
+                                    }
+                                }
+                            }
+                        }
+                    )
+                    .then(
                         // While touch selection is active, a clean tap outside handles dismisses it.
-                        if (!isTouch || !paneSelection.hasAnySelection) Modifier else Modifier.pointerInput(paneSelection) {
+                        // Always attached on touch so flipping hasAnySelection never mutates the modifier chain mid-gesture.
+                        if (!isTouch) Modifier else Modifier.pointerInput(paneSelection) {
                             val slop = viewConfiguration.touchSlop
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
-                                if (down.type != PointerType.Touch) return@awaitEachGesture
+                                if (down.type != PointerType.Touch || !paneSelection.hasAnySelection) return@awaitEachGesture
+                                val cur = paneSelection.touchHandleLayout
+                                if (cur?.startRect?.contains(down.position) == true || cur?.endRect?.contains(down.position) == true) {
+                                    return@awaitEachGesture
+                                }
                                 val up = waitForUpOrCancellation(pass = PointerEventPass.Main) ?: return@awaitEachGesture
-                                if (paneSelection.touchDragPointerId != null) return@awaitEachGesture
+                                if (!paneSelection.hasAnySelection || paneSelection.isDraggingTouchHandle || paneSelection.touchDragPointerId != null) return@awaitEachGesture
                                 if ((up.position - down.position).getDistance() < slop) {
                                     paneSelection.clear()
                                     up.consume()

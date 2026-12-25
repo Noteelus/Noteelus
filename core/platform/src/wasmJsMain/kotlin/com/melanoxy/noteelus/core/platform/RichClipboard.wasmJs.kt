@@ -49,6 +49,7 @@ actual fun writeNativeRichClipboard(plain: String, html: String): Boolean {
 actual fun wrapPlatformClipboard(
     delegate: Clipboard,
     onSetClipEntry: suspend (ClipEntry?) -> Boolean,
+    onGetClipEntry: suspend (ClipEntry?) -> Boolean,
 ): Clipboard = object : Clipboard {
     override val nativeClipboard: NativeClipboard
         get() = delegate.nativeClipboard

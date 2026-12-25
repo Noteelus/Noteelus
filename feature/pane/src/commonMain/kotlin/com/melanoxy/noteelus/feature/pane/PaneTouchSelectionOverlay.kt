@@ -8,23 +8,23 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -36,21 +36,25 @@ import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.pane_selection_handle_end
 import com.melanoxy.noteelus.core.resources.pane_selection_handle_start
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val HandleKnobRadius = 11.dp
 private val HandleStemWidth = 2.5.dp
 private val HandleEdgeMargin = 14.dp
-private val HandleHitWidth = 48.dp
-private val HandleHitHeight = 40.dp
+private val HandleHitWidth = 52.dp
+private val HandleHitHeight = 44.dp
+private val HandleHitTopOffset = 2.dp
 private val HandleFallbackHeight = 24.dp
 private val HandleAutoScrollEdge = 56.dp
 private val HandleAutoScrollMaxSpeed = 18.dp
-private val HandleGrabOffsetLimit = 36.dp
+internal val HandleGrabOffsetMaxY = 22.dp
+internal val HandleGrabOffsetMaxX = 24.dp
+internal val HandleAnchorInsetY = 10.dp
 
 // Renders draggable accent-colored start/end selection teardrop handles over the rendered pane's
-// LazyColumn for free cross-block touch selection. Only the two handle hitboxes consume pointer
-// events; touches elsewhere pass straight through to LazyColumn for scrolling and tap-to-dismiss.
+// LazyColumn. This overlay carries NO pointerInput so it is 100% pointer-transparent to LazyColumn
+// underneath; LazyColumn's static Initial-pass modifier reads selection.touchHandleLayout to drag handles.
 @Composable
 internal fun PaneTouchSelectionOverlay(
     selection: PaneNoteSelection,
@@ -62,7 +66,6 @@ internal fun PaneTouchSelectionOverlay(
     var overlayCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var overlaySize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
     val accent = Notee.colors.accent
     val haloColor = Notee.colors.cardBg
 
@@ -72,8 +75,7 @@ internal fun PaneTouchSelectionOverlay(
     val edgeMarginPx = with(density) { HandleEdgeMargin.toPx() }
     val hitWidthPx = with(density) { HandleHitWidth.toPx() }
     val hitHeightPx = with(density) { HandleHitHeight.toPx() }
-    val hitTopOffsetPx = with(density) { 2.dp.toPx() }
-    val grabLimitPx = with(density) { HandleGrabOffsetLimit.toPx() }
+    val hitTopOffsetPx = with(density) { HandleHitTopOffset.toPx() }
 
     // Reading scroll state & selection tick keeps handle positions synchronized during scroll/layout.
     val firstIdx = scrollState.firstVisibleItemIndex
@@ -83,7 +85,6 @@ internal fun PaneTouchSelectionOverlay(
 
     val coords = overlayCoords
     val startGeom = if (coords != null && activeSel != null) {
-        // Reference scroll/tick values explicitly so Compose re-reads geometry on scroll/layout changes.
         @Suppress("UNUSED_EXPRESSION") firstIdx
         @Suppress("UNUSED_EXPRESSION") firstOffset
         @Suppress("UNUSED_EXPRESSION") tick
@@ -96,6 +97,22 @@ internal fun PaneTouchSelectionOverlay(
         @Suppress("UNUSED_EXPRESSION") tick
         selection.endpointGeometryIn(isStart = false, containerCoords = coords, fallbackHeightPx = fallbackHeightPx)
     } else null
+
+    val layout = computeHandleLayout(
+        startGeom = startGeom,
+        endGeom = endGeom,
+        overlaySize = overlaySize,
+        hitWidthPx = hitWidthPx,
+        hitHeightPx = hitHeightPx,
+        hitTopOffsetPx = hitTopOffsetPx,
+        knobRadiusPx = knobRadiusPx,
+        edgeMarginPx = edgeMarginPx,
+    )
+    SideEffect { selection.touchHandleLayout = layout }
+    DisposableEffect(selection) {
+        onDispose { selection.touchHandleLayout = null }
+    }
+    val latestOverlayCoords by rememberUpdatedState(overlayCoords)
 
     // Auto-scroll the note while dragging either teardrop handle or sliding from the initial long-press.
     LaunchedEffect(selection.isDraggingTouchHandle) {
@@ -115,7 +132,7 @@ internal fun PaneTouchSelectionOverlay(
             if (step != 0f) {
                 val consumed = scrollState.scrollBy(step)
                 if (consumed != 0f) {
-                    val activeCoords = overlayCoords?.takeIf { it.isAttached } ?: continue
+                    val activeCoords = latestOverlayCoords?.takeIf { it.isAttached } ?: continue
                     val winPos = activeCoords.localToWindow(listPos)
                     val initialPtr = selection.touchDragPointerId
                     if (initialPtr != null) {
@@ -140,109 +157,106 @@ internal fun PaneTouchSelectionOverlay(
         // Non-interactive teardrop & stem visuals
         Canvas(modifier = Modifier.fillMaxSize()) {
             val maxKnobX = (size.width - edgeMarginPx).coerceAtLeast(edgeMarginPx)
-            startGeom?.let { geom ->
+            layout.startGeom?.let { geom ->
                 drawSelectionHandle(geom, true, accent, haloColor, stemWidthPx, knobRadiusPx, edgeMarginPx, maxKnobX)
             }
-            endGeom?.let { geom ->
+            layout.endGeom?.let { geom ->
                 drawSelectionHandle(geom, false, accent, haloColor, stemWidthPx, knobRadiusPx, edgeMarginPx, maxKnobX)
             }
         }
 
-        // Compute asymmetric, strictly non-overlapping hitboxes across same-line and adjacent-line layouts.
-        val widthF = overlaySize.width.toFloat().coerceAtLeast(hitWidthPx)
-        val heightF = overlaySize.height.toFloat().coerceAtLeast(hitHeightPx)
-        val maxKnobX = (widthF - edgeMarginPx).coerceAtLeast(edgeMarginPx)
-        val startKnobX = startGeom?.let { handleKnobX(it.x, true, knobRadiusPx, edgeMarginPx, maxKnobX) }
-        val endKnobX = endGeom?.let { handleKnobX(it.x, false, knobRadiusPx, edgeMarginPx, maxKnobX) }
-        val startKnobY = startGeom?.let { it.bottomY + knobRadiusPx * 0.9f }
-        val endKnobY = endGeom?.let { it.bottomY + knobRadiusPx * 0.9f }
-
-        var sLeft = 0f; var sRight = 0f; var sTop = 0f; var sBottom = 0f
-        var eLeft = 0f; var eRight = 0f; var eTop = 0f; var eBottom = 0f
-        if (startGeom != null && startKnobX != null) {
-            sLeft = (startKnobX - hitWidthPx / 2f).coerceIn(0f, (widthF - hitWidthPx).coerceAtLeast(0f))
-            sRight = sLeft + hitWidthPx
-            sTop = (startGeom.bottomY - hitTopOffsetPx).coerceIn(0f, (heightF - hitHeightPx).coerceAtLeast(0f))
-            sBottom = sTop + hitHeightPx
-        }
-        if (endGeom != null && endKnobX != null) {
-            eLeft = (endKnobX - hitWidthPx / 2f).coerceIn(0f, (widthF - hitWidthPx).coerceAtLeast(0f))
-            eRight = eLeft + hitWidthPx
-            eTop = (endGeom.bottomY - hitTopOffsetPx).coerceIn(0f, (heightF - hitHeightPx).coerceAtLeast(0f))
-            eBottom = eTop + hitHeightPx
-        }
-        if (startGeom != null && endGeom != null && startKnobX != null && endKnobX != null && startKnobY != null && endKnobY != null) {
-            val sameLine = startGeom.topY < endGeom.bottomY && endGeom.topY < startGeom.bottomY
-            if (sameLine) {
-                val midX = (startKnobX + endKnobX) / 2f
-                sRight = sRight.coerceAtMost(midX.coerceAtLeast(sLeft + 12f))
-                eLeft = eLeft.coerceAtLeast(midX.coerceAtMost(eRight - 12f))
-            } else if (sLeft < eRight && eLeft < sRight && sTop < eBottom && eTop < sBottom) {
-                val midY = (startKnobY + endKnobY) / 2f
-                if (startKnobY <= endKnobY) {
-                    sBottom = sBottom.coerceAtMost(midY.coerceAtLeast(sTop + 16f))
-                    eTop = eTop.coerceAtLeast(midY.coerceAtMost(eBottom - 16f))
-                } else {
-                    eBottom = eBottom.coerceAtMost(midY.coerceAtLeast(eTop + 16f))
-                    sTop = sTop.coerceAtLeast(midY.coerceAtMost(sBottom - 16f))
-                }
-            }
-        }
-
-        if (startGeom != null && overlaySize.width > 0 && overlaySize.height > 0) {
-            val boxWidth = (sRight - sLeft).coerceAtLeast(12f)
-            val boxHeight = (sBottom - sTop).coerceAtLeast(16f)
-            val currentGeom = startGeom
+        // Lightweight non-pointer markers for Android system gesture exclusion & accessibility bounds.
+        layout.startRect?.let { rect ->
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(sLeft.roundToInt(), sTop.roundToInt()) }
+                    .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
                     .size(
-                        width = with(density) { boxWidth.toDp() },
-                        height = with(density) { boxHeight.toDp() },
+                        width = with(density) { rect.width.toDp() },
+                        height = with(density) { rect.height.toDp() },
                     )
                     .notSystemGestures()
-                    .semantics { contentDescription = startLabel }
-                    .handleDragGesture(
-                        selection = selection,
-                        isStart = true,
-                        overlayCoordsProvider = { overlayCoords },
-                        geomProvider = {
-                            val c = overlayCoords
-                            if (c != null) selection.endpointGeometryIn(true, c, fallbackHeightPx) ?: currentGeom else currentGeom
-                        },
-                        grabLimitPx = grabLimitPx,
-                        onHaptic = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
-                    ),
+                    .semantics { contentDescription = startLabel },
             )
         }
-
-        if (endGeom != null && overlaySize.width > 0 && overlaySize.height > 0) {
-            val boxWidth = (eRight - eLeft).coerceAtLeast(12f)
-            val boxHeight = (eBottom - eTop).coerceAtLeast(16f)
-            val currentGeom = endGeom
+        layout.endRect?.let { rect ->
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(eLeft.roundToInt(), eTop.roundToInt()) }
+                    .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
                     .size(
-                        width = with(density) { boxWidth.toDp() },
-                        height = with(density) { boxHeight.toDp() },
+                        width = with(density) { rect.width.toDp() },
+                        height = with(density) { rect.height.toDp() },
                     )
                     .notSystemGestures()
-                    .semantics { contentDescription = endLabel }
-                    .handleDragGesture(
-                        selection = selection,
-                        isStart = false,
-                        overlayCoordsProvider = { overlayCoords },
-                        geomProvider = {
-                            val c = overlayCoords
-                            if (c != null) selection.endpointGeometryIn(false, c, fallbackHeightPx) ?: currentGeom else currentGeom
-                        },
-                        grabLimitPx = grabLimitPx,
-                        onHaptic = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
-                    ),
+                    .semantics { contentDescription = endLabel },
             )
         }
     }
+}
+
+private fun computeHandleLayout(
+    startGeom: PaneHandleGeometry?,
+    endGeom: PaneHandleGeometry?,
+    overlaySize: IntSize,
+    hitWidthPx: Float,
+    hitHeightPx: Float,
+    hitTopOffsetPx: Float,
+    knobRadiusPx: Float,
+    edgeMarginPx: Float,
+): PaneHandleLayout {
+    if (overlaySize.width <= 0 || overlaySize.height <= 0) {
+        return PaneHandleLayout(startGeom, endGeom, null, null, null, null)
+    }
+    val widthF = overlaySize.width.toFloat().coerceAtLeast(hitWidthPx)
+    val heightF = overlaySize.height.toFloat().coerceAtLeast(hitHeightPx)
+    val maxKnobX = (widthF - edgeMarginPx).coerceAtLeast(edgeMarginPx)
+
+    val startKnobX = startGeom?.let { handleKnobX(it.x, true, knobRadiusPx, edgeMarginPx, maxKnobX) }
+    val endKnobX = endGeom?.let { handleKnobX(it.x, false, knobRadiusPx, edgeMarginPx, maxKnobX) }
+    val startKnobY = startGeom?.let { it.bottomY + knobRadiusPx * 0.9f }
+    val endKnobY = endGeom?.let { it.bottomY + knobRadiusPx * 0.9f }
+
+    var sLeft = 0f; var sRight = 0f; var sTop = 0f; var sBottom = 0f
+    var eLeft = 0f; var eRight = 0f; var eTop = 0f; var eBottom = 0f
+    if (startGeom != null && startKnobX != null) {
+        sLeft = (startKnobX - hitWidthPx / 2f).coerceIn(0f, (widthF - hitWidthPx).coerceAtLeast(0f))
+        sRight = sLeft + hitWidthPx
+        sTop = (startGeom.bottomY - hitTopOffsetPx).coerceIn(0f, (heightF - hitHeightPx).coerceAtLeast(0f))
+        sBottom = sTop + hitHeightPx
+    }
+    if (endGeom != null && endKnobX != null) {
+        eLeft = (endKnobX - hitWidthPx / 2f).coerceIn(0f, (widthF - hitWidthPx).coerceAtLeast(0f))
+        eRight = eLeft + hitWidthPx
+        eTop = (endGeom.bottomY - hitTopOffsetPx).coerceIn(0f, (heightF - hitHeightPx).coerceAtLeast(0f))
+        eBottom = eTop + hitHeightPx
+    }
+    if (startGeom != null && endGeom != null && startKnobX != null && endKnobX != null && startKnobY != null && endKnobY != null) {
+        val sameLine = startGeom.topY < endGeom.bottomY && endGeom.topY < startGeom.bottomY
+        if (sameLine) {
+            val midX = (startKnobX + endKnobX) / 2f
+            sRight = sRight.coerceAtMost(midX.coerceAtLeast(sLeft + 12f))
+            eLeft = eLeft.coerceAtLeast(midX.coerceAtMost(eRight - 12f))
+        } else if (sLeft < eRight && eLeft < sRight && sTop < eBottom && eTop < sBottom) {
+            val midY = (startKnobY + endKnobY) / 2f
+            if (startKnobY <= endKnobY) {
+                sBottom = sBottom.coerceAtMost(midY.coerceAtLeast(sTop + 16f))
+                eTop = eTop.coerceAtLeast(midY.coerceAtMost(eBottom - 16f))
+            } else {
+                eBottom = eBottom.coerceAtMost(midY.coerceAtLeast(eTop + 16f))
+                sTop = sTop.coerceAtLeast(midY.coerceAtMost(sBottom - 16f))
+            }
+        }
+    }
+
+    val startRect = startGeom?.let { Rect(sLeft, sTop, maxOf(sLeft + 12f, sRight), maxOf(sTop + 16f, sBottom)) }
+    val endRect = endGeom?.let { Rect(eLeft, eTop, maxOf(eLeft + 12f, eRight), maxOf(eTop + 16f, eBottom)) }
+    return PaneHandleLayout(
+        startGeom = startGeom,
+        endGeom = endGeom,
+        startRect = startRect,
+        endRect = endRect,
+        startKnob = if (startKnobX != null && startKnobY != null) Offset(startKnobX, startKnobY) else null,
+        endKnob = if (endKnobX != null && endKnobY != null) Offset(endKnobX, endKnobY) else null,
+    )
 }
 
 private fun handleKnobX(
@@ -276,8 +290,8 @@ private fun DrawScope.drawSelectionHandle(
         end = Offset(stemX, geom.bottomY),
         strokeWidth = stemWidthPx,
     )
-    // Short connector if the knob was horizontally clamped away from the left/right screen edge
-    if (kotlin.math.abs(knobX - stemX) > 1f) {
+    // Short connector if the knob leans away from the stem or is clamped from screen edge
+    if (abs(knobX - stemX) > 1f) {
         drawLine(
             color = accent,
             start = Offset(stemX, geom.bottomY),
@@ -296,53 +310,4 @@ private fun DrawScope.drawSelectionHandle(
         radius = knobRadiusPx,
         center = Offset(knobX, knobY),
     )
-}
-
-@Composable
-private fun Modifier.handleDragGesture(
-    selection: PaneNoteSelection,
-    isStart: Boolean,
-    overlayCoordsProvider: () -> LayoutCoordinates?,
-    geomProvider: () -> PaneHandleGeometry,
-    grabLimitPx: Float,
-    onHaptic: () -> Unit,
-): Modifier {
-    var selfCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    return this
-        .onGloballyPositioned { selfCoords = it }
-        .pointerInput(selection, isStart) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val down = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
-                    down.consume()
-                    val overlay = overlayCoordsProvider()?.takeIf { it.isAttached } ?: continue
-                    val own = selfCoords?.takeIf { it.isAttached } ?: continue
-                    val downInOverlay = overlay.localPositionOf(own, down.position)
-                    val geom = geomProvider()
-                    val grabOffsetY = (((geom.topY + geom.bottomY) / 2f) - downInOverlay.y).coerceIn(-grabLimitPx, 0f)
-                    val grabOffsetX = geom.x - downInOverlay.x
-                    if (!selection.beginTouchHandleDrag(isStart)) continue
-                    onHaptic()
-                    try {
-                        while (true) {
-                            val next = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = next.changes.firstOrNull { it.id == down.id } ?: break
-                            change.consume()
-                            if (!change.pressed) break
-                            val curOverlay = overlayCoordsProvider()?.takeIf { it.isAttached } ?: continue
-                            val curOwn = selfCoords?.takeIf { it.isAttached } ?: continue
-                            val posInOverlay = curOverlay.localPositionOf(curOwn, change.position)
-                            val targetInOverlay = Offset(posInOverlay.x + grabOffsetX, posInOverlay.y + grabOffsetY)
-                            val winPos = curOverlay.localToWindow(targetInOverlay)
-                            if (selection.updateTouchHandleDrag(winPos, targetInOverlay)) {
-                                onHaptic()
-                            }
-                        }
-                    } finally {
-                        selection.endTouchDrag()
-                    }
-                }
-            }
-        }
 }

@@ -912,4 +912,84 @@ class PaneNoteSelectionTest {
             scene.popupCount == 1
         }
     }
+
+    @Test
+    fun touchLongPressOnHeadingThenDragRightHandleDownSelectsBelowBlocks() = runBlocking {
+        val scene = openPaneScene(isTouch = true)
+        val startHandleDesc = getString(Res.string.pane_selection_handle_start)
+        val endHandleDesc = getString(Res.string.pane_selection_handle_end)
+        val copyDesc = getString(Res.string.menu_text_copy)
+        val note = "# Billet retour\n\nLyon **Part Dieu** 17:22\n\n---"
+        openNote(note)
+        app.waitUntil("heading and paragraph rendered") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Billet retour" } && scene.texts.any { it.first == "Lyon Part Dieu 17:22" }
+        }
+        // Long-press "Billet" on the tall H1 heading and release
+        val billetPos = charCenterInScene(scene, "Billet retour", 2)
+        scene.touch(listOf(billetPos), isLongPress = true)
+        app.waitUntil("handles visible on heading") {
+            scene.clockMillis += 50
+            scene.renderFrame()
+            scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(startHandleDesc) == true }.size == 1 &&
+                scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(endHandleDesc) == true }.size == 1
+        }
+        // Grab the right (end) handle and drag it down onto "Lyon Part Dieu 17:22" and across "---"
+        val headingBounds = scene.texts.first { it.first == "Billet retour" }.second
+        val lineBounds = scene.texts.first { it.first == "Lyon Part Dieu 17:22" }.second
+        val endHandle = scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(endHandleDesc) == true }!!
+        val dragTargetY = endHandle.center.y + (lineBounds.bottom - headingBounds.bottom) + 28f
+        scene.touch(listOf(endHandle.center, Offset(lineBounds.right + 24f, dragTargetY)), steps = 12)
+        scene.renderFrame()
+        scene.clickOn { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(copyDesc) == true }
+        app.waitUntil("copied heading and paragraph below (got=${clipboardManager.text})") {
+            scene.renderFrame()
+            clipboardManager.text?.contains("Billet retour") == true &&
+                clipboardManager.text?.contains("Lyon Part Dieu 17:22") == true
+        }
+        val raw = NoteeCopiedPaneSelection.rawSource.orEmpty()
+        assertTrue(raw.startsWith("# Billet retour"), "Expected '# Billet retour' prefix, got: $raw")
+        assertTrue(raw.contains("**Part Dieu**"), "Expected bold markup preserved, got: $raw")
+    }
+
+    @Test
+    fun nativeAndroidCollapseBeforeCopyAndGetClipEntryPastePreservesStyle() = runBlocking {
+        // 1. Simulate Android's copyWithResult(cancelSelection=true) -> onValueChange collapses selection -> setClipEntry
+        val richPayload = com.melanoxy.noteelus.core.notee.NoteeClipboardPayload(
+            plain = "Billet retour",
+            inlineRaw = "Billet retour",
+            blockRaw = "# Billet retour",
+            html = "<h1>Billet retour</h1>",
+        )
+        var livePayload: com.melanoxy.noteelus.core.notee.NoteeClipboardPayload? = richPayload
+        val controller = com.melanoxy.noteelus.core.platform.NoteeRichClipboardController(
+            prepareCopyPayload = { livePayload },
+        )
+        // onValueChange primes BEFORE selection collapses
+        controller.primeCopy()
+        // Compose now collapses selection so live query returns null
+        livePayload = null
+        // setClipEntry consumes the primed payload matching the plain text
+        val consumed = controller.consumePrimedCopy("Billet retour")
+        assertNotNull(consumed)
+        assertEquals("# Billet retour", consumed.blockRaw)
+
+        // 2. Simulate Android's getClipEntry() paste interception
+        val embeddedHtml = com.melanoxy.noteelus.core.notee.embedNoteeClipboardPayload("<h1>Billet retour</h1>", richPayload)
+        val richEntry = com.melanoxy.noteelus.core.platform.richClipEntryOf("Billet retour", embeddedHtml)
+        val plainEntry = ClipEntry(java.awt.datatransfer.StringSelection("Plain only"))
+        var pasted: com.melanoxy.noteelus.core.notee.NoteeClipboardPayload? = null
+        val onGetClipEntry: suspend (ClipEntry?) -> Boolean = { entry ->
+            val payload = com.melanoxy.noteelus.core.platform.resolvePastePayload(entry, null, null)
+            if (payload != null && payload.hasFormatting) {
+                pasted = payload
+                true
+            } else {
+                false
+            }
+        }
+        assertTrue(onGetClipEntry(richEntry), "Rich ClipEntry must be intercepted and return true so Android returns null")
+        assertEquals("# Billet retour", pasted?.blockRaw)
+        assertTrue(!onGetClipEntry(plainEntry), "Plain-only ClipEntry must fall through to default paste")
+    }
 }

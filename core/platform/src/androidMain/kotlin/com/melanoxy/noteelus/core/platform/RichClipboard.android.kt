@@ -26,13 +26,18 @@ actual fun writeNativeRichClipboard(plain: String, html: String): Boolean = fals
 actual fun wrapPlatformClipboard(
     delegate: Clipboard,
     onSetClipEntry: suspend (ClipEntry?) -> Boolean,
+    onGetClipEntry: suspend (ClipEntry?) -> Boolean,
 ): Clipboard {
     val androidDelegate = delegate as? AndroidClipboard ?: return delegate
     return object : AndroidClipboard {
         override val clipboardManager: ClipboardManager
             get() = androidDelegate.clipboardManager
 
-        override suspend fun getClipEntry(): ClipEntry? = androidDelegate.getClipEntry()
+        override suspend fun getClipEntry(): ClipEntry? {
+            val entry = androidDelegate.getClipEntry()
+            if (onGetClipEntry(entry)) return null
+            return entry
+        }
 
         override suspend fun setClipEntry(clipEntry: ClipEntry?) {
             if (!onSetClipEntry(clipEntry)) {
