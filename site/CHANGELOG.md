@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.306] - 2026-12-25
+- Free cross-block touch selection: long-pressing directly on text (at rest or inside an active non-empty field) now selects the word immediately without triggering Noteelus's block menu or row drag, and sliding extends the selection continuously across headings, paragraphs, lists, dividers, and attachment cards.
+- Draggable selection handles and auto-scroll: added asymmetric, strictly non-overlapping start and end handles clamped inside screen margins and excluded from Android's Back gesture, with smooth edge auto-scroll, natural handle crossover, haptic feedback, and a fix preventing viewport jumps during selection drags.
+- Touch selection bar and block menu access: updated the floating selection bar with Cut, Copy, Paste, Select all, Delete, a block actions menu button, and Close; block menus remain accessible via the left gutter or by tapping a block handle.
+- Lossless cross-block copy and delete: copying across multiple blocks from the start of a heading, quote, or list item preserves its prefix and inline formatting, and cutting or deleting from the start of a heading leaves no stray `# ` marker behind.
+
 ## [1.0.305] - 2026-12-25
 - Unified rich copy, cut, and paste: rebuilt the clipboard pipeline with embedded lossless Notee metadata inside clipboard HTML, a native `AndroidClipboard` wrapper, pre-collapse priming so Cut preserves formatting everywhere, and separate inline vs block payloads so a copied heading keeps `# ` on empty lines or in the raw editor while pasting cleanly inline inside existing text.
 - External HTML paste: pasting formatted content from browsers, email apps, Google Docs, or Slack now converts headings, bold, italic, underline, strikethrough, inline code, code blocks, links, quotes, and lists into Notee formatting.

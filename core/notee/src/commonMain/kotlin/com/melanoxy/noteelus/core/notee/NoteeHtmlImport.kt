@@ -139,7 +139,7 @@ fun htmlToNoteeClipboardPayload(html: String, plain: String): NoteeClipboardPayl
             if (leadEnd > contentStart && leadEnd < out.length) {
                 val markers = out.substring(el.formatStartIndex, contentStart)
                 val spaces = out.substring(contentStart, leadEnd)
-                out.replace(el.formatStartIndex, leadEnd, spaces + markers)
+                out.deleteRange(el.formatStartIndex, leadEnd).insert(el.formatStartIndex, spaces + markers)
             }
             // Move trailing spaces right before closing markers outside the emphasis markers
             var trailStart = out.length

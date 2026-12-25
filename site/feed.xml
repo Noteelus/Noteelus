@@ -8,6 +8,13 @@
   <updated>2026-12-25T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.306</id>
+    <title>Noteelus v1.0.306</title>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.306"/>
+    <summary type="text">- Free cross-block touch selection: long-pressing directly on text (at rest or inside an active non-empty field) now selects the word immediately without triggering Noteelus&#x27;s block menu or row drag, and sliding extends the selection continuously across headings, paragraphs, lists, dividers, and attachment cards. - Draggable selection handles and auto-scroll: added asymmetric, strictly non-overlapping start and end handles clamped inside screen margins and excluded from Android&#x27;s Back gesture, with smooth edge auto-scroll, natural handle crossover, haptic feedback, and a fix preventing viewpor</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.305</id>
     <title>Noteelus v1.0.305</title>
     <updated>2026-12-25T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-23T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.277"/>
     <summary type="text">- Added image embeds and interactive checkboxes inside Notee 1 tables. - Upgraded the video Media Editor with Zoom, Spotlight, Blur, and Speed effects, a hover-expanding effects pill with timeline drag-and-drop, a restart-from-beginning control, and a refined scissors icon. - Upgraded the screenshot Annotation Editor with a Background Tool (abstract wallpapers and live effect sliders), movable and editable annotations with live curved arrows, compact grouped tool capsules and dropdown pills, and click-elsewhere deselection. - Added a 3-2-1 recording countdown overlay with macOS video pre-warm,</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.271</id>
-    <title>Noteelus v1.0.271</title>
-    <updated>2026-12-22T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.271"/>
-    <summary type="text">- Fixed a staging race between background update pre-download and manual Download &amp; install that caused delta updates to fall back to the full installer, and added cooperative patch cancellation plus delta fallback diagnostics. - Added smooth edge fade on overflowing note tabs before trailing icons.</summary>
   </entry>
 </feed>
