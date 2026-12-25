@@ -153,8 +153,6 @@ import com.melanoxy.noteelus.core.resources.gallery_library_status_orphan
 import com.melanoxy.noteelus.core.resources.gallery_library_status_standalone
 import com.melanoxy.noteelus.core.resources.gallery_library_status_trash_only
 import com.melanoxy.noteelus.core.resources.gallery_library_used_in_count
-import com.melanoxy.noteelus.core.resources.comic_add_to_library
-import com.melanoxy.noteelus.core.resources.comic_remove_from_library
 import com.melanoxy.noteelus.core.resources.gallery_tag_comics
 import com.melanoxy.noteelus.core.resources.gallery_tag_corrupted
 import com.melanoxy.noteelus.core.resources.gallery_tag_drive_duplicates
@@ -254,7 +252,6 @@ class GalleryMediaActions(
     val comicStateRepository: ComicStateRepository? = null,
     val comicReaderPreferences: ComicReaderPreferences? = null,
     val openComicSession: (suspend (GalleryFile, onDownloadProgress: (Float?) -> Unit) -> ComicBookSession?)? = null,
-    val comicCoverPosterPathOf: (suspend (GalleryFile) -> String?)? = null,
 )
 
 // The library on screen: the gallery's dialog with what the library adds. It goes when an encrypted
@@ -686,50 +683,6 @@ internal fun LibraryBottom(
             }
         }
     }
-    val comicRepo = media?.comicStateRepository
-    val comicStatesMap = comicRepo?.states?.collectAsState()?.value.orEmpty()
-    val pdfComicScope = rememberCoroutineScope()
-    val isSinglePdfInComicLib = singleFile != null && comicStatesMap[singleFile.storedName]?.isComicPdf == true
-    val comicTint = if (Notee.colors.isDark) Color(0xFF818CF8) else Color(0xFF4338CA)
-    val togglePdfComicLibraryBtn: (@Composable (Modifier) -> Unit)? =
-        if (singleFile != null && singleFile.extension.equals("pdf", ignoreCase = true) && comicRepo != null) {
-            { modifier ->
-                OutlinedButton(
-                    onClick = {
-                        pdfComicScope.launch {
-                            comicRepo.setPdfInComicLibrary(
-                                storedName = singleFile.storedName,
-                                included = !isSinglePdfInComicLib,
-                                sealedContainerUuid = if (singleFile.isSealed) singleFile.containerUuid else null,
-                            )
-                        }
-                    },
-                    modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
-                    shape = RoundedCornerShape(CornerShapeInSize),
-                    border = BorderStroke(1.dp, comicTint.copy(alpha = if (isSinglePdfInComicLib) 0.7f else 0.45f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (isSinglePdfInComicLib) comicTint.copy(alpha = 0.12f).compositeOver(Notee.colors.dialogBg)
-                        else Notee.colors.insetBg.compositeOver(Notee.colors.dialogBg),
-                        contentColor = if (isSinglePdfInComicLib) comicTint else Notee.colors.textDefault,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                ) {
-                    Icon(
-                        imageVector = ComicBookIcon,
-                        contentDescription = null,
-                        tint = comicTint,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(
-                            if (isSinglePdfInComicLib) Res.string.comic_remove_from_library else Res.string.comic_add_to_library,
-                        ),
-                        maxLines = 1,
-                    )
-                }
-            }
-        } else null
     val filterFrom: (@Composable (Modifier) -> Unit)? =
         if (canFilterFrom(chosen, searchesFilesByMeaning())) { modifier -> ViewFilterButton(state, chosen, modifier) } else null
     val add: (@Composable (Modifier) -> Unit)? = if (goes.isNotEmpty()) {
@@ -768,7 +721,7 @@ internal fun LibraryBottom(
             }
         } else null
 
-    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, deleteStandaloneBtn, filterFrom, togglePdfComicLibraryBtn, openSingle, add)
+    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, deleteStandaloneBtn, filterFrom, openSingle, add)
     if (isNarrow) Column(around) {
         what(Modifier.fillMaxWidth())
         if (actions.isNotEmpty()) Row(

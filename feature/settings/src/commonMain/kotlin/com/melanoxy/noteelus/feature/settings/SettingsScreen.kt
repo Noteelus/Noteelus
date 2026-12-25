@@ -378,6 +378,7 @@ import com.melanoxy.noteelus.core.resources.settings_subtitle_semantic_synced
 import com.melanoxy.noteelus.core.resources.settings_subtitle_shortcuts
 import com.melanoxy.noteelus.core.resources.settings_subtitle_window
 import com.melanoxy.noteelus.core.resources.settings_shortcut_agenda
+import com.melanoxy.noteelus.core.resources.settings_shortcut_comic_library
 import com.melanoxy.noteelus.core.resources.settings_shortcut_notes_map
 import com.melanoxy.noteelus.core.resources.settings_shortcut_back
 import com.melanoxy.noteelus.core.resources.settings_shortcut_bold
@@ -2149,6 +2150,7 @@ private fun ShortcutsSettingsCard(isMac: Boolean) {
         Res.string.settings_shortcut_agenda to shortcutLabel(KeyShortcut.AGENDA, isMac),
         Res.string.settings_shortcut_files to shortcutLabel(KeyShortcut.FILES, isMac),
         Res.string.settings_shortcut_notes_map to shortcutLabel(KeyShortcut.NOTES_MAP, isMac),
+        Res.string.settings_shortcut_comic_library to shortcutLabel(KeyShortcut.COMIC_LIBRARY, isMac),
     )
     SettingsCard(*shortcuts.map { (labelRes, keyLabel) ->
         @Composable {
@@ -2529,6 +2531,7 @@ private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {
         KeyShortcut.FILES -> "Shift+$mod+F"
         KeyShortcut.AGENDA -> "Shift+$mod+J"
         KeyShortcut.NOTES_MAP -> "Shift+$mod+G"
+        KeyShortcut.COMIC_LIBRARY -> "Shift+$mod+D"
         KeyShortcut.REPLACE -> if (isMac) "Option+$mod+F" else "$mod+H"
         KeyShortcut.NAVIGATE_BACK -> if (isMac) "$mod+[" else "Alt+←"
         KeyShortcut.NAVIGATE_FORWARD -> if (isMac) "$mod+]" else "Alt+→"

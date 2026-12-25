@@ -2242,22 +2242,25 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // plain ones and those of the encrypted containers open now; nothing is read before it shows.
     // With a note open that this app writes, the files chosen on its side of the border go into it
     // as the picker's do, at the cursor; with none, the library only shows and leads to the notes
-    private suspend fun importStandaloneFilesToLibrary(files: List<PlatformFile>): Int {
-        if (isLocked() || files.isEmpty()) return 0
-        val filesService = noteFiles() ?: return 0
-        var imported = 0
+    private suspend fun importStandaloneFilesToLibrary(files: List<PlatformFile>): Int =
+        importStandaloneFilesWithNames(files).size
+
+    private suspend fun importStandaloneFilesWithNames(files: List<PlatformFile>): List<StoredAttachment> {
+        if (isLocked() || files.isEmpty()) return emptyList()
+        val filesService = noteFiles() ?: return emptyList()
+        val imported = mutableListOf<StoredAttachment>()
         var failedAny = false
         withContext(IoDispatcher) {
             for (file in files) {
                 if (isLocked()) break
                 try {
                     val size = if (file.supportsStreams()) runCatching { file.getSize() }.getOrNull() else null
-                    if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
+                    val stored = if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
                         filesService.importStandaloneStream(file.name, file.extension, size, file::getStream)
                     } else {
                         filesService.importStandaloneFile(file.name, file.extension, file.readBytes())
                     }
-                    imported++
+                    imported += stored
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -2274,11 +2277,37 @@ class EditorViewModel : ViewModel(), KoinComponent {
         if (failedAny) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
         }
-        if (imported > 0) {
-            val msg = getPluralString(Res.plurals.snackbar_gallery_files_imported, imported, imported)
+        if (imported.isNotEmpty()) {
+            val msg = getPluralString(Res.plurals.snackbar_gallery_files_imported, imported.size, imported.size)
             noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
         }
         return imported
+    }
+
+    suspend fun importStandaloneComics(): Int {
+        if (isLocked()) return 0
+        val picker = getKoin().getOrNull<FilePicker>()
+        val picked = if (picker != null) {
+            picker.pickFiles(emptyList())
+        } else {
+            FileKit.pickFile(type = PickerType.File(emptyList()), mode = PickerMode.Multiple()) ?: emptyList()
+        }
+        val imported = importStandaloneFilesWithNames(picked)
+        if (imported.isNotEmpty()) {
+            val comicRepo = getKoin().getOrNull<ComicStateRepository>()
+            if (comicRepo != null) {
+                for (att in imported) {
+                    if (att.storedName.endsWith(".pdf", ignoreCase = true)) {
+                        comicRepo.setPdfInComicLibrary(
+                            storedName = att.storedName,
+                            included = true,
+                            sealedContainerUuid = null,
+                        )
+                    }
+                }
+            }
+        }
+        return imported.size
     }
 
     fun openFilesLibrary() {
@@ -2632,13 +2661,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     onDownloadProgress = onDownloadProgress,
                 )
             },
-            comicCoverPosterPathOf = { galleryFile ->
-                if (runCatching { fileStorageManager.posterFileExists(galleryFile.storedName) }.getOrDefault(false)) {
-                    fileStorageManager.posterPathOf(galleryFile.storedName)
-                } else if (galleryFile.isOnlineOnly) {
-                    koin.getOrNull<com.melanoxy.noteelus.data.drive.DriveSync>()?.fetchVideoPoster(galleryFile.storedName)
-                } else null
-            },
         )
     }
 
@@ -2671,6 +2693,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             KeyShortcut.FILES -> openFilesLibrary()
             KeyShortcut.AGENDA -> Unit
             KeyShortcut.NOTES_MAP -> Unit
+            KeyShortcut.COMIC_LIBRARY -> Unit
             KeyShortcut.REPLACE -> toggleSearchBarForEditor()
             KeyShortcut.UNDO -> noteEditorSession.undo(editorStateFlow.value.bufferId)
             KeyShortcut.REDO -> noteEditorSession.redo(editorStateFlow.value.bufferId)

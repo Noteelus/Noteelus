@@ -2753,8 +2753,6 @@
     <string name="comic_next_volume">下一卷</string>
     <string name="comic_prev_volume">上一卷</string>
     <string name="comic_end_of_issue">本卷已结束</string>
-    <string name="gallery_mode_all_media">全部媒体</string>
-    <string name="gallery_mode_comic_library">漫画书库</string>
     <string name="gallery_tag_comics">漫画</string>
     <string name="comic_library_continue_reading">继续阅读</string>
     <string name="comic_library_filter_all">全部</string>
@@ -2779,4 +2777,12 @@
     <string name="comic_library_series_issues">%1$d 卷</string>
     <string name="comic_library_series_progress">已读 %1$d/%2$d</string>
     <string name="comic_tiny_folder_position">文件夹：%1$d / %2$d</string>
+    <string name="action_item_comic_library">书库</string>
+    <string name="action_item_comic_library_short">书库</string>
+    <string name="settings_shortcut_comic_library">书库</string>
+    <string name="comic_library_search_hint">搜索漫画、系列…</string>
+    <string name="comic_library_no_results">没有符合此筛选条件的漫画</string>
+    <string name="comic_library_reset_filters">显示全部</string>
+    <string name="comic_library_open_note">打开笔记</string>
+    <string name="comic_library_close_a11y">关闭书库</string>
 </resources>

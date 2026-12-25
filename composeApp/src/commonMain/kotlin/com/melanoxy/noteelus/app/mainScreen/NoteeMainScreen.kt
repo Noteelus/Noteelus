@@ -135,8 +135,10 @@ import com.melanoxy.noteelus.feature.agenda.AgendaReminderInAppBanner
 import com.melanoxy.noteelus.feature.agenda.AgendaScreen
 import com.melanoxy.noteelus.feature.agenda.AgendaSideNotePanel
 import com.melanoxy.noteelus.feature.agenda.buildAgendaNoteTabItems
+import com.melanoxy.noteelus.feature.comic.ComicLibraryWorkspace
 import com.melanoxy.noteelus.feature.keychain.KeychainScreen
 import com.melanoxy.noteelus.feature.notesmap.NotesMapScreen
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.feature.shell.explorer.folderKey
 import com.melanoxy.noteelus.feature.shell.explorer.matchesExplorerQuery
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
@@ -303,16 +305,18 @@ fun NoteeMainScreen(
     val isSettingsOpen by sharedComponentViewModel.isSettingsOpenStateFlow.collectAsStateWithLifecycle()
     val isAgendaOpen by sharedComponentViewModel.isAgendaOpenStateFlow.collectAsStateWithLifecycle()
     val isNotesMapOpen by sharedComponentViewModel.isNotesMapOpenStateFlow.collectAsStateWithLifecycle()
+    val isComicLibraryOpen by sharedComponentViewModel.isComicLibraryOpenStateFlow.collectAsStateWithLifecycle()
     val mobileAgendaMode by sharedComponentViewModel.mobileAgendaModeStateFlow.collectAsStateWithLifecycle()
     val isAgendaSideNoteOpen by sharedComponentViewModel.isAgendaSideNoteOpenStateFlow.collectAsStateWithLifecycle()
     val isAgendaSideNotePreview by sharedComponentViewModel.isAgendaSideNotePreviewStateFlow.collectAsStateWithLifecycle()
     val agendaSideNoteSplitRatio by sharedComponentViewModel.agendaSideNoteSplitRatioStateFlow.collectAsStateWithLifecycle()
     val activeKeychain by sharedComponentViewModel.activeKeychainStateFlow.collectAsStateWithLifecycle()
 
-    LaunchedEffect(activeKeychain, isAgendaOpen, isNotesMapOpen) {
+    LaunchedEffect(activeKeychain, isAgendaOpen, isNotesMapOpen, isComicLibraryOpen) {
         if (activeKeychain != null) {
             if (isAgendaOpen) sharedComponentViewModel.closeAgenda()
             if (isNotesMapOpen) sharedComponentViewModel.closeNotesMap()
+            if (isComicLibraryOpen) sharedComponentViewModel.closeComicLibrary()
         }
     }
     val keychainUiTrigger by sharedComponentViewModel.keychainUiTriggerStateFlow.collectAsStateWithLifecycle()
@@ -478,6 +482,7 @@ fun NoteeMainScreen(
         isStandaloneWhiteboard &&
         !isAgendaOpen &&
         !isNotesMapOpen &&
+        !isComicLibraryOpen &&
         activeKeychain == null
     ) {
         {
@@ -516,7 +521,7 @@ fun NoteeMainScreen(
     val textScale = userPreferences?.textScale ?: 1.0f
 
     // The editor and the pane of the split scroll together, as Réglages say. Full screen shows the pane alone
-    val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen && !isAgendaOpen && !isNotesMapOpen)
+    val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen && !isAgendaOpen && !isNotesMapOpen && !isComicLibraryOpen)
     ScrollSyncEffect(scrollSync)
 
     // Full screen (the mode Rendu) is the rendered pane alone, until its buttons or Esc on the
@@ -548,7 +553,7 @@ fun NoteeMainScreen(
                 if (isAgendaSideNoteOpen && !isAgendaSideNotePreview) {
                     runCatching { editorFocusRequester.requestFocus() }
                 }
-            } else if (!isNotesMapOpen && !paneUiState.isFullScreenStateFlow.value && !paneUiState.isEditorFoldedStateFlow.value) {
+            } else if (!isNotesMapOpen && !isComicLibraryOpen && !paneUiState.isFullScreenStateFlow.value && !paneUiState.isEditorFoldedStateFlow.value) {
                 runCatching { editorFocusRequester.requestFocus() }
             }
         }
@@ -831,6 +836,29 @@ fun NoteeMainScreen(
         }
     } else null
 
+    val comicLibrarySinglePane: (@Composable () -> Unit)? = if (isComicLibraryOpen) {
+        {
+            NavigationBackHandler(
+                rememberNavigationEventState(NavigationEventInfo.None),
+                onBackCompleted = { sharedComponentViewModel.closeComicLibrary() },
+            )
+            ComicLibraryWorkspace(
+                onOpenNote = sharedComponentViewModel::openNoteFromComicLibrary,
+                onImportComics = editorViewModel::importStandaloneComics,
+                onOpenDrawer = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
+                onClose = sharedComponentViewModel::closeComicLibrary,
+                fullWindow = { onDismiss, fullScreen, keepOn, content ->
+                    NoteeFullWindow(
+                        onClose = onDismiss,
+                        isFullScreen = fullScreen,
+                        keepScreenOn = keepOn,
+                        content = content,
+                    )
+                },
+            )
+        }
+    } else null
+
     val dragKeys = remember { DragKeys() }
     var isQuickPaletteOpen by remember { mutableStateOf(false) }
     var searchBarRootBounds by remember { mutableStateOf<Rect?>(null) }
@@ -839,6 +867,7 @@ fun NoteeMainScreen(
     val latestOnOpenDeepSearchResult by rememberUpdatedState<(DeepSearchOccurrence, String) -> Unit> { occ, effectiveQuery ->
         sharedComponentViewModel.closeAgenda()
         sharedComponentViewModel.closeNotesMap()
+        sharedComponentViewModel.closeComicLibrary()
         if (occ.kind == DeepSearchResultKind.FILE && occ.fileStoredName != null && occ.filePageNumber != null) {
             PendingPdfJumpBridge.request(occ.noteId, occ.fileStoredName!!, occ.filePageNumber!!)
         } else {
@@ -918,6 +947,10 @@ fun NoteeMainScreen(
                         sharedComponentViewModel.toggleNotesMap()
                         return@onPreviewKeyEvent true
                     }
+                    if (event.toShortcut() == KeyShortcut.COMIC_LIBRARY) {
+                        sharedComponentViewModel.toggleComicLibrary()
+                        return@onPreviewKeyEvent true
+                    }
                     val spacesTree = actionBarUiState.spacesTreeStateFlow.value
                     val spaces = spacesTree.spaces
                     val currentIndex = spaces.indexOfFirst { it.space.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
@@ -951,7 +984,7 @@ fun NoteeMainScreen(
                     )
                 },
             ),
-            singlePaneContent = agendaSinglePane ?: notesMapSinglePane ?: keychainSinglePane ?: whiteboardSinglePane,
+            singlePaneContent = agendaSinglePane ?: notesMapSinglePane ?: comicLibrarySinglePane ?: keychainSinglePane ?: whiteboardSinglePane,
             topBar = if (platformIsDesktop() && topBarSlot == null && keychainSinglePane == null) {
                 {
                     DesktopPureTopBar(
@@ -1008,6 +1041,8 @@ fun NoteeMainScreen(
                 agendaSinglePane()
             } else if (notesMapSinglePane != null) {
                 notesMapSinglePane()
+            } else if (comicLibrarySinglePane != null) {
+                comicLibrarySinglePane()
             } else if (keychainSinglePane != null) {
                 keychainSinglePane()
             } else if (whiteboardSinglePane != null) {

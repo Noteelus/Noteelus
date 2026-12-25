@@ -133,6 +133,7 @@ import com.melanoxy.noteelus.core.resources.a11y_gallery_clear_search
 import com.melanoxy.noteelus.core.resources.a11y_icon_settings
 import com.melanoxy.noteelus.core.resources.action_item_agenda
 import com.melanoxy.noteelus.core.resources.action_item_files
+import com.melanoxy.noteelus.core.resources.action_item_comic_library
 import com.melanoxy.noteelus.core.resources.action_item_notes_map
 import com.melanoxy.noteelus.core.resources.action_item_import_note
 import com.melanoxy.noteelus.core.resources.action_item_new_note
@@ -844,6 +845,12 @@ private fun EmptyQuickPaletteContent(
             onClick = { onAction(ActionBarAction.OpenNotesMap) },
         )
         QuickActionRow(
+            label = stringResource(Res.string.action_item_comic_library),
+            icon = ComicLibraryEntrySign,
+            shortcut = KeyShortcut.COMIC_LIBRARY.keysName(),
+            onClick = { onAction(ActionBarAction.OpenComicLibrary) },
+        )
+        QuickActionRow(
             label = stringResource(Res.string.action_item_import_note),
             icon = ActionbarIconPack.FileSymlink,
             onClick = { onAction(ActionBarAction.ImportNote) },
@@ -1011,6 +1018,11 @@ private fun ExpandedDeepSearchContent(
                     label = stringResource(Res.string.action_item_notes_map),
                     shortcut = KeyShortcut.NOTES_MAP.keysName(),
                     onClick = { onAction(ActionBarAction.OpenNotesMap) },
+                )
+                QuickActionChip(
+                    label = stringResource(Res.string.action_item_comic_library),
+                    shortcut = KeyShortcut.COMIC_LIBRARY.keysName(),
+                    onClick = { onAction(ActionBarAction.OpenComicLibrary) },
                 )
                 QuickActionChip(
                     label = stringResource(Res.string.action_item_import_note),

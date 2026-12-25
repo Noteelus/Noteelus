@@ -39,6 +39,7 @@ import com.melanoxy.noteelus.feature.shell.actionBar.ExportMenuRow
 import com.melanoxy.noteelus.feature.shell.actionBar.FilesEntryIcon
 import com.melanoxy.noteelus.feature.shell.actionBar.MobileDrawerHeaderButtonSize
 import com.melanoxy.noteelus.feature.shell.actionBar.MobileDrawerHeaderIconSize
+import com.melanoxy.noteelus.feature.shell.actionBar.ComicLibraryEntryIcon
 import com.melanoxy.noteelus.feature.shell.actionBar.NotesMapEntryIcon
 import com.melanoxy.noteelus.feature.shell.actionBar.PanelCell
 import com.melanoxy.noteelus.feature.shell.actionBar.buildPanelCells
@@ -417,6 +418,10 @@ fun MobileDrawerRail(
                 NotesMapEntryIcon(
                     actionStateItems = actionBarUiState.actionStateItems,
                     unselectedTint = accentColorOf(AccentColor.Violet),
+                )
+                ComicLibraryEntryIcon(
+                    actionStateItems = actionBarUiState.actionStateItems,
+                    unselectedTint = accentColorOf(AccentColor.Gold),
                 )
             }
         }

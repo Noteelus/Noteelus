@@ -238,9 +238,12 @@ import com.melanoxy.noteelus.data.agenda.AgendaMobileMode
 import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.feature.shell.actionBar.AgendaEntrySign
 import com.melanoxy.noteelus.feature.shell.actionBar.FilesEntrySign
+import com.melanoxy.noteelus.feature.shell.actionBar.ComicLibraryEntrySign
 import com.melanoxy.noteelus.feature.shell.actionBar.NotesMapEntrySign
 import com.melanoxy.noteelus.core.resources.action_item_agenda
 import com.melanoxy.noteelus.core.resources.action_item_agenda_short
+import com.melanoxy.noteelus.core.resources.action_item_comic_library
+import com.melanoxy.noteelus.core.resources.action_item_comic_library_short
 import com.melanoxy.noteelus.core.resources.action_item_notes_map
 import com.melanoxy.noteelus.core.resources.action_item_notes_map_short
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Files
@@ -533,6 +536,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
     fun openAgenda() {
         closeDrawer()
         closeNotesMap()
+        closeComicLibrary()
         isAgendaOpenMutableStateFlow.value = true
     }
 
@@ -551,6 +555,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
     fun openNotesMap() {
         closeDrawer()
         closeAgenda()
+        closeComicLibrary()
         isNotesMapOpenMutableStateFlow.value = true
     }
 
@@ -564,6 +569,32 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
 
     fun openNoteFromNotesMap(noteId: Long) {
         closeNotesMap()
+        viewModelScope.launch {
+            noteRepository.openNoteAcrossSpaces(noteId)
+        }
+    }
+
+    // ---- COMIC LIBRARY ----
+    private val isComicLibraryOpenMutableStateFlow = MutableStateFlow(false)
+    val isComicLibraryOpenStateFlow: StateFlow<Boolean> = isComicLibraryOpenMutableStateFlow.asStateFlow()
+
+    fun openComicLibrary() {
+        closeDrawer()
+        closeAgenda()
+        closeNotesMap()
+        isComicLibraryOpenMutableStateFlow.value = true
+    }
+
+    fun closeComicLibrary() {
+        isComicLibraryOpenMutableStateFlow.value = false
+    }
+
+    fun toggleComicLibrary() {
+        if (isComicLibraryOpenMutableStateFlow.value) closeComicLibrary() else openComicLibrary()
+    }
+
+    fun openNoteFromComicLibrary(noteId: Long) {
+        closeComicLibrary()
         viewModelScope.launch {
             noteRepository.openNoteAcrossSpaces(noteId)
         }
@@ -856,6 +887,9 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
                     }
                     if (noteId != null && isNotesMapOpenMutableStateFlow.value) {
                         isNotesMapOpenMutableStateFlow.value = false
+                    }
+                    if (noteId != null && isComicLibraryOpenMutableStateFlow.value) {
+                        isComicLibraryOpenMutableStateFlow.value = false
                     }
                 }
         }
@@ -1608,6 +1642,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
                 isOpenNoteFavorite = isOpenNoteFavoriteStateFlow.value,
                 isAgendaOpen = isAgendaOpenStateFlow.value,
                 isNotesMapOpen = isNotesMapOpenStateFlow.value,
+                isComicLibraryOpen = isComicLibraryOpenStateFlow.value,
                 onActionClick = ::onActionClick
             ),
             explorerToolItem = explorerToolItems,
@@ -1686,6 +1721,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             ActionBarAction.OpenFilesLibrary -> noteeManager.requestFilesLibrary()
             ActionBarAction.OpenAgenda -> toggleAgenda()
             ActionBarAction.OpenNotesMap -> toggleNotesMap()
+            ActionBarAction.OpenComicLibrary -> toggleComicLibrary()
             //---
             ActionBarAction.BookmarkCurrentNote -> {
                 val openNoteId = noteEditorSession.editorStateFlow.value.noteId
@@ -4794,6 +4830,7 @@ fun actionStateItems(
     isOpenNoteFavorite: Boolean = false,
     isAgendaOpen: Boolean = false,
     isNotesMapOpen: Boolean = false,
+    isComicLibraryOpen: Boolean = false,
     onActionClick: (ActionBarAction) -> Unit
 ) = listOf(
     ActionStateItem(imageVector = if (isOpenNoteFavorite) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,
@@ -4865,6 +4902,13 @@ fun actionStateItems(
         shortcut = KeyShortcut.NOTES_MAP,
         isSelected = isNotesMapOpen,
         onClick = { onActionClick(ActionBarAction.OpenNotesMap) }),
+    ActionStateItem(imageVector = ComicLibraryEntrySign,
+        labelResourceId = Res.string.action_item_comic_library,
+        shortLabelResourceId = Res.string.action_item_comic_library_short,
+        isAPlace = true,
+        shortcut = KeyShortcut.COMIC_LIBRARY,
+        isSelected = isComicLibraryOpen,
+        onClick = { onActionClick(ActionBarAction.OpenComicLibrary) }),
 )
 
 // The zip whole, never more than most bytes: null beyond, before it is all read. Its size is

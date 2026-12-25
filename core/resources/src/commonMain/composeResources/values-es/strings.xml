@@ -2784,8 +2784,6 @@
     <string name="comic_next_volume">Tomo siguiente</string>
     <string name="comic_prev_volume">Tomo anterior</string>
     <string name="comic_end_of_issue">Fin del tomo</string>
-    <string name="gallery_mode_all_media">Todo multimedia</string>
-    <string name="gallery_mode_comic_library">Biblioteca de cómics</string>
     <string name="gallery_tag_comics">Cómics</string>
     <string name="comic_library_continue_reading">Seguir leyendo</string>
     <string name="comic_library_filter_all">Todos</string>
@@ -2810,4 +2808,12 @@
     <string name="comic_library_series_issues">%1$d tomos</string>
     <string name="comic_library_series_progress">%1$d/%2$d leídos</string>
     <string name="comic_tiny_folder_position">Carpeta: %1$d / %2$d</string>
+    <string name="action_item_comic_library">Biblioteca</string>
+    <string name="action_item_comic_library_short">Biblioteca</string>
+    <string name="settings_shortcut_comic_library">Biblioteca</string>
+    <string name="comic_library_search_hint">Buscar cómics, series…</string>
+    <string name="comic_library_no_results">Ningún cómic coincide con este filtro</string>
+    <string name="comic_library_reset_filters">Mostrar todo</string>
+    <string name="comic_library_open_note">Abrir nota</string>
+    <string name="comic_library_close_a11y">Cerrar biblioteca</string>
 </resources>

@@ -53,6 +53,15 @@ enum class KeyShortcut(
                 (if (os.isApple) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed || event.isMetaPressed)
     }),
 
+    // « Bibliothèque » (comics library): Shift+Cmd+D on the Mac and an iPad, Ctrl+Shift+D elsewhere
+    COMIC_LIBRARY({ event, os ->
+        event.type == KeyEventType.KeyDown &&
+                event.key == Key.D &&
+                event.isShiftPressed &&
+                !event.isAltPressed &&
+                (if (os.isApple) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed || event.isMetaPressed)
+    }),
+
     // Cmd+Option+F on the Mac and an iPad, where Cmd+H hides the app and Ctrl+H deletes the letter
     // before the cursor. Ctrl+H elsewhere
     REPLACE({ event, os ->
@@ -138,6 +147,7 @@ fun KeyShortcut.keysName(os: PlatformOs = platformOs): String {
         KeyShortcut.FILES -> if (isApple) "⇧⌘F" else "Ctrl+Shift+F"
         KeyShortcut.AGENDA -> if (isApple) "⇧⌘J" else "Ctrl+Shift+J"
         KeyShortcut.NOTES_MAP -> if (isApple) "⇧⌘G" else "Ctrl+Shift+G"
+        KeyShortcut.COMIC_LIBRARY -> if (isApple) "⇧⌘D" else "Ctrl+Shift+D"
         KeyShortcut.REPLACE -> if (isApple) "⌥⌘F" else "Ctrl+H"
         KeyShortcut.UNDO -> if (isApple) "⌘Z" else "Ctrl+Z"
         KeyShortcut.REDO -> if (isApple) "⇧⌘Z" else "Ctrl+Y"

@@ -89,7 +89,7 @@ class KeyShortcutTest {
 
     @Test
     fun theShiftedShortcutsTakeCmdOnAnIpadAndCtrlOnAndroidAndWindows() {
-        listOf(Key.F to KeyShortcut.FILES, Key.J to KeyShortcut.AGENDA, Key.G to KeyShortcut.NOTES_MAP).forEach { (key, shortcut) ->
+        listOf(Key.F to KeyShortcut.FILES, Key.J to KeyShortcut.AGENDA, Key.G to KeyShortcut.NOTES_MAP, Key.D to KeyShortcut.COMIC_LIBRARY).forEach { (key, shortcut) ->
             assertEquals(shortcut, keyDown(key, cmd = true, shift = true).toShortcut(PlatformOs.IOS), "$key")
             assertEquals(null, keyDown(key, ctrl = true, shift = true).toShortcut(PlatformOs.IOS), "$key")
             listOf(PlatformOs.ANDROID, PlatformOs.WINDOWS).forEach { os ->

@@ -36,6 +36,7 @@ data class ComicLibraryItem(
     val sealedContainerUuid: String?,
     val originLabel: String,
     val noteTitleForGrouping: String?,
+    val noteId: Long? = null,
     val coverPosterPath: String?,
     val progress: ComicCardProgress,
     val lastReadAt: Long = 0L,

@@ -4,8 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,17 +21,21 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +54,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
@@ -57,25 +64,36 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
+import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.database.model.AccentColor
+import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
+import com.melanoxy.noteelus.core.designsystem.theme.accentColorOf
 import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.a11y_gallery_clear_search
+import com.melanoxy.noteelus.core.resources.action_bar_drawer
+import com.melanoxy.noteelus.core.resources.action_item_comic_library
 import com.melanoxy.noteelus.core.resources.comic_crop_cancel
 import com.melanoxy.noteelus.core.resources.comic_library_all_series
+import com.melanoxy.noteelus.core.resources.comic_library_close_a11y
 import com.melanoxy.noteelus.core.resources.comic_library_continue_reading
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata_hint
@@ -92,6 +110,10 @@ import com.melanoxy.noteelus.core.resources.comic_library_filter_unread
 import com.melanoxy.noteelus.core.resources.comic_library_import
 import com.melanoxy.noteelus.core.resources.comic_library_mark_read
 import com.melanoxy.noteelus.core.resources.comic_library_mark_unread
+import com.melanoxy.noteelus.core.resources.comic_library_no_results
+import com.melanoxy.noteelus.core.resources.comic_library_open_note
+import com.melanoxy.noteelus.core.resources.comic_library_reset_filters
+import com.melanoxy.noteelus.core.resources.comic_library_search_hint
 import com.melanoxy.noteelus.core.resources.comic_library_series_issues
 import com.melanoxy.noteelus.core.resources.comic_library_series_progress
 import com.melanoxy.noteelus.core.resources.comic_library_standalone_series
@@ -101,20 +123,23 @@ import com.melanoxy.noteelus.core.resources.comic_progress_page
 import com.melanoxy.noteelus.core.resources.comic_read_badge
 import com.melanoxy.noteelus.core.resources.comic_remove_from_library
 import com.melanoxy.noteelus.core.resources.color_custom_confirm
+import com.melanoxy.noteelus.feature.shell.actionBar.ComicLibraryEntrySign
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Dedicated "Bibliothèque BD" sub-mode embedded inside Noteelus's Médias library:
+ * Standalone top-level "Bibliothèque" place for comics (.cbz, .cbr, .cb7, .cbt, and opted-in PDFs):
+ * - Header bar with drawer button (mobile/tablet), bookshelf emblem, inline search, import & close
+ * - Scrollable status filters (Tous / En cours / Non lus / Lus) + View switch (Séries / Grille)
  * - "Continuer la lecture" top shelf
- * - Filters (Tous / En cours / Non lus / Lus) + View switch (Séries / Grille)
  * - Stacked series cards drilling into ordered volumes
  * - Cover grid with book spine, format badges, reading progress bars, and inline metadata editing
  */
 @Composable
 fun ComicLibraryScreen(
     items: List<ComicLibraryItem>,
+    isLoading: Boolean = false,
     searchQuery: String,
-    sidePadding: Dp,
+    onSearchQueryChange: (String) -> Unit,
     loadCover: suspend (ComicLibraryItem, maxWidthPx: Int) -> ComicPageImage?,
     onOpenComic: (item: ComicLibraryItem, playlist: List<ComicLibraryItem>) -> Unit,
     onEditMetadata: (
@@ -126,7 +151,10 @@ fun ComicLibraryScreen(
     ) -> Unit,
     onToggleRead: (ComicLibraryItem, isRead: Boolean) -> Unit,
     onRemovePdfFromLibrary: (ComicLibraryItem) -> Unit,
+    onOpenNote: ((Long) -> Unit)? = null,
     onImportComics: (() -> Unit)? = null,
+    onOpenDrawer: (() -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
@@ -134,6 +162,7 @@ fun ComicLibraryScreen(
     var viewMode by remember { mutableStateOf(ComicLibraryViewMode.SERIES) }
     var expandedSeriesName by remember { mutableStateOf<String?>(null) }
     var editingItem by remember { mutableStateOf<ComicLibraryItem?>(null) }
+    var mobileSearchOpen by remember { mutableStateOf(false) }
 
     val standaloneLabel = stringResource(Res.string.comic_library_standalone_series)
     val filtered = remember(items, filter, searchQuery) { filterComicLibrary(items, filter, searchQuery) }
@@ -148,118 +177,337 @@ fun ComicLibraryScreen(
     val unreadCount = remember(items) { items.count { it.readStatus == ComicReadStatus.UNREAD } }
     val readCount = remember(items) { items.count { it.readStatus == ComicReadStatus.READ } }
 
+    val libraryAccent = accentColorOf(AccentColor.Gold)
     val comicAccent = if (colors.isDark) Color(0xFF818CF8) else Color(0xFF4338CA)
 
-    Column(modifier = modifier.fillMaxSize()) {
-        // Filter chips + Séries/Grille toggle bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = sidePadding, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LibraryFilterChip(
-                    label = "${stringResource(Res.string.comic_library_filter_all)} ($allCount)",
-                    active = filter == ComicLibraryFilter.ALL,
-                    accent = comicAccent,
-                    onClick = { filter = ComicLibraryFilter.ALL; expandedSeriesName = null },
-                )
-                LibraryFilterChip(
-                    label = "${stringResource(Res.string.comic_library_filter_reading)} ($readingCount)",
-                    active = filter == ComicLibraryFilter.READING,
-                    accent = comicAccent,
-                    onClick = { filter = ComicLibraryFilter.READING; expandedSeriesName = null },
-                )
-                LibraryFilterChip(
-                    label = "${stringResource(Res.string.comic_library_filter_unread)} ($unreadCount)",
-                    active = filter == ComicLibraryFilter.UNREAD,
-                    accent = comicAccent,
-                    onClick = { filter = ComicLibraryFilter.UNREAD; expandedSeriesName = null },
-                )
-                LibraryFilterChip(
-                    label = "${stringResource(Res.string.comic_library_filter_read)} ($readCount)",
-                    active = filter == ComicLibraryFilter.READ,
-                    accent = comicAccent,
-                    onClick = { filter = ComicLibraryFilter.READ; expandedSeriesName = null },
-                )
-            }
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.windowBg),
+    ) {
+        val isCompact = maxWidth < 680.dp
+        val sidePadding = if (isCompact) 14.dp else 24.dp
 
-            // Séries / Grille segmented switch
-            val segShape = RoundedCornerShape(8.dp)
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Standalone Top Header Bar
             Row(
                 modifier = Modifier
-                    .clip(segShape)
-                    .background(colors.insetBg)
-                    .border(1.dp, colors.cardBorder, segShape)
-                    .padding(2.dp),
+                    .fillMaxWidth()
+                    .background(colors.headerBg)
+                    .padding(horizontal = if (isCompact) 10.dp else sidePadding, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp),
             ) {
-                ViewTogglePill(
-                    label = stringResource(Res.string.comic_library_view_series),
-                    active = viewMode == ComicLibraryViewMode.SERIES,
-                    onClick = { viewMode = ComicLibraryViewMode.SERIES; expandedSeriesName = null },
-                )
-                ViewTogglePill(
-                    label = stringResource(Res.string.comic_library_view_grid),
-                    active = viewMode == ComicLibraryViewMode.GRID,
-                    onClick = { viewMode = ComicLibraryViewMode.GRID; expandedSeriesName = null },
-                )
-            }
-        }
+                if (onOpenDrawer != null && !platformIsDesktop()) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Menu2,
+                        onClick = onOpenDrawer,
+                        tooltip = Res.string.action_bar_drawer,
+                        size = 36.dp,
+                        iconSize = 20.dp,
+                        tint = colors.icon,
+                    )
+                }
 
-        if (items.isEmpty()) {
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(libraryAccent.copy(alpha = if (colors.isDark) 0.18f else 0.14f)),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = ComicBookIcon,
+                        imageVector = ComicLibraryEntrySign,
                         contentDescription = null,
-                        tint = comicAccent,
-                        modifier = Modifier.size(48.dp),
+                        tint = libraryAccent,
+                        modifier = Modifier.size(18.dp),
                     )
+                }
+
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
-                        text = stringResource(Res.string.comic_library_empty_title),
+                        text = stringResource(Res.string.action_item_comic_library),
                         color = colors.text,
-                        style = NoteeStyle().copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    Text(
-                        text = stringResource(Res.string.comic_library_empty_subtitle),
-                        color = colors.textMuted,
-                        textAlign = TextAlign.Center,
-                        style = NoteeStyle().copy(fontSize = 13.sp),
-                        modifier = Modifier.width(380.dp),
-                    )
-                    if (onImportComics != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Button(
-                            onClick = onImportComics,
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                            shape = RoundedCornerShape(CornerShapeInSize),
+                    if (allCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(colors.insetBg)
+                                .border(1.dp, colors.cardBorder, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
                         ) {
-                            Icon(imageVector = ActionbarIconPack.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(text = stringResource(Res.string.comic_library_import))
+                            Text(
+                                text = "$allCount",
+                                color = colors.textMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                            )
                         }
                     }
                 }
+
+                if (isCompact) {
+                    val searchHint = stringResource(Res.string.comic_library_search_hint)
+                    val searchActive = mobileSearchOpen || searchQuery.isNotEmpty()
+                    Box(
+                        modifier = if (searchActive) {
+                            Modifier.background(colors.accent.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                        } else Modifier,
+                    ) {
+                        NoteeIconButton(
+                            icon = NoteeIconPack.Search,
+                            onClick = {
+                                if (searchActive) {
+                                    mobileSearchOpen = false
+                                    onSearchQueryChange("")
+                                } else {
+                                    mobileSearchOpen = true
+                                }
+                            },
+                            size = 36.dp,
+                            iconSize = 18.dp,
+                            tint = if (searchActive) colors.accent else colors.icon,
+                            modifier = Modifier.semantics { contentDescription = searchHint },
+                        )
+                    }
+                    if (onImportComics != null) {
+                        NoteeIconButton(
+                            icon = ActionbarIconPack.Plus,
+                            onClick = onImportComics,
+                            tooltip = Res.string.comic_library_import,
+                            size = 36.dp,
+                            iconSize = 19.dp,
+                            tint = colors.icon,
+                        )
+                    }
+                } else {
+                    ComicLibrarySearchField(
+                        query = searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth(),
+                    )
+                    if (onImportComics != null) {
+                        val importShape = RoundedCornerShape(CornerShapeInSize)
+                        Row(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(importShape)
+                                .background(colors.accent)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button, onClick = onImportComics)
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Plus,
+                                contentDescription = null,
+                                tint = colors.onAccent,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_library_import),
+                                color = colors.onAccent,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                    }
+                }
+
+                if (onClose != null) {
+                    NoteeIconButton(
+                        icon = NoteeIconPack.X,
+                        onClick = onClose,
+                        tooltip = Res.string.comic_library_close_a11y,
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        tint = colors.icon,
+                    )
+                }
             }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 152.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = 8.dp, bottom = 28.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+
+            // Mobile expandable search field row
+            if (isCompact && (mobileSearchOpen || searchQuery.isNotEmpty())) {
+                ComicLibrarySearchField(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.headerBg)
+                        .padding(start = sidePadding, end = sidePadding, bottom = 10.dp),
+                )
+            }
+
+            HorizontalDivider(color = colors.dividerSoft)
+
+            // Responsive filter chips + Séries/Grille toggle bar
+            val segShape = RoundedCornerShape(8.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = sidePadding, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LibraryFilterChip(
+                        label = "${stringResource(Res.string.comic_library_filter_all)} ($allCount)",
+                        active = filter == ComicLibraryFilter.ALL,
+                        accent = comicAccent,
+                        onClick = { filter = ComicLibraryFilter.ALL; expandedSeriesName = null },
+                    )
+                    LibraryFilterChip(
+                        label = "${stringResource(Res.string.comic_library_filter_reading)} ($readingCount)",
+                        active = filter == ComicLibraryFilter.READING,
+                        accent = comicAccent,
+                        onClick = { filter = ComicLibraryFilter.READING; expandedSeriesName = null },
+                    )
+                    LibraryFilterChip(
+                        label = "${stringResource(Res.string.comic_library_filter_unread)} ($unreadCount)",
+                        active = filter == ComicLibraryFilter.UNREAD,
+                        accent = comicAccent,
+                        onClick = { filter = ComicLibraryFilter.UNREAD; expandedSeriesName = null },
+                    )
+                    LibraryFilterChip(
+                        label = "${stringResource(Res.string.comic_library_filter_read)} ($readCount)",
+                        active = filter == ComicLibraryFilter.READ,
+                        accent = comicAccent,
+                        onClick = { filter = ComicLibraryFilter.READ; expandedSeriesName = null },
+                    )
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                // Séries / Grille segmented switch
+                Row(
+                    modifier = Modifier
+                        .clip(segShape)
+                        .background(colors.insetBg)
+                        .border(1.dp, colors.cardBorder, segShape)
+                        .padding(2.dp),
+                ) {
+                    ViewTogglePill(
+                        label = stringResource(Res.string.comic_library_view_series),
+                        active = viewMode == ComicLibraryViewMode.SERIES,
+                        onClick = { viewMode = ComicLibraryViewMode.SERIES; expandedSeriesName = null },
+                    )
+                    ViewTogglePill(
+                        label = stringResource(Res.string.comic_library_view_grid),
+                        active = viewMode == ComicLibraryViewMode.GRID,
+                        onClick = { viewMode = ComicLibraryViewMode.GRID; expandedSeriesName = null },
+                    )
+                }
+            }
+
+            when {
+                isLoading && items.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = colors.accent, strokeWidth = 2.5.dp)
+                    }
+                }
+                items.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = ComicLibraryEntrySign,
+                                contentDescription = null,
+                                tint = libraryAccent,
+                                modifier = Modifier.size(48.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_library_empty_title),
+                                color = colors.text,
+                                textAlign = TextAlign.Center,
+                                style = NoteeStyle().copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_library_empty_subtitle),
+                                color = colors.textMuted,
+                                textAlign = TextAlign.Center,
+                                style = NoteeStyle().copy(fontSize = 13.sp),
+                                modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth(),
+                            )
+                            if (onImportComics != null) {
+                                Spacer(Modifier.height(4.dp))
+                                Button(
+                                    onClick = onImportComics,
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                ) {
+                                    Icon(imageVector = ActionbarIconPack.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(text = stringResource(Res.string.comic_library_import))
+                                }
+                            }
+                        }
+                    }
+                }
+                filtered.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_library_no_results),
+                                color = colors.textMuted,
+                                textAlign = TextAlign.Center,
+                                style = NoteeStyle().copy(fontSize = 14.sp),
+                            )
+                            TextButton(
+                                onClick = {
+                                    filter = ComicLibraryFilter.ALL
+                                    onSearchQueryChange("")
+                                    expandedSeriesName = null
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_library_reset_filters),
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = if (isCompact) 138.dp else 164.dp),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = 8.dp, bottom = 28.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
                 // "Continuer la lecture" top shelf
                 if (continueReading.isNotEmpty() && filter == ComicLibraryFilter.ALL && searchQuery.isBlank() && activeSeriesGroup == null) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "continue_reading_shelf") {
@@ -360,6 +608,8 @@ fun ComicLibraryScreen(
                         )
                     }
                 }
+                    }
+                }
             }
         }
     }
@@ -383,7 +633,83 @@ fun ComicLibraryScreen(
                     editingItem = null
                 }
             } else null,
+            onOpenNote = editing.noteId?.let { noteId ->
+                onOpenNote?.let { open ->
+                    {
+                        editingItem = null
+                        open(noteId)
+                    }
+                }
+            },
         )
+    }
+}
+
+@Composable
+private fun ComicLibrarySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(CornerShapeInSize)
+    val hint = stringResource(Res.string.comic_library_search_hint)
+    val clearDesc = stringResource(Res.string.a11y_gallery_clear_search)
+    Row(
+        modifier = modifier
+            .height(36.dp)
+            .clip(shape)
+            .background(colors.insetBg)
+            .border(1.dp, colors.dividerSoft, shape)
+            .padding(start = 10.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = NoteeIconPack.Search,
+            contentDescription = null,
+            tint = colors.textMuted,
+            modifier = Modifier.size(15.dp),
+        )
+        Box(
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (query.isEmpty()) {
+                Text(
+                    text = hint,
+                    color = colors.textHint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 13.sp),
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = NoteeStyle().copy(fontSize = 13.sp, color = colors.text),
+                cursorBrush = SolidColor(colors.accent),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
+            )
+        }
+        if (query.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { contentDescription = clearDesc }
+                    .clickable(role = Role.Button) { onQueryChange("") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = NoteeIconPack.X,
+                    contentDescription = null,
+                    tint = colors.icon,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
     }
 }
 
@@ -815,6 +1141,7 @@ private fun ComicMetadataEditDialog(
     onSave: (title: String?, series: String?, issue: String?, manga: Boolean) -> Unit,
     onToggleRead: (Boolean) -> Unit,
     onRemovePdf: (() -> Unit)?,
+    onOpenNote: (() -> Unit)?,
 ) {
     val colors = Notee.colors
     var titleText by remember(item) { mutableStateOf(item.progress.titleOverride ?: item.effectiveTitle) }
@@ -825,7 +1152,8 @@ private fun ComicMetadataEditDialog(
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .width(420.dp)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(colors.dialogBg)
                 .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
@@ -894,9 +1222,16 @@ private fun ComicMetadataEditDialog(
                         color = colors.accent,
                     )
                 }
-                if (onRemovePdf != null) {
-                    TextButton(onClick = onRemovePdf) {
-                        Text(text = stringResource(Res.string.comic_remove_from_library), color = colors.error)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onOpenNote != null) {
+                        TextButton(onClick = onOpenNote) {
+                            Text(text = stringResource(Res.string.comic_library_open_note), color = colors.text)
+                        }
+                    }
+                    if (onRemovePdf != null) {
+                        TextButton(onClick = onRemovePdf) {
+                            Text(text = stringResource(Res.string.comic_remove_from_library), color = colors.error)
+                        }
                     }
                 }
             }

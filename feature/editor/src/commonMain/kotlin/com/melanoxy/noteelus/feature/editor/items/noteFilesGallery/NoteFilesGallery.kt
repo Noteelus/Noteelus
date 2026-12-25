@@ -136,18 +136,8 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.GalleryKind
 import com.melanoxy.noteelus.data.notes.services.GallerySide
-import com.melanoxy.noteelus.core.common.FileType
-import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.platform.VideoPoster
-import com.melanoxy.noteelus.data.notes.repository.comicRepository.decodeComicBookmarks
-import com.melanoxy.noteelus.feature.comic.ComicBookIcon
-import com.melanoxy.noteelus.feature.comic.ComicCardProgress
-import com.melanoxy.noteelus.feature.comic.ComicLibraryItem
-import com.melanoxy.noteelus.feature.comic.ComicLibraryScreen
-import com.melanoxy.noteelus.feature.comic.ComicReaderOverlay
-import com.melanoxy.noteelus.feature.comic.ComicReadingDirection
-import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
 import com.melanoxy.noteelus.feature.shell.drive.attachmentShareMenuEntries
@@ -192,9 +182,6 @@ import com.melanoxy.noteelus.core.resources.gallery_clear_tags
 import com.melanoxy.noteelus.core.resources.gallery_library_empty_text
 import com.melanoxy.noteelus.core.resources.gallery_library_subtitle
 import com.melanoxy.noteelus.core.resources.gallery_library_title
-import com.melanoxy.noteelus.core.resources.gallery_mode_all_media
-import com.melanoxy.noteelus.core.resources.gallery_mode_comic_library
-import com.melanoxy.noteelus.core.resources.gallery_standalone_label
 import com.melanoxy.noteelus.core.resources.gallery_no_match_filters
 import com.melanoxy.noteelus.core.resources.gallery_no_match_tags
 import com.melanoxy.noteelus.core.resources.a11y_gallery_file
@@ -698,66 +685,6 @@ private fun GalleryContent(
     val shown by remember(state) { derivedStateOf { state.shown() } }
     val lanPeers by (library?.lanPeers ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val headerScope = rememberCoroutineScope()
-
-    // Dedicated "Bibliothèque BD" sub-mode inside Médias (library mode)
-    var isComicLibraryMode by remember { mutableStateOf(false) }
-    var activeComicPlaylist by remember { mutableStateOf<Pair<List<ComicLibraryItem>, Int>?>(null) }
-    var comicFullScreen by remember { mutableStateOf(false) }
-    val comicStates by (media?.comicStateRepository?.states ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
-    val standaloneOriginLabel = stringResource(Res.string.gallery_standalone_label)
-    val comicPosterPaths = remember { androidx.compose.runtime.mutableStateMapOf<String, String?>() }
-    val galleryFileByStoredName = remember(state.files) { state.files.associateBy { it.storedName } }
-
-    val comicLibraryItems = remember(state.files, comicStates, standaloneOriginLabel, comicPosterPaths.size) {
-        state.files.mapNotNull { file ->
-            val fmt = ComicFormat.fromExtension(file.extension) ?: return@mapNotNull null
-            val saved = comicStates[file.storedName]
-            if (fmt == ComicFormat.PDF && saved?.isComicPdf != true) return@mapNotNull null
-            val origin = file.notes.firstOrNull()?.title?.takeIf { it.isNotBlank() } ?: standaloneOriginLabel
-            ComicLibraryItem(
-                storedName = file.storedName,
-                path = file.path,
-                fileName = file.name ?: file.storedName,
-                displayCaption = file.caption,
-                format = fmt,
-                sizeBytes = file.size,
-                isOnlineOnly = file.isOnlineOnly,
-                isSealed = file.isSealed,
-                sealedContainerUuid = null,
-                originLabel = origin,
-                noteTitleForGrouping = file.notes.firstOrNull()?.title?.takeIf { it.isNotBlank() },
-                coverPosterPath = comicPosterPaths[file.storedName],
-                progress = if (saved != null) {
-                    ComicCardProgress(
-                        currentPage = saved.currentPage,
-                        pageCount = saved.pageCount,
-                        isRead = saved.isRead,
-                        bookmarks = decodeComicBookmarks(saved.bookmarksJson),
-                        isComicPdf = saved.isComicPdf,
-                        titleOverride = saved.titleOverride,
-                        seriesOverride = saved.seriesOverride,
-                        issueNumberOverride = saved.issueNumberOverride,
-                        readingDirectionOverride = when (saved.readingDirectionOverride) {
-                            "RTL" -> ComicReadingDirection.RTL
-                            "LTR" -> ComicReadingDirection.LTR
-                            else -> null
-                        },
-                        doublePageOffsetOverride = saved.doublePageOffsetOverride,
-                    )
-                } else ComicCardProgress(),
-                lastReadAt = saved?.lastReadAt ?: 0L,
-            )
-        }
-    }
-
-    LaunchedEffect(isComicLibraryMode, state.files, media) {
-        if (!isComicLibraryMode || media?.comicCoverPosterPathOf == null) return@LaunchedEffect
-        for (file in state.files) {
-            if (file.storedName !in comicPosterPaths && (FileType.fromExtension(file.extension) == FileType.COMIC || file.extension.equals("pdf", ignoreCase = true))) {
-                comicPosterPaths[file.storedName] = runCatching { media.comicCoverPosterPathOf.invoke(file) }.getOrNull()
-            }
-        }
-    }
     // The large view walks pictures, gifs, videos and sounds shown, in the mosaic's order
     val largeFiles = remember(shown, media) { shown.filter { opensLarge(it, media) } }
     LaunchedEffect(largeFiles, media, lanPeers, library) {
@@ -804,19 +731,10 @@ private fun GalleryContent(
             GalleryHeader(
                 state = state,
                 onBack = onBack,
-                showsSubtitle = !isTight && !isComicLibraryMode,
+                showsSubtitle = !isTight,
                 side = side,
                 isNarrow = isNarrow,
                 isLibrary = library != null,
-                subModeSwitcher = if (library != null) {
-                    {
-                        ComicLibraryModeSwitcher(
-                            isComicMode = isComicLibraryMode,
-                            comicCount = comicLibraryItems.size,
-                            onSelectComicMode = { isComicLibraryMode = it },
-                        )
-                    }
-                } else null,
             ) {
                 if (library != null && !isNarrow && state.files.isNotEmpty()) search(Modifier.padding(end = 10.dp).width(300.dp))
                 val onImport = library?.onImportFiles
@@ -934,14 +852,12 @@ private fun GalleryContent(
                     }
                 }
             }
-            if (library != null && !isComicLibraryMode) {
+            if (library != null) {
                 if (state.files.isNotEmpty()) {
                     if (isNarrow) search(Modifier.fillMaxWidth().padding(start = side, end = side, top = 10.dp))
                     val tags = remember(state.side) { state.tagsThere() }
                     if (tags.isNotEmpty() && !isTight) GalleryTags(state, tags, Modifier.padding(top = if (isNarrow) 8.dp else 14.dp), side, isNarrow)
                 }
-            } else if (library != null && isComicLibraryMode) {
-                if (isNarrow && state.files.isNotEmpty()) search(Modifier.fillMaxWidth().padding(start = side, end = side, top = 10.dp))
             } else if (state.files.isNotEmpty()) {
                 if (isNarrow) {
                     search(Modifier.fillMaxWidth().padding(start = side, end = side, top = 10.dp))
@@ -954,58 +870,6 @@ private fun GalleryContent(
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = if (isNarrow) 10.dp else 14.dp)) {
                 when {
                     !state.isLoaded -> Unit
-                    library != null && isComicLibraryMode -> ComicLibraryScreen(
-                        items = comicLibraryItems,
-                        searchQuery = state.query,
-                        sidePadding = side,
-                        loadCover = { item, widthPx ->
-                            val opener = media?.comicOpener ?: return@ComicLibraryScreen null
-                            if (item.path.isNotEmpty()) opener.renderCover(item.path, widthPx, item.fileName) else null
-                        },
-                        onOpenComic = { clicked, playlist ->
-                            val idx = playlist.indexOfFirst { it.storedName == clicked.storedName }.coerceAtLeast(0)
-                            comicFullScreen = false
-                            activeComicPlaylist = playlist to idx
-                        },
-                        onEditMetadata = { item, titleOvr, seriesOvr, issueOvr, manga ->
-                            headerScope.launch {
-                                media?.comicStateRepository?.updateMetadataOverrides(
-                                    storedName = item.storedName,
-                                    titleOverride = titleOvr,
-                                    seriesOverride = seriesOvr,
-                                    issueNumberOverride = issueOvr,
-                                    readingDirectionOverride = if (manga) "RTL" else "LTR",
-                                    sealedContainerUuid = item.sealedContainerUuid,
-                                )
-                            }
-                        },
-                        onToggleRead = { item, read ->
-                            headerScope.launch {
-                                media?.comicStateRepository?.markRead(
-                                    storedName = item.storedName,
-                                    isRead = read,
-                                    pageCount = item.progress.pageCount,
-                                    sealedContainerUuid = item.sealedContainerUuid,
-                                )
-                            }
-                        },
-                        onRemovePdfFromLibrary = { item ->
-                            headerScope.launch {
-                                media?.comicStateRepository?.setPdfInComicLibrary(
-                                    storedName = item.storedName,
-                                    included = false,
-                                    sealedContainerUuid = item.sealedContainerUuid,
-                                )
-                            }
-                        },
-                        onImportComics = library.onImportFiles?.let { importFiles ->
-                            {
-                                headerScope.launch {
-                                    if (importFiles() > 0) state.reload()
-                                }
-                            }
-                        },
-                    )
                     // The empty library offers the picker only when a note is open to take the files
                     state.files.isEmpty() -> GalleryEmpty(state.side, onNewFiles.takeIf { library == null || library.openNote != null }, isLibrary = library != null)
                     shown.isEmpty() -> GalleryNoMatch(state)
@@ -1016,7 +880,7 @@ private fun GalleryContent(
             if (library == null) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Notee.colors.dividerSoft))
                 GalleryBottom(state, isNarrow, side, showsLegend = !isTight, hasFiles = !state.isLoaded || state.files.isNotEmpty(), onAdd, onClose)
-            } else if (!isComicLibraryMode && state.files.isNotEmpty() && !isTight) {
+            } else if (state.files.isNotEmpty() && !isTight) {
                 // The empty library has no bottom: the cross of its header closes it
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Notee.colors.dividerSoft))
                 LibraryBottom(
@@ -1029,67 +893,6 @@ private fun GalleryContent(
                     media = media,
                     onOpenFile = { file -> openFile(file, file.kind == GalleryKind.Sound) },
                 )
-            }
-        }
-        // Full-window YACReader overlay launched from Bibliothèque BD with automatic Next/Prev issue playlist
-        val activePlaylist = activeComicPlaylist
-        if (activePlaylist != null) {
-            val (playlist, idx) = activePlaylist
-            val currentItem = playlist.getOrNull(idx)
-            if (currentItem != null) {
-                val galleryFile = galleryFileByStoredName[currentItem.storedName]
-                val prevItem = playlist.getOrNull(idx - 1)
-                val nextItem = playlist.getOrNull(idx + 1)
-                NoteeFullWindow(
-                    onClose = {
-                        if (comicFullScreen) comicFullScreen = false else activeComicPlaylist = null
-                    },
-                    isFullScreen = comicFullScreen,
-                    keepScreenOn = comicFullScreen,
-                ) {
-                    ComicReaderOverlay(
-                        title = currentItem.effectiveTitle,
-                        format = currentItem.format,
-                        openSession = { onProg ->
-                            when {
-                                galleryFile != null && media?.openComicSession != null -> media.openComicSession.invoke(galleryFile, onProg)
-                                currentItem.path.isNotEmpty() && media?.comicOpener != null -> media.comicOpener.open(currentItem.path, currentItem.fileName)
-                                else -> null
-                            }
-                        },
-                        sessionKey = "${currentItem.storedName}:${currentItem.path}",
-                        preferences = media?.comicReaderPreferences,
-                        isTouch = !hasAPointer,
-                        isFullScreen = comicFullScreen,
-                        onToggleFullScreen = { comicFullScreen = !comicFullScreen },
-                        onClose = {
-                            if (comicFullScreen) comicFullScreen = false else activeComicPlaylist = null
-                        },
-                        initialPage = currentItem.progress.currentPage,
-                        initialBookmarks = currentItem.progress.bookmarks,
-                        initialDirectionOverride = currentItem.progress.readingDirectionOverride,
-                        initialOffsetOverride = currentItem.progress.doublePageOffsetOverride,
-                        onProgressChanged = { page, count, isRead, bookmarks, dirOverride, offsetOverride ->
-                            headerScope.launch {
-                                media?.comicStateRepository?.updateProgress(
-                                    storedName = currentItem.storedName,
-                                    currentPage = page,
-                                    pageCount = count,
-                                    isRead = isRead,
-                                    bookmarks = bookmarks,
-                                    directionOverride = dirOverride?.name,
-                                    offsetOverride = offsetOverride,
-                                    sealedContainerUuid = currentItem.sealedContainerUuid,
-                                )
-                            }
-                        },
-                        onOpenExternal = galleryFile?.let { gf -> { media?.onOpenFile?.invoke(galleryAttachedFileOf(gf)) } },
-                        previousIssueTitle = prevItem?.effectiveTitle,
-                        nextIssueTitle = nextItem?.effectiveTitle,
-                        onOpenPreviousIssue = prevItem?.let { { activeComicPlaylist = playlist to (idx - 1) } },
-                        onOpenNextIssue = nextItem?.let { { activeComicPlaylist = playlist to (idx + 1) } },
-                    )
-                }
             }
         }
     }
@@ -1105,7 +908,6 @@ private fun GalleryHeader(
     side: Dp,
     isNarrow: Boolean,
     isLibrary: Boolean = false,
-    subModeSwitcher: (@Composable () -> Unit)? = null,
     // The library's: what stands before its cross
     trailing: @Composable () -> Unit = {},
 ) {
@@ -1132,20 +934,12 @@ private fun GalleryHeader(
             )
         }
         Column(Modifier.weight(1f).padding(start = if (isLibrary) 0.dp else 5.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = stringResource(if (isLibrary) Res.string.gallery_library_title else Res.string.dialog_box_confirm_add_old_files),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = words(if (isNarrow) 18.sp else 20.sp, FontWeight.Bold, Notee.colors.textDefault, if (isNarrow) 22.sp else 24.sp),
-                )
-                if (subModeSwitcher != null) {
-                    subModeSwitcher()
-                }
-            }
+            Text(
+                text = stringResource(if (isLibrary) Res.string.gallery_library_title else Res.string.dialog_box_confirm_add_old_files),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = words(if (isNarrow) 18.sp else 20.sp, FontWeight.Bold, Notee.colors.textDefault, if (isNarrow) 22.sp else 24.sp),
+            )
             val side = state.side
             if (showsSubtitle && side != null && (side is GallerySide.Sealed || side.files.isNotEmpty())) Row(Modifier.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (side is GallerySide.Sealed) Icon(
@@ -2519,77 +2313,4 @@ internal val MusicIcon: ImageVector by lazy {
             lineTo(19f, 8f)
         }
     }.build()
-}
-
-@Composable
-private fun ComicLibraryModeSwitcher(
-    isComicMode: Boolean,
-    comicCount: Int,
-    onSelectComicMode: (Boolean) -> Unit,
-) {
-    val colors = Notee.colors
-    val comicAccent = if (colors.isDark) Color(0xFF818CF8) else Color(0xFF4338CA)
-    val shape = RoundedCornerShape(9.dp)
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(colors.insetBg)
-            .border(1.dp, colors.cardBorder, shape)
-            .padding(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(7.dp))
-                .background(if (!isComicMode) colors.cardBg else Color.Transparent)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Button) { onSelectComicMode(false) }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.gallery_mode_all_media),
-                maxLines = 1,
-                softWrap = false,
-                style = words(12.sp, FontWeight.SemiBold, if (!isComicMode) colors.textDefault else colors.textMuted),
-            )
-        }
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(7.dp))
-                .background(if (isComicMode) colors.cardBg else Color.Transparent)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Button) { onSelectComicMode(true) }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Icon(
-                imageVector = ComicBookIcon,
-                contentDescription = null,
-                tint = if (isComicMode) comicAccent else colors.textMuted,
-                modifier = Modifier.size(14.dp),
-            )
-            Text(
-                text = stringResource(Res.string.gallery_mode_comic_library),
-                maxLines = 1,
-                softWrap = false,
-                style = words(12.sp, FontWeight.SemiBold, if (isComicMode) comicAccent else colors.textMuted),
-            )
-            if (comicCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(comicAccent.copy(alpha = if (colors.isDark) 0.22f else 0.13f))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                ) {
-                    Text(
-                        text = "$comicCount",
-                        maxLines = 1,
-                        softWrap = false,
-                        style = words(10.sp, FontWeight.Bold, comicAccent),
-                    )
-                }
-            }
-        }
-    }
 }

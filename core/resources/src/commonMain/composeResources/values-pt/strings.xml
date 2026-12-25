@@ -2784,8 +2784,6 @@
     <string name="comic_next_volume">Volume seguinte</string>
     <string name="comic_prev_volume">Volume anterior</string>
     <string name="comic_end_of_issue">Fim do volume</string>
-    <string name="gallery_mode_all_media">Toda a mídia</string>
-    <string name="gallery_mode_comic_library">Biblioteca de BD</string>
     <string name="gallery_tag_comics">BD</string>
     <string name="comic_library_continue_reading">Continuar a ler</string>
     <string name="comic_library_filter_all">Todos</string>
@@ -2810,4 +2808,12 @@
     <string name="comic_library_series_issues">%1$d volumes</string>
     <string name="comic_library_series_progress">%1$d/%2$d lidos</string>
     <string name="comic_tiny_folder_position">Pasta: %1$d / %2$d</string>
+    <string name="action_item_comic_library">Biblioteca</string>
+    <string name="action_item_comic_library_short">Biblioteca</string>
+    <string name="settings_shortcut_comic_library">Biblioteca</string>
+    <string name="comic_library_search_hint">Pesquisar BDs, séries…</string>
+    <string name="comic_library_no_results">Nenhuma BD corresponde a este filtro</string>
+    <string name="comic_library_reset_filters">Mostrar tudo</string>
+    <string name="comic_library_open_note">Abrir nota</string>
+    <string name="comic_library_close_a11y">Fechar biblioteca</string>
 </resources>

@@ -39,6 +39,8 @@ sealed class ActionBarAction {
     object OpenAgenda : ActionBarAction()
     // « Carte des notes »: 2D semantic & link constellation of accessible notes
     object OpenNotesMap : ActionBarAction()
+    // « Bibliothèque »: dedicated comic library workspace
+    object OpenComicLibrary : ActionBarAction()
     object CreateNewNote : ActionBarAction()
     object CreateNewWhiteboard : ActionBarAction()
     object BookmarkCurrentNote : ActionBarAction()

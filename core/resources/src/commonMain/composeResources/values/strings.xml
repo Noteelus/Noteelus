@@ -2787,8 +2787,6 @@
     <string name="comic_next_volume">Next issue</string>
     <string name="comic_prev_volume">Previous issue</string>
     <string name="comic_end_of_issue">End of issue</string>
-    <string name="gallery_mode_all_media">All media</string>
-    <string name="gallery_mode_comic_library">Comic Library</string>
     <string name="gallery_tag_comics">Comics</string>
     <string name="comic_library_continue_reading">Continue reading</string>
     <string name="comic_library_filter_all">All</string>
@@ -2813,4 +2811,12 @@
     <string name="comic_library_series_issues">%1$d issues</string>
     <string name="comic_library_series_progress">%1$d/%2$d read</string>
     <string name="comic_tiny_folder_position">Folder: %1$d / %2$d</string>
+    <string name="action_item_comic_library">Library</string>
+    <string name="action_item_comic_library_short">Library</string>
+    <string name="settings_shortcut_comic_library">Library</string>
+    <string name="comic_library_search_hint">Search comics, series…</string>
+    <string name="comic_library_no_results">No comics match this filter</string>
+    <string name="comic_library_reset_filters">Show all</string>
+    <string name="comic_library_open_note">Open note</string>
+    <string name="comic_library_close_a11y">Close Library</string>
 </resources>
