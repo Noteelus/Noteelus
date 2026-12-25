@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 
 internal enum class AttachmentExtensionFamily {
     Pdf,
+    Comic,
     Document,
     Spreadsheet,
     Presentation,
@@ -57,6 +58,12 @@ internal fun attachmentExtensionStyleOf(fileName: String): AttachmentExtensionSt
             badgeLabel = badgeLabel,
             accentLight = Color(0xFFC9342B),
             accentDark = Color(0xFFEF6B64),
+        )
+        "cbz", "cbr", "cb7", "cbt" -> AttachmentExtensionStyle(
+            family = AttachmentExtensionFamily.Comic,
+            badgeLabel = badgeLabel,
+            accentLight = Color(0xFF4338CA),
+            accentDark = Color(0xFF818CF8),
         )
         "doc", "docx", "odt", "rtf", "pages" -> AttachmentExtensionStyle(
             family = AttachmentExtensionFamily.Document,

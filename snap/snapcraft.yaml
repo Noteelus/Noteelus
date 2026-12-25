@@ -90,7 +90,7 @@ parts:
       Categories=Office;Utility;
       Terminal=false
       StartupWMClass=com-melanoxy-noteelus-MainKt
-      MimeType=text/markdown;text/plain;
+      MimeType=text/markdown;text/plain;application/pdf;application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cbz;application/x-cbr;application/x-cb7;application/x-cbt;
       DESKTOP
 
       cat > "$CRAFT_PART_INSTALL/bin/noteelus-launch" <<'LAUNCH'

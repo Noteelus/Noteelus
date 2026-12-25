@@ -34,3 +34,12 @@
 # ML Kit, which reads the text of a picture, makes these by their name. Its own rule keeps the
 # classes, but R8 no longer takes that for their constructor
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+
+# Comic archive decoders (.cb7 Apache Commons Compress + Tukaani XZ, .cbr unrar5j RAR4/RAR5)
+-keep class org.apache.commons.compress.archivers.sevenz.** { *; }
+-keep class org.tukaani.xz.** { *; }
+-keep class be.stef.** { *; }
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.brotli.**
+-dontwarn org.osgi.**
+-dontwarn org.objectweb.asm.**

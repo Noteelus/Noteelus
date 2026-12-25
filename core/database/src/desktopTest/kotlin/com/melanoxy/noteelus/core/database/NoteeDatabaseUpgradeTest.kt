@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.core.database.SEALED_ROW_TRIGGERS
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaPinnedNoteEntity
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
@@ -662,6 +663,49 @@ class NoteeDatabaseUpgradeTest {
         assertContains(error.message.orEmpty(), expectedMessage)
         database.close()
         assertEquals(1, withoutRoom { it.readLong("SELECT COUNT(*) FROM folder") })
+    }
+
+    @Test
+    fun aVersion29DatabaseMigratesTo30WithComicReadingStateTable() = runTest {
+        writeDatabaseFromSchema(29)
+        withoutRoom { connection ->
+            connection.execSQL("INSERT INTO space (id, uuid, name, position, creationInstant, updatedInstant) VALUES (1, 's1', 'Main', 0, 0, 0)")
+            connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, spaceId) VALUES (1, 'BD', 0, 'f1', 0, 0, 1)")
+            connection.execSQL(
+                "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite) " +
+                    "VALUES (1, 1, 'Albums', '![Tome 1](album1.cbz)', 0, 0, 'n1', 0, 0)"
+            )
+        }
+
+        val database = openDatabase()
+        val kept = database.noteDao().getNoteById(1).first()
+        assertEquals("Albums", kept?.title)
+        assertEquals("![Tome 1](album1.cbz)", kept?.content)
+
+        val comicDao = database.comicReadingStateDao()
+        comicDao.upsert(
+            ComicReadingStateEntity(
+                storedName = "album1.cbz",
+                currentPage = 12,
+                pageCount = 48,
+                isRead = false,
+                lastReadAt = 123456L,
+                bookmarksJson = "[3,12]",
+                isComicPdf = false,
+                seriesOverride = "Tintin",
+                updatedAt = 123456L,
+            ),
+        )
+        val loaded = comicDao.getByStoredName("album1.cbz")
+        assertEquals(12, loaded?.currentPage)
+        assertEquals(48, loaded?.pageCount)
+        assertEquals("Tintin", loaded?.seriesOverride)
+        assertEquals("[3,12]", loaded?.bookmarksJson)
+        database.close()
+
+        withoutRoom { connection ->
+            connection.assertAtCurrentSchema()
+        }
     }
 
     @Test

@@ -1,0 +1,109 @@
+package com.melanoxy.noteelus.feature.comic
+
+import com.melanoxy.noteelus.core.common.DeviceSettings
+
+private const val KEY_LAYOUT_MODE = "comic.reader.layout_mode"
+private const val KEY_FIT_MODE = "comic.reader.fit_mode"
+private const val KEY_BACKDROP = "comic.reader.backdrop"
+private const val KEY_COVER_SOLO = "comic.reader.cover_solo"
+private const val KEY_LOUPE_ZOOM = "comic.reader.loupe_zoom"
+private const val KEY_LOUPE_WIDTH = "comic.reader.loupe_width"
+private const val KEY_LOUPE_HEIGHT = "comic.reader.loupe_height"
+private const val KEY_BRIGHTNESS = "comic.reader.brightness"
+private const val KEY_CONTRAST = "comic.reader.contrast"
+private const val KEY_GAMMA = "comic.reader.gamma"
+private const val KEY_LOCAL_PROGRESS_PREFIX = "comic.local.progress."
+private const val KEY_LOCAL_BOOKMARKS_PREFIX = "comic.local.bookmarks."
+
+/**
+ * Per-device screen comfort settings for the Comic Reader (never synced across devices so desktop
+ * monitors and mobile screens each keep comfortable defaults), plus local reading progress fallback
+ * for external files opened in Tiny Noteelus.
+ */
+class ComicReaderPreferences(
+    private val settings: DeviceSettings,
+) {
+    fun loadLayoutMode(): ComicLayoutMode =
+        settings.string(KEY_LAYOUT_MODE)?.let { raw ->
+            ComicLayoutMode.entries.firstOrNull { it.name == raw }
+        } ?: ComicLayoutMode.SINGLE
+
+    fun saveLayoutMode(mode: ComicLayoutMode) = settings.setString(KEY_LAYOUT_MODE, mode.name)
+
+    fun loadFitMode(): ComicFitMode =
+        settings.string(KEY_FIT_MODE)?.let { raw ->
+            ComicFitMode.entries.firstOrNull { it.name == raw }
+        } ?: ComicFitMode.FIT_PAGE
+
+    fun saveFitMode(mode: ComicFitMode) = settings.setString(KEY_FIT_MODE, mode.name)
+
+    fun loadBackdrop(): ComicBackdropPreset =
+        settings.string(KEY_BACKDROP)?.let { raw ->
+            ComicBackdropPreset.entries.firstOrNull { it.name == raw }
+        } ?: ComicBackdropPreset.CHARCOAL
+
+    fun saveBackdrop(preset: ComicBackdropPreset) = settings.setString(KEY_BACKDROP, preset.name)
+
+    fun loadCoverAlone(): Boolean = settings.boolean(KEY_COVER_SOLO) ?: true
+
+    fun saveCoverAlone(alone: Boolean) = settings.setBoolean(KEY_COVER_SOLO, alone)
+
+    fun loadLoupeConfig(): ComicLoupeConfig = ComicLoupeConfig(
+        zoom = settings.float(KEY_LOUPE_ZOOM)?.coerceIn(1.5f, 4.0f) ?: 2.2f,
+        widthDp = settings.int(KEY_LOUPE_WIDTH)?.coerceIn(160, 360) ?: 240,
+        heightDp = settings.int(KEY_LOUPE_HEIGHT)?.coerceIn(120, 260) ?: 165,
+    )
+
+    fun saveLoupeConfig(config: ComicLoupeConfig) {
+        settings.batch {
+            setFloat(KEY_LOUPE_ZOOM, config.zoom.coerceIn(1.5f, 4.0f))
+            setInt(KEY_LOUPE_WIDTH, config.widthDp.coerceIn(160, 360))
+            setInt(KEY_LOUPE_HEIGHT, config.heightDp.coerceIn(120, 260))
+        }
+    }
+
+    fun loadImageAdjustments(): ComicImageAdjustments = ComicImageAdjustments(
+        brightness = settings.float(KEY_BRIGHTNESS)?.coerceIn(0.6f, 1.5f) ?: 1f,
+        contrast = settings.float(KEY_CONTRAST)?.coerceIn(0.6f, 1.6f) ?: 1f,
+        gamma = settings.float(KEY_GAMMA)?.coerceIn(0.7f, 1.4f) ?: 1f,
+        rotationDegrees = 0,
+    )
+
+    fun saveImageAdjustments(adj: ComicImageAdjustments) {
+        settings.batch {
+            setFloat(KEY_BRIGHTNESS, adj.brightness.coerceIn(0.6f, 1.5f))
+            setFloat(KEY_CONTRAST, adj.contrast.coerceIn(0.6f, 1.6f))
+            setFloat(KEY_GAMMA, adj.gamma.coerceIn(0.7f, 1.4f))
+        }
+    }
+
+    fun loadLocalExternalPage(key: String): Int =
+        settings.int(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key))?.coerceAtLeast(0) ?: 0
+
+    fun saveLocalExternalPage(key: String, pageIndex: Int) {
+        settings.setInt(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key), pageIndex.coerceAtLeast(0))
+    }
+
+    fun loadLocalExternalBookmarks(key: String): List<Int> =
+        settings.string(KEY_LOCAL_BOOKMARKS_PREFIX + hashKey(key))
+            ?.split(',')
+            ?.mapNotNull { it.trim().toIntOrNull()?.takeIf { idx -> idx >= 0 } }
+            ?.distinct()
+            ?.sorted()
+            ?: emptyList()
+
+    fun saveLocalExternalBookmarks(key: String, bookmarks: List<Int>) {
+        val encoded = bookmarks.filter { it >= 0 }.distinct().sorted().joinToString(",")
+        settings.setString(KEY_LOCAL_BOOKMARKS_PREFIX + hashKey(key), encoded)
+    }
+
+    private fun hashKey(raw: String): String {
+        // Stable FNV-1a 64-bit hash so local settings never store raw paths or sealed filenames in plaintext
+        var hash = -3750763034362895579L // 0xcbf29ce484222325
+        for (ch in raw) {
+            hash = hash xor ch.code.toLong()
+            hash *= 1099511628211L
+        }
+        return hash.toULong().toString(16)
+    }
+}

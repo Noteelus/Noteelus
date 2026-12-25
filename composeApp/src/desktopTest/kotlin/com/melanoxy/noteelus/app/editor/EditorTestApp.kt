@@ -404,6 +404,12 @@ class EditorTestApp(
                 single<PdfDocumentRenderer> {
                     if (vault != null) SealedPdfDocumentRenderer(pdfRenderer) { vault } else pdfRenderer
                 }
+                single<com.melanoxy.noteelus.core.platform.ComicBookOpener> {
+                    val inner = com.melanoxy.noteelus.core.platform.DefaultComicBookOpener(
+                        pdfRenderer = { get() },
+                    )
+                    if (vault != null) com.melanoxy.noteelus.data.notes.services.SealedComicBookOpener(inner) { vault } else inner
+                }
                 single<com.melanoxy.noteelus.core.platform.MediaEditorEngine> { mediaEditorEngine }
                 imageTextReader?.let { reader -> single<com.melanoxy.noteelus.core.platform.ImageTextReader> { reader } }
                 webClipRefresher?.let { refresher -> single<com.melanoxy.noteelus.core.platform.WebClipRefresher> { refresher } }

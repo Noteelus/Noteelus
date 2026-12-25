@@ -179,6 +179,7 @@ internal suspend fun renderTinyNoteeItems(
                                 val kind = when {
                                     resolved == null -> NoteeAttachmentKind.Missing
                                     fileType == FileType.PDF -> NoteeAttachmentKind.Pdf
+                                    fileType == FileType.COMIC -> NoteeAttachmentKind.Comic
                                     else -> NoteeAttachmentKind.File
                                 }
                                 items += CompositionItem.Attachment(

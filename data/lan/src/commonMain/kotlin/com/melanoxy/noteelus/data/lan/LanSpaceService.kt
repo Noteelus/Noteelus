@@ -106,6 +106,7 @@ class LanSpaceService(
     private val passwordIterations: Int = LAN_ROOM_PBKDF2_ITERATIONS,
     private val keepAliveIntervalMillis: Long = KEEP_ALIVE_INTERVAL_MS,
     private val attachmentTimeoutMillis: Long = ATTACHMENT_REQUEST_TIMEOUT_MS,
+    private val comicStateRepository: com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository? = null,
 ) {
     private val spaceDao = database.spaceDao()
     private val containerDao = database.containerDao()
@@ -1909,6 +1910,9 @@ class LanSpaceService(
 
             is LanMessage.Snapshot -> {
                 if (msg.roomUuid == session.roomUuid) {
+                    if (msg.comicStates.isNotEmpty()) {
+                        comicStateRepository?.mergeRemoteDtos(msg.comicStates.map { it.toComicDto() })
+                    }
                     applySnapshotOrDelta(
                         roomUuid = msg.roomUuid,
                         roomName = msg.roomName,
@@ -1926,6 +1930,9 @@ class LanSpaceService(
 
             is LanMessage.SpaceStructureDelta -> {
                 if (msg.roomUuid == session.roomUuid && msg.senderDeviceId != transport.localDeviceId) {
+                    if (msg.comicStates.isNotEmpty()) {
+                        comicStateRepository?.mergeRemoteDtos(msg.comicStates.map { it.toComicDto() })
+                    }
                     applySnapshotOrDelta(
                         roomUuid = msg.roomUuid,
                         roomName = msg.roomName,
@@ -3269,6 +3276,7 @@ class LanSpaceService(
             notes = delta.notes,
             deleted = delta.deleted,
             roomMetaUpdatedAtMillis = delta.roomMetaUpdatedAtMillis,
+            comicStates = delta.comicStates,
         )
     }
 
@@ -3445,6 +3453,7 @@ class LanSpaceService(
         val deletedList = deletedMap.map { (key, ts) ->
             LanDeletedDto(key.first, key.second, ts)
         }
+        val comicStates = comicStateRepository?.exportPlainDtos()?.map { it.toLanComicDto() }.orEmpty()
         return LanMessage.SpaceStructureDelta(
             roomUuid = space.uuid,
             roomName = space.name,
@@ -3455,6 +3464,7 @@ class LanSpaceService(
             deleted = deletedList,
             senderDeviceId = transport.localDeviceId,
             roomMetaUpdatedAtMillis = metaLogicalTs,
+            comicStates = comicStates,
         )
     }
 

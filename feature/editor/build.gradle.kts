@@ -18,6 +18,7 @@ kotlin {
             implementation(projects.data.search)
             implementation(projects.feature.shell)
             implementation(projects.feature.whiteboard)
+            implementation(projects.feature.comic)
             implementation(projects.feature.pane)
             implementation(libs.coil.compose)
             implementation(libs.navigationevent.compose)

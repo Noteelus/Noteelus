@@ -73,6 +73,8 @@ const val DRIVE_KIND_PUBLIC_EXPORT_DOC = "publicExportDoc"
 const val DRIVE_KIND_PUBLIC_EXPORT_ATTACHMENT = "publicExportAttachment"
 const val DRIVE_KIND_AGENDA = "agenda"
 const val DRIVE_AGENDA_FILE_NAME = "agenda.json"
+const val DRIVE_KIND_COMICS = "comics-state"
+const val DRIVE_COMICS_FILE_NAME = "comics-state.json"
 const val DRIVE_KIND_SEMANTIC_INDEX = "semantic-index"
 const val DRIVE_SEMANTIC_INDEX_FILE_NAME = "semantic-index.nidx"
 const val DRIVE_KIND_SEALED_SEMANTIC_INDEX = "sealed-semantic-index"
@@ -327,6 +329,9 @@ class DriveClient(
 
     suspend fun listAgendaFiles(spaceFolderId: String): List<DriveFile> =
         list("'$spaceFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_AGENDA' } and trashed = false")
+
+    suspend fun listComicStateFiles(parentFolderId: String): List<DriveFile> =
+        list("'$parentFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_COMICS' } and trashed = false")
 
     suspend fun listSemanticIndexFiles(spaceFolderId: String): List<DriveFile> =
         list("'$spaceFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEMANTIC_INDEX' } and trashed = false")

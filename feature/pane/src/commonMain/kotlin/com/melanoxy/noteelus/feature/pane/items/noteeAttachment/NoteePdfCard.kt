@@ -45,6 +45,8 @@ import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.feature.shell.drive.AttachmentShareIconButton
 import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.PictureLoad
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Bookmark
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ExternalLink
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
@@ -57,10 +59,14 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.comic_add_to_library
+import com.melanoxy.noteelus.core.resources.comic_open_reader
+import com.melanoxy.noteelus.core.resources.comic_remove_from_library
 import com.melanoxy.noteelus.core.resources.composition_large_fullscreen
 import com.melanoxy.noteelus.core.resources.composition_pdf_open_external
 import com.melanoxy.noteelus.core.resources.composition_pdf_pages
 import com.melanoxy.noteelus.core.resources.note_details_action_save_copy
+import com.melanoxy.noteelus.feature.comic.ComicBookIcon
 import org.jetbrains.compose.resources.pluralStringResource
 
 private val PDF_CARD_CORNER = 12.dp
@@ -74,6 +80,7 @@ internal fun NoteePdfCard(
     uiState: NoteeAttachmentUiState,
     onOpenViewer: (() -> Unit)? = null,
     onOpenFullScreen: (() -> Unit)? = null,
+    onOpenAsComic: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val forExport = LocalPictureLoads.current != null
@@ -227,6 +234,29 @@ internal fun NoteePdfCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                val openComicAction = onOpenAsComic ?: uiState.onOpenComicReader?.let { open -> { open(file, false) } }
+                if (uiState.viewsComicItself && openComicAction != null) {
+                    NoteeIconButton(
+                        icon = ComicBookIcon,
+                        onClick = openComicAction,
+                        tooltip = Res.string.comic_open_reader,
+                        size = 28.dp,
+                        iconSize = 15.dp,
+                        tint = if (colors.isDark) Color(0xFF818CF8) else Color(0xFF4338CA),
+                    )
+                }
+                val toggleComicLibrary = uiState.onTogglePdfInComicLibrary
+                if (toggleComicLibrary != null) {
+                    val isInComicLib = uiState.comicProgressOf(file)?.isComicPdf == true
+                    NoteeIconButton(
+                        icon = if (isInComicLib) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,
+                        onClick = { toggleComicLibrary(file) },
+                        tooltip = if (isInComicLib) Res.string.comic_remove_from_library else Res.string.comic_add_to_library,
+                        size = 28.dp,
+                        iconSize = 15.dp,
+                        tint = if (isInComicLib) (if (colors.isDark) Color(0xFF818CF8) else Color(0xFF4338CA)) else colors.textMuted,
+                    )
+                }
                 NoteeIconButton(
                     icon = ActionbarIconPack.ExternalLink,
                     onClick = { uiState.onOpen(file) },

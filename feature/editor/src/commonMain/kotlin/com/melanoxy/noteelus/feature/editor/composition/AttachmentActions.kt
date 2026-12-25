@@ -5,6 +5,10 @@ import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.drive.asThreadSafeSource
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.ComicBookInfo
+import com.melanoxy.noteelus.core.platform.ComicBookOpener
+import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
@@ -12,6 +16,7 @@ import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.platform.Sound
 import com.melanoxy.noteelus.core.platform.SoundPlayer
+import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
 import com.melanoxy.noteelus.core.platform.UnsupportedPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.Video
 import com.melanoxy.noteelus.core.platform.VideoPlayer
@@ -79,6 +84,7 @@ internal class AttachmentActions(
     private val currentSealedContainerUuid: suspend () -> String? = { null },
     private val onActiveMediaChanged: (String?) -> Unit = {},
     private val pdfRenderer: () -> PdfDocumentRenderer = { UnsupportedPdfDocumentRenderer },
+    private val comicOpener: () -> ComicBookOpener = { UnsupportedComicBookOpener },
 ) {
 
     private val playbackFlow = MutableStateFlow<NoteePlayback?>(null)
@@ -112,12 +118,67 @@ internal class AttachmentActions(
     private val waveforms = mutableMapOf<String, AudioWaveform?>()
     private val pdfInfos = mutableMapOf<String, PdfDocumentInfo?>()
     private val pdfPages = mutableMapOf<String, PdfPageImage?>()
+    private val comicInfos = mutableMapOf<String, ComicBookInfo?>()
+    private val comicCovers = mutableMapOf<String, ComicPageImage?>()
     private val remoteWaveformPermits = Semaphore(1)
     private val failedRemoteWaveforms = mutableSetOf<String>()
 
     fun playsItself(name: String) = if (isVideo(name)) videos().playsItself(name) else player().playsItself(name)
 
     fun viewsPdfItself(): Boolean = pdfRenderer().isSupported
+
+    fun viewsComicItself(fileName: String? = null): Boolean {
+        val opener = comicOpener()
+        val format = fileName?.let { ComicFormat.fromFileName(it) }
+        return if (format != null) opener.supportsFormat(format) else opener.supportsFormat(ComicFormat.CBZ)
+    }
+
+    suspend fun comicInfoOf(file: NoteeAttachedFile): ComicBookInfo? {
+        if (file.path.isEmpty()) return null
+        val format = ComicFormat.fromFileName(file.name) ?: return null
+        if (!comicOpener().supportsFormat(format)) return null
+        val key = file.playbackKey
+        if (key in comicInfos) return comicInfos.remove(key).also { comicInfos[key] = it }
+        val exists = isSealedAttachment(file) || runCatching { storage().fileExists(file.path) }.getOrDefault(false)
+        if (!exists) return null
+        val info = try {
+            comicOpener().infoOf(file.path, file.name)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+        val canCacheMissing = vault()?.let { v -> !v.isSealedPath(file.path) || v.isSealedFilePresent(file.path) } ?: true
+        if (info != null || canCacheMissing) {
+            comicInfos[key] = info
+            if (comicInfos.size > PDF_INFOS_KEPT) comicInfos.remove(comicInfos.keys.first())
+        }
+        return info
+    }
+
+    suspend fun comicCoverOf(file: NoteeAttachedFile, maxWidthPx: Int): ComicPageImage? {
+        if (file.path.isEmpty()) return null
+        val format = ComicFormat.fromFileName(file.name) ?: return null
+        if (!comicOpener().supportsFormat(format)) return null
+        val width = roundedPdfWidth(maxWidthPx)
+        val key = "${file.playbackKey}@$width"
+        if (key in comicCovers) return comicCovers.remove(key).also { comicCovers[key] = it }
+        val exists = isSealedAttachment(file) || runCatching { storage().fileExists(file.path) }.getOrDefault(false)
+        if (!exists) return null
+        val cover = try {
+            comicOpener().renderCover(file.path, width, file.name)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+        val canCacheMissing = vault()?.let { v -> !v.isSealedPath(file.path) || v.isSealedFilePresent(file.path) } ?: true
+        if (cover != null || canCacheMissing) {
+            comicCovers[key] = cover
+            if (comicCovers.size > PDF_PAGES_KEPT) comicCovers.remove(comicCovers.keys.first())
+        }
+        return cover
+    }
 
     private fun roundedPdfWidth(maxWidthPx: Int): Int =
         ((maxWidthPx + POSTER_WIDTH_STEP - 1) / POSTER_WIDTH_STEP * POSTER_WIDTH_STEP).coerceIn(POSTER_WIDTH_STEP, MAX_PDF_PAGE_WIDTH)

@@ -34,6 +34,9 @@ androidx-media3 = "1.6.1" # in-process ExoPlayer with real adaptive buffering fo
 onnxruntime = "1.23.2" # local EmbeddingGemma 2 inference on Desktop JVM (supports osx-aarch64, osx-x64, win-x64)
 pdfbox = "3.0.4" # in-app PDF page rendering on Desktop
 zstd-jni = "1.5.7-29" # Zstandard --patch-from decompression for NBDZ update deltas
+commons-compress = "1.28.0" # pure-JVM 7-Zip (.cb7) comic archive reader on Desktop & Android
+tukaani-xz = "1.13" # pure-JVM LZMA/LZMA2 codec for 7-Zip (.cb7) archives
+unrar5j = "v3.0.1" # pure-JVM RAR4 + RAR5 (.cbr) comic archive reader on Desktop & Android
 
 
 [libraries]
@@ -109,6 +112,10 @@ onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = 
 apache-pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 # Zstandard JNI bindings for NBDZ update delta decompression
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd-jni" }
+# Pure-JVM comic archive decoders (.cb7 7-Zip and .cbr RAR4+RAR5) shared by Desktop & Android
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+tukaani-xz = { module = "org.tukaani:xz", version.ref = "tukaani-xz" }
+unrar5j = { module = "io.github.realburst:unrar5j", version.ref = "unrar5j" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

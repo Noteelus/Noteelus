@@ -234,6 +234,53 @@ val repositoryModule = module {
     }
     // DriveAuth and DriveClient come from the platform's module
     single { NoteVersionHistoryStore(get<FileStorageManager>()) }
+    single<com.melanoxy.noteelus.core.platform.ComicBookOpener> {
+        val koinScope = this
+        val inner = com.melanoxy.noteelus.core.platform.DefaultComicBookOpener(
+            pdfRenderer = { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.core.platform.PdfDocumentRenderer>() ?: com.melanoxy.noteelus.core.platform.UnsupportedPdfDocumentRenderer },
+        )
+        com.melanoxy.noteelus.data.notes.services.SealedComicBookOpener(inner) {
+            koinScope.getOrNullIfOpen<ContainerVault>()
+        }
+    }
+    single {
+        val koinScope = this
+        val appScope = get<CoroutineScope>()
+        val repo = com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository(
+            dao = get<NoteeDatabase>().comicReadingStateDao(),
+            scope = appScope,
+            vault = { koinScope.getOrNullIfOpen<ContainerVault>() },
+            onPlainStateChanged = {
+                koinScope.getOrNullIfOpen<CoroutineScope>()?.launch(Dispatchers.Default) {
+                    koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.syncAllAccounts()
+                }
+            },
+        )
+        // Load/evict encrypted container comic state sidecars automatically on vault unlock/lock
+        appScope.launch(Dispatchers.Default) {
+            val vault = koinScope.getOrNullIfOpen<ContainerVault>() ?: return@launch
+            var previouslyOpen = emptySet<String>()
+            vault.state.collect { vaultState ->
+                val nowOpen = vaultState.open
+                for (unlockedUuid in nowOpen - previouslyOpen) {
+                    repo.loadSealedContainer(unlockedUuid)
+                }
+                for (lockedUuid in previouslyOpen - nowOpen) {
+                    repo.evictSealedContainer(lockedUuid)
+                }
+                previouslyOpen = nowOpen
+            }
+        }
+        repo
+    }
+    single {
+        com.melanoxy.noteelus.data.drive.ComicDriveSyncService(
+            auth = get(),
+            drive = get(),
+            database = get(),
+            repository = get(),
+        )
+    }
     single {
         WhiteboardStorageService(
             storage = get(),
@@ -260,15 +307,28 @@ val repositoryModule = module {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator>()?.syncDriveOnly()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.search.semantic.SemanticDriveSyncService>()?.syncAllAccounts()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.syncAllAccounts()
             },
             backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
             isFileActivelyPlaying = { name -> koinScope.getOrNullIfOpen<NoteeManager>()?.isPlaybackActiveFor(name) == true },
             versionHistory = get(),
             forceOnlineOnlyMedia = com.melanoxy.noteelus.core.common.platformIsWeb(),
             captureVideoPoster = { filePath, storedName ->
-                val player = koinScope.getOrNullIfOpen<VideoPlayer>() ?: return@MultiAccountDriveSync
                 val storage = koinScope.getOrNullIfOpen<FileStorageManager>() ?: return@MultiAccountDriveSync
                 val vault = koinScope.getOrNullIfOpen<ContainerVault>()
+                val extType = com.melanoxy.noteelus.core.common.FileType.fromExtension(storedName.substringAfterLast('.', ""))
+                if (extType == com.melanoxy.noteelus.core.common.FileType.COMIC) {
+                    val comicOpener = koinScope.getOrNullIfOpen<com.melanoxy.noteelus.core.platform.ComicBookOpener>() ?: return@MultiAccountDriveSync
+                    val cover = comicOpener.renderCover(filePath, 420, storedName) ?: return@MultiAccountDriveSync
+                    val jpeg = com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg(cover.picture, quality = 82) ?: return@MultiAccountDriveSync
+                    if (vault != null && vault.isSealedPath(filePath)) {
+                        vault.saveSealedPosterForShownPath(filePath, jpeg)
+                    } else {
+                        storage.savePosterFile(storedName, jpeg)
+                    }
+                    return@MultiAccountDriveSync
+                }
+                val player = koinScope.getOrNullIfOpen<VideoPlayer>() ?: return@MultiAccountDriveSync
                 if (vault != null && vault.isSealedPath(filePath)) {
                     val openCopy = vault.openedFilePathOf(filePath)
                     val existedBefore = openCopy != null && vault.sealedFiles?.exists(openCopy) == true
@@ -324,6 +384,7 @@ val repositoryModule = module {
             versionHistory = get(),
             roomKeyStore = getOrNull<com.melanoxy.noteelus.data.lan.LanRoomKeyStore>()?.store
                 ?: com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore(),
+            comicStateRepository = getOrNull(),
         )
     }
     single {

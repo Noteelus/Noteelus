@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 // the pane, under the lock: the app lock takes it out with the screens, and the pane closes it at
 // the lock of a container and when another note opens. It writes nothing into the note
 
-enum class NoteeLargeKind { Picture, Gif, Video, Audio, Pdf }
+enum class NoteeLargeKind { Picture, Gif, Video, Audio, Pdf, Comic }
 
 enum class MediaFullScreenOrientation {
     Unspecified,
@@ -85,6 +85,9 @@ class NoteeLargeViewer {
     var initialPdfPageIndex by mutableStateOf(0)
         private set
 
+    var openPdfAsComic by mutableStateOf(false)
+        private set
+
     // Its rank in entries, null while closed
     val shown: Int?
         get() {
@@ -102,6 +105,18 @@ class NoteeLargeViewer {
 
     fun open(itemKey: String, index: Int, fullScreen: Boolean = false, initialPdfPage: Int = 0) {
         initialPdfPageIndex = initialPdfPage.coerceAtLeast(0)
+        openPdfAsComic = false
+        shownAt = itemKey to index
+        val idx = entries.indexOfFirst { it.itemKey == itemKey && it.index == index }
+        shownStableTarget = if (idx >= 0) stableKeyAt(entries, idx) else null
+        isFullScreen = fullScreen
+        openedDirectlyInFullScreen = fullScreen
+    }
+
+    /** Opens a PDF (or comic) entry explicitly inside the YACReader-style Comic Reader. */
+    fun openAsComic(itemKey: String, index: Int, fullScreen: Boolean = false) {
+        initialPdfPageIndex = 0
+        openPdfAsComic = true
         shownAt = itemKey to index
         val idx = entries.indexOfFirst { it.itemKey == itemKey && it.index == index }
         shownStableTarget = if (idx >= 0) stableKeyAt(entries, idx) else null
@@ -138,6 +153,7 @@ class NoteeLargeViewer {
         isFullScreen = false
         openedDirectlyInFullScreen = false
         initialPdfPageIndex = 0
+        openPdfAsComic = false
     }
 
     fun clearInitialPdfPage() {
@@ -149,8 +165,17 @@ class NoteeLargeViewer {
         val at = shown ?: return
         val nextIndex = at + by
         val next = entries.getOrNull(nextIndex) ?: return
+        openPdfAsComic = false
         shownAt = next.itemKey to next.index
         shownStableTarget = stableKeyAt(entries, nextIndex)
+    }
+
+    fun jumpTo(entry: NoteeLargeEntry) {
+        val idx = entries.indexOfFirst { it.itemKey == entry.itemKey && it.index == entry.index }
+        if (idx < 0) return
+        openPdfAsComic = entry.kind == NoteeLargeKind.Pdf && openPdfAsComic
+        shownAt = entry.itemKey to entry.index
+        shownStableTarget = stableKeyAt(entries, idx)
     }
 
     // The note built again: the one shown stays anchored to the same media file even when earlier
@@ -209,10 +234,17 @@ fun noteeLargeEntriesOf(attachments: List<Pair<String, NoteeAttachmentUiState>>)
             } else {
                 emptyList()
             }
+            NoteeAttachmentKind.Comic -> if (uiState.viewsComicItself) {
+                uiState.files.mapIndexed { index, file -> NoteeLargeEntry(key, index, file, NoteeLargeKind.Comic, uiState) }
+            } else {
+                emptyList()
+            }
             NoteeAttachmentKind.OnlineOnly -> uiState.files.mapIndexedNotNull { index, file ->
-                if (FileType.fromExtension(file.name.substringAfterLast('.', "")) == FileType.VIDEO) {
-                    NoteeLargeEntry(key, index, file, NoteeLargeKind.Video, uiState)
-                } else null
+                when (FileType.fromExtension(file.name.substringAfterLast('.', ""))) {
+                    FileType.VIDEO -> NoteeLargeEntry(key, index, file, NoteeLargeKind.Video, uiState)
+                    FileType.COMIC -> if (uiState.viewsComicItself) NoteeLargeEntry(key, index, file, NoteeLargeKind.Comic, uiState) else null
+                    else -> null
+                }
             }
             else -> emptyList()
         }

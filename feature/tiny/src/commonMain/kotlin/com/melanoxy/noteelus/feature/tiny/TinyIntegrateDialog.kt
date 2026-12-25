@@ -217,7 +217,7 @@ internal fun TinyIntegrateDialog(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = tab.fileName,
+                                    text = tab.displayFileName,
                                     style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,

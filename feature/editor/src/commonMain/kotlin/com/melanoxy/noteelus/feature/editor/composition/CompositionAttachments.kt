@@ -193,6 +193,7 @@ private fun kindOf(name: String, isOnTheDevice: Boolean, isOnlineOnlyMissing: Bo
             FileType.AUDIO -> NoteeAttachmentKind.Audio
             FileType.VIDEO -> NoteeAttachmentKind.Video
             FileType.PDF -> NoteeAttachmentKind.Pdf
+            FileType.COMIC -> NoteeAttachmentKind.Comic
             FileType.RAW -> NoteeAttachmentKind.File
         }
     }

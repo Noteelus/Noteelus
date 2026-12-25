@@ -46,6 +46,12 @@ class OpenContainer internal constructor(private val cipher: ContainerCipher, pr
     fun sealFolder(uuid: String, folder: OpenedFolder): ByteArray =
         cipher.seal(key, PieceKind.FolderHead, uuid, FolderHead(folder.name, folder.created, folder.edited).bytes())
 
+    fun sealAuxiliary(id: String, plaintext: ByteArray): ByteArray =
+        cipher.seal(key, PieceKind.NoteBody, id, plaintext)
+
+    fun openAuxiliary(id: String, ciphertext: ByteArray): ByteArray? =
+        open(PieceKind.NoteBody, id, ciphertext)
+
     private fun open(kind: PieceKind, uuid: String, sealed: ByteArray): ByteArray? =
         (cipher.open(key, kind, uuid, sealed) as? PieceOpening.Opened)?.bytes
 

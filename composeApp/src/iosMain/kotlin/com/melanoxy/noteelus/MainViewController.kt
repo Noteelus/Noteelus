@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
+import com.melanoxy.noteelus.core.platform.IosNativeComicArchiveBridge
+import com.melanoxy.noteelus.core.platform.IosNativeComicArchiveRegistry
 import com.melanoxy.noteelus.app.di.initKoin
 import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.database.noteeDatabaseExists
@@ -47,6 +49,10 @@ fun handleIncomingFileUrl(url: NSURL) {
     } else {
         pendingIosUrls += url
     }
+}
+
+fun registerIosNativeComicArchiveBridge(bridge: IosNativeComicArchiveBridge) {
+    IosNativeComicArchiveRegistry.register(bridge)
 }
 
 @OptIn(ExperimentalForeignApi::class)

@@ -128,3 +128,13 @@
 # Zstandard JNI bindings (NBDZ update delta decompression)
 -keep class com.github.luben.zstd.** { *; }
 -dontwarn com.github.luben.zstd.**
+
+# Comic archive decoders (.cb7 Apache Commons Compress + Tukaani XZ, .cbr unrar5j RAR4/RAR5)
+-keep class org.apache.commons.compress.archivers.sevenz.** { *; }
+-keep class org.tukaani.xz.** { *; }
+-keep class be.stef.** { *; }
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.brotli.**
+-dontwarn org.osgi.**
+-dontwarn org.objectweb.asm.**
+-dontwarn com.github.marschall.**

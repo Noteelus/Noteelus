@@ -50,7 +50,7 @@ fun galleryKindOf(storedName: String): GalleryKind {
         FileType.PICTURE -> GalleryKind.Picture
         FileType.VIDEO -> GalleryKind.Video
         FileType.AUDIO -> GalleryKind.Sound
-        FileType.PDF, FileType.RAW -> GalleryKind.Other
+        FileType.PDF, FileType.COMIC, FileType.RAW -> GalleryKind.Other
     }
 }
 

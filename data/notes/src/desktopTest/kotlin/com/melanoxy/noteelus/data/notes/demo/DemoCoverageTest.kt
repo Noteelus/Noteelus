@@ -122,7 +122,7 @@ class DemoCoverageTest {
                                     }
                                     FileType.AUDIO -> seen.kinds += "sound"
                                     FileType.VIDEO -> seen.kinds += "video"
-                                    FileType.PDF, FileType.RAW -> seen.kinds += "attached file"
+                                    FileType.PDF, FileType.COMIC, FileType.RAW -> seen.kinds += "attached file"
                                 }
                             }
                         }

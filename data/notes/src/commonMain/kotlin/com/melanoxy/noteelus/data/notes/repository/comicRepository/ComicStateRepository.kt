@@ -1,0 +1,315 @@
+package com.melanoxy.noteelus.data.notes.repository.comicRepository
+
+import com.melanoxy.noteelus.core.database.dao.ComicReadingStateDao
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
+import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.time.Clock
+
+private const val SEALED_COMICS_STATE_FILE = "comics-state.nstate"
+private const val SEALED_COMICS_STATE_ID = "comic-reading-state-v1"
+
+@Serializable
+data class ComicReadingStateDto(
+    val storedName: String,
+    val currentPage: Int = 0,
+    val pageCount: Int = 0,
+    val isRead: Boolean = false,
+    val lastReadAt: Long = 0L,
+    val bookmarks: List<Int> = emptyList(),
+    val isComicPdf: Boolean = false,
+    val titleOverride: String? = null,
+    val seriesOverride: String? = null,
+    val issueNumberOverride: String? = null,
+    val readingDirectionOverride: String? = null,
+    val doublePageOffsetOverride: Int? = null,
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+)
+
+@Serializable
+data class ComicStatesPayload(
+    val schemaVersion: Int = 1,
+    val items: List<ComicReadingStateDto> = emptyList(),
+)
+
+private val comicStateJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+fun encodeComicBookmarks(bookmarks: List<Int>): String =
+    comicStateJson.encodeToString(bookmarks.filter { it >= 0 }.distinct().sorted())
+
+fun decodeComicBookmarks(json: String): List<Int> =
+    runCatching { comicStateJson.decodeFromString<List<Int>>(json) }
+        .getOrDefault(emptyList())
+        .filter { it >= 0 }
+        .distinct()
+        .sorted()
+
+fun ComicReadingStateEntity.toDto(): ComicReadingStateDto = ComicReadingStateDto(
+    storedName = storedName,
+    currentPage = currentPage,
+    pageCount = pageCount,
+    isRead = isRead,
+    lastReadAt = lastReadAt,
+    bookmarks = decodeComicBookmarks(bookmarksJson),
+    isComicPdf = isComicPdf,
+    titleOverride = titleOverride,
+    seriesOverride = seriesOverride,
+    issueNumberOverride = issueNumberOverride,
+    readingDirectionOverride = readingDirectionOverride,
+    doublePageOffsetOverride = doublePageOffsetOverride,
+    updatedAt = updatedAt,
+    deletedAt = deletedAt,
+)
+
+fun ComicReadingStateDto.toEntity(): ComicReadingStateEntity = ComicReadingStateEntity(
+    storedName = storedName,
+    currentPage = currentPage.coerceAtLeast(0),
+    pageCount = pageCount.coerceAtLeast(0),
+    isRead = isRead,
+    lastReadAt = lastReadAt,
+    bookmarksJson = encodeComicBookmarks(bookmarks),
+    isComicPdf = isComicPdf,
+    titleOverride = titleOverride?.takeIf { it.isNotBlank() },
+    seriesOverride = seriesOverride?.takeIf { it.isNotBlank() },
+    issueNumberOverride = issueNumberOverride?.takeIf { it.isNotBlank() },
+    readingDirectionOverride = readingDirectionOverride?.takeIf { it == "LTR" || it == "RTL" },
+    doublePageOffsetOverride = doublePageOffsetOverride?.let { it and 1 },
+    updatedAt = updatedAt,
+    deletedAt = deletedAt,
+)
+
+/**
+ * Deterministic per-file Last-Write-Wins merge (`updatedAt` descending; ties prefer higher
+ * `lastReadAt` / `currentPage` / `isRead`).
+ */
+fun mergeComicStateDtos(
+    local: List<ComicReadingStateDto>,
+    remote: List<ComicReadingStateDto>,
+): List<ComicReadingStateDto> {
+    val byName = linkedMapOf<String, ComicReadingStateDto>()
+    for (item in local) {
+        byName[item.storedName] = item
+    }
+    for (item in remote) {
+        val prev = byName[item.storedName]
+        if (prev == null || item.updatedAt > prev.updatedAt ||
+            (item.updatedAt == prev.updatedAt && (item.lastReadAt > prev.lastReadAt || (item.isRead && !prev.isRead)))
+        ) {
+            byName[item.storedName] = item
+        }
+    }
+    return byName.values.sortedBy { it.storedName }
+}
+
+/**
+ * Stores and synchronizes comic reading progress, bookmarks, manual PDF comic-library flags, and
+ * metadata overrides:
+ * - Non-sealed attachments live in Room (`comic_reading_state`) and sync over Drive / LAN.
+ * - Sealed encrypted container attachments live ONLY in an AES-GCM encrypted sidecar file inside
+ *   the container's sealed directory (`comics-state.nstate`), never touching plaintext SQLite, and
+ *   are evicted from RAM whenever the container locks.
+ */
+class ComicStateRepository(
+    private val dao: ComicReadingStateDao,
+    private val scope: CoroutineScope,
+    private val vault: () -> ContainerVault? = { null },
+    private val clock: Clock = Clock.System,
+    private val onPlainStateChanged: () -> Unit = {},
+) {
+    private val mutex = Mutex()
+    private val sealedByContainer = MutableStateFlow<Map<String, Map<String, ComicReadingStateEntity>>>(emptyMap())
+
+    val states: StateFlow<Map<String, ComicReadingStateEntity>> = combine(
+        dao.observeActive(),
+        sealedByContainer,
+    ) { plainRows, sealedMaps ->
+        val merged = LinkedHashMap<String, ComicReadingStateEntity>(plainRows.size + 16)
+        for (row in plainRows) {
+            merged[row.storedName] = row
+        }
+        for ((_, map) in sealedMaps) {
+            for ((name, row) in map) {
+                if (row.deletedAt == null) merged[name] = row
+            }
+        }
+        merged
+    }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    fun currentStateOf(storedName: String): ComicReadingStateEntity? = states.value[storedName]
+
+    /** Loads decrypted comic states for an unlocked encrypted container into memory. */
+    suspend fun loadSealedContainer(containerUuid: String) = mutex.withLock {
+        val v = vault() ?: return@withLock
+        val open = v.openContainer(containerUuid) ?: return@withLock
+        val raw = v.sealedFiles?.readAuxiliary(containerUuid, SEALED_COMICS_STATE_FILE) ?: return@withLock
+        val plain = runCatching { open.openAuxiliary(SEALED_COMICS_STATE_ID, raw) }.getOrNull() ?: return@withLock
+        val payload = runCatching {
+            comicStateJson.decodeFromString<ComicStatesPayload>(plain.decodeToString())
+        }.getOrNull() ?: return@withLock
+        val map = payload.items.associate { it.storedName to it.toEntity() }
+        sealedByContainer.value = sealedByContainer.value + (containerUuid to map)
+    }
+
+    /** Evicts decrypted comic states from memory when a container locks. */
+    fun evictSealedContainer(containerUuid: String) {
+        if (containerUuid in sealedByContainer.value) {
+            sealedByContainer.value = sealedByContainer.value - containerUuid
+        }
+    }
+
+    fun evictAllSealed() {
+        sealedByContainer.value = emptyMap()
+    }
+
+    suspend fun updateProgress(
+        storedName: String,
+        currentPage: Int,
+        pageCount: Int,
+        isRead: Boolean,
+        bookmarks: List<Int>,
+        directionOverride: String? = null,
+        offsetOverride: Int? = null,
+        sealedContainerUuid: String? = null,
+    ) {
+        if (storedName.isBlank()) return
+        val now = clock.now().toEpochMilliseconds()
+        upsertScoped(storedName, sealedContainerUuid) { prev ->
+            (prev ?: ComicReadingStateEntity(storedName = storedName)).copy(
+                currentPage = currentPage.coerceAtLeast(0),
+                pageCount = maxOf(pageCount, prev?.pageCount ?: 0),
+                isRead = isRead || (prev?.isRead == true && currentPage >= maxOf(0, pageCount - 1)),
+                lastReadAt = now,
+                bookmarksJson = encodeComicBookmarks(bookmarks),
+                readingDirectionOverride = directionOverride ?: prev?.readingDirectionOverride,
+                doublePageOffsetOverride = offsetOverride ?: prev?.doublePageOffsetOverride,
+                updatedAt = now,
+                deletedAt = null,
+            )
+        }
+    }
+
+    suspend fun markRead(
+        storedName: String,
+        isRead: Boolean,
+        pageCount: Int = 0,
+        sealedContainerUuid: String? = null,
+    ) {
+        if (storedName.isBlank()) return
+        val now = clock.now().toEpochMilliseconds()
+        upsertScoped(storedName, sealedContainerUuid) { prev ->
+            val base = prev ?: ComicReadingStateEntity(storedName = storedName)
+            val effectivePages = maxOf(pageCount, base.pageCount)
+            base.copy(
+                isRead = isRead,
+                currentPage = if (isRead && effectivePages > 0) effectivePages - 1 else if (!isRead) 0 else base.currentPage,
+                pageCount = effectivePages,
+                lastReadAt = if (isRead) now else base.lastReadAt,
+                updatedAt = now,
+                deletedAt = null,
+            )
+        }
+    }
+
+    suspend fun setPdfInComicLibrary(
+        storedName: String,
+        included: Boolean,
+        sealedContainerUuid: String? = null,
+    ) {
+        if (storedName.isBlank()) return
+        val now = clock.now().toEpochMilliseconds()
+        upsertScoped(storedName, sealedContainerUuid) { prev ->
+            (prev ?: ComicReadingStateEntity(storedName = storedName)).copy(
+                isComicPdf = included,
+                updatedAt = now,
+                deletedAt = null,
+            )
+        }
+    }
+
+    suspend fun updateMetadataOverrides(
+        storedName: String,
+        titleOverride: String?,
+        seriesOverride: String?,
+        issueNumberOverride: String?,
+        readingDirectionOverride: String?,
+        sealedContainerUuid: String? = null,
+    ) {
+        if (storedName.isBlank()) return
+        val now = clock.now().toEpochMilliseconds()
+        upsertScoped(storedName, sealedContainerUuid) { prev ->
+            (prev ?: ComicReadingStateEntity(storedName = storedName)).copy(
+                titleOverride = titleOverride?.trim()?.takeIf { it.isNotEmpty() },
+                seriesOverride = seriesOverride?.trim()?.takeIf { it.isNotEmpty() },
+                issueNumberOverride = issueNumberOverride?.trim()?.takeIf { it.isNotEmpty() },
+                readingDirectionOverride = readingDirectionOverride?.takeIf { it == "LTR" || it == "RTL" },
+                updatedAt = now,
+                deletedAt = null,
+            )
+        }
+    }
+
+    suspend fun exportPlainDtos(): List<ComicReadingStateDto> =
+        dao.getAll().map { it.toDto() }.sortedBy { it.storedName }
+
+    suspend fun mergeRemoteDtos(remote: List<ComicReadingStateDto>): Boolean {
+        if (remote.isEmpty()) return false
+        return mutex.withLock {
+            val local = dao.getAll().map { it.toDto() }
+            val merged = mergeComicStateDtos(local, remote)
+            if (merged == local.sortedBy { it.storedName }) return@withLock false
+            dao.upsertAll(merged.map { it.toEntity() })
+            true
+        }
+    }
+
+    private suspend fun upsertScoped(
+        storedName: String,
+        sealedContainerUuid: String?,
+        transform: (ComicReadingStateEntity?) -> ComicReadingStateEntity,
+    ) {
+        if (sealedContainerUuid != null) {
+            mutex.withLock {
+                val currentMap = sealedByContainer.value[sealedContainerUuid].orEmpty()
+                val updated = transform(currentMap[storedName])
+                val nextMap = currentMap + (storedName to updated)
+                sealedByContainer.value = sealedByContainer.value + (sealedContainerUuid to nextMap)
+                persistSealedContainerLocked(sealedContainerUuid, nextMap)
+            }
+        } else {
+            mutex.withLock {
+                val prev = dao.getByStoredName(storedName)
+                val updated = transform(prev)
+                dao.upsert(updated)
+            }
+            onPlainStateChanged()
+        }
+    }
+
+    private suspend fun persistSealedContainerLocked(
+        containerUuid: String,
+        map: Map<String, ComicReadingStateEntity>,
+    ) {
+        val v = vault() ?: return
+        val open = v.openContainer(containerUuid) ?: return
+        val payload = ComicStatesPayload(items = map.values.map { it.toDto() }.sortedBy { it.storedName })
+        val plainBytes = comicStateJson.encodeToString(ComicStatesPayload.serializer(), payload).encodeToByteArray()
+        val sealedBytes = runCatching { open.sealAuxiliary(SEALED_COMICS_STATE_ID, plainBytes) }.getOrNull() ?: return
+        runCatching { v.sealedFiles?.writeAuxiliary(containerUuid, SEALED_COMICS_STATE_FILE, sealedBytes) }
+    }
+}

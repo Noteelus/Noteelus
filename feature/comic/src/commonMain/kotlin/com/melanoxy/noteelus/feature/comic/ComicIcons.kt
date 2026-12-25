@@ -1,0 +1,184 @@
+package com.melanoxy.noteelus.feature.comic
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+private fun comicStrokeIcon(
+    name: String,
+    strokeWidth: Float = 1.8f,
+    draw: PathBuilder.() -> Unit,
+): ImageVector = ImageVector.Builder(
+    name = name,
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).apply {
+    path(
+        fill = null,
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = strokeWidth,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+        pathBuilder = draw,
+    )
+}.build()
+
+/** Open comic book icon (distinct from Noteelus's existing note/file icons). */
+val ComicBookIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicBook") {
+        // Left page
+        moveTo(3f, 5.5f)
+        curveTo(3f, 4.7f, 3.7f, 4f, 4.5f, 4f)
+        lineTo(9.5f, 4f)
+        curveTo(10.9f, 4f, 12f, 5.1f, 12f, 6.5f)
+        lineTo(12f, 19.5f)
+        curveTo(11.1f, 18.7f, 10.1f, 18.2f, 9f, 18.2f)
+        lineTo(4.5f, 18.2f)
+        curveTo(3.7f, 18.2f, 3f, 17.5f, 3f, 16.7f)
+        close()
+        // Right page
+        moveTo(21f, 5.5f)
+        curveTo(21f, 4.7f, 20.3f, 4f, 19.5f, 4f)
+        lineTo(14.5f, 4f)
+        curveTo(13.1f, 4f, 12f, 5.1f, 12f, 6.5f)
+        lineTo(12f, 19.5f)
+        curveTo(12.9f, 18.7f, 13.9f, 18.2f, 15f, 18.2f)
+        lineTo(19.5f, 18.2f)
+        curveTo(20.3f, 18.2f, 21f, 17.5f, 21f, 16.7f)
+        close()
+        // Comic panel lines inside right page
+        moveTo(14.6f, 8.2f)
+        lineTo(18.4f, 8.2f)
+        moveTo(14.6f, 11.4f)
+        lineTo(18.4f, 11.4f)
+        moveTo(14.6f, 14.4f)
+        lineTo(17.2f, 14.4f)
+    }
+}
+
+val ComicSinglePageIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicSinglePage") {
+        moveTo(7f, 3.5f)
+        lineTo(17f, 3.5f)
+        arcTo(1.5f, 1.5f, 0f, false, true, 18.5f, 5f)
+        lineTo(18.5f, 19f)
+        arcTo(1.5f, 1.5f, 0f, false, true, 17f, 20.5f)
+        lineTo(7f, 20.5f)
+        arcTo(1.5f, 1.5f, 0f, false, true, 5.5f, 19f)
+        lineTo(5.5f, 5f)
+        arcTo(1.5f, 1.5f, 0f, false, true, 7f, 3.5f)
+        close()
+    }
+}
+
+val ComicDoublePageIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicDoublePage") {
+        moveTo(3.5f, 5f)
+        lineTo(20.5f, 5f)
+        arcTo(1.5f, 1.5f, 0f, false, true, 22f, 6.5f)
+        lineTo(22f, 17.5f)
+        arcTo(1.5f, 1.5f, 0f, false, true, 20.5f, 19f)
+        lineTo(3.5f, 19f)
+        arcTo(1.5f, 1.5f, 0f, false, true, 2f, 17.5f)
+        lineTo(2f, 6.5f)
+        arcTo(1.5f, 1.5f, 0f, false, true, 3.5f, 5f)
+        close()
+        moveTo(12f, 5f)
+        lineTo(12f, 19f)
+    }
+}
+
+val ComicWebtoonIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicWebtoon") {
+        moveTo(6.5f, 3f)
+        lineTo(17.5f, 3f)
+        lineTo(17.5f, 10f)
+        lineTo(6.5f, 10f)
+        close()
+        moveTo(6.5f, 13.5f)
+        lineTo(17.5f, 13.5f)
+        lineTo(17.5f, 21f)
+        lineTo(6.5f, 21f)
+        close()
+    }
+}
+
+val ComicLoupeIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicLoupe") {
+        moveTo(10.5f, 4f)
+        arcTo(6.5f, 6.5f, 0f, true, false, 10.5f, 17f)
+        arcTo(6.5f, 6.5f, 0f, true, false, 10.5f, 4f)
+        close()
+        moveTo(15.4f, 15.4f)
+        lineTo(20.5f, 20.5f)
+        moveTo(8f, 10.5f)
+        lineTo(13f, 10.5f)
+        moveTo(10.5f, 8f)
+        lineTo(10.5f, 13f)
+    }
+}
+
+val ComicFilmstripIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicFilmstrip") {
+        moveTo(3f, 6f)
+        lineTo(21f, 6f)
+        lineTo(21f, 18f)
+        lineTo(3f, 18f)
+        close()
+        moveTo(9f, 6f)
+        lineTo(9f, 18f)
+        moveTo(15f, 6f)
+        lineTo(15f, 18f)
+    }
+}
+
+val ComicPageGridIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicPageGrid") {
+        moveTo(4f, 4f); lineTo(10f, 4f); lineTo(10f, 10f); lineTo(4f, 10f); close()
+        moveTo(14f, 4f); lineTo(20f, 4f); lineTo(20f, 10f); lineTo(14f, 10f); close()
+        moveTo(4f, 14f); lineTo(10f, 14f); lineTo(10f, 20f); lineTo(4f, 20f); close()
+        moveTo(14f, 14f); lineTo(20f, 14f); lineTo(20f, 20f); lineTo(14f, 20f); close()
+    }
+}
+
+val ComicImageAdjustIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicImageAdjust") {
+        moveTo(12f, 8f)
+        arcTo(4f, 4f, 0f, true, false, 12f, 16f)
+        arcTo(4f, 4f, 0f, true, false, 12f, 8f)
+        close()
+        moveTo(12f, 3f); lineTo(12f, 5f)
+        moveTo(12f, 19f); lineTo(12f, 21f)
+        moveTo(3f, 12f); lineTo(5f, 12f)
+        moveTo(19f, 12f); lineTo(21f, 12f)
+        moveTo(5.6f, 5.6f); lineTo(7.1f, 7.1f)
+        moveTo(16.9f, 16.9f); lineTo(18.4f, 18.4f)
+        moveTo(18.4f, 5.6f); lineTo(16.9f, 7.1f)
+        moveTo(7.1f, 16.9f); lineTo(5.6f, 18.4f)
+    }
+}
+
+val ComicInfoIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicInfo") {
+        moveTo(12f, 3f)
+        arcTo(9f, 9f, 0f, true, false, 12f, 21f)
+        arcTo(9f, 9f, 0f, true, false, 12f, 3f)
+        close()
+        moveTo(12f, 11f); lineTo(12f, 16f)
+        moveTo(12f, 8f); lineTo(12.01f, 8f)
+    }
+}
+
+val ComicSeriesStackIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicSeriesStack") {
+        moveTo(4f, 7f); lineTo(15f, 7f); lineTo(15f, 20f); lineTo(4f, 20f); close()
+        moveTo(7.5f, 4f); lineTo(19f, 4f); lineTo(19f, 17f)
+    }
+}

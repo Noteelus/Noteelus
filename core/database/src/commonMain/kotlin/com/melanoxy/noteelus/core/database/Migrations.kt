@@ -464,3 +464,29 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
         )
     }
 }
+
+val MIGRATION_29_30 = object : Migration(29, 30) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `comic_reading_state` (
+                `storedName` TEXT NOT NULL,
+                `currentPage` INTEGER NOT NULL DEFAULT 0,
+                `pageCount` INTEGER NOT NULL DEFAULT 0,
+                `isRead` INTEGER NOT NULL DEFAULT 0,
+                `lastReadAt` INTEGER NOT NULL DEFAULT 0,
+                `bookmarksJson` TEXT NOT NULL DEFAULT '[]',
+                `isComicPdf` INTEGER NOT NULL DEFAULT 0,
+                `titleOverride` TEXT,
+                `seriesOverride` TEXT,
+                `issueNumberOverride` TEXT,
+                `readingDirectionOverride` TEXT,
+                `doublePageOffsetOverride` INTEGER,
+                `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                `deletedAt` INTEGER,
+                PRIMARY KEY(`storedName`)
+            )
+            """.trimIndent()
+        )
+    }
+}

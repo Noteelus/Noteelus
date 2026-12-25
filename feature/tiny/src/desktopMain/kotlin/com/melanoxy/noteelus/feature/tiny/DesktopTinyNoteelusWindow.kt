@@ -19,14 +19,18 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.core.platform.ComicBookOpener
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.core.filekit.FilePicker
+import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.feature.comic.ComicReaderPreferences
 import com.melanoxy.noteelus.feature.editor.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.core.designsystem.theme.AppLanguageEnvironment
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
@@ -79,7 +83,7 @@ fun DesktopTinyNoteelusHost(
         position = WindowPosition(Alignment.Center),
         size = DpSize(940.dp, 680.dp),
     )
-    val activeTitle = state.activeTab?.fileName?.let { "$it · Tiny Noteelus" } ?: "Tiny Noteelus"
+    val activeTitle = state.activeTab?.displayFileName?.let { "$it · Tiny Noteelus" } ?: "Tiny Noteelus"
     var confirmCloseUnsaved by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -143,6 +147,19 @@ fun DesktopTinyNoteelusHost(
                             appLock = remember(koin) { koin.getOrNull<AppLock>() },
                             isDesktop = true,
                             macTrafficLightInset = macInset,
+                            comicBookOpener = remember(koin) { koin.getOrNull<ComicBookOpener>() },
+                            comicReaderPreferences = remember(koin) {
+                                koin.getOrNull<DeviceSettings>()?.let { ComicReaderPreferences(it) }
+                            },
+                            fileSaver = remember(koin) { koin.getOrNull<FileSaver>() },
+                            isWindowFullScreen = isFullScreen,
+                            onToggleWindowFullScreen = {
+                                if (windowState.placement == WindowPlacement.Fullscreen) {
+                                    fullScreenController.exitFullScreen()
+                                } else {
+                                    fullScreenController.enterFullScreen()
+                                }
+                            },
                             onOpenMainNoteelus = onOpenMainNoteelus,
                         )
 

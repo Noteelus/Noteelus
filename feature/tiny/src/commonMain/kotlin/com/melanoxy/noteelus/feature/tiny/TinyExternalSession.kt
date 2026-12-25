@@ -8,11 +8,15 @@ import com.melanoxy.noteelus.data.importing.ImportedNote
 import com.melanoxy.noteelus.data.importing.readImportedFile
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.core.platform.ComicEntryNaturalComparator
+import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.platform.memoryForAnImport
 import com.melanoxy.noteelus.core.platform.noteTitleFor
+import com.melanoxy.noteelus.core.platform.platformFileSystem
+import okio.Path.Companion.toPath
 import com.melanoxy.noteelus.feature.explorer.DocumentImportSummary
 import com.melanoxy.noteelus.feature.explorer.IMPORTED_EXTENSIONS
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
@@ -57,6 +61,7 @@ enum class TinyFileFormat {
     PlainText,
     Json,
     RichDocument,
+    Comic,
     Unsupported,
 }
 
@@ -77,6 +82,27 @@ sealed interface TinyTabLoadState {
         val lossNotice: String? = null,
     ) : TinyTabLoadState
 
+    data class ComicReady(
+        val title: String,
+        val format: ComicFormat,
+        val activePath: String?,
+        val activeFileName: String,
+        val folderSiblings: List<String> = emptyList(),
+        val siblingIndex: Int = -1,
+    ) : TinyTabLoadState {
+        val hasPreviousSibling: Boolean
+            get() = siblingIndex > 0 && siblingIndex < folderSiblings.size
+
+        val hasNextSibling: Boolean
+            get() = siblingIndex >= 0 && siblingIndex + 1 < folderSiblings.size
+
+        val previousSiblingName: String?
+            get() = if (hasPreviousSibling) tinyBasenameOf(folderSiblings[siblingIndex - 1]) else null
+
+        val nextSiblingName: String?
+            get() = if (hasNextSibling) tinyBasenameOf(folderSiblings[siblingIndex + 1]) else null
+    }
+
     data class Error(val message: String) : TinyTabLoadState
 }
 
@@ -96,6 +122,10 @@ data class TinyExternalTab(
     val isStatusError: Boolean = false,
 ) {
     val ready: TinyTabLoadState.Ready? get() = loadState as? TinyTabLoadState.Ready
+    val comicReady: TinyTabLoadState.ComicReady? get() = loadState as? TinyTabLoadState.ComicReady
+
+    val displayFileName: String get() = comicReady?.activeFileName ?: fileName
+    val displayExtension: String get() = comicReady?.format?.extension ?: extension
 
     val isDirty: Boolean
         get() {
@@ -109,7 +139,7 @@ data class TinyExternalTab(
             return r.canSaveToDisk && isDirty && !isSaving
         }
 
-    val canIntegrate: Boolean get() = ready != null
+    val canIntegrate: Boolean get() = ready != null || comicReady != null
 
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -135,7 +165,8 @@ data class TinyExternalSessionState(
 }
 
 private val DIRECT_TEXT_EXTENSIONS = setOf("md", "markdown", "txt", "json")
-private val TRIED_TINY_EXTENSIONS = (IMPORTED_EXTENSIONS + "doc").toSet()
+internal val COMIC_TINY_EXTENSIONS = listOf("cbz", "cbr", "cb7", "cbt")
+private val TRIED_TINY_EXTENSIONS = (IMPORTED_EXTENSIONS + COMIC_TINY_EXTENSIONS + "doc").toSet()
 private const val MAX_UNDO_HISTORY = 80
 
 internal fun classifyTinyFormat(extension: String): TinyFileFormat = when (extension.lowercase()) {
@@ -143,7 +174,36 @@ internal fun classifyTinyFormat(extension: String): TinyFileFormat = when (exten
     "txt" -> TinyFileFormat.PlainText
     "json" -> TinyFileFormat.Json
     "docx", "odt", "rtf", "html", "htm", "pdf", "doc" -> TinyFileFormat.RichDocument
+    "cbz", "cbr", "cb7", "cbt" -> TinyFileFormat.Comic
     else -> TinyFileFormat.Unsupported
+}
+
+private fun tinyBasenameOf(path: String): String {
+    val norm = path.replace('\\', '/')
+    return norm.substringAfterLast('/')
+}
+
+internal fun discoverComicFolderSiblings(filePath: String?): Pair<List<String>, Int> {
+    if (filePath.isNullOrBlank()) return emptyList<String>() to -1
+    return runCatching {
+        val targetPath = filePath.toPath()
+        val parent = targetPath.parent ?: return@runCatching emptyList<String>() to -1
+        val children = platformFileSystem.list(parent)
+        val siblings = children
+            .filter { child ->
+                val meta = runCatching { platformFileSystem.metadataOrNull(child) }.getOrNull()
+                if (meta?.isDirectory == true) return@filter false
+                val fmt = ComicFormat.fromFileName(child.name)
+                fmt != null && fmt.isNativeComicArchive
+            }
+            .map { it.toString() }
+            .sortedWith(ComicEntryNaturalComparator)
+        val targetNorm = targetPath.toString().replace('\\', '/')
+        val idx = siblings.indexOfFirst { it.replace('\\', '/').equals(targetNorm, ignoreCase = false) }
+            .takeIf { it >= 0 }
+            ?: siblings.indexOfFirst { tinyBasenameOf(it).equals(targetPath.name, ignoreCase = true) }
+        siblings to idx
+    }.getOrDefault(emptyList<String>() to -1)
 }
 
 internal fun wrapJsonFence(rawJson: String): String {
@@ -225,6 +285,28 @@ class TinyExternalSession(
 
     fun setViewMode(tabId: Long, mode: TinyViewMode) {
         updateTab(tabId) { it.copy(viewMode = mode) }
+    }
+
+    fun navigateComicSibling(tabId: Long, delta: Int) {
+        updateTab(tabId) { tab ->
+            val comic = tab.comicReady ?: return@updateTab tab
+            if (comic.folderSiblings.isEmpty() || comic.siblingIndex < 0) return@updateTab tab
+            val nextIdx = comic.siblingIndex + delta
+            if (nextIdx !in comic.folderSiblings.indices) return@updateTab tab
+            val nextPath = comic.folderSiblings[nextIdx]
+            val nextName = tinyBasenameOf(nextPath)
+            val nextFormat = ComicFormat.fromFileName(nextName) ?: comic.format
+            val nextTitle = normalizeImportTitle(noteTitleFor(nextName, comic.title)).ifEmpty { nextName.substringBeforeLast('.') }
+            tab.copy(
+                loadState = comic.copy(
+                    title = nextTitle,
+                    format = nextFormat,
+                    activePath = nextPath,
+                    activeFileName = nextName,
+                    siblingIndex = nextIdx,
+                ),
+            )
+        }
     }
 
     fun updateSourceText(tabId: Long, newText: String) {
@@ -370,6 +452,34 @@ class TinyExternalSession(
 
         val notes = mutableListOf<Pair<String, String>>()
         for (tab in targets) {
+            val comic = tab.comicReady
+            if (comic != null) {
+                if (pictureBatch == null) continue
+                val bytes = try {
+                    withContext(Dispatchers.Default) {
+                        val activePath = comic.activePath
+                        if (!activePath.isNullOrBlank()) {
+                            platformFileSystem.read(activePath.toPath()) { readByteArray() }
+                        } else {
+                            tab.file.readBytes()
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                } ?: continue
+                val stored = try {
+                    pictureBatch.store(comic.activeFileName, comic.format.extension, bytes)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                } ?: continue
+                notes += comic.title to "![${comic.title}](${stored.storedName})"
+                continue
+            }
+
             val ready = tab.ready ?: continue
             var finalText = tab.renderedNoteeText()
 
@@ -417,6 +527,27 @@ class TinyExternalSession(
         if (ext !in TRIED_TINY_EXTENSIONS) {
             val msg = getString(Res.string.external_import_unsupported)
             updateTab(tab.id) { it.copy(loadState = TinyTabLoadState.Error(msg)) }
+            return
+        }
+
+        if (tab.format == TinyFileFormat.Comic) {
+            val comicFormat = ComicFormat.fromExtension(ext) ?: ComicFormat.CBZ
+            val (siblings, idx) = withContext(Dispatchers.Default) {
+                discoverComicFolderSiblings(tab.path)
+            }
+            val title = normalizeImportTitle(noteTitleFor(tab.fileName, untitled)).ifEmpty { untitled }
+            updateTab(tab.id) {
+                it.copy(
+                    loadState = TinyTabLoadState.ComicReady(
+                        title = title,
+                        format = comicFormat,
+                        activePath = tab.path,
+                        activeFileName = tab.fileName,
+                        folderSiblings = siblings,
+                        siblingIndex = idx,
+                    ),
+                )
+            }
             return
         }
 

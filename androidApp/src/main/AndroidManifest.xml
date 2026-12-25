@@ -63,8 +63,14 @@
                 <data android:mimeType="text/rtf" />
                 <data android:mimeType="text/html" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+                <data android:mimeType="application/vnd.comicbook-rar" />
+                <data android:mimeType="application/x-cbz" />
+                <data android:mimeType="application/x-cbr" />
+                <data android:mimeType="application/x-cb7" />
+                <data android:mimeType="application/x-cbt" />
             </intent-filter>
-            <!-- Fallback for file managers that serve .md / .json / .odt / .docx / .rtf as application/octet-stream -->
+            <!-- Fallback for file managers that serve .md / .json / .odt / .docx / .rtf / comic archives as application/octet-stream -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -79,6 +85,10 @@
                 <data android:pathPattern=".*\.odt" />
                 <data android:pathPattern=".*\.docx" />
                 <data android:pathPattern=".*\.rtf" />
+                <data android:pathPattern=".*\.cbz" />
+                <data android:pathPattern=".*\.cbr" />
+                <data android:pathPattern=".*\.cb7" />
+                <data android:pathPattern=".*\.cbt" />
             </intent-filter>
             <!-- Share sheet (ACTION_SEND / ACTION_SEND_MULTIPLE) -->
             <intent-filter>
@@ -95,6 +105,12 @@
                 <data android:mimeType="text/rtf" />
                 <data android:mimeType="text/html" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+                <data android:mimeType="application/vnd.comicbook-rar" />
+                <data android:mimeType="application/x-cbz" />
+                <data android:mimeType="application/x-cbr" />
+                <data android:mimeType="application/x-cb7" />
+                <data android:mimeType="application/x-cbt" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
@@ -110,6 +126,12 @@
                 <data android:mimeType="text/rtf" />
                 <data android:mimeType="text/html" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+                <data android:mimeType="application/vnd.comicbook-rar" />
+                <data android:mimeType="application/x-cbz" />
+                <data android:mimeType="application/x-cbr" />
+                <data android:mimeType="application/x-cb7" />
+                <data android:mimeType="application/x-cbt" />
             </intent-filter>
         </activity>
         <!-- Shows Google's account picker and consent screen for the Drive sign-in, with no screen of its own -->

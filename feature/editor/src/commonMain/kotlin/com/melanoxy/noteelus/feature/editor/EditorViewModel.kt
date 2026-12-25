@@ -108,11 +108,15 @@ import com.melanoxy.noteelus.core.resources.snackbar_gallery_remnants_deleted
 import com.melanoxy.noteelus.core.resources.snackbar_gallery_standalone_deleted
 import com.melanoxy.noteelus.core.resources.snackbar_media_export_failed
 import com.melanoxy.noteelus.data.notes.services.GallerySide
+import com.melanoxy.noteelus.core.platform.ComicBookOpener
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.SoundPlayer
+import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
 import com.melanoxy.noteelus.core.platform.UnsupportedPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.VideoPlayer
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
+import com.melanoxy.noteelus.feature.comic.ComicReaderPreferences
 import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.feature.editor.composition.AttachmentActions
 import com.melanoxy.noteelus.core.common.FileType
@@ -2576,6 +2580,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val soundPlayer = koin.getOrNull<SoundPlayer>() ?: return null
         val videoPlayer = koin.getOrNull<VideoPlayer>() ?: return null
         val pdfRenderer = koin.getOrNull<PdfDocumentRenderer>() ?: UnsupportedPdfDocumentRenderer
+        val comicOpener = koin.getOrNull<ComicBookOpener>() ?: UnsupportedComicBookOpener
+        val comicStateRepository = koin.getOrNull<ComicStateRepository>()
+        val comicPrefs = koin.getOrNull<com.melanoxy.noteelus.core.common.DeviceSettings>()?.let { ComicReaderPreferences(it) }
         val actions = AttachmentActions(
             scope = viewModelScope,
             storage = { fileStorageManager },
@@ -2585,6 +2592,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             say = { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) },
             vault = { koin.getOrNull<ContainerVault>() },
             pdfRenderer = { pdfRenderer },
+            comicOpener = { comicOpener },
         )
         return GalleryMediaActions(
             playback = actions.playback,
@@ -2605,6 +2613,32 @@ class EditorViewModel : ViewModel(), KoinComponent {
             viewsPdfItself = actions.viewsPdfItself(),
             pdfInfoOf = actions::pdfInfoOf,
             pdfPageOf = actions::pdfPageOf,
+            viewsComicItself = actions.viewsComicItself(),
+            comicOpener = comicOpener,
+            comicStateRepository = comicStateRepository,
+            comicReaderPreferences = comicPrefs,
+            openComicSession = { galleryFile, onDownloadProgress ->
+                val driveSync = koin.getOrNull<com.melanoxy.noteelus.data.drive.DriveSync>()
+                val vault = koin.getOrNull<ContainerVault>()
+                com.melanoxy.noteelus.data.drive.openDriveAwareComicSession(
+                    localPath = galleryFile.path,
+                    storedName = galleryFile.storedName,
+                    sealedContainerUuid = null,
+                    isOnlineOnly = galleryFile.isOnlineOnly,
+                    comicOpener = comicOpener,
+                    driveSync = driveSync,
+                    storage = fileStorageManager,
+                    vault = vault,
+                    onDownloadProgress = onDownloadProgress,
+                )
+            },
+            comicCoverPosterPathOf = { galleryFile ->
+                if (runCatching { fileStorageManager.posterFileExists(galleryFile.storedName) }.getOrDefault(false)) {
+                    fileStorageManager.posterPathOf(galleryFile.storedName)
+                } else if (galleryFile.isOnlineOnly) {
+                    koin.getOrNull<com.melanoxy.noteelus.data.drive.DriveSync>()?.fetchVideoPoster(galleryFile.storedName)
+                } else null
+            },
         )
     }
 

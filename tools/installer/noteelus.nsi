@@ -154,6 +154,10 @@ Section "Install"
   !insertmacro RegisterOpenWithExt ".html"
   !insertmacro RegisterOpenWithExt ".htm"
   !insertmacro RegisterOpenWithExt ".pdf"
+  !insertmacro RegisterOpenWithExt ".cbz"
+  !insertmacro RegisterOpenWithExt ".cbr"
+  !insertmacro RegisterOpenWithExt ".cb7"
+  !insertmacro RegisterOpenWithExt ".cbt"
 
   System::Call 'shell32.dll::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 SectionEnd
@@ -199,6 +203,10 @@ Section "Uninstall"
   !insertmacro UnregisterOpenWithExt ".html"
   !insertmacro UnregisterOpenWithExt ".htm"
   !insertmacro UnregisterOpenWithExt ".pdf"
+  !insertmacro UnregisterOpenWithExt ".cbz"
+  !insertmacro UnregisterOpenWithExt ".cbr"
+  !insertmacro UnregisterOpenWithExt ".cb7"
+  !insertmacro UnregisterOpenWithExt ".cbt"
 
   System::Call 'shell32.dll::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 

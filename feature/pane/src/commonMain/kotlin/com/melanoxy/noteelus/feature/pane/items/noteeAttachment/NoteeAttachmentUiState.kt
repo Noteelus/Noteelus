@@ -1,15 +1,22 @@
 package com.melanoxy.noteelus.feature.pane.items.noteeAttachment
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.ComicBookInfo
+import com.melanoxy.noteelus.core.platform.ComicBookSession
+import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
 import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.platform.Video
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.core.common.FileType
+import com.melanoxy.noteelus.feature.comic.ComicCardProgress
+import com.melanoxy.noteelus.feature.comic.ComicReaderPreferences
+import com.melanoxy.noteelus.feature.comic.ComicReadingDirection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -19,6 +26,7 @@ enum class NoteeAttachmentKind {
     Audio, // a sound, in a player
     Video, // a video, in a player
     Pdf, // a PDF document, in a preview card and built-in viewer
+    Comic, // a comic book archive (.cbz, .cbr, .cb7, .cbt) with cover card and YACReader-style reader
     File, // any other file, in a chip that opens it
     Missing, // a file that is not on this device
     OnlineOnly, // stored on Google Drive only; click Play/Open for temporary load or Download locally
@@ -117,6 +125,26 @@ data class NoteeAttachmentUiState(
     val pdfInfoOf: suspend (NoteeAttachedFile) -> PdfDocumentInfo? = { null },
     val pdfPageOf: suspend (NoteeAttachedFile, Int, Int) -> PdfPageImage? = { _, _, _ -> null },
     val viewsPdfItself: Boolean = false,
+    // Comic book metadata, cover previews, reading progress, and built-in comic reader callbacks
+    val comicInfoOf: suspend (NoteeAttachedFile) -> ComicBookInfo? = { null },
+    val comicCoverOf: suspend (NoteeAttachedFile, Int) -> ComicPageImage? = { _, _ -> null },
+    val comicProgressOf: (NoteeAttachedFile) -> ComicCardProgress? = { null },
+    val viewsComicItself: Boolean = false,
+    val onOpenComicReader: ((NoteeAttachedFile, fullScreen: Boolean) -> Unit)? = null,
+    val onTogglePdfInComicLibrary: ((NoteeAttachedFile) -> Unit)? = null,
+    val openComicSession: (suspend (NoteeAttachedFile, onDownloadProgress: (Float?) -> Unit) -> ComicBookSession?)? = null,
+    val onComicProgressChanged: ((
+        NoteeAttachedFile,
+        currentPage: Int,
+        pageCount: Int,
+        isRead: Boolean,
+        bookmarks: List<Int>,
+        directionOverride: ComicReadingDirection?,
+        offsetOverride: Int?,
+    ) -> Unit)? = null,
+    val onInsertComicImageIntoNote: ((NoteeAttachedFile, ImageBitmap, normalizedCrop: Rect?) -> Unit)? = null,
+    val onSaveComicPageImage: ((ImageBitmap, suggestedName: String) -> Unit)? = null,
+    val comicReaderPreferences: ComicReaderPreferences? = null,
     // True when the open note belongs to a LAN Space (Drive-free network transfers)
     val isLanSpace: Boolean = false,
     // Discovered LAN peers for one-shot direct file sending from attachment context menus

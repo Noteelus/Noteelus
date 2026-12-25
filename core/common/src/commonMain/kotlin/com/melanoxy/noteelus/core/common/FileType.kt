@@ -7,6 +7,7 @@ enum class FileType {
     AUDIO,
     VIDEO,
     PDF,
+    COMIC,
     RAW;
 
     companion object {
@@ -17,6 +18,7 @@ enum class FileType {
             "mp3", "wav", "m4a", "aac", "flac", "aif", "aiff", "ogg" -> AUDIO
             "mp4", "m4v", "mov", "webm", "mkv", "avi" -> VIDEO
             "pdf" -> PDF
+            "cbz", "cbr", "cb7", "cbt" -> COMIC
             else -> RAW
         }
 

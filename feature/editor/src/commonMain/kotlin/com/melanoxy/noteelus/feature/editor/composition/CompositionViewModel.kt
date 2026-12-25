@@ -125,9 +125,17 @@ import com.melanoxy.noteelus.core.resources.snackbar_email_no_client
 import com.melanoxy.noteelus.core.resources.snackbar_media_export_failed
 import com.melanoxy.noteelus.core.resources.snackbar_media_export_saved
 import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.core.platform.ComicBookOpener
+import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.SoundPlayer
+import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
 import com.melanoxy.noteelus.core.platform.UnsupportedPdfDocumentRenderer
+import com.melanoxy.noteelus.feature.comic.ComicCardProgress
+import com.melanoxy.noteelus.feature.comic.ComicReaderPreferences
+import com.melanoxy.noteelus.feature.comic.ComicReadingDirection
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.decodeComicBookmarks
 import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.common.NativeText
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachmentKind
@@ -575,8 +583,11 @@ class CompositionViewModel(
     private val soundPlayer: SoundPlayer by inject()
     private val videoPlayer: VideoPlayer by inject()
     private val pdfRenderer: PdfDocumentRenderer = getKoin().getOrNull() ?: UnsupportedPdfDocumentRenderer
+    private val comicOpener: ComicBookOpener = getKoin().getOrNull() ?: UnsupportedComicBookOpener
+    private val comicStateRepository: ComicStateRepository? = getKoin().getOrNull()
     private val webClipRefresher: WebClipRefresher = getKoin().getOrNull() ?: UnavailableWebClipRefresher
     private val deviceSettings: DeviceSettings? = getKoin().getOrNull()
+    private val comicReaderPreferences: ComicReaderPreferences? = deviceSettings?.let { ComicReaderPreferences(it) }
     // Brings the files of a note from Drive; none where Drive is not in the graph
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val driveTransfers = driveSync?.attachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
@@ -677,6 +688,7 @@ class CompositionViewModel(
         },
         onActiveMediaChanged = { name -> noteeManager.setActivePlaybackMedia(name) },
         pdfRenderer = { pdfRenderer },
+        comicOpener = { comicOpener },
     )
 
     // An attachment with what its chip or its player does
@@ -738,6 +750,84 @@ class CompositionViewModel(
                 pdfInfoOf = attachments::pdfInfoOf,
                 pdfPageOf = attachments::pdfPageOf,
                 viewsPdfItself = attachments.viewsPdfItself(),
+                comicInfoOf = attachments::comicInfoOf,
+                comicCoverOf = attachments::comicCoverOf,
+                comicProgressOf = { file ->
+                    comicStateRepository?.currentStateOf(file.name)?.let { s ->
+                        ComicCardProgress(
+                            currentPage = s.currentPage,
+                            pageCount = s.pageCount,
+                            isRead = s.isRead,
+                            bookmarks = decodeComicBookmarks(s.bookmarksJson),
+                            isComicPdf = s.isComicPdf,
+                            titleOverride = s.titleOverride,
+                            seriesOverride = s.seriesOverride,
+                            issueNumberOverride = s.issueNumberOverride,
+                            readingDirectionOverride = when (s.readingDirectionOverride) {
+                                "RTL" -> ComicReadingDirection.RTL
+                                "LTR" -> ComicReadingDirection.LTR
+                                else -> null
+                            },
+                            doublePageOffsetOverride = s.doublePageOffsetOverride,
+                        )
+                    }
+                },
+                viewsComicItself = item.uiState.files.firstOrNull()?.let { attachments.viewsComicItself(it.name) } ?: attachments.viewsComicItself(),
+                onTogglePdfInComicLibrary = comicStateRepository?.let { repo ->
+                    { file ->
+                        viewModelScope.launch {
+                            val current = repo.currentStateOf(file.name)?.isComicPdf == true
+                            val sealedUuid = file.sealedContainerUuid ?: openNoteId?.let { vault?.containerOfNote(it)?.uuid }
+                            repo.setPdfInComicLibrary(file.name, included = !current, sealedContainerUuid = sealedUuid)
+                        }
+                    }
+                },
+                openComicSession = { file, onDownloadProgress ->
+                    val sealedUuid = file.sealedContainerUuid ?: openNoteId?.let { vault?.containerOfNote(it)?.uuid }
+                    com.melanoxy.noteelus.data.drive.openDriveAwareComicSession(
+                        localPath = file.path,
+                        storedName = file.name,
+                        sealedContainerUuid = sealedUuid,
+                        isOnlineOnly = item.uiState.kind == NoteeAttachmentKind.OnlineOnly,
+                        comicOpener = comicOpener,
+                        driveSync = driveSync,
+                        storage = fileStorageManager,
+                        vault = vault,
+                        onDownloadProgress = onDownloadProgress,
+                    )
+                },
+                onComicProgressChanged = comicStateRepository?.let { repo ->
+                    { file, page, count, isRead, bookmarks, dirOverride, offsetOverride ->
+                        viewModelScope.launch {
+                            val sealedUuid = file.sealedContainerUuid ?: openNoteId?.let { vault?.containerOfNote(it)?.uuid }
+                            repo.updateProgress(
+                                storedName = file.name,
+                                currentPage = page,
+                                pageCount = count,
+                                isRead = isRead,
+                                bookmarks = bookmarks,
+                                directionOverride = dirOverride?.name,
+                                offsetOverride = offsetOverride,
+                                sealedContainerUuid = sealedUuid,
+                            )
+                        }
+                    }
+                },
+                onInsertComicImageIntoNote = paragraph?.let { block ->
+                    { file, bmp, normCrop -> insertComicImageIntoNote(bufferId, block, file, bmp, normCrop) }
+                },
+                onSaveComicPageImage = fileSaver?.let { saver ->
+                    { bmp, suggestedName ->
+                        viewModelScope.launch {
+                            val bytes = withContext(Dispatchers.Default) {
+                                encodeComicBitmapToJpeg(bmp, normalizedCrop = null, quality = 92)
+                            } ?: return@launch
+                            val base = suggestedName.substringBeforeLast('.').ifBlank { "comic_page" }
+                            saver.saveFile(bytes, base, "jpg")
+                        }
+                    }
+                },
+                comicReaderPreferences = comicReaderPreferences,
                 onEditCaption = paragraph?.let { block -> calls.of1(item.key, "caption") { file -> openCaptionDialog(bufferId, block, file) } },
                 onRenameCaption = paragraph?.let { block ->
                     calls.of2(item.key, "rename caption") { file, caption -> writeEmbedCaption(bufferId, block, file, caption) }
@@ -801,6 +891,7 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.Video ||
                         item.uiState.kind == NoteeAttachmentKind.Audio ||
                         item.uiState.kind == NoteeAttachmentKind.Pdf ||
+                        item.uiState.kind == NoteeAttachmentKind.Comic ||
                         item.uiState.kind == NoteeAttachmentKind.File ||
                         item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
@@ -811,6 +902,7 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.Video ||
                         item.uiState.kind == NoteeAttachmentKind.Audio ||
                         item.uiState.kind == NoteeAttachmentKind.Pdf ||
+                        item.uiState.kind == NoteeAttachmentKind.Comic ||
                         item.uiState.kind == NoteeAttachmentKind.File ||
                         item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
@@ -827,6 +919,7 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.Video ||
                         item.uiState.kind == NoteeAttachmentKind.Audio ||
                         item.uiState.kind == NoteeAttachmentKind.Pdf ||
+                        item.uiState.kind == NoteeAttachmentKind.Comic ||
                         item.uiState.kind == NoteeAttachmentKind.File
                 }?.let {
                     calls.of2(item.key, "send lan") { file, peer -> sendAttachmentToLanPeer(file, openNoteId, peer) }
@@ -836,6 +929,7 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.Video ||
                         item.uiState.kind == NoteeAttachmentKind.Audio ||
                         item.uiState.kind == NoteeAttachmentKind.Pdf ||
+                        item.uiState.kind == NoteeAttachmentKind.Comic ||
                         item.uiState.kind == NoteeAttachmentKind.File ||
                         item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
@@ -1398,6 +1492,7 @@ class CompositionViewModel(
                         when (kind) {
                             NoteeAttachmentKind.Video, NoteeAttachmentKind.Audio -> attachments.playOrPause(readyFile)
                             NoteeAttachmentKind.Pdf -> if (!attachments.viewsPdfItself()) attachments.open(readyFile)
+                            NoteeAttachmentKind.Comic -> if (!attachments.viewsComicItself(readyFile.name)) attachments.open(readyFile)
                             NoteeAttachmentKind.File -> attachments.open(readyFile)
                             else -> Unit
                         }
@@ -5510,6 +5605,48 @@ class CompositionViewModel(
             val line = current.substring(place.lineStart, place.lineEnd)
             if (noteeEmbedSpansOf(line)?.getOrNull(place.index)?.embed?.dest != file.name) return@writeIntoBlock null
             noteeEmbedAltEdit(line, place.index, caption)?.let { listOf(NoteeEdit(place.lineStart + it.start, place.lineStart + it.end, it.text)) }
+        }
+    }
+
+    private fun insertComicImageIntoNote(
+        bufferId: Long,
+        paragraph: NoteePaneBlock,
+        comicFile: NoteeAttachedFile,
+        bitmap: androidx.compose.ui.graphics.ImageBitmap,
+        normalizedCrop: androidx.compose.ui.geometry.Rect?,
+    ) {
+        val place = comicFile.place ?: return
+        val open = noteEditorSession.editorStateFlow.value
+        val baseTitle = comicFile.alt.ifBlank { comicFile.name.substringBeforeLast('.') }
+        viewModelScope.launch {
+            val bytes = withContext(Dispatchers.Default) {
+                encodeComicBitmapToJpeg(bitmap, normalizedCrop = normalizedCrop, quality = 90)
+            } ?: return@launch
+            val fileName = "${baseTitle.take(40).replace(Regex("[^A-Za-z0-9._-]"), "_")}_panel.jpg"
+            val storedName = withContext(IoDispatcher) {
+                val sealedName = vault?.sealNewFile(open.noteId, fileName, bytes, draftPlace = open.place)
+                if (sealedName != null) {
+                    sealedName
+                } else {
+                    val filePath = fileStorageManager.saveFile(fileName = fileName, data = bytes)
+                    getKoin().getOrNull<DocumentFileRepository>()?.createDocumentFileEntry(
+                        DocumentFileEntity(
+                            filePath = filePath,
+                            fileName = fileName,
+                            fileExtension = "jpg",
+                            fileSize = bytes.size.toLong(),
+                            fileDescription = baseTitle,
+                        ),
+                    )
+                    filePath.substringAfterLast('/').substringAfterLast('\\')
+                }
+            }
+            val safeLegend = baseTitle.replace("[", "").replace("]", "")
+            val embedLine = "\n![$safeLegend]($storedName)"
+            noteEditorSession.writeIntoBlock(bufferId, paragraph) { current ->
+                val insertAt = place.lineEnd.coerceIn(0, current.length)
+                listOf(NoteeEdit(insertAt, insertAt, embedLine))
+            }
         }
     }
 

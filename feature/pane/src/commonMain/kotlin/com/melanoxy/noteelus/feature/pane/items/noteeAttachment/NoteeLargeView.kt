@@ -113,9 +113,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.PdfDocumentInfo
 import com.melanoxy.noteelus.core.platform.PdfPageImage
 import com.melanoxy.noteelus.core.platform.VideoPoster
+import com.melanoxy.noteelus.feature.comic.ComicReaderOverlay
 import com.melanoxy.noteelus.core.notee.NoteePictureLook
 import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteePictureRatios
@@ -266,6 +268,7 @@ fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
     } else {
         MediaFullScreenOrientation.Unspecified
     }
+    val isComicMode = entry.kind == NoteeLargeKind.Comic || (entry.kind == NoteeLargeKind.Pdf && viewer.openPdfAsComic)
     NoteeFullWindow(
         onClose = {
             if (isFullScreen && !viewer.openedDirectlyInFullScreen) {
@@ -276,19 +279,67 @@ fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
         },
         isFullScreen = isFullScreen,
         preferredOrientation = preferredOrientation,
-        keepScreenOn = isFullScreen && isVideoPlaying,
+        keepScreenOn = isFullScreen && (isVideoPlaying || isComicMode),
     ) {
         // What it shows plays as itself: the pane's gifs and videos under it hold still
         CompositionLocalProvider(LocalNoteeLargeViewer provides null) {
-            NoteeLargeContent(
-                viewer = viewer,
-                entry = entry,
-                at = at,
-                isTouch = isTouch,
-                isFullScreen = isFullScreen,
-                canFullScreen = canFullScreen,
-                onKnownRatio = { knownRatio = it },
-            )
+            if (isComicMode) {
+                val comicEntries = remember(viewer.entries) {
+                    viewer.entries.filter { it.kind == NoteeLargeKind.Comic }
+                }
+                val comicPos = comicEntries.indexOfFirst { it.itemKey == entry.itemKey && it.index == entry.index }
+                val prevIssue = if (comicPos > 0) comicEntries[comicPos - 1] else null
+                val nextIssue = if (comicPos in 0 until comicEntries.lastIndex) comicEntries[comicPos + 1] else null
+                val saved = entry.uiState.comicProgressOf(entry.file)
+                val openSessionFn = entry.uiState.openComicSession
+                ComicReaderOverlay(
+                    title = attachmentLabelWithExtension(entry.file.alt, entry.file.name),
+                    format = ComicFormat.fromFileName(entry.file.name) ?: ComicFormat.CBZ,
+                    openSession = { onProgress ->
+                        openSessionFn?.invoke(entry.file, onProgress)
+                    },
+                    sessionKey = "${entry.file.playbackKey}:${entry.file.path}",
+                    preferences = entry.uiState.comicReaderPreferences,
+                    isTouch = isTouch,
+                    isFullScreen = isFullScreen,
+                    onToggleFullScreen = { viewer.toggleFullScreen() },
+                    onClose = {
+                        if (isFullScreen && !viewer.openedDirectlyInFullScreen) {
+                            viewer.exitFullScreen()
+                        } else {
+                            viewer.close()
+                        }
+                    },
+                    initialPage = saved?.currentPage ?: 0,
+                    initialBookmarks = saved?.bookmarks.orEmpty(),
+                    initialDirectionOverride = saved?.readingDirectionOverride,
+                    initialOffsetOverride = saved?.doublePageOffsetOverride,
+                    onProgressChanged = { page, count, isRead, bookmarks, dirOverride, offsetOverride ->
+                        entry.uiState.onComicProgressChanged?.invoke(
+                            entry.file, page, count, isRead, bookmarks, dirOverride, offsetOverride,
+                        )
+                    },
+                    onOpenExternal = { entry.uiState.onOpen(entry.file) },
+                    onInsertImageIntoNote = entry.uiState.onInsertComicImageIntoNote?.let { insert ->
+                        { bmp, normCrop -> insert(entry.file, bmp, normCrop) }
+                    },
+                    onSavePageImage = entry.uiState.onSaveComicPageImage,
+                    previousIssueTitle = prevIssue?.let { attachmentLabelWithExtension(it.file.alt, it.file.name) },
+                    nextIssueTitle = nextIssue?.let { attachmentLabelWithExtension(it.file.alt, it.file.name) },
+                    onOpenPreviousIssue = prevIssue?.let { prev -> { viewer.jumpTo(prev) } },
+                    onOpenNextIssue = nextIssue?.let { next -> { viewer.jumpTo(next) } },
+                )
+            } else {
+                NoteeLargeContent(
+                    viewer = viewer,
+                    entry = entry,
+                    at = at,
+                    isTouch = isTouch,
+                    isFullScreen = isFullScreen,
+                    canFullScreen = canFullScreen,
+                    onKnownRatio = { knownRatio = it },
+                )
+            }
         }
     }
 }

@@ -84,6 +84,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.CloudDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.feature.comic.ComicBookIcon
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
@@ -143,6 +144,7 @@ fun NoteeAttachment(
     val viewer = LocalNoteeLargeViewer.current?.takeIf { LocalPictureLoads.current == null }
     val opens: ((Int) -> Unit)? = if (viewer != null && itemKey != null) { index -> viewer.open(itemKey, index) } else null
     val opensFullScreen: ((Int) -> Unit)? = if (viewer != null && itemKey != null) { index -> viewer.open(itemKey, index, fullScreen = true) } else null
+    val opensAsComic: ((Int) -> Unit)? = if (viewer != null && itemKey != null) { index -> viewer.openAsComic(itemKey, index) } else null
 
     Column(modifier = modifier.fillMaxWidth()) {
 
@@ -221,6 +223,16 @@ fun NoteeAttachment(
                     uiState = uiState,
                     onOpenViewer = opens?.let { open -> { open(index) } },
                     onOpenFullScreen = opensFullScreen?.let { openFs -> { openFs(index) } },
+                    onOpenAsComic = opensAsComic?.let { openComic -> { openComic(index) } },
+                )
+            }
+
+            NoteeAttachmentKind.Comic -> uiState.files.forEachIndexed { index, file ->
+                NoteeComicCard(
+                    file = file,
+                    uiState = uiState,
+                    onOpenReader = opens?.let { open -> { open(index) } },
+                    onOpenFullScreen = opensFullScreen?.let { openFs -> { openFs(index) } },
                 )
             }
 
@@ -249,6 +261,13 @@ fun NoteeAttachment(
                         isOnlineOnly = true,
                     )
                     FileType.AUDIO -> NoteeAudioPlayer(file = file, uiState = uiState, isOnlineOnly = true)
+                    FileType.COMIC -> NoteeComicCard(
+                        file = file,
+                        uiState = uiState,
+                        isOnlineOnly = true,
+                        onOpenReader = opens?.let { open -> { open(index) } },
+                        onOpenFullScreen = opensFullScreen?.let { openFs -> { openFs(index) } },
+                    )
                     else -> NoteeOnlineOnlyAttachment(file, uiState)
                 }
             }
@@ -528,7 +547,11 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                 modifier = Modifier.size(18.dp).noteeQuietWait(),
             )
             else -> Icon(
-                if (fileType == FileType.PDF) ActionbarIconPack.FileTypePdf else ActionbarIconPack.Cloud,
+                when (fileType) {
+                    FileType.PDF -> ActionbarIconPack.FileTypePdf
+                    FileType.COMIC -> ComicBookIcon
+                    else -> ActionbarIconPack.Cloud
+                },
                 contentDescription = null,
                 tint = chrome.accent ?: colors.textMuted,
                 modifier = Modifier.size(18.dp),

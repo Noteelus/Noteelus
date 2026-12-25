@@ -79,13 +79,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
 import com.melanoxy.noteelus.core.database.model.EditorFont
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.core.filekit.FilePicker
+import com.melanoxy.noteelus.core.platform.ComicBookOpener
+import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.core.platform.NoteeManager
+import com.melanoxy.noteelus.feature.comic.ComicReaderOverlay
+import com.melanoxy.noteelus.feature.comic.ComicReaderPreferences
 import com.melanoxy.noteelus.feature.explorer.IMPORTED_EXTENSIONS
 import com.melanoxy.noteelus.core.notee.code.utils.highlightNotee
 import com.melanoxy.noteelus.core.filekit.drop.filesDropTarget
@@ -114,6 +120,7 @@ import com.melanoxy.noteelus.core.notee.code.theme.codeThemeOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.comic_tiny_folder_position
 import com.melanoxy.noteelus.core.resources.tiny_action_close
 import com.melanoxy.noteelus.core.resources.tiny_action_close_tab
 import com.melanoxy.noteelus.core.resources.tiny_action_integrate
@@ -136,6 +143,7 @@ internal fun tinyFormatAccent(format: TinyFileFormat): Color = when (format) {
     TinyFileFormat.Json -> AmberGoldColor
     TinyFileFormat.RichDocument -> OceanTealColor
     TinyFileFormat.PlainText -> ForestGreenColor
+    TinyFileFormat.Comic -> Color(0xFF6366F1)
     TinyFileFormat.Unsupported -> CoralOrangeColor
 }
 
@@ -158,6 +166,11 @@ fun TinyNoteelusScreen(
     appLock: AppLock?,
     isDesktop: Boolean,
     macTrafficLightInset: Dp = 0.dp,
+    comicBookOpener: ComicBookOpener? = null,
+    comicReaderPreferences: ComicReaderPreferences? = null,
+    fileSaver: FileSaver? = null,
+    isWindowFullScreen: Boolean = false,
+    onToggleWindowFullScreen: (() -> Unit)? = null,
     onOpenMainNoteelus: (() -> Unit)? = null,
     onRequestCloseAll: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -216,15 +229,15 @@ fun TinyNoteelusScreen(
                         requestCloseTab(current)
                         true
                     }
-                    ev.key == Key.One -> {
+                    ev.key == Key.One && current.format != TinyFileFormat.Comic -> {
                         session.setViewMode(current.id, TinyViewMode.Rendered)
                         true
                     }
-                    ev.key == Key.Two -> {
+                    ev.key == Key.Two && current.format != TinyFileFormat.Comic -> {
                         session.setViewMode(current.id, TinyViewMode.Split)
                         true
                     }
-                    ev.key == Key.Three -> {
+                    ev.key == Key.Three && current.format != TinyFileFormat.Comic -> {
                         session.setViewMode(current.id, TinyViewMode.Source)
                         true
                     }
@@ -258,7 +271,7 @@ fun TinyNoteelusScreen(
                 onPickMoreFiles = filePicker?.let { picker ->
                     {
                         scope.launch {
-                            val picked = picker.pickFiles(IMPORTED_EXTENSIONS)
+                            val picked = picker.pickFiles(IMPORTED_EXTENSIONS + COMIC_TINY_EXTENSIONS)
                             if (picked.isNotEmpty()) session.openFiles(picked)
                         }
                     }
@@ -270,7 +283,8 @@ fun TinyNoteelusScreen(
             HorizontalDivider(thickness = 1.dp, color = Notee.colors.cardBorder)
 
             // Row 2: Slim Mode Switcher + File Actions (Save / Integrate / Integrate All)
-            if (activeTab != null) {
+            // Hidden for Comic tabs since ComicReaderOverlay provides its own full YACReader HUD.
+            if (activeTab != null && activeTab.format != TinyFileFormat.Comic) {
                 TinyActionToolbar(
                     tab = activeTab,
                     allowSplit = allowSplit,
@@ -301,6 +315,15 @@ fun TinyNoteelusScreen(
                         },
                         isTouch = !isDesktop,
                         fileStorageManager = fileStorageManager,
+                        comicBookOpener = comicBookOpener,
+                        comicReaderPreferences = comicReaderPreferences,
+                        fileSaver = fileSaver,
+                        isWindowFullScreen = isWindowFullScreen,
+                        onToggleWindowFullScreen = onToggleWindowFullScreen,
+                        canIntegrate = noteRepository != null,
+                        onIntegrateTab = { integrateTargets = listOf(activeTab) },
+                        onCloseTab = { requestCloseTab(activeTab) },
+                        onNavigateComicSibling = { delta -> session.navigateComicSibling(activeTab.id, delta) },
                         onEditText = { newText -> session.updateSourceText(activeTab.id, newText) },
                         onUndo = { session.undo(activeTab.id) },
                         onRedo = { session.redo(activeTab.id) },
@@ -504,7 +527,7 @@ private fun TinyTabChip(
         if (isActive) Notee.colors.cardBorder else Color.Transparent,
     )
     val extColor = tinyFormatAccent(tab.format)
-    val extTag = tab.extension.uppercase().take(4).ifEmpty { "TXT" }
+    val extTag = tab.displayExtension.uppercase().take(4).ifEmpty { "TXT" }
 
     Row(
         modifier = Modifier
@@ -548,7 +571,7 @@ private fun TinyTabChip(
         }
         Spacer(Modifier.width(6.dp))
         Text(
-            text = tab.fileName,
+            text = tab.displayFileName,
             style = NoteeStyle().copy(
                 fontSize = 12.sp,
                 fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
@@ -861,10 +884,21 @@ private fun TinyTabContentStage(
     effectiveMode: TinyViewMode,
     isTouch: Boolean,
     fileStorageManager: FileStorageManager?,
+    comicBookOpener: ComicBookOpener?,
+    comicReaderPreferences: ComicReaderPreferences?,
+    fileSaver: FileSaver?,
+    isWindowFullScreen: Boolean,
+    onToggleWindowFullScreen: (() -> Unit)?,
+    canIntegrate: Boolean,
+    onIntegrateTab: () -> Unit,
+    onCloseTab: () -> Unit,
+    onNavigateComicSibling: (Int) -> Unit,
     onEditText: (String) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+
     when (val load = tab.loadState) {
         TinyTabLoadState.Loading -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -919,6 +953,114 @@ private fun TinyTabContentStage(
                     )
                 }
             }
+        }
+
+        is TinyTabLoadState.ComicReady -> {
+            val progressKey = load.activePath ?: "tiny-comic-${load.activeFileName}"
+            val initialPage = remember(progressKey, comicReaderPreferences) {
+                comicReaderPreferences?.loadLocalExternalPage(progressKey) ?: 0
+            }
+            val initialBookmarks = remember(progressKey, comicReaderPreferences) {
+                comicReaderPreferences?.loadLocalExternalBookmarks(progressKey).orEmpty()
+            }
+            ComicReaderOverlay(
+                title = load.title,
+                format = load.format,
+                openSession = { _ ->
+                    val opener = comicBookOpener ?: return@ComicReaderOverlay null
+                    val activePath = load.activePath
+                    if (!activePath.isNullOrBlank()) {
+                        opener.open(activePath, load.activeFileName)
+                    } else {
+                        val src = tab.file.openRandomAccess()
+                            ?: runCatching { ByteArrayRandomAccessSource(tab.file.readBytes()) }.getOrNull()
+                            ?: return@ComicReaderOverlay null
+                        opener.openSource(src, load.format, load.activeFileName)
+                    }
+                },
+                sessionKey = progressKey,
+                preferences = comicReaderPreferences,
+                isTouch = isTouch,
+                isFullScreen = isWindowFullScreen,
+                onToggleFullScreen = onToggleWindowFullScreen,
+                onClose = onCloseTab,
+                initialPage = initialPage,
+                initialBookmarks = initialBookmarks,
+                onProgressChanged = { currentPage, _, _, bookmarks, _, _ ->
+                    comicReaderPreferences?.saveLocalExternalPage(progressKey, currentPage)
+                    comicReaderPreferences?.saveLocalExternalBookmarks(progressKey, bookmarks)
+                },
+                onSavePageImage = fileSaver?.let { saver ->
+                    { bmp, suggestedName ->
+                        scope.launch {
+                            val bytes = encodeComicBitmapToJpeg(bmp, quality = 92) ?: return@launch
+                            saver.saveFile(bytes, suggestedName, "jpg")
+                        }
+                    }
+                },
+                previousIssueTitle = load.previousSiblingName,
+                nextIssueTitle = load.nextSiblingName,
+                onOpenPreviousIssue = if (load.hasPreviousSibling) { { onNavigateComicSibling(-1) } } else null,
+                onOpenNextIssue = if (load.hasNextSibling) { { onNavigateComicSibling(1) } } else null,
+                topBarExtra = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (load.folderSiblings.size > 1 && load.siblingIndex >= 0) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        Res.string.comic_tiny_folder_position,
+                                        (load.siblingIndex + 1).toString(),
+                                        load.folderSiblings.size.toString(),
+                                    ),
+                                    style = NoteeStyle().copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.White.copy(alpha = 0.88f),
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        if (canIntegrate) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Notee.colors.accent)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button, onClick = onIntegrateTab)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Download,
+                                    contentDescription = null,
+                                    tint = Notee.colors.onAccent,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.tiny_action_integrate),
+                                    style = NoteeStyle().copy(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Notee.colors.onAccent,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         is TinyTabLoadState.Ready -> {

@@ -62,6 +62,34 @@ DOCUMENT_TYPES = [
         "CFBundleTypeExtensions": ["pdf"],
         "LSItemContentTypes": ["com.adobe.pdf"],
     },
+    {
+        "CFBundleTypeName": "Comic Book ZIP Archive",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["cbz"],
+        "LSItemContentTypes": ["public.cbz-archive", "com.noteelus.cbz"],
+    },
+    {
+        "CFBundleTypeName": "Comic Book RAR Archive",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["cbr"],
+        "LSItemContentTypes": ["public.cbr-archive", "com.noteelus.cbr"],
+    },
+    {
+        "CFBundleTypeName": "Comic Book 7-Zip Archive",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["cb7"],
+        "LSItemContentTypes": ["public.cb7-archive", "com.noteelus.cb7"],
+    },
+    {
+        "CFBundleTypeName": "Comic Book TAR Archive",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["cbt"],
+        "LSItemContentTypes": ["public.cbt-archive", "com.noteelus.cbt"],
+    },
 ]
 
 IMPORTED_UTIS = [
@@ -81,6 +109,42 @@ IMPORTED_UTIS = [
         "UTTypeTagSpecification": {
             "public.filename-extension": ["odt"],
             "public.mime-type": ["application/vnd.oasis.opendocument.text"],
+        },
+    },
+    {
+        "UTTypeIdentifier": "com.noteelus.cbz",
+        "UTTypeDescription": "Comic Book ZIP Archive",
+        "UTTypeConformsTo": ["public.archive", "public.data"],
+        "UTTypeTagSpecification": {
+            "public.filename-extension": ["cbz"],
+            "public.mime-type": ["application/vnd.comicbook+zip", "application/x-cbz"],
+        },
+    },
+    {
+        "UTTypeIdentifier": "com.noteelus.cbr",
+        "UTTypeDescription": "Comic Book RAR Archive",
+        "UTTypeConformsTo": ["public.archive", "public.data"],
+        "UTTypeTagSpecification": {
+            "public.filename-extension": ["cbr"],
+            "public.mime-type": ["application/vnd.comicbook-rar", "application/x-cbr"],
+        },
+    },
+    {
+        "UTTypeIdentifier": "com.noteelus.cb7",
+        "UTTypeDescription": "Comic Book 7-Zip Archive",
+        "UTTypeConformsTo": ["public.archive", "public.data"],
+        "UTTypeTagSpecification": {
+            "public.filename-extension": ["cb7"],
+            "public.mime-type": ["application/x-cb7"],
+        },
+    },
+    {
+        "UTTypeIdentifier": "com.noteelus.cbt",
+        "UTTypeDescription": "Comic Book TAR Archive",
+        "UTTypeConformsTo": ["public.archive", "public.data"],
+        "UTTypeTagSpecification": {
+            "public.filename-extension": ["cbt"],
+            "public.mime-type": ["application/x-cbt"],
         },
     },
 ]

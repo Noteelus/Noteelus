@@ -45,6 +45,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescr
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.feature.comic.ComicBookIcon
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.History
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.InfoCircle
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.HardDrive
@@ -471,6 +472,7 @@ private fun AttachmentDetailRow(
     val fileIcon = when (FileType.fromExtension(item.extension)) {
         FileType.PICTURE -> ActionbarIconPack.FileTypeJpg
         FileType.PDF -> ActionbarIconPack.FileTypePdf
+        FileType.COMIC -> ComicBookIcon
         else -> ActionbarIconPack.FileDescription
     }
     val statusLabel = when (item.status) {

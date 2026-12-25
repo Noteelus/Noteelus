@@ -60,6 +60,25 @@ class SealedFiles(
         }
     }
 
+    fun readAuxiliary(containerUuid: String, fileName: String): ByteArray? {
+        val path = sealedRoot / containerUuid / fileName
+        return withPathLock(path) {
+            if (!fileSystem.exists(path)) return@withPathLock null
+            runCatching { fileSystem.read(path) { readByteArray() } }.getOrNull()
+        }
+    }
+
+    fun writeAuxiliary(containerUuid: String, fileName: String, bytes: ByteArray) {
+        val dir = sealedRoot / containerUuid
+        val path = dir / fileName
+        withPathLock(path) {
+            fileSystem.createDirectories(dir)
+            val tmp = dir / "$fileName.part"
+            fileSystem.write(tmp) { write(bytes) }
+            fileSystem.atomicMove(tmp, path)
+        }
+    }
+
     private suspend inline fun <T> withPathMutex(path: Path, block: () -> T): T {
         val entry = pathLocksGuard.withLock {
             pathLocks.getOrPut(path) { PathLockEntry() }.also { it.waiters++ }

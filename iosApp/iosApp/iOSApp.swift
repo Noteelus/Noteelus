@@ -3,6 +3,10 @@ import ComposeApp
 
 @main
 struct iOSApp: App {
+    init() {
+        MainViewControllerKt.registerIosNativeComicArchiveBridge(bridge: IosComicArchiveBridge())
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

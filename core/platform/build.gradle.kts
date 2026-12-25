@@ -7,6 +7,18 @@ plugins {
 
 kotlin {
     sourceSets {
+        val nonWebMain = getByName("nonWebMain")
+        val jvmSharedMain = create("jvmSharedMain") {
+            dependsOn(nonWebMain)
+            dependencies {
+                implementation(libs.commons.compress)
+                implementation(libs.tukaani.xz)
+                implementation(libs.unrar5j)
+            }
+        }
+        getByName("desktopMain").dependsOn(jvmSharedMain)
+        androidMain.get().dependsOn(jvmSharedMain)
+
         commonMain.dependencies {
             implementation(projects.core.common)
             implementation(projects.core.resources)

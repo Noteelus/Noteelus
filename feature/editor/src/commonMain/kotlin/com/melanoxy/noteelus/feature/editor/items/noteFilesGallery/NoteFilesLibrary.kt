@@ -75,7 +75,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.platform.AudioWaveform
+import com.melanoxy.noteelus.core.platform.ComicBookOpener
+import com.melanoxy.noteelus.core.platform.ComicBookSession
+import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.core.platform.ComicPageImage
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.decodeComicBookmarks
+import com.melanoxy.noteelus.feature.comic.ComicBookIcon
+import com.melanoxy.noteelus.feature.comic.ComicCardProgress
+import com.melanoxy.noteelus.feature.comic.ComicReaderPreferences
+import com.melanoxy.noteelus.feature.comic.ComicReadingDirection
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.GalleryKind
 import com.melanoxy.noteelus.data.notes.services.GalleryNote
@@ -142,6 +153,9 @@ import com.melanoxy.noteelus.core.resources.gallery_library_status_orphan
 import com.melanoxy.noteelus.core.resources.gallery_library_status_standalone
 import com.melanoxy.noteelus.core.resources.gallery_library_status_trash_only
 import com.melanoxy.noteelus.core.resources.gallery_library_used_in_count
+import com.melanoxy.noteelus.core.resources.comic_add_to_library
+import com.melanoxy.noteelus.core.resources.comic_remove_from_library
+import com.melanoxy.noteelus.core.resources.gallery_tag_comics
 import com.melanoxy.noteelus.core.resources.gallery_tag_corrupted
 import com.melanoxy.noteelus.core.resources.gallery_tag_drive_duplicates
 import com.melanoxy.noteelus.core.resources.gallery_tag_no_legend
@@ -235,6 +249,12 @@ class GalleryMediaActions(
     val viewsPdfItself: Boolean = false,
     val pdfInfoOf: suspend (NoteeAttachedFile) -> PdfDocumentInfo? = { null },
     val pdfPageOf: suspend (NoteeAttachedFile, Int, Int) -> PdfPageImage? = { _, _, _ -> null },
+    val viewsComicItself: Boolean = false,
+    val comicOpener: ComicBookOpener? = null,
+    val comicStateRepository: ComicStateRepository? = null,
+    val comicReaderPreferences: ComicReaderPreferences? = null,
+    val openComicSession: (suspend (GalleryFile, onDownloadProgress: (Float?) -> Unit) -> ComicBookSession?)? = null,
+    val comicCoverPosterPathOf: (suspend (GalleryFile) -> String?)? = null,
 )
 
 // The library on screen: the gallery's dialog with what the library adds. It goes when an encrypted
@@ -295,7 +315,7 @@ fun NoteFilesLibraryDialog(
 // kind, what its name and lines say, plus diagnostic status tags (unused remnants, corrupted/missing,
 // Drive duplicates, online-only).
 enum class GalleryTag {
-    Pictures, Videos, Sounds, Others, Gif, Pdf, NoLegend, Sealed, Unused, Corrupted, DriveDuplicates, OnlineOnly;
+    Pictures, Videos, Sounds, Others, Gif, Pdf, Comics, NoLegend, Sealed, Unused, Corrupted, DriveDuplicates, OnlineOnly;
 
     fun holdsFor(file: GalleryFile): Boolean = when (this) {
         Pictures -> file.kind == GalleryKind.Picture || file.kind == GalleryKind.Gif
@@ -304,6 +324,7 @@ enum class GalleryTag {
         Others -> file.kind == GalleryKind.Other
         Gif -> file.kind == GalleryKind.Gif
         Pdf -> file.extension.equals("pdf", ignoreCase = true)
+        Comics -> FileType.fromExtension(file.extension) == FileType.COMIC
         // No words were written for it: no legend that says more than its name, no description
         NoLegend -> !file.hasWords
         Sealed -> file.isSealed
@@ -320,7 +341,7 @@ enum class GalleryTag {
             Pictures, Gif -> Pictures
             Videos -> Videos
             Sounds -> Sounds
-            Others, Pdf -> Others
+            Others, Pdf, Comics -> Others
             NoLegend, Sealed, Unused, Corrupted, DriveDuplicates, OnlineOnly -> null
         }
 
@@ -345,6 +366,7 @@ private fun labelOf(tag: GalleryTag): StringResource = when (tag) {
     GalleryTag.Others -> Res.string.gallery_filter_others
     GalleryTag.Gif -> Res.string.gallery_badge_gif
     GalleryTag.Pdf -> Res.string.gallery_tag_pdf
+    GalleryTag.Comics -> Res.string.gallery_tag_comics
     GalleryTag.NoLegend -> Res.string.gallery_tag_no_legend
     GalleryTag.Sealed -> Res.string.gallery_tag_sealed
     GalleryTag.Unused -> Res.string.gallery_tag_unused
@@ -360,6 +382,7 @@ private fun glyphOf(tag: GalleryTag): ImageVector = when (tag) {
     GalleryTag.Others -> ActionbarIconPack.FileDescription
     GalleryTag.Gif -> GifIcon
     GalleryTag.Pdf -> ActionbarIconPack.FileTypePdf
+    GalleryTag.Comics -> ComicBookIcon
     GalleryTag.NoLegend -> NoLegendIcon
     GalleryTag.Sealed -> ActionbarIconPack.Lock
     GalleryTag.Unused -> UnusedIcon
@@ -663,6 +686,50 @@ internal fun LibraryBottom(
             }
         }
     }
+    val comicRepo = media?.comicStateRepository
+    val comicStatesMap = comicRepo?.states?.collectAsState()?.value.orEmpty()
+    val pdfComicScope = rememberCoroutineScope()
+    val isSinglePdfInComicLib = singleFile != null && comicStatesMap[singleFile.storedName]?.isComicPdf == true
+    val comicTint = if (Notee.colors.isDark) Color(0xFF818CF8) else Color(0xFF4338CA)
+    val togglePdfComicLibraryBtn: (@Composable (Modifier) -> Unit)? =
+        if (singleFile != null && singleFile.extension.equals("pdf", ignoreCase = true) && comicRepo != null) {
+            { modifier ->
+                OutlinedButton(
+                    onClick = {
+                        pdfComicScope.launch {
+                            comicRepo.setPdfInComicLibrary(
+                                storedName = singleFile.storedName,
+                                included = !isSinglePdfInComicLib,
+                                sealedContainerUuid = if (singleFile.isSealed) singleFile.containerUuid else null,
+                            )
+                        }
+                    },
+                    modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
+                    shape = RoundedCornerShape(CornerShapeInSize),
+                    border = BorderStroke(1.dp, comicTint.copy(alpha = if (isSinglePdfInComicLib) 0.7f else 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isSinglePdfInComicLib) comicTint.copy(alpha = 0.12f).compositeOver(Notee.colors.dialogBg)
+                        else Notee.colors.insetBg.compositeOver(Notee.colors.dialogBg),
+                        contentColor = if (isSinglePdfInComicLib) comicTint else Notee.colors.textDefault,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                ) {
+                    Icon(
+                        imageVector = ComicBookIcon,
+                        contentDescription = null,
+                        tint = comicTint,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(
+                            if (isSinglePdfInComicLib) Res.string.comic_remove_from_library else Res.string.comic_add_to_library,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else null
     val filterFrom: (@Composable (Modifier) -> Unit)? =
         if (canFilterFrom(chosen, searchesFilesByMeaning())) { modifier -> ViewFilterButton(state, chosen, modifier) } else null
     val add: (@Composable (Modifier) -> Unit)? = if (goes.isNotEmpty()) {
@@ -701,7 +768,7 @@ internal fun LibraryBottom(
             }
         } else null
 
-    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, deleteStandaloneBtn, filterFrom, openSingle, add)
+    val actions = listOfNotNull(cleanDuplicatesBtn, deleteRemnantsBtn, deleteStandaloneBtn, filterFrom, togglePdfComicLibraryBtn, openSingle, add)
     if (isNarrow) Column(around) {
         what(Modifier.fillMaxWidth())
         if (actions.isNotEmpty()) Row(
@@ -896,7 +963,11 @@ internal fun opensLarge(file: GalleryFile, media: GalleryMediaActions? = null): 
     return when (file.kind) {
         GalleryKind.Picture, GalleryKind.Gif -> true
         GalleryKind.Video, GalleryKind.Sound -> media != null
-        GalleryKind.Other -> file.extension.equals("pdf", ignoreCase = true) && media?.viewsPdfItself == true
+        GalleryKind.Other -> when {
+            file.extension.equals("pdf", ignoreCase = true) -> media?.viewsPdfItself == true
+            FileType.fromExtension(file.extension) == FileType.COMIC -> media?.viewsComicItself == true
+            else -> false
+        }
     }
 }
 
@@ -926,6 +997,7 @@ internal fun libraryLargeEntries(
         galleryFile.kind == GalleryKind.Video -> NoteeLargeKind.Video
         galleryFile.kind == GalleryKind.Sound -> NoteeLargeKind.Audio
         galleryFile.extension.equals("pdf", ignoreCase = true) -> NoteeLargeKind.Pdf
+        FileType.fromExtension(galleryFile.extension) == FileType.COMIC -> NoteeLargeKind.Comic
         else -> NoteeLargeKind.Picture
     }
     val uiState = when {
@@ -974,6 +1046,41 @@ internal fun libraryLargeEntries(
             pdfInfoOf = { f -> media?.pdfInfoOf?.invoke(f) },
             pdfPageOf = { f, page, width -> media?.pdfPageOf?.invoke(f, page, width) },
             viewsPdfItself = media?.viewsPdfItself == true,
+            viewsComicItself = media?.viewsComicItself == true,
+            openComicSession = { _, onProg -> media?.openComicSession?.invoke(galleryFile, onProg) },
+            comicReaderPreferences = media?.comicReaderPreferences,
+            onEmailAttachment = emailAction,
+            lanPeers = lanPeers,
+            onSendToLanPeer = lanSendAction,
+            onShareByLink = linkAction,
+        )
+        FileType.fromExtension(galleryFile.extension) == FileType.COMIC -> NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.Comic,
+            files = listOf(attached),
+            onOpen = { f -> media?.onOpenFile?.invoke(f) },
+            viewsComicItself = media?.viewsComicItself == true,
+            openComicSession = { _, onProg -> media?.openComicSession?.invoke(galleryFile, onProg) },
+            comicReaderPreferences = media?.comicReaderPreferences,
+            comicProgressOf = { _ ->
+                media?.comicStateRepository?.currentStateOf(galleryFile.storedName)?.let { s ->
+                    ComicCardProgress(
+                        currentPage = s.currentPage,
+                        pageCount = s.pageCount,
+                        isRead = s.isRead,
+                        bookmarks = decodeComicBookmarks(s.bookmarksJson),
+                        isComicPdf = s.isComicPdf,
+                        titleOverride = s.titleOverride,
+                        seriesOverride = s.seriesOverride,
+                        issueNumberOverride = s.issueNumberOverride,
+                        readingDirectionOverride = when (s.readingDirectionOverride) {
+                            "RTL" -> ComicReadingDirection.RTL
+                            "LTR" -> ComicReadingDirection.LTR
+                            else -> null
+                        },
+                        doublePageOffsetOverride = s.doublePageOffsetOverride,
+                    )
+                }
+            },
             onEmailAttachment = emailAction,
             lanPeers = lanPeers,
             onSendToLanPeer = lanSendAction,

@@ -43,6 +43,13 @@ class FileTypeTest {
     }
 
     @Test
+    fun comicsAreKnownByTheirExtension() {
+        listOf("cbz", "cbr", "cb7", "cbt", "CBZ", "CbR").forEach {
+            assertEquals(FileType.COMIC, FileType.fromExtension(it), it)
+        }
+    }
+
+    @Test
     fun anythingElseIsAFile() {
         listOf("zip", "txt", "", "jpg.exe", " jpg").forEach {
             assertEquals(FileType.RAW, FileType.fromExtension(it), "'$it'")

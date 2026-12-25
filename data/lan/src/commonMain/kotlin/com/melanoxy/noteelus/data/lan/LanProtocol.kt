@@ -154,6 +154,24 @@ data class LanDeletedDto(
 )
 
 @Serializable
+data class LanComicStateDto(
+    val storedName: String,
+    val currentPage: Int = 0,
+    val pageCount: Int = 0,
+    val isRead: Boolean = false,
+    val lastReadAt: Long = 0L,
+    val bookmarks: List<Int> = emptyList(),
+    val isComicPdf: Boolean = false,
+    val titleOverride: String? = null,
+    val seriesOverride: String? = null,
+    val issueNumberOverride: String? = null,
+    val readingDirectionOverride: String? = null,
+    val doublePageOffsetOverride: Int? = null,
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+)
+
+@Serializable
 sealed interface LanMessage {
     @Serializable
     @SerialName("hello")
@@ -239,6 +257,7 @@ sealed interface LanMessage {
         val notes: List<LanNoteDto> = emptyList(),
         val deleted: List<LanDeletedDto> = emptyList(),
         val roomMetaUpdatedAtMillis: Long = 0L,
+        val comicStates: List<LanComicStateDto> = emptyList(),
     ) : LanMessage
 
     @Serializable
@@ -281,6 +300,7 @@ sealed interface LanMessage {
         val deleted: List<LanDeletedDto> = emptyList(),
         val senderDeviceId: String,
         val roomMetaUpdatedAtMillis: Long = 0L,
+        val comicStates: List<LanComicStateDto> = emptyList(),
     ) : LanMessage
 
     @Serializable
@@ -404,3 +424,39 @@ fun encodeLanBeacon(beacon: LanBeacon): ByteArray =
 fun decodeLanBeacon(bytes: ByteArray): LanBeacon? = runCatching {
     lanJson.decodeFromString(LanBeacon.serializer(), bytes.decodeToString())
 }.getOrNull()
+
+internal fun LanComicStateDto.toComicDto() =
+    com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingStateDto(
+        storedName = storedName,
+        currentPage = currentPage,
+        pageCount = pageCount,
+        isRead = isRead,
+        lastReadAt = lastReadAt,
+        bookmarks = bookmarks,
+        isComicPdf = isComicPdf,
+        titleOverride = titleOverride,
+        seriesOverride = seriesOverride,
+        issueNumberOverride = issueNumberOverride,
+        readingDirectionOverride = readingDirectionOverride,
+        doublePageOffsetOverride = doublePageOffsetOverride,
+        updatedAt = updatedAt,
+        deletedAt = deletedAt,
+    )
+
+internal fun com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingStateDto.toLanComicDto() =
+    LanComicStateDto(
+        storedName = storedName,
+        currentPage = currentPage,
+        pageCount = pageCount,
+        isRead = isRead,
+        lastReadAt = lastReadAt,
+        bookmarks = bookmarks,
+        isComicPdf = isComicPdf,
+        titleOverride = titleOverride,
+        seriesOverride = seriesOverride,
+        issueNumberOverride = issueNumberOverride,
+        readingDirectionOverride = readingDirectionOverride,
+        doublePageOffsetOverride = doublePageOffsetOverride,
+        updatedAt = updatedAt,
+        deletedAt = deletedAt,
+    )

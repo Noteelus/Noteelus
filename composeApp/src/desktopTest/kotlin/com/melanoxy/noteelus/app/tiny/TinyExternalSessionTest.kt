@@ -2,7 +2,9 @@ package com.melanoxy.noteelus.app.tiny
 
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.core.filekit.core.PlatformFile
+import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.feature.tiny.TinyExternalSession
+import com.melanoxy.noteelus.feature.tiny.TinyFileFormat
 import com.melanoxy.noteelus.feature.tiny.TinyTabLoadState
 import com.melanoxy.noteelus.app.editor.EditorTestApp
 import kotlinx.coroutines.flow.first
@@ -10,6 +12,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -176,5 +180,63 @@ class TinyExternalSessionTest {
             .associate { it.title to it.content }
         assertEquals("# Plan\n\nAdded in Tiny Noteelus", notes["plan"])
         assertEquals("```json\n{\n  \"ok\": true\n}\n```", notes["data"])
+    }
+
+    @Test
+    fun openingExternalComicDiscoversSortedSiblingsNavigatesAndIntegratesIntoLibrary() = runBlocking {
+        val (folder, _) = app.folder("Comics")
+        val comicsDir = File(tempDir.root, "Series").apply { mkdirs() }
+        fun writeDummyCbz(name: String): File = File(comicsDir, name).apply {
+            ZipOutputStream(outputStream()).use { zos ->
+                zos.putNextEntry(ZipEntry("page01.png"))
+                zos.write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+                zos.closeEntry()
+            }
+        }
+        val t10 = writeDummyCbz("Tome 10.cbz")
+        val t2 = writeDummyCbz("Tome 2.cbz")
+        val t1 = writeDummyCbz("Tome 1.cbz")
+        File(comicsDir, "notes.txt").writeText("ignored")
+
+        val session = TinyExternalSession(fileStorageManager = app.fileStorageManager)
+        session.openFiles(listOf(PlatformFile(t2)))
+
+        val tabId = session.state.value.tabs.single().id
+        waitReady(session, tabId)
+
+        val tab = session.state.value.tabs.single()
+        assertEquals(TinyFileFormat.Comic, tab.format)
+        assertTrue(tab.canIntegrate)
+        val comic = assertIs<TinyTabLoadState.ComicReady>(tab.loadState)
+        assertEquals(ComicFormat.CBZ, comic.format)
+        assertEquals(listOf(t1.absolutePath, t2.absolutePath, t10.absolutePath), comic.folderSiblings)
+        assertEquals(1, comic.siblingIndex)
+        assertEquals("Tome 1.cbz", comic.previousSiblingName)
+        assertEquals("Tome 10.cbz", comic.nextSiblingName)
+
+        // Step forward to Tome 10 in the same folder
+        session.navigateComicSibling(tabId, +1)
+        val stepped = assertIs<TinyTabLoadState.ComicReady>(session.state.value.tabs.single().loadState)
+        assertEquals(2, stepped.siblingIndex)
+        assertEquals("Tome 10.cbz", stepped.activeFileName)
+        assertFalse(stepped.hasNextSibling)
+        assertTrue(stepped.hasPreviousSibling)
+
+        // Integrate the comic into Noteelus -> creates a note referencing the stored .cbz attachment
+        val summary = session.integrateTabs(
+            tabIds = listOf(tabId),
+            targetSpaceId = folder.spaceId,
+            targetPlace = NotePlace.Folder(folder.id),
+            noteRepository = app.noteRepository,
+            noteFiles = app.noteFiles,
+            noteeManager = null,
+        )
+        assertTrue(summary.isSuccess)
+        assertEquals(1, summary.importedNotes)
+        assertFalse(session.hasOpenTabs)
+
+        val created = app.noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first().single()
+        assertEquals("Tome 10", created.title)
+        assertTrue(created.content.startsWith("![Tome 10](") && created.content.endsWith(".cbz)"))
     }
 }

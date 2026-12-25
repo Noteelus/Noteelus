@@ -17,6 +17,7 @@ kotlin {
             implementation(projects.data.lan)
             implementation(projects.feature.shell)
             implementation(projects.feature.whiteboard)
+            implementation(projects.feature.comic)
             implementation(libs.coil.compose)
             implementation(libs.navigationevent.compose)
         }

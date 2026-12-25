@@ -389,6 +389,17 @@ fun App(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .safeDrawingPadding(),
                 ) {
+                    val tinyComicOpener = remember(lockScope) {
+                        lockScope.getOrNull<com.melanoxy.noteelus.core.platform.ComicBookOpener>()
+                    }
+                    val tinyComicPrefs = remember(lockScope) {
+                        lockScope.getOrNull<com.melanoxy.noteelus.core.common.DeviceSettings>()?.let {
+                            com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it)
+                        }
+                    }
+                    val tinyFileSaver = remember(lockScope) {
+                        lockScope.getOrNull<com.melanoxy.noteelus.core.platform.FileSaver>()
+                    }
                     TinyNoteelusScreen(
                         session = tinyExternalSession,
                         noteRepository = noteRepository,
@@ -398,6 +409,9 @@ fun App(
                         filePicker = filePicker,
                         appLock = appLock,
                         isDesktop = false,
+                        comicBookOpener = tinyComicOpener,
+                        comicReaderPreferences = tinyComicPrefs,
+                        fileSaver = tinyFileSaver,
                         onRequestCloseAll = {
                             if (tinyState.hasUnsavedDiskEdits) {
                                 confirmCloseMobileTiny = true

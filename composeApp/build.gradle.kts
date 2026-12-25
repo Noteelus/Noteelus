@@ -44,11 +44,13 @@ val driveSecretSource = tasks.register<DriveSecretSource>("driveSecretSource") {
     outputDir.set(layout.buildDirectory.dir("generated/driveSecret/kotlin"))
 }
 
-// Fetches pinned @sqlite.org/sqlite-wasm and pdfjs-dist static browser assets into build/ so
-// third-party binaries are never committed to the private git repo.
+// Fetches pinned @sqlite.org/sqlite-wasm, pdfjs-dist, and 7z-wasm static browser assets into
+// build/ so third-party binaries are never committed to the private git repo.
 abstract class DownloadWebVendorAssets : DefaultTask() {
     @get:Input abstract val sqliteWasmVersion: Property<String>
     @get:Input abstract val pdfJsVersion: Property<String>
+    @get:Input abstract val sevenZipWasmVersion: Property<String>
+    @get:Input abstract val sevenZipWasmSha256: Property<String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction
@@ -57,17 +59,24 @@ abstract class DownloadWebVendorAssets : DefaultTask() {
         out.deleteRecursively()
         val sqliteDir = out.resolve("vendor/sqlite").apply { mkdirs() }
         val pdfDir = out.resolve("vendor/pdfjs").apply { mkdirs() }
+        val sevenZipDir = out.resolve("vendor/sevenzip").apply { mkdirs() }
         val script = """
-            import urllib.request, tarfile, io, os, sys
-            sqlite_ver, pdf_ver, sqlite_out, pdf_out = sys.argv[1:5]
-            def extract(url, prefix, dest, skip_names=()):
+            import hashlib, urllib.request, tarfile, io, os, sys
+            sqlite_ver, pdf_ver, sevenz_ver, sevenz_sha256, sqlite_out, pdf_out, sevenz_out = sys.argv[1:8]
+            def extract(url, prefix, dest, skip_names=(), keep_names=None, expected_sha256=None):
                 data = urllib.request.urlopen(url, timeout=60).read()
+                if expected_sha256:
+                    actual = hashlib.sha256(data).hexdigest()
+                    if actual != expected_sha256:
+                        raise RuntimeError(f"SHA-256 mismatch for {url}: expected {expected_sha256}, got {actual}")
                 with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
                     for m in tf.getmembers():
                         if not m.isfile() or not m.name.startswith(prefix):
                             continue
                         rel = m.name[len(prefix):]
                         if "/" in rel or rel in skip_names or rel.endswith(".map"):
+                            continue
+                        if keep_names is not None and rel not in keep_names:
                             continue
                         target = os.path.join(dest, rel)
                         with tf.extractfile(m) as src, open(target, "wb") as dst:
@@ -84,13 +93,23 @@ abstract class DownloadWebVendorAssets : DefaultTask() {
                 pdf_out,
                 skip_names=(),
             )
+            extract(
+                f"https://registry.npmjs.org/7z-wasm/-/7z-wasm-{sevenz_ver}.tgz",
+                "package/",
+                sevenz_out,
+                keep_names=("7zz.es6.js", "7zz.wasm"),
+                expected_sha256=sevenz_sha256,
+            )
         """.trimIndent()
         val proc = ProcessBuilder(
             "python3", "-c", script,
             sqliteWasmVersion.get(),
             pdfJsVersion.get(),
+            sevenZipWasmVersion.get(),
+            sevenZipWasmSha256.get(),
             sqliteDir.absolutePath,
             pdfDir.absolutePath,
+            sevenZipDir.absolutePath,
         ).inheritIO().start()
         val code = proc.waitFor()
         check(code == 0) { "Failed to download web vendor assets (exit $code)" }
@@ -100,6 +119,8 @@ abstract class DownloadWebVendorAssets : DefaultTask() {
 val downloadWebVendorAssets = tasks.register<DownloadWebVendorAssets>("downloadWebVendorAssets") {
     sqliteWasmVersion.set("3.55.0-build1")
     pdfJsVersion.set("6.5.438")
+    sevenZipWasmVersion.set("1.2.0")
+    sevenZipWasmSha256.set("add07182a789aec966837acb4d75bf97ca8d322f046016d4abc1f4153746e997")
     outputDir.set(layout.buildDirectory.dir("generated/webVendorResources"))
 }
 
@@ -160,6 +181,7 @@ kotlin {
             implementation(projects.data.mcp)
             implementation(projects.feature.shell)
             implementation(projects.feature.whiteboard)
+            implementation(projects.feature.comic)
             implementation(projects.feature.pane)
             implementation(projects.feature.editor)
             implementation(projects.feature.keychain)

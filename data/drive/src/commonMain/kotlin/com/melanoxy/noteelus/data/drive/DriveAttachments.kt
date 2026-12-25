@@ -867,7 +867,7 @@ internal class DriveAttachments(
                     if (isFileActivelyPlaying(storedName ?: uuid)) continue
                     if (storedName != null &&
                         capture != null &&
-                        FileType.fromExtension(storedName.substringAfterLast('.', "")) == FileType.VIDEO &&
+                        FileType.fromExtension(storedName.substringAfterLast('.', "")) in setOf(FileType.VIDEO, FileType.COMIC) &&
                         !files.exists(files.sealedPosterOf(row.uuid, uuid))
                     ) {
                         vault?.shownPathOf(row.uuid, storedName)?.let { shown ->
@@ -1531,7 +1531,7 @@ internal class DriveAttachments(
             val localSize = storage.fileSize(pathOf(name)) ?: continue
             if (driveFile.size != null && localSize != driveFile.size) continue
             captureVideoPoster?.let { capture ->
-                if (FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO &&
+                if (FileType.fromExtension(name.substringAfterLast('.', "")) in setOf(FileType.VIDEO, FileType.COMIC) &&
                     !runCatching { storage.posterFileExists(name) }.getOrDefault(false)
                 ) {
                     runCatching { capture(pathOf(name), name) }
@@ -2113,7 +2113,7 @@ internal class DriveAttachments(
             if (!confirmedOnDrive) return false
             val capture = captureVideoPoster
             if (capture != null &&
-                FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO &&
+                FileType.fromExtension(name.substringAfterLast('.', "")) in setOf(FileType.VIDEO, FileType.COMIC) &&
                 !runCatching { storage.posterFileExists(name) }.getOrDefault(false)
             ) {
                 runCatching { capture(pathOf(name), name) }
@@ -2200,7 +2200,7 @@ internal class DriveAttachments(
                 updateSealedRemoteAttachments { it + (name to DriveAttachmentInfo(name, confirmedFile.size)) }
                 val capture = captureVideoPoster
                 if (capture != null &&
-                    FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO &&
+                    FileType.fromExtension(name.substringAfterLast('.', "")) in setOf(FileType.VIDEO, FileType.COMIC) &&
                     !files.exists(files.sealedPosterOf(row.uuid, fileUuid))
                 ) {
                     vault.shownPathOf(row.uuid, name)?.let { shown ->
