@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.feature.pane.PaneNoteHeaderController
 import com.melanoxy.noteelus.feature.pane.PanePiece
 import com.melanoxy.noteelus.feature.pane.PanePieceTarget
 import com.melanoxy.noteelus.feature.pane.PanePlace
+import com.melanoxy.noteelus.feature.pane.toPanePlace
 import com.melanoxy.noteelus.feature.pane.PlacedParagraph
 import com.melanoxy.noteelus.feature.pane.currentBlockOf
 import com.melanoxy.noteelus.feature.pane.isANoteWithNoBlock
@@ -314,6 +315,7 @@ import com.melanoxy.noteelus.core.notee.format.toggleTextColor
 import com.melanoxy.noteelus.core.notee.format.toggleUnderline
 import com.melanoxy.noteelus.feature.pane.PrettyFormatTool
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneInsertionTarget
 import com.melanoxy.noteelus.core.notee.isUnknownNoteeComponent
 import com.melanoxy.noteelus.core.notee.noteeDirectiveAt
 import com.melanoxy.noteelus.core.notee.noteeFieldValueOf
@@ -1574,6 +1576,16 @@ class CompositionViewModel(
         onMovePiece = ::movePiece,
         paneBuiltText = { sourceStarts.text },
         onInsertBlock = ::insertAfterItem,
+        onInsertBlockAtCursor = { kind, fallbackItemKey, openEndParagraph ->
+            val focused = focusedInsertionPlace()
+            if (focused != null) {
+                insertAtPlace(focused, kind, focusInPane = kind.startsWithText)
+            } else if (kind == PaneInsertKind.Text) {
+                openEndParagraph()
+            } else {
+                insertAfterItem(fallbackItemKey, kind)
+            }
+        },
         onFormatPaneTool = ::applyPaneFormatTool,
         onDeleteBlock = ::deleteItem,
         isOneBlock = ::isOneBlock,
@@ -1828,16 +1840,35 @@ class CompositionViewModel(
         })
     }
 
+    // Where the active pane cursor writes right now (committing any IME composition first), or null
+    // when no text in the pane currently has focus.
+    fun focusedInsertionPlace(): PanePlace? {
+        val state = noteEditorSession.editorStateFlow.value
+        val focus = noteEditorSession.paneFocus?.takeIf { it.bufferId == state.bufferId } ?: return null
+        return focus.captureInsertionTarget()?.toPanePlace()
+    }
+
     // The + under an item: what the toolbar writes for this kind, after the item's part. The words
     // to type over are read first, in the app's language. With focusInPane, the new block's text
     // takes the caret in the pane once it is built there, where the editor would select it
     private fun insertAfterItem(itemKey: String?, kind: PaneInsertKind, focusInPane: Boolean = false) {
         val place = placeAfter(itemKey) ?: return
+        insertAtPlace(place, kind, focusInPane = focusInPane, clearPlacedKey = itemKey)
+    }
+
+    fun insertAtPlace(
+        place: PanePlace,
+        kind: PaneInsertKind,
+        focusInPane: Boolean = false,
+        clearPlacedKey: String? = null,
+    ) {
         viewModelScope.launch {
             val words = kind.words.map { getString(it) }
             val write = kind.toolbarWrite(words) ?: return@launch
             if (!noteEditorSession.writePaneInsert(place, write)) return@launch
-            if (placedParagraph.value?.item?.key == itemKey) placedParagraph.value = null
+            if (clearPlacedKey == null || placedParagraph.value?.item?.key == clearPlacedKey) {
+                placedParagraph.value = null
+            }
             if (!focusInPane) return@launch
             val written = noteEditorSession.editorStateFlow.value.takeIf { it.bufferId == place.bufferId }?.textFieldValue ?: return@launch
             var at = written.selection.min
@@ -1855,6 +1886,10 @@ class CompositionViewModel(
     fun insertInPane(itemKey: String?, kind: PaneInsertKind) {
         if (kind == PaneInsertKind.Text && itemKey != null && openParagraphAt(itemKey, after = true)) return
         insertAfterItem(itemKey, kind, focusInPane = true)
+    }
+
+    fun insertInPaneAt(place: PanePlace, kind: PaneInsertKind) {
+        insertAtPlace(place, kind, focusInPane = true)
     }
 
     // The block the + of a phone just wrote: where it starts in the note as written, until the pane
@@ -2603,6 +2638,9 @@ class CompositionViewModel(
                                                 NOTEE_HEADER_ROW -> block.columns.getOrNull(column)?.header?.start ?: block.start
                                                 else -> block.rows.getOrNull(row)?.cells?.getOrNull(column)?.start ?: block.start
                                             }
+                                        },
+                                        captureInsertionTarget = calls.of0(key, "capture insert") {
+                                            captureInsertionTargetForPart(bufferId, block.start)
                                         },
                                     ),
                                     menuKey = key,
@@ -4472,6 +4510,23 @@ class CompositionViewModel(
                     else if (inside) insertInsideSection(end.bufferId, range, anchor, function)
                     else insertNextToPicture(end.bufferId, range, anchor, after, function)
                 },
+                captureInsertionTarget = { expected, line ->
+                    if (expected != null) {
+                        toolbar.captureInsertionTarget?.invoke(expected, line)
+                    } else {
+                        val state = noteEditorSession.editorStateFlow.value
+                        val text = state.textFieldValue.text
+                        if (state.bufferId == end.bufferId && !isNoteeOfANewerVersion(text) && text.startsWith(anchor, range.first)) {
+                            PaneInsertionTarget.Block(
+                                bufferId = end.bufferId,
+                                text = text,
+                                range = range,
+                                before = !after && !inside,
+                                inside = inside,
+                            )
+                        } else null
+                    }
+                },
                 onFocus = toolbar.onFocus,
                 fieldNames = toolbar.fieldNames,
                 sourceOffsetOf = toolbar.sourceOffsetOf,
@@ -4628,6 +4683,9 @@ class CompositionViewModel(
             insertAfterBlock(bufferId, expected, function)
         },
         insertAfterLine = insertAfterLine,
+        captureInsertionTarget = calls.of2(owner, "${prefix}capture insert") { expected: NoteePaneBlock?, line: Int ->
+            captureInsertionTargetForBlock(bufferId, expected, line, canSplitAtLine = insertAfterLine != null)
+        },
         onFocus = ::onToolbarFocus,
         takesMarks = takesMarks,
         fieldNames = calls.of0(owner, "${prefix}field names") { shown.fieldNames() },
@@ -4687,6 +4745,67 @@ class CompositionViewModel(
         }
     }
 
+    private fun nonLastParagraphLineEnd(text: String, blockStart: Int, current: String, line: Int): Int? {
+        var end = blockStart
+        var seen = 0
+        while (end < blockStart + current.length) {
+            if (text[end] == '\n') {
+                if (seen == line) break
+                seen++
+            }
+            end++
+        }
+        if (end >= blockStart + current.trimEnd('\n', '\r').length) return null
+        return if (end > blockStart && text[end - 1] == '\r') end - 1 else end
+    }
+
+    private fun captureInsertionTargetForBlock(
+        bufferId: Long,
+        block: NoteePaneBlock?,
+        line: Int,
+        canSplitAtLine: Boolean,
+    ): PaneInsertionTarget? {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId || isNoteeOfANewerVersion(text)) return null
+        return when {
+            block == null -> {
+                if (isANoteWithNoBlock(text)) PaneInsertionTarget.EmptyNote(bufferId, text)
+                else {
+                    val last = parseNoteeBlocks(text).lastOrNull { it !is NoteeBlock.Blank }
+                        ?: return PaneInsertionTarget.EmptyNote(bufferId, text)
+                    PaneInsertionTarget.Block(bufferId, text, last.start until last.end)
+                }
+            }
+            block.text.isEmpty() -> {
+                if (isANoteWithNoBlock(text)) PaneInsertionTarget.EmptyNote(bufferId, text)
+                else if (block.start in noteeFirstLineStart(text)..text.length &&
+                    isNoteeLineStart(text, block.start) &&
+                    isNoteeLineEnd(text, block.start)
+                ) {
+                    PaneInsertionTarget.EmptyLine(bufferId, text, block.start)
+                } else null
+            }
+            else -> {
+                val current = currentBlockOf(text, block, owned = null) ?: return null
+                val part = noteeBlockAt(parseNoteeBlocks(text), block.start) ?: return null
+                if (canSplitAtLine && part is NoteeBlock.Paragraph) {
+                    val lineEnd = nonLastParagraphLineEnd(text, block.start, current, line)
+                    if (lineEnd != null) return PaneInsertionTarget.AfterLine(bufferId, text, lineEnd)
+                }
+                PaneInsertionTarget.Block(bufferId, text, part.start until part.end)
+            }
+        }
+    }
+
+    private fun captureInsertionTargetForPart(bufferId: Long, start: Int): PaneInsertionTarget? {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId || isNoteeOfANewerVersion(text)) return null
+        val part = noteeBlockAt(parseNoteeBlocks(text), start) ?: return null
+        return PaneInsertionTarget.Block(bufferId, text, part.start until part.end)
+    }
+
     // Files pasted with the caret on a line of a paragraph that is not its last: a block of their own
     // right under that line, as one step of Annuler. False when the note no longer holds the
     // paragraph there, or the caret is on its last line, which insertAfterBlock writes after
@@ -4696,18 +4815,7 @@ class CompositionViewModel(
         if (state.bufferId != bufferId || isNoteeOfANewerVersion(text)) return false
         val current = currentBlockOf(text, block, owned = null) ?: return false
         if (noteeBlockAt(parseNoteeBlocks(text), block.start) !is NoteeBlock.Paragraph) return false
-        // The end of the line-th line of the paragraph, in the note
-        var end = block.start
-        var seen = 0
-        while (end < block.start + current.length) {
-            if (text[end] == '\n') {
-                if (seen == line) break
-                seen++
-            }
-            end++
-        }
-        if (end >= block.start + current.trimEnd('\n', '\r').length) return false
-        val lineEnd = if (end > block.start && text[end - 1] == '\r') end - 1 else end
+        val lineEnd = nonLastParagraphLineEnd(text, block.start, current, line) ?: return false
         noteEditorSession.edit(bufferId) { value ->
             if (value.text != text) value else asBlock(TextAndSelection(text, TextRange(lineEnd)), lineEnd).let { TextFieldValue(it.text, it.selection) }
         }

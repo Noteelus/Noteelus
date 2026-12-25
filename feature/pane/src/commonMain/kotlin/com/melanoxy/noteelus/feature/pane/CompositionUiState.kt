@@ -47,6 +47,12 @@ data class CompositionUiState(
     // The + under an item: a new part of this kind after the item's part. No item is a note with no
     // block yet, where it is the first
     val onInsertBlock: (itemKey: String?, kind: PaneInsertKind) -> Unit = { _, _ -> },
+    // The floating/docked bar's Insert chips: inserts at the active pane cursor when one has focus,
+    // or falls back to fallbackItemKey / openEndParagraph when no block is focused
+    val onInsertBlockAtCursor: (kind: PaneInsertKind, fallbackItemKey: String?, openEndParagraph: () -> Unit) -> Unit = { kind, fallbackItemKey, openEndParagraph ->
+        if (kind == PaneInsertKind.Text) openEndParagraph()
+        else onInsertBlock(fallbackItemKey, kind)
+    },
     val onFormatPaneTool: (PrettyFormatTool) -> Unit = {},
     val onDeleteBlock: (itemKey: String) -> Unit = {},
     // « Ajouter une image à côté »: the files chosen in the app's file dialog, written as picture

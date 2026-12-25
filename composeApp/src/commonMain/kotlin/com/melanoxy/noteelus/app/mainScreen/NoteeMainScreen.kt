@@ -599,6 +599,28 @@ fun NoteeMainScreen(
                 },
                 focusTheEditor = { editorFocusRequests++ },
             )
+        }, onInsertBlockAtCursor = { kind, fallbackItemKey, openEndParagraph ->
+            insertFromThePaneAtCursor(
+                fallbackItemKey = fallbackItemKey,
+                kind = kind,
+                isThePaneAlone = if (isAgendaOpen && isAgendaSideNoteOpen) {
+                    true
+                } else {
+                    !platformIsDesktop() || paneUiState.isFullScreenStateFlow.value || paneUiState.isEditorFoldedStateFlow.value
+                },
+                pane = compositionViewModel,
+                editor = editorViewModel,
+                showTheEditor = {
+                    if (isAgendaOpen && isAgendaSideNoteOpen) {
+                        sharedComponentViewModel.setAgendaSideNotePreview(false)
+                    } else {
+                        sharedComponentViewModel.showEditor()
+                        paneUiState.onLeaveFullScreen()
+                    }
+                },
+                focusTheEditor = { editorFocusRequests++ },
+                openEndParagraph = openEndParagraph,
+            )
         },
             // Files from the system go through the editor, which copies them as Média does
             acceptsFiles = editorViewModel.editorUiState.acceptsFiles,

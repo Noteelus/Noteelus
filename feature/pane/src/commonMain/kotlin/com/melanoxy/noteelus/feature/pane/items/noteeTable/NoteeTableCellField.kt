@@ -49,6 +49,7 @@ import com.melanoxy.noteelus.core.database.model.KeyShortcut
 import com.melanoxy.noteelus.core.database.model.isSelectAllShortcut
 import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneInsertionTarget
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.noteeFormattedCellOf
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
@@ -151,6 +152,8 @@ internal fun NoteeTableCellField(
             override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) { latestToolbar?.insertAfter?.invoke(function) }
             override fun searchStartOffset(): Int? =
                 latestToolbar?.cellStartOffset?.invoke(cellRow, cellColumn) ?: latestToolbar?.startOffset?.invoke()
+            override fun captureInsertionTarget(): PaneInsertionTarget? =
+                latestToolbar?.captureInsertionTarget?.invoke()
         }
     }
 

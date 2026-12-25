@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.core.common.isStaleRemoteSelectionEvent
 import com.melanoxy.noteelus.core.common.mapCompositionAcrossDiff
 import com.melanoxy.noteelus.core.common.mapRangeAcrossDiff
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneInsertionTarget
 import com.melanoxy.noteelus.core.notee.format.LinkEdit
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.format.linkEdit
@@ -82,6 +83,9 @@ data class NoteeShownToolbar(
     // that line; false when the note no longer holds it so, or the line is its last. Null for a text
     // that is no paragraph
     val insertAfterLine: ((expected: NoteePaneBlock, line: Int, asBlock: (TextAndSelection, Int) -> TextAndSelection) -> Boolean)? = null,
+    // Captures an immutable snapshot of where an inserted block/attachment should land at this
+    // block and caret line, so async pickers and dialogs still write at the cursor after focus leaves
+    val captureInsertionTarget: ((expected: NoteePaneBlock?, line: Int) -> PaneInsertionTarget?)? = null,
     // The text has taken the focus, or lost it: the toolbar acts on it meanwhile
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
     // Whether the toolbar's marks can be written in it: not in code, where they would be text
@@ -319,6 +323,14 @@ class NoteeShownTextEditor(
         override fun flushAndOffset(): Int? {
             onFocusLost()
             return searchStartOffset()
+        }
+        override fun captureInsertionTarget(): PaneInsertionTarget? {
+            onFocusLost()
+            catchUp()
+            val shown = committed.text
+            val caret = committed.selection.max.coerceIn(0, shown.length)
+            val line = (0 until caret).count { shown[it] == '\n' }
+            return editing.toolbar?.captureInsertionTarget?.invoke(expected, line)
         }
     }
 

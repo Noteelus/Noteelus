@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneInsertionTarget
 import com.melanoxy.noteelus.core.notee.NoteeBlock
 import com.melanoxy.noteelus.core.notee.NoteeEdit
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
@@ -12,6 +13,7 @@ import com.melanoxy.noteelus.core.notee.NoteePieceLanding
 import com.melanoxy.noteelus.core.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.core.notee.isNoteeLineStart
 import com.melanoxy.noteelus.core.notee.lineEndAt
+import com.melanoxy.noteelus.core.notee.noteeBlockInsertAfterLineEdit
 import com.melanoxy.noteelus.core.notee.noteeBlockInsertAtEmptyLineEdit
 import com.melanoxy.noteelus.core.notee.noteeBlockInsertBeforeEdit
 import com.melanoxy.noteelus.core.notee.noteeBlockInsertEdit
@@ -116,7 +118,15 @@ data class PanePlace(
     val before: Boolean = false,
     val inside: Boolean = false,
     val emptyLineAt: Int? = null,
+    val afterLineAt: Int? = null,
 )
+
+fun PaneInsertionTarget.toPanePlace(): PanePlace = when (this) {
+    is PaneInsertionTarget.Block -> PanePlace(bufferId, text, range, before = before, inside = inside)
+    is PaneInsertionTarget.EmptyLine -> PanePlace(bufferId, text, lineStart until lineStart, emptyLineAt = lineStart)
+    is PaneInsertionTarget.AfterLine -> PanePlace(bufferId, text, lineEnd until lineEnd, afterLineAt = lineEnd)
+    is PaneInsertionTarget.EmptyNote -> PanePlace(bufferId, text, IntRange.EMPTY)
+}
 
 // What « Insérer » writes after a block of the pane, from the + under it or from its menu: every
 // block the editor's toolbar writes, in the toolbar's own words and with its icons, then what the
@@ -301,13 +311,41 @@ internal fun paneBlockAt(text: String, emptyLineAt: Int, write: (TextAndSelectio
     return block to selection
 }
 
+// The new block a toolbar function writes after the line ending at afterLineAt, and where its
+// selection goes in the block. Null when the function wrote anything outside that line
+internal fun paneBlockAfterLine(text: String, afterLineAt: Int, write: (TextAndSelection) -> TextAndSelection): Pair<String, TextRange>? {
+    if (afterLineAt < noteeFirstLineStart(text) || afterLineAt > text.length || !isNoteeLineEnd(text, afterLineAt)) return null
+    val nl = when {
+        text.startsWith("\r\n", afterLineAt) -> "\r\n"
+        afterLineAt < text.length -> text[afterLineAt].toString()
+        text.contains("\r\n") -> "\r\n"
+        else -> "\n"
+    }
+    val before = text.substring(0, afterLineAt) + nl
+    val rest = text.substring(afterLineAt)
+    val written = write(TextAndSelection(before + rest, TextRange(before.length)))
+    if (!written.text.startsWith(before) || !written.text.endsWith(rest) || written.text.length < before.length + rest.length) return null
+    val raw = written.text.substring(before.length, written.text.length - rest.length)
+    val lead = raw.length - raw.trimStart('\n', '\r').length
+    val block = raw.trim('\n', '\r')
+    val selection = TextRange(
+        (written.selection.start - before.length - lead).coerceIn(0, block.length),
+        (written.selection.end - before.length - lead).coerceIn(0, block.length),
+    )
+    return block to selection
+}
+
 // Writes the block a toolbar function gives after the part at the place, with a blank line on each
 // side, in one step of Annuler, and selects in the editor what the toolbar would. Nothing is written
 // unless the note is still the text the place was chosen in. False when nothing was
 fun NoteEditorSession.writePaneInsert(place: PanePlace, write: (TextAndSelection) -> TextAndSelection): Boolean {
     if (editorStateFlow.value.bufferId != place.bufferId || editorStateFlow.value.textFieldValue.text != place.text) return false
-    if (place.after.isEmpty() && place.emptyLineAt == null) return writeIntoANoteWithNoBlock(place, write)
-    val (block, selection) = (if (place.emptyLineAt != null) paneBlockAt(place.text, place.emptyLineAt, write) else paneBlockOf(place.text, place.after, write)) ?: return false
+    if (place.after.isEmpty() && place.emptyLineAt == null && place.afterLineAt == null) return writeIntoANoteWithNoBlock(place, write)
+    val (block, selection) = when {
+        place.emptyLineAt != null -> paneBlockAt(place.text, place.emptyLineAt, write)
+        place.afterLineAt != null -> paneBlockAfterLine(place.text, place.afterLineAt, write)
+        else -> paneBlockOf(place.text, place.after, write)
+    } ?: return false
     if (place.emptyLineAt != null && block.isEmpty()) {
         edit(place.bufferId) { current ->
             if (current.text == place.text) current.copy(selection = TextRange(place.emptyLineAt)) else current
@@ -316,6 +354,7 @@ fun NoteEditorSession.writePaneInsert(place: PanePlace, write: (TextAndSelection
     }
     val (edit, start) = when {
         place.emptyLineAt != null -> noteeBlockInsertAtEmptyLineEdit(place.text, place.emptyLineAt, block)
+        place.afterLineAt != null -> noteeBlockInsertAfterLineEdit(place.text, place.afterLineAt, block)
         place.inside -> noteeBlockInsertInContainerEdit(place.text, place.after, block)?.let { (at, inserted, blockStart) ->
             NoteeEdit(at, at, inserted) to blockStart
         }

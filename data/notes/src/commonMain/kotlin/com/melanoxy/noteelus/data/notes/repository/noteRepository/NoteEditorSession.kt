@@ -100,6 +100,40 @@ interface NoteePaneFocus {
 
     // Commits any in-progress IME composition and returns the caret's source offset in the note.
     fun flushAndOffset(): Int? = searchStartOffset()
+
+    // Commits any in-progress IME composition and captures an immutable snapshot of where a newly
+    // inserted block or attachment should land once focus leaves the pane (e.g. for a system picker).
+    fun captureInsertionTarget(): PaneInsertionTarget? = null
+}
+
+sealed interface PaneInsertionTarget {
+    val bufferId: Long
+    val text: String
+
+    data class Block(
+        override val bufferId: Long,
+        override val text: String,
+        val range: IntRange,
+        val before: Boolean = false,
+        val inside: Boolean = false,
+    ) : PaneInsertionTarget
+
+    data class EmptyLine(
+        override val bufferId: Long,
+        override val text: String,
+        val lineStart: Int,
+    ) : PaneInsertionTarget
+
+    data class AfterLine(
+        override val bufferId: Long,
+        override val text: String,
+        val lineEnd: Int,
+    ) : PaneInsertionTarget
+
+    data class EmptyNote(
+        override val bufferId: Long,
+        override val text: String,
+    ) : PaneInsertionTarget
 }
 
 data class PaneEditLocation(val bufferId: Long, val offset: Int)

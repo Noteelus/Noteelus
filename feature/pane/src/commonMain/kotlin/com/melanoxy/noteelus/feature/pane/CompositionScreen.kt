@@ -599,8 +599,11 @@ fun CompositionScreen(
                 floatingBarState.canInsertBlocks = canMoveBlocks
                 floatingBarState.searchBarUiState = searchBarEditorUiState
                 floatingBarState.onInsertBlock = { kind ->
-                    if (kind == PaneInsertKind.Text) openTheEndParagraph()
-                    else compositionUiState.onInsertBlock(lastBlockKey, kind)
+                    compositionUiState.onInsertBlockAtCursor(kind, lastBlockKey, openTheEndParagraph)
+                    if (endParagraph != null && kind != PaneInsertKind.Text) {
+                        endParagraph = null
+                        isAutoEndParagraph = false
+                    }
                 }
                 floatingBarState.onFormatTool = compositionUiState.onFormatPaneTool
             }

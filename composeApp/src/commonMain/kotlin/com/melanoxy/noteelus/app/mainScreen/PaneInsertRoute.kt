@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.app.mainScreen
 
 import com.melanoxy.noteelus.feature.editor.composition.CompositionViewModel
 import com.melanoxy.noteelus.feature.pane.PaneInsertKind
+import com.melanoxy.noteelus.feature.pane.PanePlace
 import com.melanoxy.noteelus.feature.editor.EditorViewModel
 
 // « Insérer » of the pane, from the + under a block or from the block's menu: who writes the kind
@@ -38,6 +39,70 @@ internal fun insertFromThePane(
         // would, ready to be typed over. The pane alone keeps the keys where they were
         else -> {
             pane.compositionUiState.onInsertBlock(itemKey, kind)
+            if (!isThePaneAlone) focusTheEditor()
+        }
+    }
+}
+
+// « Insérer » from the floating island or keyboard docked bar: writes at the active pane cursor
+// when a text in the pane has focus, and falls back to fallbackItemKey / openEndParagraph otherwise
+internal fun insertFromThePaneAtCursor(
+    fallbackItemKey: String?,
+    kind: PaneInsertKind,
+    isThePaneAlone: Boolean,
+    pane: CompositionViewModel,
+    editor: EditorViewModel,
+    showTheEditor: () -> Unit,
+    focusTheEditor: () -> Unit,
+    openEndParagraph: () -> Unit,
+) {
+    val place = pane.focusedInsertionPlace()
+    if (place == null) {
+        if (kind == PaneInsertKind.Text) openEndParagraph()
+        else insertFromThePane(
+            itemKey = fallbackItemKey,
+            kind = kind,
+            isThePaneAlone = isThePaneAlone,
+            pane = pane,
+            editor = editor,
+            showTheEditor = showTheEditor,
+            focusTheEditor = focusTheEditor,
+        )
+        return
+    }
+    insertAtPanePlace(
+        place = place,
+        kind = kind,
+        isThePaneAlone = isThePaneAlone,
+        pane = pane,
+        editor = editor,
+        showTheEditor = showTheEditor,
+        focusTheEditor = focusTheEditor,
+    )
+}
+
+private fun insertAtPanePlace(
+    place: PanePlace,
+    kind: PaneInsertKind,
+    isThePaneAlone: Boolean,
+    pane: CompositionViewModel,
+    editor: EditorViewModel,
+    showTheEditor: () -> Unit,
+    focusTheEditor: () -> Unit,
+) {
+    when {
+        kind == PaneInsertKind.Picture -> editor.joinFilesAsABlock(place)
+        kind == PaneInsertKind.File -> editor.joinAnyFilesAsABlock(place)
+        kind == PaneInsertKind.NoteLink -> editor.linkNoteAsABlock(place)
+        kind == PaneInsertKind.Whiteboard -> editor.insertWhiteboardAsABlock(place)
+        kind.startsWithText && isThePaneAlone -> pane.insertInPaneAt(place, kind)
+        kind == PaneInsertKind.Text -> {
+            pane.insertAtPlace(place, kind, focusInPane = false)
+            showTheEditor()
+            focusTheEditor()
+        }
+        else -> {
+            pane.insertAtPlace(place, kind, focusInPane = false)
             if (!isThePaneAlone) focusTheEditor()
         }
     }

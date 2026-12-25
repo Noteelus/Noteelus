@@ -114,6 +114,28 @@ fun noteeBlockInsertAtEmptyLineEdit(text: String, lineStart: Int, block: String)
     return edit to (lineStart + head.length)
 }
 
+// The edit that writes a new block right after the line ending at lineEnd (splitting a multi-line
+// paragraph at that line), with a blank line on each side where content sits, and where the new
+// block starts once written. Null when lineEnd is not a line end in text
+fun noteeBlockInsertAfterLineEdit(text: String, lineEnd: Int, block: String): Pair<NoteeEdit, Int>? {
+    if (lineEnd < noteeFirstLineStart(text) || lineEnd > text.length || !isNoteeLineEnd(text, lineEnd)) return null
+    val nl = lineEndOf(text, lineEnd)
+    val breakLen = when {
+        text.startsWith("\r\n", lineEnd) -> 2
+        lineEnd < text.length && (text[lineEnd] == '\n' || text[lineEnd] == '\r') -> 1
+        else -> 0
+    }
+    val afterBreak = lineEnd + breakLen
+    val head = nl + nl
+    val tail = when {
+        afterBreak >= text.length -> ""
+        hasABlankLineOrNothingAfter(text, lineEnd) -> nl
+        else -> nl + nl
+    }
+    val edit = NoteeEdit(lineEnd, afterBreak, head + block + tail)
+    return edit to (lineEnd + head.length)
+}
+
 // After the place: a blank line, then the lines. One more line end when the place had no blank line
 // under it, so that the lines never join what follows
 internal fun insertionAfter(text: String, place: NoteeBlock, lines: String): NoteeEdit {

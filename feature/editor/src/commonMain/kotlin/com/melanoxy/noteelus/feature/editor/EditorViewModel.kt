@@ -179,6 +179,7 @@ import com.melanoxy.noteelus.core.designsystem.toolbar.DropDownItem
 import com.melanoxy.noteelus.core.designsystem.toolbar.ToolbarItem
 import com.melanoxy.noteelus.feature.editor.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.feature.pane.PanePlace
+import com.melanoxy.noteelus.feature.pane.toPanePlace
 import com.melanoxy.noteelus.feature.pane.writePaneInsert
 import com.melanoxy.noteelus.feature.pane.typed
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
@@ -836,9 +837,17 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         // The system's file picker answers on its own time: files chosen while the app is
         // locked are dropped, never written into the note behind the lock
-        if (isLocked()) return
+        if (isLocked()) {
+            pictureBlockPlace = null
+            picturesBeside = null
+            return
+        }
 
-        val files = platformFiles?.takeIf { it.isNotEmpty() } ?: return
+        val files = platformFiles?.takeIf { it.isNotEmpty() } ?: run {
+            pictureBlockPlace = null
+            picturesBeside = null
+            return
+        }
         val state = editorStateFlow.value
         val bufferId = state.bufferId
         val noteId = state.noteId
@@ -1730,7 +1739,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         when (toolbarItemAction) {
 
             ToolbarItemAction.OnMediaButtonClicked -> {
-                pictureBlockPlace = null
+                pictureBlockPlace = paneFocus()?.captureInsertionTarget()?.toPanePlace()
                 picturesBeside = null
                 triggerJoinFileDialogBox()
             }
@@ -1761,7 +1770,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             ToolbarItemAction.OnCodeButtonClicked -> formatBlock { it.toggleCode() }
             // In the pane, the field opens on the text that has the focus
             ToolbarItemAction.OnLinkButtonClicked -> paneFocus().let { pane -> if (pane != null) pane.link() else openLinkField() }
-            ToolbarItemAction.OnNoteLinkButtonClicked -> openNoteLinkPicker()
+            ToolbarItemAction.OnNoteLinkButtonClicked -> openNoteLinkPicker(paneFocus()?.captureInsertionTarget()?.toPanePlace())
             ToolbarItemAction.OnGraphButtonClicked ->
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> insertGraph(title) }
             ToolbarItemAction.OnMapButtonClicked ->
@@ -1782,7 +1791,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
             // The picker for any file, with no legend to ask: each is written as Média writes its
             // kind, and anything that is no picture, sound or video as an attached file
             ToolbarItemAction.OnJoinFileButtonClicked -> {
-                pictureBlockPlace = null
+                picturesBeside = null
+                pictureBlockPlace = paneFocus()?.captureInsertionTarget()?.toPanePlace()
                 filesLegendMutableStateFlow.value = ""
                 emitEditorEvent(EditorEvent.OpenPickerFiles)
             }
@@ -2313,6 +2323,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     fun openFilesLibrary() {
         if (isFilesLibraryShown || isLocked()) return
         val gallery = noteFiles()?.gallery ?: return
+        val libraryPanePlace = paneFocus()?.captureInsertionTarget()?.toPanePlace()
         val open = editorStateFlow.value
         val text = open.textFieldValue.text
         val takesFiles = open.noteId != null && !isNoteeOfANewerVersion(text)
@@ -2556,12 +2567,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         steps.show(null)
                         // At the cursor: nothing of an earlier « Ajouter une image à côté » is left to place them
                         picturesBeside = null
-                        pictureBlockPlace = null
+                        pictureBlockPlace = libraryPanePlace
                         joinOldFiles(open.bufferId, open.noteId, open.place, side, chosen, typedLegend = "")
                     }
                 },
                 onNewFiles = {
                     steps.show(null)
+                    picturesBeside = null
+                    pictureBlockPlace = libraryPanePlace
                     triggerJoinFileDialogBox()
                 },
                 media = media,

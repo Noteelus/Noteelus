@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.core.filekit.core
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -24,13 +25,13 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.annotation.RequiresApi
 import com.melanoxy.noteelus.core.filekit.exif.readMapPhotoExif
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.UUID
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 actual object FileKit {
     private var registry: ActivityResultRegistry? = null
@@ -60,9 +61,6 @@ actual object FileKit {
         // Throw exception if registry is not initialized
         val registry = registry ?: throw FileKitNotInitializedException()
 
-        // It doesn't really matter what the key is, just that it is unique
-        val key = UUID.randomUUID().toString()
-
         // Get context
         val context = FileKit.context.get()
             ?: throw FileKitNotInitializedException()
@@ -72,7 +70,7 @@ actual object FileKit {
                 mode is PickerMode.Single || mode is PickerMode.Multiple && mode.maxItems == 1 -> {
                     launchForResult(
                         registry = registry,
-                        contract = ActivityResultContracts.OpenDocument(),
+                        contract = OpenOpenableDocument,
                         input = arrayOf("image/*"),
                     )?.let { listOf(it) }
                 }
@@ -80,7 +78,7 @@ actual object FileKit {
                 mode is PickerMode.Multiple -> {
                     launchForResult(
                         registry = registry,
-                        contract = ActivityResultContracts.OpenMultipleDocuments(),
+                        contract = OpenMultipleOpenableDocuments,
                         input = arrayOf("image/*"),
                     )
                 }
@@ -105,72 +103,63 @@ actual object FileKit {
             return@withContext mode.parseResult(resolved)
         }
 
-        val result: PlatformFiles? = suspendCoroutine { continuation ->
-            when (type) {
-                PickerType.Image,
-                PickerType.Video,
-                PickerType.ImageAndVideo -> {
-                    val request = when (type) {
-                        PickerType.Image -> PickVisualMediaRequest(ImageOnly)
-                        PickerType.Video -> PickVisualMediaRequest(VideoOnly)
-                        PickerType.ImageAndVideo -> PickVisualMediaRequest(ImageAndVideo)
-                        else -> throw IllegalArgumentException("Unsupported type: $type")
-                    }
-
-                    val launcher = when {
-                        mode is PickerMode.Single || mode is PickerMode.Multiple && mode.maxItems == 1 -> {
-                            val contract = PickVisualMedia()
-                            registry.register(key, contract) { uri ->
-                                val result = uri?.let { listOf(PlatformFile(it, context)) }
-                                continuation.resume(result)
-                            }
-                        }
-
-                        mode is PickerMode.Multiple -> {
-                            val contract = when {
-                                mode.maxItems != null -> PickMultipleVisualMedia(mode.maxItems)
-                                else -> PickMultipleVisualMedia()
-                            }
-                            registry.register(key, contract) { uri ->
-                                val result = uri.map { PlatformFile(it, context) }
-                                continuation.resume(result)
-                            }
-                        }
-
-                        else -> throw IllegalArgumentException("Unsupported mode: $mode")
-                    }
-                    launcher.launch(request)
+        val result: PlatformFiles? = when (type) {
+            PickerType.Image,
+            PickerType.Video,
+            PickerType.ImageAndVideo -> {
+                val request = when (type) {
+                    PickerType.Image -> PickVisualMediaRequest(ImageOnly)
+                    PickerType.Video -> PickVisualMediaRequest(VideoOnly)
+                    PickerType.ImageAndVideo -> PickVisualMediaRequest(ImageAndVideo)
+                    else -> throw IllegalArgumentException("Unsupported type: $type")
                 }
 
-                PickerType.ImageWithMetadata -> {
-                    // Handled above before suspendCoroutine
-                    continuation.resume(null)
+                when {
+                    mode is PickerMode.Single || mode is PickerMode.Multiple && mode.maxItems == 1 -> {
+                        launchForResult(
+                            registry = registry,
+                            contract = PickVisualMedia(),
+                            input = request,
+                        )?.let { listOf(PlatformFile(it, context)) }
+                    }
+
+                    mode is PickerMode.Multiple -> {
+                        val contract = when {
+                            mode.maxItems != null -> PickMultipleVisualMedia(mode.maxItems)
+                            else -> PickMultipleVisualMedia()
+                        }
+                        launchForResult(
+                            registry = registry,
+                            contract = contract,
+                            input = request,
+                        ).map { PlatformFile(it, context) }
+                    }
+
+                    else -> throw IllegalArgumentException("Unsupported mode: $mode")
                 }
+            }
 
-                // Every type, whatever the extensions: a document provider may give a .md file any
-                // MIME type, and an older Android may not know md at all. The caller keeps the
-                // extensions it wants
-                is PickerType.File -> {
-                    when (mode) {
-                        is PickerMode.Single -> {
-                            val contract = ActivityResultContracts.OpenDocument()
-                            val launcher = registry.register(key, contract) { uri ->
-                                val result = uri?.let { listOf(PlatformFile(it, context)) }
-                                continuation.resume(result)
-                            }
-                            launcher.launch(arrayOf("*/*"))
-                        }
+            PickerType.ImageWithMetadata -> null
 
-                        is PickerMode.Multiple -> {
-                            // TODO there might be a way to limit the amount of documents, but
-                            //  I haven't found it yet.
-                            val contract = ActivityResultContracts.OpenMultipleDocuments()
-                            val launcher = registry.register(key, contract) { uris ->
-                                val result = uris.map { PlatformFile(it, context) }
-                                continuation.resume(result)
-                            }
-                            launcher.launch(arrayOf("*/*"))
-                        }
+            // Every type, whatever the extensions: a document provider may give a .md file any
+            // MIME type, and an older Android may not know md at all. The caller keeps the
+            // extensions it wants
+            is PickerType.File -> {
+                when (mode) {
+                    is PickerMode.Single -> {
+                        launchForResult(
+                            registry = registry,
+                            contract = OpenOpenableDocument,
+                            input = arrayOf("*/*"),
+                        )?.let { listOf(PlatformFile(it, context)) }
+                    }
+
+                    is PickerMode.Multiple -> {
+                        launchForResult(
+                            registry = registry,
+                            contract = OpenMultipleOpenableDocuments,
+                            input = arrayOf("*/*"),
+                        ).map { PlatformFile(it, context) }
                     }
                 }
             }
@@ -187,18 +176,12 @@ actual object FileKit {
         // Throw exception if registry is not initialized
         val registry = registry ?: throw FileKitNotInitializedException()
 
-        // It doesn't really matter what the key is, just that it is unique
-        val key = UUID.randomUUID().toString()
-
-        suspendCoroutine { continuation ->
-            val contract = ActivityResultContracts.OpenDocumentTree()
-            val launcher = registry.register(key, contract) { uri ->
-                val platformDirectory = uri?.let { PlatformDirectory(it) }
-                continuation.resume(platformDirectory)
-            }
-            val initialUri = initialDirectory?.let { Uri.parse(it) }
-            launcher.launch(initialUri)
-        }
+        val initialUri = initialDirectory?.let { Uri.parse(it) }
+        launchForResult(
+            registry = registry,
+            contract = ActivityResultContracts.OpenDocumentTree(),
+            input = initialUri,
+        )?.let { PlatformDirectory(it) }
     }
 
     actual fun isDirectoryPickerSupported(): Boolean = true
@@ -213,9 +196,6 @@ actual object FileKit {
         // Throw exception if registry is not initialized
         val registry = registry ?: throw FileKitNotInitializedException()
 
-        // It doesn't really matter what the key is, just that it is unique
-        val key = UUID.randomUUID().toString()
-
         // Get context
         val context = FileKit.context.get()
             ?: throw FileKitNotInitializedException()
@@ -225,11 +205,11 @@ actual object FileKit {
 
         // The file chosen, null for a screen closed without saving. The callback runs on the main
         // thread, outside this coroutine: it only hands the file over
-        val uri: Uri = suspendCoroutine<Uri?> { continuation ->
-            val contract = ActivityResultContracts.CreateDocument(mimeType)
-            val launcher = registry.register(key, contract) { uri -> continuation.resume(uri) }
-            launcher.launch("$baseName.$extension")
-        } ?: return@withContext null
+        val uri: Uri = launchForResult(
+            registry = registry,
+            contract = ActivityResultContracts.CreateDocument(mimeType),
+            input = "$baseName.$extension",
+        ) ?: return@withContext null
 
         // Written here, on Dispatchers.IO: a big zip does not hold the screen, and a failure, a
         // full disk or a provider that refuses the write, reaches the caller instead of crashing
@@ -262,17 +242,43 @@ actual object FileKit {
             ?: if (fileExtension == "md") "text/markdown" else "*/*"
     }
 
+    private object OpenOpenableDocument : ActivityResultContracts.OpenDocument() {
+        override fun createIntent(context: Context, input: Array<String>): Intent =
+            super.createIntent(context, input).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (input.size == 1 && input[0] == "*/*") {
+                    removeExtra(Intent.EXTRA_MIME_TYPES)
+                }
+            }
+    }
+
+    private object OpenMultipleOpenableDocuments : ActivityResultContracts.OpenMultipleDocuments() {
+        override fun createIntent(context: Context, input: Array<String>): Intent =
+            super.createIntent(context, input).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                if (input.size == 1 && input[0] == "*/*") {
+                    removeExtra(Intent.EXTRA_MIME_TYPES)
+                }
+            }
+    }
+
     private suspend fun <I, O> launchForResult(
         registry: ActivityResultRegistry,
         contract: ActivityResultContract<I, O>,
         input: I,
     ): O = withContext(Dispatchers.Main) {
-        suspendCoroutine { continuation ->
+        suspendCancellableCoroutine { continuation ->
             val key = UUID.randomUUID().toString()
             var launcher: ActivityResultLauncher<I>? = null
             launcher = registry.register(key, contract) { output ->
                 runCatching { launcher?.unregister() }
-                continuation.resume(output)
+                if (continuation.isActive) continuation.resume(output)
+            }
+            continuation.invokeOnCancellation {
+                runCatching { launcher.unregister() }
             }
             launcher.launch(input)
         }

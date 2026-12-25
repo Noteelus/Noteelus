@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.feature.pane
 
 import com.melanoxy.noteelus.core.notee.NoteeBlock
+import com.melanoxy.noteelus.core.notee.format.StoredAttachment
+import com.melanoxy.noteelus.core.notee.format.insertAttachments
+import com.melanoxy.noteelus.core.notee.noteeBlockInsertAfterLineEdit
 import com.melanoxy.noteelus.core.notee.noteeBlockInsertEdit
 import com.melanoxy.noteelus.core.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.core.notee.withNoteeEdits
@@ -67,5 +70,28 @@ class PaneBlockWritesTest {
     fun aNoteWithCrLfGetsCrLf() {
         val note = "Un\r\n"
         assertEquals("Un\r\n\r\n:::details[Titre]\r\n[]\r\n:::\r\n", inserted(note, 0, PaneInsertKind.Section))
+    }
+
+    @Test
+    fun insertingAfterALineSplitsAMultiLineParagraphForBlocksAndMultipleAttachments() {
+        val note = "Ligne 1\nLigne 2\nLigne 3"
+        val lineEnd = note.indexOf('\n')
+        val attachments = listOf(
+            StoredAttachment("a.pdf", "billet1.pdf"),
+            StoredAttachment("b.pdf", "billet2.pdf"),
+        )
+        val (block, _) = paneBlockAfterLine(note, lineEnd) { it.insertAttachments(attachments) }!!
+        val (edit, start) = noteeBlockInsertAfterLineEdit(note, lineEnd, block)!!
+        val written = note.withNoteeEdits(listOf(edit))
+        assertEquals("Ligne 1\n\n![billet1](a.pdf)\n![billet2](b.pdf)\n\nLigne 2\nLigne 3", written)
+        assertEquals("![billet1](a.pdf)\n![billet2](b.pdf)", written.substring(start, start + block.length))
+
+        val crlf = "Ligne 1\r\nLigne 2"
+        val crlfEnd = crlf.indexOf('\r')
+        val (quoteBlock, quoteSel) = paneBlockAfterLine(crlf, crlfEnd, PaneInsertKind.Quote.toolbarWrite(emptyList())!!)!!
+        val (quoteEdit, quoteStart) = noteeBlockInsertAfterLineEdit(crlf, crlfEnd, quoteBlock)!!
+        val quoteWritten = crlf.withNoteeEdits(listOf(quoteEdit))
+        assertEquals("Ligne 1\r\n\r\n>\r\n\r\nLigne 2", quoteWritten)
+        assertEquals(quoteStart + 1, quoteStart + quoteSel.max)
     }
 }

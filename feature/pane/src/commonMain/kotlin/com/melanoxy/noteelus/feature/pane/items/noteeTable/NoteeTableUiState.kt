@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.feature.pane.items.noteeTable
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneInsertionTarget
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.NoteeCellRect
 import com.melanoxy.noteelus.core.notee.NoteeColor
@@ -74,6 +75,7 @@ data class NoteeCellToolbar(
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
     val startOffset: () -> Int = { 0 },
     val cellStartOffset: (row: Int, column: Int) -> Int = { _, _ -> startOffset() },
+    val captureInsertionTarget: (() -> PaneInsertionTarget?)? = null,
 )
 
 data class NoteeTableColumnUiState(
