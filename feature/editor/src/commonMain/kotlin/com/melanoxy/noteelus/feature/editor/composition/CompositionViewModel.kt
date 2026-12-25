@@ -1996,6 +1996,42 @@ class CompositionViewModel(
         return didReplace
     }
 
+    private fun pasteRawIntoEmptyOrNewParagraph(
+        bufferId: Long,
+        key: String,
+        expected: NoteePaneBlock?,
+        rawSource: String,
+        place: (note: String, source: String) -> Triple<Int, String, Int>?,
+    ): Boolean {
+        if (isOpenNoteReadOnlyStateFlow.value || rawSource.isEmpty()) return false
+        var didPaste = false
+        noteEditorSession.edit(bufferId, EditKind.Step) { value ->
+            didPaste = false
+            val note = value.text
+            if (isNoteeOfANewerVersion(note)) return@edit value
+            val normalized = rawSource.replace("\r\n", "\n").replace("\r", "\n").replace("\n", noteeLineEndOf(note))
+            val (written, caret) = when {
+                expected == null -> {
+                    val (at, inserted, start) = place(note, normalized) ?: return@edit value
+                    note.replaceRange(at, at, inserted) to (start + normalized.length)
+                }
+                expected.text.isEmpty() -> {
+                    val (resolved, _) = noteEditorSession.resolveBlock(bufferId, note, expected, owned = null) ?: return@edit value
+                    note.replaceRange(resolved.start, resolved.start, normalized) to (resolved.start + normalized.length)
+                }
+                else -> return@edit value
+            }
+            didPaste = true
+            pinnedParagraph = null
+            if (placedParagraph.value?.item?.key == key) placedParagraph.value = null
+            if (written.isNotEmpty()) {
+                selectionCaretToFocus = SelectionCaretToFocus(written, caret, null)
+            }
+            TextFieldValue(written, TextRange(caret.coerceIn(0, written.length)))
+        }
+        return didPaste
+    }
+
     private fun pasteTextInPane(
         text: String,
         isRawNotee: Boolean,
@@ -4402,6 +4438,10 @@ class CompositionViewModel(
                         writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text, lines.revision) },
                     )
                 },
+                pasteRawBlock = calls.of2(key, "paste raw block") { expected, rawSource ->
+                    itemsKept.touched(key)
+                    pasteRawIntoEmptyOrNewParagraph(bufferId, key, expected, rawSource, place)
+                },
             ),
             onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
                 if (hasFocus) {
@@ -4544,6 +4584,7 @@ class CompositionViewModel(
                 copyHtml = toolbar.copyHtml,
                 copyRaw = toolbar.copyRaw,
                 pasteRaw = toolbar.pasteRaw,
+                pasteRawBlock = toolbar.pasteRawBlock,
             )
         }
         val editing = opened.copy(toolbar = toolbar)
@@ -4685,6 +4726,7 @@ class CompositionViewModel(
         insertAfterLine: ((NoteePaneBlock, Int, (TextAndSelection, Int) -> TextAndSelection) -> Boolean)? = null,
         takesMarks: Boolean = true,
         pasteRaw: (NoteePaneBlock, String, TextRange, String) -> NoteeShownWritten = { _, _, _, _ -> NoteeShownWritten.Refused },
+        pasteRawBlock: ((NoteePaneBlock?, String) -> Boolean)? = null,
     ) = NoteeShownToolbar(
         bufferId = bufferId,
         format = format,
@@ -4718,6 +4760,7 @@ class CompositionViewModel(
             noteePaneTextRawSlice(expected.text, kind, shownFrom, shownTo, shown::of)
         },
         pasteRaw = pasteRaw,
+        pasteRawBlock = pasteRawBlock,
     )
 
     // ---- THE TOOLBAR IN THE PANE (lot 6k) ----

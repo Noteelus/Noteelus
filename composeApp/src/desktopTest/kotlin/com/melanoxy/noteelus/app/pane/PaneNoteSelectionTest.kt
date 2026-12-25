@@ -27,6 +27,7 @@ import com.melanoxy.noteelus.core.notee.NoteeShownValue
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionCopiedText
 import com.melanoxy.noteelus.core.notee.noteePaneSelectionReplace
 import com.melanoxy.noteelus.core.notee.noteeShownRangeInBlock
+import com.melanoxy.noteelus.feature.pane.CompositionItem
 import com.melanoxy.noteelus.feature.pane.CompositionScreen
 import com.melanoxy.noteelus.feature.pane.NoteeCopiedPaneSelection
 import com.melanoxy.noteelus.feature.editor.menu.ProvideNoteeContextMenus
@@ -40,6 +41,7 @@ import java.awt.datatransfer.Transferable
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -595,5 +597,42 @@ class PaneNoteSelectionTest {
         edScene.renderFrame()
         edScene.pressKey(Key.V, withCommandKey = true)
         app.waitForEditorText("**gras** et :red[rouge] [lien](https://example.com)")
+    }
+
+    @Test
+    fun pasteRawBlockIntoTopPlacedParagraphAndEmptyLinePreservesTitleStyle() = runBlocking {
+        // 1. Pasting "# Billet retour" into a PlacedParagraph opened above the first block places it
+        //    at the TOP of the note (not appended to the end) and keeps the heading syntax.
+        openNote("---\n\n# Billet retour")
+        app.waitUntil("first block ready") {
+            app.compositionViewModel.compositionUiState.compositionItemListStateFlow.value.isNotEmpty()
+        }
+        val firstKey = app.compositionViewModel.compositionUiState.compositionItemListStateFlow.value.first().key
+        app.ui { app.compositionViewModel.compositionUiState.onGapClicked(null, firstKey) }
+        app.waitUntil("top placed paragraph opened") {
+            app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value != null
+        }
+        val placed = app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value!!
+        val pasteTop = placed.item.editing?.toolbar?.pasteRawBlock
+        assertNotNull(pasteTop, "Expected pasteRawBlock on top PlacedParagraph")
+        assertTrue(pasteTop(null, "# Billet retour"))
+        app.waitForEditorText("# Billet retour\n\n---\n\n# Billet retour")
+
+        // 2. Pasting "# Billet retour" into an existing empty paragraph line preserves heading syntax
+        //    at that exact line.
+        openNote("Premier\n\n\n\nDernier")
+        app.waitUntil("empty paragraph item ready") {
+            app.compositionViewModel.compositionUiState.compositionItemListStateFlow.value.any {
+                it is CompositionItem.Text && it.editing?.block?.text?.isEmpty() == true
+            }
+        }
+        val emptyItem = app.compositionViewModel.compositionUiState.compositionItemListStateFlow.value
+            .filterIsInstance<CompositionItem.Text>()
+            .first { it.editing?.block?.text?.isEmpty() == true }
+        val emptyBlock = emptyItem.editing!!.block!!
+        val pasteEmpty = emptyItem.editing!!.toolbar?.pasteRawBlock
+        assertNotNull(pasteEmpty, "Expected pasteRawBlock on empty paragraph")
+        assertTrue(pasteEmpty(emptyBlock, "# Billet retour"))
+        app.waitForEditorText("Premier\n\n# Billet retour\n\nDernier")
     }
 }

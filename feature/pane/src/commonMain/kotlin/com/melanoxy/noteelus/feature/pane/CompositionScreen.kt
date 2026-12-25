@@ -867,9 +867,9 @@ fun CompositionScreen(
                 .let { if (isNoteEmpty && shownItems.isEmpty() && canMoveBlocks) it.pointerHoverIcon(PointerIcon.Text) else it },
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),
                 contentPadding = PaddingValues(
-                    start = BigPadding,
+                    start = if (isTouch) 24.dp else BigPadding,
                     top = listTopPadding,
-                    end = BigPadding,
+                    end = if (isTouch) 24.dp else BigPadding,
                     bottom = if (isTouch && floatingBarState != null) 140.dp else BigPadding,
                 )
             ) {

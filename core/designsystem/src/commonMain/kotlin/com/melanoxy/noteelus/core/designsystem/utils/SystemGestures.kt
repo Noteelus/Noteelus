@@ -5,9 +5,13 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -18,6 +22,20 @@ import androidx.compose.ui.unit.Dp
 // A drag that starts here is the app's, never the system's: Android's Back gesture at the sides of
 // the screen leaves this alone, around it by outset too. Nothing on the desktop and the iPhone
 expect fun Modifier.notSystemGestures(outset: Dp = Dp(0f)): Modifier
+
+// Targeted Android system-gesture exclusion for a dynamic rect inside the node (such as text
+// selection handles). No-op when disabled or on desktop/iOS/web.
+expect fun Modifier.notSystemGesturesRect(enabled: Boolean, rectProvider: (LayoutCoordinates) -> Rect): Modifier
+
+// Ref-counted signal allowing active touch text selections to suppress the outer drawer swipe.
+class DrawerSwipeSuppressionState {
+    private var count by mutableIntStateOf(0)
+    val isSuppressed: Boolean get() = count > 0
+    fun acquire() { count++ }
+    fun release() { if (count > 0) count-- }
+}
+
+val LocalSuppressDrawerSwipe = staticCompositionLocalOf<DrawerSwipeSuppressionState?> { null }
 
 // How far something a finger drags must stand in, on its left and its right, to be clear of the
 // system's gesture zones at the sides of the screen with reach to spare: the zone and reach, less

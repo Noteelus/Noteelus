@@ -68,7 +68,9 @@ import com.melanoxy.noteelus.core.designsystem.theme.clearOfTheTopEdge
 import com.melanoxy.noteelus.core.designsystem.theme.reachingTheBottomEdge
 import com.melanoxy.noteelus.core.designsystem.theme.reachingTheTopEdge
 import com.melanoxy.noteelus.core.designsystem.theme.slidingIntoTheNavigationStrip
+import com.melanoxy.noteelus.core.designsystem.utils.DrawerSwipeSuppressionState
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.designsystem.utils.LocalSuppressDrawerSwipe
 import com.melanoxy.noteelus.core.designsystem.utils.keyboardLeavesNoRoom
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.drawer_button_close
@@ -278,6 +280,8 @@ internal fun MobileTwoPaneLayout(
     // the handle floats in the bar's own bottom margin, and the note takes the height. Réglages, over
     // the screen, hides the bar: it goes back up. Without a backdrop (iOS), these modifiers do nothing
     val backdrop = LocalNavigationBarBackdrop.current
+    val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
+    val drawerSwipeSuppression = remember { DrawerSwipeSuppressionState() }
     ModalDrawer(
         // Closed, the drawer waits left of the screen, where a phone on its side has its camera
         // cutout: past the padding it would show there. The clip is after the reach: it goes with
@@ -291,8 +295,10 @@ internal fun MobileTwoPaneLayout(
             )
             .keepDrawerOnResize(drawerState),
         drawerState = drawerState,
-        // A tablet's rail and list are not in the drawer, and no swipe brings an empty one
-        gesturesEnabled = !isTabletWindow,
+        // A tablet's rail and list are not in the drawer, and no swipe brings an empty one.
+        // While editing (keyboard open) or selecting text on touch, suppress swipe-to-open so the
+        // drawer never steals drags on left-edge selection handles.
+        gesturesEnabled = !isTabletWindow && (drawerState.isOpen || (!isSoftKeyboardOpen && !drawerSwipeSuppression.isSuppressed)),
         drawerBackgroundColor = Notee.colors.drawerBg,
         drawerContentColor = Notee.colors.textDefault,
         drawerShape = RoundedCornerShape(
@@ -319,7 +325,6 @@ internal fun MobileTwoPaneLayout(
         content = {
             val floatingBarState = remember { PrettyViewFloatingBarState() }
             val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
-            val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
             val isDrawerOver by remember(drawerState) {
                 derivedStateOf {
                     drawerState.targetValue != DrawerValue.Closed || drawerState.currentValue != DrawerValue.Closed
@@ -352,7 +357,10 @@ internal fun MobileTwoPaneLayout(
             val editorPane = if (tablet == null) firstContent else rememberMovable(firstContent)
             val renderedPane = if (tablet == null) secondContent else rememberMovable(secondContent)
 
-            CompositionLocalProvider(LocalIsDrawerOpen provides isDrawerOpen) {
+            CompositionLocalProvider(
+                LocalIsDrawerOpen provides isDrawerOpen,
+                LocalSuppressDrawerSwipe provides drawerSwipeSuppression,
+            ) {
                 Column(
                     modifier = Modifier
                         .slidingIntoTheNavigationStrip(backdrop)

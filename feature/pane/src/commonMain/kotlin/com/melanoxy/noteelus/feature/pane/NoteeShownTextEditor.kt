@@ -103,6 +103,9 @@ data class NoteeShownToolbar(
     val copyHtml: (expected: NoteePaneBlock, shownFrom: Int, shownTo: Int) -> String? = { _, _, _ -> null },
     val copyRaw: (expected: NoteePaneBlock, shownFrom: Int, shownTo: Int) -> String? = { _, _, _ -> null },
     val pasteRaw: (expected: NoteePaneBlock, shown: String, selection: TextRange, rawSource: String) -> NoteeShownWritten = { _, _, _, _ -> NoteeShownWritten.Refused },
+    // Writes raw multi-block/block-prefixed Notee source (e.g. "# Title", "> Quote") into an empty
+    // or not-yet-written paragraph at its exact placement (top, middle, or section).
+    val pasteRawBlock: ((expected: NoteePaneBlock?, rawSource: String) -> Boolean)? = null,
 )
 
 // The link field open on a text of the pane: what it edits, and the selection of the shown text it
@@ -157,6 +160,9 @@ class NoteeShownTextEditor(
 
     // The text as written, without what is being composed
     private var committed = value
+
+    val committedText: String
+        get() = committed.text
 
     // The block the note holds for what committed shows, as the last write or read left it
     private var expected: NoteePaneBlock? = block

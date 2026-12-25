@@ -87,6 +87,8 @@ import com.melanoxy.noteelus.core.designsystem.linkField.NoteeFormulaField
 import com.melanoxy.noteelus.core.designsystem.linkField.NoteeLinkField
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.designsystem.utils.LocalSuppressDrawerSwipe
+import com.melanoxy.noteelus.core.designsystem.utils.notSystemGesturesRect
 import com.melanoxy.noteelus.core.common.PlatformOs
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.core.common.platformIsDesktop
@@ -249,18 +251,17 @@ internal fun NoteeShownTextField(
     val focusRequester = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
 
-    // Handles lossless paste of Notee source copied from the rendered view (inline first, falling
-    // back to multi-block replacement/insertion when pasting blocks or into incompatible lines).
+    // Handles lossless paste of Notee source copied from the rendered view (inline first, then
+    // exact-position block paste into an empty/new paragraph, then multi-block replacement/insertion).
     val pasteRawAt: (String, TextRange) -> Boolean = { raw, sel ->
+        val tb = editor.editing.toolbar
+        val block = editor.expectedBlock
         if (editor.pasteRaw(raw, sel)) true
+        else if ((block == null || (block.text.isEmpty() && sel.min == 0 && sel.max == 0)) && tb?.pasteRawBlock?.invoke(block, raw) == true) true
         else {
-            val tb = editor.editing.toolbar
-            val block = editor.expectedBlock
             val minSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, sel.min) else null
             val maxSrc = if (tb != null && block != null) tb.sourceOffsetOf(block, sel.max) else null
             when {
-                paneSelection != null && block != null && block.text.isEmpty() ->
-                    paneSelection.replaceRangeWithRaw(block.start, block.start, raw)
                 paneSelection != null && minSrc != null && maxSrc != null && minSrc < maxSrc ->
                     paneSelection.replaceRangeWithRaw(minSrc, maxSrc, raw)
                 paneSelection != null && block == null ->
@@ -667,17 +668,30 @@ internal fun NoteeShownTextField(
     val androidCopySnapshot = remember { AndroidCopySnapshot() }
     val activeSel = editor.value.selection
     val activeText = editor.value.text
-    if (isAndroidPlatform && hadFocus && !activeSel.collapsed && activeSel.max <= activeText.length) {
-        SideEffect {
-            val tb = editor.editing.toolbar
-            val block = editor.expectedBlock
-            val plain = activeText.substring(activeSel.min, activeSel.max)
-            val raw = if (tb != null && block != null) tb.copyRaw(block, activeSel.min, activeSel.max) else null
-            val html = if (tb != null && block != null) tb.copyHtml(block, activeSel.min, activeSel.max) else null
-            androidCopySnapshot.plain = plain
-            androidCopySnapshot.raw = raw
-            androidCopySnapshot.html = html
-            androidCopySnapshot.atMillis = Clock.System.now().toEpochMilliseconds()
+    val drawerSwipeSuppression = LocalSuppressDrawerSwipe.current
+    val suppressDrawerSwipe = isTouch && hadFocus && !activeSel.collapsed
+    DisposableEffect(drawerSwipeSuppression, suppressDrawerSwipe) {
+        if (!suppressDrawerSwipe || drawerSwipeSuppression == null) {
+            onDispose {}
+        } else {
+            drawerSwipeSuppression.acquire()
+            onDispose { drawerSwipeSuppression.release() }
+        }
+    }
+    if (isAndroidPlatform && hadFocus) {
+        if (!activeSel.collapsed && activeSel.max <= activeText.length) {
+            SideEffect {
+                val tb = editor.editing.toolbar
+                val block = editor.expectedBlock
+                val plain = activeText.substring(activeSel.min, activeSel.max)
+                val raw = if (tb != null && block != null) tb.copyRaw(block, activeSel.min, activeSel.max) else null
+                val html = if (tb != null && block != null) tb.copyHtml(block, activeSel.min, activeSel.max) else null
+                androidCopySnapshot.recordSelection(plain, raw, html)
+            }
+        } else if (activeSel.collapsed && androidCopySnapshot.isSelected) {
+            SideEffect {
+                androidCopySnapshot.markCollapsed(Clock.System.now().toEpochMilliseconds())
+            }
         }
     }
     DisposableEffect(systemClipboard, hadFocus, isAndroidPlatform) {
@@ -697,8 +711,9 @@ internal fun NoteeShownTextField(
                     val block = editor.expectedBlock
                     raw = if (tb != null && block != null) tb.copyRaw(block, sel.min, sel.max) else null
                     html = if (tb != null && block != null) tb.copyHtml(block, sel.min, sel.max) else null
-                } else if (androidCopySnapshot.plain.isNotEmpty() && now - androidCopySnapshot.atMillis <= 600L) {
-                    // Covers Cut where BasicTextField clears the text just before the clipboard event fires.
+                } else if (androidCopySnapshot.isValidForClipboardChange(now)) {
+                    // Covers Copy/Cut where BasicTextField collapses or clears the selection before
+                    // Binder delivers OnPrimaryClipChangedListener.
                     plain = androidCopySnapshot.plain
                     raw = androidCopySnapshot.raw
                     html = androidCopySnapshot.html
@@ -722,6 +737,12 @@ internal fun NoteeShownTextField(
         richClipboard
     }
     val renderedValue = editor.value
+    val handleOutsetX = with(density) { 44.dp.toPx() }
+    val handleOutsetTop = with(density) { 12.dp.toPx() }
+    val handleOutsetBottom = with(density) { 56.dp.toPx() }
+    val excludeStartHandle = isTouch && hadFocus && layout != null && (!activeSel.collapsed || activeSel.start == 0)
+    val excludeEndHandle = isTouch && hadFocus && layout != null && !activeSel.collapsed
+    val isDesktopPlatform = platformIsDesktop()
     CompositionLocalProvider(
         LocalClipboard provides effectiveClipboard,
         LocalClipboardManager provides richClipboardManager,
@@ -729,12 +750,22 @@ internal fun NoteeShownTextField(
         BasicTextField(
         value = renderedValue,
         onValueChange = { changed ->
-            // Intercept Android floating toolbar / Gboard paste when pasting content copied from
+            if (isAndroidPlatform && !renderedValue.selection.collapsed && changed.selection.collapsed) {
+                androidCopySnapshot.markCollapsed(Clock.System.now().toEpochMilliseconds())
+            }
+            // Intercept touch floating toolbar / Gboard paste when pasting content copied from
             // Noteelus's rendered pane so headings, bold, links, and colors keep their style.
-            if (changed.composition == null && changed.text != renderedValue.text) {
-                val (editStart, editEnd, typed) = editOf(renderedValue.text, changed.text, changed.selection.min)
+            val baseCommitted = editor.committedText
+            if (!isDesktopPlatform && changed.text != baseCommitted) {
+                val (editStart, editEnd, typed) = editOf(baseCommitted, changed.text, changed.selection.min)
                 val raw = NoteeCopiedPaneSelection.rawSource
-                if (raw != null && typed.isNotEmpty() && typed == NoteeCopiedPaneSelection.shownText && raw != typed) {
+                val deltaLen = changed.text.length - renderedValue.text.length
+                val isPasteEvent = if (changed.composition == null) {
+                    changed.text != renderedValue.text
+                } else {
+                    typed.length > 1 && deltaLen >= typed.length
+                }
+                if (isPasteEvent && raw != null && typed.isNotEmpty() && typed == NoteeCopiedPaneSelection.shownText && raw != typed) {
                     if (pasteRawAt(raw, TextRange(editStart, editEnd))) {
                         return@BasicTextField
                     }
@@ -749,6 +780,16 @@ internal fun NoteeShownTextField(
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focusRequester)
+            .notSystemGesturesRect(enabled = excludeStartHandle) {
+                val laidOut = layout ?: return@notSystemGesturesRect Rect.Zero
+                val r = laidOut.getCursorRect(activeSel.min.coerceIn(0, laidOut.layoutInput.text.length))
+                Rect(r.left - handleOutsetX, r.top - handleOutsetTop, r.left + handleOutsetX, r.bottom + handleOutsetBottom)
+            }
+            .notSystemGesturesRect(enabled = excludeEndHandle) {
+                val laidOut = layout ?: return@notSystemGesturesRect Rect.Zero
+                val r = laidOut.getCursorRect(activeSel.max.coerceIn(0, laidOut.layoutInput.text.length))
+                Rect(r.right - handleOutsetX, r.top - handleOutsetTop, r.right + handleOutsetX, r.bottom + handleOutsetBottom)
+            }
             .then(
                 // While editing on touch, let the platform's native long-press selection handles &
                 // toolbar own the gesture without competing with Noteelus's block menu or row drag.
@@ -924,12 +965,31 @@ internal fun NoteeShownTextField(
 
 // The pane's blocks and the item's « Insérer » around a text, as last composed, for its menu to read
 // when it opens
-private class AndroidCopySnapshot(
+internal class AndroidCopySnapshot(
     var plain: String = "",
     var raw: String? = null,
     var html: String? = null,
-    var atMillis: Long = 0L,
-)
+    var isSelected: Boolean = false,
+    var collapsedAtMillis: Long = 0L,
+) {
+    fun recordSelection(plain: String, raw: String?, html: String?) {
+        this.plain = plain
+        this.raw = raw
+        this.html = html
+        this.isSelected = true
+        this.collapsedAtMillis = 0L
+    }
+
+    fun markCollapsed(nowMillis: Long) {
+        if (isSelected) {
+            isSelected = false
+            collapsedAtMillis = nowMillis
+        }
+    }
+
+    fun isValidForClipboardChange(nowMillis: Long, windowMillis: Long = 2000L): Boolean =
+        plain.isNotEmpty() && (isSelected || (collapsedAtMillis > 0L && nowMillis - collapsedAtMillis <= windowMillis))
+}
 
 private class TextMenuAround {
     var blocks: PaneBlocks? = null

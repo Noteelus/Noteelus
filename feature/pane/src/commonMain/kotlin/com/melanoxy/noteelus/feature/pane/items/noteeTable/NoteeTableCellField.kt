@@ -58,6 +58,7 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneInsertionT
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
 import com.melanoxy.noteelus.core.notee.noteeFormattedCellOf
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.core.designsystem.utils.LocalSuppressDrawerSwipe
 import com.melanoxy.noteelus.feature.pane.LocalPaneBlocks
 import com.melanoxy.noteelus.feature.pane.LocalPaneIsTouch
 import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
@@ -250,6 +251,16 @@ internal fun NoteeTableCellField(
     val maxPadTargetHeightPx = with(density) { 120.dp.toPx() }
 
     val renderedValue = value
+    val drawerSwipeSuppression = LocalSuppressDrawerSwipe.current
+    val suppressDrawerSwipe = isTouch && hadFocus && !renderedValue.selection.collapsed
+    DisposableEffect(drawerSwipeSuppression, suppressDrawerSwipe) {
+        if (!suppressDrawerSwipe || drawerSwipeSuppression == null) {
+            onDispose {}
+        } else {
+            drawerSwipeSuppression.acquire()
+            onDispose { drawerSwipeSuppression.release() }
+        }
+    }
     BasicTextField(
         value = renderedValue,
         onValueChange = { changed ->
