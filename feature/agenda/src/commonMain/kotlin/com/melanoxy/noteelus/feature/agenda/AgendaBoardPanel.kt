@@ -432,10 +432,10 @@ fun AgendaBoardPanel(
                     }
                     Text(
                         text = stringResource(Res.string.agenda_board_add_task),
-                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.onAccent),
                         modifier = Modifier
                             .clip(RoundedCornerShape(7.dp))
-                            .background(Notee.colors.accent.copy(alpha = 0.12f))
+                            .background(Notee.colors.accent)
                             .pointerHoverIcon(PointerIcon.Hand)
                             .clickable { callbacks.onOpenAddBoardTask(AgendaBoardStatus.TODO) }
                             .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -2807,11 +2807,11 @@ fun AgendaBoardCompactPanel(
                     style = NoteeStyle().copy(
                         fontSize = if (comfortable) 13.5.sp else 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Notee.colors.accent,
+                        color = Notee.colors.onAccent,
                     ),
                     modifier = Modifier
                         .clip(RoundedCornerShape(if (comfortable) 8.dp else 6.dp))
-                        .background(Notee.colors.accent.copy(alpha = 0.14f))
+                        .background(Notee.colors.accent)
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable {
                             val target = if (activeStatus == AgendaBoardStatus.DONE) AgendaBoardStatus.TODO else activeStatus
