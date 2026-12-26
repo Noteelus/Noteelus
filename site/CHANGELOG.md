@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.313] - 2026-12-26
+- Opt-in Beta update channel: added a **Receive beta updates** toggle in Settings → About (defaults to the Stable channel) with a Beta badge on beta update notifications so early builds can be tested without interrupting stable users.
+- Media Library trash filtering: attachments referenced only by notes currently in the Trash no longer appear as unused files in the Media Library (and reappear automatically if the note is restored).
+
 ## [1.0.312] - 2026-12-26
 - Agenda "+ Task" button prominence: switched the "+ Task" action in both full and compact/mobile agenda board headers to a solid accent fill with high-contrast text.
 - Mobile touch long-press context menus: fixed long-press gestures in the rendered view (file chips, PDF/comic cards, note links, whiteboard previews, audio, web clips) so releasing the finger no longer triggers the underlying tap/open action, removed redundant row long-press drag in favor of block handles, and aligned touch long-press in the Media/Files library with the context menu (with double-tap to open).

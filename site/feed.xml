@@ -8,6 +8,13 @@
   <updated>2026-12-26T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.313</id>
+    <title>Noteelus v1.0.313</title>
+    <updated>2026-12-26T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.313"/>
+    <summary type="text">- Opt-in Beta update channel: added a Receive beta updates toggle in Settings → About (defaults to the Stable channel) with a Beta badge on beta update notifications so early builds can be tested without interrupting stable users. - Media Library trash filtering: attachments referenced only by notes currently in the Trash no longer appear as unused files in the Media Library (and reappear automatically if the note is restored).</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.312</id>
     <title>Noteelus v1.0.312</title>
     <updated>2026-12-26T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.286"/>
     <summary type="text">- Maps: when a town is not in the offline list, the button under the search now says Search again with online results. Each result is marked offline or online. - Maps: Dunkerque shows under its French name instead of Dunkirk.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.285</id>
-    <title>Noteelus v1.0.285</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.285"/>
-    <summary type="text">- Maps: the search for a stop now knows more than 62,000 cities and towns offline, instead of 7,467. In France, 1,900 towns instead of 61. - Maps: a search online shows its results first, with the places before the streets, shops and bus stops of the same name, and says when the service did not answer. - Maps: choosing a town in the editor&#x27;s list writes its coordinates when its name alone is not enough to find it again.</summary>
   </entry>
 </feed>
