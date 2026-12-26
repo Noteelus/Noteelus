@@ -410,7 +410,7 @@ fun Modifier.explorerDragRow(
                 // that lifts after it without moving opens the row's menu
                 val moved = if (isTouch) {
                     if (!staysStillForALongPress(down)) return@awaitEachGesture
-                    awaitMoveBeyondTheSlop(down) ?: run {
+                    awaitMoveBeyondTheSlop(down, pass = PointerEventPass.Initial, consumeUp = true) ?: run {
                         onLongPressLifted(node)
                         return@awaitEachGesture
                     }

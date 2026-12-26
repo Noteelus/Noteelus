@@ -75,9 +75,8 @@ class ItemMenuState {
     var openMenu by mutableStateOf<OpenItemMenu?>(null)
         private set
 
-    // The press a move holds, by its time: its long press opens no menu, since moving the picture,
-    // the line or the item follows it. The picture opens its own menu if the finger lifts without
-    // moving; a line or an item opens the one its long press asked for, held until then
+    // The press a picture move holds, by its time: its long press opens no menu until the finger
+    // lifts without moving, since dragging reorders or moves the picture
     var heldDown: Long? = null
     // A primary press in a picture or video stops any enclosing block or section menu from opening
     // on a long press (right clicks and the « ··· » button keep their menus)
@@ -222,10 +221,11 @@ internal fun NoteeItemMenu(
     // A mouse long press on a picture, a gif or a video opens the large view: no item menu.
     // On touch, double-tap opens the large view and long press is dedicated to the context submenu.
     // A map handles touch/pointer drag directly on its canvas, so long press stays clear of its menu.
+    // Whiteboard preview only opens full screen on tap, so long press opens its context menu.
     val isMediaAttachment = item is CompositionItem.Attachment &&
         (item.uiState.kind == NoteeAttachmentKind.Gallery || item.uiState.isVideoCard || item.uiState.hasOnlineVideo)
-    val opensOnLongPress = item !is CompositionItem.Map && item !is CompositionItem.Whiteboard && !isMediaAttachment
-    val opensOnTouchLongPress = item !is CompositionItem.Map && item !is CompositionItem.Whiteboard
+    val opensOnLongPress = item !is CompositionItem.Map && !isMediaAttachment
+    val opensOnTouchLongPress = item !is CompositionItem.Map
     PaneMenuBox(
         menus = menus,
         key = item.key,
@@ -511,6 +511,9 @@ private fun PaneMenuBox(
                             if (down.type == PointerType.Touch && paneSelection?.hasAnySelection == true) continue
                             if (menus.suppressedDown == down.uptimeMillis) continue
                             menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)).entries)
+                            if (menus.heldDown != down.uptimeMillis) {
+                                takeTheLift(down, PointerEventPass.Initial)
+                            }
                         }
                     }
                 }

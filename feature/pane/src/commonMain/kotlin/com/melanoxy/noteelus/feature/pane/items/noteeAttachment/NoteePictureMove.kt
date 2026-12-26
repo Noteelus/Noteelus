@@ -21,6 +21,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -86,7 +87,7 @@ internal fun Modifier.noteePictureMove(controls: NoteePictureControls?): Modifie
                 // opens the picture's submenu cleanly
                 val moved = if (isTouch) {
                     if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
-                    awaitMoveBeyondTheSlop(down) ?: run {
+                    awaitMoveBeyondTheSlop(down, pass = PointerEventPass.Initial, consumeUp = true) ?: run {
                         controls.menus?.release(down.uptimeMillis)
                         return@awaitEachGesture
                     }

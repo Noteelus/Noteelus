@@ -732,16 +732,11 @@ internal fun PaneBlockFrame(
                             if (blocks.selected == key) blocks.isPressOnTheSelected = true
                             val down = event.changes.firstOrNull { it.pressed } ?: continue
                             if (paneSelection?.hasAnySelection == true) continue
-                            // A line or an item a long press holds moves with the finger after it, as
-                            // a picture does: its menu waits for the finger to lift without moving
-                            val held = rows.pieceAt(down.position)
-                            if (held != null) blocks.menus?.heldDown = down.uptimeMillis
                             // The long press that opens the item's menu selects the block too. The
                             // innermost block reads it last, so it is the one selected
                             if (!staysDownAndStill(down)) continue
                             if (blocks.menus?.suppressedDown == down.uptimeMillis) continue
                             blocks.selected = key
-                            if (held != null) followHeldRow(blocks, key, rows, dragger, down, held)
                         } else when (event.type) {
                             // The parents read a move first, so the innermost block wins
                             PointerEventType.Enter, PointerEventType.Move -> blocks.hovered = key
@@ -990,7 +985,7 @@ internal fun PaneBlockFrame(
                                     paneSelection?.clear()
                                     blocks.selected = key
                                     blocks.menus?.openBlockMenu(key)
-                                    takeTheLift(down)
+                                    takeTheLift(down, PointerEventPass.Initial)
                                 } else {
                                     val up = awaitPointerEvent(PointerEventPass.Main).changes.firstOrNull { it.id == down.id }
                                     if (up != null && !up.pressed && !up.isConsumed &&
@@ -1115,62 +1110,6 @@ private fun BoxScope.PaneBlockDots(isLit: Boolean) {
     }
 }
 
-// A row a long press held on a phone: lit while the finger rests, then moved with the finger once it
-// goes past the slop, and dropped where it lifts. A finger that lifts without moving opens the menu
-// its long press asked for
-private suspend fun AwaitPointerEventScope.followHeldRow(
-    blocks: PaneBlocks,
-    key: String,
-    rows: PaneRows,
-    dragger: PaneBlockDragger,
-    down: PointerInputChange,
-    held: PanePiece,
-) {
-    val lit = PaneLit(key, held)
-    blocks.lit = lit
-    val moved = awaitHeldMove(down)
-    if (blocks.lit == lit) blocks.lit = null
-    if (moved == null) {
-        blocks.menus?.release(down.uptimeMillis)
-        return
-    }
-    val list = blocks.listCoordinates?.takeIf { it.isAttached } ?: return
-    val frame = rows.frame?.takeIf { it.isAttached } ?: return
-    dragger.start(list.localPositionOf(frame, moved.position), held)
-    try {
-        val isUp = followHeld(moved) { change ->
-            if (list.isAttached && frame.isAttached) dragger.to(list.localPositionOf(frame, change.position))
-        }
-        if (isUp) dragger.drop() else dragger.end()
-    } finally {
-        dragger.end()
-    }
-}
-
-// The first move of the finger past the slop after its long press, taken from what is under it;
-// null when it lifts before
-private suspend fun AwaitPointerEventScope.awaitHeldMove(down: PointerInputChange): PointerInputChange? {
-    while (true) {
-        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: return null
-        if (!change.pressed) return null
-        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-            change.consume()
-            return change
-        }
-    }
-}
-
-// Follows the finger until it lifts, true then, false when it goes away. What it does is the move's
-// alone: neither a scroll nor a tap under it
-private suspend fun AwaitPointerEventScope.followHeld(from: PointerInputChange, onMove: (PointerInputChange) -> Unit): Boolean {
-    while (true) {
-        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == from.id } ?: return false
-        change.consume()
-        if (!change.pressed) return true
-        onMove(change)
-    }
-}
-
 // The + in the gap under a block: it opens what the toolbar inserts, written under the block
 @Composable
 private fun PaneBlockPlus(
@@ -1237,9 +1176,14 @@ private fun Density.openGapMenu(blocks: PaneBlocks, key: String, frame: LayoutCo
 internal class PaneLift(val up: PointerInputChange?)
 
 // Takes every event of this finger until it lifts, so that nothing under it reads a tap
-internal suspend fun AwaitPointerEventScope.takeTheLift(down: PointerInputChange) {
+internal suspend fun AwaitPointerEventScope.takeTheLift(
+    down: PointerInputChange,
+    pass: PointerEventPass = PointerEventPass.Main,
+) {
     while (true) {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return
+        val event = awaitPointerEvent(pass)
+        if (event.type == PointerEventType.Press && event.changes.none { it.id == down.id }) return
+        val change = event.changes.firstOrNull { it.id == down.id } ?: return
         change.consume()
         if (!change.pressed) return
     }

@@ -87,7 +87,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.data.lan.LanPeer
@@ -1484,7 +1487,8 @@ private fun MosaicTile(
     hasAPointer: Boolean,
     saysWordsAtRest: Boolean,
     onTap: () -> Unit,
-    // The library's: a press held on any media or document opens it large (or in its viewer)
+    // The library's: a desktop mouse hold or a touch double-tap opens it large (or in its viewer),
+    // while a touch long-press opens the tile's context menu
     onLongPressOpen: (() -> Unit)? = null,
     // Open/enlarge action exposed inside the tile's vertical three-dots menu (without selecting the tile)
     onOpenButton: (() -> Unit)? = null,
@@ -1519,7 +1523,40 @@ private fun MosaicTile(
             .hoverable(hoverInteraction)
             .onLanSecondaryPress(enabled = hasContextMenu, key = file.storedName) {
                 menuOpen = true
-            },
+            }
+            .then(
+                if (!hasContextMenu) Modifier else Modifier.pointerInput(file.storedName) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type != PointerEventType.Press) continue
+                            if (event.changes.count { it.pressed } != 1) continue
+                            val down = event.changes.firstOrNull { it.pressed } ?: continue
+                            if (down.type != PointerType.Touch) continue
+                            val held = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                var staysDown = true
+                                while (staysDown) {
+                                    val next = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = next.changes.firstOrNull { it.id == down.id }
+                                    staysDown = next.changes.count { it.pressed } == 1 &&
+                                        change != null && change.pressed &&
+                                        (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
+                                }
+                                false
+                            } == null
+                            if (!held) continue
+                            menuOpen = true
+                            while (true) {
+                                val next = awaitPointerEvent(PointerEventPass.Initial)
+                                if (next.type == PointerEventType.Press && next.changes.none { it.id == down.id }) break
+                                val change = next.changes.firstOrNull { it.id == down.id } ?: break
+                                change.consume()
+                                if (!change.pressed) break
+                            }
+                        }
+                    }
+                }
+            ),
     ) {
         Box(
             modifier = Modifier.fillMaxSize()
@@ -1529,15 +1566,20 @@ private fun MosaicTile(
                 .background(if (isChosen) accent.copy(alpha = 0.2f).compositeOver(Notee.colors.dialogBg) else Color.Transparent)
                 .then(
                     if (onLongPressOpen == null) Modifier.toggleable(value = isChosen, interactionSource = tileInteraction, indication = null, role = Role.Checkbox, onValueChange = { onTap() })
-                    // The pane's own long press reads the click too: one reader, so that the release of a
-                    // held press never also chooses the file
+                    // The pane's own long press reads the mouse hold and touch tap/double-tap cleanly;
+                    // touch long-press is handled on the outer box to open the context menu
                     else Modifier
                         .semantics {
                             role = Role.Checkbox
                             toggleableState = ToggleableState(isChosen)
                             onClick { onTap(); true }
                         }
-                        .noteeLongPress(file.storedName, onLongPress = { onLongPressOpen() }, onTap = { onTap() })
+                        .noteeLongPress(
+                            key = file.storedName,
+                            onLongPress = { onLongPressOpen() },
+                            onTap = { onTap() },
+                            onTouchDoubleTap = { onLongPressOpen() },
+                        )
                 )
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
