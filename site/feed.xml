@@ -8,6 +8,13 @@
   <updated>2026-12-26T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.312</id>
+    <title>Noteelus v1.0.312</title>
+    <updated>2026-12-26T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.312"/>
+    <summary type="text">- Agenda &quot;+ Task&quot; button prominence: switched the &quot;+ Task&quot; action in both full and compact/mobile agenda board headers to a solid accent fill with high-contrast text. - Mobile touch long-press context menus: fixed long-press gestures in the rendered view (file chips, PDF/comic cards, note links, whiteboard previews, audio, web clips) so releasing the finger no longer triggers the underlying tap/open action, removed redundant row long-press drag in favor of block handles, and aligned touch long-press in the Media/Files library with the context menu (with double-tap to open).</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.311</id>
     <title>Noteelus v1.0.311</title>
     <updated>2026-12-26T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.285"/>
     <summary type="text">- Maps: the search for a stop now knows more than 62,000 cities and towns offline, instead of 7,467. In France, 1,900 towns instead of 61. - Maps: a search online shows its results first, with the places before the streets, shops and bus stops of the same name, and says when the service did not answer. - Maps: choosing a town in the editor&#x27;s list writes its coordinates when its name alone is not enough to find it again.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.283</id>
-    <title>Noteelus v1.0.283</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.283"/>
-    <summary type="text">- Media: a Filter button on the selected file shows the files similar to it, excludes them, or excludes every file a note uses. The same choices are in each file&#x27;s menu. - Media: active filters now stand first in the row of file types, each with a cross to remove it. They add up with one another, with the file types and with the search. - Tablet mode: the handle between the editor and the note is the desktop&#x27;s coral bar with its three grips. A pane that has the window to itself keeps a small tab on the edge, which brings the other one back. - Tablet mode: the note has its header as on the desk</summary>
   </entry>
 </feed>

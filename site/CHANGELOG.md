@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.312] - 2026-12-26
+- Agenda "+ Task" button prominence: switched the "+ Task" action in both full and compact/mobile agenda board headers to a solid accent fill with high-contrast text.
+- Mobile touch long-press context menus: fixed long-press gestures in the rendered view (file chips, PDF/comic cards, note links, whiteboard previews, audio, web clips) so releasing the finger no longer triggers the underlying tap/open action, removed redundant row long-press drag in favor of block handles, and aligned touch long-press in the Media/Files library with the context menu (with double-tap to open).
+
 ## [1.0.311] - 2026-12-26
 - Floating Comic Library modal: the Comic Library now opens as a floating modal dialog matching the Media gallery (with outside-tap dismissal, close button, Series Detail back handling, centered `🔍 • +` mobile floating island, and no left-panel or drawer access).
 - Dark theme contrast and landscape covers: fixed dark-mode pill and circular button readability across Graphite, Ink, and Moka palettes, improved card separation on dialog surfaces, and restored full-width framing for landscape comic covers.
