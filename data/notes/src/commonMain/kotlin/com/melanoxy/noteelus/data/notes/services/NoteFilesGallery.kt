@@ -191,7 +191,8 @@ class NoteFilesGallery internal constructor(
 
     // What « Fichiers » lists: every plain file (local, Drive, corrupted/missing, or 0-note remnant)
     // and, for each encrypted container open now, every sealed file (local, Drive, corrupted/missing,
-    // or 0-note remnant); strictly nothing of a locked container nor any border-kept plain file.
+    // or 0-note remnant); strictly nothing of a locked container, any border-kept plain file, nor
+    // attachments referenced solely by trashed notes (unless they are standalone library files).
     suspend fun library(noteId: Long?, place: NotePlace?, openText: String): GallerySide.Library = withContext(Dispatchers.Default) {
         val own = containerOf(noteId, place)
         val text = openText.takeIf { noteId != null }
@@ -466,7 +467,9 @@ class NoteFilesGallery internal constructor(
         for (name in sizes.keys) {
             val lower = name.lowercase()
             if (lower in referencedLowers) {
-                allLowers += lower
+                if (lower in liveByLower || lower in standaloneLower) {
+                    allLowers += lower
+                }
             } else {
                 val uuid = uuidPartOf(lower)
                 if (lower !in borderKeptLocal && (uuid == null || uuid !in sealedDriveUuids)) {
@@ -476,7 +479,9 @@ class NoteFilesGallery internal constructor(
         }
         for (lower in remoteByLower.keys) {
             if (lower in referencedLowers) {
-                allLowers += lower
+                if (lower in liveByLower || lower in standaloneLower) {
+                    allLowers += lower
+                }
             } else {
                 val uuid = uuidPartOf(lower)
                 if (!hasLockedWaiting && lower !in borderKeptRemote && (uuid == null || uuid !in sealedDriveUuids)) {
@@ -673,6 +678,9 @@ class NoteFilesGallery internal constructor(
                 }
             }
         }
+
+        // Attachments referenced only by trashed notes stay hidden with their trashed notes
+        allUuids.removeAll { uuid -> uuid !in liveUses && uuid in trashUses }
 
         val files = allUuids.map { uuid ->
             val liveUse = liveUses[uuid]
