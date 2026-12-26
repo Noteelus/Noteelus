@@ -2,6 +2,14 @@
 (function () {
   var FIREBASE_VER = "11.6.1";
   var SVG_NS = "http://www.w3.org/2000/svg";
+  var IGNORE_KEY = "noteelus_ignore_me_v1";
+
+  function lsGet(k) {
+    try { return window.localStorage.getItem(k); } catch (_) { return null; }
+  }
+  function lsSet(k, v) {
+    try { window.localStorage.setItem(k, v); } catch (_) {}
+  }
 
   var cfg = window.NOTEELUS_FIREBASE_CONFIG || {};
   var admins = Array.isArray(window.NOTEELUS_COMMUNITY_ADMINS) ? window.NOTEELUS_COMMUNITY_ADMINS : [];
@@ -21,10 +29,12 @@
     data: null,
     liveToday: null,
     liveCrashes: [],
-    metric: "dDl",
+    metric: "vis",
     range: "30",
     detailTab: "search",
-    showAllReleases: false
+    showAllReleases: false,
+    platDenoised: true,
+    relDenoised: true
   };
 
   var fb = null;
@@ -40,6 +50,7 @@
     dashboard: document.getElementById("st-dashboard"),
     demoBanner: document.getElementById("st-demo-banner"),
     metaLine: document.getElementById("st-meta-line"),
+    ignoreBtn: document.getElementById("st-ignore-btn"),
     exportJsonBtn: document.getElementById("st-export-json-btn"),
     refreshBtn: document.getElementById("st-refresh-btn"),
     signoutBtn: document.getElementById("st-signout-btn"),
@@ -55,6 +66,7 @@
     chartEmpty: document.getElementById("st-chart-empty"),
     splitStrip: document.getElementById("st-split-strip"),
     platSub: document.getElementById("st-plat-sub"),
+    platModeBtn: document.getElementById("st-plat-mode-btn"),
     platforms: document.getElementById("st-platforms"),
     detailBtns: Array.prototype.slice.call(document.querySelectorAll("#st-detail-tabs [data-detail]")),
     detailBody: document.getElementById("st-detail-body"),
@@ -64,6 +76,7 @@
     crashMeta: document.getElementById("st-crash-meta"),
     crashList: document.getElementById("st-crash-list"),
     relSub: document.getElementById("st-rel-sub"),
+    relModeBtn: document.getElementById("st-rel-mode-btn"),
     relToggle: document.getElementById("st-rel-toggle"),
     relTbody: document.getElementById("st-releases-tbody"),
     foot: document.getElementById("st-foot")
@@ -274,17 +287,29 @@
       var dDelta = i < 12 ? Math.max(0, Math.round(delta * 0.45)) : 0;
       cum += delta;
       cumDelta += dDelta;
+      var visDay = 22 + ((i * 5) % 28);
+      var extVDay = Math.round(visDay * 0.62);
+      var sDlDay = Math.max(0, delta - (i % 4) - dDelta);
+      var extDlDay = Math.round(sDlDay * 0.65);
+      var estDelta = Math.max(0, Math.round(delta * 0.25));
       history.push({
         d: ds,
         dl: cum,
         dDl: delta,
         dlD: cumDelta,
         dDlD: dDelta,
+        eDl: Math.round(cum * 0.22),
+        dEDl: estDelta,
         gscC: 2 + (i % 5),
         gscI: 45 + ((i * 11) % 60),
         ghV: 18 + ((i * 9) % 32),
-        vis: 22 + ((i * 5) % 28),
-        sDl: Math.max(0, delta - (i % 4) - dDelta),
+        vis: visDay,
+        extV: extVDay,
+        sDl: sDlDay,
+        extDl: extDlDay,
+        eng: Math.round(visDay * 0.45),
+        retV: Math.round(visDay * 0.15),
+        anyV: i % 3 === 0 ? 2 : 1,
         cr: i % 9 === 0 ? 2 : (i % 5 === 0 ? 1 : 0)
       });
     }
@@ -306,10 +331,37 @@
         total: cum,
         fullTotal: cum - cumDelta,
         deltaTotal: cumDelta,
+        estTotal: 210,
+        estFullTotal: 158,
+        estDeltaTotal: 52,
+        botNoiseTotal: Math.max(0, cum - 210),
+        linuxBotOffset: 2,
+        estRecent7d: {
+          total: 24,
+          full: 14,
+          delta: 10,
+          raw: 162,
+          noise: 138,
+          releases: 8,
+          platforms: { android: 9, windows: 4, macArm: 6, macIntel: 1, linux: 4, other: 0 },
+          deltaPlatforms: { android: 4, windows: 1, macArm: 3, macIntel: 0, linux: 2 }
+        },
+        estRecent30d: {
+          total: 92,
+          full: 58,
+          delta: 34,
+          raw: 640,
+          noise: 548,
+          releases: 28,
+          platforms: { android: 34, windows: 16, macArm: 22, macIntel: 6, linux: 14, other: 0 },
+          deltaPlatforms: { android: 14, windows: 4, macArm: 10, macIntel: 2, linux: 4 }
+        },
+        estPlatforms: { android: 82, windows: 46, macArm: 52, macIntel: 16, linux: 14, other: 0 },
+        estDeltaPlatforms: { android: 18, windows: 8, macArm: 16, macIntel: 4, linux: 6 },
         zsyncChecks: 19,
         releasesCount: 146,
         latestVersion: "v1.0.266",
-        deltas: { d1: 9, d7: 64, d30: cum - 620, deltaD1: 4, deltaD7: 26, deltaD30: delta30Tot },
+        deltas: { d1: 9, d7: 64, d30: cum - 620, deltaD1: 4, deltaD7: 26, deltaD30: delta30Tot, estD7: 24, estD30: 92 },
         split: {
           new7d: 26,
           upd7d: 38,
@@ -323,18 +375,18 @@
         platforms: { android: 248, windows: 233, macArm: 205, macIntel: 157, linux: 2, other: 0 },
         deltaPlatforms: { android: 14, windows: 18, macArm: 16, macIntel: 6, linux: 2 },
         recentReleases: [
-          { tag: "v1.0.266", date: "2026-12-21", total: 24, d: 15, p: { a: 5, w: 7, ms: 6, mi: 4, l: 2 }, dp: { a: 3, w: 5, ms: 4, mi: 2, l: 1 } },
-          { tag: "v1.0.262", date: "2026-12-21", total: 35, d: 18, p: { a: 5, w: 15, ms: 9, mi: 4, l: 2 }, dp: { a: 2, w: 8, ms: 5, mi: 2, l: 1 } },
-          { tag: "v1.0.250", date: "2026-12-18", total: 17, d: 0, p: { a: 5, w: 7, ms: 3, mi: 2, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } },
-          { tag: "v1.0.249", date: "2026-12-18", total: 4, d: 0, p: { a: 1, w: 1, ms: 1, mi: 1, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } },
-          { tag: "v1.0.248", date: "2026-12-18", total: 6, d: 0, p: { a: 3, w: 1, ms: 1, mi: 1, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } }
+          { tag: "v1.0.266", date: "2026-12-21", total: 24, d: 15, est: 5, estD: 3, bf: 19, p: { a: 5, w: 7, ms: 6, mi: 4, l: 2 }, dp: { a: 3, w: 5, ms: 4, mi: 2, l: 1 }, ep: { a: 2, w: 1, ms: 1, mi: 0, l: 1 }, edp: { a: 1, w: 1, ms: 0, mi: 0, l: 1 } },
+          { tag: "v1.0.262", date: "2026-12-21", total: 35, d: 18, est: 8, estD: 4, bf: 27, p: { a: 5, w: 15, ms: 9, mi: 4, l: 2 }, dp: { a: 2, w: 8, ms: 5, mi: 2, l: 1 }, ep: { a: 2, w: 2, ms: 2, mi: 1, l: 1 }, edp: { a: 1, w: 1, ms: 1, mi: 0, l: 1 } },
+          { tag: "v1.0.250", date: "2026-12-18", total: 17, d: 0, est: 4, estD: 0, bf: 13, p: { a: 5, w: 7, ms: 3, mi: 2, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 }, ep: { a: 2, w: 1, ms: 1, mi: 0, l: 0 }, edp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } },
+          { tag: "v1.0.249", date: "2026-12-18", total: 4, d: 0, est: 0, estD: 0, bf: 4, p: { a: 1, w: 1, ms: 1, mi: 1, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 }, ep: { a: 0, w: 0, ms: 0, mi: 0, l: 0 }, edp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } },
+          { tag: "v1.0.248", date: "2026-12-18", total: 6, d: 0, est: 1, estD: 0, bf: 5, p: { a: 3, w: 1, ms: 1, mi: 1, l: 0 }, dp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 }, ep: { a: 1, w: 0, ms: 0, mi: 0, l: 0 }, edp: { a: 0, w: 0, ms: 0, mi: 0, l: 0 } }
         ]
       },
       history: history,
       site: {
-        days30: { visits: 960, dlClicks: 184, convPct: 19.2 },
-        days7: { visits: 240, dlClicks: 42, convPct: 17.5 },
-        today: { visits: 34, dlClicks: 7 },
+        days30: { visits: 960, dlClicks: 184, convPct: 19.2, extVisits: 620, extDlClicks: 118, nonFrVisits: 650, nonFrDlClicks: 120, engaged: 430, engagedExt: 290, engPct: 44.8, returning: 125, anywhereVisits: 18, anywhereReturn: 6 },
+        days7: { visits: 240, dlClicks: 42, convPct: 17.5, extVisits: 155, extDlClicks: 28, nonFrVisits: 162, nonFrDlClicks: 29, engaged: 110, engagedExt: 75, engPct: 45.8, returning: 32, anywhereVisits: 5, anywhereReturn: 2 },
+        today: { visits: 34, dlClicks: 7, extVisits: 21, extDlClicks: 4, nonFrVisits: 22, nonFrDlClicks: 5, engaged: 15, engagedExt: 10, engPct: 44.1, returning: 4, anywhereVisits: 1, anywhereReturn: 0 },
         byCountry: [
           { cc: "FR", v: 310, dl: 64, conv: 20.6 },
           { cc: "US", v: 245, dl: 48, conv: 19.6 },
@@ -498,65 +550,89 @@
   function renderFigures(data) {
     clearNode(els.figures);
     var dl = data.downloads || {};
-    var deltas = dl.deltas || {};
-
-    var dlSub = el("div", "st-fig-sub");
-    var fullTot = dl.fullTotal !== undefined
-      ? Number(dl.fullTotal || 0)
-      : Math.max(0, Number(dl.total || 0) - Number(dl.deltaTotal || 0));
-    var deltaTot = Number(dl.deltaTotal || 0);
-    if ((deltas.d1 || 0) > 0) {
-      dlSub.appendChild(el("span", "st-accent-num", "+" + fmtInt(deltas.d1)));
-      dlSub.appendChild(document.createTextNode(" 24h · "));
-    }
-    if ((deltas.d7 || 0) > 0) {
-      dlSub.appendChild(document.createTextNode("+" + fmtInt(deltas.d7) + " 7d · "));
-    }
-    if (deltaTot > 0) {
-      dlSub.appendChild(document.createTextNode(fmtInt(fullTot) + " full · "));
-      dlSub.appendChild(el("span", "st-delta-num", fmtInt(deltaTot) + " delta"));
-    } else {
-      dlSub.appendChild(document.createTextNode(fmtInt(dl.releasesCount || 0) + " releases"));
-    }
-    var dlFig = makeFigure("Downloads & updates", fmtInt(dl.total || 0), dlSub);
-    dlFig.title = "Total GitHub release downloads = Full installers (new + full updates) + Delta (.ndelta) in-app updates (" + fmtInt(dl.releasesCount || 0) + " releases)";
-    els.figures.appendChild(dlFig);
-
-    var site = data.site;
-    var s30 = (site && site.days30) || { visits: 0, dlClicks: 0, convPct: 0 };
+    var site = data.site || {};
+    var s30 = site.days30 || { visits: 0, dlClicks: 0, convPct: 0 };
     var live = state.liveToday;
-    var visShow = s30.visits > 0 ? s30.visits : Number((live && live.visits) || 0);
-    var dlClickShow = s30.dlClicks > 0 ? s30.dlClicks : Number((live && live.dl_total) || 0);
-    var siteLbl = s30.visits > 0 ? "Site visits (30d)" : "Site visits (today)";
-    var siteSub = el("div", "st-fig-sub");
-    if (visShow > 0) {
-      var conv = (dlClickShow / visShow) * 100;
-      siteSub.textContent = fmtInt(dlClickShow) + " dl clicks · " + fmtPct(conv) + " conv";
-    } else {
-      siteSub.textContent = "Awaiting first visit";
-    }
-    els.figures.appendChild(makeFigure(siteLbl, visShow > 0 ? fmtInt(visShow) : "—", siteSub));
 
+    // 1. External visits (30d)
+    var visTot = Number(s30.visits || 0) || Number((live && live.visits) || 0);
+    var extVis = s30.extVisits !== undefined
+      ? Number(s30.extVisits || 0)
+      : (site.byReferrer || []).reduce(function (acc, r) { return r.ref === "direct" ? acc : acc + Number(r.v || 0); }, 0);
+    var visSub = el("div", "st-fig-sub");
+    var visParts = [];
+    if (visTot > 0) visParts.push(fmtInt(visTot) + " total");
+    if (Number(s30.engaged || 0) > 0) {
+      visParts.push(fmtInt(s30.engaged) + " engaged" + (visTot > 0 ? " (" + fmtPct((Number(s30.engaged) / visTot) * 100) + ")" : ""));
+    }
+    if (Number(s30.returning || 0) > 0) visParts.push(fmtInt(s30.returning) + " returning");
+    if (Number(s30.nonFrVisits || 0) > 0) visParts.push(fmtInt(s30.nonFrVisits) + " non-FR");
+    if (Number(s30.anywhereVisits || 0) > 0) visParts.push(fmtInt(s30.anywhereVisits) + " Anywhere");
+    visSub.textContent = visParts.length ? visParts.join(" · ") : "Awaiting visits (referrals/search)";
+    var extFig = makeFigure("External visits (30d)", visTot > 0 ? fmtInt(extVis) : "—", visSub);
+    extFig.title = "Non-direct visits (search engines, Reddit, HN, GitHub, etc.). Self-excluded devices never ping.";
+    els.figures.appendChild(extFig);
+
+    // 2. Site downloads (30d)
+    var dlTot = Number(s30.dlClicks || 0) || Number((live && live.dl_total) || 0);
+    var extDl = s30.extDlClicks !== undefined
+      ? Number(s30.extDlClicks || 0)
+      : (site.byReferrer || []).reduce(function (acc, r) { return r.ref === "direct" ? acc : acc + Number(r.dl || 0); }, 0);
+    var conv = visTot > 0 ? (dlTot / visTot) * 100 : 0;
+    var dlSiteSub = el("div", "st-fig-sub");
+    if (visTot > 0 || dlTot > 0) {
+      var dlParts = [fmtInt(extDl) + " external", fmtPct(conv) + " conv"];
+      if (Number(s30.nonFrDlClicks || 0) > 0) dlParts.push(fmtInt(s30.nonFrDlClicks) + " non-FR");
+      dlSiteSub.textContent = dlParts.join(" · ");
+    } else {
+      dlSiteSub.textContent = "Clicks on /download/ & CTAs";
+    }
+    var dlSiteFig = makeFigure("Site downloads (30d)", dlTot > 0 ? fmtInt(dlTot) : "—", dlSiteSub);
+    dlSiteFig.title = "Installer download button clicks on noteelus.github.io (deduplicated once per platform per UTC day).";
+    els.figures.appendChild(dlSiteFig);
+
+    // 3. Est. real GH downloads (7d, bot-floor subtracted)
+    var est7 = dl.estRecent7d;
+    var est30 = dl.estRecent30d;
+    var ghVal = est7 ? Number(est7.total || 0) : (dl.estTotal !== undefined ? Number(dl.estTotal || 0) : Number(dl.total || 0));
+    var ghLabel = est7 ? "Est. real GH (7d)" : (dl.estTotal !== undefined ? "Est. real GH (all)" : "Downloads & updates");
+    var ghSub = el("div", "st-fig-sub");
+    if (est7) {
+      var est7Linux = Number((est7.platforms && est7.platforms.linux) || 0);
+      ghSub.appendChild(document.createTextNode(fmtInt(est7.full || 0) + " full · "));
+      ghSub.appendChild(el("span", "st-delta-num", fmtInt(est7.delta || 0) + " delta"));
+      ghSub.appendChild(document.createTextNode(" · " + fmtInt(est7Linux) + " Linux (other OS)"));
+      if (Number(est7.noise || 0) > 0) {
+        ghSub.appendChild(document.createTextNode(" · ~" + fmtInt(est7.noise) + " bots filtered"));
+      }
+    } else if (dl.estTotal !== undefined) {
+      ghSub.textContent = fmtInt(dl.estFullTotal || 0) + " full · " + fmtInt(dl.estDeltaTotal || 0) + " delta · ~" + fmtInt(dl.botNoiseTotal || 0) + " bots filtered";
+    } else {
+      ghSub.textContent = fmtInt(dl.releasesCount || 0) + " releases (raw " + fmtInt(dl.total || 0) + ")";
+    }
+    var ghFig = makeFigure(ghLabel, fmtInt(ghVal), ghSub);
+    var tipBits = ["Raw all-time GitHub: " + fmtInt(dl.total || 0)];
+    if (dl.estTotal !== undefined) tipBits.push("Est. real all-time: " + fmtInt(dl.estTotal || 0));
+    if (est30) tipBits.push("Est. real 30d: " + fmtInt(est30.total || 0) + " (raw " + fmtInt(est30.raw || 0) + ")");
+    if (dl.linuxBotOffset) tipBits.push("Linux bot offset: +" + dl.linuxBotOffset + "/release");
+    ghFig.title = tipBits.join(" · ");
+    els.figures.appendChild(ghFig);
+
+    // 4. Search & community
     var g = data.gsc && data.gsc.days28;
-    var gSub = el("div", "st-fig-sub");
-    if (g) {
-      gSub.textContent = fmtInt(g.impressions || 0) + " impr · " + fmtPct(g.ctr || 0) + " CTR · pos " + fmtPos(g.position || 0);
-    } else {
-      gSub.textContent = "Search Console";
-    }
-    els.figures.appendChild(makeFigure("Search clicks (28d)", g ? fmtInt(g.clicks || 0) : "—", gSub));
-
     var com = data.community || {};
     var gh = data.github || {};
     var iss = data.issues || {};
     var cSub = el("div", "st-fig-sub");
+    if (g) {
+      cSub.appendChild(document.createTextNode(fmtInt(g.impressions || 0) + " impr · " + fmtPct(g.ctr || 0) + " CTR · "));
+    }
     if ((iss.open || 0) > 0) {
       cSub.appendChild(el("span", "st-accent-num", fmtInt(iss.open) + " open"));
-      cSub.appendChild(document.createTextNode(" issues · " + fmtInt(com.replies || 0) + " replies · " + fmtInt(gh.totalStars || 0) + " stars"));
-    } else {
-      cSub.textContent = fmtInt(iss.total || 0) + " issues · " + fmtInt(com.replies || 0) + " replies · " + fmtInt(gh.totalStars || 0) + " stars";
+      cSub.appendChild(document.createTextNode(" · "));
     }
-    els.figures.appendChild(makeFigure("Community threads", fmtInt(com.threads || 0), cSub));
+    cSub.appendChild(document.createTextNode(fmtInt(gh.totalStars || 0) + " stars · " + fmtInt(com.threads || 0) + " threads"));
+    els.figures.appendChild(makeFigure("Search clicks (28d)", g ? fmtInt(g.clicks || 0) : "—", cSub));
   }
 
   function rowBreakdown(r) {
@@ -569,18 +645,25 @@
     return { total: total, newSite: newSite, delta: delta, fullUpd: fullUpd, fullAssets: fullAssets, siteClicks: siteClicks };
   }
 
+  function extDirectBreakdown(r, totalKey, extKey) {
+    var total = Math.max(0, Number(r[totalKey] || 0));
+    var ext = Math.min(total, Math.max(0, Number(r[extKey] || 0)));
+    var direct = Math.max(0, total - ext);
+    return { total: total, ext: ext, direct: direct };
+  }
+
   function metricValue(r, metric) {
     if (metric === "dDlFullUpd") return rowBreakdown(r).fullUpd;
     return Number(r[metric] || 0);
   }
 
-  function buildLegendRow(className) {
+  function buildLegendRow(className, items) {
     var row = el("div", className);
-    [
+    (items || [
       ["is-new", "New installs (site clicks)"],
       ["is-delta", "Delta updates (.ndelta)"],
       ["is-full-upd", "Full updates / direct GitHub"]
-    ].forEach(function (pair) {
+    ]).forEach(function (pair) {
       var item = el("span", "st-legend-item");
       item.appendChild(el("span", "st-legend-dot " + pair[0]));
       item.appendChild(document.createTextNode(pair[1]));
@@ -591,7 +674,7 @@
 
   function hasMetricData(history, metric) {
     if (!Array.isArray(history) || !history.length) return false;
-    if (metric === "dl" || metric === "dDl") return true;
+    if (metric === "vis" || metric === "dl" || metric === "dDl") return true;
     return history.some(function (row) { return metricValue(row, metric) > 0; });
   }
 
@@ -604,7 +687,7 @@
       btn.setAttribute("aria-selected", m === state.metric ? "true" : "false");
     });
     if (!hasMetricData(allRows, state.metric)) {
-      state.metric = "dDl";
+      state.metric = hasMetricData(allRows, "vis") ? "vis" : "dDl";
       els.metricBtns.forEach(function (btn) {
         btn.setAttribute("aria-selected", btn.getAttribute("data-metric") === state.metric ? "true" : "false");
       });
@@ -617,7 +700,20 @@
     if (els.chartLegend) clearNode(els.chartLegend);
     els.chartTip.hidden = true;
 
-    var kinds = { dDl: "stacked", dDlD: "bar", dDlFullUpd: "bar", dl: "line", vis: "bar", sDl: "bar", gscC: "bar", gscI: "line", ghV: "bar", cr: "bar" };
+    var kinds = {
+      vis: "stacked-ext",
+      sDl: "stacked-ext",
+      eng: "bar",
+      dEDl: "bar",
+      dDl: "stacked",
+      dDlD: "bar",
+      dDlFullUpd: "bar",
+      dl: "line",
+      gscC: "bar",
+      gscI: "line",
+      ghV: "bar",
+      cr: "bar"
+    };
     var kind = kinds[state.metric] || "bar";
     var rows = allRows;
     if (state.range !== "all") {
@@ -646,7 +742,27 @@
       maxV = maxV + 1;
     }
 
-    if (state.metric === "dDl") {
+    if (kind === "stacked-ext") {
+      var extKey = state.metric === "vis" ? "extV" : "extDl";
+      var totExt = 0;
+      var totDir = 0;
+      rows.forEach(function (r) {
+        var b = extDirectBreakdown(r, state.metric, extKey);
+        totExt += b.ext;
+        totDir += b.direct;
+      });
+      els.chartSummary.textContent = "";
+      els.chartSummary.appendChild(document.createTextNode(fmtInt(sum) + " total · "));
+      els.chartSummary.appendChild(el("span", "st-new-num", fmtInt(totExt) + " external"));
+      els.chartSummary.appendChild(document.createTextNode(" · " + fmtInt(totDir) + " direct · " + rows.length + "d"));
+      if (els.chartLegend) {
+        els.chartLegend.appendChild(buildLegendRow("st-chart-legend-inner", [
+          ["is-new", state.metric === "vis" ? "External (referrals / search)" : "External click"],
+          ["is-full-upd", "Direct"]
+        ]));
+        els.chartLegend.hidden = false;
+      }
+    } else if (state.metric === "dDl") {
       var totNew = 0;
       var totDelta = 0;
       var totFullUpd = 0;
@@ -657,7 +773,7 @@
         totFullUpd += b.fullUpd;
       });
       els.chartSummary.textContent = "";
-      els.chartSummary.appendChild(document.createTextNode(fmtInt(sum) + " total · "));
+      els.chartSummary.appendChild(document.createTextNode(fmtInt(sum) + " raw total · "));
       els.chartSummary.appendChild(el("span", "st-new-num", fmtInt(totNew) + " new (site)"));
       els.chartSummary.appendChild(document.createTextNode(" · "));
       els.chartSummary.appendChild(el("span", "st-delta-num", fmtInt(totDelta) + " delta"));
@@ -713,7 +829,37 @@
     });
 
     var barNodes = [];
-    if (kind === "stacked") {
+    if (kind === "stacked-ext") {
+      var extK = state.metric === "vis" ? "extV" : "extDl";
+      var slotWE = plotW / Math.max(rows.length, 1);
+      var barWE = Math.max(3, Math.min(24, slotWE * 0.62));
+      rows.forEach(function (r, idx) {
+        var bx = padL + idx * slotWE + (slotWE - barWE) / 2;
+        var b = extDirectBreakdown(r, state.metric, extK);
+        var g = svgEl("g", { class: "st-bar-group" });
+        var curY = padT + plotH;
+        [
+          [b.ext, "st-series-bar st-bar-new"],
+          [b.direct, "st-series-bar st-bar-full-upd"]
+        ].forEach(function (seg) {
+          var v = seg[0];
+          if (v <= 0) return;
+          var h = Math.max(2, (v / maxV) * plotH);
+          var sy = Math.max(padT, curY - h);
+          var actualH = Math.max(0, curY - sy);
+          g.appendChild(svgEl("rect", {
+            x: bx.toFixed(1),
+            y: sy.toFixed(1),
+            width: barWE.toFixed(1),
+            height: actualH.toFixed(1),
+            class: seg[1]
+          }));
+          curY = sy;
+        });
+        barNodes.push(g);
+        els.chartSvg.appendChild(g);
+      });
+    } else if (kind === "stacked") {
       var slotW = plotW / Math.max(rows.length, 1);
       var barW = Math.max(3, Math.min(24, slotW * 0.62));
       rows.forEach(function (r, idx) {
@@ -744,7 +890,7 @@
         els.chartSvg.appendChild(g);
       });
     } else if (kind === "bar") {
-      var singleClass = state.metric === "dDlD"
+      var singleClass = (state.metric === "dDlD" || state.metric === "dEDl" || state.metric === "eng")
         ? "st-series-bar st-bar-delta"
         : state.metric === "sDl"
           ? "st-series-bar st-bar-new"
@@ -788,7 +934,7 @@
 
     var hitRect = svgEl("rect", { x: padL, y: padT, width: plotW, height: plotH, fill: "transparent" });
     var activeBar = -1;
-    var isBarLike = kind === "bar" || kind === "stacked";
+    var isBarLike = kind === "bar" || kind === "stacked" || kind === "stacked-ext";
     function onPointer(ev) {
       var rect = els.chartSvg.getBoundingClientRect();
       if (!rect.width) return;
@@ -811,9 +957,17 @@
         hoverDot.setAttribute("visibility", "visible");
       }
       var tipText;
-      if (state.metric === "dDl") {
+      if (kind === "stacked-ext") {
+        var ek = state.metric === "vis" ? "extV" : "extDl";
+        var eb = extDirectBreakdown(rows[idx], state.metric, ek);
+        tipText = rows[idx].d + " · " + fmtInt(eb.total) + " total — " +
+          fmtInt(eb.ext) + " external · " + fmtInt(eb.direct) + " direct";
+        if (state.metric === "vis" && Number(rows[idx].eng || 0) > 0) {
+          tipText += " · " + fmtInt(rows[idx].eng) + " engaged";
+        }
+      } else if (state.metric === "dDl") {
         var br = rowBreakdown(rows[idx]);
-        tipText = rows[idx].d + " · " + fmtInt(br.total) + " total — " +
+        tipText = rows[idx].d + " · " + fmtInt(br.total) + " raw — " +
           fmtInt(br.newSite) + " new · " +
           fmtInt(br.delta) + " delta · " +
           fmtInt(br.fullUpd) + " full upd/GH";
@@ -946,25 +1100,51 @@
   function renderPlatforms(data) {
     clearNode(els.platforms);
     var dl = data.downloads || {};
-    var p = dl.platforms || {};
-    var dp = dl.deltaPlatforms || {};
-    var deltaTot = Number(dl.deltaTotal || 0);
-    var totalNum = Number(dl.total || 0);
-    var fullTot = dl.fullTotal !== undefined ? Number(dl.fullTotal || 0) : Math.max(0, totalNum - deltaTot);
+    var hasDenoised = Boolean(dl.estRecent30d || dl.estPlatforms);
+    var useDenoised = state.platDenoised && hasDenoised;
+    if (els.platModeBtn) {
+      els.platModeBtn.hidden = !hasDenoised;
+      els.platModeBtn.textContent = useDenoised ? "Denoised 30d" : "Raw all-time";
+    }
+
+    var p;
+    var dp;
+    var totalNum;
+    var deltaTot;
+    var fullTot;
+    if (useDenoised) {
+      var src = dl.estRecent30d || null;
+      p = src ? (src.platforms || {}) : (dl.estPlatforms || {});
+      dp = src ? (src.deltaPlatforms || {}) : (dl.estDeltaPlatforms || {});
+      totalNum = src ? Number(src.total || 0) : Number(dl.estTotal || 0);
+      deltaTot = src ? Number(src.delta || 0) : Number(dl.estDeltaTotal || 0);
+      fullTot = src ? Number(src.full || 0) : Math.max(0, totalNum - deltaTot);
+      var noise = src ? Number(src.noise || 0) : Number(dl.botNoiseTotal || 0);
+      var est7L = Number((dl.estRecent7d && dl.estRecent7d.platforms && dl.estRecent7d.platforms.linux) || 0);
+      els.platSub.textContent = fmtInt(totalNum) + " est. real" +
+        (noise > 0 ? " · ~" + fmtInt(noise) + " bots filtered" : "") +
+        (est7L > 0 ? " · Linux (not your OS): " + fmtInt(est7L) + " / 7d" : "");
+    } else {
+      p = dl.platforms || {};
+      dp = dl.deltaPlatforms || {};
+      deltaTot = Number(dl.deltaTotal || 0);
+      totalNum = Number(dl.total || 0);
+      fullTot = dl.fullTotal !== undefined ? Number(dl.fullTotal || 0) : Math.max(0, totalNum - deltaTot);
+      els.platSub.textContent = fmtInt(totalNum) + " raw" + (deltaTot > 0 ? " · " + fmtInt(fullTot) + " full · " + fmtInt(deltaTot) + " delta" : "");
+    }
     var total = Math.max(1, totalNum);
-    els.platSub.textContent = fmtInt(totalNum) + " total" + (deltaTot > 0 ? " · " + fmtInt(fullTot) + " full · " + fmtInt(deltaTot) + " delta" : "");
 
     var items = [
-      { label: "Android", val: Number(p.android || 0), dVal: Number(dp.android || 0) },
-      { label: "Windows", val: Number(p.windows || 0), dVal: Number(dp.windows || 0) },
-      { label: "macOS Apple Silicon", val: Number(p.macArm || 0), dVal: Number(dp.macArm || 0) },
-      { label: "macOS Intel", val: Number(p.macIntel || 0), dVal: Number(dp.macIntel || 0) },
-      { label: "Linux", val: Number(p.linux || 0), dVal: Number(dp.linux || 0) }
+      { label: "Android", val: Number(p.android || 0), dVal: Number(dp.android || 0), otherOs: false },
+      { label: "Windows", val: Number(p.windows || 0), dVal: Number(dp.windows || 0), otherOs: false },
+      { label: "macOS Apple Silicon", val: Number(p.macArm || 0), dVal: Number(dp.macArm || 0), otherOs: false },
+      { label: "macOS Intel", val: Number(p.macIntel || 0), dVal: Number(dp.macIntel || 0), otherOs: false },
+      { label: "Linux", val: Number(p.linux || 0), dVal: Number(dp.linux || 0), otherOs: true }
     ].sort(function (a, b) { return b.val - a.val; });
 
     els.platforms.appendChild(
       buildPropList(
-        "OS",
+        useDenoised ? "OS (est. real, bot floor removed)" : "OS (raw GitHub)",
         deltaTot > 0 ? "Total · Full / Delta" : "Downloads / Share",
         items.map(function (it) {
           var fullVal = Math.max(0, it.val - it.dVal);
@@ -973,7 +1153,7 @@
             ? (fmtInt(fullVal) + " full · " + fmtInt(it.dVal) + " delta")
             : sharePct;
           return {
-            label: it.label,
+            label: it.otherOs ? (it.label + " (other OS)") : it.label,
             title: it.dVal > 0
               ? (fmtInt(it.val) + " total (" + sharePct + ") = " + fmtInt(fullVal) + " full installers + " + fmtInt(it.dVal) + " delta updates")
               : (fmtInt(it.val) + " total (" + sharePct + ")"),
@@ -1570,9 +1750,16 @@
   function renderReleases(data) {
     clearNode(els.relTbody);
     var all = (data.downloads && data.downloads.recentReleases) || [];
+    var hasDenoised = all.some(function (r) { return r.est !== undefined; });
+    var useDenoised = state.relDenoised && hasDenoised;
+    if (els.relModeBtn) {
+      els.relModeBtn.hidden = !hasDenoised;
+      els.relModeBtn.textContent = useDenoised ? "Denoised" : "Raw";
+    }
     var limit = state.showAllReleases ? all.length : Math.min(10, all.length);
     var shown = all.slice(0, limit);
-    els.relSub.textContent = shown.length + " of " + fmtInt((data.downloads && data.downloads.releasesCount) || all.length) + " · Full = installers, Delta = .ndelta patches";
+    els.relSub.textContent = shown.length + " of " + fmtInt((data.downloads && data.downloads.releasesCount) || all.length) +
+      (useDenoised ? " · Denoised (bot floor subtracted)" : " · Raw GitHub counts");
     if (all.length > 10) {
       els.relToggle.hidden = false;
       els.relToggle.textContent = state.showAllReleases ? "Show 10" : "Show all " + all.length;
@@ -1580,18 +1767,20 @@
       els.relToggle.hidden = true;
     }
 
-    var maxTot = Math.max.apply(null, all.map(function (r) { return Number(r.total || 0); }).concat([1]));
+    var maxTot = Math.max.apply(null, all.map(function (r) {
+      return useDenoised && r.est !== undefined ? Number(r.est || 0) : Number(r.total || 0);
+    }).concat([1]));
     shown.forEach(function (r) {
-      var p = r.p || {};
-      var dp = r.dp || {};
-      var rTot = Number(r.total || 0);
-      var rDelta = Math.min(rTot, Math.max(0, Number(r.d || 0)));
+      var p = (useDenoised && r.ep) ? r.ep : (r.p || {});
+      var dp = (useDenoised && r.edp) ? r.edp : (r.dp || {});
+      var rTot = (useDenoised && r.est !== undefined) ? Number(r.est || 0) : Number(r.total || 0);
+      var rDelta = (useDenoised && r.estD !== undefined) ? Math.min(rTot, Math.max(0, Number(r.estD || 0))) : Math.min(rTot, Math.max(0, Number(r.d || 0)));
       var rFull = Math.max(0, rTot - rDelta);
       var tr = el("tr");
       tr.appendChild(el("td", "mono", r.tag || "—"));
       tr.appendChild(el("td", "muted", r.date || "—"));
       var fullTd = el("td", "num", fmtInt(rFull));
-      fullTd.title = fmtInt(rFull) + " full installer downloads (new installs + full updates)";
+      fullTd.title = fmtInt(rFull) + " full installer downloads" + (useDenoised ? " (denoised; raw " + fmtInt(Math.max(0, Number(r.total || 0) - Number(r.d || 0))) + ")" : "");
       tr.appendChild(fullTd);
       var deltaTd = el("td", rDelta > 0 ? "num st-delta-num" : "num muted", rDelta > 0 ? (fmtInt(rDelta) + (rTot > 0 ? " (" + fmtPct((rDelta / rTot) * 100) + ")" : "")) : "—");
       if (rDelta > 0) {
@@ -1600,6 +1789,9 @@
       tr.appendChild(deltaTd);
       var totTd = el("td", "num");
       totTd.appendChild(el("strong", "", fmtInt(rTot)));
+      if (useDenoised && Number(r.bf || 0) > 0) {
+        totTd.title = fmtInt(rTot) + " est. real · ~" + fmtInt(r.bf) + " bots filtered (raw " + fmtInt(r.total || 0) + ")";
+      }
       tr.appendChild(totTd);
       ["a", "w", "ms", "mi", "l"].forEach(function (k) {
         var pv = Number(p[k] || 0);
@@ -1631,12 +1823,23 @@
     });
   }
 
+  function updateIgnoreBtn() {
+    if (!els.ignoreBtn) return;
+    var ignored = lsGet(IGNORE_KEY) === "1";
+    els.ignoreBtn.textContent = ignored ? "Device ignored ✓" : "Counting this device";
+    els.ignoreBtn.classList.toggle("st-ignore-on", ignored);
+    els.ignoreBtn.title = ignored
+      ? "This browser is excluded from site visit and download counters. Click to re-enable."
+      : "This browser is currently counted. Click to ignore your own visits and downloads.";
+  }
+
   function renderDashboard(data) {
     state.data = data;
     els.gate.hidden = true;
     els.loading.hidden = true;
     els.dashboard.hidden = false;
     els.demoBanner.hidden = !useDemoMode;
+    updateIgnoreBtn();
 
     if (!data) {
       els.metaLine.textContent = "Waiting for first sync";
@@ -1651,9 +1854,17 @@
     var metaParts = ["Synced " + formatRelative(data.updatedAt)];
     if (state.liveToday) {
       var tv = Number(state.liveToday.visits || 0);
+      var tExt = state.liveToday.vis_ext !== undefined
+        ? Number(state.liveToday.vis_ext || 0)
+        : Math.max(0, tv - Number(state.liveToday.ref_direct || 0));
       var td = Number(state.liveToday.dl_total || 0);
-      if (tv > 0 || td > 0) {
-        metaParts.push("Today: " + fmtInt(tv) + " visits, " + fmtInt(td) + " site dl");
+      var tEng = Number(state.liveToday.engaged || 0);
+      var tAny = Number(state.liveToday.anywhere_vis || 0);
+      if (tv > 0 || td > 0 || tAny > 0) {
+        var todayBits = ["Today: " + fmtInt(tExt) + " ext / " + fmtInt(tv) + " visits", fmtInt(td) + " site dl"];
+        if (tEng > 0) todayBits.push(fmtInt(tEng) + " engaged");
+        if (tAny > 0) todayBits.push(fmtInt(tAny) + " Anywhere");
+        metaParts.push(todayBits.join(" · "));
       }
     }
     els.metaLine.textContent = metaParts.join(" · ");
@@ -1769,6 +1980,10 @@
       } else if (!isAdmin(user.uid)) {
         showGate("forbidden", "");
       } else {
+        if (!useDemoMode && lsGet(IGNORE_KEY) === null) {
+          lsSet(IGNORE_KEY, "1");
+        }
+        updateIgnoreBtn();
         loadDashboard();
       }
     });
@@ -1801,6 +2016,25 @@
     els.gateSignoutBtn.addEventListener("click", handleSignOut);
     els.signoutBtn.addEventListener("click", handleSignOut);
     els.refreshBtn.addEventListener("click", loadDashboard);
+    if (els.ignoreBtn) {
+      els.ignoreBtn.addEventListener("click", function () {
+        var next = lsGet(IGNORE_KEY) === "1" ? "0" : "1";
+        lsSet(IGNORE_KEY, next);
+        updateIgnoreBtn();
+      });
+    }
+    if (els.platModeBtn) {
+      els.platModeBtn.addEventListener("click", function () {
+        state.platDenoised = !state.platDenoised;
+        if (state.data) renderPlatforms(state.data);
+      });
+    }
+    if (els.relModeBtn) {
+      els.relModeBtn.addEventListener("click", function () {
+        state.relDenoised = !state.relDenoised;
+        if (state.data) renderReleases(state.data);
+      });
+    }
     if (els.exportJsonBtn) {
       els.exportJsonBtn.addEventListener("click", function () {
         if (!state.data) return;

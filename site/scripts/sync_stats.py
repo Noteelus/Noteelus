@@ -258,8 +258,17 @@ def gh_headers(token: str | None) -> dict[str, str]:
     return h
 
 
-def fetch_releases(site_repo: str, gh_token: str | None) -> dict[str, Any]:
+def fetch_releases(
+    site_repo: str,
+    gh_token: str | None,
+    today_dt: dt.date | None = None,
+) -> dict[str, Any]:
     headers = gh_headers(gh_token)
+    if today_dt is None:
+        today_dt = dt.datetime.now(dt.timezone.utc).date()
+    cutoff_7 = (today_dt - dt.timedelta(days=6)).isoformat()
+    cutoff_30 = (today_dt - dt.timedelta(days=29)).isoformat()
+
     all_releases: list[dict[str, Any]] = []
     page = 1
     while page <= 100:
@@ -274,27 +283,18 @@ def fetch_releases(site_repo: str, gh_token: str | None) -> dict[str, Any]:
             break
         page += 1
 
-    platforms = {
-        "android": 0,
-        "windows": 0,
-        "macArm": 0,
-        "macIntel": 0,
-        "linux": 0,
-        "other": 0,
+    short_map = {
+        "android": "a",
+        "windows": "w",
+        "macArm": "ms",
+        "macIntel": "mi",
+        "linux": "l",
     }
-    delta_platforms = {
-        "android": 0,
-        "windows": 0,
-        "macArm": 0,
-        "macIntel": 0,
-        "linux": 0,
-    }
-    total = 0
-    delta_total = 0
-    zsync_checks = 0
+
+    parsed_releases: list[dict[str, Any]] = []
     latest_version = ""
     latest_date = ""
-    recent: list[dict[str, Any]] = []
+    zsync_checks = 0
 
     for rel in all_releases:
         if rel.get("draft"):
@@ -305,35 +305,136 @@ def fetch_releases(site_repo: str, gh_token: str | None) -> dict[str, Any]:
             latest_version = tag
             latest_date = pub
 
-        rel_p = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
-        rel_dp = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
-        rel_total = 0
-        rel_delta = 0
+        full_assets: list[tuple[str, int]] = []
+        delta_assets: list[tuple[str, int]] = []
         for asset in rel.get("assets") or []:
             cnt = int(asset.get("download_count") or 0)
             cat, kind = classify_asset_detail(str(asset.get("name") or ""))
             if kind == "meta":
                 zsync_checks += cnt
                 continue
-            platforms[cat] += cnt
-            rel_total += cnt
             if kind == "delta":
-                delta_total += cnt
-                rel_delta += cnt
-                if cat in delta_platforms:
-                    delta_platforms[cat] += cnt
-            short_key = {
-                "android": "a",
-                "windows": "w",
-                "macArm": "ms",
-                "macIntel": "mi",
-                "linux": "l",
-            }.get(cat)
-            if short_key is not None:
-                rel_p[short_key] += cnt
-                if kind == "delta":
-                    rel_dp[short_key] += cnt
+                delta_assets.append((cat, cnt))
+            else:
+                full_assets.append((cat, cnt))
+        parsed_releases.append(
+            {
+                "tag": tag,
+                "date": pub,
+                "full_assets": full_assets,
+                "delta_assets": delta_assets,
+            }
+        )
+
+    # Estimate empirical Linux AppImage bot offset (e.g. AppImage indexers) over recent flat releases
+    linux_offset_samples: list[int] = []
+    for pr in parsed_releases[:30]:
+        non_l_vals = [c for cat, c in pr["full_assets"] if cat in ("android", "windows", "macArm", "macIntel")]
+        l_vals = [c for cat, c in pr["full_assets"] if cat == "linux"]
+        if len(non_l_vals) >= 3 and len(l_vals) == 1 and (max(non_l_vals) - min(non_l_vals) <= 1):
+            linux_offset_samples.append(max(0, l_vals[0] - min(non_l_vals)))
+    linux_bot_offset = (
+        min(3, sorted(linux_offset_samples)[len(linux_offset_samples) // 4])
+        if len(linux_offset_samples) >= 3
+        else 0
+    )
+
+    def empty_window() -> dict[str, Any]:
+        return {
+            "total": 0,
+            "full": 0,
+            "delta": 0,
+            "raw": 0,
+            "noise": 0,
+            "releases": 0,
+            "platforms": {"android": 0, "windows": 0, "macArm": 0, "macIntel": 0, "linux": 0, "other": 0},
+            "deltaPlatforms": {"android": 0, "windows": 0, "macArm": 0, "macIntel": 0, "linux": 0},
+        }
+
+    platforms = {"android": 0, "windows": 0, "macArm": 0, "macIntel": 0, "linux": 0, "other": 0}
+    delta_platforms = {"android": 0, "windows": 0, "macArm": 0, "macIntel": 0, "linux": 0}
+    est_platforms = {"android": 0, "windows": 0, "macArm": 0, "macIntel": 0, "linux": 0, "other": 0}
+    est_delta_platforms = {"android": 0, "windows": 0, "macArm": 0, "macIntel": 0, "linux": 0}
+    win7 = empty_window()
+    win30 = empty_window()
+
+    total = 0
+    delta_total = 0
+    est_total = 0
+    est_delta_total = 0
+    recent: list[dict[str, Any]] = []
+
+    for pr in parsed_releases:
+        tag = pr["tag"]
+        pub = pr["date"]
+        full_assets = pr["full_assets"]
+        delta_assets = pr["delta_assets"]
+
+        delta_floor = min(c for _, c in delta_assets) if len(delta_assets) >= 3 else 0
+        non_linux_full = [c for cat, c in full_assets if cat in ("android", "windows", "macArm", "macIntel")]
+        full_floor = min(non_linux_full) if len(non_linux_full) >= 3 else 0
+
+        rel_p = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
+        rel_dp = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
+        rel_ep = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
+        rel_edp = {"a": 0, "w": 0, "ms": 0, "mi": 0, "l": 0}
+        rel_total = 0
+        rel_delta = 0
+        rel_est_total = 0
+        rel_est_delta = 0
+
+        for cat, cnt in full_assets:
+            asset_floor = (full_floor + linux_bot_offset) if (cat == "linux" and full_floor > 0) else full_floor
+            est_cnt = max(0, cnt - asset_floor)
+            platforms[cat] += cnt
+            est_platforms[cat] += est_cnt
+            rel_total += cnt
+            rel_est_total += est_cnt
+            sk = short_map.get(cat)
+            if sk is not None:
+                rel_p[sk] += cnt
+                rel_ep[sk] += est_cnt
+
+        for cat, cnt in delta_assets:
+            est_cnt = max(0, cnt - delta_floor)
+            platforms[cat] += cnt
+            est_platforms[cat] += est_cnt
+            rel_total += cnt
+            rel_delta += cnt
+            rel_est_total += est_cnt
+            rel_est_delta += est_cnt
+            if cat in delta_platforms:
+                delta_platforms[cat] += cnt
+                est_delta_platforms[cat] += est_cnt
+            sk = short_map.get(cat)
+            if sk is not None:
+                rel_p[sk] += cnt
+                rel_dp[sk] += cnt
+                rel_ep[sk] += est_cnt
+                rel_edp[sk] += est_cnt
+
         total += rel_total
+        delta_total += rel_delta
+        est_total += rel_est_total
+        est_delta_total += rel_est_delta
+
+        for win, cutoff in ((win7, cutoff_7), (win30, cutoff_30)):
+            if pub >= cutoff:
+                win["releases"] += 1
+                win["raw"] += rel_total
+                win["total"] += rel_est_total
+                win["delta"] += rel_est_delta
+                win["full"] += max(0, rel_est_total - rel_est_delta)
+                win["noise"] += max(0, rel_total - rel_est_total)
+                for cat, cnt in full_assets:
+                    asset_floor = (full_floor + linux_bot_offset) if (cat == "linux" and full_floor > 0) else full_floor
+                    win["platforms"][cat] += max(0, cnt - asset_floor)
+                for cat, cnt in delta_assets:
+                    est_cnt = max(0, cnt - delta_floor)
+                    win["platforms"][cat] += est_cnt
+                    if cat in win["deltaPlatforms"]:
+                        win["deltaPlatforms"][cat] += est_cnt
+
         if len(recent) < RECENT_RELEASES_LIMIT:
             recent.append(
                 {
@@ -343,14 +444,28 @@ def fetch_releases(site_repo: str, gh_token: str | None) -> dict[str, Any]:
                     "d": rel_delta,
                     "p": rel_p,
                     "dp": rel_dp,
+                    "est": rel_est_total,
+                    "estD": rel_est_delta,
+                    "bf": max(0, rel_total - rel_est_total),
+                    "ep": rel_ep,
+                    "edp": rel_edp,
                 }
             )
 
-    published_count = sum(1 for r in all_releases if not r.get("draft"))
+    published_count = len(parsed_releases)
     return {
         "total": total,
         "fullTotal": max(0, total - delta_total),
         "deltaTotal": delta_total,
+        "estTotal": est_total,
+        "estFullTotal": max(0, est_total - est_delta_total),
+        "estDeltaTotal": est_delta_total,
+        "botNoiseTotal": max(0, total - est_total),
+        "linuxBotOffset": linux_bot_offset,
+        "estPlatforms": est_platforms,
+        "estDeltaPlatforms": est_delta_platforms,
+        "estRecent7d": win7,
+        "estRecent30d": win30,
         "zsyncChecks": zsync_checks,
         "releasesCount": published_count,
         "latestVersion": latest_version,
@@ -819,6 +934,9 @@ def fetch_site_daily(
     dl7 = 0
     v_today = 0
     dl_today = 0
+    ext_v30 = ext_dl30 = non_fr_v30 = non_fr_dl30 = eng30 = eng_ext30 = ret30 = any30 = any_ret30 = 0
+    ext_v7 = ext_dl7 = non_fr_v7 = non_fr_dl7 = eng7 = eng_ext7 = ret7 = any7 = any_ret7 = 0
+    ext_v_today = ext_dl_today = non_fr_v_today = non_fr_dl_today = eng_today = eng_ext_today = ret_today = any_today = any_ret_today = 0
     cc_v: dict[str, int] = {}
     cc_dl: dict[str, int] = {}
     ref_v: dict[str, int] = {}
@@ -852,14 +970,49 @@ def fetch_site_daily(
 
         day_vis = safe_int(doc.get("visits"))
         day_dl = safe_int(doc.get("dl_total"))
-        daily_map[day_id] = {"vis": day_vis, "sDl": day_dl}
+        day_ext_vis = safe_int(doc.get("vis_ext")) if "vis_ext" in doc else max(0, day_vis - safe_int(doc.get("ref_direct")))
+        day_ext_dl = safe_int(doc.get("dl_ext")) if "dl_ext" in doc else max(0, day_dl - safe_int(doc.get("dl_ref_direct")))
+        day_non_fr_vis = max(0, day_vis - safe_int(doc.get("cc_FR")))
+        day_non_fr_dl = max(0, day_dl - safe_int(doc.get("dl_cc_FR")))
+        day_eng = safe_int(doc.get("engaged"))
+        day_eng_ext = safe_int(doc.get("engaged_ext"))
+        day_ret = safe_int(doc.get("vis_return"))
+        day_any = safe_int(doc.get("anywhere_vis"))
+        day_any_ret = safe_int(doc.get("anywhere_return"))
+        daily_map[day_id] = {
+            "vis": day_vis,
+            "sDl": day_dl,
+            "extV": day_ext_vis,
+            "extDl": day_ext_dl,
+            "eng": day_eng,
+            "retV": day_ret,
+            "anyV": day_any,
+        }
 
         if day_id == today_str:
             v_today = day_vis
             dl_today = day_dl
+            ext_v_today = day_ext_vis
+            ext_dl_today = day_ext_dl
+            non_fr_v_today = day_non_fr_vis
+            non_fr_dl_today = day_non_fr_dl
+            eng_today = day_eng
+            eng_ext_today = day_eng_ext
+            ret_today = day_ret
+            any_today = day_any
+            any_ret_today = day_any_ret
         if day_id >= cutoff_7:
             v7 += day_vis
             dl7 += day_dl
+            ext_v7 += day_ext_vis
+            ext_dl7 += day_ext_dl
+            non_fr_v7 += day_non_fr_vis
+            non_fr_dl7 += day_non_fr_dl
+            eng7 += day_eng
+            eng_ext7 += day_eng_ext
+            ret7 += day_ret
+            any7 += day_any
+            any_ret7 += day_any_ret
             out7["kofi"] += safe_int(doc.get("out_kofi"))
             out7["support"] += safe_int(doc.get("out_support"))
             out7["github"] += safe_int(doc.get("out_github"))
@@ -867,6 +1020,15 @@ def fetch_site_daily(
         if day_id >= cutoff_30:
             v30 += day_vis
             dl30 += day_dl
+            ext_v30 += day_ext_vis
+            ext_dl30 += day_ext_dl
+            non_fr_v30 += day_non_fr_vis
+            non_fr_dl30 += day_non_fr_dl
+            eng30 += day_eng
+            eng_ext30 += day_eng_ext
+            ret30 += day_ret
+            any30 += day_any
+            any_ret30 += day_any_ret
             dl_plat["mac"] += safe_int(doc.get("dl_mac"))
             dl_plat["macIntel"] += safe_int(doc.get("dl_mac_intel"))
             dl_plat["win"] += safe_int(doc.get("dl_win"))
@@ -942,9 +1104,50 @@ def fetch_site_daily(
     )[:8]
 
     data = {
-        "days30": {"visits": v30, "dlClicks": dl30, "convPct": pct(dl30, v30)},
-        "days7": {"visits": v7, "dlClicks": dl7, "convPct": pct(dl7, v7)},
-        "today": {"visits": v_today, "dlClicks": dl_today},
+        "days30": {
+            "visits": v30,
+            "dlClicks": dl30,
+            "convPct": pct(dl30, v30),
+            "extVisits": ext_v30,
+            "extDlClicks": ext_dl30,
+            "nonFrVisits": non_fr_v30,
+            "nonFrDlClicks": non_fr_dl30,
+            "engaged": eng30,
+            "engagedExt": eng_ext30,
+            "engPct": pct(eng30, v30),
+            "returning": ret30,
+            "anywhereVisits": any30,
+            "anywhereReturn": any_ret30,
+        },
+        "days7": {
+            "visits": v7,
+            "dlClicks": dl7,
+            "convPct": pct(dl7, v7),
+            "extVisits": ext_v7,
+            "extDlClicks": ext_dl7,
+            "nonFrVisits": non_fr_v7,
+            "nonFrDlClicks": non_fr_dl7,
+            "engaged": eng7,
+            "engagedExt": eng_ext7,
+            "engPct": pct(eng7, v7),
+            "returning": ret7,
+            "anywhereVisits": any7,
+            "anywhereReturn": any_ret7,
+        },
+        "today": {
+            "visits": v_today,
+            "dlClicks": dl_today,
+            "extVisits": ext_v_today,
+            "extDlClicks": ext_dl_today,
+            "nonFrVisits": non_fr_v_today,
+            "nonFrDlClicks": non_fr_dl_today,
+            "engaged": eng_today,
+            "engagedExt": eng_ext_today,
+            "engPct": pct(eng_today, v_today),
+            "returning": ret_today,
+            "anywhereVisits": any_today,
+            "anywhereReturn": any_ret_today,
+        },
         "byCountry": by_country,
         "byReferrer": by_referrer,
         "byLanding": by_landing,
@@ -1155,12 +1358,17 @@ def merge_history(
         # Pick the most recent day with views (often yesterday UTC)
         gh_latest_v = int(traffic["dailyViews"][-1].get("v") or 0)
 
+    site_today = (site_daily_map or {}).get(today_str, {})
     entry = {
         "d": today_str,
         "dl": int(downloads["total"]),
         "dDl": 0,
         "dlD": int(downloads.get("deltaTotal") or 0),
         "dDlD": 0,
+        "eDl": int(downloads.get("estTotal") or 0),
+        "dEDl": 0,
+        "eDlD": int(downloads.get("estDeltaTotal") or 0),
+        "dEDlD": 0,
         "p": {
             "a": int(p["android"]),
             "w": int(p["windows"]),
@@ -1173,8 +1381,13 @@ def merge_history(
         "gscC": gsc_latest_c,
         "gscI": gsc_latest_i,
         "ghV": gh_latest_v,
-        "vis": int((site_daily_map or {}).get(today_str, {}).get("vis", 0)),
-        "sDl": int((site_daily_map or {}).get(today_str, {}).get("sDl", 0)),
+        "vis": int(site_today.get("vis", 0)),
+        "sDl": int(site_today.get("sDl", 0)),
+        "extV": int(site_today.get("extV", 0)),
+        "extDl": int(site_today.get("extDl", 0)),
+        "eng": int(site_today.get("eng", 0)),
+        "retV": int(site_today.get("retV", 0)),
+        "anyV": int(site_today.get("anyV", 0)),
         "cr": int((crash_daily_map or {}).get(today_str, 0)),
     }
     by_date[today_str] = entry
@@ -1184,6 +1397,11 @@ def merge_history(
             if sd in by_date:
                 by_date[sd]["vis"] = int(svals.get("vis") or 0)
                 by_date[sd]["sDl"] = int(svals.get("sDl") or 0)
+                by_date[sd]["extV"] = int(svals.get("extV") or 0)
+                by_date[sd]["extDl"] = int(svals.get("extDl") or 0)
+                by_date[sd]["eng"] = int(svals.get("eng") or 0)
+                by_date[sd]["retV"] = int(svals.get("retV") or 0)
+                by_date[sd]["anyV"] = int(svals.get("anyV") or 0)
 
     if crash_daily_map:
         for cd, cval in crash_daily_map.items():
@@ -1206,11 +1424,13 @@ def merge_history(
 
     sorted_rows = [by_date[k] for k in sorted(by_date.keys())]
 
-    # Recompute dDl and dDlD accurately from previous entry.
+    # Recompute dDl, dDlD, dEDl, and dEDlD accurately from previous entry.
     for idx, row in enumerate(sorted_rows):
         if idx == 0:
             row["dDl"] = 0
             row["dDlD"] = 0
+            row["dEDl"] = 0
+            row["dEDlD"] = 0
         else:
             prev_dl = int(sorted_rows[idx - 1].get("dl") or 0)
             row["dDl"] = max(0, int(row.get("dl") or 0) - prev_dl)
@@ -1219,10 +1439,22 @@ def merge_history(
                 row["dDlD"] = max(0, int(row.get("dlD") or 0) - prev_dld)
             else:
                 row["dDlD"] = 0
+            if "eDl" in sorted_rows[idx - 1] and "eDl" in row:
+                prev_edl = int(sorted_rows[idx - 1].get("eDl") or 0)
+                row["dEDl"] = max(0, int(row.get("eDl") or 0) - prev_edl)
+            else:
+                row["dEDl"] = 0
+            if "eDlD" in sorted_rows[idx - 1] and "eDlD" in row:
+                prev_edld = int(sorted_rows[idx - 1].get("eDlD") or 0)
+                row["dEDlD"] = max(0, int(row.get("eDlD") or 0) - prev_edld)
+            else:
+                row["dEDlD"] = 0
 
     # Compute d1, d7, d30 deltas relative to today.
     cur_total = int(downloads["total"])
     cur_delta_total = int(downloads.get("deltaTotal") or 0)
+    cur_est_total = int(downloads.get("estTotal") or 0)
+    cur_est_delta_total = int(downloads.get("estDeltaTotal") or 0)
     today_dt = dt.date.fromisoformat(today_str)
 
     def delta_since(days: int, field: str, current_val: int) -> int:
@@ -1247,6 +1479,12 @@ def merge_history(
         "deltaD1": delta_since(1, "dlD", cur_delta_total),
         "deltaD7": delta_since(7, "dlD", cur_delta_total),
         "deltaD30": delta_since(30, "dlD", cur_delta_total),
+        "estD1": delta_since(1, "eDl", cur_est_total) if cur_est_total else 0,
+        "estD7": delta_since(7, "eDl", cur_est_total) if cur_est_total else 0,
+        "estD30": delta_since(30, "eDl", cur_est_total) if cur_est_total else 0,
+        "estDeltaD1": delta_since(1, "eDlD", cur_est_delta_total) if cur_est_delta_total else 0,
+        "estDeltaD7": delta_since(7, "eDlD", cur_est_delta_total) if cur_est_delta_total else 0,
+        "estDeltaD30": delta_since(30, "eDlD", cur_est_delta_total) if cur_est_delta_total else 0,
     }
 
     def split_window(days: int) -> tuple[int, int, int, int]:
@@ -1322,10 +1560,10 @@ def main() -> int:
 
     # 1. GitHub Releases
     try:
-        downloads = fetch_releases(site_repo, gh_token)
+        downloads = fetch_releases(site_repo, gh_token, today_dt=today_dt)
         sources["releases"] = {
             "ok": True,
-            "note": f"{downloads['total']} downloads across {downloads['releasesCount']} releases",
+            "note": f"{downloads['estTotal']} est. real / {downloads['total']} raw across {downloads['releasesCount']} releases",
         }
     except Exception as e:
         print(f"ERROR fetching releases: {e}", file=sys.stderr)

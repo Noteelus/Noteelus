@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "30";
+  var BUNDLE_VER = "31";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },

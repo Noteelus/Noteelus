@@ -135,6 +135,52 @@
                 .catch(function() { return null; });
         }
     </script>
+    <script>
+        (function () {
+            var host = (window.location.hostname || "").toLowerCase();
+            var ua = navigator.userAgent || "";
+            function lsGet(k) { try { return window.localStorage.getItem(k); } catch (_) { return null; } }
+            function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_) {} }
+            if (
+                !host ||
+                host === "localhost" ||
+                host === "127.0.0.1" ||
+                window.location.protocol === "file:" ||
+                lsGet("noteelus_ignore_me_v1") === "1" ||
+                navigator.webdriver === true ||
+                /bot|crawl|spider|slurp|lighthouse|headless|preview/i.test(ua) ||
+                typeof fetch !== "function"
+            ) {
+                return;
+            }
+            var todayUtc = new Date().toISOString().slice(0, 10);
+            var key = "noteelus_any_day_v1";
+            var prevDay = lsGet(key);
+            if (prevDay === todayUtc) return;
+            lsSet(key, todayUtc);
+            var fields = ["anywhere_vis"];
+            if (prevDay && prevDay !== todayUtc) fields.push("anywhere_return");
+            var project = "noteelus-community";
+            var docName = "projects/" + project + "/databases/(default)/documents/siteDaily/" + todayUtc;
+            try {
+                fetch("https://firestore.googleapis.com/v1/projects/" + project + "/databases/(default)/documents:commit", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        writes: [{
+                            transform: {
+                                document: docName,
+                                fieldTransforms: fields.map(function (f) {
+                                    return { fieldPath: f, increment: { integerValue: "1" } };
+                                })
+                            }
+                        }]
+                    }),
+                    keepalive: true
+                }).catch(function () {});
+            } catch (_) {}
+        })();
+    </script>
     <script src="noteelus.js"></script>
 </body>
 </html>

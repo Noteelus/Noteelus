@@ -154,6 +154,37 @@
 
 .st-text-btn[hidden] { display: none; }
 
+.st-ignore-on {
+  color: var(--st-delta);
+  font-weight: 600;
+}
+
+.st-mode-toggle {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--rule-strong);
+  color: var(--ink);
+  background: var(--st-bar-tint);
+}
+
+.st-mode-toggle:hover {
+  border-color: var(--ink);
+}
+
+.st-other-os-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--st-delta-tint);
+  color: var(--st-delta);
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .st-empty {
   padding: 56px 0;
   text-align: center;

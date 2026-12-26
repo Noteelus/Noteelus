@@ -185,6 +185,16 @@ fun MobileDrawerRail(
                         onDismissRequest = { createMenuOpen = false },
                         entries = listOf(
                             NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.explorer_tool_new_container),
+                                icon = ActionbarIconPack.BoxPlus,
+                                onClick = { onListAction(ActionBarAction.CreateNewContainer) },
+                            ),
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.explorer_tool_new_folder),
+                                icon = ActionbarIconPack.FolderPlus,
+                                onClick = { onListAction(ActionBarAction.CreateNewFolder) },
+                            ),
+                            NoteeMenuEntry.Action(
                                 label = stringResource(Res.string.action_item_new_note),
                                 icon = NoteeIconPack.FilePlus2,
                                 onClick = { onAction(ActionBarAction.CreateNewNote) },
@@ -193,16 +203,6 @@ fun MobileDrawerRail(
                                 label = stringResource(Res.string.whiteboard_insert_inline),
                                 icon = WhiteboardIcons.Whiteboard,
                                 onClick = { onAction(ActionBarAction.CreateNewWhiteboard) },
-                            ),
-                            NoteeMenuEntry.Action(
-                                label = stringResource(Res.string.explorer_tool_new_folder),
-                                icon = ActionbarIconPack.FolderPlus,
-                                onClick = { onListAction(ActionBarAction.CreateNewFolder) },
-                            ),
-                            NoteeMenuEntry.Action(
-                                label = stringResource(Res.string.explorer_tool_new_container),
-                                icon = ActionbarIconPack.BoxPlus,
-                                onClick = { onListAction(ActionBarAction.CreateNewContainer) },
                             ),
                         ),
                     )

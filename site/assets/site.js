@@ -591,6 +591,33 @@
       var host = (window.location.hostname || "").toLowerCase();
       var path = window.location.pathname || "/";
       var ua = navigator.userAgent || "";
+      var IGNORE_KEY = "noteelus_ignore_me_v1";
+
+      function lsGet(k) {
+        try { return window.localStorage.getItem(k); } catch (_) { return null; }
+      }
+      function lsSet(k, v) {
+        try { window.localStorage.setItem(k, v); } catch (_) {}
+      }
+      function lsRemove(k) {
+        try { window.localStorage.removeItem(k); } catch (_) {}
+      }
+      function ssGet(k) {
+        try { return window.sessionStorage.getItem(k); } catch (_) { return null; }
+      }
+      function ssSet(k, v) {
+        try { window.sessionStorage.setItem(k, v); } catch (_) {}
+      }
+
+      try {
+        var topQs = new URLSearchParams(window.location.search || "");
+        var nt = topQs.get("notrack");
+        if (nt === "1") lsSet(IGNORE_KEY, "1");
+        else if (nt === "0") lsRemove(IGNORE_KEY);
+      } catch (_) {}
+
+      window.__nlTrackDl = function () {};
+
       if (
         !host ||
         host === "localhost" ||
@@ -598,6 +625,7 @@
         window.location.protocol === "file:" ||
         path.indexOf("/stats") === 0 ||
         path.indexOf("/dashboard") === 0 ||
+        lsGet(IGNORE_KEY) === "1" ||
         navigator.webdriver === true ||
         /bot|crawl|spider|slurp|lighthouse|headless|preview/i.test(ua)
       ) {
@@ -785,22 +813,79 @@
       var lang = detectLangShort();
       var osKey = cleanKey((detected && detected.os) || "other", 12);
 
-      // 1. One visit ping per session (6 fields)
-      try {
-        if (!sessionStorage.getItem("noteelus_visit_v1")) {
-          sessionStorage.setItem("noteelus_visit_v1", "1");
-          sendIncrements([
-            "visits",
-            "cc_" + cc,
-            "ref_" + attr.ref,
-            "land_" + attr.land,
-            "lang_" + lang,
-            "os_" + osKey
-          ]);
-        }
-      } catch (_) {}
+      // 1. One visit ping per UTC day (6–8 fields, strictly <= 8 Firestore rule cap)
+      var visitDayKey = "noteelus_visit_day_v1";
+      var prevVisitDay = lsGet(visitDayKey);
+      var sessionVisitFlag = "noteelus_visit_v1_" + todayUtc;
+      if (prevVisitDay !== todayUtc && !ssGet(sessionVisitFlag)) {
+        var isReturning = Boolean(prevVisitDay && prevVisitDay !== todayUtc);
+        lsSet(visitDayKey, todayUtc);
+        ssSet(sessionVisitFlag, "1");
+        var visFields = [
+          "visits",
+          "cc_" + cc,
+          "ref_" + attr.ref,
+          "land_" + attr.land,
+          "lang_" + lang,
+          "os_" + osKey
+        ];
+        if (attr.ref !== "direct") visFields.push("vis_ext");
+        if (isReturning) visFields.push("vis_return");
+        sendIncrements(visFields);
+      }
 
-      // 2. Download click ping (1 per platform per session, 5 fields)
+      // 1b. Human engagement signal: waited 5s visible + interacted (scroll/pointer/key), once per UTC day
+      var engDayKey = "noteelus_eng_day_v1";
+      var engagedSent = lsGet(engDayKey) === todayUtc;
+      var interacted = false;
+      var waited = false;
+      var waitTimer = null;
+
+      function markEngaged(force) {
+        if (engagedSent || lsGet(engDayKey) === todayUtc) {
+          engagedSent = true;
+          return;
+        }
+        if (!force && !(interacted && waited)) return;
+        engagedSent = true;
+        lsSet(engDayKey, todayUtc);
+        var curAttr = getAttribution();
+        var engFields = curAttr.ref !== "direct" ? ["engaged", "engaged_ext"] : ["engaged"];
+        sendIncrements(engFields);
+      }
+
+      function onInteract() {
+        interacted = true;
+        markEngaged(false);
+      }
+      function onScroll() {
+        if (window.scrollY > 120) {
+          interacted = true;
+          window.removeEventListener("scroll", onScroll);
+          markEngaged(false);
+        }
+      }
+      function armWaitTimer() {
+        if (waited || engagedSent || waitTimer) return;
+        if (document.visibilityState === "visible") {
+          waitTimer = setTimeout(function () {
+            waitTimer = null;
+            if (document.visibilityState === "visible") {
+              waited = true;
+              markEngaged(false);
+            }
+          }, 5000);
+        }
+      }
+      if (!engagedSent) {
+        window.addEventListener("scroll", onScroll, { passive: true });
+        document.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+        document.addEventListener("keydown", onInteract, { once: true, passive: true });
+        document.addEventListener("visibilitychange", armWaitTimer);
+        armWaitTimer();
+      }
+
+      // 2. Download click ping (1 per platform per UTC day, 5–6 fields)
       window.__nlTrackDl = function (trigger, det) {
         var id = (trigger && trigger.id) || "";
         var href = ((trigger && trigger.getAttribute("href")) || "").toLowerCase();
@@ -813,20 +898,24 @@
         else if (det && det.os === "mac" && det.arch === "x64") plat = "mac_intel";
         else if (det && (det.os === "win" || det.os === "linux" || det.os === "android" || det.os === "mac")) plat = det.os;
 
-        var dlFlag = "noteelus_dl_v1_" + plat;
-        try {
-          if (sessionStorage.getItem(dlFlag)) return;
-          sessionStorage.setItem(dlFlag, "1");
-        } catch (_) {}
+        markEngaged(true);
+
+        var dlDayKey = "noteelus_dl_day_v1_" + plat;
+        var dlFlag = "noteelus_dl_v1_" + plat + "_" + todayUtc;
+        if (lsGet(dlDayKey) === todayUtc || ssGet(dlFlag)) return;
+        lsSet(dlDayKey, todayUtc);
+        ssSet(dlFlag, "1");
 
         var curAttr = getAttribution();
-        sendIncrements([
+        var dlFields = [
           "dl_total",
           "dl_" + plat,
           "dl_cc_" + cc,
           "dl_ref_" + curAttr.ref,
           "dl_land_" + curAttr.land
-        ]);
+        ];
+        if (curAttr.ref !== "direct") dlFields.push("dl_ext");
+        sendIncrements(dlFields);
       };
 
       // 3. Outbound support & reach clicks (1 per channel per session, 1 field)

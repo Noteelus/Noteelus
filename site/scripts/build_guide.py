@@ -1204,7 +1204,7 @@ def render_page(
 </footer>
 
 <script src="/assets/i18n.js?v=20" defer></script>
-<script src="/assets/site.js?v=19" defer></script>
+<script src="/assets/site.js?v=22" defer></script>
 <script src="/assets/guide.js?v=2" defer></script>
 </body>
 </html>

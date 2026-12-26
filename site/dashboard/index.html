@@ -16,7 +16,7 @@
 (function(){var r=document.documentElement;try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)r.setAttribute("data-theme","dark");}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=26">
-<link rel="stylesheet" href="/assets/dashboard.css?v=2">
+<link rel="stylesheet" href="/assets/dashboard.css?v=3">
 </head>
 <body>
 
@@ -76,6 +76,8 @@
         <p class="st-meta-line" id="st-meta-line">—</p>
       </div>
       <div class="st-head-actions">
+        <button type="button" class="st-text-btn" id="st-ignore-btn">Device ignored</button>
+        <span class="st-sep" aria-hidden="true">·</span>
         <button type="button" class="st-text-btn" id="st-export-json-btn">Export JSON</button>
         <span class="st-sep" aria-hidden="true">·</span>
         <button type="button" class="st-text-btn" id="st-refresh-btn">Refresh</button>
@@ -94,14 +96,13 @@
       <section class="st-band st-chart-band" aria-label="Time series">
         <div class="st-band-controls">
           <div class="st-tabs" role="tablist" aria-label="Metric" id="st-metric-tabs">
-            <button type="button" class="st-tab" role="tab" data-metric="dDl" aria-selected="true">Downloads &amp; updates</button>
-            <button type="button" class="st-tab" role="tab" data-metric="sDl" aria-selected="false">New (site)</button>
-            <button type="button" class="st-tab" role="tab" data-metric="dDlD" aria-selected="false">Delta updates</button>
-            <button type="button" class="st-tab" role="tab" data-metric="dDlFullUpd" aria-selected="false">Full upd / GH</button>
-            <button type="button" class="st-tab" role="tab" data-metric="dl" aria-selected="false">Cumulative</button>
-            <button type="button" class="st-tab" role="tab" data-metric="vis" aria-selected="false">Site visits</button>
+            <button type="button" class="st-tab" role="tab" data-metric="vis" aria-selected="true">Site visits</button>
+            <button type="button" class="st-tab" role="tab" data-metric="sDl" aria-selected="false">Site downloads</button>
+            <button type="button" class="st-tab" role="tab" data-metric="eng" aria-selected="false">Engaged</button>
+            <button type="button" class="st-tab" role="tab" data-metric="dEDl" aria-selected="false">Est. real GH</button>
             <button type="button" class="st-tab" role="tab" data-metric="gscC" aria-selected="false">Search</button>
             <button type="button" class="st-tab" role="tab" data-metric="gscI" aria-selected="false">Impressions</button>
+            <button type="button" class="st-tab" role="tab" data-metric="dDl" aria-selected="false">Raw GH</button>
             <button type="button" class="st-tab" role="tab" data-metric="ghV" aria-selected="false">GitHub</button>
             <button type="button" class="st-tab" role="tab" data-metric="cr" aria-selected="false">Crashes</button>
           </div>
@@ -126,7 +127,10 @@
         <div class="st-col">
           <div class="st-col-head">
             <h2>Platforms</h2>
-            <span class="st-col-sub" id="st-plat-sub">—</span>
+            <div class="st-rel-head-right">
+              <span class="st-col-sub" id="st-plat-sub">—</span>
+              <button type="button" class="st-text-btn st-mode-toggle" id="st-plat-mode-btn">Denoised</button>
+            </div>
           </div>
           <div class="st-list" id="st-platforms"></div>
         </div>
@@ -166,6 +170,7 @@
           <h2>Releases</h2>
           <div class="st-rel-head-right">
             <span class="st-col-sub" id="st-rel-sub">—</span>
+            <button type="button" class="st-text-btn st-mode-toggle" id="st-rel-mode-btn">Denoised</button>
             <button type="button" class="st-text-btn" id="st-rel-toggle" hidden>Show all 25</button>
           </div>
         </div>
@@ -196,8 +201,8 @@
   </div>
 </main>
 
-<script src="/assets/site.js?v=21" defer></script>
+<script src="/assets/site.js?v=22" defer></script>
 <script src="/community/firebase-config.js?v=3" defer></script>
-<script type="module" src="/assets/dashboard.js?v=2"></script>
+<script type="module" src="/assets/dashboard.js?v=3"></script>
 </body>
 </html>
