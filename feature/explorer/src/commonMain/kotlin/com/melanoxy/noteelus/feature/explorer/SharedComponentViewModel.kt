@@ -804,6 +804,18 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
         ?: kotlinx.coroutines.flow.flowOf(false))
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = false)
 
+    private val isDriveSyncAvailableStateFlow: StateFlow<Boolean> = combine(
+        isAnyDriveConnectedStateFlow,
+        driveSync?.state ?: MutableStateFlow(DriveSyncState.Off),
+    ) { sharedConnected, syncState ->
+        driveSync != null && (sharedConnected || syncState !is DriveSyncState.Off)
+    }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = false)
+
+    private val isDriveSyncingStateFlow: StateFlow<Boolean> = (driveSync?.state
+        ?.map { it is DriveSyncState.Syncing }
+        ?: kotlinx.coroutines.flow.flowOf(false))
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = false)
+
     val readOnlyNoteIdsStateFlow: StateFlow<Set<Long>> = (sharedDriveService?.readOnlyNoteIdsFlow
         ?: kotlinx.coroutines.flow.flowOf(emptySet()))
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptySet())
@@ -1664,6 +1676,8 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             noteToRevealStateFlow = noteToRevealMutableStateFlow,
             onNoteRevealed = { noteToRevealMutableStateFlow.value = null },
             isAnyDriveConnectedStateFlow = isAnyDriveConnectedStateFlow,
+            isDriveSyncAvailableStateFlow = isDriveSyncAvailableStateFlow,
+            isDriveSyncingStateFlow = isDriveSyncingStateFlow,
             canShareCurrentNotePubliclyStateFlow = canShareCurrentNotePubliclyStateFlow,
             currentNoteSharedOutStateFlow = currentNoteSharedOutStateFlow,
             sharedOutMapStateFlow = sharedOutMapStateFlow,
@@ -1873,6 +1887,9 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             is ActionBarAction.ConnectSharedLink -> connectSharedLink(actionBarAction.rawUrlOrId)
             ActionBarAction.SyncAllSharedLinks -> {
                 viewModelScope.launch { sharedDriveService?.syncAllSharedLinks() }
+            }
+            ActionBarAction.SyncDriveNow -> {
+                viewModelScope.launch { driveSync?.syncNow() }
             }
             is ActionBarAction.SyncSharedLink -> {
                 viewModelScope.launch { sharedDriveService?.syncSharedLink(actionBarAction.linkId) }

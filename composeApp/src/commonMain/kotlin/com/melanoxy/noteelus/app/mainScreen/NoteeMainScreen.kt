@@ -15,9 +15,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -37,6 +41,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -1558,7 +1563,42 @@ fun ExplorerContent(
                             actionBarUiState.onActionClick(ActionBarAction.SetLinkBrowser(LinkBrowserScope.SPACE, activeSpaceEntity.uuid, choice))
                         },
                     )
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                    val pullToRefreshState = rememberPullToRefreshState()
+                    var isPullRefreshing by remember { mutableStateOf(false) }
+                    val isDriveSyncAvailable by actionBarUiState.isDriveSyncAvailableStateFlow.collectAsState()
+                    val isDriveSyncing by actionBarUiState.isDriveSyncingStateFlow.collectAsState()
+                    val canPullToSync = isTouch && isDriveSyncAvailable && !isPicking && sharedDrag.dragged == null
+
+                    LaunchedEffect(isDriveSyncAvailable) {
+                        if (!isDriveSyncAvailable) isPullRefreshing = false
+                    }
+                    LaunchedEffect(isPullRefreshing, isDriveSyncing) {
+                        if (!isPullRefreshing) return@LaunchedEffect
+                        if (!isDriveSyncing) {
+                            delay(350L)
+                            if (!actionBarUiState.isDriveSyncingStateFlow.value) {
+                                isPullRefreshing = false
+                            }
+                        }
+                    }
+
+                    @OptIn(ExperimentalMaterial3Api::class)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                            .clipToBounds()
+                            .pullToRefresh(
+                                isRefreshing = isPullRefreshing,
+                                state = pullToRefreshState,
+                                enabled = canPullToSync,
+                                onRefresh = {
+                                    isPullRefreshing = true
+                                    actionBarUiState.onActionClick(ActionBarAction.SyncDriveNow)
+                                },
+                            ),
+                    ) {
                         val hasOtherSpaceMatches = isFiltered && filteredSpacesTree.spaces.any {
                             it.space.id != activeSpaceEntity.id && !it.tree.isEmpty()
                         }
@@ -1756,6 +1796,17 @@ fun ExplorerContent(
                                     )
                                 }
                             }
+                        }
+
+                        if (canPullToSync || isPullRefreshing) {
+                            @OptIn(ExperimentalMaterial3Api::class)
+                            PullToRefreshDefaults.Indicator(
+                                state = pullToRefreshState,
+                                isRefreshing = isPullRefreshing,
+                                containerColor = Notee.colors.cardBg,
+                                color = Notee.colors.accent,
+                                modifier = Modifier.align(Alignment.TopCenter),
+                            )
                         }
                     }
 

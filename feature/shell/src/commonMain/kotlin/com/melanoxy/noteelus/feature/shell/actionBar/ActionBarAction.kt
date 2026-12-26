@@ -121,6 +121,7 @@ sealed class ActionBarAction {
     object OpenConnectSharedLinkDialog : ActionBarAction()
     data class ConnectSharedLink(val rawUrlOrId: String) : ActionBarAction()
     object SyncAllSharedLinks : ActionBarAction()
+    object SyncDriveNow : ActionBarAction()
     data class SyncSharedLink(val linkId: Long) : ActionBarAction()
     data class DuplicateSharedItemToSpace(val linkId: Long) : ActionBarAction()
     data class DuplicateSharedNoteToSpace(val noteId: Long) : ActionBarAction()

@@ -50,6 +50,8 @@ data class ActionBarUiState(
     val openNoteIdStateFlow: StateFlow<Long?> = MutableStateFlow(null),
     val settingsContent: @Composable () -> Unit = { },
     val isAnyDriveConnectedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val isDriveSyncAvailableStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val isDriveSyncingStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val canShareCurrentNotePubliclyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val currentNoteSharedOutStateFlow: StateFlow<SharedOutEntity?> = MutableStateFlow(null),
     val sharedOutMapStateFlow: StateFlow<Map<Pair<String, String>, SharedOutEntity>> = MutableStateFlow(emptyMap()),
