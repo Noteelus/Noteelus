@@ -16,6 +16,7 @@ Noteelus 是一款支持 macOS、Windows、Linux、Android 与网页端（Noteel
 - [每周日程与磁贴](/guide/weekly-agenda/) | 用磁贴、待办任务、日期笔记、侧边笔记面板以及可选的 Google 日历来安排每周计划。
 - [无限白板](/guide/whiteboards/) | 在独立画布上绘制示意图，或在任意笔记中嵌入包含图形、连线与便签的实时白板。
 - [照片、视频与辅助编辑器](/guide/photos-and-video-editor/) | 裁剪照片、剪辑视频并添加缩放、聚光灯、模糊与变速效果，在媒体图库中浏览附件。
+- [漫画库与阅读器](/guide/comic-library/) | 离线整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持系列分组、继续阅读、书签与日漫模式。
 - [菜单栏捕获与剪贴板](/guide/quick-capture-and-clipboard/) | 从菜单栏快速截图、手动滚动截长图、录制带声音的屏幕视频、剪藏网页、OCR 取字并查看本地剪贴板历史。
 - [电脑与手机同步](/guide/phone-and-sync/) | 通过二维码将 Android 应用发送到手机，并利用你自己的 Google Drive 在多设备间同步。
 - [团队协作、分享与局域网](/guide/teamwork-and-sharing/) | 通过链接分享旅行计划、用邮件发送笔记、通过局域网传输文件，或在同一 Wi-Fi 下实时协同编辑。

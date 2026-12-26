@@ -57,6 +57,12 @@
           "file": "photos-and-video-editor.md"
         },
         {
+          "slug": "comic-library",
+          "title": "Bibliothèque BD et lecteur",
+          "description": "Organisez et lisez vos BD CBZ, CBR, CB7, CBT et PDF hors ligne avec séries, Continuer la lecture, signets et mode manga.",
+          "file": "comic-library.md"
+        },
+        {
           "slug": "quick-capture-and-clipboard",
           "title": "Captures et presse-papiers",
           "description": "Prenez des captures d'écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et l'historique local du presse-papiers depuis la barre de menu.",

@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "29";
+  var BUNDLE_VER = "30";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },
@@ -94,6 +94,9 @@
       "gal.lede": "Browse every picture, GIF, video clip, voice memo, and document across your notes in one place, and reuse them anytime.",
       "gal.p1": "Filter by photos, videos, GIFs, sounds, or PDFs",
       "gal.p2": "See which notes use each file at a glance",
+      "lib.title": "Read and organize your comics offline.",
+      "lib.lede": "Browse CBZ, CBR, CB7, CBT, and PDF comics in one visual library with series grouping, Continue Reading, favorites, and custom covers.",
+      "lib.link": "Explore the Library guide",
       "priv.eyebrow": "Privacy",
       "priv.title": "Private by default. Lock what matters.",
       "priv.lede": "No account to sign up for, no servers reading your notes. Everything stays on your device, and you can lock any sensitive folder with your own password.",

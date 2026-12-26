@@ -57,6 +57,12 @@
           "file": "photos-and-video-editor.md"
         },
         {
+          "slug": "comic-library",
+          "title": "Biblioteca de cómics y lector",
+          "description": "Organiza y lee cómics CBZ, CBR, CB7, CBT y PDF sin conexión con series, Seguir leyendo, marcadores y modo manga.",
+          "file": "comic-library.md"
+        },
+        {
           "slug": "quick-capture-and-clipboard",
           "title": "Capturas en barra y portapapeles",
           "description": "Haz capturas de pantalla, desplazamiento manual, vídeo con audio, clips web, OCR e historial local del portapapeles desde la barra del sistema.",

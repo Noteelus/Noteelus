@@ -64,6 +64,10 @@ CARD_ICONS: dict[str, tuple[str, str]] = {
         "purple",
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/><path d="M10.8 10l3.2 2-3.2 2v-4z"/></svg>',
     ),
+    "comic-library": (
+        "amber",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5.5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14"/><path d="M12 5.5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14"/><path d="M4 19.5h16"/></svg>',
+    ),
     "quick-capture-and-clipboard": (
         "green",
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3"/></svg>',

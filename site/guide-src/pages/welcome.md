@@ -16,6 +16,7 @@ Everything is stored locally on your computer or phone. You do not need to creat
 - [Weekly Agenda & Magnets](/guide/weekly-agenda/) | Plan your week with reusable magnets, tasks, day-linked notes, a side note pane, and optional Google Calendar sync.
 - [Infinite Whiteboards](/guide/whiteboards/) | Sketch diagrams on standalone canvases or embed live boards inside any note with shapes, connectors, and sticky notes.
 - [Photos, Videos & Assisted Editor](/guide/photos-and-video-editor/) | Crop photos, trim videos with zoom, spotlight, blur, and speed effects, and browse attachments in the Media gallery.
+- [Comic Library & Reader](/guide/comic-library/) | Organize and read CBZ, CBR, CB7, CBT, and PDF comics offline with series grouping, Continue Reading, bookmarks, and manga mode.
 - [Menu Bar Capture & Clipboard](/guide/quick-capture-and-clipboard/) | Capture screenshots, manual scrolling pages, screen video with audio, web clips, OCR text, and local clipboard history from the menu bar.
 - [Computer & Phone Sync](/guide/phone-and-sync/) | Send the Android app to your phone with a QR code and sync across devices via your own Google Drive.
 - [Teamwork, Sharing & Local Wi-Fi](/guide/teamwork-and-sharing/) | Share a trip plan with a link, email notes, send files over LAN, or co-edit live on the same Wi-Fi with LAN Spaces.

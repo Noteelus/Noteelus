@@ -16,6 +16,7 @@ Tout reste enregistré localement sur votre ordinateur ou votre téléphone. Vou
 - [Agenda hebdomadaire et magnets](/guide/weekly-agenda/) | Organisez votre semaine avec des magnets réutilisables, des tâches, des notes liées aux jours, un volet note et Google Agenda.
 - [Tableaux blancs infinis](/guide/whiteboards/) | Dessinez des schémas sur des tableaux autonomes ou intégrez un canevas vivant dans vos notes avec formes, connecteurs et post-its.
 - [Photos, vidéos et éditeur](/guide/photos-and-video-editor/) | Recadrez vos photos, découpez vos vidéos avec effets de zoom, projecteur, flou et vitesse, et parcourez vos pièces jointes dans Médias.
+- [Bibliothèque BD et lecteur](/guide/comic-library/) | Organisez et lisez vos BD CBZ, CBR, CB7, CBT et PDF hors ligne avec séries, Continuer la lecture, signets et mode manga.
 - [Captures et presse-papiers](/guide/quick-capture-and-clipboard/) | Prenez des captures d'écran, défilantes ou vidéo avec son, des Webclips, du texte OCR et consultez l'historique du presse-papiers depuis la barre de menu.
 - [Synchronisation ordinateur et mobile](/guide/phone-and-sync/) | Envoyez l'application Android sur votre téléphone par QR code et synchronisez vos appareils via votre propre Google Drive.
 - [Travail d'équipe et Wi-Fi local](/guide/teamwork-and-sharing/) | Partagez un programme par lien ou par e-mail, envoyez des fichiers sur le réseau local ou modifiez à plusieurs sur le même Wi-Fi avec les Espaces LAN.

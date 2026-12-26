@@ -57,6 +57,12 @@
           "file": "photos-and-video-editor.md"
         },
         {
+          "slug": "comic-library",
+          "title": "漫画库与阅读器",
+          "description": "离线整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持系列分组、继续阅读、书签与日漫模式。",
+          "file": "comic-library.md"
+        },
+        {
           "slug": "quick-capture-and-clipboard",
           "title": "菜单栏捕获与剪贴板",
           "description": "从桌面菜单栏快速截取屏幕、手动滚动长图、录制带音频的视频、剪藏网页、OCR 取字并查看本地剪贴板历史。",

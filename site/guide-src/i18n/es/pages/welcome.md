@@ -16,6 +16,7 @@ Todo se guarda en local en tu ordenador o teléfono. No necesitas crear ninguna 
 - [Agenda semanal e imanes](/guide/weekly-agenda/) | Organiza tu semana con imanes reutilizables, tareas, notas vinculadas al día, un panel lateral para notas y Google Calendar opcional.
 - [Pizarras infinitas](/guide/whiteboards/) | Dibuja diagramas en lienzos independientes o incrusta pizarras vivas en cualquier nota con formas, conectores y notas adhesivas.
 - [Fotos, vídeos y editor asistido](/guide/photos-and-video-editor/) | Recorta fotos, edita vídeos con efectos de zoom, foco, desenfoque y velocidad y explora tus adjuntos en la galería Multimedia.
+- [Biblioteca de cómics y lector](/guide/comic-library/) | Organiza y lee cómics CBZ, CBR, CB7, CBT y PDF sin conexión con series, Seguir leyendo, marcadores y modo manga.
 - [Capturas en barra y portapapeles](/guide/quick-capture-and-clipboard/) | Haz capturas de pantalla, páginas con desplazamiento manual, vídeos con audio, clips web, texto OCR e historial local del portapapeles desde la barra del sistema.
 - [Sincronización entre ordenador y móvil](/guide/phone-and-sync/) | Envía la app de Android a tu teléfono con un código QR y sincroniza entre dispositivos mediante tu propio Google Drive.
 - [Colaboración, enlaces y Wi-Fi local](/guide/teamwork-and-sharing/) | Comparte un plan de viaje con un enlace, envía notas por correo o archivos por LAN y edita en vivo en la misma red Wi-Fi con Espacios LAN.

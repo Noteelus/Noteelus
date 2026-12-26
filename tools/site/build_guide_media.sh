@@ -16,7 +16,7 @@ for src in "$RAW"/*.png; do
     [ -f "$src" ] || continue
     base="$(basename "${src%.png}")"
     case "$base" in
-        guide-agenda|guide-agenda-dark|guide-whiteboard|guide-whiteboard-dark) width=1600 ;;
+        guide-agenda|guide-agenda-dark|guide-whiteboard|guide-whiteboard-dark|guide-library|guide-library-dark) width=1600 ;;
         *) width=1400 ;;
     esac
     "$FFMPEG" -y -loglevel error -i "$src" -vf "scale=${width}:-2:flags=lanczos" -q:v 2 "$OUT/$base.jpg"

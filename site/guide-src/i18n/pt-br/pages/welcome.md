@@ -16,6 +16,7 @@ Tudo fica armazenado localmente no seu computador ou celular. Você não precisa
 - [Agenda semanal e ímãs](/guide/weekly-agenda/) | Organize sua semana com ímãs reutilizáveis, tarefas, notas ligadas a dias, um painel lateral para notas e Google Agenda.
 - [Quadros brancos infinitos](/guide/whiteboards/) | Desenhe diagramas em quadros dedicados ou incorpore quadros vivos em qualquer nota com formas, conectores e lembretes.
 - [Fotos, vídeos e editor assistido](/guide/photos-and-video-editor/) | Recorte fotos, apare vídeos com efeitos de zoom, destaque, desfoque e velocidade, e navegue pelos anexos na galeria Mídia.
+- [Biblioteca de quadrinhos e leitor](/guide/comic-library/) | Organize e leia quadrinhos CBZ, CBR, CB7, CBT e PDF offline com séries, Continuar lendo, marcadores e modo mangá.
 - [Capturas da barra e área de transferência](/guide/quick-capture-and-clipboard/) | Capture telas, páginas com rolagem manual, vídeo com áudio, web clips, texto por OCR e histórico local da área de transferência pela barra do sistema.
 - [Sincronização entre computador e celular](/guide/phone-and-sync/) | Envie o app Android para o seu celular com um código QR e sincronize entre dispositivos usando o seu próprio Google Drive.
 - [Trabalho em equipe, compartilhamento e Wi-Fi local](/guide/teamwork-and-sharing/) | Compartilhe um plano de viagem por link, envie notas por e-mail, transfira arquivos pela LAN ou edite ao vivo na mesma rede Wi-Fi com os Espaços LAN.

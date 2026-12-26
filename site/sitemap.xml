@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://noteelus.github.io/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>1.0</priority>
   </url>
   <url>
@@ -126,6 +126,11 @@
     <priority>0.75</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/comic-library/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/quick-capture-and-clipboard/</loc>
     <lastmod>2026-12-26</lastmod>
     <priority>0.75</priority>
@@ -217,6 +222,11 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/zh-cn/photos-and-video-editor/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/zh-cn/comic-library/</loc>
     <lastmod>2026-12-26</lastmod>
     <priority>0.7</priority>
   </url>
@@ -316,6 +326,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/ru/comic-library/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/ru/quick-capture-and-clipboard/</loc>
     <lastmod>2026-12-26</lastmod>
     <priority>0.7</priority>
@@ -407,6 +422,11 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/es/photos-and-video-editor/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/es/comic-library/</loc>
     <lastmod>2026-12-26</lastmod>
     <priority>0.7</priority>
   </url>
@@ -506,6 +526,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/pt-br/comic-library/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/pt-br/quick-capture-and-clipboard/</loc>
     <lastmod>2026-12-26</lastmod>
     <priority>0.7</priority>
@@ -601,6 +626,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/fr/comic-library/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/fr/quick-capture-and-clipboard/</loc>
     <lastmod>2026-12-26</lastmod>
     <priority>0.7</priority>
@@ -692,6 +722,11 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/tr/photos-and-video-editor/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/tr/comic-library/</loc>
     <lastmod>2026-12-26</lastmod>
     <priority>0.7</priority>
   </url>

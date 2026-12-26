@@ -16,6 +16,7 @@ Her şey bilgisayarınızda veya telefonunuzda yerel olarak saklanır. Noteelus 
 - [Haftalık Ajanda ve Mıknatıslar](/guide/weekly-agenda/) | Haftanızı mıknatıslar, görevler, gün notları, yan not paneli ve isteğe bağlı Google Takvim ile planlayın.
 - [Sonsuz Beyaz Tahtalar](/guide/whiteboards/) | Bağımsız tuvallerde diyagram çizin veya şekiller, bağlantılar ve yapışkan notlarla herhangi bir nota canlı tahta gömün.
 - [Fotoğraflar, Videolar ve Yardımlı Düzenleyici](/guide/photos-and-video-editor/) | Fotoğrafları kırpın, videolara yakınlaştırma, spot ışığı, bulanıklaştırma ve hız efektleri ekleyin, ekleri Medya galerisinde gezin.
+- [Çizgi Roman Kütüphanesi ve Okuyucu](/guide/comic-library/) | CBZ, CBR, CB7, CBT ve PDF çizgi romanları seri gruplama, Okumaya Devam Et, yer imleri ve manga moduyla çevrimdışı okuyun.
 - [Menü Çubuğu Yakalama ve Pano](/guide/quick-capture-and-clipboard/) | Menü çubuğundan ekran görüntüsü, manuel kaydırmalı sayfa, sesli ekran videosu, web klibi, OCR metni ve yerel pano geçmişi yakalayın.
 - [Bilgisayar ve Telefon Eşitleme](/guide/phone-and-sync/) | Android uygulamasını QR kodla telefonunuza gönderin ve cihazlar arasında kendi Google Drive hesabınız üzerinden eşitleyin.
 - [Ekip Çalışması, Paylaşım ve Yerel Wi-Fi](/guide/teamwork-and-sharing/) | Bir gezi planını bağlantıyla veya e-postayla paylaşın, LAN üzerinden dosya gönderin ya da LAN Alanları ile aynı Wi-Fi ağında canlı birlikte düzenleyin.

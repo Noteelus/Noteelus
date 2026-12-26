@@ -57,6 +57,12 @@
           "file": "photos-and-video-editor.md"
         },
         {
+          "slug": "comic-library",
+          "title": "Biblioteca de quadrinhos e leitor",
+          "description": "Organize e leia quadrinhos CBZ, CBR, CB7, CBT e PDF offline com séries, Continuar lendo, marcadores e modo mangá.",
+          "file": "comic-library.md"
+        },
+        {
           "slug": "quick-capture-and-clipboard",
           "title": "Capturas da barra e área de transferência",
           "description": "Capture telas, páginas com rolagem manual, vídeo com áudio, web clips, texto por OCR e histórico local da área de transferência pela barra do sistema.",

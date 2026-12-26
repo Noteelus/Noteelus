@@ -57,6 +57,12 @@
           "file": "photos-and-video-editor.md"
         },
         {
+          "slug": "comic-library",
+          "title": "Comic Library & Reader",
+          "description": "Organize and read CBZ, CBR, CB7, CBT, and PDF comics offline with series grouping, Continue Reading, bookmarks, and manga mode.",
+          "file": "comic-library.md"
+        },
+        {
           "slug": "quick-capture-and-clipboard",
           "title": "Menu Bar Capture & Clipboard",
           "description": "Capture screenshots, manual scrolling pages, screen video with audio, web clips, OCR text, and local clipboard history from the desktop menu bar.",

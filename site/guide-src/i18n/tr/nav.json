@@ -57,6 +57,12 @@
           "file": "photos-and-video-editor.md"
         },
         {
+          "slug": "comic-library",
+          "title": "Çizgi Roman Kütüphanesi ve Okuyucu",
+          "description": "CBZ, CBR, CB7, CBT ve PDF çizgi romanları seri gruplama, Okumaya Devam Et, yer imleri ve manga moduyla çevrimdışı okuyun.",
+          "file": "comic-library.md"
+        },
+        {
           "slug": "quick-capture-and-clipboard",
           "title": "Menü Çubuğu Yakalama ve Pano",
           "description": "Masaüstü menü çubuğundan ekran görüntüsü, manuel kaydırmalı sayfa, sesli ekran videosu, web klibi, OCR metni ve yerel pano geçmişi yakalayın.",
