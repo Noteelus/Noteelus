@@ -131,7 +131,7 @@ private fun NoteeListItemRow(item: NoteeListItemUiState, rows: PaneRows?, index:
         val editing = item.editing
         if (editing != null) NoteeShownTextField(
             modifier = textModifier, text = item.text, style = textStyle, editing = editing, menuKey = item.menuKey,
-            paneRows = rows, paneRow = index, controller = controller,
+            controller = controller,
         ) else NoteeInlineText(modifier = textModifier, text = item.text, style = textStyle)
 
     }

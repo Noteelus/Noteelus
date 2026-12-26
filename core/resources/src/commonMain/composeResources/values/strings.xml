@@ -115,7 +115,7 @@
     <plurals name="gallery_library_subtitle"><item quantity="one">%1$d file in your notes</item><item quantity="other">%1$d files in your notes</item></plurals>
     <string name="gallery_library_empty_text">Every picture, video, sound or document you attach to a note shows up here: to see it again, find the notes that use it, or put it into another note without copying it.</string>
     <string name="gallery_library_hint_pointer">Click a file to see the notes that use it. Hold the click on a file or use its open button to view it large.</string>
-    <string name="gallery_library_hint_touch">Tap a file to see its notes. Press and hold any file to open it large.</string>
+    <string name="gallery_library_hint_touch">Tap a file to see its notes. Double-tap to open it large, or press and hold for more actions.</string>
     <plurals name="gallery_library_chosen"><item quantity="one">%1$d file chosen</item><item quantity="other">%1$d files chosen</item></plurals>
     <string name="gallery_library_clear">Deselect all</string>
     <plurals name="gallery_library_add"><item quantity="one">Add to the open note</item><item quantity="other">Add %1$d files to the open note</item></plurals>

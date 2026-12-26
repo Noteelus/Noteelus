@@ -12,13 +12,18 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeTheme
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
+import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_attachment_open
+import com.melanoxy.noteelus.core.resources.gallery_library_title
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.GalleryKind
 import com.melanoxy.noteelus.data.notes.services.GalleryNote
 import com.melanoxy.noteelus.data.notes.services.GallerySide
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAudioState
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -33,6 +38,8 @@ class NoteFilesGalleryTouchLongPressTest {
 
     @Test
     fun touchLongPressOpensContextMenuWithoutSelectingOrOpeningFile() = runBlocking {
+        val openLabel = getString(Res.string.composition_attachment_open)
+        val titleLabel = getString(Res.string.gallery_library_title)
         var openCalled = false
         val file = GalleryFile(
             storedName = "lecture.md",
@@ -55,7 +62,23 @@ class NoteFilesGalleryTouchLongPressTest {
         val library = GalleryLibrary(
             onGoToNote = {},
             openNote = GalleryLibrary.OpenNote(null),
-            onEmailFiles = { openCalled = true },
+        )
+        val media = GalleryMediaActions(
+            playback = MutableStateFlow(null),
+            audio = MutableStateFlow(NoteeAudioState()),
+            playsVideoItself = { false },
+            playsSoundItself = { false },
+            posterOf = { _, _ -> null },
+            waveformOf = { null },
+            onPlayOrPause = {},
+            onSeek = { _, _ -> },
+            onVolumeChange = {},
+            onToggleMute = {},
+            onToggleLoop = {},
+            onPauseIfPlaying = {},
+            onFullWindow = {},
+            onOpenFile = { openCalled = true },
+            onStop = {},
         )
 
         TestScene(width = 800, height = 600, density = 1f) {
@@ -71,6 +94,7 @@ class NoteFilesGalleryTouchLongPressTest {
                             hasAPointer = false,
                             takesKeysAtOnce = true,
                             library = library,
+                            media = media,
                         )
                     }
                 }
@@ -84,11 +108,25 @@ class NoteFilesGalleryTouchLongPressTest {
             scene.stepFrames(8, 30L)
 
             assertTrue(
-                scene.popupTexts.isNotEmpty(),
-                "Expected context menu popup on touch long-press in NoteFilesGallery",
+                scene.popupTexts.any { it.first == openLabel },
+                "Expected context menu popup containing '$openLabel' on touch long-press in NoteFilesGallery, got ${scene.popupTexts.map { it.first }}",
             )
             assertTrue(state.chosen.isEmpty(), "Touch long-press must not select the tile, got ${state.chosen}")
-            assertTrue(!openCalled, "Touch long-press must not invoke email/open side actions")
+            assertTrue(!openCalled, "Touch long-press must not open the file")
+
+            // Dismiss only the context menu (keeping the gallery dialog open), then verify short tap selects
+            val headerCenter = scene.popupTexts.first { it.first == titleLabel }.second.center
+            scene.clickAt(headerCenter.x, headerCenter.y)
+            scene.stepFrames(10, 50L)
+            assertTrue(
+                scene.popupTexts.none { it.first == openLabel },
+                "Expected context menu to close, got ${scene.popupTexts.map { it.first }}",
+            )
+
+            scene.touch(listOf(target), isLongPress = false)
+            scene.stepFrames(5, 30L)
+            assertTrue(file.storedName in state.chosen, "Short tap should select the tile, got ${state.chosen}")
+            assertTrue(!openCalled, "Short tap should select rather than open the file")
         }
     }
 }

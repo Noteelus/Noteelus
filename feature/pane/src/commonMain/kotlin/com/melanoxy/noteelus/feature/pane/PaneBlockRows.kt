@@ -107,9 +107,6 @@ class PaneRows {
     var levelWidth = 0f
     private val items = HashMap<Int, LayoutCoordinates>()
 
-    // The rows typed in now: a long press there selects their text, as in any field, and moves nothing
-    private val editing = HashSet<Int>()
-
     fun laidOut(layout: TextLayoutResult) {
         this.layout = layout
         update()
@@ -130,22 +127,9 @@ class PaneRows {
         update()
     }
 
-    fun setEditing(index: Int, isEditing: Boolean) {
-        if (isEditing) editing += index else editing -= index
-    }
-
     // The rows as they are laid out now. Equal rows change nothing: the state keeps the old ones
     fun update() {
         rows = if (isList) listRows() else paragraphRows()
-    }
-
-    // The piece a press at this point of the frame holds: the row under it, null where none is or
-    // where its text is typed in
-    fun pieceAt(position: Offset): PanePiece? {
-        val all = rows
-        val index = all.indices.firstOrNull { position.y < hitBottomOf(it) } ?: return null
-        if (index in editing || !isList && editing.isNotEmpty()) return null
-        return PanePiece(isList, index, all.size)
     }
 
     // Where the area of the row at index ends: halfway to the next row, the block's end for the last.

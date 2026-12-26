@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.feature.pane
 
 import com.melanoxy.noteelus.core.designsystem.theme.lightNoteeColors
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeColors
+import com.melanoxy.noteelus.core.designsystem.utils.staysDownAndStill
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation

@@ -62,6 +62,7 @@ import com.melanoxy.noteelus.core.designsystem.tree.BonsaiScope
 import com.melanoxy.noteelus.core.designsystem.tree.node.BranchNode
 import com.melanoxy.noteelus.core.designsystem.utils.awaitMoveBeyondTheSlop
 import com.melanoxy.noteelus.core.designsystem.utils.follow
+import com.melanoxy.noteelus.core.designsystem.utils.staysDownAndStill
 import com.melanoxy.noteelus.core.designsystem.tree.node.Node
 import com.melanoxy.noteelus.core.designsystem.tree.tree.Tree
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -409,7 +410,7 @@ fun Modifier.explorerDragRow(
                 // A finger first stays down for a long press: one that moves before scrolls, one
                 // that lifts after it without moving opens the row's menu
                 val moved = if (isTouch) {
-                    if (!staysStillForALongPress(down)) return@awaitEachGesture
+                    if (!staysDownAndStill(down, pass = PointerEventPass.Main)) return@awaitEachGesture
                     awaitMoveBeyondTheSlop(down, pass = PointerEventPass.Initial, consumeUp = true) ?: run {
                         onLongPressLifted(node)
                         return@awaitEachGesture
@@ -435,19 +436,6 @@ fun Modifier.explorerDragRow(
             }
         }
 }
-
-// True when the finger stays down and still for the long-press delay. Read without consuming, so
-// that a tap or a scroll goes on as without it
-private suspend fun AwaitPointerEventScope.staysStillForALongPress(down: PointerInputChange): Boolean =
-    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-        var isStill = true
-        while (isStill) {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-            isStill = change != null && change.pressed &&
-                (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
-        }
-        false
-    } == null
 
 // ---- WHAT IT DRAWS ----
 

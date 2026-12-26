@@ -110,7 +110,7 @@
     </plurals>
     <string name="gallery_library_empty_text">Cada imagen, vídeo, sonido o documento que adjuntas a una nota aparece aquí: para volver a verlo, encontrar las notas que lo usan o incluirlo en otra nota sin duplicarlo.</string>
     <string name="gallery_library_hint_pointer">Haz clic en un archivo para ver las notas que lo usan. Mantén pulsado el clic o usa su botón de apertura para verlo en grande.</string>
-    <string name="gallery_library_hint_touch">Toca un archivo para ver sus notas. Mantén pulsado un archivo para abrirlo en grande.</string>
+    <string name="gallery_library_hint_touch">Toca un archivo para ver sus notas. Toca dos veces para abrirlo en grande o mantén pulsado para ver el menú.</string>
     <plurals name="gallery_library_chosen">
         <item quantity="one">%1$d archivo seleccionado</item>
         <item quantity="other">%1$d archivos seleccionados</item>

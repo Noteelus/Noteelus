@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed as isPointerShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.core.designsystem.utils.staysDownAndStill
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -142,10 +143,8 @@ internal fun NoteeShownTextField(
     showsNothingWhenEmpty: Boolean = false,
     // The key the pane gives the caret to this text by, as to an empty line of the note under a gap
     caretKey: String? = null,
-    // The rows of the block this text is in, its lines for a paragraph, told where they are laid
-    // out; for an item of a list, the item's rank, told only whether it is typed in
+    // The rows of the block this text is in, its lines for a paragraph, told where they are laid out
     paneRows: PaneRows? = null,
-    paneRow: Int = 0,
     activateOnSingleTap: Boolean = true,
     controller: NoteeShownTextController? = null,
 ) {
@@ -161,8 +160,6 @@ internal fun NoteeShownTextField(
         }
     }
     var isEditing by editingState
-    // A long press on a text typed in selects its words, and moves no line
-    SideEffect { paneRows?.setEditing(paneRow, isEditing) }
     val laysOutRows = paneRows?.takeIf { !it.isList }
     // ↑ at its start and ↓ at its end take the caret to the text of the pane above or under it, an
     // empty line of the note included (4.2). Outside the pane, as in an export, there is none

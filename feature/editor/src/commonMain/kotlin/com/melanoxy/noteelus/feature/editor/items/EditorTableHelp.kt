@@ -37,7 +37,7 @@ import com.melanoxy.noteelus.core.notee.noteeEditorTableEnter
 import com.melanoxy.noteelus.core.notee.noteeEditorTableTab
 import com.melanoxy.noteelus.core.notee.noteeEditorTableTargetAt
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
-import kotlinx.coroutines.withTimeoutOrNull
+import com.melanoxy.noteelus.core.designsystem.utils.staysDownAndStill
 
 internal data class EditorTablePointerTarget(
     val offset: Int,
@@ -487,20 +487,6 @@ internal fun Modifier.editorTableHelpPointer(help: EditorTableHelp): Modifier = 
             }
         }
     }
-
-private suspend fun AwaitPointerEventScope.staysDownAndStill(down: PointerInputChange): Boolean =
-    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-        var staysDown = true
-        while (staysDown) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            val change = event.changes.firstOrNull { it.id == down.id }
-            staysDown = event.changes.size == 1 &&
-                change != null &&
-                change.pressed &&
-                (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
-        }
-        false
-    } ?: true
 
 private fun lineStartInText(text: String, offset: Int): Int {
     var index = offset.coerceIn(0, text.length)

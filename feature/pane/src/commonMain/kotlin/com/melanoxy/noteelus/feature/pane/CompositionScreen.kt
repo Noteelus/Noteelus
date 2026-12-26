@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.feature.pane
 
 import com.melanoxy.noteelus.core.designsystem.theme.paneBand
 import com.melanoxy.noteelus.core.designsystem.theme.TouchBandHeight
+import com.melanoxy.noteelus.core.designsystem.utils.takeTheLift
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.feature.pane.items.noteeNoteLink.NoteeNoteLink

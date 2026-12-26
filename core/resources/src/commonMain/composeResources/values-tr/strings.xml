@@ -110,7 +110,7 @@
     </plurals>
     <string name="gallery_library_empty_text">Bir nota eklediğiniz her resim, video, ses veya belge burada görünür: tekrar görüntülemek, kullanan notları bulmak veya kopyalamadan başka bir nota eklemek için.</string>
     <string name="gallery_library_hint_pointer">Kullanan notları görmek için bir dosyaya tıklayın. Büyük açmak için üzerine basılı tutun veya aç düğmesini kullanın.</string>
-    <string name="gallery_library_hint_touch">Notlarını görmek için bir dosyaya dokunun. Büyük açmak için bir dosyaya basılı tutun.</string>
+    <string name="gallery_library_hint_touch">Notlarını görmek için bir dosyaya dokunun. Büyük açmak için çift dokunun veya menü için basılı tutun.</string>
     <plurals name="gallery_library_chosen">
         <item quantity="one">%1$d dosya seçildi</item>
         <item quantity="other">%1$d dosya seçildi</item>

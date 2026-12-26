@@ -63,6 +63,8 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.core.designsystem.utils.staysDownAndStill
+import com.melanoxy.noteelus.core.designsystem.utils.takeTheLift
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -1174,38 +1176,6 @@ private fun Density.openGapMenu(blocks: PaneBlocks, key: String, frame: LayoutCo
 
 // How a finger's press in a gap ended before its long press: lifted, or null when a scroll took it
 internal class PaneLift(val up: PointerInputChange?)
-
-// Takes every event of this finger until it lifts, so that nothing under it reads a tap
-internal suspend fun AwaitPointerEventScope.takeTheLift(
-    down: PointerInputChange,
-    pass: PointerEventPass = PointerEventPass.Main,
-) {
-    while (true) {
-        val event = awaitPointerEvent(pass)
-        if (event.type == PointerEventType.Press && event.changes.none { it.id == down.id }) return
-        val change = event.changes.firstOrNull { it.id == down.id } ?: return
-        change.consume()
-        if (!change.pressed) return
-    }
-}
-
-// True when the pointer stays down and does not move past the touch slop for the long-press delay,
-// read without consuming, so that a tap or a scroll goes on as without it
-internal suspend fun AwaitPointerEventScope.staysDownAndStill(
-    down: PointerInputChange,
-    timeoutMillis: Long = viewConfiguration.longPressTimeoutMillis,
-): Boolean =
-    withTimeoutOrNull(timeoutMillis) {
-        var staysDown = true
-        while (staysDown) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            val change = event.changes.firstOrNull { it.id == down.id }
-            staysDown = event.changes.count { it.pressed } == 1 &&
-                change != null && change.pressed &&
-                (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
-        }
-        false
-    } == null
 
 // The pane's list of blocks: what their places are measured from. On a phone a press outside the
 // selected block unselects it, once the blocks under the press have read it

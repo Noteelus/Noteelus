@@ -142,6 +142,7 @@ class PaneTouchLongPressMenuTest {
                 scene.popupTexts.any { it.first == editInEditor },
                 "Expected context menu on whiteboard preview containing '$editInEditor', got ${scene.popupTexts.map { it.first }}",
             )
+            assertEquals(1, scene.popupCount, "Only the context menu popup should open, not the fullscreen dialog")
             assertEquals(0, saved, "Long press must not save/modify whiteboard")
         }
     }

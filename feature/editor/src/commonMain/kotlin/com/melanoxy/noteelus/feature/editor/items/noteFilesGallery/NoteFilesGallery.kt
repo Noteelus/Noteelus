@@ -87,12 +87,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.core.designsystem.utils.onTouchLongPress
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
@@ -1524,39 +1522,9 @@ private fun MosaicTile(
             .onLanSecondaryPress(enabled = hasContextMenu, key = file.storedName) {
                 menuOpen = true
             }
-            .then(
-                if (!hasContextMenu) Modifier else Modifier.pointerInput(file.storedName) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.type != PointerEventType.Press) continue
-                            if (event.changes.count { it.pressed } != 1) continue
-                            val down = event.changes.firstOrNull { it.pressed } ?: continue
-                            if (down.type != PointerType.Touch) continue
-                            val held = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                                var staysDown = true
-                                while (staysDown) {
-                                    val next = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = next.changes.firstOrNull { it.id == down.id }
-                                    staysDown = next.changes.count { it.pressed } == 1 &&
-                                        change != null && change.pressed &&
-                                        (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
-                                }
-                                false
-                            } == null
-                            if (!held) continue
-                            menuOpen = true
-                            while (true) {
-                                val next = awaitPointerEvent(PointerEventPass.Initial)
-                                if (next.type == PointerEventType.Press && next.changes.none { it.id == down.id }) break
-                                val change = next.changes.firstOrNull { it.id == down.id } ?: break
-                                change.consume()
-                                if (!change.pressed) break
-                            }
-                        }
-                    }
-                }
-            ),
+            .onTouchLongPress(enabled = hasContextMenu, key = file.storedName) {
+                menuOpen = true
+            },
     ) {
         Box(
             modifier = Modifier.fillMaxSize()

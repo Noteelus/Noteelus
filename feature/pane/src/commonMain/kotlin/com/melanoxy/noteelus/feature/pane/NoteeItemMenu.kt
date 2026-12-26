@@ -14,8 +14,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.core.designsystem.utils.staysDownAndStill
+import com.melanoxy.noteelus.core.designsystem.utils.takeTheLift
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.melanoxy.noteelus.feature.shell.drive.attachmentShareMenuEntry
@@ -507,7 +510,7 @@ private fun PaneMenuBox(
                             event.changes.forEach { it.consume() }
                         } else if (!allowsLongPress) {
                             menus.suppressedDown = down.uptimeMillis
-                        } else if (event.changes.count { it.pressed } == 1 && staysDownAndStill(down)) {
+                        } else if (event.changes.count { it.pressed } == 1 && (down.type == PointerType.Touch || event.buttons.isPrimaryPressed) && staysDownAndStill(down)) {
                             if (down.type == PointerType.Touch && paneSelection?.hasAnySelection == true) continue
                             if (menus.suppressedDown == down.uptimeMillis) continue
                             menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)).entries)

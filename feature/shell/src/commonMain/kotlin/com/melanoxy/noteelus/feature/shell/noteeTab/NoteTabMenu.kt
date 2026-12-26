@@ -13,6 +13,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.core.designsystem.utils.staysDownAndStill
+import com.melanoxy.noteelus.core.designsystem.utils.takeTheLift
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
@@ -108,25 +110,9 @@ private fun Modifier.onTabMenuGesture(onMenu: (Offset) -> Unit): Modifier = poin
             if (event.buttons.isSecondaryPressed) {
                 down.consume()
                 onMenu(down.position)
-            } else if (down.type == PointerType.Touch) {
-                val isHeld = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                    while (true) {
-                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                        if (change == null || !change.pressed) return@withTimeoutOrNull false
-                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull false
-                    }
-                    @Suppress("UNREACHABLE_CODE")
-                    false
-                } == null
-                if (isHeld) {
-                    onMenu(down.position)
-                    // The finger's lift does not choose the tab
-                    while (true) {
-                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                        change.consume()
-                        if (!change.pressed) break
-                    }
-                }
+            } else if (down.type == PointerType.Touch && event.changes.count { it.pressed } == 1 && staysDownAndStill(down)) {
+                onMenu(down.position)
+                takeTheLift(down, PointerEventPass.Initial)
             }
         }
     }
