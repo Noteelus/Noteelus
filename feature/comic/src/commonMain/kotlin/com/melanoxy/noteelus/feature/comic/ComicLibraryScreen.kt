@@ -82,6 +82,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.database.model.AccentColor
@@ -314,11 +317,12 @@ fun ComicLibraryScreen(
     val libraryAccent = accentColorOf(AccentColor.Gold)
     val favGold = Color(0xFFF59E0B)
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
+    val subtlePillBg = if (colors.isDark) Color.White.copy(alpha = 0.09f) else colors.insetBg
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.windowBg),
+            .background(colors.dialogBg),
     ) {
         val isCompact = maxWidth < 640.dp
         val useMobileIsland = !platformIsDesktop() && isCompact
@@ -413,9 +417,9 @@ fun ComicLibraryScreen(
                             )
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(colors.insetBg.copy(alpha = 0.72f))
+                                    .background(subtlePillBg)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .semantics { contentDescription = layoutDesc }
                                     .clickable(role = Role.Button, onClick = toggleDisplayLayout),
@@ -425,16 +429,16 @@ fun ComicLibraryScreen(
                                     imageVector = if (layoutIsGrid) ComicListViewIcon else ComicPageGridIcon,
                                     contentDescription = null,
                                     tint = colors.icon,
-                                    modifier = Modifier.size(17.dp),
+                                    modifier = Modifier.size(16.dp),
                                 )
                             }
                             if (onManageSources != null) {
                                 val sourcesDesc = stringResource(Res.string.comic_sources_button)
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(colors.insetBg.copy(alpha = 0.72f))
+                                        .background(subtlePillBg)
                                         .pointerHoverIcon(PointerIcon.Hand)
                                         .semantics { contentDescription = sourcesDesc }
                                         .clickable(role = Role.Button, onClick = onManageSources),
@@ -444,7 +448,27 @@ fun ComicLibraryScreen(
                                         imageVector = ActionbarIconPack.Folder,
                                         contentDescription = null,
                                         tint = colors.icon,
-                                        modifier = Modifier.size(17.dp),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                            if (onClose != null) {
+                                val closeDesc = stringResource(Res.string.comic_library_close_a11y)
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(subtlePillBg)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .semantics { contentDescription = closeDesc }
+                                        .clickable(role = Role.Button, onClick = onClose),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = NoteeIconPack.X,
+                                        contentDescription = null,
+                                        tint = colors.icon,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
@@ -507,7 +531,7 @@ fun ComicLibraryScreen(
                             modifier = Modifier
                                 .height(36.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(colors.insetBg.copy(alpha = 0.72f))
+                                .background(subtlePillBg)
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .semantics { contentDescription = sortLabel }
                                 .clickable(role = Role.Button, onClick = cycleSort)
@@ -534,17 +558,18 @@ fun ComicLibraryScreen(
                             modifier = Modifier
                                 .height(36.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(colors.insetBg.copy(alpha = 0.72f))
+                                .background(subtlePillBg)
                                 .padding(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val gridLabel = stringResource(Res.string.comic_library_view_grid)
                             val listLabel = stringResource(Res.string.comic_library_view_list)
+                            val activeToggleBg = if (colors.isDark) colors.menuBg else colors.cardBg
                             Box(
                                 modifier = Modifier
                                     .size(30.dp)
                                     .clip(CircleShape)
-                                    .background(if (displayLayout == ComicLibraryDisplayLayout.GRID) colors.cardBg else Color.Transparent)
+                                    .background(if (displayLayout == ComicLibraryDisplayLayout.GRID) activeToggleBg else Color.Transparent)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .semantics { contentDescription = gridLabel }
                                     .clickable(role = Role.Button) { displayLayout = ComicLibraryDisplayLayout.GRID },
@@ -561,7 +586,7 @@ fun ComicLibraryScreen(
                                 modifier = Modifier
                                     .size(30.dp)
                                     .clip(CircleShape)
-                                    .background(if (displayLayout == ComicLibraryDisplayLayout.LIST) colors.cardBg else Color.Transparent)
+                                    .background(if (displayLayout == ComicLibraryDisplayLayout.LIST) activeToggleBg else Color.Transparent)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .semantics { contentDescription = listLabel }
                                     .clickable(role = Role.Button) { displayLayout = ComicLibraryDisplayLayout.LIST },
@@ -581,7 +606,7 @@ fun ComicLibraryScreen(
                                 modifier = Modifier
                                     .height(36.dp)
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(colors.insetBg.copy(alpha = 0.72f))
+                                    .background(subtlePillBg)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .clickable(role = Role.Button, onClick = onManageSources)
                                     .padding(horizontal = 12.dp),
@@ -1035,10 +1060,17 @@ private fun ComicSeriesDetailView(
     val colors = Notee.colors
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
+    val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
+    val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val lead = group.leadItem
     val meta = group.mergedMetadata
     val nextItem = group.nextToReadItem
     val padX = if (isCompact) 14.dp else 28.dp
+
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        onBackCompleted = onBack,
+    )
 
     Column(
         modifier = Modifier
@@ -1066,9 +1098,9 @@ private fun ComicSeriesDetailView(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                colors.windowBg.copy(alpha = 0.25f),
-                                colors.windowBg.copy(alpha = 0.85f),
-                                colors.windowBg,
+                                colors.dialogBg.copy(alpha = 0.25f),
+                                colors.dialogBg.copy(alpha = 0.85f),
+                                colors.dialogBg,
                             ),
                         ),
                     ),
@@ -1084,7 +1116,7 @@ private fun ComicSeriesDetailView(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(colors.cardBg.copy(alpha = 0.90f))
+                        .background(innerCardBg.copy(alpha = 0.92f))
                         .border(1.dp, colors.cardBorder, RoundedCornerShape(999.dp))
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable(role = Role.Button, onClick = onBack)
@@ -1243,7 +1275,7 @@ private fun ComicSeriesDetailView(
                 modifier = Modifier
                     .height(44.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(colors.cardBg)
+                    .background(innerCardBg)
                     .border(1.dp, colors.cardBorder, RoundedCornerShape(12.dp))
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
@@ -1266,7 +1298,7 @@ private fun ComicSeriesDetailView(
                     .fillMaxWidth()
                     .padding(horizontal = padX)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(colors.cardBg)
+                    .background(innerCardBg)
                     .border(1.dp, colors.cardBorder, RoundedCornerShape(12.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1302,7 +1334,7 @@ private fun ComicSeriesDetailView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(colors.cardBg)
+                    .background(innerCardBg)
                     .border(1.dp, colors.cardBorder, RoundedCornerShape(12.dp)),
             ) {
                 group.items.forEachIndexed { idx, issue ->
@@ -1349,7 +1381,7 @@ private fun ComicSeriesDetailView(
                                         .widthIn(max = 160.dp)
                                         .height(4.dp)
                                         .clip(RoundedCornerShape(2.dp))
-                                        .background(colors.insetBg),
+                                        .background(progressTrackBg),
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -1430,6 +1462,8 @@ private fun ComicEditorialListCard(
     onEdit: (() -> Unit)?,
 ) {
     val colors = Notee.colors
+    val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
+    val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val favGold = Color(0xFFF59E0B)
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val isSeries = seriesGroup != null && seriesGroup.items.size > 1
@@ -1446,7 +1480,7 @@ private fun ComicEditorialListCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(colors.cardBg)
+            .background(innerCardBg)
             .border(1.dp, colors.cardBorder, shape)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick)
@@ -1615,7 +1649,7 @@ private fun ComicEditorialListCard(
                         .weight(1f)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(colors.insetBg),
+                        .background(progressTrackBg),
                 ) {
                     Box(
                         modifier = Modifier
@@ -1671,6 +1705,7 @@ private fun ComicLibrarySearchField(
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
+    val subtlePillBg = if (colors.isDark) Color.White.copy(alpha = 0.09f) else colors.insetBg
     val shape = RoundedCornerShape(999.dp)
     val hint = stringResource(Res.string.comic_library_search_hint)
     val clearDesc = stringResource(Res.string.a11y_gallery_clear_search)
@@ -1678,7 +1713,7 @@ private fun ComicLibrarySearchField(
         modifier = modifier
             .height(36.dp)
             .clip(shape)
-            .background(colors.insetBg.copy(alpha = 0.72f))
+            .background(subtlePillBg)
             .padding(start = 12.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1739,12 +1774,14 @@ private fun ContinueReadingCard(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
+    val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
+    val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = Modifier
             .width(if (isCompact) 292.dp else 320.dp)
             .clip(shape)
-            .background(colors.cardBg)
+            .background(innerCardBg)
             .border(1.dp, colors.cardBorder.copy(alpha = 0.6f), shape)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick),
@@ -1798,7 +1835,7 @@ private fun ContinueReadingCard(
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(colors.insetBg),
+                        .background(progressTrackBg),
                 ) {
                     Box(
                         modifier = Modifier
@@ -2242,7 +2279,7 @@ private fun ComicCoverArtBox(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(8.dp),
+                            .padding(6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         val framedShape = RoundedCornerShape(6.dp)
@@ -2251,6 +2288,7 @@ private fun ComicCoverArtBox(
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .shadow(4.dp, framedShape)
                                 .clip(framedShape),
                         )
@@ -2284,7 +2322,7 @@ private fun ComicCoverArtBox(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(8.dp),
+                            .padding(6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         val framedShape = RoundedCornerShape(6.dp)
@@ -2293,6 +2331,7 @@ private fun ComicCoverArtBox(
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .shadow(4.dp, framedShape)
                                 .clip(framedShape),
                         )
@@ -2432,21 +2471,28 @@ private fun LibraryFilterChip(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
+    val subtlePillBg = if (colors.isDark) Color.White.copy(alpha = 0.09f) else colors.insetBg
     val shape = RoundedCornerShape(999.dp)
+    val bg = if (active) accent.copy(alpha = if (colors.isDark) 0.24f else 0.14f) else subtlePillBg
+    val borderColor = if (active) {
+        accent.copy(alpha = if (colors.isDark) 0.45f else 0.30f)
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.08f)
+    } else {
+        colors.cardBorder.copy(alpha = 0.7f)
+    }
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(
-                if (active) accent.copy(alpha = if (colors.isDark) 0.22f else 0.13f)
-                else colors.insetBg.copy(alpha = 0.65f),
-            )
+            .background(bg)
+            .border(1.dp, borderColor, shape)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(
             text = label,
-            color = if (active) accent else colors.textMuted,
+            color = if (active) accent else colors.text.copy(alpha = 0.80f),
             maxLines = 1,
             softWrap = false,
             style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium),

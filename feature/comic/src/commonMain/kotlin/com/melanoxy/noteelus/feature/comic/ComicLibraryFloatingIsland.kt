@@ -217,25 +217,30 @@ internal fun ComicLibraryFloatingIsland(
         val hideOffsetPx = tHide * with(density) { 80.dp.toPx() }
         val islandAlpha = (1f - tHide * 1.15f).coerceIn(0f, 1f)
         val colors = Notee.colors
-        val glassSurface = colors.menuBg.copy(alpha = if (colors.isDark) 0.94f else 0.96f)
+        val centered = onOpenDrawer == null
+        val glassSurface = (if (colors.isDark) colors.menuBg else colors.cardBg).copy(alpha = 0.97f)
+        val islandBorder = if (colors.isDark) Color.White.copy(alpha = 0.12f) else colors.menuBorder
 
         Box(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = ComicIslandMarginX, bottom = ComicIslandBottomMargin)
+                .align(if (centered) Alignment.BottomCenter else Alignment.BottomStart)
+                .padding(
+                    start = if (centered) 0.dp else ComicIslandMarginX,
+                    bottom = if (centered) 14.dp else ComicIslandBottomMargin,
+                )
                 .graphicsLayer {
                     translationY = hideOffsetPx
                     alpha = islandAlpha
                     scaleX = 1f - 0.07f * tHide
                     scaleY = (1f + 0.085f * swell) * (1f - 0.07f * tHide)
-                    transformOrigin = TransformOrigin(0f, 0.5f)
+                    transformOrigin = TransformOrigin(if (centered) 0.5f else 0f, 0.5f)
                 }
                 .width(currentWidth)
                 .height(ComicIslandHeight)
-                .shadow(elevation = 8.dp, shape = islandShape, clip = false)
+                .shadow(elevation = 10.dp, shape = islandShape, clip = false)
                 .clip(islandShape)
                 .background(glassSurface)
-                .border(1.dp, colors.menuBorder, islandShape)
+                .border(1.dp, islandBorder, islandShape)
                 .drawWithContent {
                     drawContent()
                     if (swell > 0.02f) {
@@ -356,7 +361,7 @@ private fun ComicCompactIslandContent(
                 Icon(
                     imageVector = NoteeIconPack.Search,
                     contentDescription = null,
-                    tint = if (hasSearchQuery) colors.accent else colors.textMuted,
+                    tint = if (hasSearchQuery) colors.accent else colors.icon,
                     modifier = Modifier.size(22.dp),
                 )
                 if (hasSearchQuery) {
@@ -381,7 +386,7 @@ private fun ComicCompactIslandContent(
             Icon(
                 imageVector = ActionbarIconPack.Plus,
                 contentDescription = null,
-                tint = colors.textMuted,
+                tint = colors.icon,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -566,12 +571,17 @@ private fun ComicIslandChip(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
+    val chipBg = when {
+        highlighted -> colors.accent.copy(alpha = if (colors.isDark) 0.24f else 0.14f)
+        colors.isDark -> Color.White.copy(alpha = 0.09f)
+        else -> colors.insetBg
+    }
     Row(
         modifier = Modifier
             .height(38.dp)
             .semantics { testTag = tag }
             .clip(CircleShape)
-            .background(if (highlighted) colors.accent.copy(alpha = 0.16f) else colors.insetBg)
+            .background(chipBg)
             .focusProperties { canFocus = false }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),

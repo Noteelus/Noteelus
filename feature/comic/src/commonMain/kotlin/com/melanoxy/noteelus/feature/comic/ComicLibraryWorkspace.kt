@@ -1,5 +1,18 @@
 package com.melanoxy.noteelus.feature.comic
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,11 +23,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.common.platformIsDesktop
+import com.melanoxy.noteelus.core.designsystem.theme.BigElevation
+import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
+import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.filekit.FilePicker
+import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
 import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import com.melanoxy.noteelus.core.notee.NoteeNoNetwork
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
@@ -39,6 +68,91 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
+
+/**
+ * Floating modal dialog hosting the "Bibliothèque" Place (matching `NoteFilesGalleryDialog`'s
+ * framing, sizing, and click-outside dismissal), with no left panel / drawer access.
+ */
+@Composable
+fun ComicLibraryDialog(
+    onOpenNote: (Long) -> Unit,
+    onImportComics: suspend () -> Int,
+    onClose: () -> Unit,
+    fullWindow: @Composable (
+        onClose: () -> Unit,
+        isFullScreen: Boolean,
+        keepScreenOn: Boolean,
+        content: @Composable () -> Unit,
+    ) -> Unit,
+) {
+    val density = LocalDensity.current
+    var roomLeft by remember { mutableStateOf(Dp.Infinity) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .onSizeChanged { roomLeft = with(density) { it.height.toDp() } },
+    )
+
+    val configuration = LocalAppConfiguration.current
+    val isNarrow = configuration.screenWidthInDp < 600.dp
+    val width = if (isNarrow) {
+        configuration.screenWidthInDp - 16.dp
+    } else {
+        min(configuration.screenWidthInDp * 0.92f, 980.dp)
+    }
+    val height = if (isNarrow) {
+        min(configuration.screenHeightInDp, roomLeft) - 16.dp
+    } else {
+        min(min(configuration.screenHeightInDp * 0.9f, roomLeft - 24.dp), 820.dp)
+    }
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        var cardBounds by remember { mutableStateOf(Rect.Zero) }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (cardBounds.contains(down.position)) return@awaitEachGesture
+                        val up = waitForUpOrCancellation()
+                        if (up != null && !cardBounds.contains(up.position)) {
+                            up.consume()
+                            onClose()
+                        }
+                    }
+                },
+            contentAlignment = if (isNarrow) Alignment.TopCenter else Alignment.Center,
+        ) {
+            Card(
+                modifier = Modifier
+                    .padding(top = if (isNarrow) 8.dp else 0.dp)
+                    .onGloballyPositioned { cardBounds = it.boundsInParent() }
+                    .width(width)
+                    .height(height.coerceAtLeast(260.dp)),
+                shape = RoundedCornerShape(CornerShapeInSize),
+                elevation = CardDefaults.cardElevation(defaultElevation = BigElevation),
+                colors = CardDefaults.cardColors(containerColor = Notee.colors.dialogBg),
+                border = BorderStroke(1.dp, Notee.colors.cardBorder),
+            ) {
+                ComicLibraryWorkspace(
+                    onOpenNote = onOpenNote,
+                    onImportComics = onImportComics,
+                    onOpenDrawer = null,
+                    onClose = onClose,
+                    fullWindow = fullWindow,
+                )
+            }
+        }
+    }
+}
 
 /**
  * Self-contained top-level "Bibliothèque" Place workspace hosting [ComicLibraryScreen],

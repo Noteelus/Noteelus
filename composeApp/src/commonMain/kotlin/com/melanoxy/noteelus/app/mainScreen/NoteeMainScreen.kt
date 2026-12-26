@@ -135,7 +135,7 @@ import com.melanoxy.noteelus.feature.agenda.AgendaReminderInAppBanner
 import com.melanoxy.noteelus.feature.agenda.AgendaScreen
 import com.melanoxy.noteelus.feature.agenda.AgendaSideNotePanel
 import com.melanoxy.noteelus.feature.agenda.buildAgendaNoteTabItems
-import com.melanoxy.noteelus.feature.comic.ComicLibraryWorkspace
+import com.melanoxy.noteelus.feature.comic.ComicLibraryDialog
 import com.melanoxy.noteelus.feature.keychain.KeychainScreen
 import com.melanoxy.noteelus.feature.notesmap.NotesMapScreen
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeFullWindow
@@ -482,7 +482,6 @@ fun NoteeMainScreen(
         isStandaloneWhiteboard &&
         !isAgendaOpen &&
         !isNotesMapOpen &&
-        !isComicLibraryOpen &&
         activeKeychain == null
     ) {
         {
@@ -858,29 +857,6 @@ fun NoteeMainScreen(
         }
     } else null
 
-    val comicLibrarySinglePane: (@Composable () -> Unit)? = if (isComicLibraryOpen) {
-        {
-            NavigationBackHandler(
-                rememberNavigationEventState(NavigationEventInfo.None),
-                onBackCompleted = { sharedComponentViewModel.closeComicLibrary() },
-            )
-            ComicLibraryWorkspace(
-                onOpenNote = sharedComponentViewModel::openNoteFromComicLibrary,
-                onImportComics = editorViewModel::importStandaloneComics,
-                onOpenDrawer = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
-                onClose = sharedComponentViewModel::closeComicLibrary,
-                fullWindow = { onDismiss, fullScreen, keepOn, content ->
-                    NoteeFullWindow(
-                        onClose = onDismiss,
-                        isFullScreen = fullScreen,
-                        keepScreenOn = keepOn,
-                        content = content,
-                    )
-                },
-            )
-        }
-    } else null
-
     val dragKeys = remember { DragKeys() }
     var isQuickPaletteOpen by remember { mutableStateOf(false) }
     var searchBarRootBounds by remember { mutableStateOf<Rect?>(null) }
@@ -1006,7 +982,7 @@ fun NoteeMainScreen(
                     )
                 },
             ),
-            singlePaneContent = agendaSinglePane ?: notesMapSinglePane ?: comicLibrarySinglePane ?: keychainSinglePane ?: whiteboardSinglePane,
+            singlePaneContent = agendaSinglePane ?: notesMapSinglePane ?: keychainSinglePane ?: whiteboardSinglePane,
             topBar = if (platformIsDesktop() && topBarSlot == null && keychainSinglePane == null) {
                 {
                     DesktopPureTopBar(
@@ -1063,8 +1039,6 @@ fun NoteeMainScreen(
                 agendaSinglePane()
             } else if (notesMapSinglePane != null) {
                 notesMapSinglePane()
-            } else if (comicLibrarySinglePane != null) {
-                comicLibrarySinglePane()
             } else if (keychainSinglePane != null) {
                 keychainSinglePane()
             } else if (whiteboardSinglePane != null) {
@@ -1074,6 +1048,22 @@ fun NoteeMainScreen(
                     CompositionScreen(compositionUiState = compositionUiState)
                 }
             }
+        }
+
+        if (isComicLibraryOpen) {
+            ComicLibraryDialog(
+                onOpenNote = sharedComponentViewModel::openNoteFromComicLibrary,
+                onImportComics = editorViewModel::importStandaloneComics,
+                onClose = sharedComponentViewModel::closeComicLibrary,
+                fullWindow = { onDismiss, fullScreen, keepOn, content ->
+                    NoteeFullWindow(
+                        onClose = onDismiss,
+                        isFullScreen = fullScreen,
+                        keepScreenOn = keepOn,
+                        content = content,
+                    )
+                },
+            )
         }
 
         // Where Exporter en image and en PDF draw the open note, out of sight

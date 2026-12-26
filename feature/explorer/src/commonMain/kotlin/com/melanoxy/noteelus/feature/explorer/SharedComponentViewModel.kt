@@ -580,8 +580,6 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
 
     fun openComicLibrary() {
         closeDrawer()
-        closeAgenda()
-        closeNotesMap()
         isComicLibraryOpenMutableStateFlow.value = true
     }
 
@@ -595,6 +593,8 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
 
     fun openNoteFromComicLibrary(noteId: Long) {
         closeComicLibrary()
+        closeAgenda()
+        closeNotesMap()
         viewModelScope.launch {
             noteRepository.openNoteAcrossSpaces(noteId)
         }
