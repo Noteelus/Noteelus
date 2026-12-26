@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "1.0.315",
-  "channel": "beta",
+  "channel": "stable",
   "publishedAt": "2026-12-26",
   "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.315",
   "summary": "- List crash fix (#8): fixed an `IllegalStateException` that could occur when scrolling or removing list items containing clickable links by reading `FirstBaseline` strictly during layout instead of after layout or during disposal (also fixed the same latent read on block frames).",
