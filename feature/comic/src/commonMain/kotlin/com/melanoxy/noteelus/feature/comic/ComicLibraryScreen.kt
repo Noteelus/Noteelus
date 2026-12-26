@@ -230,6 +230,7 @@ fun ComicLibraryScreen(
     indexingProgress: Pair<Int, Int>? = null,
     onOpenDrawer: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
+    isTouch: Boolean = remember { !platformIsDesktop() },
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
@@ -325,7 +326,7 @@ fun ComicLibraryScreen(
             .background(colors.dialogBg),
     ) {
         val isCompact = maxWidth < 640.dp
-        val useMobileIsland = !platformIsDesktop() && isCompact
+        val useMobileIsland = isTouch && isCompact
         val isPhoneGrid = maxWidth < 540.dp
         val isWideList = maxWidth >= 860.dp
         val sidePadding = if (isCompact) 16.dp else 24.dp
