@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.311] - 2026-12-26
+- Floating Comic Library modal: the Comic Library now opens as a floating modal dialog matching the Media gallery (with outside-tap dismissal, close button, Series Detail back handling, centered `🔍 • +` mobile floating island, and no left-panel or drawer access).
+- Dark theme contrast and landscape covers: fixed dark-mode pill and circular button readability across Graphite, Ink, and Moka palettes, improved card separation on dialog surfaces, and restored full-width framing for landscape comic covers.
+
 ## [1.0.310] - 2026-12-26
 - Modernized mobile Comic Library UI: removed the top hamburger header and permanent search bar in favor of a frosted bottom floating island (`☰ • 🔍 • +`) matching the rendered view, with liquid-spring expansion into inline search and quick actions (Import, Sources, Sort, Grid/List, Series) and auto-hide on scroll.
 - Airier library layout and covers: switched phone view to a spacious 2-column grid, replaced tiny metadata pencil icons with a discreet `•••` button and long-press on covers, hid empty zero-count filter pills, upgraded Continue Reading into wider hero cards with a play button, and refined landscape cover framing.

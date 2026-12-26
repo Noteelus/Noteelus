@@ -8,6 +8,13 @@
   <updated>2026-12-26T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.311</id>
+    <title>Noteelus v1.0.311</title>
+    <updated>2026-12-26T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.311"/>
+    <summary type="text">- Floating Comic Library modal: the Comic Library now opens as a floating modal dialog matching the Media gallery (with outside-tap dismissal, close button, Series Detail back handling, centered 🔍 • + mobile floating island, and no left-panel or drawer access). - Dark theme contrast and landscape covers: fixed dark-mode pill and circular button readability across Graphite, Ink, and Moka palettes, improved card separation on dialog surfaces, and restored full-width framing for landscape comic covers.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.310</id>
     <title>Noteelus v1.0.310</title>
     <updated>2026-12-26T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.283"/>
     <summary type="text">- Media: a Filter button on the selected file shows the files similar to it, excludes them, or excludes every file a note uses. The same choices are in each file&#x27;s menu. - Media: active filters now stand first in the row of file types, each with a cross to remove it. They add up with one another, with the file types and with the search. - Tablet mode: the handle between the editor and the note is the desktop&#x27;s coral bar with its three grips. A pane that has the window to itself keeps a small tab on the edge, which brings the other one back. - Tablet mode: the note has its header as on the desk</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.282</id>
-    <title>Noteelus v1.0.282</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.282"/>
-    <summary type="text">- Tablet mode: the editor is now on the left and the note on the right, as on the desktop. - Tablet mode: the notes panel no longer covers the screen. It stands beside the note or the editor when one of them has the window, and comes over them, no wider than itself, when both show. - Whiteboard on touch screens: a second finger moves and zooms the board without leaving a mark, a stylus draws while a finger moves the board, and the eraser end of a stylus erases. - iPhone and iPad: the Agenda has a close button.</summary>
   </entry>
 </feed>
