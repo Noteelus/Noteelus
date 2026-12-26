@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.310] - 2026-12-26
+- Modernized mobile Comic Library UI: removed the top hamburger header and permanent search bar in favor of a frosted bottom floating island (`☰ • 🔍 • +`) matching the rendered view, with liquid-spring expansion into inline search and quick actions (Import, Sources, Sort, Grid/List, Series) and auto-hide on scroll.
+- Airier library layout and covers: switched phone view to a spacious 2-column grid, replaced tiny metadata pencil icons with a discreet `•••` button and long-press on covers, hid empty zero-count filter pills, upgraded Continue Reading into wider hero cards with a play button, and refined landscape cover framing.
+
 ## [1.0.309] - 2026-12-25
 - Rendered view editing and clipboard fixes: inline pasting inside a single text block no longer splits into separate blocks, Android Gboard Enter and Backspace during IME composition work reliably, typing space at the end of highlight, color, underline, or code spans escapes outside the style, and pasting at style boundaries lands outside the preceding style.
 - Touch selection, formatting, and links: formatting toolbar actions now apply directly to active touch selections (including multi-block selections), handle dragging across open details sections stays smooth, tapping outside dismisses selection cleanly without activating underlying cards or headers, and tapping whitespace beside a link places the cursor while long-pressing a link restores Edit/Remove link actions.

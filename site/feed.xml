@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-25T00:00:00Z</updated>
+  <updated>2026-12-26T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.310</id>
+    <title>Noteelus v1.0.310</title>
+    <updated>2026-12-26T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.310"/>
+    <summary type="text">- Modernized mobile Comic Library UI: removed the top hamburger header and permanent search bar in favor of a frosted bottom floating island (☰ • 🔍 • +) matching the rendered view, with liquid-spring expansion into inline search and quick actions (Import, Sources, Sort, Grid/List, Series) and auto-hide on scroll. - Airier library layout and covers: switched phone view to a spacious 2-column grid, replaced tiny metadata pencil icons with a discreet ••• button and long-press on covers, hid empty zero-count filter pills, upgraded Continue Reading into wider hero cards with a play button, and refi</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.309</id>
     <title>Noteelus v1.0.309</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.282"/>
     <summary type="text">- Tablet mode: the editor is now on the left and the note on the right, as on the desktop. - Tablet mode: the notes panel no longer covers the screen. It stands beside the note or the editor when one of them has the window, and comes over them, no wider than itself, when both show. - Whiteboard on touch screens: a second finger moves and zooms the board without leaving a mark, a stylus draws while a finger moves the board, and the eraser end of a stylus erases. - iPhone and iPad: the Agenda has a close button.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.281</id>
-    <title>Noteelus v1.0.281</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.281"/>
-    <summary type="text">- Added Tablet mode on wide Android tablets and iPad with a side-by-side split editor and note preview, two-column Settings, a side-by-side Agenda day note, and a Tablet mode option in Settings. - Published Noteelus on the Ubuntu Snap Store (sudo snap install noteelus) and disabled the built-in self-updater inside Snap packages so snapd handles updates cleanly. - Improved horizontal scrolling performance on wide tables in the editor. - Refined the Ko-fi support button styling and tooltip in Settings About. - Added Google Drive sign-in (PKCE + Keychain) and external keyboard Cmd shortcuts on iO</summary>
   </entry>
 </feed>
