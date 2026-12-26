@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.314] - 2026-12-26
+- Mobile Explorer pull-to-refresh: pulling down in the Explorer list (including in the empty space below the last container) now triggers a Google Drive sync with a themed refresh indicator.
+
 ## [1.0.313] - 2026-12-26
 - Opt-in Beta update channel: added a **Receive beta updates** toggle in Settings → About (defaults to the Stable channel) with a Beta badge on beta update notifications so early builds can be tested without interrupting stable users.
 - Media Library trash filtering: attachments referenced only by notes currently in the Trash no longer appear as unused files in the Media Library (and reappear automatically if the note is restored).

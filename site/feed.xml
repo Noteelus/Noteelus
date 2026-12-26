@@ -8,6 +8,13 @@
   <updated>2026-12-26T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.314</id>
+    <title>Noteelus v1.0.314</title>
+    <updated>2026-12-26T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.314"/>
+    <summary type="text">- Mobile Explorer pull-to-refresh: pulling down in the Explorer list (including in the empty space below the last container) now triggers a Google Drive sync with a themed refresh indicator.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.313</id>
     <title>Noteelus v1.0.313</title>
     <updated>2026-12-26T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.287"/>
     <summary type="text">- Pictures: Extract text, in a picture&#x27;s menu, reads the text of a photo, a receipt or a screenshot on the device itself. The text shows first and can be corrected, then goes under the picture or to the clipboard. On Mac, iPhone, iPad, Android, Windows, and on Linux with Tesseract installed. On Android it reads the Latin alphabet, and Chinese when the app is in Chinese. - Mac: Extract Text (OCR) in the tray menu now finds the language of the text by itself, Chinese included (macOS 13 or later).</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.286</id>
-    <title>Noteelus v1.0.286</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.286"/>
-    <summary type="text">- Maps: when a town is not in the offline list, the button under the search now says Search again with online results. Each result is marked offline or online. - Maps: Dunkerque shows under its French name instead of Dunkirk.</summary>
   </entry>
 </feed>
