@@ -15,7 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.melanoxy.noteelus.feature.pane.LocalPaneRows
 import com.melanoxy.noteelus.feature.pane.PaneRows
@@ -88,7 +91,19 @@ private fun NoteeListItemRow(item: NoteeListItemUiState, rows: PaneRows?, index:
     if (rows != null) DisposableEffect(rows, index) { onDispose { rows.forgetItem(index, placed[0]) } }
     Row(
         modifier = Modifier.padding(start = BigPadding * item.level)
-            .then(if (rows == null) Modifier else Modifier.onGloballyPositioned { placed[0] = it; rows.placeItem(index, it) }),
+            .then(
+                if (rows == null) Modifier
+                else Modifier
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val baseline = placeable[FirstBaseline].takeIf { it != AlignmentLine.Unspecified }?.toFloat()
+                        rows.setItemBaseline(index, baseline)
+                        layout(placeable.width, placeable.height) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    }
+                    .onGloballyPositioned { placed[0] = it; rows.placeItem(index, it) }
+            ),
         verticalAlignment = Alignment.Top // the bullet sits on the first line of a wrapped item
     ) {
 

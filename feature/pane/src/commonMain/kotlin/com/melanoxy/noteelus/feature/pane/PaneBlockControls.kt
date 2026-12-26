@@ -944,9 +944,15 @@ internal fun PaneBlockFrame(
                 .graphicsLayer { alpha = contentAlpha }
                 .probed(LocalPaneBlockProbe.current, key)
                 // The baseline of the block's first line of text, which its handle stands level with
-                .onGloballyPositioned { coordinates ->
-                    firstBaseline = if (isTall) paragraphBaseline
-                    else coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    if (!isTall) {
+                        val measured = placeable[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
+                        if (firstBaseline != measured) firstBaseline = measured
+                    }
+                    layout(placeable.width, placeable.height) {
+                        placeable.place(0, 0)
+                    }
                 }
         ) {
             CompositionLocalProvider(
@@ -1009,7 +1015,7 @@ internal fun PaneBlockFrame(
                     dragger = dragger,
                     rows = rows,
                     hasRows = hasRows,
-                    firstBaseline = { firstBaseline },
+                    firstBaseline = { if (isTall) paragraphBaseline else firstBaseline },
                     alpha = handleAlpha,
                 )
             }

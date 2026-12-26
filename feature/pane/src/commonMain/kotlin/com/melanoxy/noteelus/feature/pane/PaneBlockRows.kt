@@ -45,8 +45,6 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.AlignmentLine
-import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -106,6 +104,7 @@ class PaneRows {
     var levels: List<Int> = emptyList()
     var levelWidth = 0f
     private val items = HashMap<Int, LayoutCoordinates>()
+    private val itemBaselines = HashMap<Int, Float?>()
 
     fun laidOut(layout: TextLayoutResult) {
         this.layout = layout
@@ -117,13 +116,20 @@ class PaneRows {
         update()
     }
 
+    fun setItemBaseline(index: Int, baseline: Float?) {
+        itemBaselines[index] = baseline
+    }
+
     fun placeItem(index: Int, coordinates: LayoutCoordinates) {
         items[index] = coordinates
         update()
     }
 
     fun forgetItem(index: Int, coordinates: LayoutCoordinates?) {
-        if (items[index] === coordinates) items.remove(index)
+        if (items[index] === coordinates) {
+            items.remove(index)
+            itemBaselines.remove(index)
+        }
         update()
     }
 
@@ -204,10 +210,14 @@ class PaneRows {
     private fun listRows(): List<PaneRow> {
         val frame = frame?.takeIf { it.isAttached } ?: return emptyList()
         val count = levels.size
+        if (count == 0) return emptyList()
+        for (index in 0 until count) {
+            if (items[index]?.isAttached != true) return emptyList()
+        }
         return (0 until count).map { index ->
-            val row = items[index]?.takeIf { it.isAttached } ?: return emptyList()
+            val row = items[index]!!
             val box = frame.localBoundingBoxOf(row, clipBounds = false)
-            val baseline = row[FirstBaseline].takeIf { it != AlignmentLine.Unspecified }?.toFloat()
+            val baseline = itemBaselines[index]
             var last = index
             while (last + 1 < count && levels[last + 1] > levels[index]) last++
             PaneRow(
