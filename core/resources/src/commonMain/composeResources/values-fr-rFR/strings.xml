@@ -1457,7 +1457,10 @@
     <string name="settings_updates_open_action">Mettre à jour…</string>
     <string name="settings_updates_auto_check">Vérifier automatiquement les mises à jour</string>
     <string name="settings_updates_auto_check_detail">Vérifie régulièrement via noteelus.github.io</string>
+    <string name="settings_updates_beta_channel">Recevoir les versions bêta</string>
+    <string name="settings_updates_beta_channel_detail">Recevez les versions en avant-première avant la sortie stable</string>
     <string name="update_dialog_title">Mise à jour disponible</string>
+    <string name="update_badge_beta">Bêta</string>
     <string name="update_dialog_version_transition">%1$s → %2$s</string>
     <string name="update_dialog_release_notes">Voir les notes de version</string>
     <string name="update_dialog_download_install">Télécharger et installer</string>

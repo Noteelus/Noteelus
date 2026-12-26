@@ -15,9 +15,11 @@ REPO_ROOT = SITE_DIR.parent
 DEFAULT_CHANGELOG = SITE_DIR / "CHANGELOG.md"
 DEFAULT_DIST = REPO_ROOT / "dist"
 DEFAULT_OUT = SITE_DIR / "update.json"
+DEFAULT_BETA_OUT = SITE_DIR / "update-beta.json"
 
 GITHUB_REPO = "Noteelus/noteelus.github.io"
 GITHUB_LATEST_RELEASE_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_RELEASES_LIST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=20"
 RELEASE_BASE_URL = f"https://github.com/{GITHUB_REPO}/releases/download"
 RELEASE_NOTES_BASE_URL = "https://noteelus.github.io/release-notes/"
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -128,7 +130,46 @@ def _validate_release_payload(data: object) -> dict | None:
     return data
 
 
-def fetch_latest_published_release(repo: str = GITHUB_REPO) -> dict | None:
+def fetch_latest_published_release(repo: str = GITHUB_REPO, *, include_prereleases: bool = False) -> dict | None:
+    if include_prereleases:
+        list_url = GITHUB_RELEASES_LIST_URL if repo == GITHUB_REPO else f"https://api.github.com/repos/{repo}/releases?per_page=20"
+        req = urllib.request.Request(
+            list_url,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "Noteelus-Manifest-Builder",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            if isinstance(payload, list):
+                for item in payload:
+                    if isinstance(item, dict) and not item.get("draft"):
+                        validated = _validate_release_payload(item)
+                        if validated is not None:
+                            return validated
+        except Exception:
+            pass
+        try:
+            proc = subprocess.run(
+                ["gh", "api", f"repos/{repo}/releases?per_page=20"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if proc.returncode == 0:
+                payload = json.loads(proc.stdout)
+                if isinstance(payload, list):
+                    for item in payload:
+                        if isinstance(item, dict) and not item.get("draft"):
+                            validated = _validate_release_payload(item)
+                            if validated is not None:
+                                return validated
+        except Exception:
+            pass
+        return None
+
     url = GITHUB_LATEST_RELEASE_URL if repo == GITHUB_REPO else f"https://api.github.com/repos/{repo}/releases/latest"
     req = urllib.request.Request(
         url,
@@ -261,10 +302,18 @@ def _build_local_assets(version: str, dist_dir: pathlib.Path, existing_assets: d
     return assets
 
 
-def _make_manifest(version: str, published_at: str, summary: str, assets: dict[str, dict]) -> dict:
+def _make_manifest(
+    version: str,
+    published_at: str,
+    summary: str,
+    assets: dict[str, dict],
+    *,
+    channel: str = "stable",
+) -> dict:
     return {
         "schemaVersion": 1,
         "version": version,
+        "channel": channel,
         "publishedAt": published_at,
         "releaseNotesUrl": f"{RELEASE_NOTES_BASE_URL}#v{version}",
         "summary": summary,
@@ -279,6 +328,7 @@ def build_manifest(
     *,
     skip_github_check: bool = False,
     published_release: dict | None = None,
+    channel: str = "stable",
 ) -> dict:
     releases = parse_releases(changelog_path.read_text(encoding="utf-8"))
     by_version = {r["version"]: r for r in releases}
@@ -297,14 +347,21 @@ def build_manifest(
             published_at=latest_changelog["publishedAt"],
             summary=" ".join(latest_changelog["summary"]),
             assets=_build_local_assets(version, dist_dir, existing_assets),
+            channel="beta" if channel == "beta" else "stable",
         )
 
-    rel = published_release if published_release is not None else fetch_latest_published_release()
+    rel = (
+        published_release
+        if published_release is not None
+        else fetch_latest_published_release(include_prereleases=(channel == "beta"))
+    )
     if rel is not None:
         version = rel["tag_name"].strip().lstrip("vV")
+        is_beta = bool(rel.get("prerelease"))
+        manifest_channel = "beta" if is_beta else "stable"
         if latest_changelog["version"] != version:
             print(
-                f"Note: CHANGELOG.md is at v{latest_changelog['version']}, "
+                f"Note ({channel}): CHANGELOG.md is at v{latest_changelog['version']}, "
                 f"but latest published GitHub release is v{version} — advertising v{version}."
             )
         entry = by_version.get(version)
@@ -394,6 +451,7 @@ def build_manifest(
             published_at=published_at,
             summary=summary,
             assets=assets,
+            channel=manifest_channel,
         )
 
     if (
@@ -414,6 +472,7 @@ def build_manifest(
                 published_at=entry["publishedAt"],
                 summary=" ".join(entry["summary"]),
                 assets=_build_local_assets(ver, dist_dir, {}),
+                channel="beta" if channel == "beta" else "stable",
             )
 
     raise RuntimeError("Could not fetch published GitHub release and no local complete release exists in dist/.")
@@ -498,10 +557,16 @@ def sync_download_html(manifest: dict, download_html_path: pathlib.Path) -> None
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build site/update.json from CHANGELOG.md and dist/")
+    parser = argparse.ArgumentParser(description="Build site/update.json and site/update-beta.json from CHANGELOG.md and dist/")
     parser.add_argument("--dist", type=pathlib.Path, default=DEFAULT_DIST, help="Directory with built installers")
-    parser.add_argument("--out", type=pathlib.Path, default=DEFAULT_OUT, help="Output manifest JSON path")
+    parser.add_argument("--out", type=pathlib.Path, default=None, help="Output manifest JSON path (overrides --channel=both)")
     parser.add_argument("--changelog", type=pathlib.Path, default=DEFAULT_CHANGELOG, help="Path to CHANGELOG.md")
+    parser.add_argument(
+        "--channel",
+        choices=("stable", "beta", "both"),
+        default="both",
+        help="Which update channel manifest(s) to generate (default: both).",
+    )
     parser.add_argument(
         "--skip-github-check",
         action="store_true",
@@ -509,18 +574,29 @@ def main():
     )
     args = parser.parse_args()
 
-    manifest = build_manifest(
-        args.changelog,
-        args.dist,
-        args.out,
-        skip_github_check=args.skip_github_check,
-    )
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    if args.out.resolve() == DEFAULT_OUT.resolve():
-        sync_download_html(manifest, SITE_DIR / "download" / "index.html")
-    present = sum(1 for a in manifest["assets"].values() if a["sha256"] is not None)
-    print(f"Wrote {args.out} (v{manifest['version']}, {present}/{len(manifest['assets'])} checksums)")
+    def write_one(out_path: pathlib.Path, ch: str, sync_dl: bool) -> None:
+        manifest = build_manifest(
+            args.changelog,
+            args.dist,
+            out_path,
+            skip_github_check=args.skip_github_check,
+            channel=ch,
+        )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        if sync_dl:
+            sync_download_html(manifest, SITE_DIR / "download" / "index.html")
+        present = sum(1 for a in manifest["assets"].values() if a["sha256"] is not None)
+        print(f"Wrote {out_path} (v{manifest['version']}, channel={manifest.get('channel', ch)}, {present}/{len(manifest['assets'])} checksums)")
+
+    if args.out is not None:
+        ch = "beta" if args.channel == "beta" else "stable"
+        write_one(args.out, ch, sync_dl=(args.out.resolve() == DEFAULT_OUT.resolve()))
+    else:
+        if args.channel in ("stable", "both"):
+            write_one(DEFAULT_OUT, "stable", sync_dl=True)
+        if args.channel in ("beta", "both"):
+            write_one(DEFAULT_BETA_OUT, "beta", sync_dl=False)
 
 
 if __name__ == "__main__":

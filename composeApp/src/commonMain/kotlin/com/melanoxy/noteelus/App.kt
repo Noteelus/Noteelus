@@ -594,6 +594,7 @@ fun App(
                                     onInstallNow = { appUpdater.installDownloaded() },
                                     summary = update.summary,
                                     currentVersion = appUpdater.currentVersion,
+                                    isBeta = update.isBeta,
                                 )
                             }
                         }

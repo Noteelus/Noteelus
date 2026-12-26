@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 private const val KEY_AUTO_CHECK = "update.autoCheck"
+private const val KEY_BETA_CHANNEL = "update.betaChannel"
 private const val KEY_LAST_CHECK = "update.lastCheckMillis"
 private const val KEY_DISMISSED_VERSION = "update.dismissedVersion"
 private const val PROGRESS_EMIT_STEP_BYTES = 65_536L
@@ -29,6 +30,7 @@ data class AvailableUpdate(
     val releaseNotesUrl: String,
     val asset: UpdateAsset?,
     val canInstallInApp: Boolean,
+    val isBeta: Boolean = false,
 )
 
 enum class UpdateErrorKind {
@@ -94,6 +96,9 @@ class AppUpdater(
     private val autoCheckFlow = MutableStateFlow(settings.boolean(KEY_AUTO_CHECK) ?: true)
     val autoCheckEnabled: StateFlow<Boolean> = autoCheckFlow.asStateFlow()
 
+    private val betaChannelFlow = MutableStateFlow(settings.boolean(KEY_BETA_CHANNEL) ?: false)
+    val betaChannelEnabled: StateFlow<Boolean> = betaChannelFlow.asStateFlow()
+
     private val openDialogRequestsMutable = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val openDialogRequests: SharedFlow<Unit> = openDialogRequestsMutable.asSharedFlow()
 
@@ -144,6 +149,18 @@ class AppUpdater(
     fun setAutoCheckEnabled(autoCheck: Boolean) {
         autoCheckFlow.value = autoCheck
         settings.setBoolean(KEY_AUTO_CHECK, autoCheck)
+    }
+
+    fun setBetaChannelEnabled(betaEnabled: Boolean) {
+        val changed = betaChannelFlow.value != betaEnabled
+        betaChannelFlow.value = betaEnabled
+        settings.setBoolean(KEY_BETA_CHANNEL, betaEnabled)
+        if (changed && enabled) {
+            val currentState = stateFlow.value
+            if (currentState !is AppUpdateState.Downloading && currentState !is AppUpdateState.Installing) {
+                launchCheck(silent = false)
+            }
+        }
     }
 
     fun dismissBanner() {
@@ -316,7 +333,8 @@ class AppUpdater(
             if (!silent) {
                 stateFlow.value = AppUpdateState.Checking
             }
-            when (val result = fetcher.fetch()) {
+            val channel = if (betaChannelFlow.value) UpdateChannel.Beta else UpdateChannel.Stable
+            when (val result = fetcher.fetch(channel)) {
                 is UpdateFetchResult.Success -> {
                     val checkedAt = now()
                     settings.setLong(KEY_LAST_CHECK, checkedAt)
@@ -504,6 +522,7 @@ class AppUpdater(
             releaseNotesUrl = rawNotesUrl,
             asset = asset,
             canInstallInApp = canInstall,
+            isBeta = manifest.isBeta,
         )
     }
 }

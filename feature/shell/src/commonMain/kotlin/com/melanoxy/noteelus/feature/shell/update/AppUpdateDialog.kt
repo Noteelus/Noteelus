@@ -59,6 +59,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.settings_close
+import com.melanoxy.noteelus.core.resources.update_badge_beta
 import com.melanoxy.noteelus.core.resources.update_banner_action
 import com.melanoxy.noteelus.core.resources.update_banner_install
 import com.melanoxy.noteelus.core.resources.update_banner_ready
@@ -269,10 +270,16 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = stringResource(Res.string.update_dialog_version_transition, updater.currentVersion, activeUpdate.version),
-                            style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.update_dialog_version_transition, updater.currentVersion, activeUpdate.version),
+                                style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                            )
+                            if (activeUpdate.isBeta) UpdateBetaBadge()
+                        }
                         activeUpdate.publishedAt?.let { date ->
                             Text(
                                 text = date,
@@ -418,6 +425,27 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
 }
 
 @Composable
+private fun UpdateBetaBadge() {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Notee.colors.accent.copy(alpha = 0.14f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.update_badge_beta),
+            style = NoteeStyle().copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Notee.colors.accent,
+            ),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 fun AppUpdateBanner(
     version: String,
     onOpenUpdate: () -> Unit,
@@ -428,6 +456,7 @@ fun AppUpdateBanner(
     onInstallNow: (() -> Unit)? = null,
     summary: String? = null,
     currentVersion: String? = null,
+    isBeta: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -484,12 +513,19 @@ fun AppUpdateBanner(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(
-                text = stringResource(titleRes, version),
-                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(titleRes, version),
+                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (isBeta) UpdateBetaBadge()
+            }
             if (subtitleText != null) {
                 Text(
                     text = subtitleText,

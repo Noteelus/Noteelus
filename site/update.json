@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "1.0.312",
+  "channel": "stable",
   "publishedAt": "2026-12-26",
   "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.312",
   "summary": "- Agenda \"+ Task\" button prominence: switched the \"+ Task\" action in both full and compact/mobile agenda board headers to a solid accent fill with high-contrast text. - Mobile touch long-press context menus: fixed long-press gestures in the rendered view (file chips, PDF/comic cards, note links, whiteboard previews, audio, web clips) so releasing the finger no longer triggers the underlying tap/open action, removed redundant row long-press drag in favor of block handles, and aligned touch long-press in the Media/Files library with the context menu (with double-tap to open).",

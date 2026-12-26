@@ -185,6 +185,21 @@
   vertical-align: middle;
 }
 
+.st-beta-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(217, 107, 67, 0.14);
+  color: var(--coral);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+}
+
 .st-empty {
   padding: 56px 0;
   text-align: center;

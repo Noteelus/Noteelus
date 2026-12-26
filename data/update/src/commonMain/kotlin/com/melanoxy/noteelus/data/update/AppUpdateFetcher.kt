@@ -35,6 +35,7 @@ sealed interface UpdateFetchResult {
 
 fun interface UpdateManifestFetcher {
     suspend fun fetch(): UpdateFetchResult
+    suspend fun fetch(channel: UpdateChannel): UpdateFetchResult = fetch()
 }
 
 fun updateHttpClient(engine: HttpClientEngine): HttpClient =
@@ -71,6 +72,8 @@ class KtorUpdateManifestFetcher(
     private val client: HttpClient,
     private val manifestUrl: String = DEFAULT_UPDATE_MANIFEST_URL,
     private val fallbackReleasesApiUrl: String? = DEFAULT_GITHUB_RELEASES_API_URL,
+    private val betaManifestUrl: String = DEFAULT_BETA_UPDATE_MANIFEST_URL,
+    private val fallbackReleasesListApiUrl: String? = DEFAULT_GITHUB_RELEASES_LIST_API_URL,
 ) : UpdateManifestFetcher {
 
     private val json = Json {
@@ -78,7 +81,20 @@ class KtorUpdateManifestFetcher(
         isLenient = true
     }
 
-    override suspend fun fetch(): UpdateFetchResult {
+    override suspend fun fetch(): UpdateFetchResult = fetch(UpdateChannel.Stable)
+
+    override suspend fun fetch(channel: UpdateChannel): UpdateFetchResult {
+        if (channel == UpdateChannel.Beta) {
+            fetchJsonText(betaManifestUrl, accept = "application/json")?.let { text ->
+                parseManifest(text)?.let { return UpdateFetchResult.Success(it) }
+            }
+            fallbackReleasesListApiUrl?.let { listUrl ->
+                fetchJsonText(listUrl, accept = "application/vnd.github+json")?.let { listText ->
+                    parseGitHubReleaseList(listText)?.let { return UpdateFetchResult.Success(it) }
+                }
+            }
+            return fetch(UpdateChannel.Stable)
+        }
         fetchJsonText(manifestUrl, accept = "application/json")?.let { text ->
             parseManifest(text)?.let { return UpdateFetchResult.Success(it) }
         }
@@ -121,34 +137,49 @@ class KtorUpdateManifestFetcher(
     private fun parseGitHubRelease(text: String): UpdateManifest? {
         return try {
             val dto = json.decodeFromString(GitHubReleaseDto.serializer(), text)
-            val cleanVersion = dto.tagName.trim().removePrefix("v").removePrefix("V")
-            if (parseSemVer(cleanVersion) == null) return null
-            val deltasByPlatform = parseGitHubDeltas(dto.assets, cleanVersion)
-            val mapped = buildMap {
-                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.MAC_APPLE_SILICON.key].orEmpty()) { name ->
-                    name.matches(MAC_APPLE_SILICON_REGEX) ||
-                        (name.matches(MAC_GENERIC_PKG_REGEX) && !name.contains(INTEL_MARKER_REGEX))
-                }?.let { put(UpdatePlatformKey.MAC_APPLE_SILICON.key, it) }
-                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.MAC_INTEL.key].orEmpty()) { it.matches(MAC_INTEL_REGEX) }
-                    ?.let { put(UpdatePlatformKey.MAC_INTEL.key, it) }
-                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.WINDOWS.key].orEmpty()) { it.matches(WINDOWS_REGEX) }
-                    ?.let { put(UpdatePlatformKey.WINDOWS.key, it) }
-                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.LINUX_X64.key].orEmpty()) { it.matches(LINUX_X64_REGEX) }
-                    ?.let { put(UpdatePlatformKey.LINUX_X64.key, it) }
-                findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.ANDROID.key].orEmpty()) { it.matches(ANDROID_REGEX) }
-                    ?.let { put(UpdatePlatformKey.ANDROID.key, it) }
-            }
-            UpdateManifest(
-                schemaVersion = 1,
-                version = cleanVersion,
-                publishedAt = dto.publishedAt?.take(10),
-                releaseNotesUrl = dto.htmlUrl ?: "https://noteelus.github.io/release-notes/#v$cleanVersion",
-                summary = null,
-                assets = mapped,
-            )
+            dtoToManifest(dto)
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun parseGitHubReleaseList(text: String): UpdateManifest? {
+        return try {
+            val dtos = json.decodeFromString<List<GitHubReleaseDto>>(text)
+            dtos.firstOrNull { !it.draft && parseSemVer(it.tagName.trim().removePrefix("v").removePrefix("V")) != null }
+                ?.let(::dtoToManifest)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun dtoToManifest(dto: GitHubReleaseDto): UpdateManifest? {
+        val cleanVersion = dto.tagName.trim().removePrefix("v").removePrefix("V")
+        if (parseSemVer(cleanVersion) == null) return null
+        val deltasByPlatform = parseGitHubDeltas(dto.assets, cleanVersion)
+        val mapped = buildMap {
+            findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.MAC_APPLE_SILICON.key].orEmpty()) { name ->
+                name.matches(MAC_APPLE_SILICON_REGEX) ||
+                    (name.matches(MAC_GENERIC_PKG_REGEX) && !name.contains(INTEL_MARKER_REGEX))
+            }?.let { put(UpdatePlatformKey.MAC_APPLE_SILICON.key, it) }
+            findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.MAC_INTEL.key].orEmpty()) { it.matches(MAC_INTEL_REGEX) }
+                ?.let { put(UpdatePlatformKey.MAC_INTEL.key, it) }
+            findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.WINDOWS.key].orEmpty()) { it.matches(WINDOWS_REGEX) }
+                ?.let { put(UpdatePlatformKey.WINDOWS.key, it) }
+            findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.LINUX_X64.key].orEmpty()) { it.matches(LINUX_X64_REGEX) }
+                ?.let { put(UpdatePlatformKey.LINUX_X64.key, it) }
+            findAsset(dto.assets, deltasByPlatform[UpdatePlatformKey.ANDROID.key].orEmpty()) { it.matches(ANDROID_REGEX) }
+                ?.let { put(UpdatePlatformKey.ANDROID.key, it) }
+        }
+        return UpdateManifest(
+            schemaVersion = 1,
+            version = cleanVersion,
+            channel = if (dto.prerelease) UpdateChannel.Beta.wireValue else UpdateChannel.Stable.wireValue,
+            publishedAt = dto.publishedAt?.take(10),
+            releaseNotesUrl = dto.htmlUrl ?: "https://noteelus.github.io/release-notes/#v$cleanVersion",
+            summary = null,
+            assets = mapped,
+        )
     }
 
     private fun parseGitHubDeltas(assets: List<GitHubAssetDto>, targetVersion: String): Map<String, List<UpdateDelta>> {
@@ -205,6 +236,8 @@ class KtorUpdateManifestFetcher(
         @SerialName("tag_name") val tagName: String,
         @SerialName("published_at") val publishedAt: String? = null,
         @SerialName("html_url") val htmlUrl: String? = null,
+        val draft: Boolean = false,
+        val prerelease: Boolean = false,
         val assets: List<GitHubAssetDto> = emptyList(),
     )
 

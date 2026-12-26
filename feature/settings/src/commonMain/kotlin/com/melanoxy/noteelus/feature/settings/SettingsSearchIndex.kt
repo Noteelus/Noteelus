@@ -664,7 +664,7 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("short_all", SettingsSection.SHORTCUTS, secShortcuts, "", secShortcuts, "hotkeys keybindings cmd ctrl shift bold italic underline undo redo find replace back forward agenda files notes map raccourcis clavier", isAvailable = isDesktop))
 
             // ABOUT
-            add(SettingsSearchEntry("about_updates", SettingsSection.ABOUT, "$tUpdates · $tUpdatesAuto", "", secAbout, "version release check update install mise à jour version", isAvailable = hasAppUpdater))
+            add(SettingsSearchEntry("about_updates", SettingsSection.ABOUT, "$tUpdates · $tUpdatesAuto", "", secAbout, "version release check update install mise à jour version beta bêta prerelease channel canal", isAvailable = hasAppUpdater))
             add(SettingsSearchEntry("about_crash", SettingsSection.ABOUT, tCrashLog, "", secAbout, "diagnostics debug error stacktrace crash log github rapport plantage erreur"))
             add(SettingsSearchEntry("about_crash_auto_send", SettingsSection.ABOUT, tCrashAutoSend, "", secAbout, "crash anonymous automatic report telemetry plantage anonyme envoi automatique"))
             add(SettingsSearchEntry("about_guide_support", SettingsSection.ABOUT, "$tUserGuide · $tContactSupport", "", secAbout, "help documentation manual email support guide utilisateur aide contact"))

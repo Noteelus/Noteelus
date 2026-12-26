@@ -1465,7 +1465,10 @@
     <string name="settings_updates_open_action">Güncelle…</string>
     <string name="settings_updates_auto_check">Güncellemeleri otomatik denetle</string>
     <string name="settings_updates_auto_check_detail">noteelus.github.io üzerinden düzenli olarak denetler</string>
+    <string name="settings_updates_beta_channel">Beta güncellemelerini al</string>
+    <string name="settings_updates_beta_channel_detail">Kararlı sürümden önce erken derlemeleri ve düzeltmeleri alın</string>
     <string name="update_dialog_title">Güncelleme mevcut</string>
+    <string name="update_badge_beta">Beta</string>
     <string name="update_dialog_version_transition">%1$s → %2$s</string>
     <string name="update_dialog_release_notes">Sürüm notlarını görüntüle</string>
     <string name="update_dialog_download_install">İndir ve yükle</string>

@@ -1296,4 +1296,85 @@ class AppUpdaterTest {
 
         override suspend fun launchInstaller(filePath: String): UpdateInstallResult = nextInstall
     }
+
+    @Test
+    fun betaChannelDefaultsToStableAndPersistsToggle() = runTest {
+        val settings = InMemoryDeviceSettings()
+        val fetchedChannels = mutableListOf<UpdateChannel>()
+        val stableManifest = validManifest(version = "1.0.70")
+        val betaManifest = validManifest(version = "1.0.75").copy(channel = "beta")
+        val fetcher = object : UpdateManifestFetcher {
+            override suspend fun fetch(): UpdateFetchResult = fetch(UpdateChannel.Stable)
+            override suspend fun fetch(channel: UpdateChannel): UpdateFetchResult {
+                fetchedChannels += channel
+                return UpdateFetchResult.Success(if (channel == UpdateChannel.Beta) betaManifest else stableManifest)
+            }
+        }
+        val updater = makeUpdater(currentVersion = "1.0.70", fetcher = fetcher, settings = settings)
+        assertFalse(updater.betaChannelEnabled.value)
+
+        updater.checkNow()
+        advanceUntilIdle()
+        assertEquals(listOf(UpdateChannel.Stable), fetchedChannels)
+        assertIs<AppUpdateState.UpToDate>(updater.state.value)
+
+        updater.setBetaChannelEnabled(true)
+        advanceUntilIdle()
+        assertTrue(updater.betaChannelEnabled.value)
+        assertEquals(true, settings.boolean("update.betaChannel"))
+        assertEquals(listOf(UpdateChannel.Stable, UpdateChannel.Beta), fetchedChannels)
+        val available = assertIs<AppUpdateState.Available>(updater.state.value)
+        assertEquals("1.0.75", available.update.version)
+        assertTrue(available.update.isBeta)
+
+        updater.setBetaChannelEnabled(false)
+        advanceUntilIdle()
+        assertFalse(updater.betaChannelEnabled.value)
+        assertEquals(false, settings.boolean("update.betaChannel"))
+        assertEquals(listOf(UpdateChannel.Stable, UpdateChannel.Beta, UpdateChannel.Stable), fetchedChannels)
+        assertIs<AppUpdateState.UpToDate>(updater.state.value)
+    }
+
+    @Test
+    fun ktorFetcherUsesBetaManifestAndFallsBackToGitHubPrereleases() = runTest {
+        val betaManifestJson = """
+            {
+              "schemaVersion": 1,
+              "version": "1.0.80",
+              "channel": "beta",
+              "publishedAt": "2026-12-26",
+              "assets": {}
+            }
+        """.trimIndent()
+        val primaryEngine = MockEngine { req ->
+            if (req.url.encodedPath.endsWith("update-beta.json")) {
+                respond(betaManifestJson, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            } else {
+                respond("missing", HttpStatusCode.NotFound)
+            }
+        }
+        val primaryResult = KtorUpdateManifestFetcher(updateHttpClient(primaryEngine)).fetch(UpdateChannel.Beta)
+        val primarySuccess = assertIs<UpdateFetchResult.Success>(primaryResult)
+        assertEquals("1.0.80", primarySuccess.manifest.version)
+        assertTrue(primarySuccess.manifest.isBeta)
+
+        val releasesListJson = """
+            [
+              {"tag_name": "v1.0.82", "draft": true, "prerelease": true, "assets": []},
+              {"tag_name": "v1.0.81", "draft": false, "prerelease": true, "published_at": "2026-12-26T10:00:00Z", "assets": []},
+              {"tag_name": "v1.0.79", "draft": false, "prerelease": false, "published_at": "2026-12-24T10:00:00Z", "assets": []}
+            ]
+        """.trimIndent()
+        val fallbackEngine = MockEngine { req ->
+            if (req.url.encodedPath.endsWith("releases")) {
+                respond(releasesListJson, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            } else {
+                respond("not found", HttpStatusCode.NotFound)
+            }
+        }
+        val fallbackResult = KtorUpdateManifestFetcher(updateHttpClient(fallbackEngine)).fetch(UpdateChannel.Beta)
+        val fallbackSuccess = assertIs<UpdateFetchResult.Success>(fallbackResult)
+        assertEquals("1.0.81", fallbackSuccess.manifest.version)
+        assertTrue(fallbackSuccess.manifest.isBeta)
+    }
 }

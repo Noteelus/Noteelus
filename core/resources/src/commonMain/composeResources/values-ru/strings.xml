@@ -1519,7 +1519,10 @@
     <string name="settings_updates_open_action">Обновить…</string>
     <string name="settings_updates_auto_check">Проверять обновления автоматически</string>
     <string name="settings_updates_auto_check_detail">Периодически проверяет через noteelus.github.io</string>
+    <string name="settings_updates_beta_channel">Получать бета-версии</string>
+    <string name="settings_updates_beta_channel_detail">Получайте ранние сборки и исправления до стабильного релиза</string>
     <string name="update_dialog_title">Доступно обновление</string>
+    <string name="update_badge_beta">Бета</string>
     <string name="update_dialog_version_transition">%1$s → %2$s</string>
     <string name="update_dialog_release_notes">Список изменений</string>
     <string name="update_dialog_download_install">Скачать и установить</string>

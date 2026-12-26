@@ -602,6 +602,9 @@
       ghSub.appendChild(document.createTextNode(fmtInt(est7.full || 0) + " full · "));
       ghSub.appendChild(el("span", "st-delta-num", fmtInt(est7.delta || 0) + " delta"));
       ghSub.appendChild(document.createTextNode(" · " + fmtInt(est7Linux) + " Linux (other OS)"));
+      if (Number(est7.betaTotal || 0) > 0) {
+        ghSub.appendChild(document.createTextNode(" · " + fmtInt(est7.stableTotal || 0) + " stable / " + fmtInt(est7.betaTotal || 0) + " beta"));
+      }
       if (Number(est7.noise || 0) > 0) {
         ghSub.appendChild(document.createTextNode(" · ~" + fmtInt(est7.noise) + " bots filtered"));
       }
@@ -1777,7 +1780,11 @@
       var rDelta = (useDenoised && r.estD !== undefined) ? Math.min(rTot, Math.max(0, Number(r.estD || 0))) : Math.min(rTot, Math.max(0, Number(r.d || 0)));
       var rFull = Math.max(0, rTot - rDelta);
       var tr = el("tr");
-      tr.appendChild(el("td", "mono", r.tag || "—"));
+      var verTd = el("td", "mono", r.tag || "—");
+      if (r.pre) {
+        verTd.appendChild(el("span", "st-beta-pill", "beta"));
+      }
+      tr.appendChild(verTd);
       tr.appendChild(el("td", "muted", r.date || "—"));
       var fullTd = el("td", "num", fmtInt(rFull));
       fullTd.title = fmtInt(rFull) + " full installer downloads" + (useDenoised ? " (denoised; raw " + fmtInt(Math.max(0, Number(r.total || 0) - Number(r.d || 0))) + ")" : "");

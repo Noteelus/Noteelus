@@ -5,8 +5,15 @@ import io.ktor.http.Url
 import kotlinx.serialization.Serializable
 
 const val DEFAULT_UPDATE_MANIFEST_URL = "https://noteelus.github.io/update.json"
+const val DEFAULT_BETA_UPDATE_MANIFEST_URL = "https://noteelus.github.io/update-beta.json"
 const val DEFAULT_GITHUB_RELEASES_API_URL = "https://api.github.com/repos/Noteelus/noteelus.github.io/releases/latest"
+const val DEFAULT_GITHUB_RELEASES_LIST_API_URL = "https://api.github.com/repos/Noteelus/noteelus.github.io/releases?per_page=10"
 const val DOWNLOAD_PAGE_URL = "https://noteelus.github.io/download/"
+
+enum class UpdateChannel(val wireValue: String) {
+    Stable("stable"),
+    Beta("beta"),
+}
 
 private const val RELEASE_DOWNLOAD_PREFIX = "/Noteelus/noteelus.github.io/releases/download/"
 private const val REPO_INFO_PREFIX = "/Noteelus/noteelus.github.io"
@@ -16,11 +23,14 @@ private val SHA256_REGEX = Regex("^[0-9a-fA-F]{64}$")
 data class UpdateManifest(
     val schemaVersion: Int = 1,
     val version: String,
+    val channel: String = UpdateChannel.Stable.wireValue,
     val publishedAt: String? = null,
     val releaseNotesUrl: String? = null,
     val summary: String? = null,
     val assets: Map<String, UpdateAsset> = emptyMap(),
-)
+) {
+    val isBeta: Boolean get() = channel.equals(UpdateChannel.Beta.wireValue, ignoreCase = true)
+}
 
 @Serializable
 data class UpdateDelta(

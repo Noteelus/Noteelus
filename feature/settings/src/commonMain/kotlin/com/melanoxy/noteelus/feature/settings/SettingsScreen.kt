@@ -292,6 +292,8 @@ import com.melanoxy.noteelus.core.resources.settings_user_guide_copied
 import com.melanoxy.noteelus.core.resources.settings_updates
 import com.melanoxy.noteelus.core.resources.settings_updates_auto_check
 import com.melanoxy.noteelus.core.resources.settings_updates_auto_check_detail
+import com.melanoxy.noteelus.core.resources.settings_updates_beta_channel
+import com.melanoxy.noteelus.core.resources.settings_updates_beta_channel_detail
 import com.melanoxy.noteelus.core.resources.settings_updates_available
 import com.melanoxy.noteelus.core.resources.settings_updates_check
 import com.melanoxy.noteelus.core.resources.settings_updates_checking
@@ -1745,6 +1747,17 @@ fun SettingsScreen(
                                         description = stringResource(Res.string.settings_updates_auto_check_detail),
                                         checked = autoCheck,
                                         onCheckedChange = { appUpdater.setAutoCheckEnabled(it) },
+                                    )
+                                }
+                            },
+                            if (appUpdater == null) null else {
+                                {
+                                    val betaChannel by appUpdater.betaChannelEnabled.collectAsState()
+                                    SettingsSwitchRow(
+                                        label = stringResource(Res.string.settings_updates_beta_channel),
+                                        description = stringResource(Res.string.settings_updates_beta_channel_detail),
+                                        checked = betaChannel,
+                                        onCheckedChange = { appUpdater.setBetaChannelEnabled(it) },
                                     )
                                 }
                             },

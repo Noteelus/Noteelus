@@ -294,14 +294,18 @@ def fetch_releases(
     parsed_releases: list[dict[str, Any]] = []
     latest_version = ""
     latest_date = ""
+    latest_beta_version = ""
     zsync_checks = 0
 
     for rel in all_releases:
         if rel.get("draft"):
             continue
+        is_pre = bool(rel.get("prerelease"))
         tag = str(rel.get("tag_name") or "")
         pub = str(rel.get("published_at") or rel.get("created_at") or "")[:10]
-        if not latest_version and not rel.get("prerelease"):
+        if not latest_beta_version:
+            latest_beta_version = tag
+        if not latest_version and not is_pre:
             latest_version = tag
             latest_date = pub
 
@@ -321,6 +325,7 @@ def fetch_releases(
             {
                 "tag": tag,
                 "date": pub,
+                "prerelease": is_pre,
                 "full_assets": full_assets,
                 "delta_assets": delta_assets,
             }
@@ -347,6 +352,10 @@ def fetch_releases(
             "raw": 0,
             "noise": 0,
             "releases": 0,
+            "stableTotal": 0,
+            "betaTotal": 0,
+            "stableReleases": 0,
+            "betaReleases": 0,
             "platforms": {"android": 0, "windows": 0, "macArm": 0, "macIntel": 0, "linux": 0, "other": 0},
             "deltaPlatforms": {"android": 0, "windows": 0, "macArm": 0, "macIntel": 0, "linux": 0},
         }
@@ -426,6 +435,12 @@ def fetch_releases(
                 win["delta"] += rel_est_delta
                 win["full"] += max(0, rel_est_total - rel_est_delta)
                 win["noise"] += max(0, rel_total - rel_est_total)
+                if pr["prerelease"]:
+                    win["betaReleases"] += 1
+                    win["betaTotal"] += rel_est_total
+                else:
+                    win["stableReleases"] += 1
+                    win["stableTotal"] += rel_est_total
                 for cat, cnt in full_assets:
                     asset_floor = (full_floor + linux_bot_offset) if (cat == "linux" and full_floor > 0) else full_floor
                     win["platforms"][cat] += max(0, cnt - asset_floor)
@@ -436,21 +451,22 @@ def fetch_releases(
                         win["deltaPlatforms"][cat] += est_cnt
 
         if len(recent) < RECENT_RELEASES_LIMIT:
-            recent.append(
-                {
-                    "tag": tag,
-                    "date": pub,
-                    "total": rel_total,
-                    "d": rel_delta,
-                    "p": rel_p,
-                    "dp": rel_dp,
-                    "est": rel_est_total,
-                    "estD": rel_est_delta,
-                    "bf": max(0, rel_total - rel_est_total),
-                    "ep": rel_ep,
-                    "edp": rel_edp,
-                }
-            )
+            rel_entry: dict[str, Any] = {
+                "tag": tag,
+                "date": pub,
+                "total": rel_total,
+                "d": rel_delta,
+                "p": rel_p,
+                "dp": rel_dp,
+                "est": rel_est_total,
+                "estD": rel_est_delta,
+                "bf": max(0, rel_total - rel_est_total),
+                "ep": rel_ep,
+                "edp": rel_edp,
+            }
+            if pr["prerelease"]:
+                rel_entry["pre"] = True
+            recent.append(rel_entry)
 
     published_count = len(parsed_releases)
     return {
@@ -469,6 +485,7 @@ def fetch_releases(
         "zsyncChecks": zsync_checks,
         "releasesCount": published_count,
         "latestVersion": latest_version,
+        "latestBetaVersion": latest_beta_version,
         "latestDate": latest_date,
         "platforms": platforms,
         "deltaPlatforms": delta_platforms,
