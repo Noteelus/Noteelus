@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "1.0.316",
-  "channel": "beta",
+  "channel": "stable",
   "publishedAt": "2026-12-28",
   "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.316",
   "summary": "- Mobile Explorer Space swipe fix: moved pull-to-refresh inside each vertical list and only onto the active `HorizontalPager` page (plus deferred drift-snapping with `collectLatest`), restoring smooth left/right touch Space switching without interfering with Drive pull-to-sync.",
