@@ -1583,21 +1583,28 @@ fun ExplorerContent(
                     }
 
                     @OptIn(ExperimentalMaterial3Api::class)
+                    fun Modifier.explorerPullToRefresh(enabled: Boolean): Modifier =
+                        if (canPullToSync || isPullRefreshing) {
+                            this.pullToRefresh(
+                                isRefreshing = isPullRefreshing,
+                                state = pullToRefreshState,
+                                enabled = enabled,
+                                onRefresh = {
+                                    isPullRefreshing = true
+                                    actionBarUiState.onActionClick(ActionBarAction.SyncDriveNow)
+                                },
+                            )
+                        } else {
+                            this
+                        }
+
+                    @OptIn(ExperimentalMaterial3Api::class)
                     Box(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp, vertical = 4.dp)
-                            .clipToBounds()
-                            .pullToRefresh(
-                                isRefreshing = isPullRefreshing,
-                                state = pullToRefreshState,
-                                enabled = canPullToSync,
-                                onRefresh = {
-                                    isPullRefreshing = true
-                                    actionBarUiState.onActionClick(ActionBarAction.SyncDriveNow)
-                                },
-                            ),
+                            .clipToBounds(),
                     ) {
                         val hasOtherSpaceMatches = isFiltered && filteredSpacesTree.spaces.any {
                             it.space.id != activeSpaceEntity.id && !it.tree.isEmpty()
@@ -1610,46 +1617,65 @@ fun ExplorerContent(
                         val showCrossSpaceList = hasOtherSpaceMatches || hasSharedMatches ||
                             (isSearchPending && crossSpaceLayout[0])
                         if (isFiltered && showCrossSpaceList) {
-                            UnifiedCrossSpaceMatchesList(
-                                spacesTree = filteredSpacesTree,
-                                activeSpaceId = activeSpaceEntity.id,
-                                defaultAccent = defaultAccent,
-                                searchQuery = searchQuery,
-                                isTouch = isTouch,
-                                deepResults = explorerDeepResults,
-                                includeSharedWithMe = !favouritesOnly,
-                                onSelectNote = { spaceId, noteId ->
-                                    actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(spaceId, noteId))
-                                    if (isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
-                                },
-                                onSelectOccurrence = { occ ->
-                                    if (onOpenDeepSearchResult != null) {
-                                        val effectiveQuery = if (occ.kind == DeepSearchResultKind.FILE) {
-                                            occ.fileDisplayName ?: searchQuery
+                            Box(Modifier.fillMaxSize().explorerPullToRefresh(canPullToSync)) {
+                                UnifiedCrossSpaceMatchesList(
+                                    spacesTree = filteredSpacesTree,
+                                    activeSpaceId = activeSpaceEntity.id,
+                                    defaultAccent = defaultAccent,
+                                    searchQuery = searchQuery,
+                                    isTouch = isTouch,
+                                    deepResults = explorerDeepResults,
+                                    includeSharedWithMe = !favouritesOnly,
+                                    onSelectNote = { spaceId, noteId ->
+                                        actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(spaceId, noteId))
+                                        if (isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
+                                    },
+                                    onSelectOccurrence = { occ ->
+                                        if (onOpenDeepSearchResult != null) {
+                                            val effectiveQuery = if (occ.kind == DeepSearchResultKind.FILE) {
+                                                occ.fileDisplayName ?: searchQuery
+                                            } else {
+                                                searchQuery
+                                            }
+                                            onOpenDeepSearchResult(occ, effectiveQuery)
+                                        } else if (occ.spaceId != null) {
+                                            actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(occ.spaceId!!, occ.noteId))
                                         } else {
-                                            searchQuery
+                                            actionBarUiState.onActionClick(ActionBarAction.OpenSharedNote(occ.noteId))
                                         }
-                                        onOpenDeepSearchResult(occ, effectiveQuery)
-                                    } else if (occ.spaceId != null) {
-                                        actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(occ.spaceId!!, occ.noteId))
-                                    } else {
-                                        actionBarUiState.onActionClick(ActionBarAction.OpenSharedNote(occ.noteId))
-                                    }
-                                    if (isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
-                                },
-                            )
-                        } else if (isFiltered) {
-                            if (displayedElements.isEmpty() && !isSearchPending) {
-                                Text(
-                                    text = stringResource(
-                                        if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
-                                    ),
-                                    modifier = Modifier.padding(MediumPadding),
-                                    style = NoteeStyle(),
-                                    color = Notee.colors.textMuted,
-                                    maxLines = 1,
+                                        if (isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
+                                    },
                                 )
-                            } else {
+                            }
+                        } else if (isFiltered) {
+                            Box(Modifier.fillMaxSize().explorerPullToRefresh(canPullToSync)) {
+                                if (displayedElements.isEmpty() && !isSearchPending) {
+                                    Text(
+                                        text = stringResource(
+                                            if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
+                                        ),
+                                        modifier = Modifier.padding(MediumPadding),
+                                        style = NoteeStyle(),
+                                        color = Notee.colors.textMuted,
+                                        maxLines = 1,
+                                    )
+                                } else {
+                                    BonsaiContent(
+                                        modifier = Modifier,
+                                        tree = explorerTree,
+                                        actionBarUiState = actionBarUiState,
+                                        listState = listState,
+                                        focusTheEditor = focusTheEditor,
+                                        showDates = sortMode == SortMode.Date,
+                                        spaces = spaces,
+                                        activeSpaceId = activeSpaceEntity.id,
+                                        drag = sharedDrag,
+                                    )
+                                }
+                            }
+                        } else if (spaces.size == 1) {
+                            // Skip HorizontalPager + pager snapshotFlow effects when a single Space exists.
+                            Box(Modifier.fillMaxSize().explorerPullToRefresh(canPullToSync)) {
                                 BonsaiContent(
                                     modifier = Modifier,
                                     tree = explorerTree,
@@ -1660,22 +1686,9 @@ fun ExplorerContent(
                                     spaces = spaces,
                                     activeSpaceId = activeSpaceEntity.id,
                                     drag = sharedDrag,
+                                    isActivePage = true,
                                 )
                             }
-                        } else if (spaces.size == 1) {
-                            // Skip HorizontalPager + pager snapshotFlow effects when a single Space exists.
-                            BonsaiContent(
-                                modifier = Modifier,
-                                tree = explorerTree,
-                                actionBarUiState = actionBarUiState,
-                                listState = listState,
-                                focusTheEditor = focusTheEditor,
-                                showDates = sortMode == SortMode.Date,
-                                spaces = spaces,
-                                activeSpaceId = activeSpaceEntity.id,
-                                drag = sharedDrag,
-                                isActivePage = true,
-                            )
                         } else {
                             // Kept inside the unfiltered multi-Space branch so clearing a filter always
                             // re-initializes directly on activeSpaceIndex rather than a detached stale PagerState.
@@ -1742,19 +1755,20 @@ fun ExplorerContent(
                                         offsetFraction = pagerState.currentPageOffsetFraction,
                                         pageSize = pagerState.layoutInfo.pageSize,
                                     )
-                                }.collect { snap ->
-                                    if (snap.isScrollInProgress || snap.pageSize <= 0) return@collect
+                                }.collectLatest { snap ->
+                                    if (snap.isScrollInProgress || snap.pageSize <= 0) return@collectLatest
                                     val pending = pendingProgrammaticPage
                                     if (pending != null) {
                                         if (snap.settledPage == pending && snap.offsetFraction == 0f) {
                                             pendingProgrammaticPage = null
                                         }
-                                        return@collect
+                                        return@collectLatest
                                     }
-                                    val target = latestSpaces.getOrNull(snap.settledPage) ?: return@collect
+                                    val target = latestSpaces.getOrNull(snap.settledPage) ?: return@collectLatest
                                     if (target.id != latestActiveSpaceId) {
                                         actionBarUiState.onActionClick(ActionBarAction.SelectSpace(target.id))
                                     } else if (snap.currentPage != snap.settledPage || snap.offsetFraction != 0f) {
+                                        delay(120L)
                                         runCatching { pagerState.scrollToPage(snap.settledPage) }
                                     }
                                 }
@@ -1762,23 +1776,30 @@ fun ExplorerContent(
 
                             HorizontalPager(
                                 state = pagerState,
+                                modifier = Modifier.fillMaxSize(),
                                 userScrollEnabled = sharedDrag.dragged == null,
                                 key = { spaces.getOrNull(it)?.id ?: it },
                             ) { pageIndex ->
                                 val pageBranch = spacesTree.spaces.getOrNull(pageIndex) ?: return@HorizontalPager
                                 if (pageBranch.space.id == activeSpaceEntity.id) {
-                                    BonsaiContent(
-                                        modifier = Modifier,
-                                        tree = explorerTree,
-                                        actionBarUiState = actionBarUiState,
-                                        listState = listState,
-                                        focusTheEditor = focusTheEditor,
-                                        showDates = sortMode == SortMode.Date,
-                                        spaces = spaces,
-                                        activeSpaceId = activeSpaceEntity.id,
-                                        drag = sharedDrag,
-                                        isActivePage = true,
-                                    )
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .explorerPullToRefresh(canPullToSync && !pagerState.isScrollInProgress),
+                                    ) {
+                                        BonsaiContent(
+                                            modifier = Modifier,
+                                            tree = explorerTree,
+                                            actionBarUiState = actionBarUiState,
+                                            listState = listState,
+                                            focusTheEditor = focusTheEditor,
+                                            showDates = sortMode == SortMode.Date,
+                                            spaces = spaces,
+                                            activeSpaceId = activeSpaceEntity.id,
+                                            drag = sharedDrag,
+                                            isActivePage = true,
+                                        )
+                                    }
                                 } else {
                                     val pageElements = remember(pageBranch.tree) { explorerElementsOf(pageBranch.tree) }
                                     val pageTree = ExplorerTree(pageElements, showDates = sortMode == SortMode.Date)
