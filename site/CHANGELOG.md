@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.316] - 2026-12-28
+- Mobile Explorer Space swipe fix: moved pull-to-refresh inside each vertical list and only onto the active `HorizontalPager` page (plus deferred drift-snapping with `collectLatest`), restoring smooth left/right touch Space switching without interfering with Drive pull-to-sync.
+
 ## [1.0.315] - 2026-12-26
 - List crash fix (#8): fixed an `IllegalStateException` that could occur when scrolling or removing list items containing clickable links by reading `FirstBaseline` strictly during layout instead of after layout or during disposal (also fixed the same latent read on block frames).
 

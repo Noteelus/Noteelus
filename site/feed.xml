@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-26T00:00:00Z</updated>
+  <updated>2026-12-28T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.316</id>
+    <title>Noteelus v1.0.316</title>
+    <updated>2026-12-28T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.316"/>
+    <summary type="text">- Mobile Explorer Space swipe fix: moved pull-to-refresh inside each vertical list and only onto the active HorizontalPager page (plus deferred drift-snapping with collectLatest), restoring smooth left/right touch Space switching without interfering with Drive pull-to-sync.</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.315</id>
     <title>Noteelus v1.0.315</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.290"/>
     <summary type="text">- Maps: the button that moves a 3D globe instead of turning it is now a hand, and each button of the zoom bar shows its name under the pointer.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.288</id>
-    <title>Noteelus v1.0.288</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.288"/>
-    <summary type="text">- Scrolling a long note or the editor takes about half the processor time it took, on iPad and iPhone above all: less heat and battery. - Maps: every French commune of 2,000 inhabitants and more is now found offline, Bourgoin-Jallieu and Évry-Courcouronnes included. Two towns of the same name are told apart by their department.</summary>
   </entry>
 </feed>

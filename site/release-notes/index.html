@@ -78,11 +78,12 @@
       <span class="version-jump-label" data-i18n="rn.jump">Jump to version</span>
       <div class="version-menu">
         <button type="button" class="version-trigger" data-version-trigger aria-haspopup="listbox" aria-expanded="false" data-i18n-aria="rn.jump" aria-label="Jump to version">
-          <span class="version-trigger-val" data-version-current>v1.0.315</span>
+          <span class="version-trigger-val" data-version-current>v1.0.316</span>
           <svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
         </button>
         <div class="version-popover" data-version-popover role="listbox" aria-label="Versions" hidden>
-          <a class="version-option" role="option" href="#v1.0.315" data-version-opt="v1.0.315" aria-selected="true"><span>v1.0.315</span><span class="version-date">Dec 26, 2026</span></a>
+          <a class="version-option" role="option" href="#v1.0.316" data-version-opt="v1.0.316" aria-selected="true"><span>v1.0.316</span><span class="version-date">Dec 28, 2026</span></a>
+            <a class="version-option" role="option" href="#v1.0.315" data-version-opt="v1.0.315" aria-selected="false"><span>v1.0.315</span><span class="version-date">Dec 26, 2026</span></a>
             <a class="version-option" role="option" href="#v1.0.314" data-version-opt="v1.0.314" aria-selected="false"><span>v1.0.314</span><span class="version-date">Dec 26, 2026</span></a>
             <a class="version-option" role="option" href="#v1.0.313" data-version-opt="v1.0.313" aria-selected="false"><span>v1.0.313</span><span class="version-date">Dec 26, 2026</span></a>
             <a class="version-option" role="option" href="#v1.0.312" data-version-opt="v1.0.312" aria-selected="false"><span>v1.0.312</span><span class="version-date">Dec 26, 2026</span></a>
@@ -293,6 +294,7 @@
   </section>
 
   <section class="releases-list">
+    <article class="rel-item" id="v1.0.316"><div class="rel-item-head"><h2><a href="#v1.0.316">v1.0.316</a></h2><time datetime="2026-12-28">Dec 28, 2026</time></div><p class="summary">- Mobile Explorer Space swipe fix: moved pull-to-refresh inside each vertical list and only onto the active <code>HorizontalPager</code> page (plus deferred drift-snapping with <code>collectLatest</code>), restoring smooth left/right touch Space switching without interfering with Drive pull-to-sync.</p></article>
     <article class="rel-item" id="v1.0.315"><div class="rel-item-head"><h2><a href="#v1.0.315">v1.0.315</a></h2><time datetime="2026-12-26">Dec 26, 2026</time></div><p class="summary">- List crash fix (#8): fixed an <code>IllegalStateException</code> that could occur when scrolling or removing list items containing clickable links by reading <code>FirstBaseline</code> strictly during layout instead of after layout or during disposal (also fixed the same latent read on block frames).</p></article>
     <article class="rel-item" id="v1.0.314"><div class="rel-item-head"><h2><a href="#v1.0.314">v1.0.314</a></h2><time datetime="2026-12-26">Dec 26, 2026</time></div><p class="summary">- Mobile Explorer pull-to-refresh: pulling down in the Explorer list (including in the empty space below the last container) now triggers a Google Drive sync with a themed refresh indicator.</p></article>
     <article class="rel-item" id="v1.0.313"><div class="rel-item-head"><h2><a href="#v1.0.313">v1.0.313</a></h2><time datetime="2026-12-26">Dec 26, 2026</time></div><p class="summary">- Opt-in Beta update channel: added a <strong>Receive beta updates</strong> toggle in Settings → About (defaults to the Stable channel) with a Beta badge on beta update notifications so early builds can be tested without interrupting stable users.</p><p class="summary">- Media Library trash filtering: attachments referenced only by notes currently in the Trash no longer appear as unused files in the Media Library (and reappear automatically if the note is restored).</p></article>
