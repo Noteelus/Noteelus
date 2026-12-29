@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.feature.capture.data.CaptureWindowInfo
 import com.melanoxy.noteelus.feature.capture.data.DesktopCapturePlatform
 import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureSettings
 import com.melanoxy.noteelus.feature.capture.data.FrontmostAppInfo
+import com.melanoxy.noteelus.feature.capture.data.LinuxCapturePlatform
 import com.melanoxy.noteelus.feature.capture.data.TrayEventAction
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.feature.capture.data.clipboard.ClipboardHistoryMonitor
@@ -32,11 +33,27 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
+import java.awt.datatransfer.UnsupportedFlavorException
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import javax.imageio.IIOImage
+import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 
 class ClipboardHistoryMonitorTest {
 
@@ -264,8 +281,367 @@ class ClipboardHistoryMonitorTest {
         assertEquals(4, platform.concealedChecks)
     }
 
+    @Test
+    fun linuxPlatformDisablesSequenceNumbersAndReturnsConstantZero() {
+        val linux = LinuxCapturePlatform()
+        assertFalse(linux.hasClipboardSequenceNumber)
+        assertEquals(0L, linux.getClipboardSequenceNumber())
+        assertEquals(0L, linux.getClipboardSequenceNumber())
+        assertEquals(0L, linux.getClipboardSequenceNumber())
+    }
+
+    @Test
+    fun linuxPollingSkipsFrontmostAndPngReencodingWhileIdleAndHidesExcludedAppOnSwitch() = runTest {
+        var frontmost = FrontmostAppInfo("Firefox", "firefox")
+        var clipboard: Transferable? = StringSelection("unchanged-text")
+        val platform = StubCapturePlatform(
+            sequenceProvider = { 0L },
+            hasClipboardSequenceNumber = false,
+            concealedProvider = { false },
+            frontmostProvider = { frontmost },
+        )
+        val settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = false).apply {
+            clipboardExcludedApps = "1password"
+        }
+        val storeDir = tempDir.resolve("store-linux-idle")
+        val store = ClipboardHistoryStore(storeDir)
+        val monitor = ClipboardHistoryMonitor(
+            platform = platform,
+            store = store,
+            settings = settings,
+            noteWriter = noteWriter,
+            scope = scope,
+            readClipboardContents = { clipboard },
+        )
+
+        // 1. Unchanged text across repeated pollOnce() calls checks frontmost app at most once
+        repeat(5) { monitor.pollOnce() }
+        assertEquals(1, platform.frontmostChecks)
+        assertEquals(listOf("unchanged-text"), store.entriesFlow.value.map { it.text })
+
+        // 2. Unchanged BufferedImage across repeated pollOnce() calls checks frontmost & writes PNG only once
+        val img = solidImage(6, 6, BufferedImage.TYPE_INT_ARGB, 0xFF112233.toInt())
+        clipboard = imageTransferable(img)
+        repeat(5) { monitor.pollOnce() }
+        assertEquals(2, platform.frontmostChecks)
+        assertEquals(2, store.entriesFlow.value.size)
+        val mediaFiles = storeDir.resolve("media").listFiles()?.toList().orEmpty()
+        assertEquals(1, mediaFiles.size)
+
+        // 3. Excluded app text/image is never leaked when switching to an allowed app
+        frontmost = FrontmostAppInfo("1Password", "com.1password.app")
+        clipboard = StringSelection("top-secret-password")
+        repeat(3) { monitor.pollOnce() }
+        assertEquals(3, platform.frontmostChecks)
+        assertEquals(2, store.entriesFlow.value.size)
+
+        frontmost = FrontmostAppInfo("Notes", "com.notes.app")
+        repeat(3) { monitor.pollOnce() }
+        assertEquals(3, platform.frontmostChecks, "excluded text must stay suppressed after app switch without re-checking frontmost")
+        assertEquals(2, store.entriesFlow.value.size)
+
+        frontmost = FrontmostAppInfo("1Password", "com.1password.app")
+        clipboard = imageTransferable(solidImage(4, 4, BufferedImage.TYPE_INT_ARGB, 0xFF445566.toInt()))
+        repeat(2) { monitor.pollOnce() }
+        assertEquals(4, platform.frontmostChecks)
+        assertEquals(2, store.entriesFlow.value.size)
+
+        frontmost = FrontmostAppInfo("Notes", "com.notes.app")
+        repeat(2) { monitor.pollOnce() }
+        assertEquals(4, platform.frontmostChecks, "excluded image must stay suppressed after app switch")
+        assertEquals(2, store.entriesFlow.value.size)
+
+        // 4. Subsequent non-excluded copy records normally
+        clipboard = StringSelection("public-note")
+        monitor.pollOnce()
+        assertEquals(5, platform.frontmostChecks)
+        assertEquals("public-note", store.entriesFlow.value.first().text)
+    }
+
+    @Test
+    fun crossKindClearingAllowsRecopyingSameTextAfterRestoredOrSkippedImage() = runTest {
+        var frontmost = FrontmostAppInfo("App1", "app1")
+        var clipboard: Transferable? = StringSelection("foo")
+        val platform = StubCapturePlatform(
+            sequenceProvider = { 0L },
+            hasClipboardSequenceNumber = false,
+            concealedProvider = { false },
+            frontmostProvider = { frontmost },
+        )
+        val settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = false).apply {
+            clipboardExcludedApps = "1password"
+        }
+        val store = ClipboardHistoryStore(tempDir.resolve("store-crosskind"))
+        val monitor = ClipboardHistoryMonitor(
+            platform = platform,
+            store = store,
+            settings = settings,
+            noteWriter = noteWriter,
+            scope = scope,
+            readClipboardContents = { clipboard },
+        )
+
+        // 1. Copy text "foo"
+        monitor.pollOnce()
+        assertEquals("foo", store.entriesFlow.value.first().text)
+        assertEquals("App1", store.entriesFlow.value.first().sourceApp)
+
+        // 2. Restore an image (runInternalClipboardWrite(expectedHash = null)), consumed on next pollOnce()
+        val restoredImg = solidImage(5, 5, BufferedImage.TYPE_INT_ARGB, 0xFF00AA00.toInt())
+        assertEquals(true, monitor.runInternalClipboardWrite(expectedHash = null) {
+            clipboard = imageTransferable(restoredImg)
+            true
+        })
+        monitor.pollOnce() // syncSeenClipboardBaseline() sets lastRawImageKey and clears lastHashSeen
+
+        // 3. Copy "foo" again -> must be recorded!
+        frontmost = FrontmostAppInfo("App2", "app2")
+        clipboard = StringSelection("foo")
+        monitor.pollOnce()
+        assertEquals("foo", store.entriesFlow.value.first().text)
+        assertEquals("App2", store.entriesFlow.value.first().sourceApp)
+
+        // 4. Skip an image from an excluded app -> must also clear lastHashSeen
+        frontmost = FrontmostAppInfo("1Password", "com.1password.app")
+        clipboard = imageTransferable(solidImage(5, 5, BufferedImage.TYPE_INT_ARGB, 0xFFAA0000.toInt()))
+        monitor.pollOnce()
+
+        // 5. Copy "foo" again in an allowed app -> must be recorded!
+        frontmost = FrontmostAppInfo("App3", "app3")
+        clipboard = StringSelection("foo")
+        monitor.pollOnce()
+        assertEquals("foo", store.entriesFlow.value.first().text)
+        assertEquals("App3", store.entriesFlow.value.first().sourceApp)
+    }
+
+    @Test
+    fun internalWriteOnLinuxClearsFlagOnFailureOrHashedSuccessAndPrimesImageBaseline() = runTest {
+        val frontmost = FrontmostAppInfo("Editor", "editor")
+        var clipboard: Transferable? = null
+        val platform = StubCapturePlatform(
+            sequenceProvider = { 0L },
+            hasClipboardSequenceNumber = false,
+            concealedProvider = { false },
+            frontmostProvider = { frontmost },
+        )
+        val store = ClipboardHistoryStore(tempDir.resolve("store-internal-linux"))
+        val monitor = ClipboardHistoryMonitor(
+            platform = platform,
+            store = store,
+            settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = false),
+            noteWriter = noteWriter,
+            scope = scope,
+            readClipboardContents = { clipboard },
+        )
+
+        // 1. Failure clears ignoreNextChangeFlag so next real copy is not swallowed
+        assertEquals(false, monitor.runInternalClipboardWrite(expectedHash = "txt:1:1") { false })
+        clipboard = StringSelection("after-fail")
+        monitor.pollOnce()
+        assertEquals("after-fail", store.entriesFlow.value.first().text)
+        assertEquals(1, platform.frontmostChecks)
+
+        // 2. expectedHash != null success primes lastHashSeen and clears ignoreNextChangeFlag
+        val restoredText = "restored-snippet"
+        val expectedHash = "txt:${restoredText.hashCode()}:${restoredText.length}"
+        assertEquals(true, monitor.runInternalClipboardWrite(expectedHash = expectedHash) {
+            clipboard = StringSelection(restoredText)
+            true
+        })
+        monitor.pollOnce() // deduplicated by lastHashSeen without calling getFrontmostAppInfo()
+        assertEquals(1, platform.frontmostChecks)
+        assertEquals(1, store.entriesFlow.value.size)
+
+        clipboard = StringSelection("user-copy-after-text-restore")
+        monitor.pollOnce() // NOT swallowed!
+        assertEquals(2, platform.frontmostChecks)
+        assertEquals("user-copy-after-text-restore", store.entriesFlow.value.first().text)
+
+        // 3. expectedHash == null image write leaves flag armed, primes lastRawImageKey on first poll,
+        //    and avoids re-recording the restored image on subsequent polls
+        val restoredImg = solidImage(7, 7, BufferedImage.TYPE_INT_ARGB, 0xFF224466.toInt())
+        assertEquals(true, monitor.runInternalClipboardWrite(expectedHash = null) {
+            clipboard = imageTransferable(restoredImg)
+            true
+        })
+        repeat(4) { monitor.pollOnce() }
+        assertEquals(2, platform.frontmostChecks, "restored image must be primed without checking frontmost or recording")
+        assertEquals(2, store.entriesFlow.value.size)
+
+        // 4. Next distinct image copy records normally
+        clipboard = imageTransferable(solidImage(7, 7, BufferedImage.TYPE_INT_ARGB, 0xFF664422.toInt()))
+        monitor.pollOnce()
+        assertEquals(3, platform.frontmostChecks)
+        assertEquals(3, store.entriesFlow.value.size)
+        assertEquals(ClipboardItemKind.IMAGE, store.entriesFlow.value.first().kind)
+    }
+
+    @Test
+    fun concurrentInternalImageWriteAndPollOnceDoNotDuplicateOrLoseBaseline() = runBlocking {
+        val clipboard = AtomicReference<Transferable?>(null)
+        val platform = StubCapturePlatform(
+            sequenceProvider = { 0L },
+            hasClipboardSequenceNumber = false,
+            concealedProvider = { false },
+            frontmostProvider = { FrontmostAppInfo("Editor", "editor") },
+        )
+        val store = ClipboardHistoryStore(tempDir.resolve("store-concurrent-linux"))
+        val monitor = ClipboardHistoryMonitor(
+            platform = platform,
+            store = store,
+            settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = false),
+            noteWriter = noteWriter,
+            scope = scope,
+            readClipboardContents = { clipboard.get() },
+        )
+
+        val img = solidImage(6, 6, BufferedImage.TYPE_INT_ARGB, 0xFF335577.toInt())
+        val writeEntered = CountDownLatch(1)
+        val writeJob = launch(Dispatchers.IO) {
+            val ok = monitor.runInternalClipboardWrite(expectedHash = null) {
+                writeEntered.countDown()
+                Thread.sleep(60)
+                clipboard.set(imageTransferable(img))
+                true
+            }
+            assertEquals(true, ok)
+        }
+        assertEquals(true, writeEntered.await(2, TimeUnit.SECONDS))
+        val pollJob = launch(Dispatchers.Default) { monitor.pollOnce() }
+        writeJob.join()
+        pollJob.join()
+
+        repeat(3) { monitor.pollOnce() }
+        assertEquals(emptyList(), store.entriesFlow.value, "internal image write must never be duplicated by concurrent pollOnce()")
+        assertEquals(0, platform.frontmostChecks)
+    }
+
+    @Test
+    fun immediateUserTextCopyAfterInternalImageWriteIsNotSwallowedOnLinux() = runTest {
+        var clipboard: Transferable? = null
+        val platform = StubCapturePlatform(
+            sequenceProvider = { 0L },
+            hasClipboardSequenceNumber = false,
+            concealedProvider = { false },
+            frontmostProvider = { FrontmostAppInfo("Terminal", "terminal") },
+        )
+        val store = ClipboardHistoryStore(tempDir.resolve("store-immediate-user-copy"))
+        val monitor = ClipboardHistoryMonitor(
+            platform = platform,
+            store = store,
+            settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = false),
+            noteWriter = noteWriter,
+            scope = scope,
+            readClipboardContents = { clipboard },
+        )
+
+        val restoredImg = solidImage(6, 6, BufferedImage.TYPE_INT_ARGB, 0xFF123456.toInt())
+        assertEquals(true, monitor.runInternalClipboardWrite(expectedHash = null) {
+            clipboard = imageTransferable(restoredImg)
+            true
+        })
+
+        // User immediately copies text before pollOnce() runs
+        clipboard = StringSelection("important-user-copy")
+        monitor.pollOnce()
+
+        assertEquals(listOf("important-user-copy"), store.entriesFlow.value.map { it.text })
+        assertEquals(1, platform.frontmostChecks)
+    }
+
+    @Test
+    fun recordFromCaptureImagePrimesRawImageBaselineOnLinux() = runTest {
+        val capturedImg = solidImage(8, 8, BufferedImage.TYPE_INT_ARGB, 0xFF778899.toInt())
+        val clipboard: Transferable = imageTransferable(capturedImg)
+        val platform = StubCapturePlatform(
+            sequenceProvider = { 0L },
+            hasClipboardSequenceNumber = false,
+            concealedProvider = { false },
+            frontmostProvider = { FrontmostAppInfo("Editor", "editor") },
+        )
+        val store = ClipboardHistoryStore(tempDir.resolve("store-capture-prime"))
+        val monitor = ClipboardHistoryMonitor(
+            platform = platform,
+            store = store,
+            settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = false),
+            noteWriter = noteWriter,
+            scope = scope,
+            readClipboardContents = { clipboard },
+        )
+
+        // Encode with non-default compression so PNG bytes differ from ImageIO.write defaults
+        val pngBytes = ByteArrayOutputStream().use { out ->
+            val writer = ImageIO.getImageWritersByFormatName("png").next()
+            try {
+                ImageIO.createImageOutputStream(out).use { ios ->
+                    writer.output = ios
+                    val param = writer.defaultWriteParam.apply {
+                        if (canWriteCompressed()) {
+                            compressionMode = ImageWriteParam.MODE_EXPLICIT
+                            compressionQuality = 0.0f
+                        }
+                    }
+                    writer.write(null, IIOImage(capturedImg, null, null), param)
+                }
+            } finally {
+                writer.dispose()
+            }
+            out.toByteArray()
+        }
+
+        monitor.recordFromCaptureImage(pngBytes, capturedImg.width, capturedImg.height)
+        repeat(4) { monitor.pollOnce() }
+
+        assertEquals(1, store.entriesFlow.value.size, "captured image must not be duplicated by subsequent Linux polls")
+        assertEquals(0, platform.frontmostChecks)
+    }
+
+    @Test
+    fun rawImageFingerprintSupportsMultipleBufferedImageTypesAndDetectsDifferences() {
+        val monitor = ClipboardHistoryMonitor(
+            platform = StubCapturePlatform(sequenceProvider = { 0L }),
+            store = ClipboardHistoryStore(tempDir.resolve("store-fp")),
+            settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = false),
+            noteWriter = noteWriter,
+            scope = scope,
+        )
+
+        for (type in listOf(BufferedImage.TYPE_INT_ARGB, BufferedImage.TYPE_BYTE_INDEXED, BufferedImage.TYPE_INT_BGR)) {
+            val a = solidImage(8, 8, type, 0xFF336699.toInt())
+            val b = solidImage(8, 8, type, 0xFF336699.toInt())
+            assertEquals(monitor.rawImageFingerprint(a), monitor.rawImageFingerprint(b))
+
+            val singlePixelDiff = solidImage(8, 8, type, 0xFF336699.toInt()).apply {
+                setRGB(4, 4, 0xFFFF0000.toInt())
+            }
+            assertNotEquals(monitor.rawImageFingerprint(a), monitor.rawImageFingerprint(singlePixelDiff))
+
+            val dimDiff = solidImage(8, 9, type, 0xFF336699.toInt())
+            assertNotEquals(monitor.rawImageFingerprint(a), monitor.rawImageFingerprint(dimDiff))
+        }
+    }
+
+    private fun solidImage(w: Int, h: Int, type: Int, argb: Int): BufferedImage =
+        BufferedImage(w, h, type).apply {
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    setRGB(x, y, argb)
+                }
+            }
+        }
+
+    private fun imageTransferable(image: BufferedImage): Transferable = object : Transferable {
+        override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(DataFlavor.imageFlavor)
+        override fun isDataFlavorSupported(flavor: DataFlavor): Boolean = flavor == DataFlavor.imageFlavor
+        override fun getTransferData(flavor: DataFlavor): Any =
+            if (flavor == DataFlavor.imageFlavor) image else throw UnsupportedFlavorException(flavor)
+    }
+
     private class StubCapturePlatform(
         private val sequenceProvider: () -> Long,
+        override val hasClipboardSequenceNumber: Boolean = true,
+        private val concealedProvider: () -> Boolean = { true },
+        private val frontmostProvider: () -> FrontmostAppInfo? = { null },
     ) : DesktopCapturePlatform {
         var concealedChecks = 0
         var frontmostChecks = 0
@@ -285,11 +661,11 @@ class ClipboardHistoryMonitorTest {
         override fun getClipboardSequenceNumber(): Long = sequenceProvider()
         override fun isClipboardConcealed(): Boolean {
             concealedChecks += 1
-            return true
+            return concealedProvider()
         }
         override fun getFrontmostAppInfo(): FrontmostAppInfo? {
             frontmostChecks += 1
-            return null
+            return frontmostProvider()
         }
         override fun listWindows(): List<CaptureWindowInfo> = emptyList()
         override fun captureRectToPng(x: Double, y: Double, w: Double, h: Double, windowId: Long, outPngPath: String): Result<Unit> =

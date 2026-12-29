@@ -37,20 +37,30 @@ fun extractFileArguments(args: Array<String>): List<File> {
     return result
 }
 
-class DesktopSingleInstanceServer(
+class DesktopSingleInstanceServer internal constructor(
     private val ipcFile: File,
     private val onIncoming: (List<File>) -> Unit,
+    private val serverSocket: ServerSocket,
 ) : AutoCloseable {
 
-    private val serverSocket = ServerSocket(0, 16, InetAddress.getLoopbackAddress())
+    constructor(
+        ipcFile: File,
+        onIncoming: (List<File>) -> Unit,
+    ) : this(
+        ipcFile = ipcFile,
+        onIncoming = onIncoming,
+        serverSocket = ServerSocket(0, 16, InetAddress.getLoopbackAddress()),
+    )
+
     private val token = generateToken()
     @Volatile private var closed = false
+    @Volatile private var acceptThread: Thread? = null
 
     val port: Int get() = serverSocket.localPort
 
     init {
         writeIpcFile()
-        thread(isDaemon = true, name = "NoteelusSingleInstanceIpc") {
+        acceptThread = thread(isDaemon = true, name = "NoteelusSingleInstanceIpc") {
             acceptLoop()
         }
     }
@@ -78,13 +88,28 @@ class DesktopSingleInstanceServer(
     }
 
     private fun acceptLoop() {
-        while (!closed && !serverSocket.isClosed) {
+        var consecutiveFailures = 0
+        while (!closed && !serverSocket.isClosed && !Thread.currentThread().isInterrupted) {
             val socket = try {
                 serverSocket.accept()
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                if (t is InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+                if (closed || serverSocket.isClosed || Thread.currentThread().isInterrupted) break
+                consecutiveFailures = (consecutiveFailures + 1).coerceAtMost(20)
+                val backoffMs = (50L * consecutiveFailures).coerceAtMost(1_000L)
+                try {
+                    Thread.sleep(backoffMs)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
                 if (closed || serverSocket.isClosed) break
                 continue
             }
+            consecutiveFailures = 0
             handleConnection(socket)
         }
     }
@@ -133,6 +158,7 @@ class DesktopSingleInstanceServer(
         closed = true
         runCatching { serverSocket.close() }
         runCatching { ipcFile.delete() }
+        acceptThread?.interrupt()
     }
 
     private fun generateToken(): String {

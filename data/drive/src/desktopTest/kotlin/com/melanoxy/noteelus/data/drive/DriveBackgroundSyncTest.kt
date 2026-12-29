@@ -18,16 +18,24 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class DriveBackgroundSyncTest {
 
@@ -59,6 +67,19 @@ class DriveBackgroundSyncTest {
         dbs.forEach { it.close() }
     }
 
+    private class MutableClock(var current: Instant = Instant.fromEpochMilliseconds(1_700_000_000_000L)) : Clock {
+        override fun now(): Instant = current
+    }
+
+    private suspend fun waitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return
+            delay(25)
+        }
+        error("Timed out waiting for condition")
+    }
+
     private fun createSync(
         drive: FakeDrive,
         auth: FakeDriveAuth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("owner@example.com")),
@@ -67,6 +88,10 @@ class DriveBackgroundSyncTest {
         backgroundSync: DriveBackgroundSync = SpyBackgroundSync(),
         filesAfterNotes: Boolean = true,
         onAfterSync: (suspend () -> Unit)? = null,
+        clock: Clock = Clock.System,
+        every: Duration = 5.minutes,
+        isHeld: () -> Boolean = { false },
+        drivePause: suspend (Long) -> Unit = { delay(it) },
     ): Triple<MultiAccountDriveSync, NoteRepositoryImp, com.melanoxy.noteelus.core.database.NoteeDatabase> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
         val repo = NoteRepositoryImp(
@@ -75,14 +100,16 @@ class DriveBackgroundSyncTest {
         )
         val sync = MultiAccountDriveSync(
             auth = auth,
-            drive = DriveClient(driveHttpClient(drive.engine()), auth),
+            drive = DriveClient(driveHttpClient(drive.engine()), auth, pause = drivePause),
             database = db,
             noteRepository = repo,
             scope = scope,
+            clock = clock,
             storage = storage,
             filesAfterNotes = filesAfterNotes,
             afterAnEdit = 5.seconds,
-            every = 5.minutes,
+            every = every,
+            isHeld = isHeld,
             settlesAtUnlock = false,
             readsQuota = false,
             onAfterSync = onAfterSync,
@@ -267,5 +294,119 @@ class DriveBackgroundSyncTest {
             callers.awaitAll()
         }
         assertEquals(List(3) { BackgroundSyncOutcome.Done }, outcomes)
+    }
+
+    @Test
+    fun periodicSyncDoesNotStormEverySecondWhileOfflineAndRecoversWhenBackOnline() = runBlocking {
+        val drive = FakeDrive()
+        val t0 = Instant.fromEpochMilliseconds(1_700_000_000_000L)
+        val clock = MutableClock(t0)
+        val (sync, _, _) = createSync(
+            drive = drive,
+            clock = clock,
+            every = 1500.milliseconds,
+            filesAfterNotes = false,
+        )
+        val syncingCount = AtomicInteger(0)
+        val stateCollector = launch(Dispatchers.Default) {
+            sync.primary.state.collect { st ->
+                if (st is DriveSyncState.Syncing) syncingCount.incrementAndGet()
+            }
+        }
+        try {
+            sync.start()
+            waitUntil { sync.state.value == DriveSyncState.Synced(t0) }
+
+            drive.offline = true
+            syncingCount.set(0)
+            clock.current = t0 + 5.minutes
+
+            // Wait across the 1500ms period + >2.5s afterwards; without lastPeriodicAttemptAt,
+            // elapsed >= every would clamp waitFor to 1s and fire syncNow() ~3-4 times.
+            delay(4_300)
+            assertEquals(1, syncingCount.get(), "periodic loop must not storm every 1s while offline")
+            assertEquals(DriveSyncState.Offline, sync.state.value)
+
+            drive.offline = false
+            val tRecover = t0 + 10.minutes
+            clock.current = tRecover
+            waitUntil { sync.state.value == DriveSyncState.Synced(tRecover) }
+            assertEquals(2, syncingCount.get())
+        } finally {
+            stateCollector.cancel()
+        }
+    }
+
+    @Test
+    fun periodicSyncDoesNotStormWhileHeldOrRateLimitedAndRecovers() = runBlocking {
+        // 1. isHeld() == true
+        val driveHeld = FakeDrive()
+        val t0 = Instant.fromEpochMilliseconds(1_700_000_000_000L)
+        val clockHeld = MutableClock(t0)
+        val held = AtomicBoolean(false)
+        val heldChecks = AtomicInteger(0)
+        val (syncHeld, _, _) = createSync(
+            drive = driveHeld,
+            clock = clockHeld,
+            every = 1500.milliseconds,
+            filesAfterNotes = false,
+            isHeld = {
+                val isNowHeld = held.get()
+                if (isNowHeld) heldChecks.incrementAndGet()
+                isNowHeld
+            },
+        )
+        syncHeld.start()
+        waitUntil { syncHeld.state.value == DriveSyncState.Synced(t0) }
+
+        held.set(true)
+        heldChecks.set(0)
+        clockHeld.current = t0 + 5.minutes
+        delay(4_300)
+        assertEquals(1, heldChecks.get(), "periodic loop must not storm every 1s while held")
+
+        held.set(false)
+        val tRecoverHeld = t0 + 10.minutes
+        clockHeld.current = tRecoverHeld
+        waitUntil { syncHeld.state.value == DriveSyncState.Synced(tRecoverHeld) }
+
+        // 2. HTTP 429 RateLimited
+        val drive429 = FakeDrive()
+        val clock429 = MutableClock(t0)
+        val (sync429, _, _) = createSync(
+            drive = drive429,
+            clock = clock429,
+            every = 1500.milliseconds,
+            filesAfterNotes = false,
+            drivePause = {},
+        )
+        val syncing429Count = AtomicInteger(0)
+        val collector429 = launch(Dispatchers.Default) {
+            sync429.primary.state.collect { st ->
+                if (st is DriveSyncState.Syncing) syncing429Count.incrementAndGet()
+            }
+        }
+        try {
+            sync429.start()
+            waitUntil { sync429.state.value == DriveSyncState.Synced(t0) }
+
+            repeat(6) {
+                drive429.scripted.addLast(429 to """{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}""")
+            }
+            drive429.requests.clear()
+            syncing429Count.set(0)
+            clock429.current = t0 + 5.minutes
+
+            delay(4_300)
+            assertEquals(1, syncing429Count.get(), "periodic loop must not storm every 1s on HTTP 429")
+            assertEquals(DriveSyncState.Error(DriveSyncError.RateLimited), sync429.state.value)
+            assertEquals(6, drive429.requests.size, "only the single failed attempt (with 5 DriveClient retries) should run")
+
+            val tRecover429 = t0 + 10.minutes
+            clock429.current = tRecover429
+            waitUntil { sync429.state.value == DriveSyncState.Synced(tRecover429) }
+        } finally {
+            collector429.cancel()
+        }
     }
 }

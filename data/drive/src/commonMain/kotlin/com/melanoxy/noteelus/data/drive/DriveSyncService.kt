@@ -358,6 +358,8 @@ class DriveSyncService(
     private var activeBackgroundFilesJob: Job? = null
     @kotlin.concurrent.Volatile
     private var lastSyncedAt: Instant? = null
+    @kotlin.concurrent.Volatile
+    private var lastPeriodicAttemptAt: Instant? = null
     // The files the pane asked for since the last sync of the notes: asked again, they start no
     // other pass, and no other listing of Drive
     private val askedSinceSync = MutableStateFlow<Set<String>>(emptySet())
@@ -406,6 +408,7 @@ class DriveSyncService(
                 filesOneAtATime.withLock {
                     syncedStamp = null
                     lastSyncedAt = null
+                    lastPeriodicAttemptAt = null
                     lastQuotaReadAt = null
                     lastMediaSignature = null
                     freshDeltaAvailableForFiles = false
@@ -482,17 +485,18 @@ class DriveSyncService(
             }
             launch {
                 while (true) {
-                    val last = lastSyncedAt
-                    val waitFor = if (last == null) {
+                    val anchor = latestInstant(lastSyncedAt, lastPeriodicAttemptAt)
+                    val waitFor = if (anchor == null) {
                         every
                     } else {
-                        val elapsed = clock.now() - last
+                        val elapsed = (clock.now() - anchor).coerceAtLeast(Duration.ZERO)
                         if (elapsed >= every) minOf(every, 1.seconds) else (every - elapsed).coerceAtLeast(minOf(every, 1.seconds))
                     }
                     delay(waitFor)
-                    val latest = lastSyncedAt
+                    val latest = latestInstant(lastSyncedAt, lastPeriodicAttemptAt)
                     if (latest == null || clock.now() - latest >= every) {
                         syncNow()
+                        lastPeriodicAttemptAt = clock.now()
                     }
                 }
             }
@@ -1150,6 +1154,12 @@ class DriveSyncService(
 
 private val RESUME_SYNC_COOLDOWN: Duration = 30.seconds
 private val QUOTA_REFRESH_INTERVAL: Duration = 30.minutes
+
+private fun latestInstant(a: Instant?, b: Instant?): Instant? = when {
+    a == null -> b
+    b == null -> a
+    else -> maxOf(a, b)
+}
 
 private fun DriveConflictEntity.toDriveConflict(noteId: Long?, isExternalEdit: Boolean = false) = DriveConflict(
     noteUuid = noteUuid,

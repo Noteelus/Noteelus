@@ -904,4 +904,71 @@ class SharedDriveSyncTest {
         assertTrue(html.contains("&#128274;"), "Encrypted linked note should show a locked icon")
         assertTrue(html.contains("#NOM?"), "Formula referencing an encrypted linked note should evaluate to NoteLocked (#NOM?)")
     }
+
+    @Test
+    fun readWriteContainerAndReadOnlyLinksWithZeroUpdatedAtDoNotFeedbackLoopAfterStartAndLocalEdit(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val author = authorDevice(drive)
+        val bob = signedInCollaboratorDevice(drive)
+
+        val space = author.repo.ensureDefaultSpace("Personnel")
+        val containerId = author.db.containerDao().insertLast(
+            ContainerEntity(name = "CollabBox", color = ContainerColor.Green, spaceId = space.id)
+        )
+        val subFolderId = author.db.folderDao().insertLast(
+            FolderEntity(name = "Sub", containerId = containerId, spaceId = space.id)
+        )
+        author.db.noteDao().upsert(NoteEntity(folderId = subFolderId, title = "Inside", content = "Initial sub"))
+        author.db.noteDao().upsert(NoteEntity(folderId = null, containerId = containerId, title = "Direct", content = "Initial direct"))
+
+        val roFolderId = author.repo.createFolder(FolderEntity(name = "ROFolder", spaceId = space.id))
+        val roNoteId = author.db.noteDao().upsert(NoteEntity(folderId = roFolderId, title = "RO", content = "Read only text"))
+        author.sync!!.syncNow()
+
+        val rwShare = assertIs<SharePublicOutcome.Ok>(
+            author.shared.shareItemPublicly(SHARED_KIND_CONTAINER, containerId, accessMode = SHARED_MODE_READ_WRITE)
+        )
+        val roShare = assertIs<SharePublicOutcome.Ok>(
+            author.shared.shareItemPublicly(SHARED_KIND_NOTE, roNoteId, accessMode = SHARED_MODE_READ_ONLY)
+        )
+
+        // Force updatedAtMillis = 0L in the container manifest to cover the fallback-to-now path.
+        val manifestFile = drive.files[rwShare.manifestFileId]!!
+        val parsed = assertNotNull(tryParseShareManifest(manifestFile.content))
+        manifestFile.content = encodeShareManifest(
+            parsed.copy(
+                updatedAtMillis = 0L,
+                notes = parsed.notes.map { it.copy(updatedAtMillis = 0L) },
+            )
+        )
+
+        val rwConn = assertIs<ConnectSharedOutcome.Connected>(bob.shared.connectSharedLink(rwShare.shareUrl))
+        assertIs<ConnectSharedOutcome.Connected>(bob.shared.connectSharedLink(roShare.shareUrl))
+
+        bob.shared.start()
+        delay(300)
+        waitUntil { !bob.shared.syncingSharedFlow.value }
+
+        // Trigger a local edit on the read_write shared note and wait for the single 4s debounced sync.
+        val rwEntry = bob.shared.sharedWithMeFlow.first().entries.first { it.link.id == rwConn.linkId }
+        val editableNote = rwEntry.folders.single().notes.single()
+        drive.requests.clear()
+        bob.db.noteDao().updateContentNote(editableNote.id, "Local edit by Bob", System.currentTimeMillis())
+
+        withTimeout(8_000) {
+            while (drive.requests.isEmpty() || bob.shared.syncingSharedFlow.value) {
+                delay(50)
+            }
+        }
+        delay(250)
+        waitUntil { !bob.shared.syncingSharedFlow.value }
+
+        // Clear request log and verify zero repeated syncAllSharedLinks() calls across > 5 seconds.
+        drive.requests.clear()
+        delay(5_500)
+        assertTrue(
+            drive.requests.isEmpty(),
+            "Expected 0 repeated syncAllSharedLinks() HTTP requests after 4s debounce window, got ${drive.requests}",
+        )
+    }
 }

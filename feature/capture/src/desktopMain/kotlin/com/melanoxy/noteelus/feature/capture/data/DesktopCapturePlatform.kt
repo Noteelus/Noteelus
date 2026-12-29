@@ -79,6 +79,7 @@ interface DesktopCapturePlatform {
     fun destroyTray()
     fun setDockVisible(visible: Boolean) {}
 
+    val hasClipboardSequenceNumber: Boolean get() = true
     fun getClipboardSequenceNumber(): Long
     fun isClipboardConcealed(): Boolean
     fun copyPngToClipboard(pngBytes: ByteArray): Boolean = false

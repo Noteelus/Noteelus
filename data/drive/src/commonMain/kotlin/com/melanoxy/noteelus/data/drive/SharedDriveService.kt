@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -256,7 +257,7 @@ class SharedDriveService(
             }
         }
         localContributionJob = scope.launch(context) {
-            driveDao.changes().drop(1).debounce(4.seconds).collect {
+            driveDao.changes().distinctUntilChanged().drop(1).debounce(4.seconds).collect {
                 if (!isHeld() && sharedDao.allSharedLinks().any { it.accessMode == SHARED_MODE_READ_WRITE }) {
                     syncAllSharedLinks()
                 }
@@ -1984,6 +1985,9 @@ class SharedDriveService(
     ): Long {
         val existing = existingFolderId?.let { sharedDao.folderById(it) }
         if (existing != null) {
+            if (existing.name == name && existing.position == position && existing.deletedAt == null) {
+                return existing.id
+            }
             sharedDao.updateFolderFromShared(existing.id, name, position, null, updatedAtMillis)
             return existing.id
         }
@@ -2007,6 +2011,9 @@ class SharedDriveService(
     ): Long {
         val existing = existingContainerId?.let { sharedDao.containerById(it) }
         if (existing != null) {
+            if (existing.name == name && existing.color == color && existing.deletedAt == null) {
+                return existing.id
+            }
             sharedDao.updateContainerFromShared(existing.id, name, color, null, updatedAtMillis)
             return existing.id
         }
@@ -2070,6 +2077,12 @@ class SharedDriveService(
                 return existing.id to applied
             }
             val target = mergeExisting?.invoke(existing) ?: MergedNoteFields(title, content, updatedAtMillis)
+            if (existing.content == target.content && existing.title == target.title &&
+                existing.folderId == folderId && existing.containerId == containerId &&
+                existing.position == position && existing.deletedAt == null
+            ) {
+                return existing.id to true
+            }
             val previousContent = existing.content
             sharedDao.updateNoteFromShared(
                 id = existing.id,

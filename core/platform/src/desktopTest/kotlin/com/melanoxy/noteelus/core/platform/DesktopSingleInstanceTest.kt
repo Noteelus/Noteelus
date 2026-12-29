@@ -6,10 +6,13 @@ import java.io.File
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -86,5 +89,77 @@ class DesktopSingleInstanceTest {
 
         assertFalse(ipcFile.exists())
         assertFalse(tryForwardToRunningInstance(ipcFile, listOf(fileA)))
+    }
+
+    @Test
+    fun acceptLoopBacksOffOnPersistentSocketFailureAndClosesQuickly() {
+        val ipcFile = File(tempDir.root, "backoff.ipc")
+        val acceptAttempts = AtomicInteger(0)
+        val firstAttemptLatch = CountDownLatch(1)
+        val stubSocket = object : ServerSocket() {
+            @Volatile
+            private var closed = false
+
+            override fun getLocalPort(): Int = 45_678
+            override fun isClosed(): Boolean = closed
+            override fun close() {
+                closed = true
+            }
+
+            override fun accept(): Socket {
+                acceptAttempts.incrementAndGet()
+                firstAttemptLatch.countDown()
+                throw SocketException("Too many open files")
+            }
+        }
+
+        val server = DesktopSingleInstanceServer(ipcFile, onIncoming = {}, serverSocket = stubSocket)
+        assertTrue(firstAttemptLatch.await(1, TimeUnit.SECONDS))
+        Thread.sleep(275)
+        val countAfterWindow = acceptAttempts.get()
+        // With 50ms, 100ms, 150ms... backoff, ~275ms yields <= 5 attempts (never thousands in a spin-loop).
+        assertTrue(
+            countAfterWindow in 2..6,
+            "Expected bounded accept attempts during 275ms backoff, got $countAfterWindow",
+        )
+
+        val closeStartNs = System.nanoTime()
+        server.close()
+        val closeElapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - closeStartNs)
+        assertTrue(closeElapsedMs < 500, "close() should interrupt backoff quickly, took ${closeElapsedMs}ms")
+        assertTrue(stubSocket.isClosed)
+        assertFalse(ipcFile.exists())
+    }
+
+    @Test
+    fun acceptLoopRecoversFromTransientFailuresAndDeliversIncomingFiles() {
+        val ipcFile = File(tempDir.root, "recover.ipc")
+        val fileA = File(tempDir.root, "recovered.md").apply { writeText("# ok") }
+        val received = AtomicReference<List<File>>(emptyList())
+        val deliveredLatch = CountDownLatch(1)
+        val realSocket = ServerSocket(0, 16, InetAddress.getLoopbackAddress())
+        val acceptCalls = AtomicInteger(0)
+        val delegateSocket = object : ServerSocket() {
+            override fun getLocalPort(): Int = realSocket.localPort
+            override fun isClosed(): Boolean = realSocket.isClosed
+            override fun close() = realSocket.close()
+            override fun accept(): Socket {
+                if (acceptCalls.incrementAndGet() <= 2) {
+                    throw SocketException("Temporary accept failure")
+                }
+                return realSocket.accept()
+            }
+        }
+
+        DesktopSingleInstanceServer(ipcFile, onIncoming = { incoming ->
+            received.set(incoming)
+            deliveredLatch.countDown()
+        }, serverSocket = delegateSocket).use {
+            // Wait long enough for the 2 transient failures (50ms + 100ms backoff) to recover into realSocket.accept().
+            Thread.sleep(250)
+            assertTrue(tryForwardToRunningInstance(ipcFile, listOf(fileA)))
+            assertTrue(deliveredLatch.await(2, TimeUnit.SECONDS))
+            assertEquals(listOf(fileA.absoluteFile), received.get())
+        }
     }
 }

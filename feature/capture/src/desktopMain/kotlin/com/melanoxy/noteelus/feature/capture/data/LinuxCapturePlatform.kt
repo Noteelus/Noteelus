@@ -34,7 +34,6 @@ class LinuxCapturePlatform : ForwardingVideoCapturePlatform {
     private var recTrayImg: java.awt.Image? = null
     @Volatile
     private var lastAnchor: TrayAnchorRect? = null
-    private val seqCounter = AtomicLong(1L)
     private val activeRecordings = ConcurrentHashMap<Long, Process>()
     private val nextRecId = AtomicLong(1L)
 
@@ -110,8 +109,10 @@ class LinuxCapturePlatform : ForwardingVideoCapturePlatform {
         runCatching { SystemTray.getSystemTray().remove(existing) }
     }
 
+    override val hasClipboardSequenceNumber: Boolean = false
+
     // Linux AWT polling falls back to checking clipboard flavors directly inside ClipboardHistoryMonitor
-    override fun getClipboardSequenceNumber(): Long = seqCounter.getAndIncrement()
+    override fun getClipboardSequenceNumber(): Long = 0L
 
     override fun isClipboardConcealed(): Boolean {
         val marker = concealedMarker ?: return false
