@@ -10,11 +10,16 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -228,5 +233,39 @@ class DriveBackgroundSyncTest {
 
         sync.flush()
         assertEquals(1, afterSyncCalls, "no-op flush must not trigger onAfterSync")
+    }
+
+    @Test
+    fun concurrentBackgroundFlushesDoNotLivelockInFinishFilesPasses() = runBlocking {
+        val drive = FakeDrive()
+        val storage = InMemoryFileStorageManager()
+        val picture = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+        storage.saveFileNamed(picture, ByteArray(256) { it.toByte() })
+        val (sync, repo, db) = createSync(drive = drive, storage = storage, filesAfterNotes = true)
+        val folderId = repo.createFolder(FolderEntity(name = "Folder"))
+        db.noteDao().insertLast(NoteEntity(folderId = folderId, title = "Note", content = "![pic]($picture)"))
+
+        assertEquals(BackgroundSyncOutcome.Done, sync.flushForBackground(includeFiles = true))
+
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        drive.beforeAnswer = { _, _ ->
+            if (entered.complete(Unit)) release.await()
+        }
+
+        val holder = async(Dispatchers.Default) { sync.syncFilesNow() }
+        withTimeout(5.seconds) { entered.await() }
+
+        val callers = List(3) {
+            async(Dispatchers.Default) { sync.flushForBackground(includeFiles = true) }
+        }
+        delay(100)
+        release.complete(Unit)
+
+        val outcomes = withTimeout(5.seconds) {
+            holder.await()
+            callers.awaitAll()
+        }
+        assertEquals(List(3) { BackgroundSyncOutcome.Done }, outcomes)
     }
 }

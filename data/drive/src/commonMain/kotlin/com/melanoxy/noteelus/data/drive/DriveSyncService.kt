@@ -855,14 +855,14 @@ class DriveSyncService(
 
     private suspend fun finishFilesPasses() {
         if (files == null) return
-        while (filesAgain || filesOneAtATime.isLocked) {
+        do {
             filesOneAtATime.withLock {
-                while (filesAgain) {
+                while (filesAgain && !exitFlushing) {
                     filesAgain = false
                     filesPass(uploadsOnly = false)
                 }
             }
-        }
+        } while (filesAgain && !exitFlushing)
     }
 
     // One pass of the files now, once the one running is over. For the tests
