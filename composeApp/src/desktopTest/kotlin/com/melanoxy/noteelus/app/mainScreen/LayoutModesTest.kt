@@ -944,4 +944,45 @@ class LayoutModesTest {
         assertTrue(noteeManager.isCompositionScreenMaximizedStateFlow.value)
         assertFalse(noteeManager.isExplorerOpenStateFlow.value)
     }
+
+    @Test
+    fun windowsHeaderTrafficLightButtonsStayStationaryAndClickOnOuterEdge() = runBlocking {
+        keep(LayoutMode.Rendered)
+        app.noteeManager.restoreLayoutFrom(app.userPreferencesRepository)
+        val scene = launchOnTheNote()
+        scene.waitForTheScreenOf(LayoutMode.Rendered)
+        showTheAnimationsToTheEnd()
+
+        val maximizeMatcher = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
+        val foldPaneMatcher = withDescription(getString(Res.string.window_control_button_collapse_composition_screen))
+        val foldEditorMatcher = withDescription(getString(Res.string.tab_bar_collapse_editor))
+
+        val exitBefore = checkNotNull(scene.boundsOf(maximizeMatcher)) { "exit button missing in Rendered mode" }
+        scene.hoverAt(exitBefore.center.x, exitBefore.center.y)
+        showTheAnimationsToTheEnd()
+        val exitAfter = checkNotNull(scene.boundsOf(maximizeMatcher))
+        assertEquals(exitBefore.left, exitAfter.left, "exit button left shifted on hover")
+        assertEquals(exitBefore.width, exitAfter.width, "exit button width changed on hover")
+
+        // Click near the outer top-left edge of the hovered slot, which previously missed the inner Icon
+        scene.clickAt(exitAfter.left + 1f, exitAfter.top + 1f)
+        scene.waitForTheScreenOf(LayoutMode.Advanced)
+        showTheAnimationsToTheEnd()
+
+        val foldEditorBefore = checkNotNull(scene.boundsOf(foldEditorMatcher))
+        val foldPaneBefore = checkNotNull(scene.boundsOf(foldPaneMatcher))
+        val maximizeBefore = checkNotNull(scene.boundsOf(maximizeMatcher))
+        scene.hoverAt(maximizeBefore.center.x, maximizeBefore.center.y)
+        showTheAnimationsToTheEnd()
+        val foldEditorAfter = checkNotNull(scene.boundsOf(foldEditorMatcher))
+        val foldPaneAfter = checkNotNull(scene.boundsOf(foldPaneMatcher))
+        val maximizeAfter = checkNotNull(scene.boundsOf(maximizeMatcher))
+        assertEquals(foldEditorBefore.left, foldEditorAfter.left, "left sibling shifted when hovering maximize button")
+        assertEquals(foldPaneBefore.left, foldPaneAfter.left, "middle sibling shifted when hovering maximize button")
+        assertEquals(maximizeBefore.left, maximizeAfter.left, "maximize button shifted on hover")
+        assertEquals(maximizeBefore.width, maximizeAfter.width, "maximize button width changed on hover")
+
+        scene.clickAt(maximizeAfter.left + 1f, maximizeAfter.top + 1f)
+        scene.waitForTheScreenOf(LayoutMode.Rendered)
+    }
 }

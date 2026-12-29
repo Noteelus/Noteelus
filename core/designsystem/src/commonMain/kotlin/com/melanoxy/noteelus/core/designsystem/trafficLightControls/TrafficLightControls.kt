@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 
@@ -25,13 +27,20 @@ fun TrafficLightControls(
                 .wrapContentWidth(),
         ) {
             buttons.forEach { button ->
-                WindowControlButton(
-                    color = button.color,
-                    colorHover = button.colorHover,
-                    iconImageVector = button.iconImageVector,
-                    contentDescription = stringResource(button.contentDescriptionResourceId),
-                    onClick = button.onClick
-                )
+                key(button.contentDescriptionResourceId) {
+                    NoteeTooltip(
+                        modifier = Modifier.fillMaxHeight(),
+                        labelResourceId = button.contentDescriptionResourceId,
+                    ) {
+                        WindowControlButton(
+                            color = button.color,
+                            colorHover = button.colorHover,
+                            iconImageVector = button.iconImageVector,
+                            contentDescription = stringResource(button.contentDescriptionResourceId),
+                            onClick = button.onClick,
+                        )
+                    }
+                }
             }
         }
     }

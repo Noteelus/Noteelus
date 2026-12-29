@@ -1048,6 +1048,25 @@ class CompositionViewModel(
 
     }
 
+    private fun windowControlButtonsFor(
+        isMaximized: Boolean,
+        isEditorFolded: Boolean,
+    ): List<WindowControlButtonStateItem> = when {
+        isMaximized -> windowControlButtonListInitial.filter {
+            it.contentDescriptionResourceId == Res.string.window_control_button_maximize_minimize_composition_screen
+        }.map {
+            it.copy( // only one remaining
+                iconImageVector = NoteeIconPack.MinimizeTraffic,
+                color = TitaniumGrayColor,
+                colorHover = Color(0xFFFF5F57)
+            )
+        }
+        isEditorFolded -> windowControlButtonListInitial.filterNot {
+            it.contentDescriptionResourceId == Res.string.tab_bar_collapse_editor
+        }
+        else -> windowControlButtonListInitial
+    }
+
     // Esc on the desktop. It only leaves: a second Esc before the screen follows must not come back
     private fun onLeaveFullScreen() {
         if (noteeManager.isCompositionScreenMaximizedStateFlow.value) {
@@ -1548,30 +1567,14 @@ class CompositionViewModel(
         windowControlButtonsStateFlow = combine(
             noteeManager.isCompositionScreenMaximizedStateFlow,
             noteeManager.isFirstScreenToFoldStateFlow,
-        ) { isMaximized, isEditorFolded ->
-
-            windowControlButtonListInitial.let { windowControlButtonStateItems ->
-
-                when {
-                    isMaximized -> windowControlButtonStateItems.filter {
-                        it.contentDescriptionResourceId == Res.string.window_control_button_maximize_minimize_composition_screen
-                    }.map {
-                        it.copy( // only one remaining
-                            iconImageVector = NoteeIconPack.MinimizeTraffic,
-                            color = TitaniumGrayColor,
-                            colorHover = Color(0xFFFF5F57)
-                        )
-                    }
-                    isEditorFolded -> windowControlButtonStateItems.filterNot {
-                        it.contentDescriptionResourceId == Res.string.tab_bar_collapse_editor
-                    }
-                    else -> windowControlButtonStateItems
-                }
-
-            }
-
-        }.stateIn(
-            viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
+            ::windowControlButtonsFor,
+        ).stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            windowControlButtonsFor(
+                noteeManager.isCompositionScreenMaximizedStateFlow.value,
+                noteeManager.isFirstScreenToFoldStateFlow.value,
+            ),
         ),
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
         isEditorFoldedStateFlow = combine(
