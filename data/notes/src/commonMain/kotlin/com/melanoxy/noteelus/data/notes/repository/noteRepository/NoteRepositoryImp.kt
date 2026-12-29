@@ -727,8 +727,8 @@ class NoteRepositoryImp(
         return noteEditorSession.createNewNote(selectedFolderId)
     }
 
-    override suspend fun createNewNote(place: NotePlace): Long {
-        return noteEditorSession.createNewNote(place)
+    override suspend fun createNewNote(place: NotePlace, title: String?): Long {
+        return noteEditorSession.createNewNote(place, title)
     }
 
     override suspend fun defaultNotePlaceInActiveSpace(createFolderIfEmpty: Boolean): NotePlace? {

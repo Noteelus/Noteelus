@@ -64,14 +64,17 @@ import com.melanoxy.noteelus.data.notes.repository.noteRepository.openNoteSiblin
 import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.platform.NoteeManager
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButtonBox
+import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.icons.noteIconVector
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.core.designsystem.theme.DefaultPadding
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -80,6 +83,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.SmallPadding
 import com.melanoxy.noteelus.core.common.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -91,8 +95,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.action_item_new_note
+import com.melanoxy.noteelus.core.resources.dialog_box_confirm_button
 import com.melanoxy.noteelus.core.resources.dialog_box_confirm_delete
 import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
+import com.melanoxy.noteelus.core.resources.dialog_box_hint_note_name
 import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_note
 import com.melanoxy.noteelus.core.resources.dialog_box_title_delete_note
 import com.melanoxy.noteelus.core.resources.explorer_tool_delete
@@ -168,14 +174,36 @@ class PaneNoteHeaderController(
         }
     }
 
-    fun createNewNoteInCurrentPlace() {
+    fun createNewNoteInCurrentPlace(promptForTitle: Boolean = false) {
         val state = noteEditorSession.editorStateFlow.value
         val place = state.place ?: return
         val noteId = state.noteId
         if (noteId != null && noteId in noteEditorSession.readOnlyNoteIds()) return
-        scope.launch {
-            noteRepository.createNewNote(place)
+        if (!promptForTitle) {
+            scope.launch {
+                noteRepository.createNewNote(place)
+            }
+            return
         }
+        val noteNameMutableStateFlow = MutableStateFlow("")
+        noteeManager.triggerNoteeDialogBox(
+            noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                topCenterImageVector = NoteeIconPack.FilePlus2,
+                dialogTitleResourceId = Res.string.action_item_new_note,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_button,
+                onConfirmation = {
+                    val chosenTitle = noteNameMutableStateFlow.value.trim().ifEmpty { null }
+                    noteRepository.createNewNote(place, title = chosenTitle)
+                },
+                additionalContent = {
+                    NoteeOutlinedTextField(
+                        textFieldValueMutableStateFlow = noteNameMutableStateFlow,
+                        labelResourceId = Res.string.dialog_box_hint_note_name,
+                    )
+                },
+            )
+        )
     }
 
     fun canRenameCurrentNote(): Boolean {
@@ -443,7 +471,7 @@ fun RowScope.PaneNoteHeader(
                                             icon = ActionbarIconPack.Plus,
                                             onClick = {
                                                 lastDismissMark = null
-                                                controller.createNewNoteInCurrentPlace()
+                                                controller.createNewNoteInCurrentPlace(promptForTitle = isTouch)
                                             },
                                         )
                                     )

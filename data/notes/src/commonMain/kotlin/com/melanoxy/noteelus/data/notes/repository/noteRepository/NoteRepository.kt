@@ -164,7 +164,7 @@ interface NoteRepository {
     val noteEditorSession: NoteEditorSession
     fun provideEditorThemeForNote(): CodeTheme
     suspend fun createNewNote(folderId: Long):Long
-    suspend fun createNewNote(place: NotePlace): Long
+    suspend fun createNewNote(place: NotePlace, title: String? = null): Long
     // Resolves a default writable place (first plain folder, else first plain container, else a
     // newly created "Notes" folder) inside the active Space when no note or folder is selected yet.
     suspend fun defaultNotePlaceInActiveSpace(createFolderIfEmpty: Boolean = true): NotePlace? = null

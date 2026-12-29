@@ -62,6 +62,7 @@
 
 <!-- DIALOG BOX -->
     <string name="dialog_box_hint_folder_name">Nom du dossier</string>
+    <string name="dialog_box_hint_note_name">Nom de la note</string>
     <string name="dialog_box_dismiss_button">Annuler</string>
     <string name="dialog_box_title_create_new_folder">Nouveau dossier</string>
     <string name="dialog_box_title_edit_explorer_element_name">Renommer l'élément</string>

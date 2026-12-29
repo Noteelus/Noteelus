@@ -44,6 +44,7 @@
     <string name="dialog_box_dismiss_button">Отмена</string>
     <string name="dialog_box_title_create_new_folder">Создать папку</string>
     <string name="dialog_box_hint_folder_name">Название папки</string>
+    <string name="dialog_box_hint_note_name">Название заметки</string>
     <string name="dialog_box_title_edit_explorer_element_name">Переименовать</string>
     <string name="dialog_box_hint_rename_explorer_element">Новое название</string>
     <string name="dialog_box_title_add_files">Прикрепить файлы</string>

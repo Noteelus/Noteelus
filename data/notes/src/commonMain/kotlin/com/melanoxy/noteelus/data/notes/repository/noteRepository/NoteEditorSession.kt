@@ -1064,14 +1064,15 @@ class NoteEditorSession(
     suspend fun createNewNote(folderId: Long): Long = createNewNote(NotePlace.Folder(folderId))
 
     // A draft becomes the new note, otherwise the new note starts empty and replaces the open one
-    suspend fun createNewNote(place: NotePlace): Long {
+    suspend fun createNewNote(place: NotePlace, title: String? = null): Long {
         return inOrder {
             val open = editorStateFlow.value
+            val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() }
             if (sealed.isLocked(place)) {
                 // Nothing goes into a locked container: the note open stays
                 open.noteId ?: -1L
             } else if (sealed.isKeychain(place)) {
-                val entryTitle = "Entry ${notesOf(place).size + 1}"
+                val entryTitle = cleanTitle ?: "Entry ${notesOf(place).size + 1}"
                 val initial = com.melanoxy.noteelus.data.notes.keychain.KeychainCodec.encode(
                     com.melanoxy.noteelus.data.notes.keychain.KeychainEntry(
                         kind = com.melanoxy.noteelus.data.notes.keychain.KeychainEntryKind.LOGIN,
@@ -1082,9 +1083,9 @@ class NoteEditorSession(
                 saveReplacedOrRestore(swapTo(place, note))
                 note.id
             } else if (open.noteId == null) {
-                adoptDraft(open, place)
+                adoptDraft(open, place, title = cleanTitle)
             } else {
-                val note = insertNote(place, content = "")
+                val note = insertNote(place, content = "", title = cleanTitle)
                 saveReplacedOrRestore(swapTo(place, note))
                 note.id
             }
@@ -1553,9 +1554,9 @@ class NoteEditorSession(
 
     // The buffer takes the new id unless it has moved on to another note in the meantime. Keys
     // typed during the insert stay in it, and the next save writes them
-    private suspend fun adoptDraft(draft: NoteEditorState, place: NotePlace, cleanText: String = draft.textFieldValue.text): Long {
+    private suspend fun adoptDraft(draft: NoteEditorState, place: NotePlace, cleanText: String = draft.textFieldValue.text, title: String? = null): Long {
         val text = cleanText
-        val note = insertNote(place, text)
+        val note = insertNote(place, text, title = title)
         noteIdAdopted = note.id
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == draft.bufferId) {

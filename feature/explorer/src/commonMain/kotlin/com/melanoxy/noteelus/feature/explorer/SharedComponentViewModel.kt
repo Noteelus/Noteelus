@@ -381,6 +381,7 @@ import com.melanoxy.noteelus.core.resources.dialog_box_confirm_button
 import com.melanoxy.noteelus.core.resources.dialog_box_confirm_delete
 import com.melanoxy.noteelus.core.resources.dialog_box_dismiss_button
 import com.melanoxy.noteelus.core.resources.dialog_box_hint_folder_name
+import com.melanoxy.noteelus.core.resources.dialog_box_hint_note_name
 import com.melanoxy.noteelus.core.resources.dialog_box_hint_rename_explorer_element
 import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_folder
 import com.melanoxy.noteelus.core.resources.dialog_box_text_delete_note
@@ -1770,8 +1771,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
                         ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
 
                     if (place != null) {
-                        noteRepository.createNewNote(place)
-                        closeDrawer()
+                        createNewNoteAt(place)
                     } else {
                         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
                     }
@@ -1780,8 +1780,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             is ActionBarAction.CreateNewNoteIn -> {
                 closeAgenda()
                 closeNotesMap()
-                viewModelScope.launch { noteRepository.createNewNote(actionBarAction.place) }
-                closeDrawer()
+                createNewNoteAt(actionBarAction.place)
             }
             ActionBarAction.CreateNewWhiteboard -> {
                 closeAgenda()
@@ -4779,6 +4778,36 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             } ?: return@launch
             explorerElementSelectedMutableStateFlow.value = copy
         }
+    }
+
+    private fun createNewNoteAt(place: NotePlace) {
+        if (isDesktop) {
+            viewModelScope.launch {
+                noteRepository.createNewNote(place)
+                closeDrawer()
+            }
+            return
+        }
+        val noteNameMutableStateFlow = MutableStateFlow("")
+        noteeManager.triggerNoteeDialogBox(
+            noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                topCenterImageVector = NoteeIconPack.FilePlus2,
+                dialogTitleResourceId = Res.string.action_item_new_note,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_button,
+                onConfirmation = {
+                    val chosenTitle = noteNameMutableStateFlow.value.trim().ifEmpty { null }
+                    noteRepository.createNewNote(place, title = chosenTitle)
+                    closeDrawer()
+                },
+                additionalContent = {
+                    NoteeOutlinedTextField(
+                        textFieldValueMutableStateFlow = noteNameMutableStateFlow,
+                        labelResourceId = Res.string.dialog_box_hint_note_name,
+                    )
+                },
+            )
+        )
     }
 
     private fun createWhiteboardNote(explicitPlace: NotePlace?) {

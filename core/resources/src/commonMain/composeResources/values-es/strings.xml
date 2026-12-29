@@ -44,6 +44,7 @@
     <string name="dialog_box_dismiss_button">Cancelar</string>
     <string name="dialog_box_title_create_new_folder">Crear nueva carpeta</string>
     <string name="dialog_box_hint_folder_name">Nombre de la carpeta</string>
+    <string name="dialog_box_hint_note_name">Nombre de la nota</string>
     <string name="dialog_box_title_edit_explorer_element_name">Editar nombre</string>
     <string name="dialog_box_hint_rename_explorer_element">Nuevo nombre</string>
     <string name="dialog_box_title_add_files">Adjuntar archivo(s)</string>

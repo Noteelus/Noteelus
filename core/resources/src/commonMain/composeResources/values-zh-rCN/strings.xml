@@ -44,6 +44,7 @@
     <string name="dialog_box_dismiss_button">取消</string>
     <string name="dialog_box_title_create_new_folder">新建文件夹</string>
     <string name="dialog_box_hint_folder_name">文件夹名称</string>
+    <string name="dialog_box_hint_note_name">笔记名称</string>
     <string name="dialog_box_title_edit_explorer_element_name">修改名称</string>
     <string name="dialog_box_hint_rename_explorer_element">新名称</string>
     <string name="dialog_box_title_add_files">添加文件</string>
