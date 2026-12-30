@@ -100,7 +100,7 @@ SideStore garde votre identifiant Apple et son mot de passe dans le trousseau de
 
 ### 3.3 Ajouter Noteelus
 
-La source de Noteelus n'est **pas encore en ligne**. Une fois publiée, son adresse ne changera plus (SideStore reconnaît une source à son adresse) :
+La source de Noteelus est en ligne. Son adresse ne changera plus (SideStore reconnaît une source à son adresse) :
 
 ```text
 https://noteelus.github.io/ios/source.json

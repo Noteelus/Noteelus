@@ -1,0 +1,37 @@
+{
+  "name": "Noteelus",
+  "identifier": "io.github.noteelus.source",
+  "subtitle": "Notes in plain text, on your own devices",
+  "description": "Noteelus keeps your notes as plain text on your device: an editor on one side, the note as it reads on the other, with folders, an agenda, whiteboards and optional Google Drive sync.",
+  "iconURL": "https://noteelus.github.io/assets/icon-256.png",
+  "website": "https://noteelus.github.io",
+  "apps": [
+    {
+      "name": "Noteelus",
+      "bundleIdentifier": "com.melanoxy.noteelus.Noteelus",
+      "developerName": "Noteelus",
+      "subtitle": "Notes in plain text, on your own devices",
+      "localizedDescription": "Noteelus keeps your notes as plain text on your device: an editor on one side, the note as it reads on the other, with folders, an agenda, whiteboards and optional Google Drive sync.",
+      "iconURL": "https://noteelus.github.io/assets/icon-256.png",
+      "versions": [
+        {
+          "version": "1.0.322",
+          "buildVersion": "323",
+          "date": "2026-12-30",
+          "localizedDescription": "• Visual-first Comic Series Detail view: full-bleed blurred hero banner with a proportional Continue button and inline progress pill, adaptive 3D cover grid by default with a Grid | List switcher, de-duplicated volume captions, and hover quick actions (favorite and edit metadata).\n• SideStore wireless iOS/iPadOS source: published https://noteelus.github.io/ios/source.json alongside an unsigned .ipa release asset for cable-free updates and renewals via SideStore or AltStore.",
+          "downloadURL": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.322/Noteelus-1.0.322-ios-unsigned.ipa",
+          "size": 43347197,
+          "sha256": "342240cd5305fa3e0aed85b57e63cf452aba618828c71867bd0051dac591e21b",
+          "minOSVersion": "15.3"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryAddUsageDescription": "Noteelus saves the pictures and videos you share from a note to your photo library."
+        }
+      }
+    }
+  ],
+  "news": []
+}

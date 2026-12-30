@@ -8,6 +8,13 @@
   <updated>2026-12-30T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.322</id>
+    <title>Noteelus v1.0.322</title>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.322"/>
+    <summary type="text">- Visual-first Comic Series Detail view: full-bleed blurred hero banner with a proportional Continue button and inline progress pill, adaptive 3D cover grid by default with a Grid | List switcher, de-duplicated volume captions, and hover quick actions (favorite and edit metadata). - SideStore wireless iOS/iPadOS source: published https://noteelus.github.io/ios/source.json alongside an unsigned .ipa release asset for cable-free updates and renewals via SideStore or AltStore.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.321</id>
     <title>Noteelus v1.0.321</title>
     <updated>2026-12-30T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.296"/>
     <summary type="text">- Tablet mode: the bottom bar and its orange switch are gone. The rail of the panel stays at the left edge of the window, and its first button opens the list of notes and closes it. Beside a single pane the list is a card. Over the editor and the note it opens attached to the rail, as on a phone. - Tablet mode: going from the note to the editor or to both is quicker on a long note, and dragging the bar between them is smoother. - Tablet mode: the app could close when the list of notes moved beside the note. Fixed. - iPad, iPhone: a crash report you agree to send now says where in the app the c</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.295</id>
-    <title>Noteelus v1.0.295</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.295"/>
-    <summary type="text">- Mac, Windows, Linux: closing Noteelus while the smart search is still reading notes or pictures no longer crashes the app.</summary>
   </entry>
 </feed>
