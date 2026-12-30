@@ -249,10 +249,12 @@ fun ComicLibraryWorkspace(
             }
     }
     val comicLanManager = remember(koin) { koin.getOrNull<ComicLanLibraryManager>() }
+    val continueIgnoreStore = remember(koin) { koin.getOrNull<ComicContinueIgnoreStore>() }
     val lanAvailableKeys by (externalStore?.lanAvailableKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
     val lanServerState by (comicLanManager?.serverState ?: remember { MutableStateFlow(com.melanoxy.noteelus.data.lan.ComicLanServerState()) }).collectAsState()
     val lanClientState by (comicLanManager?.clientState ?: remember { MutableStateFlow(ComicLanClientState.Disconnected) }).collectAsState()
     val lanSavedEndpoint by (comicLanManager?.savedEndpoint ?: remember { MutableStateFlow(null) }).collectAsState()
+    val discoveredLanServers by (comicLanManager?.discoveredServers ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
 
     LaunchedEffect(comicLanManager) {
         comicLanManager?.autoConnectIfSaved()
@@ -304,8 +306,18 @@ fun ComicLibraryWorkspace(
     var externalRefreshMode by remember(preferences) {
         mutableStateOf(preferences?.loadExternalRefreshMode() ?: ComicExternalRefreshMode.ON_OPEN)
     }
-    var ignoredContinue by remember(preferences) {
+    var localIgnoredContinue by remember(preferences) {
         mutableStateOf(preferences?.loadContinueIgnored().orEmpty())
+    }
+    val syncedIgnoredContinue by (continueIgnoreStore?.ignoredKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
+    val ignoredContinue = if (continueIgnoreStore != null) syncedIgnoredContinue else localIgnoredContinue
+    val updateIgnoredContinue: (Set<String>) -> Unit = { next ->
+        if (continueIgnoreStore != null) {
+            continueIgnoreStore.setIgnoredKeys(next)
+        } else {
+            localIgnoredContinue = next
+            preferences?.saveContinueIgnored(next)
+        }
     }
     var selectedContinue by remember(uiCache) {
         mutableStateOf(uiCache?.selectedContinueEntry)
@@ -571,10 +583,7 @@ fun ComicLibraryWorkspace(
         isLoading = workspaceIsLoading,
         sessionCache = uiCache,
         ignoredContinue = ignoredContinue,
-        onIgnoreContinueChange = { next ->
-            ignoredContinue = next
-            preferences?.saveContinueIgnored(next)
-        },
+        onIgnoreContinueChange = updateIgnoredContinue,
         selectedContinue = selectedContinue,
         onSelectedContinueChange = updateSelectedContinue,
         searchQuery = searchQuery,
@@ -982,13 +991,10 @@ fun ComicLibraryWorkspace(
                 resolveIgnoredContinueEntries(ignoredContinue, comicLibraryItems)
             },
             onUnignoreContinue = { key ->
-                val next = ignoredContinue - key
-                ignoredContinue = next
-                preferences?.saveContinueIgnored(next)
+                updateIgnoredContinue(ignoredContinue - key)
             },
             onRestoreIgnoredContinue = {
-                ignoredContinue = emptySet()
-                preferences?.saveContinueIgnored(emptySet())
+                updateIgnoredContinue(emptySet())
             },
             missingMetadataSeriesCount = missingMetadataTargets.size,
             checkedMetadataSeriesCount = checkedMetadataSeries.size,
@@ -1021,6 +1027,14 @@ fun ComicLibraryWorkspace(
             lanServerState = lanServerState,
             lanClientState = lanClientState,
             lanSavedEndpoint = lanSavedEndpoint,
+            discoveredLanServers = discoveredLanServers,
+            onStartLanDiscovery = comicLanManager?.let { mgr -> { mgr.startDiscovery() } },
+            onStopLanDiscovery = comicLanManager?.let { mgr -> { mgr.stopDiscovery() } },
+            onConnectDiscoveredLan = if (comicLanManager != null) {
+                { server, code ->
+                    scope.launch { comicLanManager.connectToDiscovered(server, code) }
+                }
+            } else null,
             onToggleLanServer = if (comicLanManager != null) {
                 { enabled ->
                     scope.launch { comicLanManager.setServerEnabled(enabled) }

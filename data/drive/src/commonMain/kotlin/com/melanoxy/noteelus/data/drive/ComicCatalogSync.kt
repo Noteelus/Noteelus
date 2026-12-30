@@ -113,3 +113,14 @@ interface ComicCatalogSyncBridge {
         mergedHash: String,
     ): Boolean
 }
+
+/**
+ * Bridge implemented by `ComicContinueIgnoreStore` (in `feature:comic`) so `data:drive` can sync
+ * excluded/hidden « Continue Reading » items inside `comics-state.json`.
+ */
+interface ComicContinueIgnoreSyncBridge {
+    suspend fun exportLocalContinueIgnored(): List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto>
+    suspend fun applyMergedContinueIgnored(
+        merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto>,
+    ): Boolean
+}

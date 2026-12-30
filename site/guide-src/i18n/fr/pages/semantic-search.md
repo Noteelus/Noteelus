@@ -21,11 +21,12 @@ Pour libérer la mémoire vive au repos, le moteur se décharge automatiquement 
 
 ## 2. Où fonctionne la recherche sémantique
 
-Une fois activée, la recherche par le sens complète la recherche par mots-clés sur cinq surfaces :
+Une fois activée, la recherche par le sens complète la recherche par mots-clés sur six surfaces :
 
 - **Recherche rapide (`⌘P` / `Ctrl+P`) et Explorateur** : les résultats exacts apparaissent instantanément, puis les notes et médias proches par le sens s'ajoutent avec un badge **Sémantique**, **Visuel** ou **Audio**. Les PDF correspondants affichent un badge de page (`p.N`) et s'ouvrent directement à cette page.
 - **Carte des notes (`⇧⌘G` / `Ctrl+Shift+G`)** : ouvrez l'icône de carte dans la barre latérale pour explorer vos notes et documents indexés sous forme de carte topographique en courbes de niveau, avec étiquettes de groupes, liens `::note`, vue radar Locale autour d'une note sélectionnée, concepts clés, notes les plus proches et blocs vectorisés.
 - **Bibliothèque Médias** : ouvrez la galerie **Médias** depuis la barre d'outils ou la barre latérale et décrivez le sujet d'une photo, d'une vidéo, d'un son ou d'un document PDF, ou choisissez un fichier, puis **Filtrer** et **Voir les similaires** ou **Exclure les similaires**.
+- **Bibliothèque BD** : indexez vos séries et albums seuls par histoire, thème et style de dessin (avec option pour inclure des planches intérieures) afin d'alimenter les recommandations **Dans le même esprit** et la recherche sémantique. Les vecteurs sont synchronisés en version compressée (`comic-semantic-index.nidx`) via Google Drive.
 - **Historique du presse-papiers (Maccy)** : recherchez par idée dans vos textes et captures copiés depuis la palette bureau (les vecteurs restent uniquement en local dans `clipboard-history/vectors.bin`, jamais sur Drive, et sont purgés dès la suppression d'un élément).
 - **Assistants IA (MCP)** : lorsque le serveur MCP local est activé, `search_notes` accepte les modes `hybrid` (par défaut), `lexical` et `semantic` avec les métadonnées `modality` et `page` pour les PDF, aux côtés de `find_similar_notes` et `search_attachments`.
 

@@ -31,6 +31,8 @@ La synchronisation avec Google Drive et Google Agenda est facultative. Lorsque v
 - **Un compte Google par Espace** : synchronisez **Personnel** avec votre Gmail personnel, **Travail** avec votre compte professionnel, et gardez un Espace privé strictement en **Local uniquement**.
 - **Connexion unique pour Agenda et Drive** : une seule connexion Google autorise à la fois Drive et Google Agenda (vous pouvez aussi ajouter des comptes dédiés à l'agenda). Les magnets, tâches, objectifs et notes épinglées se synchronisent en privé dans votre dossier Drive `Noteelus`.
 - **Protection contre les conflits** : si vous modifiez la même note hors ligne sur deux appareils, Noteelus conserve les deux versions au lieu d'écraser votre travail en silence.
+- **Bibliothèque BD et ordre de l'Explorateur** : progression de lecture, signets, métadonnées (`comics-state.json`), catalogue des dossiers externes (`comics-catalog.json`), vecteurs sémantiques BD (`comic-semantic-index.nidx`) et ordre manuel de l'Explorateur se synchronisent via votre Google Drive. Sur le même Wi-Fi, activez aussi le serveur LAN dans **Bibliothèque → Sources** pour diffuser vos BD vers iPad, Android ou un autre ordinateur.
+- **iOS et iPadOS via SideStore** : un `.ipa` non signé est publié avec la source SideStore `https://noteelus.github.io/ios/source.json` pour une installation sans fil.
 
 > [!tip] Déconnexion propre sur un seul appareil
 > Se déconnecter de Google Drive dans les Réglages ne déconnecte que cet appareil. Une option vous laisse choisir entre conserver vos notes locales sur l'appareil ou les retirer proprement.

@@ -712,4 +712,13 @@ class ComicLibraryModelsTest {
         progress = ComicCardProgress(currentPage = currentPage, pageCount = pageCount, isRead = isRead),
         lastReadAt = lastReadAt,
     )
+
+    @Test
+    fun matchesIgnoredExternalSeriesAcrossDifferentSourceIds() {
+        val ignored = setOf("series:src_mac_usb|bd/adulte/compilation")
+        assertTrue(isContinueKeyIgnored("series:src_mac_usb|bd/adulte/compilation", ignored))
+        assertTrue(isContinueKeyIgnored("series:src_ipad_cloud|bd/adulte/compilation", ignored))
+        assertTrue(!isContinueKeyIgnored("series:src_ipad_cloud|bd/autre", ignored))
+        assertTrue(!isContinueKeyIgnored("series:int|compilation", ignored))
+    }
 }

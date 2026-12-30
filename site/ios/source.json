@@ -15,6 +15,16 @@
       "iconURL": "https://noteelus.github.io/assets/icon-256.png",
       "versions": [
         {
+          "version": "1.0.344",
+          "buildVersion": "345",
+          "date": "2026-12-30",
+          "localizedDescription": "• LAN Comic Library streaming: host an external Comic Library over local Wi-Fi/LAN with a 6-digit access code so iPad, Android, and secondary desktop devices can browse covers and stream pages.\n• Multi-language comic metadata lookup and batch enrichment adapted to your app language.\n• Multimodal comic semantic search, debounced Google Drive sync, immediate semantic pull on opening Library, and synced manual Explorer order.\n• Infinite Continue Reading carousel, standalone album detail view, desktop keyboard navigation, refined 3D collector folder tiles, duplicate detector, and preserving read status when returning to page 1.",
+          "downloadURL": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.344/Noteelus-1.0.344-ios-unsigned.ipa",
+          "size": 44891320,
+          "sha256": "3b9dc0abdd8ef880a046f8a567205bf4bac9bef1bf22bfa2bcc623a5d87ecf7a",
+          "minOSVersion": "15.3"
+        },
+        {
           "version": "1.0.322",
           "buildVersion": "323",
           "date": "2026-12-30",
@@ -28,7 +38,8 @@
       "appPermissions": {
         "entitlements": [],
         "privacy": {
-          "NSPhotoLibraryAddUsageDescription": "Noteelus saves the pictures and videos you share from a note to your photo library."
+          "NSPhotoLibraryAddUsageDescription": "Noteelus saves the pictures and videos you share from a note to your photo library.",
+          "NSLocalNetworkUsageDescription": "Noteelus connects to your Noteelus Comic Library server over local Wi-Fi to browse and stream your comics."
         }
       }
     }

@@ -39,7 +39,8 @@ Note choice  →  Folder choice  →  Container choice  →  Space choice  →  
 
 - **127 Custom Note Icons**: Right-click any note (or its tab) and choose **Icon…** to assign an icon (wallet, globe, recipe, checklist, and more) with search across 8 categories.
 - **Favorites**: Bookmark notes you open often and filter the Explorer to Favorites with one click.
-- **Quick Command Palette (`⌘P` / `Ctrl+P`)**: Press [[⌘P]] on Mac (or [[Ctrl+P]] on Windows/Linux), or click the search bar at the top right, to search notes across all Spaces, open **Media**, create a new note, or open **Settings**.
+- **Quick Command Palette (`⌘P` / `Ctrl+P`)**: Press [[⌘P]] on Mac (or [[Ctrl+P]] on Windows/Linux), or click the search bar at the top right, to search notes and comics across all Spaces, open **Media** or **Library**, create a new note, or open **Settings**.
+- **Synced Manual Order**: Custom folder, container, and note order in the Explorer synchronizes across your devices via Google Drive.
 
 ::media{light="/assets/guide/guide-quick-palette.jpg?v=3" dark="/assets/guide/guide-quick-palette-dark.jpg?v=3" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces." caption="Press ⌘P (or Ctrl+P) to find notes across all Spaces or run quick actions."}
 

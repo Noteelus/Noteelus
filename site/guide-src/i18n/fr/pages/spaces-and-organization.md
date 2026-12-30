@@ -39,7 +39,8 @@ Choix Note  →  Choix Dossier  →  Choix Conteneur  →  Choix Espace  →  Pa
 
 - **127 icônes de note personnalisées** : faites un clic droit sur une note (ou son onglet) et choisissez **Icône…** pour lui attribuer une icône (portefeuille, globe, cuisine, tâches, etc.) avec recherche dans 8 catégories.
 - **Favoris** : ajoutez vos notes fréquentes aux favoris et filtrez l'Explorateur sur les favoris en un clic.
-- **Recherche rapide et commandes (`⌘P` / `Ctrl+P`)** : appuyez sur [[⌘P]] sur Mac (ou [[Ctrl+P]] sous Windows/Linux), ou cliquez sur la barre de recherche en haut à droite, pour chercher des notes dans tous vos Espaces, ouvrir **Médias**, créer une nouvelle note ou ouvrir les **Réglages**.
+- **Recherche rapide et commandes (`⌘P` / `Ctrl+P`)** : appuyez sur [[⌘P]] sur Mac (ou [[Ctrl+P]] sous Windows/Linux), ou cliquez sur la barre de recherche en haut à droite, pour chercher des notes et des BD dans tous vos Espaces, ouvrir **Médias** ou la **Bibliothèque**, créer une nouvelle note ou ouvrir les **Réglages**.
+- **Ordre manuel synchronisé** : votre ordre personnalisé des dossiers, conteneurs et notes dans l'Explorateur se synchronise entre vos appareils via Google Drive.
 
 ::media{light="/assets/guide/guide-quick-palette.jpg?v=3" dark="/assets/guide/guide-quick-palette-dark.jpg?v=3" alt="Palette de recherche rapide Noteelus effectuant une recherche dans les Espaces Personnel et Voyages." caption="Appuyez sur ⌘P (ou Ctrl+P) pour retrouver une note dans tous vos Espaces ou lancer des actions rapides."}
 

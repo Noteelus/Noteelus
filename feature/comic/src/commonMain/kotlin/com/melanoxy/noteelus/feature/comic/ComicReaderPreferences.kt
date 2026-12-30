@@ -1,9 +1,16 @@
 package com.melanoxy.noteelus.feature.comic
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
+import com.melanoxy.noteelus.data.drive.ComicContinueIgnoreSyncBridge
 import com.melanoxy.noteelus.data.lan.COMIC_LAN_DEFAULT_PORT
 import com.melanoxy.noteelus.data.lan.ComicLanEndpoint
 import com.melanoxy.noteelus.data.lan.generateComicLanAccessCode
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlin.time.Clock
 
 private const val KEY_LAYOUT_MODE = "comic.reader.layout_mode"
 private const val KEY_FIT_MODE = "comic.reader.fit_mode"
@@ -21,6 +28,7 @@ private const val KEY_LIBRARY_SORT_ORDER = "comic.library.sort_order"
 private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_refresh_mode"
 private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismissed"
 private const val KEY_LIBRARY_CONTINUE_IGNORED = "comic.library.continue_ignored"
+private const val KEY_LIBRARY_CONTINUE_IGNORED_SYNC = "comic.library.continue_ignored.sync"
 private const val KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES = "comic.library.semantic_interior_pages"
 private const val KEY_LIBRARY_SEMANTIC_AUTO_INDEX = "comic.library.semantic_auto_index"
 private const val KEY_LIBRARY_METADATA_CHECKED_SERIES = "comic.library.metadata_checked_series"
@@ -187,6 +195,12 @@ class ComicReaderPreferences(
         settings.setString(KEY_LIBRARY_CONTINUE_IGNORED, bounded)
     }
 
+    fun loadContinueIgnoredSyncJson(): String? =
+        settings.string(KEY_LIBRARY_CONTINUE_IGNORED_SYNC)?.takeIf { it.isNotBlank() }
+
+    fun saveContinueIgnoredSyncJson(json: String) =
+        settings.setString(KEY_LIBRARY_CONTINUE_IGNORED_SYNC, json)
+
     fun loadSemanticIncludeInteriorPages(): Boolean =
         settings.boolean(KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES) ?: false
 
@@ -300,5 +314,136 @@ class ComicReaderPreferences(
             hash *= 1099511628211L
         }
         return hash.toULong().toString(16)
+    }
+}
+
+private val comicContinueIgnoreJson = Json { ignoreUnknownKeys = true }
+
+/**
+ * Holds excluded/hidden « Continue Reading » entries with LWW timestamps and syncs them through
+ * Google Drive (`comics-state.json`) via [ComicContinueIgnoreSyncBridge].
+ */
+class ComicContinueIgnoreStore(
+    private val preferences: ComicReaderPreferences?,
+    private val clock: Clock = Clock.System,
+    private val onChanged: () -> Unit = {},
+) : ComicContinueIgnoreSyncBridge {
+
+    private val entriesState = MutableStateFlow(loadInitialEntries())
+    private val ignoredKeysState = MutableStateFlow(activeKeysOf(entriesState.value))
+    val ignoredKeys: StateFlow<Set<String>> = ignoredKeysState
+
+    private fun loadInitialEntries(): Map<String, ComicContinueIgnoreDto> {
+        val prefs = preferences ?: return emptyMap()
+        val map = LinkedHashMap<String, ComicContinueIgnoreDto>()
+        val syncedRaw = prefs.loadContinueIgnoredSyncJson()
+        if (syncedRaw != null) {
+            val decoded = runCatching {
+                comicContinueIgnoreJson.decodeFromString(
+                    ListSerializer(ComicContinueIgnoreDto.serializer()),
+                    syncedRaw,
+                )
+            }.getOrDefault(emptyList())
+            for (dto in decoded) {
+                if (dto.key.isNotBlank()) map[dto.key] = dto
+            }
+        }
+        val legacyKeys = prefs.loadContinueIgnored()
+        if (legacyKeys.isNotEmpty()) {
+            val now = clock.now().toEpochMilliseconds()
+            var migrated = false
+            for (key in legacyKeys) {
+                if (key !in map) {
+                    map[key] = ComicContinueIgnoreDto(
+                        key = key,
+                        ignored = true,
+                        updatedAt = now,
+                    )
+                    migrated = true
+                }
+            }
+            if (migrated) {
+                persistEntries(map, prefs)
+            }
+        }
+        return map
+    }
+
+    private fun activeKeysOf(map: Map<String, ComicContinueIgnoreDto>): Set<String> =
+        map.values.asSequence().filter { it.ignored }.map { it.key }.toCollection(LinkedHashSet())
+
+    private fun persistEntries(
+        map: Map<String, ComicContinueIgnoreDto>,
+        prefs: ComicReaderPreferences?,
+    ) {
+        if (prefs == null) return
+        val sorted = map.values.sortedBy { it.key }
+        val encoded = runCatching {
+            comicContinueIgnoreJson.encodeToString(
+                ListSerializer(ComicContinueIgnoreDto.serializer()),
+                sorted,
+            )
+        }.getOrNull()
+        if (encoded != null) prefs.saveContinueIgnoredSyncJson(encoded)
+        prefs.saveContinueIgnored(activeKeysOf(map))
+    }
+
+    fun setIgnoredKeys(next: Set<String>) {
+        val current = entriesState.value
+        val activeBefore = activeKeysOf(current)
+        if (next == activeBefore) return
+        val now = clock.now().toEpochMilliseconds()
+        val updated = LinkedHashMap(current)
+        for (added in next - activeBefore) {
+            if (added.isBlank()) continue
+            updated[added] = ComicContinueIgnoreDto(
+                key = added,
+                ignored = true,
+                updatedAt = now,
+            )
+        }
+        val removed = activeBefore - next
+        if (removed.isNotEmpty()) {
+            val removedSuffixes = removed.mapNotNull(::externalSeriesRelativeSuffix).toSet()
+            for (rem in removed) {
+                updated[rem] = ComicContinueIgnoreDto(
+                    key = rem,
+                    ignored = false,
+                    updatedAt = now,
+                )
+            }
+            if (removedSuffixes.isNotEmpty()) {
+                for ((k, dto) in current) {
+                    if (dto.ignored && externalSeriesRelativeSuffix(k) in removedSuffixes) {
+                        updated[k] = ComicContinueIgnoreDto(
+                            key = k,
+                            ignored = false,
+                            updatedAt = now,
+                        )
+                    }
+                }
+            }
+        }
+        entriesState.value = updated
+        ignoredKeysState.value = activeKeysOf(updated)
+        persistEntries(updated, preferences)
+        onChanged()
+    }
+
+    override suspend fun exportLocalContinueIgnored(): List<ComicContinueIgnoreDto> =
+        entriesState.value.values.sortedBy { it.key }
+
+    override suspend fun applyMergedContinueIgnored(
+        merged: List<ComicContinueIgnoreDto>,
+    ): Boolean {
+        val nextMap = LinkedHashMap<String, ComicContinueIgnoreDto>(merged.size)
+        for (dto in merged.sortedBy { it.key }) {
+            if (dto.key.isNotBlank()) nextMap[dto.key] = dto
+        }
+        if (nextMap == entriesState.value) return false
+        entriesState.value = nextMap
+        ignoredKeysState.value = activeKeysOf(nextMap)
+        persistEntries(nextMap, preferences)
+        return true
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -124,6 +125,10 @@ import com.melanoxy.noteelus.core.resources.comic_lan_client_offline
 import com.melanoxy.noteelus.core.resources.comic_lan_client_reconnect
 import com.melanoxy.noteelus.core.resources.comic_lan_client_refresh
 import com.melanoxy.noteelus.core.resources.comic_lan_client_title
+import com.melanoxy.noteelus.core.resources.comic_lan_discovery_item_summary
+import com.melanoxy.noteelus.core.resources.comic_lan_discovery_scanning
+import com.melanoxy.noteelus.core.resources.comic_lan_discovery_select
+import com.melanoxy.noteelus.core.resources.comic_lan_discovery_title
 import com.melanoxy.noteelus.core.resources.comic_lan_err_invalid_address
 import com.melanoxy.noteelus.core.resources.comic_lan_err_rate_limited
 import com.melanoxy.noteelus.core.resources.comic_lan_err_unreachable
@@ -134,10 +139,12 @@ import com.melanoxy.noteelus.core.resources.comic_lan_host_regenerate_code
 import com.melanoxy.noteelus.core.resources.comic_lan_host_running
 import com.melanoxy.noteelus.core.resources.comic_lan_host_toggle
 import com.melanoxy.noteelus.core.resources.comic_lan_host_waiting_folder
+import com.melanoxy.noteelus.core.resources.comic_lan_manual_entry_toggle
 import com.melanoxy.noteelus.core.resources.comic_lan_section_hint
 import com.melanoxy.noteelus.core.resources.comic_lan_section_title
 import com.melanoxy.noteelus.data.lan.ComicLanEndpoint
 import com.melanoxy.noteelus.data.lan.ComicLanServerState
+import com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
 import com.melanoxy.noteelus.core.resources.comic_sources_folders_section_hint
 import com.melanoxy.noteelus.core.resources.comic_sources_folders_section_title
@@ -205,6 +212,10 @@ internal fun ComicSourcesDialog(
     lanServerState: ComicLanServerState = ComicLanServerState(),
     lanClientState: ComicLanClientState = ComicLanClientState.Disconnected,
     lanSavedEndpoint: ComicLanEndpoint? = null,
+    discoveredLanServers: List<DiscoveredComicLanServer> = emptyList(),
+    onStartLanDiscovery: (() -> Unit)? = null,
+    onStopLanDiscovery: (() -> Unit)? = null,
+    onConnectDiscoveredLan: ((DiscoveredComicLanServer, String) -> Unit)? = null,
     onToggleLanServer: ((Boolean) -> Unit)? = null,
     onRegenerateLanCode: (() -> Unit)? = null,
     onConnectLan: ((String, String) -> Unit)? = null,
@@ -469,6 +480,14 @@ internal fun ComicSourcesDialog(
                     var codeInput by remember(lanSavedEndpoint?.accessCode) {
                         mutableStateOf(lanSavedEndpoint?.accessCode.orEmpty())
                     }
+                    var selectedServerId by remember { mutableStateOf<String?>(null) }
+                    var manualEntryExpanded by remember { mutableStateOf(false) }
+                    DisposableEffect(lanClientSupported, onStartLanDiscovery, onStopLanDiscovery) {
+                        if (lanClientSupported) onStartLanDiscovery?.invoke()
+                        onDispose {
+                            onStopLanDiscovery?.invoke()
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -677,43 +696,197 @@ internal fun ComicSourcesDialog(
                                             }
                                         }
                                     }
-                                    Row(
+                                    // Automatic Wi-Fi discovery (zero IP entry)
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        OutlinedTextField(
-                                            value = hostInput,
-                                            onValueChange = { hostInput = it },
-                                            singleLine = true,
-                                            placeholder = {
-                                                Text(
-                                                    text = stringResource(Res.string.comic_lan_client_host_hint),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    style = NoteeStyle().copy(fontSize = 11.5.sp),
-                                                )
-                                            },
-                                            textStyle = NoteeStyle().copy(fontSize = 12.sp, color = colors.text, fontFeatureSettings = "tnum"),
-                                            modifier = Modifier.weight(1.5f),
+                                        Text(
+                                            text = stringResource(Res.string.comic_lan_discovery_title),
+                                            color = colors.textMuted,
+                                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                                         )
-                                        OutlinedTextField(
-                                            value = codeInput,
-                                            onValueChange = { next ->
-                                                codeInput = next.filter { it in '0'..'9' }.take(6)
-                                            },
-                                            singleLine = true,
-                                            placeholder = {
-                                                Text(
-                                                    text = stringResource(Res.string.comic_lan_client_code_hint),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    style = NoteeStyle().copy(fontSize = 11.5.sp),
-                                                )
-                                            },
-                                            textStyle = NoteeStyle().copy(fontSize = 12.sp, color = colors.text, fontFeatureSettings = "tnum"),
-                                            modifier = Modifier.weight(1f),
+                                        if (discoveredLanServers.isEmpty()) {
+                                            Text(
+                                                text = stringResource(Res.string.comic_lan_discovery_scanning),
+                                                color = colors.textMuted,
+                                                style = NoteeStyle().copy(fontSize = 11.5.sp),
+                                            )
+                                        } else {
+                                            for (server in discoveredLanServers) {
+                                                val isSelected = selectedServerId == server.serverId
+                                                val peerShape = RoundedCornerShape(8.dp)
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(peerShape)
+                                                        .background(colors.cardBg)
+                                                        .border(
+                                                            1.dp,
+                                                            if (isSelected) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
+                                                            peerShape,
+                                                        )
+                                                        .clickable(role = Role.Button) {
+                                                            selectedServerId = if (isSelected) null else server.serverId
+                                                        }
+                                                        .pointerHoverIcon(PointerIcon.Hand)
+                                                        .padding(10.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    ) {
+                                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                            Text(
+                                                                text = server.serverName,
+                                                                color = colors.text,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                                                            )
+                                                            Text(
+                                                                text = stringResource(
+                                                                    Res.string.comic_lan_discovery_item_summary,
+                                                                    server.itemCount,
+                                                                    "${server.host}:${server.port}",
+                                                                ),
+                                                                color = colors.textMuted,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                style = NoteeStyle().copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+                                                            )
+                                                        }
+                                                        if (!isSelected) {
+                                                            Text(
+                                                                text = stringResource(Res.string.comic_lan_discovery_select),
+                                                                color = colors.accent,
+                                                                maxLines = 1,
+                                                                softWrap = false,
+                                                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                                            )
+                                                        }
+                                                    }
+                                                    if (isSelected) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                        ) {
+                                                            OutlinedTextField(
+                                                                value = codeInput,
+                                                                onValueChange = { next ->
+                                                                    codeInput = next.filter { it in '0'..'9' }.take(6)
+                                                                },
+                                                                singleLine = true,
+                                                                placeholder = {
+                                                                    Text(
+                                                                        text = stringResource(Res.string.comic_lan_client_code_hint),
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis,
+                                                                        style = NoteeStyle().copy(fontSize = 11.5.sp),
+                                                                    )
+                                                                },
+                                                                textStyle = NoteeStyle().copy(fontSize = 12.sp, color = colors.text, fontFeatureSettings = "tnum"),
+                                                                modifier = Modifier.weight(1f),
+                                                            )
+                                                            Button(
+                                                                onClick = {
+                                                                    if (onConnectDiscoveredLan != null) {
+                                                                        onConnectDiscoveredLan(server, codeInput)
+                                                                    } else {
+                                                                        onConnectLan("${server.host}:${server.port}", codeInput)
+                                                                    }
+                                                                },
+                                                                enabled = codeInput.length == 6,
+                                                                colors = ButtonDefaults.buttonColors(
+                                                                    containerColor = colors.accent,
+                                                                    contentColor = colors.onAccent,
+                                                                ),
+                                                                shape = RoundedCornerShape(CornerShapeInSize),
+                                                            ) {
+                                                                Text(
+                                                                    text = stringResource(Res.string.comic_lan_client_connect),
+                                                                    maxLines = 1,
+                                                                    softWrap = false,
+                                                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    TextButton(onClick = { manualEntryExpanded = !manualEntryExpanded }) {
+                                        Text(
+                                            text = stringResource(Res.string.comic_lan_manual_entry_toggle),
+                                            color = colors.textMuted,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                                         )
+                                    }
+
+                                    AnimatedVisibility(visible = manualEntryExpanded) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = hostInput,
+                                                    onValueChange = { hostInput = it },
+                                                    singleLine = true,
+                                                    placeholder = {
+                                                        Text(
+                                                            text = stringResource(Res.string.comic_lan_client_host_hint),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            style = NoteeStyle().copy(fontSize = 11.5.sp),
+                                                        )
+                                                    },
+                                                    textStyle = NoteeStyle().copy(fontSize = 12.sp, color = colors.text, fontFeatureSettings = "tnum"),
+                                                    modifier = Modifier.weight(1.5f),
+                                                )
+                                                OutlinedTextField(
+                                                    value = codeInput,
+                                                    onValueChange = { next ->
+                                                        codeInput = next.filter { it in '0'..'9' }.take(6)
+                                                    },
+                                                    singleLine = true,
+                                                    placeholder = {
+                                                        Text(
+                                                            text = stringResource(Res.string.comic_lan_client_code_hint),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            style = NoteeStyle().copy(fontSize = 11.5.sp),
+                                                        )
+                                                    },
+                                                    textStyle = NoteeStyle().copy(fontSize = 12.sp, color = colors.text, fontFeatureSettings = "tnum"),
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            Button(
+                                                onClick = { onConnectLan(hostInput, codeInput) },
+                                                enabled = hostInput.isNotBlank() && codeInput.length == 6,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = colors.accent,
+                                                    contentColor = colors.onAccent,
+                                                ),
+                                                shape = RoundedCornerShape(CornerShapeInSize),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(Res.string.comic_lan_client_connect),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                                )
+                                            }
+                                        }
                                     }
                                     if (st is ComicLanClientState.Error) {
                                         val errRes = when (st.reason) {
@@ -726,22 +899,6 @@ internal fun ComicSourcesDialog(
                                             text = stringResource(errRes),
                                             color = colors.error,
                                             style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                                        )
-                                    }
-                                    Button(
-                                        onClick = { onConnectLan(hostInput, codeInput) },
-                                        enabled = hostInput.isNotBlank() && codeInput.length == 6,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.accent,
-                                            contentColor = colors.onAccent,
-                                        ),
-                                        shape = RoundedCornerShape(CornerShapeInSize),
-                                    ) {
-                                        Text(
-                                            text = stringResource(Res.string.comic_lan_client_connect),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                         )
                                     }
                                 }

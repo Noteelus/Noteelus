@@ -21,11 +21,12 @@ To keep memory usage at zero when not searching or indexing, the local engine au
 
 ## 2. Where Semantic Search Works
 
-Once installed, semantic search works alongside exact keyword search across five places in Noteelus:
+Once installed, semantic search works alongside exact keyword search across six places in Noteelus:
 
 - **Quick Search (`⌘P` / `Ctrl+P`) & Explorer**: Exact keyword matches stay at the top for instant feedback, followed after a brief pause by meaning-based results tagged **Semantic**, **Visual**, or **Audio**. Matching PDFs display page badges (`p.N`) and jump straight to that page.
 - **Notes Map (`⇧⌘G` / `Ctrl+Shift+G`)**: Open the side-rail map icon to explore your indexed notes and documents as a topographic contour map with cluster labels, explicit `::note` links, a Local radar view around any selected note, key concepts, closest neighbors, and vectorized passages.
 - **Media Library**: Open the **Media** gallery from the toolbar or sidebar and describe what a photo, video, sound, or PDF contains, or select a file and choose **Filter**, then **Show similar files** or **Exclude similar files**.
+- **Comic Library**: Index comic series and standalone albums by story, theme, and artwork style (with optional interior pages) to power **In the same spirit** recommendations and semantic search in the Library. Vectors sync compressed as `comic-semantic-index.nidx` via Google Drive.
 - **Clipboard History (Maccy)**: Search previously copied text, links, file lists, and screenshots by idea inside the desktop clipboard palette (vectors stay in `clipboard-history/vectors.bin` only on that computer and are pruned immediately when items expire or are cleared).
 - **AI Assistants (MCP)**: When the local MCP server is active, `search_notes` supports `hybrid` (default), `lexical`, and `semantic` modes with `modality` and PDF `page` metadata, alongside `find_similar_notes` and `search_attachments`.
 

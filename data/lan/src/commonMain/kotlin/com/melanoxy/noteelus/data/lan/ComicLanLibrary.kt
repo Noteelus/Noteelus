@@ -7,8 +7,51 @@ import kotlinx.serialization.json.Json
 import kotlin.random.Random
 
 const val COMIC_LAN_DEFAULT_PORT = 41980
+const val COMIC_LAN_DISCOVERY_PORT = 41981
 const val COMIC_LAN_CODE_LENGTH = 6
 const val COMIC_LAN_HEADER_CODE = "X-Noteelus-Code"
+const val COMIC_LAN_BEACON_TYPE = "noteelus_comic_lan_v1"
+
+@Serializable
+data class ComicLanBeacon(
+    val type: String = COMIC_LAN_BEACON_TYPE,
+    val serverId: String,
+    val serverName: String,
+    val host: String,
+    val port: Int,
+    val itemCount: Int = 0,
+    val sourceCount: Int = 0,
+)
+
+data class DiscoveredComicLanServer(
+    val serverId: String,
+    val serverName: String,
+    val host: String,
+    val port: Int,
+    val itemCount: Int,
+    val sourceCount: Int,
+    val lastSeenAtMillis: Long,
+)
+
+interface ComicLanDiscovery {
+    val isSupported: Boolean
+    val discoveredServers: StateFlow<List<DiscoveredComicLanServer>>
+    fun startListening(selfServerId: () -> String)
+    fun stopListening()
+    fun startAdvertising(beaconProvider: () -> ComicLanBeacon?)
+    fun stopAdvertising()
+    fun notifyBeaconChanged()
+}
+
+object UnavailableComicLanDiscovery : ComicLanDiscovery {
+    override val isSupported: Boolean = false
+    override val discoveredServers: StateFlow<List<DiscoveredComicLanServer>> = MutableStateFlow(emptyList())
+    override fun startListening(selfServerId: () -> String) = Unit
+    override fun stopListening() = Unit
+    override fun startAdvertising(beaconProvider: () -> ComicLanBeacon?) = Unit
+    override fun stopAdvertising() = Unit
+    override fun notifyBeaconChanged() = Unit
+}
 
 internal val comicLanJson = Json {
     ignoreUnknownKeys = true

@@ -14,9 +14,11 @@ import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.decodeComicImageBitmap
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.data.lan.COMIC_LAN_DEFAULT_PORT
+import com.melanoxy.noteelus.data.lan.ComicLanBeacon
 import com.melanoxy.noteelus.data.lan.ComicLanCatalogPayload
 import com.melanoxy.noteelus.data.lan.ComicLanCatalogResult
 import com.melanoxy.noteelus.data.lan.ComicLanClient
+import com.melanoxy.noteelus.data.lan.ComicLanDiscovery
 import com.melanoxy.noteelus.data.lan.ComicLanEndpoint
 import com.melanoxy.noteelus.data.lan.ComicLanHost
 import com.melanoxy.noteelus.data.lan.ComicLanMetadataDto
@@ -25,6 +27,8 @@ import com.melanoxy.noteelus.data.lan.ComicLanPageDto
 import com.melanoxy.noteelus.data.lan.ComicLanPingResult
 import com.melanoxy.noteelus.data.lan.ComicLanServerProvider
 import com.melanoxy.noteelus.data.lan.ComicLanServerState
+import com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer
+import com.melanoxy.noteelus.data.lan.UnavailableComicLanDiscovery
 import com.melanoxy.noteelus.data.lan.generateComicLanAccessCode
 import com.melanoxy.noteelus.data.lan.parseComicLanHostPort
 import kotlinx.coroutines.CancellationException
@@ -83,6 +87,7 @@ class ComicLanLibraryManager(
     private val storage: FileStorageManager,
     private val host: ComicLanHost,
     private val client: ComicLanClient,
+    private val discovery: ComicLanDiscovery = UnavailableComicLanDiscovery,
     private val preferences: ComicReaderPreferences?,
     private val scope: CoroutineScope,
     private val deviceNameProvider: () -> String = { "Noteelus" },
@@ -93,6 +98,7 @@ class ComicLanLibraryManager(
     val hostSupported: Boolean get() = host.isSupported && access.isSupported
     val clientSupported: Boolean get() = client.isSupported
     val serverState: StateFlow<ComicLanServerState> get() = host.state
+    val discoveredServers: StateFlow<List<DiscoveredComicLanServer>> get() = discovery.discoveredServers
 
     private val _clientState = MutableStateFlow<ComicLanClientState>(ComicLanClientState.Disconnected)
     val clientState: StateFlow<ComicLanClientState> = _clientState.asStateFlow()
@@ -115,11 +121,73 @@ class ComicLanLibraryManager(
 
     private val openSessions = LinkedHashMap<String, CachedServerSession>()
 
+    init {
+        if (discovery.isSupported && clientSupported) {
+            scope.launch(IoDispatcher) {
+                discovery.discoveredServers.collect { peers ->
+                    val current = _clientState.value
+                    if (current is ComicLanClientState.Connected || current is ComicLanClientState.Connecting) {
+                        return@collect
+                    }
+                    val saved = _savedEndpoint.value ?: return@collect
+                    if (saved.serverName.isBlank()) return@collect
+                    val match = peers.firstOrNull {
+                        it.serverName.equals(saved.serverName, ignoreCase = true)
+                    } ?: return@collect
+                    if (match.host != saved.host || match.port != saved.port) {
+                        val updated = saved.copy(host = match.host, port = match.port, serverName = match.serverName)
+                        connectInternal(updated, persist = true, silentFailure = true)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startBeaconAdvertising() {
+        if (!discovery.isSupported) return
+        discovery.startAdvertising {
+            val st = host.state.value
+            if (!st.isRunning) return@startAdvertising null
+            ComicLanBeacon(
+                serverId = deviceIdProvider().ifBlank { "local" },
+                serverName = deviceNameProvider().ifBlank { "Noteelus" },
+                host = st.host ?: return@startAdvertising null,
+                port = st.port,
+                itemCount = st.itemCount,
+                sourceCount = st.sourceCount,
+            )
+        }
+    }
+
+    fun startDiscovery() {
+        if (!discovery.isSupported || !clientSupported) return
+        discovery.startListening(selfServerId = { deviceIdProvider().ifBlank { "local" } })
+    }
+
+    fun stopDiscovery() {
+        discovery.stopListening()
+    }
+
+    suspend fun connectToDiscovered(server: DiscoveredComicLanServer, accessCode: String): Boolean {
+        if (!clientSupported) return false
+        val cleanCode = accessCode.trim()
+        if (cleanCode.isEmpty()) return false
+        val endpoint = ComicLanEndpoint(
+            host = server.host,
+            port = server.port,
+            accessCode = cleanCode,
+            serverName = server.serverName,
+        )
+        return connectInternal(endpoint, persist = true, silentFailure = false)
+    }
+
     suspend fun startFromPreferences() {
         if (hostSupported && preferences?.loadLanServerEnabled() == true) {
             store.loadCached()
             val code = preferences.loadOrCreateLanAccessCode()
-            host.start(COMIC_LAN_DEFAULT_PORT, code, this)
+            if (host.start(COMIC_LAN_DEFAULT_PORT, code, this)) {
+                startBeaconAdvertising()
+            }
         }
         val saved = preferences?.loadLanClientEndpoint()
         _savedEndpoint.value = saved
@@ -145,8 +213,11 @@ class ComicLanLibraryManager(
         return if (enabled) {
             store.loadCached()
             val code = preferences?.loadOrCreateLanAccessCode() ?: generateComicLanAccessCode()
-            host.start(COMIC_LAN_DEFAULT_PORT, code, this)
+            val ok = host.start(COMIC_LAN_DEFAULT_PORT, code, this)
+            if (ok) startBeaconAdvertising()
+            ok
         } else {
+            discovery.stopAdvertising()
             host.stop()
             true
         }
@@ -163,6 +234,7 @@ class ComicLanLibraryManager(
         if (!host.state.value.isRunning) return
         val catalog = currentCatalog()
         host.notifyCatalogUpdated(catalog.entries.size, catalog.sources.size)
+        discovery.notifyBeaconChanged()
     }
 
     suspend fun connect(hostPortRaw: String, accessCode: String): Boolean {
@@ -359,6 +431,8 @@ class ComicLanLibraryManager(
     }
 
     fun shutdown() {
+        discovery.stopListening()
+        discovery.stopAdvertising()
         host.stop()
         closeIdleSessions()
     }

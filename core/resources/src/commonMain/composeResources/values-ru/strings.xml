@@ -2982,6 +2982,11 @@
     <string name="comic_lan_host_waiting_folder">Сервер активен · добавьте локальную папку</string>
     <string name="comic_lan_host_address">Адрес: %1$s</string>
     <string name="comic_lan_host_code">Код: %1$s</string>
+    <string name="comic_lan_discovery_title">Найдены в этой сети Wi-Fi</string>
+    <string name="comic_lan_discovery_scanning">Поиск библиотек Noteelus в локальной сети…</string>
+    <string name="comic_lan_discovery_item_summary">%1$d комиксов · %2$s</string>
+    <string name="comic_lan_discovery_select">Подключить</string>
+    <string name="comic_lan_manual_entry_toggle">Ввести адрес вручную</string>
     <string name="comic_lan_host_regenerate_code">Новый код</string>
     <string name="comic_lan_client_title">Подключиться к библиотеке в сети</string>
     <string name="comic_lan_client_host_hint">Адрес (напр. 192.168.1.42:41980)</string>

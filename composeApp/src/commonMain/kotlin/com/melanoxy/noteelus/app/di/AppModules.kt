@@ -292,6 +292,15 @@ val repositoryModule = module {
     }
     single {
         val koinScope = this
+        com.melanoxy.noteelus.feature.comic.ComicContinueIgnoreStore(
+            preferences = getOrNull<DeviceSettings>()?.let { com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it) },
+            onChanged = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleSync()
+            },
+        )
+    }
+    single {
+        val koinScope = this
         val lanTransport = koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.lan.LanTransport>()
         com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager(
             store = get(),
@@ -300,6 +309,7 @@ val repositoryModule = module {
             storage = get(),
             host = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableComicLanHost,
             client = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableComicLanClient,
+            discovery = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableComicLanDiscovery,
             preferences = getOrNull<DeviceSettings>()?.let { com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it) },
             scope = get(),
             deviceNameProvider = { lanTransport?.localDeviceName?.takeIf { it.isNotBlank() } ?: "Noteelus" },
@@ -313,6 +323,7 @@ val repositoryModule = module {
             database = get(),
             repository = get(),
             catalogBridge = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>(),
+            continueIgnoreBridge = get<com.melanoxy.noteelus.feature.comic.ComicContinueIgnoreStore>(),
             scope = get(),
         )
     }

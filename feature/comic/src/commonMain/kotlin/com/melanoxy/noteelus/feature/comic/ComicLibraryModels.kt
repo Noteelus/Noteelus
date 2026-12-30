@@ -919,6 +919,27 @@ internal fun continueBucketKeyOf(item: ComicLibraryItem): String? = if (item.isE
     if (series != null) "int|${series.lowercase()}" else null
 }
 
+internal fun externalSeriesRelativeSuffix(key: String): String? {
+    if (!key.startsWith("series:")) return null
+    val body = key.removePrefix("series:")
+    if (body.startsWith("int|")) return null
+    val pipe = body.indexOf('|')
+    if (pipe < 0) return null
+    return body.substring(pipe + 1).lowercase().takeIf { it.isNotEmpty() }
+}
+
+/**
+ * Matches a « Continue Reading » key against [ignoredKeys], supporting cross-source matching for
+ * external folders (`series:<sourceId>|<relDir>`) so hides sync across Mac USB, iPad cloud catalog,
+ * and LAN streaming even when source IDs differ.
+ */
+internal fun isContinueKeyIgnored(key: String, ignoredKeys: Set<String>): Boolean {
+    if (ignoredKeys.isEmpty()) return false
+    if (key in ignoredKeys) return true
+    val suffix = externalSeriesRelativeSuffix(key) ?: return false
+    return ignoredKeys.any { other -> externalSeriesRelativeSuffix(other) == suffix }
+}
+
 internal fun continueSelectionForItem(item: ComicLibraryItem): ContinueCarouselSelection {
     val bKey = continueBucketKeyOf(item)
     return ContinueCarouselSelection(
@@ -1024,7 +1045,7 @@ fun buildContinueReadingCarousel(
         }
         val id = "item:${item.storedName}"
         val ignoreKey = if (bKey != null && isMulti) "series:$bKey" else id
-        if (id in ignoredKeys || ignoreKey in ignoredKeys) continue
+        if (isContinueKeyIgnored(id, ignoredKeys) || isContinueKeyIgnored(ignoreKey, ignoredKeys)) continue
         val dismissedAt = dismissedAtByKey[id]
         if (dismissedAt != null && dismissedAt >= item.lastReadAt) continue
 
@@ -1062,7 +1083,7 @@ fun buildContinueReadingCarousel(
 
         val bucketLastReadAt = sorted.maxOf { it.lastReadAt }
         val id = "series:$bKey"
-        if (id in ignoredKeys) continue
+        if (isContinueKeyIgnored(id, ignoredKeys)) continue
         val dismissedAt = dismissedAtByKey[id]
         if (dismissedAt != null && dismissedAt >= bucketLastReadAt) continue
 
@@ -1143,7 +1164,13 @@ fun resolveIgnoredContinueEntries(
         when {
             key.startsWith("series:") -> {
                 val bKey = key.removePrefix("series:")
+                val suffix = externalSeriesRelativeSuffix(key)
                 val bucket = bucketsByKey[bKey]
+                    ?: if (suffix != null) {
+                        bucketsByKey.entries.firstOrNull { (bk, _) ->
+                            externalSeriesRelativeSuffix("series:$bk") == suffix
+                        }?.value
+                    } else null
                 if (bucket != null && bucket.items.isNotEmpty()) {
                     val sorted = bucket.items.sortedWith(ComicIssueComparator)
                     val cover = sorted.firstOrNull { !it.coverPosterPath.isNullOrBlank() }?.coverPosterPath

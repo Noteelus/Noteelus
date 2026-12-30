@@ -97,6 +97,13 @@ import com.melanoxy.noteelus.feature.notesmap.NotesMapFilterState
 import com.melanoxy.noteelus.feature.notesmap.NotesMapLabels
 import com.melanoxy.noteelus.feature.notesmap.NotesMapSpaceOption
 import com.melanoxy.noteelus.feature.notesmap.NotesMapViewMode
+import com.melanoxy.noteelus.feature.comic.ComicCardProgress
+import com.melanoxy.noteelus.feature.comic.ComicLibraryItem
+import com.melanoxy.noteelus.feature.comic.ComicLibraryScreen
+import com.melanoxy.noteelus.feature.comic.ComicReadingDirection
+import com.melanoxy.noteelus.core.platform.ComicBookMetadata
+import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.feature.settings.SemanticSettingsSection
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
@@ -2705,5 +2712,288 @@ class GuideCaptureTest {
 
         captureVariant("guide-charts.png", ThemeMode.Light, DarkBackground.Graphite)
         captureVariant("guide-charts-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+    }
+
+    @Test
+    fun captureComicLibraryGuide() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+        val outRoot = File("build/guide-raw").apply { mkdirs() }
+        val tmpCovers = File(outRoot, "_comic_covers").apply { mkdirs() }
+
+        fun makeRetroCover(
+            fileName: String,
+            topHex: Int,
+            bottomHex: Int,
+            accentHex: Int,
+            masthead: String,
+            subtitle: String,
+            issueLabel: String,
+            style: Int,
+        ): Pair<File, ImageBitmap> {
+            val w = 480
+            val h = 720
+            val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+            val g = img.createGraphics()
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+
+            val top = AwtColor(topHex)
+            val bottom = AwtColor(bottomHex)
+            val accent = AwtColor(accentHex)
+            g.paint = java.awt.GradientPaint(0f, 0f, top, 0f, h.toFloat(), bottom)
+            g.fillRect(0, 0, w, h)
+
+            // Layered retro comic poster artwork
+            when (style % 4) {
+                0 -> {
+                    // Sun/planet + orbital rings + silhouette horizon
+                    g.color = accent
+                    g.fillOval(110, 195, 260, 260)
+                    g.color = AwtColor(255, 248, 225, 190)
+                    g.fillOval(155, 240, 170, 170)
+                    g.stroke = java.awt.BasicStroke(6f)
+                    g.color = AwtColor(255, 255, 255, 180)
+                    g.drawOval(45, 290, 390, 88)
+                    g.color = AwtColor(12, 16, 26, 235)
+                    val poly = java.awt.Polygon(
+                        intArrayOf(0, 95, 165, 250, 330, 410, 480, 480, 0),
+                        intArrayOf(535, 450, 505, 430, 495, 445, 520, 720, 720),
+                        9,
+                    )
+                    g.fillPolygon(poly)
+                    g.color = accent
+                    g.fillRect(228, 385, 24, 195)
+                    g.fillPolygon(intArrayOf(222, 240, 258), intArrayOf(385, 345, 385), 3)
+                }
+                1 -> {
+                    // Diagonal noir city towers + rain beams
+                    g.color = AwtColor(255, 255, 255, 38)
+                    g.stroke = java.awt.BasicStroke(3f)
+                    for (i in -4..12) {
+                        g.drawLine(i * 55, 0, i * 55 - 160, h)
+                    }
+                    g.color = accent
+                    g.fillOval(305, 170, 110, 110)
+                    g.color = AwtColor(14, 18, 28, 245)
+                    val towers = listOf(
+                        intArrayOf(0, 410, 92, 310),
+                        intArrayOf(82, 350, 96, 370),
+                        intArrayOf(172, 285, 110, 435),
+                        intArrayOf(274, 380, 88, 340),
+                        intArrayOf(355, 315, 125, 405),
+                    )
+                    for (t in towers) g.fillRect(t[0], t[1], t[2], t[3])
+                    g.color = AwtColor(255, 214, 120, 215)
+                    for (t in towers) {
+                        for (wy in (t[1] + 24) until 680 step 34) {
+                            for (wx in (t[0] + 16) until (t[0] + t[2] - 18) step 22) {
+                                if ((wx + wy) % 3 == 0) g.fillRect(wx, wy, 10, 16)
+                            }
+                        }
+                    }
+                }
+                2 -> {
+                    // Desert dunes + twin moons + explorer silhouette
+                    g.color = AwtColor(255, 240, 200, 210)
+                    g.fillOval(285, 165, 120, 120)
+                    g.color = AwtColor(accent.red, accent.green, accent.blue, 190)
+                    g.fillOval(82, 215, 76, 76)
+                    g.color = AwtColor(180, 72, 42, 225)
+                    g.fillArc(-80, 420, 640, 380, 0, 180)
+                    g.color = AwtColor(68, 24, 18, 245)
+                    g.fillArc(90, 470, 560, 360, 0, 180)
+                    g.fillRect(0, 575, w, 145)
+                    g.color = AwtColor(255, 232, 185, 120)
+                    g.stroke = java.awt.BasicStroke(4f)
+                    g.drawArc(-80, 422, 640, 380, 20, 140)
+                }
+                else -> {
+                    // Graphic sci-fi starburst + visor/circle motif
+                    val cx = w / 2
+                    val cy = 380
+                    for (k in 0 until 16) {
+                        val a0 = Math.toRadians(k * 22.5)
+                        val a1 = Math.toRadians(k * 22.5 + 10.0)
+                        g.color = if (k % 2 == 0) AwtColor(255, 255, 255, 28) else AwtColor(accent.red, accent.green, accent.blue, 55)
+                        val tri = java.awt.Polygon(
+                            intArrayOf(cx, (cx + Math.cos(a0) * 520).toInt(), (cx + Math.cos(a1) * 520).toInt()),
+                            intArrayOf(cy, (cy + Math.sin(a0) * 520).toInt(), (cy + Math.sin(a1) * 520).toInt()),
+                            3,
+                        )
+                        g.fillPolygon(tri)
+                    }
+                    g.color = accent
+                    g.fillOval(115, 255, 250, 250)
+                    g.color = AwtColor(18, 22, 34, 235)
+                    g.fillRoundRect(150, 340, 180, 64, 32, 32)
+                    g.color = AwtColor(255, 255, 255, 185)
+                    g.fillRoundRect(168, 355, 92, 16, 8, 8)
+                }
+            }
+
+            // Masthead banner
+            g.color = AwtColor(10, 12, 18, 170)
+            g.fillRect(0, 0, w, 152)
+            g.color = accent
+            g.fillRect(0, 146, w, 6)
+
+            // Crisp issue pill
+            g.color = accent
+            g.fillRoundRect(24, 22, 72, 32, 10, 10)
+            g.color = AwtColor(15, 18, 24)
+            g.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 18)
+            g.drawString(issueLabel, 38, 44)
+
+            // Title & subtitle
+            g.color = AwtColor.WHITE
+            g.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 42)
+            g.drawString(masthead, 24, 98)
+            g.color = AwtColor(255, 255, 255, 215)
+            g.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 16)
+            g.drawString(subtitle, 26, 128)
+
+            // Crisp inner print frame
+            g.color = AwtColor(255, 255, 255, 70)
+            g.stroke = java.awt.BasicStroke(4f)
+            g.drawRect(8, 8, w - 16, h - 16)
+            g.dispose()
+
+            val file = File(tmpCovers, fileName)
+            ImageIO.write(img, "png", file)
+            return file to img.toComposeImageBitmap()
+        }
+
+        val covers = mapOf(
+            "odyssey1" to makeRetroCover("odyssey1.png", 0x102542, 0x264B7A, 0xFF8C42, "STAR ODYSSEY", "INTO THE NEBULA", "#01", 0),
+            "odyssey2" to makeRetroCover("odyssey2.png", 0x2B193D, 0x5C316E, 0xFFBE55, "STAR ODYSSEY", "RING OF ASH", "#02", 3),
+            "odyssey3" to makeRetroCover("odyssey3.png", 0x0E3B43, 0x1E6F78, 0xF7B267, "STAR ODYSSEY", "SOLAR DRIFT", "#03", 0),
+            "orbital1" to makeRetroCover("orbital1.png", 0x1B1F3B, 0x3D2C5E, 0xFF6B6B, "ORBITAL", "ZERO GRAVITY", "#01", 3),
+            "orbital2" to makeRetroCover("orbital2.png", 0x0D2C54, 0x1A5276, 0x73D2DE, "ORBITAL", "SILENT DOCK", "#02", 1),
+            "orbital3" to makeRetroCover("orbital3.png", 0x2C1627, 0x6B2D5C, 0xF4D35E, "ORBITAL", "RED HORIZON", "#03", 2),
+            "noir1" to makeRetroCover("noir1.png", 0x181A22, 0x353B48, 0xF5B700, "NIGHTFALL", "RAIN ON 5TH", "#01", 1),
+            "noir2" to makeRetroCover("noir2.png", 0x221E22, 0x4A3F55, 0xECA72C, "NIGHTFALL", "LAST METRO", "#02", 1),
+            "dune1" to makeRetroCover("dune1.png", 0x5C2C16, 0xB85D32, 0xFFE082, "SANDS", "TWIN SUNS", "#01", 2),
+            "dune2" to makeRetroCover("dune2.png", 0x3B1F2B, 0x8F403D, 0xFFC857, "SANDS", "SALT CITADEL", "#02", 2),
+            "atlas" to makeRetroCover("atlas.png", 0x0F3D3E, 0x1B6B6B, 0xF2A65A, "DEEP ATLAS", "TRENCH SEVEN", "OS", 0),
+            "ronin" to makeRetroCover("ronin.png", 0x2D142C, 0x801336, 0xEE4540, "NEON RONIN", "TOKYO 2099", "#04", 3),
+        )
+        val bitmapByPath = covers.values.associate { it.first.absolutePath to it.second }
+
+        fun demoItem(
+            key: String,
+            coverKey: String,
+            title: String,
+            series: String?,
+            issue: String?,
+            relPath: String,
+            page: Int,
+            pages: Int,
+            isRead: Boolean = false,
+            isFav: Boolean = false,
+            lastRead: Long = 0L,
+            year: Int = 2024,
+            isManga: Boolean = false,
+        ): ComicLibraryItem {
+            val coverFile = covers.getValue(coverKey).first
+            return ComicLibraryItem(
+                storedName = key,
+                path = coverFile.absolutePath,
+                fileName = relPath.substringAfterLast('/'),
+                displayCaption = title,
+                format = if (relPath.endsWith(".cbr")) ComicFormat.CBR else ComicFormat.CBZ,
+                sizeBytes = 42_000_000L,
+                isOnlineOnly = false,
+                isSealed = false,
+                sealedContainerUuid = null,
+                originLabel = "Comics",
+                noteTitleForGrouping = series,
+                coverPosterPath = coverFile.absolutePath,
+                progress = ComicCardProgress(
+                    currentPage = page,
+                    pageCount = pages,
+                    isRead = isRead,
+                    isFavorite = isFav,
+                    titleOverride = title,
+                    seriesOverride = series,
+                    issueNumberOverride = issue,
+                    readingDirectionOverride = if (isManga) ComicReadingDirection.RTL else ComicReadingDirection.LTR,
+                    yearOverride = year,
+                ),
+                lastReadAt = lastRead,
+                updatedAtMillis = lastRead.takeIf { it > 0L } ?: 1_735_000_000_000L,
+                comicInfo = ComicBookMetadata(
+                    title = title,
+                    series = series,
+                    number = issue,
+                    year = year,
+                    pageCount = pages,
+                ),
+                isExternal = true,
+                externalSourceId = "demo-comics",
+                externalRelativePath = relPath,
+            )
+        }
+
+        val demoItems = listOf(
+            // Subfolder 1: Sci-Fi Classics (2 nested folders -> 3D Collector Boxset tile)
+            demoItem("fp_odyssey_1", "odyssey1", "Into the Nebula", "Star Odyssey", "1", "Sci-Fi Classics/Star Odyssey/Star Odyssey 01.cbz", page = 28, pages = 52, isFav = true, lastRead = 1_735_600_000_000L, year = 2023),
+            demoItem("fp_odyssey_2", "odyssey2", "Ring of Ash", "Star Odyssey", "2", "Sci-Fi Classics/Star Odyssey/Star Odyssey 02.cbz", page = 0, pages = 48, year = 2024),
+            demoItem("fp_odyssey_3", "odyssey3", "Solar Drift", "Star Odyssey", "3", "Sci-Fi Classics/Star Odyssey/Star Odyssey 03.cbz", page = 0, pages = 56, year = 2025),
+            demoItem("fp_dune_1", "dune1", "Twin Suns", "Sands of Aurelia", "1", "Sci-Fi Classics/Sands/Sands 01.cbz", page = 19, pages = 64, lastRead = 1_735_550_000_000L, year = 2022),
+            demoItem("fp_dune_2", "dune2", "Salt Citadel", "Sands of Aurelia", "2", "Sci-Fi Classics/Sands/Sands 02.cbz", page = 0, pages = 60, year = 2023),
+            // Subfolder 2: Noir & Mystery (3D Collector Boxset tile)
+            demoItem("fp_noir_1", "noir1", "Rain on 5th", "Nightfall", "1", "Noir & Mystery/Nightfall/Nightfall 01.cbr", page = 31, pages = 46, isFav = true, lastRead = 1_735_500_000_000L, year = 2021),
+            demoItem("fp_noir_2", "noir2", "Last Metro", "Nightfall", "2", "Noir & Mystery/Nightfall/Nightfall 02.cbr", page = 0, pages = 48, year = 2022),
+            // Root-level 3D Series Stack: Orbital
+            demoItem("fp_orb_1", "orbital1", "Zero Gravity", "Orbital", "1", "Orbital/Orbital 01.cbz", page = 15, pages = 54, lastRead = 1_735_450_000_000L, year = 2024),
+            demoItem("fp_orb_2", "orbital2", "Silent Dock", "Orbital", "2", "Orbital/Orbital 02.cbz", page = 0, pages = 50, year = 2024),
+            demoItem("fp_orb_3", "orbital3", "Red Horizon", "Orbital", "3", "Orbital/Orbital 03.cbz", page = 0, pages = 52, year = 2025),
+            // Root-level standalone albums & manga
+            demoItem("fp_ronin_4", "ronin", "Neon Ronin #4", "Neon Ronin", "4", "Neon Ronin 04.cbz", page = 44, pages = 180, isFav = true, lastRead = 1_735_400_000_000L, year = 2025, isManga = true),
+            demoItem("fp_atlas", "atlas", "Deep Atlas", null, null, "Deep Atlas.cbz", page = 71, pages = 72, isRead = true, isFav = true, lastRead = 1_735_300_000_000L, year = 2024),
+        )
+
+        fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+            TestScene(width = 2400, height = 1600, density = 2f) {
+                NoteeTheme(themeMode = themeMode, darkBackground = darkBg, accent = AccentColor.Coral) {
+                    ComicLibraryScreen(
+                        items = demoItems,
+                        isLoading = false,
+                        searchQuery = "",
+                        onSearchQueryChange = {},
+                        loadCover = { item, _ ->
+                            bitmapByPath[item.path]?.let { bmp -> ComicPageImage(bmp, bmp.width, bmp.height) }
+                        },
+                        onOpenComic = { _, _ -> },
+                        onEditMetadata = { _, _ -> },
+                        onToggleFavorite = { _, _ -> },
+                        onToggleRead = { _, _ -> },
+                        onRemovePdfFromLibrary = {},
+                        onImportComics = {},
+                        onManageSources = {},
+                        onClose = {},
+                    )
+                }
+            }.use { scene ->
+                // Let Coil load local cover PNGs and let the Continue Reading carousel settle
+                Thread.sleep(600L)
+                scene.stepFrames(35, 32L)
+                Thread.sleep(300L)
+                scene.stepFrames(25, 32L)
+                val framed = frameFlushMacWindow(
+                    decodePng(scene.pngAtTheClock()),
+                    isDark = themeMode == ThemeMode.Dark,
+                    title = "Noteelus · Library",
+                )
+                savePng(framed, File(outRoot, outName))
+            }
+        }
+
+        try {
+            captureVariant("guide-library.png", ThemeMode.Light, DarkBackground.Graphite)
+            captureVariant("guide-library-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+        } finally {
+            tmpCovers.deleteRecursively()
+        }
     }
 }

@@ -2918,6 +2918,11 @@
     <string name="comic_lan_host_waiting_folder">Serveur actif · ajoutez un dossier local à partager</string>
     <string name="comic_lan_host_address">Adresse : %1$s</string>
     <string name="comic_lan_host_code">Code : %1$s</string>
+    <string name="comic_lan_discovery_title">Détectées sur ce Wi-Fi</string>
+    <string name="comic_lan_discovery_scanning">Recherche de bibliothèques Noteelus sur le Wi-Fi…</string>
+    <string name="comic_lan_discovery_item_summary">%1$d BD · %2$s</string>
+    <string name="comic_lan_discovery_select">Connecter</string>
+    <string name="comic_lan_manual_entry_toggle">Saisir l'adresse manuellement</string>
     <string name="comic_lan_host_regenerate_code">Nouveau code</string>
     <string name="comic_lan_client_title">Se connecter à un serveur hôte</string>
     <string name="comic_lan_client_host_hint">Adresse hôte (ex. 192.168.1.42:41980)</string>

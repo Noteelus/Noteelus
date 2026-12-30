@@ -260,6 +260,13 @@ actual fun platformModule() = module {
             com.melanoxy.noteelus.data.lan.ComicLanHttpClient()
         }
     }
+    single<com.melanoxy.noteelus.data.lan.ComicLanDiscovery> {
+        if (System.getProperty(LAN_SWITCH) == "off" || System.getProperty(DRIVE_SWITCH) == "off") {
+            com.melanoxy.noteelus.data.lan.UnavailableComicLanDiscovery
+        } else {
+            com.melanoxy.noteelus.data.lan.ComicLanUdpDiscovery()
+        }
+    }
     single<LanTransport> {
         if (System.getProperty(LAN_SWITCH) == "off" || System.getProperty(DRIVE_SWITCH) == "off") {
             UnavailableLanTransport

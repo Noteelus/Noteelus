@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>漫画库与阅读器 · Noteelus 指南</title>
-<meta name="description" content="离线整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持系列分组、继续阅读、书签与日漫模式。">
+<meta name="description" content="整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持 3D 文件夹、系列叠层、多语言元数据、Drive 同步与局域网流式阅读。">
 <link rel="canonical" href="https://noteelus.github.io/guide/zh-cn/comic-library/">
 <link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/comic-library/">
 <link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/comic-library/">
@@ -20,7 +20,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="漫画库与阅读器 · Noteelus 指南">
-<meta property="og:description" content="离线整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持系列分组、继续阅读、书签与日漫模式。">
+<meta property="og:description" content="整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持 3D 文件夹、系列叠层、多语言元数据、Drive 同步与局域网流式阅读。">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=9">
 <meta property="og:url" content="https://noteelus.github.io/guide/zh-cn/comic-library/">
 <script>
@@ -77,25 +77,27 @@
   <main class="guide-article">
     <div class="guide-breadcrumb">日常场景</div>
     <h1>漫画库与阅读器</h1>
-    <p class="guide-lead">离线整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持系列分组、继续阅读、书签与日漫模式。</p>
-    <p>直接在 Noteelus 中完全离线地收藏、整理和阅读漫画、日漫与画册。从工具栏或侧边栏打开<strong>书库</strong>，即可在笔记上方的浮动窗口中浏览全部藏书。</p>
-<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-library-800.avif?v=1 800w, /assets/guide/guide-library.avif?v=1 1600w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-library.jpg?v=1" width="1600" height="1066" loading="lazy" decoding="async" alt="Noteelus 漫画库显示继续阅读卡片、状态筛选和 5 列封面网格"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-library-dark-800.avif?v=1 800w, /assets/guide/guide-library-dark.avif?v=1 1600w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-library-dark.jpg?v=1" width="1600" height="1066" loading="lazy" decoding="async" alt="Noteelus 漫画库显示继续阅读卡片、状态筛选和 5 列封面网格"></picture></div><figcaption>Noteelus 漫画库提供继续阅读、状态筛选、系列角标与完整封面展示。</figcaption></figure>
-<h2 id="支持的格式与导入">支持的格式与导入<a class="guide-anchor" href="#支持的格式与导入" aria-label="链接到 支持的格式与导入">#</a></h2>
+    <p class="guide-lead">整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持 3D 文件夹、系列叠层、多语言元数据、Drive 同步与局域网流式阅读。</p>
+    <p>在 Noteelus 中收藏、整理和阅读漫画、日漫与画册。从工具栏或侧边栏打开<strong>书库</strong>，即可在主工作区全屏浏览藏书，支持完全离线使用、Google Drive 同步以及局域网 Wi-Fi 流式阅读。</p>
+<figure class="guide-figure"><div class="frame"><picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-library-800.avif?v=3 800w, /assets/guide/guide-library.avif?v=3 1600w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-library.jpg?v=3" width="1600" height="1110" loading="lazy" decoding="async" alt="Noteelus 漫画库显示无限循环继续阅读轮播、3D 文件夹收藏盒、3D 系列叠层和状态筛选"></picture><picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-library-dark-800.avif?v=3 800w, /assets/guide/guide-library-dark.avif?v=3 1600w" sizes="(max-width: 760px) calc(100vw - 64px), 680px"><img src="/assets/guide/guide-library-dark.jpg?v=3" width="1600" height="1110" loading="lazy" decoding="async" alt="Noteelus 漫画库显示无限循环继续阅读轮播、3D 文件夹收藏盒、3D 系列叠层和状态筛选"></picture></div><figcaption>全工作区漫画库，包含继续阅读轮播、3D 文件夹收藏盒、3D 系列叠层和状态筛选。</figcaption></figure>
+<h2 id="格式-导入与外部文件夹">格式、导入与外部文件夹<a class="guide-anchor" href="#格式-导入与外部文件夹" aria-label="链接到 格式、导入与外部文件夹">#</a></h2>
 <p>Noteelus 支持 <code>.cbz</code>、<code>.cbr</code>、<code>.cb7</code>、<code>.cbt</code> 与 <code>.pdf</code> 文件。</p>
-<ul><li><strong>导入漫画</strong>：点击<strong>导入漫画</strong>，将文件直接添加到当前空间。</li><li><strong>笔记附件</strong>：附加到笔记中的漫画或标记为漫画的 PDF 会自动出现在书库中。</li><li><strong>外部文件夹</strong>：打开<strong>来源</strong>即可关联设备上的本地文件夹，无需将文件复制进笔记目录。关联文件夹中的漫画和 PDF 会自动建立索引，新增册数后随时重新扫描即可。</li></ul>
-<h2 id="整理你的收藏">整理你的收藏<a class="guide-anchor" href="#整理你的收藏" aria-label="链接到 整理你的收藏">#</a></h2>
-<ul><li><strong>继续阅读</strong>：从顶部栏直接回到最近阅读的册数，并显示当前页码进度。</li><li><strong>筛选与视图</strong>：按<strong>全部</strong>、<strong>收藏</strong>、<strong>在读</strong>、<strong>未读</strong>或<strong>已读</strong>筛选；在<strong>网格</strong>与<strong>列表</strong>布局之间切换，或开启<strong>系列</strong>模式将多卷作品归类到专属系列详情页。</li><li><strong>搜索与排序</strong>：按标题或系列搜索，按最近、标题（A 到 Z）或阅读进度排序。</li><li><strong>元数据与漫画方向</strong>：可编辑标题、系列、卷号、编剧、画师、出版社、年份、类型、简介、收藏状态以及从右到左（日漫）阅读方向。</li></ul>
+<ul><li><strong>导入漫画</strong>：点击<strong>导入漫画</strong>，将文件直接添加到当前空间。</li><li><strong>笔记附件</strong>：附加到笔记中的漫画或标记为漫画的 PDF 会自动出现在书库中。</li><li><strong>外部文件夹</strong>：打开<strong>来源</strong>关联本地文件夹，无需复制文件到笔记目录。便携缓存 <code>.noteelus-comics/</code> 可在重新连接硬盘时跳过重复扫描。可选择自动刷新时机（<strong>手动</strong>、<strong>打开时</strong>、<strong>关闭时</strong>或<strong>打开与关闭时</strong>）。</li><li><strong>重复文件检测</strong>：在<strong>来源</strong>中标记跨文件夹的重复漫画文件，便于整理。</li></ul>
+<h2 id="整理与浏览收藏">整理与浏览收藏<a class="guide-anchor" href="#整理与浏览收藏" aria-label="链接到 整理与浏览收藏">#</a></h2>
+<ul><li><strong>继续阅读轮播</strong>：顶部无限轮播将当前作品居中展示。可直接隐藏单个条目，并在<strong>来源</strong>的可折叠列表中随时恢复。</li><li><strong>文件夹与全部视图</strong>：在<strong>文件夹</strong>（以 3D 收藏盒展示子文件夹并支持面包屑导航）与<strong>全部</strong>之间切换。多卷系列以真实封面 3D 叠层呈现。</li><li><strong>筛选、排序与快速搜索</strong>：支持<strong>全部</strong>、<strong>收藏</strong>、<strong>在读</strong>、<strong>未读</strong>、<strong>已读</strong>筛选，按最近、最近添加、标题（A 到 Z）或进度排序，也可通过快速搜索（<code>⌘P</code> / <code>Ctrl+P</code>）直接查找漫画。</li><li><strong>系列与单册详情页</strong>：包含模糊封面横幅、简介、作者信息、分卷网格/列表，以及<strong>风格相近</strong>推荐（故事与主题、画风、同作者）。</li></ul>
+<h2 id="多语言元数据与语义搜索">多语言元数据与语义搜索<a class="guide-anchor" href="#多语言元数据与语义搜索" aria-label="链接到 多语言元数据与语义搜索">#</a></h2>
+<ul><li><strong>在线元数据</strong>：可在<strong>来源</strong>中手动编辑或批量补全。数据源会自动匹配应用语言（法语 BnF SRU、Apple Books、Google Books、MangaDex、本地化维基百科、Open Library 与 Jikan），并支持打开时自动补全开关。</li><li><strong>漫画语义搜索（桌面端）</strong>：按故事、主题与画风（可选包含内页画面）建立索引，在文件或元数据变更时自动更新，并通过 Google Drive 将向量同步至移动端。</li></ul>
 <h2 id="内置阅读器">内置阅读器<a class="guide-anchor" href="#内置阅读器" aria-label="链接到 内置阅读器">#</a></h2>
-<ul><li><strong>页面布局</strong>：支持单页、智能双页跨页和纵向 Webtoon 条漫滚动。</li><li><strong>阅读方向</strong>：西方漫画可选从左到右（LTR），日漫可选从右到左（RTL）。</li><li><strong>缩放与适配</strong>：适应页面、适应宽度、适应高度或原始尺寸，并提供可调节放大镜方便查看小字。</li><li><strong>书签与画面调节</strong>：添加页码书签，选择背景预设（纯黑、炭灰、中性灰、纯白或 Noteelus 主题），并调整亮度、对比度、伽马和旋转角度。</li></ul>
-<h2 id="进度与元数据备份">进度与元数据备份<a class="guide-anchor" href="#进度与元数据备份" aria-label="链接到 进度与元数据备份">#</a></h2>
-<p>打开<strong>来源</strong>即可导出阅读进度与元数据编辑的备份，或在其他设备上导入恢复。</p>
+<ul><li><strong>布局与方向</strong>：单页、智能双页跨页和纵向 Webtoon 滚动，支持从左到右（LTR）或从右到左（RTL，日漫）。</li><li><strong>桌面键盘导航</strong>：左右方向键或空格翻页，Home/End 跳至首末页，Esc 关闭阅读器。</li><li><strong>缩放、书签与画面</strong>：适应页面、宽度、高度、原始尺寸和放大镜；支持书签、背景预设及亮度、对比度、伽马和旋转。回到第 1 页仍保留已读状态。</li></ul>
+<h2 id="drive-同步-局域网流式阅读与备份">Drive 同步、局域网流式阅读与备份<a class="guide-anchor" href="#drive-同步-局域网流式阅读与备份" aria-label="链接到 Drive 同步、局域网流式阅读与备份">#</a></h2>
+<ul><li><strong>Google Drive 同步</strong>：阅读进度、书签、收藏与元数据（<code>comics-state.json</code>）、外部目录结构（<code>comics-catalog.json</code>）以及语义向量（<code>comic-semantic-index.nidx</code>）自动同步。</li><li><strong>局域网 Wi-Fi（LAN）流式阅读</strong>：在<strong>来源</strong>中开启带 6 位访问码的局域网服务，即使硬盘仅连接在电脑上，iPad、Android 或其他电脑也能直接浏览封面并流畅阅读。</li><li><strong>便携备份</strong>：在<strong>来源</strong>中通过 JSON 文件导入或导出进度与元数据。</li></ul>
     <nav class="guide-pager" aria-label="指南页面">
       <a class="pager-card" href="/guide/zh-cn/photos-and-video-editor/"><span class="pager-dir">← 上一页</span><span class="pager-title">照片、视频与辅助编辑器</span></a>
       <a class="pager-card is-next" href="/guide/zh-cn/quick-capture-and-clipboard/"><span class="pager-dir">下一页 →</span><span class="pager-title">菜单栏捕获与剪贴板</span></a>
     </nav>
   </main>
 
-  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#支持的格式与导入">支持的格式与导入</a></li><li><a class="guide-toc-link" href="#整理你的收藏">整理你的收藏</a></li><li><a class="guide-toc-link" href="#内置阅读器">内置阅读器</a></li><li><a class="guide-toc-link" href="#进度与元数据备份">进度与元数据备份</a></li></ul></aside>
+  <aside class="guide-toc" aria-label="本页目录"><div class="guide-toc-title">本页目录</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#格式-导入与外部文件夹">格式、导入与外部文件夹</a></li><li><a class="guide-toc-link" href="#整理与浏览收藏">整理与浏览收藏</a></li><li><a class="guide-toc-link" href="#多语言元数据与语义搜索">多语言元数据与语义搜索</a></li><li><a class="guide-toc-link" href="#内置阅读器">内置阅读器</a></li><li><a class="guide-toc-link" href="#drive-同步-局域网流式阅读与备份">Drive 同步、局域网流式阅读与备份</a></li></ul></aside>
 </div>
 
 <dialog class="guide-search-dialog" data-guide-search-dialog aria-label="搜索 Noteelus 用户指南">

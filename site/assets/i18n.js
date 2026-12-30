@@ -1,6 +1,6 @@
 /* 7-language i18n runtime (English built-in; non-English dictionaries loaded on demand from /assets/i18n/<lang>.js). */
 (function () {
-  var BUNDLE_VER = "31";
+  var BUNDLE_VER = "32";
   var langMeta = {
     en: { full: "English", short: "EN" },
     "zh-CN": { full: "简体中文", short: "中文" },
@@ -95,7 +95,7 @@
       "gal.p1": "Filter by photos, videos, GIFs, sounds, or PDFs",
       "gal.p2": "See which notes use each file at a glance",
       "lib.title": "Read and organize your comics offline.",
-      "lib.lede": "Browse CBZ, CBR, CB7, CBT, and PDF comics in one visual library with series grouping, Continue Reading, favorites, and custom covers.",
+      "lib.lede": "Browse CBZ, CBR, CB7, CBT, and PDF comics in one full-pane library with an infinite Continue Reading carousel, 3D folders and series stacks, multi-language metadata, semantic recommendations, Drive sync, and local Wi-Fi streaming.",
       "lib.link": "Explore the Library guide",
       "priv.eyebrow": "Privacy",
       "priv.title": "Private by default. Lock what matters.",

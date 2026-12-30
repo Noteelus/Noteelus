@@ -473,7 +473,7 @@ internal fun ComicSubfolderCollectorTile(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isOffline = node.isOfflineUnavailable
     val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
-    val peekLiftY by animateDpAsState(if (isHovered) (-4).dp else 0.dp, animationSpec = tween(160))
+    val peekLiftY by animateDpAsState(if (isHovered) (-6).dp else 0.dp, animationSpec = tween(160))
     val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
 
     val outerShape = RoundedCornerShape(8.dp)
@@ -499,7 +499,7 @@ internal fun ComicSubfolderCollectorTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (compact) 0.dp else 12.dp)
+            .padding(top = if (compact) 12.dp else 14.dp)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(
                 interactionSource = interactionSource,
@@ -513,25 +513,88 @@ internal fun ComicSubfolderCollectorTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .graphicsLayer { translationY = with(density) { liftY.toPx() } }
-                .softCardShadow(
-                    cornerRadius = 8.dp,
-                    isDark = colors.isDark,
-                    hoverFraction = if (isOffline) hoverFraction * 0.45f else hoverFraction,
-                )
-                .clip(outerShape)
-                .background(wallColor),
+                .graphicsLayer { translationY = with(density) { liftY.toPx() } },
         ) {
-            // Recessed cavity holding either up to 3 staggered real covers or clean matte stepped tops
+            // Back sleeve shell + recessed cavity (clipped so placeholder sheets stay inside)
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.66f)
-                    .padding(start = 6.dp, end = 6.dp, top = 5.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(cavityColor),
+                    .matchParentSize()
+                    .softCardShadow(
+                        cornerRadius = 8.dp,
+                        isDark = colors.isDark,
+                        hoverFraction = if (isOffline) hoverFraction * 0.45f else hoverFraction,
+                    )
+                    .clip(outerShape)
+                    .background(wallColor)
+                    .border(if (isHovered) 1.5.dp else 1.dp, borderColor, outerShape),
             ) {
-                if (hasRealPeekCover) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.66f)
+                        .padding(start = 6.dp, end = 6.dp, top = 5.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(cavityColor),
+                ) {
+                    if (!hasRealPeekCover) {
+                        val sheetShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
+                        val sheetBorder = if (colors.isDark) Color(0xFF3F4554) else Color(0xFFC6CCD8)
+                        val backTone = if (colors.isDark) Color(0xFF242832) else Color(0xFFD1D6E0)
+                        val midTone = if (colors.isDark) Color(0xFF2B303C) else Color(0xFFDCE0E9)
+                        val frontTone = if (colors.isDark) Color(0xFF333947) else Color(0xFFEAEDF3)
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(0.76f)
+                                .fillMaxHeight()
+                                .offset(y = peekLiftY + 4.dp)
+                                .clip(sheetShape)
+                                .background(backTone)
+                                .border(1.dp, sheetBorder, sheetShape),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(0.84f)
+                                .fillMaxHeight()
+                                .offset(y = peekLiftY + 10.dp)
+                                .clip(sheetShape)
+                                .background(midTone)
+                                .border(1.dp, sheetBorder, sheetShape),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(0.92f)
+                                .fillMaxHeight()
+                                .offset(y = peekLiftY + 16.dp)
+                                .clip(sheetShape)
+                                .background(frontTone)
+                                .border(1.dp, sheetBorder, sheetShape),
+                        ) {
+                            Icon(
+                                imageVector = ComicOpenBookIcon,
+                                contentDescription = null,
+                                tint = colors.textMuted.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 28.dp)
+                                    .size(22.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Unclipped real peek covers protruding slightly above the sleeve rim and rising on hover
+            if (hasRealPeekCover) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.74f)
+                        .padding(horizontal = 7.dp),
+                ) {
                     val c0 = peekCovers.getOrNull(0)
                     val c1 = peekCovers.getOrNull(1)
                     val c2 = peekCovers.getOrNull(2)
@@ -548,7 +611,7 @@ internal fun ComicSubfolderCollectorTile(
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth(0.76f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = 12.dp, y = peekLiftY + 2.dp),
+                                .offset(x = 12.dp, y = peekLiftY - 11.dp),
                         )
                     }
                     if (c1 != null) {
@@ -564,83 +627,51 @@ internal fun ComicSubfolderCollectorTile(
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth(0.80f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = 3.dp, y = peekLiftY + 6.dp),
+                                .offset(x = 3.dp, y = peekLiftY - 7.dp),
                         )
                     }
                     if (c0 != null) {
-                        ComicCoverArtBox(
-                            item = c0,
-                            loadCover = loadCover,
-                            widthPx = 240,
-                            showFallbackTitle = false,
-                            cornerRadius = 4.dp,
-                            isOffline = isOffline,
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth(0.84f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = (-6).dp, y = peekLiftY + 10.dp),
-                        )
-                    }
-                } else {
-                    val sheetShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-                    val sheetBorder = if (colors.isDark) Color(0xFF3F4554) else Color(0xFFC6CCD8)
-                    val backTone = if (colors.isDark) Color(0xFF242832) else Color(0xFFD1D6E0)
-                    val midTone = if (colors.isDark) Color(0xFF2B303C) else Color(0xFFDCE0E9)
-                    val frontTone = if (colors.isDark) Color(0xFF333947) else Color(0xFFEAEDF3)
-
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth(0.76f)
-                            .fillMaxHeight()
-                            .offset(y = peekLiftY + 4.dp)
-                            .clip(sheetShape)
-                            .background(backTone)
-                            .border(1.dp, sheetBorder, sheetShape),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth(0.84f)
-                            .fillMaxHeight()
-                            .offset(y = peekLiftY + 10.dp)
-                            .clip(sheetShape)
-                            .background(midTone)
-                            .border(1.dp, sheetBorder, sheetShape),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight()
-                            .offset(y = peekLiftY + 16.dp)
-                            .clip(sheetShape)
-                            .background(frontTone)
-                            .border(1.dp, sheetBorder, sheetShape),
-                    ) {
-                        Icon(
-                            imageVector = ComicOpenBookIcon,
-                            contentDescription = null,
-                            tint = colors.textMuted.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 28.dp)
-                                .size(22.dp),
-                        )
+                                .offset(x = (-6).dp, y = peekLiftY - 3.dp)
+                                .softCardShadow(
+                                    cornerRadius = 4.dp,
+                                    isDark = colors.isDark,
+                                    hoverFraction = if (isOffline) hoverFraction * 0.4f else hoverFraction * 0.85f,
+                                    alphaScale = 0.85f,
+                                ),
+                        ) {
+                            ComicCoverArtBox(
+                                item = c0,
+                                loadCover = loadCover,
+                                widthPx = 240,
+                                showFallbackTitle = false,
+                                cornerRadius = 4.dp,
+                                isOffline = isOffline,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
 
-            // Sculpted matte collector front plate with folder-tab décroché
+            // Sculpted matte collector front plate clipped to bottom rounded sleeve corners
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.48f)
-                    .clip(frontShape)
-                    .background(Brush.verticalGradient(listOf(frontTopColor, frontBottomColor))),
+                    .matchParentSize()
+                    .clip(outerShape),
             ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.48f)
+                        .clip(frontShape)
+                        .background(Brush.verticalGradient(listOf(frontTopColor, frontBottomColor))),
+                ) {
                 // Vertical accent spine stripe on left edge
                 Box(
                     modifier = Modifier
@@ -723,13 +754,7 @@ internal fun ComicSubfolderCollectorTile(
                     }
                 }
             }
-
-            // Clean outer rim stroke
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .border(if (isHovered) 1.5.dp else 1.dp, borderColor, outerShape),
-            )
+            }
         }
 
         // Preserve identical grid row height alongside Series & Album titles
@@ -778,7 +803,7 @@ internal fun ComicSeriesStackTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (compact) 10.dp else 12.dp)
+            .padding(top = if (compact) 12.dp else 14.dp)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(
                 interactionSource = interactionSource,
@@ -978,7 +1003,7 @@ internal fun ComicCoverTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (compact) 10.dp else 12.dp),
+            .padding(top = if (compact) 12.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Stationary outer hit-box prevents hover flicker on the bottom 3dp when lifting the cover.

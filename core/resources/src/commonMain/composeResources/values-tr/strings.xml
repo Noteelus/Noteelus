@@ -2920,6 +2920,11 @@
     <string name="comic_lan_host_waiting_folder">Sunucu hazır · paylaşmak için yerel klasör ekleyin</string>
     <string name="comic_lan_host_address">Adres: %1$s</string>
     <string name="comic_lan_host_code">Kod: %1$s</string>
+    <string name="comic_lan_discovery_title">Bu Wi-Fi ağında bulundu</string>
+    <string name="comic_lan_discovery_scanning">Yerel Wi-Fi ağında Noteelus kütüphaneleri aranıyor…</string>
+    <string name="comic_lan_discovery_item_summary">%1$d çizgi roman · %2$s</string>
+    <string name="comic_lan_discovery_select">Bağlan</string>
+    <string name="comic_lan_manual_entry_toggle">Adresi elle gir</string>
     <string name="comic_lan_host_regenerate_code">Yeni kod</string>
     <string name="comic_lan_client_title">Ana kitaplığa bağlan</string>
     <string name="comic_lan_client_host_hint">Adres (ör. 192.168.1.42:41980)</string>

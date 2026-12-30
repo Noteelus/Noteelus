@@ -299,4 +299,71 @@ class ComicDriveSyncTest {
         assertEquals("Noir, Detective", synced.genreOverride)
         assertEquals("A noir investigation in 1950s New York.", synced.summaryOverride)
     }
+
+    @Test
+    fun syncsContinueReadingExclusionsAndRestoresViaLww() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("reader@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+        dbB.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(10_000L))
+        val repoB = ComicStateRepository(dbB.comicReadingStateDao(), scopeB, clock = SteppingClock(20_000L))
+
+        class FakeIgnoreBridge(
+            var entries: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto> = emptyList(),
+        ) : ComicContinueIgnoreSyncBridge {
+            override suspend fun exportLocalContinueIgnored() = entries.sortedBy { it.key }
+            override suspend fun applyMergedContinueIgnored(
+                merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto>,
+            ): Boolean {
+                val sorted = merged.sortedBy { it.key }
+                if (sorted == entries) return false
+                entries = sorted
+                return true
+            }
+        }
+
+        val bridgeA = FakeIgnoreBridge(
+            listOf(
+                com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto(
+                    key = "series:src_mac|bd/compilation",
+                    ignored = true,
+                    updatedAt = 100L,
+                ),
+            ),
+        )
+        val bridgeB = FakeIgnoreBridge()
+
+        val syncA = ComicDriveSyncService(auth, client, dbA, repoA, continueIgnoreBridge = bridgeA)
+        val syncB = ComicDriveSyncService(auth, client, dbB, repoB, continueIgnoreBridge = bridgeB)
+
+        // Mac hides a series -> iPad receives it via Drive
+        syncA.syncAllAccounts()
+        val outB = syncB.syncAllAccounts()
+        assertTrue(outB.localChanged)
+        assertEquals(1, bridgeB.entries.size)
+        assertEquals("series:src_mac|bd/compilation", bridgeB.entries.single().key)
+        assertTrue(bridgeB.entries.single().ignored)
+
+        // iPad restores (unhides) it with newer timestamp -> Mac receives tombstone
+        bridgeB.entries = listOf(
+            com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto(
+                key = "series:src_mac|bd/compilation",
+                ignored = false,
+                updatedAt = 200L,
+            ),
+        )
+        syncB.syncAllAccounts()
+        val outA = syncA.syncAllAccounts()
+        assertTrue(outA.localChanged)
+        assertEquals(false, bridgeA.entries.single().ignored)
+    }
 }

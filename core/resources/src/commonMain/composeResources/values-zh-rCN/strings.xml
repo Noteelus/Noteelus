@@ -2889,6 +2889,11 @@
     <string name="comic_lan_host_waiting_folder">服务已就绪 · 添加本地文件夹即可共享</string>
     <string name="comic_lan_host_address">地址：%1$s</string>
     <string name="comic_lan_host_code">访问码：%1$s</string>
+    <string name="comic_lan_discovery_title">在此 Wi-Fi 上发现</string>
+    <string name="comic_lan_discovery_scanning">正在局域网中搜索 Noteelus 漫画库…</string>
+    <string name="comic_lan_discovery_item_summary">%1$d 本 · %2$s</string>
+    <string name="comic_lan_discovery_select">连接</string>
+    <string name="comic_lan_manual_entry_toggle">手动输入地址</string>
     <string name="comic_lan_host_regenerate_code">生成新码</string>
     <string name="comic_lan_client_title">连接到局域网漫画库</string>
     <string name="comic_lan_client_host_hint">主机地址（如 192.168.1.42:41980）</string>

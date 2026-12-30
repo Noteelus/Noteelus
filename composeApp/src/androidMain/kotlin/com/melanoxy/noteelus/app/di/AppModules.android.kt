@@ -164,6 +164,7 @@ actual fun platformModule(
     single<LanWebShare> { LanWebShareServer() }
     single<com.melanoxy.noteelus.data.lan.ComicLanHost> { com.melanoxy.noteelus.data.lan.ComicLanServer() }
     single<com.melanoxy.noteelus.data.lan.ComicLanClient> { com.melanoxy.noteelus.data.lan.ComicLanHttpClient() }
+    single<com.melanoxy.noteelus.data.lan.ComicLanDiscovery> { com.melanoxy.noteelus.data.lan.ComicLanUdpDiscovery() }
     single<LanTransport> {
         AndroidLanTransport(context = androidContext(), settings = get(), scope = get())
     }

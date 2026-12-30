@@ -59,7 +59,7 @@
         {
           "slug": "comic-library",
           "title": "Biblioteca de cómics y lector",
-          "description": "Organiza y lee cómics CBZ, CBR, CB7, CBT y PDF sin conexión con series, Seguir leyendo, marcadores y modo manga.",
+          "description": "Organiza y lee cómics CBZ, CBR, CB7, CBT y PDF con carpetas 3D, series, metadatos, sincronización Drive y streaming LAN.",
           "file": "comic-library.md"
         },
         {

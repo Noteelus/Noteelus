@@ -2920,6 +2920,11 @@
     <string name="comic_lan_host_waiting_folder">Servidor ativo · adicione uma pasta local para compartilhar</string>
     <string name="comic_lan_host_address">Endereço: %1$s</string>
     <string name="comic_lan_host_code">Código: %1$s</string>
+    <string name="comic_lan_discovery_title">Detectadas neste Wi-Fi</string>
+    <string name="comic_lan_discovery_scanning">Procurando bibliotecas Noteelus no Wi-Fi…</string>
+    <string name="comic_lan_discovery_item_summary">%1$d quadrinhos · %2$s</string>
+    <string name="comic_lan_discovery_select">Conectar</string>
+    <string name="comic_lan_manual_entry_toggle">Inserir endereço manualmente</string>
     <string name="comic_lan_host_regenerate_code">Novo código</string>
     <string name="comic_lan_client_title">Conectar a uma biblioteca remota</string>
     <string name="comic_lan_client_host_hint">Endereço (ex. 192.168.1.42:41980)</string>

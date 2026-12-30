@@ -48,10 +48,39 @@ data class ComicReadingStateDto(
 )
 
 @Serializable
+data class ComicContinueIgnoreDto(
+    val key: String,
+    val ignored: Boolean = true,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
 data class ComicStatesPayload(
     val schemaVersion: Int = 1,
     val items: List<ComicReadingStateDto> = emptyList(),
+    val continueIgnored: List<ComicContinueIgnoreDto> = emptyList(),
 )
+
+/**
+ * Deterministic per-key Last-Write-Wins merge for excluded/hidden « Continue Reading » entries.
+ * Tie-break favors `ignored = true` so hides win concurrent same-millisecond updates.
+ */
+fun mergeComicContinueIgnoreDtos(
+    local: List<ComicContinueIgnoreDto>,
+    remote: List<ComicContinueIgnoreDto>,
+): List<ComicContinueIgnoreDto> {
+    val byKey = LinkedHashMap<String, ComicContinueIgnoreDto>()
+    for (entry in local + remote) {
+        if (entry.key.isBlank()) continue
+        val prev = byKey[entry.key]
+        if (prev == null || entry.updatedAt > prev.updatedAt ||
+            (entry.updatedAt == prev.updatedAt && entry.ignored && !prev.ignored)
+        ) {
+            byKey[entry.key] = entry
+        }
+    }
+    return byKey.values.sortedBy { it.key }
+}
 
 private val comicStateJson = Json {
     ignoreUnknownKeys = true

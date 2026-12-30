@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.lan
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -124,5 +125,45 @@ class ComicLanServerClientTest {
         assertEquals("::1" to 41980, parseComicLanHostPort("[::1]:41980"))
         assertNull(parseComicLanHostPort(""))
         assertNull(parseComicLanHostPort("192.168.1.42:99999"))
+    }
+
+    @Test
+    fun udpDiscoveryFindsAdvertisingPeerOnLoopback() = runBlocking {
+        val port = 42981
+        val listener = ComicLanUdpDiscovery(discoveryPort = port, localIpProvider = { "127.0.0.1" })
+        val advertiser = ComicLanUdpDiscovery(
+            discoveryPort = port,
+            localIpProvider = { "127.0.0.1" },
+            extraTargetHosts = listOf("127.0.0.1"),
+        )
+        try {
+            listener.startListening(selfServerId = { "ipad_self" })
+            kotlinx.coroutines.delay(150L)
+            advertiser.startAdvertising {
+                ComicLanBeacon(
+                    serverId = "mac_host",
+                    serverName = "Mac Studio",
+                    host = "192.168.1.50",
+                    port = 41980,
+                    itemCount = 420,
+                    sourceCount = 1,
+                )
+            }
+            var found: List<DiscoveredComicLanServer> = emptyList()
+            repeat(20) {
+                found = listener.discoveredServers.value
+                if (found.isNotEmpty()) return@repeat
+                kotlinx.coroutines.delay(100L)
+            }
+            assertEquals(1, found.size)
+            assertEquals("mac_host", found.single().serverId)
+            assertEquals("Mac Studio", found.single().serverName)
+            assertEquals("192.168.1.50", found.single().host)
+            assertEquals(41980, found.single().port)
+            assertEquals(420, found.single().itemCount)
+        } finally {
+            advertiser.stopAdvertising()
+            listener.stopListening()
+        }
     }
 }

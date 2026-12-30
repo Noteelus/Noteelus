@@ -172,5 +172,6 @@ actual fun platformModule() = module {
     single<LanWebShare> { UnavailableLanWebShare }
     single<com.melanoxy.noteelus.data.lan.ComicLanHost> { com.melanoxy.noteelus.data.lan.UnavailableComicLanHost }
     single<com.melanoxy.noteelus.data.lan.ComicLanClient> { com.melanoxy.noteelus.data.lan.UnavailableComicLanClient }
+    single<com.melanoxy.noteelus.data.lan.ComicLanDiscovery> { com.melanoxy.noteelus.data.lan.UnavailableComicLanDiscovery }
     single<LanDirectDiskWriter> { UnavailableLanDirectDiskWriter() }
 }

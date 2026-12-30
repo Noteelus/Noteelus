@@ -2923,6 +2923,11 @@
     <string name="comic_lan_host_waiting_folder">Server ready · add a local folder to share</string>
     <string name="comic_lan_host_address">Address: %1$s</string>
     <string name="comic_lan_host_code">Code: %1$s</string>
+    <string name="comic_lan_discovery_title">Detected on this Wi-Fi</string>
+    <string name="comic_lan_discovery_scanning">Searching for Noteelus libraries on local Wi-Fi…</string>
+    <string name="comic_lan_discovery_item_summary">%1$d comics · %2$s</string>
+    <string name="comic_lan_discovery_select">Connect</string>
+    <string name="comic_lan_manual_entry_toggle">Enter address manually</string>
     <string name="comic_lan_host_regenerate_code">New code</string>
     <string name="comic_lan_client_title">Connect to a host library</string>
     <string name="comic_lan_client_host_hint">Host address (e.g. 192.168.1.42:41980)</string>

@@ -31,6 +31,8 @@ Google Drive and Google Calendar sync are optional. When you enable them in **Se
 - **One Google account per Space**: Sync **Personal** with your personal Gmail, **Work** with your work account, and keep a private Space strictly **Local only**.
 - **Single sign-in for Calendar & Drive**: Signing in once connects both Google Drive and Google Calendar (or you can add Calendar-only accounts). Agenda magnets, tasks, weekly goals, and pinned notes sync privately inside your Drive `Noteelus` folder.
 - **Conflict safety**: If you edit the same note offline on two devices, Noteelus preserves both versions instead of silently overwriting your edits.
+- **Comic Library & Explorer order**: Reading progress, bookmarks, metadata edits (`comics-state.json`), external comic folder catalogs (`comics-catalog.json`), comic semantic vectors (`comic-semantic-index.nidx`), and manual Explorer order all sync directly through your Google Drive. On the same Wi-Fi, you can also enable the LAN library server in **Library → Sources** to stream comics to iPad, Android, or another computer.
+- **iOS & iPadOS via SideStore**: An unsigned `.ipa` is published alongside the SideStore source at `https://noteelus.github.io/ios/source.json` for wireless installs and renewals.
 
 > [!tip] Device-local sign-out
 > Disconnecting Google Drive in Settings only signs out that single device. An optional toggle lets you choose whether to keep your local notes on that device or remove them cleanly.
