@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.325] - 2026-12-30
+- Automatic Google Drive comic catalog sync: synced catalogs now run automatically on startup, app resume, periodic sync, and when opening the Comic Library, with isolated post-sync callbacks and error diagnostics so external libraries appear reliably across iPad, Android, Desktop, and Web.
+- Fixed offline comic cover hover rendering: replaced translucent cover alpha (which let drop shadows bleed through) with opaque desaturated covers, subtle offline elevation, and neutral muted hover borders across the Library and Series Detail views.
+
 ## [1.0.324] - 2026-12-30
 - Google Drive comic catalog anchoring: external Comic Library folders are now synced as a compact DEFLATE-compressed catalog (`comics-catalog.json`, with no cover images or local file paths) alongside `comics-state.json`. Devices without the external drive connected (iPad, phone, second desktop, Web) can browse the full folder hierarchy, series, metadata, search, and synced reading progress offline, and hand over without duplicates via content fingerprints when the drive is attached locally.
 - Steady-state hash-gated catalog sync: `catalogHash` skips downloads and uploads when the remote catalog is unchanged (zero bytes transferred). Removing a folder propagates tombstones across devices, and cloud-synced sources show a dedicated cloud row in the External Folders dialog.

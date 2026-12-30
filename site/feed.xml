@@ -8,6 +8,13 @@
   <updated>2026-12-30T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.325</id>
+    <title>Noteelus v1.0.325</title>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.325"/>
+    <summary type="text">- Automatic Google Drive comic catalog sync: synced catalogs now run automatically on startup, app resume, periodic sync, and when opening the Comic Library, with isolated post-sync callbacks and error diagnostics so external libraries appear reliably across iPad, Android, Desktop, and Web. - Fixed offline comic cover hover rendering: replaced translucent cover alpha (which let drop shadows bleed through) with opaque desaturated covers, subtle offline elevation, and neutral muted hover borders across the Library and Series Detail views.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.324</id>
     <title>Noteelus v1.0.324</title>
     <updated>2026-12-30T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-25T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.299"/>
     <summary type="text">- Comic book reader: open .cbz, .cbr (RAR4 and RAR5), .cb7, and .cbt archives directly in Noteelus on Mac, Windows, Linux, Android, iOS, and Noteelus Anywhere, plus an alternative Read as comic mode on any PDF attachment (classic PDF viewing stays the default). - Comic reader controls: single page, smart double-page spreads (cover alone, automatic wide spread detection, manual page pairing shift), Western LTR and Manga RTL (auto-detected from ComicInfo.xml), continuous vertical Webtoon strip, Fit Page / Width / Height / 100%, magnifying loupe (Z), hover scrubber and filmstrip drawer, all-pages</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.298</id>
-    <title>Noteelus v1.0.298</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.298"/>
-    <summary type="text">- Drive sharing: public Drive shares (including folders without Noteelus and Noteelus links) now sync across all your devices. The shared globe icon, Settings &gt; Sharing, and the Share menu stay in sync on Android, iPhone, iPad, Mac, Windows, Linux, and Noteelus Anywhere when a share is created, switched, or stopped on another device.</summary>
   </entry>
 </feed>
