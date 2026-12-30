@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -48,9 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
@@ -77,6 +78,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.comic_badge_manga_rtl
+import com.melanoxy.noteelus.core.resources.comic_info_title
 import com.melanoxy.noteelus.core.resources.comic_library_back_to_library
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_add
@@ -230,7 +232,7 @@ internal fun ComicSeriesDetailView(
                         val backShape = RoundedCornerShape(8.dp)
                         Row(
                             modifier = Modifier
-                                .shadow(if (colors.isDark) 4.dp else 2.dp, backShape)
+                                .softCardShadow(cornerRadius = 8.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.65f)
                                 .clip(backShape)
                                 .background(innerCardBg.copy(alpha = if (colors.isDark) 0.84f else 0.88f))
                                 .border(1.dp, colors.cardBorder, backShape)
@@ -271,7 +273,7 @@ internal fun ComicSeriesDetailView(
                                 modifier = Modifier
                                     .width(if (isCompact) 100.dp else 144.dp)
                                     .aspectRatio(2f / 3f)
-                                    .shadow(if (isCompact) 8.dp else 14.dp, heroCoverShape)
+                                    .softCardShadow(cornerRadius = 8.dp, isDark = colors.isDark, hoverFraction = if (isCompact) 0.1f else 0.45f)
                                     .clip(heroCoverShape)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .clickable(
@@ -435,6 +437,33 @@ internal fun ComicSeriesDetailView(
                                             progressTrackColor = progressTrackBg,
                                             readGreen = readGreen,
                                         )
+                                        val infoShape = RoundedCornerShape(10.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .height(40.dp)
+                                                .clip(infoShape)
+                                                .background(innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f))
+                                                .border(1.dp, colors.cardBorder, infoShape)
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .clickable(role = Role.Button) { onEditComic(lead) }
+                                                .padding(horizontal = 14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = ActionbarIconPack.Pencil,
+                                                contentDescription = null,
+                                                tint = colors.icon,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Text(
+                                                text = stringResource(Res.string.comic_info_title),
+                                                color = colors.text,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -480,6 +509,26 @@ internal fun ComicSeriesDetailView(
                                     readGreen = readGreen,
                                     showBar = false,
                                 )
+                                val compactInfoDesc = stringResource(Res.string.comic_library_edit_metadata)
+                                val infoShape = RoundedCornerShape(10.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(infoShape)
+                                        .background(innerCardBg.copy(alpha = 0.92f))
+                                        .border(1.dp, colors.cardBorder, infoShape)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .semantics { contentDescription = compactInfoDesc }
+                                        .clickable(role = Role.Button) { onEditComic(lead) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = ActionbarIconPack.Pencil,
+                                        contentDescription = null,
+                                        tint = colors.icon,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -720,7 +769,13 @@ private fun SeriesLayoutSegment(
     Row(
         modifier = Modifier
             .height(26.dp)
-            .then(if (active && !colors.isDark) Modifier.shadow(1.dp, segShape) else Modifier)
+            .then(
+                if (active && !colors.isDark) {
+                    Modifier.softCardShadow(cornerRadius = 6.dp, isDark = false, hoverFraction = 0f, alphaScale = 0.45f)
+                } else {
+                    Modifier
+                },
+            )
             .clip(segShape)
             .background(if (active) activeBg else Color.Transparent)
             .pointerHoverIcon(PointerIcon.Hand)
@@ -766,11 +821,12 @@ private fun ComicSeriesVolumeTile(
     onEdit: () -> Unit,
 ) {
     val colors = Notee.colors
+    val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isOffline = issue.isOfflineUnavailable
     val liftY by animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-4).dp) else 0.dp, animationSpec = tween(140))
-    val elevation by animateDpAsState(if (isHovered) (if (isOffline) 6.dp else 14.dp) else 4.dp, animationSpec = tween(160))
+    val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
 
     val coverShape = RoundedCornerShape(6.dp)
     val borderWidth = if (isHovered || isActiveReading) 1.5.dp else 1.dp
@@ -795,9 +851,6 @@ private fun ComicSeriesVolumeTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .offset(y = liftY)
-                .shadow(elevation, coverShape)
-                .clip(coverShape)
                 .pointerHoverIcon(if (isOffline) PointerIcon.Default else PointerIcon.Hand)
                 .combinedClickable(
                     interactionSource = interactionSource,
@@ -807,6 +860,17 @@ private fun ComicSeriesVolumeTile(
                     onLongClick = onEdit,
                 ),
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = with(density) { liftY.toPx() } }
+                    .softCardShadow(
+                        cornerRadius = 6.dp,
+                        isDark = colors.isDark,
+                        hoverFraction = if (isOffline) hoverFraction * 0.35f else hoverFraction,
+                    )
+                    .clip(coverShape),
+            ) {
             ComicCoverArtBox(
                 item = issue,
                 loadCover = loadCover,
@@ -977,6 +1041,7 @@ private fun ComicSeriesVolumeTile(
                     .matchParentSize()
                     .border(borderWidth, borderColor, coverShape),
             )
+        }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

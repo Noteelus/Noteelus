@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -37,19 +38,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
@@ -76,6 +83,51 @@ import com.melanoxy.noteelus.core.resources.comic_library_volumes_short
 import com.melanoxy.noteelus.core.resources.comic_progress_page
 import com.melanoxy.noteelus.core.resources.comic_read_badge
 import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Soft, feathered, cross-platform drop shadow built from 5 expanding translucent rounded rects.
+ * Replaces Compose Skiko's clipped elevation ring which produces a hard vertical edge on cards.
+ */
+internal fun Modifier.softCardShadow(
+    cornerRadius: Dp,
+    isDark: Boolean,
+    hoverFraction: Float = 0f,
+    alphaScale: Float = 1f,
+): Modifier = drawBehind {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f || alphaScale <= 0.005f) return@drawBehind
+    val hf = hoverFraction.coerceIn(0f, 1f)
+    val baseRadiusPx = cornerRadius.toPx()
+    val totalAlpha = (if (isDark) 0.34f + 0.14f * hf else 0.11f + 0.06f * hf) * alphaScale
+    // Layer weights sum to 1.0: tight contact layer + 4 gradually wider ambient layers.
+    val weights = floatArrayOf(0.32f, 0.24f, 0.19f, 0.14f, 0.11f)
+    val spreads = floatArrayOf(
+        (0.5f + 0.5f * hf).dp.toPx(),
+        (1.6f + 1.4f * hf).dp.toPx(),
+        (3.0f + 2.2f * hf).dp.toPx(),
+        (4.6f + 3.0f * hf).dp.toPx(),
+        (6.4f + 3.8f * hf).dp.toPx(),
+    )
+    val offsetYs = floatArrayOf(
+        (1.0f + 1.0f * hf).dp.toPx(),
+        (2.0f + 1.8f * hf).dp.toPx(),
+        (3.2f + 2.6f * hf).dp.toPx(),
+        (4.6f + 3.4f * hf).dp.toPx(),
+        (6.0f + 4.2f * hf).dp.toPx(),
+    )
+    for (i in weights.indices) {
+        val sp = spreads[i]
+        val dy = offsetYs[i]
+        val r = baseRadiusPx + sp * 0.65f
+        drawRoundRect(
+            color = Color.Black.copy(alpha = (totalAlpha * weights[i]).coerceIn(0f, 0.45f)),
+            topLeft = Offset(-sp, dy - sp * 0.45f),
+            size = Size(w + sp * 2f, h + sp * 1.45f),
+            cornerRadius = CornerRadius(r, r),
+        )
+    }
+}
 
 /**
  * Sculpted folder-tab S-curve path matching the user's requested décroché along the top edge of
@@ -416,12 +468,13 @@ internal fun ComicSubfolderCollectorTile(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
+    val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isOffline = node.isOfflineUnavailable
     val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
     val peekLiftY by animateDpAsState(if (isHovered) (-4).dp else 0.dp, animationSpec = tween(160))
-    val elevation by animateDpAsState(if (isHovered) (if (isOffline) 9.dp else 14.dp) else 4.dp, animationSpec = tween(160))
+    val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
 
     val outerShape = RoundedCornerShape(8.dp)
     val borderColor = if (isHovered) {
@@ -460,8 +513,12 @@ internal fun ComicSubfolderCollectorTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .offset(y = liftY)
-                .shadow(elevation, outerShape)
+                .graphicsLayer { translationY = with(density) { liftY.toPx() } }
+                .softCardShadow(
+                    cornerRadius = 8.dp,
+                    isDark = colors.isDark,
+                    hoverFraction = if (isOffline) hoverFraction * 0.45f else hoverFraction,
+                )
                 .clip(outerShape)
                 .background(wallColor),
         ) {
@@ -693,13 +750,14 @@ internal fun ComicSeriesStackTile(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
+    val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isOffline = group.isOfflineUnavailable
     val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
     val midOffsetY by animateDpAsState(if (isHovered) (-7.5).dp else (-5.5).dp, animationSpec = tween(160))
     val backOffsetY by animateDpAsState(if (isHovered) (-14).dp else (-11).dp, animationSpec = tween(180))
-    val elevation by animateDpAsState(if (isHovered) (if (isOffline) 9.dp else 14.dp) else 5.dp, animationSpec = tween(160))
+    val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
 
     val favGold = Color(0xFFF59E0B)
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
@@ -740,8 +798,8 @@ internal fun ComicSeriesStackTile(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp)
-                        .offset(y = backOffsetY)
-                        .shadow(3.dp, coverShape),
+                        .graphicsLayer { translationY = with(density) { backOffsetY.toPx() } }
+                        .softCardShadow(cornerRadius = 6.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.7f),
                 ) {
                     ComicCoverArtBox(
                         item = back,
@@ -762,8 +820,8 @@ internal fun ComicSeriesStackTile(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 8.dp)
-                        .offset(y = midOffsetY)
-                        .shadow(4.dp, coverShape),
+                        .graphicsLayer { translationY = with(density) { midOffsetY.toPx() } }
+                        .softCardShadow(cornerRadius = 6.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.85f),
                 ) {
                     ComicCoverArtBox(
                         item = mid,
@@ -782,8 +840,12 @@ internal fun ComicSeriesStackTile(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .offset(y = liftY)
-                    .shadow(elevation, coverShape)
+                    .graphicsLayer { translationY = with(density) { liftY.toPx() } }
+                    .softCardShadow(
+                        cornerRadius = 6.dp,
+                        isDark = colors.isDark,
+                        hoverFraction = if (isOffline) hoverFraction * 0.45f else hoverFraction,
+                    )
                     .clip(coverShape),
             ) {
                 ComicCoverArtBox(
@@ -872,11 +934,12 @@ internal fun ComicCoverTile(
     showSubfolderContext: Boolean = false,
 ) {
     val colors = Notee.colors
+    val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isOffline = item.isOfflineUnavailable
     val liftY by animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-3).dp) else 0.dp, animationSpec = tween(140))
-    val elevation by animateDpAsState(if (isHovered) (if (isOffline) 6.dp else 14.dp) else 4.dp, animationSpec = tween(160))
+    val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
 
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
@@ -897,13 +960,11 @@ internal fun ComicCoverTile(
             .padding(top = if (compact) 10.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Stationary outer hit-box prevents hover flicker on the bottom 3dp when lifting the cover.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .offset(y = liftY)
-                .shadow(elevation, coverShape)
-                .clip(coverShape)
                 .pointerHoverIcon(if (isOffline) PointerIcon.Default else PointerIcon.Hand)
                 .combinedClickable(
                     interactionSource = interactionSource,
@@ -913,6 +974,17 @@ internal fun ComicCoverTile(
                     onLongClick = onEdit,
                 ),
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = with(density) { liftY.toPx() } }
+                    .softCardShadow(
+                        cornerRadius = 6.dp,
+                        isDark = colors.isDark,
+                        hoverFraction = if (isOffline) hoverFraction * 0.35f else hoverFraction,
+                    )
+                    .clip(coverShape),
+            ) {
             ComicCoverArtBox(
                 item = item,
                 loadCover = loadCover,
@@ -1052,6 +1124,7 @@ internal fun ComicCoverTile(
                     .matchParentSize()
                     .border(if (isHovered) 1.5.dp else 1.dp, borderColor, coverShape),
             )
+        }
         }
 
         Row(

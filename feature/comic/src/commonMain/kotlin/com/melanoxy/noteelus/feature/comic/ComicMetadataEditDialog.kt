@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,13 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,20 +34,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.core.designsystem.components.NoteeHashLoader
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
-import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.comic_crop_cancel
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
@@ -119,6 +132,7 @@ internal fun ComicMetadataEditDialog(
     var lookupLoading by remember { mutableStateOf(false) }
     var lookupDone by remember { mutableStateOf(false) }
     var lookupResults by remember { mutableStateOf<List<ComicMetadataCandidate>>(emptyList()) }
+    var lookupFocused by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     val runLookup: () -> Unit = {
@@ -141,77 +155,197 @@ internal fun ComicMetadataEditDialog(
         }
     }
 
+    val closeDesc = stringResource(Res.string.comic_crop_cancel)
+    val favGold = Color(0xFFF59E0B)
+
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .widthIn(max = 500.dp)
+                .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(colors.dialogBg)
                 .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
                 .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Pinned Header
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(Res.string.comic_library_edit_metadata),
-                    color = colors.text,
-                    style = NoteeStyle().copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                )
-                Text(
-                    text = stringResource(Res.string.comic_library_edit_metadata_hint),
-                    color = colors.textMuted,
-                    style = NoteeStyle().copy(fontSize = SmallTextSize),
-                )
+            // Pinned Header with cover thumbnail and close button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(42.dp)
+                        .height(60.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.insetBg)
+                        .border(1.dp, colors.cardBorder, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!item.coverPosterPath.isNullOrBlank()) {
+                        AsyncImage(
+                            model = item.coverPosterPath,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(width = 42.dp, height = 60.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = ComicOpenBookIcon,
+                            contentDescription = null,
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.comic_library_edit_metadata),
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        text = stringResource(Res.string.comic_library_edit_metadata_hint),
+                        color = colors.textMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics { contentDescription = closeDesc }
+                        .clickable(role = Role.Button, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = NoteeIconPack.X,
+                        contentDescription = null,
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
 
             // Scrollable Body
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 480.dp)
+                    .heightIn(max = 500.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (onLookupMetadata != null) {
-                    val boxShape = RoundedCornerShape(10.dp)
+                    val boxShape = RoundedCornerShape(12.dp)
+                    val searchShape = RoundedCornerShape(9.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(boxShape)
                             .background(colors.insetBg)
                             .border(1.dp, colors.cardBorder, boxShape)
-                            .padding(10.dp),
+                            .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.comic_lookup_section_title),
-                            color = colors.text,
-                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
-                                value = lookupQuery,
-                                onValueChange = { lookupQuery = it },
-                                placeholder = { Text(stringResource(Res.string.comic_lookup_query_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Button(
-                                onClick = runLookup,
-                                enabled = !lookupLoading && lookupQuery.isNotBlank(),
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                                shape = RoundedCornerShape(CornerShapeInSize),
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clip(searchShape)
+                                    .background(colors.cardBg)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (lookupFocused) colors.accent else colors.cardBorder,
+                                        shape = searchShape,
+                                    )
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Icon(
+                                    imageVector = NoteeIconPack.Search,
+                                    contentDescription = null,
+                                    tint = if (lookupFocused) colors.accent else colors.textMuted,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    if (lookupQuery.isEmpty()) {
+                                        Text(
+                                            text = stringResource(Res.string.comic_lookup_query_hint),
+                                            color = colors.textHint,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = NoteeStyle().copy(fontSize = 12.5.sp),
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = lookupQuery,
+                                        onValueChange = { lookupQuery = it },
+                                        singleLine = true,
+                                        textStyle = NoteeStyle().copy(color = colors.text, fontSize = 12.5.sp),
+                                        cursorBrush = SolidColor(colors.accent),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onFocusChanged { lookupFocused = it.isFocused }
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type == KeyEventType.KeyDown &&
+                                                    (event.key == Key.Enter || event.key == Key.NumPadEnter)
+                                                ) {
+                                                    runLookup()
+                                                    true
+                                                } else {
+                                                    false
+                                                }
+                                            },
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .clip(searchShape)
+                                    .background(
+                                        if (!lookupLoading && lookupQuery.isNotBlank()) colors.accent
+                                        else colors.accent.copy(alpha = 0.45f),
+                                    )
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(
+                                        enabled = !lookupLoading && lookupQuery.isNotBlank(),
+                                        role = Role.Button,
+                                        onClick = runLookup,
+                                    )
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = stringResource(Res.string.comic_lookup_search_button),
+                                    color = colors.onAccent,
                                     maxLines = 1,
                                     softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                                 )
                             }
                         }
@@ -263,192 +397,308 @@ internal fun ComicMetadataEditDialog(
                     }
                 }
 
-                OutlinedTextField(
+                // Row 1: Title
+                ComicMetaField(
+                    label = stringResource(Res.string.comic_library_field_title),
                     value = titleText,
                     onValueChange = { titleText = it },
-                    label = { Text(stringResource(Res.string.comic_library_field_title)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = seriesText,
-                        onValueChange = { seriesText = it },
-                        label = { Text(stringResource(Res.string.comic_library_field_series)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(2f),
-                    )
-                    OutlinedTextField(
-                        value = issueText,
-                        onValueChange = { issueText = it },
-                        label = { Text(stringResource(Res.string.comic_library_field_issue)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = writerText,
-                        onValueChange = { writerText = it },
-                        label = { Text(stringResource(Res.string.comic_library_field_writer)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = pencillerText,
-                        onValueChange = { pencillerText = it },
-                        label = { Text(stringResource(Res.string.comic_library_field_penciller)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = publisherText,
-                        onValueChange = { publisherText = it },
-                        label = { Text(stringResource(Res.string.comic_library_field_publisher)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(2f),
-                    )
-                    OutlinedTextField(
-                        value = yearText,
-                        onValueChange = { input -> yearText = input.filter { it.isDigit() }.take(4) },
-                        label = { Text(stringResource(Res.string.comic_library_field_year)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                OutlinedTextField(
-                    value = genreText,
-                    onValueChange = { genreText = it },
-                    label = { Text(stringResource(Res.string.comic_library_field_genre)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = summaryText,
-                    onValueChange = { summaryText = it },
-                    label = { Text(stringResource(Res.string.comic_library_field_summary)) },
-                    minLines = 2,
-                    maxLines = 4,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Row(
+                // Row 2: Series + Issue
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    ComicMetaField(
+                        label = stringResource(Res.string.comic_library_field_series),
+                        value = seriesText,
+                        onValueChange = { seriesText = it },
+                        modifier = Modifier.weight(2.4f),
+                    )
+                    ComicMetaField(
+                        label = stringResource(Res.string.comic_library_field_issue),
+                        value = issueText,
+                        onValueChange = { issueText = it },
+                        modifier = Modifier.weight(0.9f),
+                    )
+                }
+
+                // Row 3: Writer + Penciller
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    ComicMetaField(
+                        label = stringResource(Res.string.comic_library_field_writer),
+                        value = writerText,
+                        onValueChange = { writerText = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ComicMetaField(
+                        label = stringResource(Res.string.comic_library_field_penciller),
+                        value = pencillerText,
+                        onValueChange = { pencillerText = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                // Row 4: Publisher + Year + Genre
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    ComicMetaField(
+                        label = stringResource(Res.string.comic_library_field_publisher),
+                        value = publisherText,
+                        onValueChange = { publisherText = it },
+                        modifier = Modifier.weight(1.5f),
+                    )
+                    ComicMetaField(
+                        label = stringResource(Res.string.comic_library_field_year),
+                        value = yearText,
+                        onValueChange = { input -> yearText = input.filter { it.isDigit() }.take(4) },
+                        modifier = Modifier.weight(0.75f),
+                    )
+                    ComicMetaField(
+                        label = stringResource(Res.string.comic_library_field_genre),
+                        value = genreText,
+                        onValueChange = { genreText = it },
+                        modifier = Modifier.weight(1.25f),
+                    )
+                }
+
+                // Row 5: Summary (multiline)
+                ComicMetaField(
+                    label = stringResource(Res.string.comic_library_field_summary),
+                    value = summaryText,
+                    onValueChange = { summaryText = it },
+                    singleLine = false,
                     modifier = Modifier.fillMaxWidth(),
+                )
+
+                // Row 6: Sleek toggle pills (Favorite & Manga reading direction)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val pillShape = RoundedCornerShape(999.dp)
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(pillShape)
+                            .background(
+                                if (favoriteChecked) favGold.copy(alpha = if (colors.isDark) 0.20f else 0.14f)
+                                else colors.insetBg,
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (favoriteChecked) favGold.copy(alpha = 0.55f) else colors.cardBorder,
+                                shape = pillShape,
+                            )
+                            .pointerHoverIcon(PointerIcon.Hand)
                             .clickable(role = Role.Checkbox) { favoriteChecked = !favoriteChecked }
-                            .padding(end = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Checkbox(
-                            checked = favoriteChecked,
-                            onCheckedChange = { favoriteChecked = it },
-                            colors = CheckboxDefaults.colors(checkedColor = Color(0xFFF59E0B)),
+                        Icon(
+                            imageVector = ComicStarFilledIcon,
+                            contentDescription = null,
+                            tint = if (favoriteChecked) favGold else colors.textMuted,
+                            modifier = Modifier.size(13.dp),
                         )
                         Text(
                             text = stringResource(Res.string.comic_library_field_favorite),
-                            color = colors.text,
-                            style = NoteeStyle().copy(fontSize = 13.sp),
+                            color = if (favoriteChecked) colors.text else colors.textMuted,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = if (favoriteChecked) FontWeight.SemiBold else FontWeight.Medium),
                         )
                     }
+
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(pillShape)
+                            .background(
+                                if (mangaChecked) colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.12f)
+                                else colors.insetBg,
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (mangaChecked) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
+                                shape = pillShape,
+                            )
+                            .pointerHoverIcon(PointerIcon.Hand)
                             .clickable(role = Role.Checkbox) { mangaChecked = !mangaChecked }
-                            .padding(end = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Checkbox(
-                            checked = mangaChecked,
-                            onCheckedChange = { mangaChecked = it },
-                            colors = CheckboxDefaults.colors(checkedColor = colors.accent),
-                        )
                         Text(
                             text = stringResource(Res.string.comic_library_field_manga),
-                            color = colors.text,
-                            style = NoteeStyle().copy(fontSize = 13.sp),
+                            color = if (mangaChecked) colors.accent else colors.textMuted,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = if (mangaChecked) FontWeight.SemiBold else FontWeight.Medium),
                         )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (item.progress.isRead || item.progress.currentPage > 0) {
-                            TextButton(onClick = { onToggleRead(false) }) {
-                                Text(
-                                    text = stringResource(Res.string.comic_library_mark_unread),
-                                    color = if (item.progress.isRead) colors.accent else colors.textMuted,
-                                )
-                            }
-                        }
-                        if (!item.progress.isRead) {
-                            TextButton(onClick = { onToggleRead(true) }) {
-                                Text(
-                                    text = stringResource(Res.string.comic_library_mark_read),
-                                    color = colors.accent,
-                                )
-                            }
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (onOpenNote != null) {
-                            TextButton(onClick = onOpenNote) {
-                                Text(text = stringResource(Res.string.comic_library_open_note), color = colors.text)
-                            }
-                        }
-                        if (onRemovePdf != null) {
-                            TextButton(onClick = onRemovePdf) {
-                                Text(text = stringResource(Res.string.comic_remove_from_library), color = colors.error)
-                            }
-                        }
                     }
                 }
             }
 
             HorizontalDivider(color = colors.dividerSoft)
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(Res.string.comic_crop_cancel), color = colors.textMuted)
-                }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = {
-                        onSave(
-                            ComicMetadataEditPayload(
-                                title = titleText.trim().takeIf { it.isNotEmpty() },
-                                series = seriesText.trim().takeIf { it.isNotEmpty() },
-                                issueNumber = issueText.trim().takeIf { it.isNotEmpty() },
-                                isManga = mangaChecked,
-                                isFavorite = favoriteChecked,
-                                writer = writerText.trim().takeIf { it.isNotEmpty() },
-                                penciller = pencillerText.trim().takeIf { it.isNotEmpty() },
-                                publisher = publisherText.trim().takeIf { it.isNotEmpty() },
-                                year = yearText.trim().toIntOrNull()?.takeIf { it in 1800..2200 },
-                                genre = genreText.trim().takeIf { it.isNotEmpty() },
-                                summary = summaryText.trim().takeIf { it.isNotEmpty() },
-                            ),
-                        )
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                    shape = RoundedCornerShape(CornerShapeInSize),
+            // Pinned Footer: subtle utility actions left, Cancel + OK right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(Res.string.color_custom_confirm))
+                    if (item.progress.isRead || item.progress.currentPage > 0) {
+                        TextButton(onClick = { onToggleRead(false) }) {
+                            Text(
+                                text = stringResource(Res.string.comic_library_mark_unread),
+                                color = if (item.progress.isRead) colors.accent else colors.textMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            )
+                        }
+                    }
+                    if (!item.progress.isRead) {
+                        TextButton(onClick = { onToggleRead(true) }) {
+                            Text(
+                                text = stringResource(Res.string.comic_library_mark_read),
+                                color = colors.textMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            )
+                        }
+                    }
+                    if (onOpenNote != null) {
+                        TextButton(onClick = onOpenNote) {
+                            Text(
+                                text = stringResource(Res.string.comic_library_open_note),
+                                color = colors.textMuted,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            )
+                        }
+                    }
+                    if (onRemovePdf != null) {
+                        TextButton(onClick = onRemovePdf) {
+                            Text(
+                                text = stringResource(Res.string.comic_remove_from_library),
+                                color = colors.error,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            )
+                        }
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onDismiss) {
+                        Text(
+                            text = stringResource(Res.string.comic_crop_cancel),
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Button(
+                        onClick = {
+                            onSave(
+                                ComicMetadataEditPayload(
+                                    title = titleText.trim().takeIf { it.isNotEmpty() },
+                                    series = seriesText.trim().takeIf { it.isNotEmpty() },
+                                    issueNumber = issueText.trim().takeIf { it.isNotEmpty() },
+                                    isManga = mangaChecked,
+                                    isFavorite = favoriteChecked,
+                                    writer = writerText.trim().takeIf { it.isNotEmpty() },
+                                    penciller = pencillerText.trim().takeIf { it.isNotEmpty() },
+                                    publisher = publisherText.trim().takeIf { it.isNotEmpty() },
+                                    year = yearText.trim().toIntOrNull()?.takeIf { it in 1800..2200 },
+                                    genre = genreText.trim().takeIf { it.isNotEmpty() },
+                                    summary = summaryText.trim().takeIf { it.isNotEmpty() },
+                                ),
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.color_custom_confirm),
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ComicMetaField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true,
+) {
+    val colors = Notee.colors
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(9.dp)
+    val bg = if (focused) colors.cardBg else colors.insetBg
+    val borderColor = if (focused) colors.accent else colors.cardBorder
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            color = colors.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (singleLine) Modifier.height(36.dp)
+                    else Modifier.heightIn(min = 72.dp, max = 128.dp),
+                )
+                .clip(shape)
+                .background(bg)
+                .border(1.dp, borderColor, shape)
+                .padding(horizontal = 10.dp, vertical = if (singleLine) 0.dp else 8.dp),
+            contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    text = label,
+                    color = colors.textHint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 12.5.sp),
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = singleLine,
+                maxLines = if (singleLine) 1 else 6,
+                textStyle = NoteeStyle().copy(
+                    color = colors.text,
+                    fontSize = 12.5.sp,
+                    lineHeight = if (singleLine) 16.sp else 17.sp,
+                ),
+                cursorBrush = SolidColor(colors.accent),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused },
+            )
         }
     }
 }

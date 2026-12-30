@@ -41,10 +41,19 @@ import com.melanoxy.noteelus.data.notes.repository.comicRepository.decodeComicBo
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
@@ -247,6 +256,11 @@ fun ComicLibraryWorkspace(
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
     var duplicatesDialogOpen by remember { mutableStateOf(false) }
+    var metadataBatchProgress by remember { mutableStateOf<ComicMetadataBatchProgress?>(null) }
+    var metadataBatchJob by remember { mutableStateOf<Job?>(null) }
+    DisposableEffect(Unit) {
+        onDispose { metadataBatchJob?.cancel() }
+    }
     var externalRefreshMode by remember(preferences) {
         mutableStateOf(preferences?.loadExternalRefreshMode() ?: ComicExternalRefreshMode.ON_OPEN)
     }
@@ -589,9 +603,7 @@ fun ComicLibraryWorkspace(
                 }
             }
         },
-        onManageSources = if (externalStore != null && externalStore.isSupported) {
-            { sourcesDialogOpen = true }
-        } else null,
+        onManageSources = { sourcesDialogOpen = true },
         duplicateCount = duplicateSummary.groups.size,
         indexingProgress = indexingProgress,
         preferences = preferences,
@@ -601,28 +613,129 @@ fun ComicLibraryWorkspace(
         modifier = modifier,
     )
 
-    if (sourcesDialogOpen && externalStore != null) {
+    val missingMetadataTargets = remember(sourcesDialogOpen, metadataBatchProgress, comicLibraryItems, standaloneOriginLabel) {
+        if (sourcesDialogOpen || metadataBatchProgress != null) {
+            selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel)
+        } else {
+            emptyList()
+        }
+    }
+
+    val startMetadataEnrich: (() -> Unit)? = if (comicStateRepository != null) {
+        {
+            metadataBatchJob?.cancel()
+            val targets = selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel)
+            if (targets.isEmpty()) {
+                metadataBatchProgress = ComicMetadataBatchProgress(processed = 0, total = 0, enriched = 0, isRunning = false, isFinished = true)
+            } else {
+                val total = targets.size
+                metadataBatchProgress = ComicMetadataBatchProgress(processed = 0, total = total, enriched = 0, isRunning = true, isFinished = false)
+                metadataBatchJob = scope.launch(IoDispatcher) {
+                    val sem = Semaphore(2)
+                    val progressMutex = Mutex()
+                    var processed = 0
+                    var enriched = 0
+                    try {
+                        coroutineScope {
+                            targets.map { target ->
+                                async {
+                                    sem.withPermit {
+                                        val candidates = runCatching {
+                                            metadataLookup.searchFrench(
+                                                rawQuery = target.query,
+                                                seriesHint = target.seriesName,
+                                                issueHint = null,
+                                            )
+                                        }.getOrDefault(emptyList())
+                                        val best = pickBestAutoMetadataCandidate(target.seriesName, candidates)
+                                        var updated = false
+                                        if (best != null) {
+                                            val payload = mergeEnrichedMetadata(target.leadItem, best)
+                                            comicStateRepository.updateMetadataOverrides(
+                                                storedName = target.leadItem.storedName,
+                                                titleOverride = payload.title,
+                                                seriesOverride = payload.series,
+                                                issueNumberOverride = payload.issueNumber,
+                                                readingDirectionOverride = if (payload.isManga) "RTL" else "LTR",
+                                                sealedContainerUuid = target.leadItem.sealedContainerUuid,
+                                                isFavorite = payload.isFavorite,
+                                                summaryOverride = payload.summary,
+                                                writerOverride = payload.writer,
+                                                pencillerOverride = payload.penciller,
+                                                publisherOverride = payload.publisher,
+                                                yearOverride = payload.year,
+                                                genreOverride = payload.genre,
+                                                updateExtendedMetadata = true,
+                                            )
+                                            updated = true
+                                        }
+                                        delay(250L)
+                                        progressMutex.withLock {
+                                            processed++
+                                            if (updated) enriched++
+                                            metadataBatchProgress = ComicMetadataBatchProgress(
+                                                processed = processed,
+                                                total = total,
+                                                enriched = enriched,
+                                                isRunning = true,
+                                                isFinished = false,
+                                            )
+                                        }
+                                    }
+                                }
+                            }.awaitAll()
+                        }
+                        metadataBatchProgress = ComicMetadataBatchProgress(
+                            processed = processed,
+                            total = total,
+                            enriched = enriched,
+                            isRunning = false,
+                            isFinished = true,
+                        )
+                    } catch (_: CancellationException) {
+                        metadataBatchProgress = progressMutex.withLock {
+                            ComicMetadataBatchProgress(
+                                processed = processed,
+                                total = total,
+                                enriched = enriched,
+                                isRunning = false,
+                                isFinished = false,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else null
+
+    val stopMetadataEnrich: () -> Unit = {
+        metadataBatchJob?.cancel()
+        metadataBatchJob = null
+        metadataBatchProgress = metadataBatchProgress?.copy(isRunning = false)
+    }
+
+    if (sourcesDialogOpen) {
         ComicSourcesDialog(
             sources = externalSources,
-            isSupported = externalStore.isSupported,
+            isSupported = externalStore?.isSupported == true,
             indexingProgress = indexingProgress,
-            formatDisplayPath = externalStore::formatDisplayPath,
+            formatDisplayPath = { src -> externalStore?.formatDisplayPath(src) ?: src.path },
             refreshMode = externalRefreshMode,
             onRefreshModeChange = { next ->
                 externalRefreshMode = next
                 preferences?.saveExternalRefreshMode(next)
             },
             onAddFolder = {
-                externalStore.launchAddFolder()
+                externalStore?.launchAddFolder()
             },
             onRescanSource = { sourceId ->
-                externalStore.launchRescanSource(sourceId)
+                externalStore?.launchRescanSource(sourceId)
             },
             onRescanAll = {
-                externalStore.launchRescanAll()
+                externalStore?.launchRescanAll()
             },
             onRemoveSource = { sourceId ->
-                externalStore.launchRemoveFolder(sourceId)
+                externalStore?.launchRemoveFolder(sourceId)
             },
             onExportBackup = if (comicStateRepository != null && fileSaver != null) {
                 {
@@ -644,12 +757,18 @@ fun ComicLibraryWorkspace(
                 }
             } else null,
             duplicateSummary = duplicateSummary,
-            onOpenDuplicates = { duplicatesDialogOpen = true },
+            onOpenDuplicates = if (externalStore != null) {
+                { duplicatesDialogOpen = true }
+            } else null,
             ignoredContinueCount = ignoredContinue.size,
             onRestoreIgnoredContinue = {
                 ignoredContinue = emptySet()
                 preferences?.saveContinueIgnored(emptySet())
             },
+            missingMetadataSeriesCount = missingMetadataTargets.size,
+            metadataBatchProgress = metadataBatchProgress,
+            onStartMetadataEnrich = startMetadataEnrich,
+            onStopMetadataEnrich = stopMetadataEnrich,
             onDismiss = { sourcesDialogOpen = false },
         )
     }

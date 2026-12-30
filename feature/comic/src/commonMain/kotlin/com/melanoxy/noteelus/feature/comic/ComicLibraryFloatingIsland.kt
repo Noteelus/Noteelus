@@ -68,6 +68,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -511,7 +512,7 @@ private fun ComicActionsIslandContent(
             if (onManageSources != null) {
                 ComicIslandChip(
                     tag = "comic_island_chip_sources",
-                    icon = ActionbarIconPack.Folder,
+                    icon = ActionbarIconPack.Settings,
                     iconTint = colors.text,
                     label = stringResource(Res.string.comic_sources_button),
                     enabled = isInteractive,

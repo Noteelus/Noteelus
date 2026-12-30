@@ -1,19 +1,21 @@
 package com.melanoxy.noteelus.feature.comic
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,16 +38,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -53,12 +61,15 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -100,18 +111,59 @@ import kotlin.math.roundToInt
 
 private fun floorMod(a: Int, n: Int): Int = ((a % n) + n) % n
 
-private fun carouselScaleForDistance(d: Float): Float = when {
-    d <= 1f -> 1f - 0.14f * d
-    d <= 2f -> 0.86f - 0.12f * (d - 1f)
-    else -> (0.74f - 0.12f * (d - 2f)).coerceAtLeast(0.56f)
+private class CarouselGeometry(
+    val heroWidthPx: Float,
+    val coverWidthPx: Float,
+    val cardHeightPx: Float,
+    val sideGapPx: Float,
+) {
+    val s1 = 0.88f
+    val s2 = 0.78f
+    val s3 = 0.68f
+    private val visW1 = coverWidthPx * s1
+    private val visW2 = coverWidthPx * s2
+    private val visW3 = coverWidthPx * s3
+    private val c1 = (heroWidthPx + visW1) / 2f + sideGapPx
+    private val c2 = c1 + (visW1 + visW2) / 2f + sideGapPx
+    private val c3 = c2 + (visW2 + visW3) / 2f + sideGapPx
+    private val stepOuter = c3 - c2
+
+    fun centerX(signedOffset: Float): Float {
+        val d = abs(signedOffset)
+        val sign = if (signedOffset >= 0f) 1f else -1f
+        return when {
+            d <= 1f -> signedOffset * c1
+            d <= 2f -> sign * (c1 + (d - 1f) * (c2 - c1))
+            d <= 3f -> sign * (c2 + (d - 2f) * (c3 - c2))
+            else -> sign * (c3 + (d - 3f) * stepOuter)
+        }
+    }
+
+    fun scale(d: Float): Float = when {
+        d <= 1f -> 1f - (1f - s1) * d
+        d <= 2f -> s1 - (s1 - s2) * (d - 1f)
+        d <= 3f -> s2 - (s2 - s3) * (d - 2f)
+        else -> (s3 - 0.10f * (d - 3f)).coerceAtLeast(0.54f)
+    }
+
+    fun rawWidth(d: Float): Float {
+        val sc = scale(d)
+        val visW = if (d < 1f) heroWidthPx * (1f - d) + visW1 * d else coverWidthPx * sc
+        return (visW / sc).coerceIn(coverWidthPx, heroWidthPx)
+    }
+
+    fun openness(d: Float): Float = (1f - d).coerceIn(0f, 1f)
+
+    fun alpha(d: Float): Float = when {
+        d <= 1f -> 1f - 0.14f * d
+        d <= 2f -> 0.86f - 0.28f * (d - 1f)
+        d <= 3.15f -> (0.58f - 0.36f * (d - 2f)).coerceIn(0.14f, 0.58f)
+        else -> (0.14f * (1f - (d - 3.15f) / 0.55f)).coerceIn(0f, 0.14f)
+    }
 }
 
-private fun carouselAlphaForDistance(d: Float): Float = when {
-    d <= 1f -> 1f - 0.16f * d
-    d <= 2f -> 0.84f - 0.30f * (d - 1f)
-    d <= 3.2f -> (0.54f - 0.34f * (d - 2f)).coerceIn(0.14f, 0.54f)
-    else -> (0.14f * (1f - (d - 3.2f) / 0.6f)).coerceIn(0f, 0.14f)
-}
+private val CarouselCardCornerRadius = 15.dp
+private val CarouselCardShape = RoundedCornerShape(CarouselCardCornerRadius)
 
 @Immutable
 internal data class ContinueUndoBanner(
@@ -121,12 +173,12 @@ internal data class ContinueUndoBanner(
 )
 
 /**
- * Large, centered, infinite Continue Reading hero carousel with partition-of-unity unfolding
- * transitions and clear visual separation from the full library grid below:
+ * Large, centered, infinite Continue Reading hero carousel with zero-recomposition linear
+ * unfolding geometry and jitter-free hover states:
  * - Unbounded circular scroll keeps both sides filled symmetrically at all times (3 left +
  *   centered Hero + 3 right when there are 7+ items).
- * - Partition-of-unity unfolding guarantees constant gaps between adjacent items with zero
- *   cover-over-text collisions and zero `Modifier.shadow` re-rasterizations on morphing cards.
+ * - Deferred layout/graphicsLayer reads ensure smooth 60/120fps transitions with constant gaps,
+ *   zero rubber-band wobble, and zero hover scale oscillation.
  * - Concept removal: click `Écarter` to flip the inline panel between temporary *Reposer pour
  *   l'instant* and permanent *Ignorer*, or lift the hero card upward to put it back on the shelf.
  * - Includes an inline Undo pill so accidental removals or ignores can be reverted immediately.
@@ -153,7 +205,7 @@ internal fun ContinueReadingCarousel(
     val cardHeight = if (isCompact) 192.dp else 232.dp
     val coverWidth = if (isCompact) 124.dp else 154.dp
     val heroWidth = if (isCompact) 324.dp else 468.dp
-    val stageHeight = if (isCompact) 212.dp else 252.dp
+    val stageHeight = if (isCompact) 216.dp else 256.dp
     val sideGap = if (isCompact) 14.dp else 22.dp
 
     val cardHeightPx = with(density) { cardHeight.toPx() }
@@ -162,6 +214,15 @@ internal fun ContinueReadingCarousel(
     val sideGapPx = with(density) { sideGap.toPx() }
     val liftThresholdPx = with(density) { 56.dp.toPx() }
     val liftOutPx = with(density) { 120.dp.toPx() }
+
+    val geometry = remember(heroWidthPx, coverWidthPx, cardHeightPx, sideGapPx) {
+        CarouselGeometry(
+            heroWidthPx = heroWidthPx,
+            coverWidthPx = coverWidthPx,
+            cardHeightPx = cardHeightPx,
+            sideGapPx = sideGapPx,
+        )
+    }
 
     val scrollPos = remember { Animatable(0f) }
     val liftPx = remember { Animatable(0f) }
@@ -176,27 +237,30 @@ internal fun ContinueReadingCarousel(
         liftPx.snapTo(0f)
     }
 
-    val activeSlot = if (n > 0) scrollPos.value.roundToInt() else 0
+    val slotA by remember { derivedStateOf { floor(scrollPos.value).toInt() } }
+    val activeSlot by remember { derivedStateOf { scrollPos.value.roundToInt() } }
     val displayIdx = if (n > 0) floorMod(activeSlot, n) else 0
-    val settledSlot = if (n > 0) scrollPos.targetValue.roundToInt() else 0
     val activeEntry = entries.getOrNull(displayIdx)
     val activeCount = n
 
-    val animateToSlot: (Int) -> Unit = { targetSlot ->
-        if (n > 0) {
-            showingRemoveOptions = false
-            scope.launch {
-                liftPx.snapTo(0f)
-                scrollPos.animateTo(
-                    targetSlot.toFloat(),
-                    spring(dampingRatio = 0.88f, stiffness = 280f),
-                )
+    val animateToSlot: (Int) -> Unit = remember(n, scope) {
+        { targetSlot ->
+            if (n > 0) {
+                showingRemoveOptions = false
+                scope.launch {
+                    liftPx.snapTo(0f)
+                    scrollPos.animateTo(
+                        targetSlot.toFloat(),
+                        tween(durationMillis = 340, easing = FastOutSlowInEasing),
+                    )
+                }
             }
         }
     }
 
     val snapToIndex: (Int) -> Unit = { targetIdx ->
         if (n > 1) {
+            val settledSlot = scrollPos.targetValue.roundToInt()
             val currentIdx = floorMod(settledSlot, n)
             val raw = floorMod(targetIdx - currentIdx, n)
             val delta = if (raw > n / 2) raw - n else raw
@@ -206,6 +270,7 @@ internal fun ContinueReadingCarousel(
 
     val stepBy: (Int) -> Unit = { delta ->
         if (n > 1) {
+            val settledSlot = scrollPos.targetValue.roundToInt()
             animateToSlot(settledSlot + delta)
         }
     }
@@ -217,6 +282,19 @@ internal fun ContinueReadingCarousel(
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val readGreenBg = readGreen.copy(alpha = if (colors.isDark) 0.18f else 0.13f)
     val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
+    val heroAccentBorder = colors.accent.copy(alpha = if (colors.isDark) 0.44f else 0.38f)
+
+    val visibleSlots = remember(n, slotA) {
+        when {
+            n <= 0 -> emptyList()
+            n == 1 -> listOf(0)
+            n >= 9 -> ((slotA - 3)..(slotA + 4)).toList()
+            else -> {
+                val start = slotA - (n - 1) / 2
+                (start until (start + n)).toList()
+            }
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Framed showcase container clearly separated from the full library below.
@@ -360,86 +438,12 @@ internal fun ContinueReadingCarousel(
             }
 
             if (activeEntry != null) {
-                val liftProgress = (-liftPx.value / liftThresholdPx).coerceIn(0f, 1f)
                 val dragStepPx = (coverWidthPx + sideGapPx).coerceAtLeast(120f)
-                val currentLift = liftPx.value
-                val liftRotation = (currentLift / (cardHeightPx * 0.18f)).coerceIn(-3.5f, 0f)
-                val liftFade = (1f + currentLift / (liftOutPx * 2.2f)).coerceIn(0.45f, 1f)
-
-                val pos = scrollPos.value
-                val slotA = floor(pos).toInt()
-                val slotB = slotA + 1
-                val t = (pos - slotA).coerceIn(0f, 1f)
-
-                val visibleSlots = remember(n, slotA, slotB, pos) {
-                    when {
-                        n <= 0 -> emptyList()
-                        n == 1 -> listOf(0)
-                        n >= 9 -> ((slotA - 3)..(slotB + 3)).toList()
-                        else -> {
-                            val start = floor(pos - (n - 1) / 2f).toInt()
-                            (start until (start + n)).toList()
-                        }
-                    }
+                val showLiftHint by remember(liftThresholdPx) {
+                    derivedStateOf { (-liftPx.value / liftThresholdPx).coerceIn(0f, 1f) > 0.08f }
                 }
 
-                // Partition-of-unity unfolding:
-                // Only slotA (1 - t) and slotB (t) unfold, so every adjacent gap stays
-                // strictly equal to sideGapPx at every frame with zero cover-over-text overlap.
-                val rawWidths = HashMap<Int, Float>(visibleSlots.size * 2)
-                val visWidths = HashMap<Int, Float>(visibleSlots.size * 2)
-                val opennessMap = HashMap<Int, Float>(visibleSlots.size * 2)
-                val scaleMap = HashMap<Int, Float>(visibleSlots.size * 2)
-                val alphaMap = HashMap<Int, Float>(visibleSlots.size * 2)
-                for (s in visibleSlots) {
-                    val absOff = abs(s - pos)
-                    val openness = when {
-                        n == 1 -> 1f
-                        s == slotA -> 1f - t
-                        s == slotB -> t
-                        else -> 0f
-                    }
-                    val sc = carouselScaleForDistance(absOff)
-                    val rawW = coverWidthPx + (heroWidthPx - coverWidthPx) * openness
-                    opennessMap[s] = openness
-                    scaleMap[s] = sc
-                    alphaMap[s] = carouselAlphaForDistance(absOff)
-                    rawWidths[s] = rawW
-                    visWidths[s] = rawW * sc
-                }
-
-                val centerXMap = HashMap<Int, Float>(visibleSlots.size * 2)
-                if (n == 1) {
-                    centerXMap[0] = 0f
-                } else if (visibleSlots.isNotEmpty()) {
-                    val minSlot = visibleSlots.first()
-                    val maxSlot = visibleSlots.last()
-                    val visWA = visWidths[slotA] ?: (coverWidthPx * carouselScaleForDistance(abs(slotA - pos)))
-                    val visWB = visWidths[slotB] ?: (coverWidthPx * carouselScaleForDistance(abs(slotB - pos)))
-                    val pairSpan = (visWA + visWB) / 2f + sideGapPx
-                    val centerA = -t * pairSpan
-                    val centerB = (1f - t) * pairSpan
-                    centerXMap[slotA] = centerA
-                    centerXMap[slotB] = centerB
-
-                    var leftEdge = centerA - visWA / 2f
-                    for (s in (slotA - 1) downTo minSlot) {
-                        val vw = visWidths[s] ?: continue
-                        val cx = leftEdge - sideGapPx - vw / 2f
-                        centerXMap[s] = cx
-                        leftEdge = cx - vw / 2f
-                    }
-
-                    var rightEdge = centerB + visWB / 2f
-                    for (s in (slotB + 1)..maxSlot) {
-                        val vw = visWidths[s] ?: continue
-                        val cx = rightEdge + sideGapPx + vw / 2f
-                        centerXMap[s] = cx
-                        rightEdge = cx + vw / 2f
-                    }
-                }
-
-                // Fixed-height GPU stage — no LazyRow, no shadow re-rasterization on morphing cards.
+                // Fixed-height GPU stage — deferred layout/graphicsLayer reads, zero recomposition during swipe.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -461,7 +465,7 @@ internal fun ContinueReadingCarousel(
                                     scope.launch {
                                         scrollPos.animateTo(
                                             target.toFloat(),
-                                            spring(dampingRatio = 0.88f, stiffness = 280f),
+                                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 320f),
                                         )
                                     }
                                 },
@@ -470,7 +474,7 @@ internal fun ContinueReadingCarousel(
                                     scope.launch {
                                         scrollPos.animateTo(
                                             target.toFloat(),
-                                            spring(dampingRatio = 0.88f, stiffness = 280f),
+                                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 320f),
                                         )
                                     }
                                 },
@@ -478,8 +482,8 @@ internal fun ContinueReadingCarousel(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Subtle shelf hint revealed underneath when lifting the hero card upward.
-                    if (liftProgress > 0.08f) {
+                    if (showLiftHint) {
+                        val liftProgress = (-liftPx.value / liftThresholdPx).coerceIn(0f, 1f)
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -507,251 +511,101 @@ internal fun ContinueReadingCarousel(
                         }
                     }
 
-                    val heroAccentBorder = colors.accent.copy(alpha = if (colors.isDark) 0.42f else 0.36f)
+                    val latestShowingRemove by rememberUpdatedState(showingRemoveOptions)
+                    val latestEntries by rememberUpdatedState(entries)
+                    val latestOnOpen by rememberUpdatedState(onOpen)
+                    val latestOnMarkRead by rememberUpdatedState(onMarkRead)
+                    val latestOnDismiss by rememberUpdatedState(onDismiss)
+                    val latestOnIgnore by rememberUpdatedState(onIgnore)
+                    val scrollPosProvider = remember { { scrollPos.value } }
+                    val liftPxProvider = remember { { liftPx.value } }
 
                     for (slot in visibleSlots) {
-                        val cx = centerXMap[slot]
-                        val rawW = rawWidths[slot]
-                        if (cx != null && rawW != null) {
-                            key(slot) {
-                                val openness = opennessMap[slot] ?: 0f
-                            val sc = scaleMap[slot] ?: 1f
-                            val baseAlpha = alphaMap[slot] ?: 0f
-                            val absOff = abs(slot - pos)
-                            val entry = entries[floorMod(slot, n)]
+                        key(slot) {
+                            val entry = latestEntries[floorMod(slot, n)]
                             val isActiveHero = slot == activeSlot
-                            val isReading = entry.kind == ComicContinueKind.READING
-                            val item = entry.item
-                            val pageCurrent = (item.progress.currentPage + 1).coerceAtMost(item.progress.pageCount.coerceAtLeast(1))
-                            val cornerRadius = (14f + 2f * openness).dp
-                            val cardShape = RoundedCornerShape(cornerRadius)
-                            val interaction = remember(entry.id) { MutableInteractionSource() }
-                            val hovered by interaction.collectIsHoveredAsState()
-                            val borderColor = when {
-                                hovered && openness < 0.35f -> colors.accent.copy(alpha = 0.55f)
-                                else -> lerp(colors.cardBorder, heroAccentBorder, openness)
-                            }
-                            val finalScale = if (hovered && openness < 0.35f) sc * 1.035f else sc
-                            val finalAlpha = if (isActiveHero) baseAlpha * liftFade else baseAlpha
-                            val sideCaptionAlpha = (1f - openness * 1.45f).coerceIn(0f, 1f)
-
-                            Box(
-                                modifier = Modifier
-                                    .zIndex(10f - absOff)
-                                    .width(with(density) { rawW.toDp() })
-                                    .height(cardHeight)
-                                    .graphicsLayer {
-                                        translationX = cx
-                                        translationY = if (isActiveHero) currentLift else 0f
-                                        scaleX = finalScale
-                                        scaleY = finalScale
-                                        rotationZ = if (isActiveHero) liftRotation else 0f
-                                        alpha = finalAlpha
-                                    }
-                                    .clip(cardShape)
-                                    .background(heroBg)
-                                    .border(1.dp, borderColor, cardShape)
-                                    .then(
-                                        if (isActiveHero && !showingRemoveOptions) {
-                                            Modifier.pointerInput(entry.id, showingRemoveOptions) {
-                                                detectVerticalDragGestures(
-                                                    onVerticalDrag = { _, dragAmount ->
-                                                        val next = (liftPx.value + dragAmount).coerceIn(-liftOutPx, 0f)
-                                                        if (next < 0f || liftPx.value < 0f) {
-                                                            scope.launch { liftPx.snapTo(next) }
-                                                        }
-                                                    },
-                                                    onDragEnd = {
-                                                        if (liftPx.value <= -liftThresholdPx) {
-                                                            val targetEntry = entry
-                                                            scope.launch {
-                                                                liftPx.animateTo(-liftOutPx, tween(160))
-                                                                onDismiss(targetEntry)
-                                                                liftPx.snapTo(0f)
-                                                            }
-                                                        } else {
-                                                            scope.launch {
-                                                                liftPx.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 320f))
-                                                            }
-                                                        }
-                                                    },
-                                                    onDragCancel = {
-                                                        scope.launch {
-                                                            liftPx.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 320f))
-                                                        }
-                                                    },
-                                                )
-                                            }
+                            val composeDetails = n == 1 || abs(slot - slotA) <= 2
+                            CarouselSlotCard(
+                                slot = slot,
+                                slotA = slotA,
+                                entry = entry,
+                                geometry = geometry,
+                                coverWidth = coverWidth,
+                                detailsWidth = detailsWidth,
+                                cardHeight = cardHeight,
+                                heroBg = heroBg,
+                                heroAccentBorder = heroAccentBorder,
+                                progressTrackBg = progressTrackBg,
+                                readGreen = readGreen,
+                                readGreenBg = readGreenBg,
+                                isCompact = isCompact,
+                                isDark = colors.isDark,
+                                isActiveHero = isActiveHero,
+                                composeDetails = composeDetails,
+                                showRemoveOptions = isActiveHero && showingRemoveOptions,
+                                scrollPosProvider = scrollPosProvider,
+                                liftPxProvider = liftPxProvider,
+                                liftThresholdPx = liftThresholdPx,
+                                liftOutPx = liftOutPx,
+                                loadCover = loadCover,
+                                onCardTap = {
+                                    val dist = abs(slot - scrollPos.value)
+                                    if (dist < 0.2f) {
+                                        if (latestShowingRemove) {
+                                            showingRemoveOptions = false
                                         } else {
-                                            Modifier
-                                        },
-                                    ),
-                            ) {
-                                Row(modifier = Modifier.fillMaxSize()) {
-                                    // Left album cover (fixed width, zero reflow while unfolding).
-                                    Box(
-                                        modifier = Modifier
-                                            .width(coverWidth)
-                                            .fillMaxHeight()
-                                            .pointerHoverIcon(PointerIcon.Hand)
-                                            .clickable(
-                                                interactionSource = interaction,
-                                                indication = null,
-                                                role = Role.Button,
-                                                onClick = {
-                                                    if (isActiveHero && absOff < 0.2f) {
-                                                        if (showingRemoveOptions) showingRemoveOptions = false else onOpen(entry)
-                                                    } else {
-                                                        animateToSlot(slot)
-                                                    }
-                                                },
-                                            ),
-                                    ) {
-                                        ComicCoverArtBox(
-                                            item = item,
-                                            loadCover = loadCover,
-                                            widthPx = 300,
-                                            showFallbackTitle = false,
-                                            cornerRadius = 0.dp,
-                                            isOffline = item.isOfflineUnavailable,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-
-                                        if (sideCaptionAlpha > 0.02f) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomCenter)
-                                                    .fillMaxWidth()
-                                                    .height(82.dp)
-                                                    .graphicsLayer { alpha = sideCaptionAlpha }
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
-                                                        ),
-                                                    ),
-                                            )
-                                            Column(
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomStart)
-                                                    .fillMaxWidth()
-                                                    .graphicsLayer { alpha = sideCaptionAlpha }
-                                                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                            ) {
-                                                Text(
-                                                    text = entry.seriesTitle ?: cleanComicDisplayTitle(item.effectiveTitle),
-                                                    color = Color.White,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                                                )
-                                                val pill = when {
-                                                    isReading && item.progress.pageCount > 0 -> "p. $pageCurrent"
-                                                    entry.tomeBadge != null -> entry.tomeBadge
-                                                    entry.seriesTotalCount > 1 -> "${entry.seriesReadCount}/${entry.seriesTotalCount}"
-                                                    else -> ""
-                                                }
-                                                if (pill.isNotEmpty()) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(4.dp))
-                                                            .background(if (isReading) colors.accent else Color.Black.copy(alpha = 0.50f))
-                                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                                    ) {
-                                                        Text(
-                                                            text = pill,
-                                                            color = if (isReading) colors.onAccent else Color.White,
-                                                            maxLines = 1,
-                                                            softWrap = false,
-                                                            style = NoteeStyle().copy(
-                                                                fontSize = 10.sp,
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                fontFeatureSettings = "tnum",
-                                                            ),
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                            latestOnOpen(entry)
+                                        }
+                                    } else {
+                                        animateToSlot(slot)
+                                    }
+                                },
+                                onOpen = {
+                                    val dist = abs(slot - scrollPos.value)
+                                    if (dist < 0.2f) latestOnOpen(entry) else animateToSlot(slot)
+                                },
+                                onMarkRead = { latestOnMarkRead(entry) },
+                                onShowRemoveOptions = {
+                                    val dist = abs(slot - scrollPos.value)
+                                    if (dist >= 0.2f) animateToSlot(slot)
+                                    showingRemoveOptions = true
+                                },
+                                onPutBack = {
+                                    showingRemoveOptions = false
+                                    latestOnDismiss(entry)
+                                },
+                                onIgnore = {
+                                    showingRemoveOptions = false
+                                    latestOnIgnore(entry)
+                                },
+                                onBackFromRemove = { showingRemoveOptions = false },
+                                onVerticalLiftDrag = { dragAmount ->
+                                    if (!latestShowingRemove && abs(slot - scrollPos.value) < 0.25f) {
+                                        val next = (liftPx.value + dragAmount).coerceIn(-liftOutPx, 0f)
+                                        if (next < 0f || liftPx.value < 0f) {
+                                            scope.launch { liftPx.snapTo(next) }
                                         }
                                     }
-
-                                    // Right editorial details pane (fixed-width inner box, clipped while unfolding).
-                                    if (openness > 0.04f) {
-                                        val paneAlpha = ((openness - 0.16f) / 0.64f).coerceIn(0f, 1f)
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxHeight()
-                                                .clipToBounds(),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .requiredWidth(detailsWidth)
-                                                    .fillMaxHeight()
-                                                    .align(Alignment.CenterStart)
-                                                    .graphicsLayer { alpha = paneAlpha }
-                                                    .padding(
-                                                        horizontal = if (isCompact) 13.dp else 18.dp,
-                                                        vertical = if (isCompact) 12.dp else 16.dp,
-                                                    ),
-                                            ) {
-                                                if (isActiveHero) {
-                                                    AnimatedContent(
-                                                        targetState = showingRemoveOptions,
-                                                        transitionSpec = {
-                                                            (fadeIn(tween(170)) + slideInHorizontally(tween(200)) { it / 12 }) togetherWith
-                                                                (fadeOut(tween(120)) + slideOutHorizontally(tween(160)) { -it / 14 })
-                                                        },
-                                                        modifier = Modifier.fillMaxSize(),
-                                                    ) { showOptions ->
-                                                        if (showOptions) {
-                                                            HeroRemoveOptionsPanel(
-                                                                entry = entry,
-                                                                isCompact = isCompact,
-                                                                onPutBack = {
-                                                                    showingRemoveOptions = false
-                                                                    onDismiss(entry)
-                                                                },
-                                                                onIgnore = {
-                                                                    showingRemoveOptions = false
-                                                                    onIgnore(entry)
-                                                                },
-                                                                onBack = { showingRemoveOptions = false },
-                                                            )
-                                                        } else {
-                                                            HeroEditorialPanel(
-                                                                entry = entry,
-                                                                isCompact = isCompact,
-                                                                progressTrackBg = progressTrackBg,
-                                                                readGreen = readGreen,
-                                                                readGreenBg = readGreenBg,
-                                                                onOpen = { onOpen(entry) },
-                                                                onMarkRead = { onMarkRead(entry) },
-                                                                onShowRemoveOptions = { showingRemoveOptions = true },
-                                                            )
-                                                        }
-                                                    }
-                                                } else {
-                                                    HeroEditorialPanel(
-                                                        entry = entry,
-                                                        isCompact = isCompact,
-                                                        progressTrackBg = progressTrackBg,
-                                                        readGreen = readGreen,
-                                                        readGreenBg = readGreenBg,
-                                                        onOpen = { animateToSlot(slot) },
-                                                        onMarkRead = { onMarkRead(entry) },
-                                                        onShowRemoveOptions = {
-                                                            animateToSlot(slot)
-                                                            showingRemoveOptions = true
-                                                        },
-                                                    )
-                                                }
-                                            }
+                                },
+                                onVerticalLiftEnd = {
+                                    if (liftPx.value <= -liftThresholdPx) {
+                                        scope.launch {
+                                            liftPx.animateTo(-liftOutPx, tween(160))
+                                            latestOnDismiss(entry)
+                                            liftPx.snapTo(0f)
+                                        }
+                                    } else {
+                                        scope.launch {
+                                            liftPx.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 320f))
                                         }
                                     }
-                                }
-                            }
-                        }
+                                },
+                                onVerticalLiftCancel = {
+                                    scope.launch {
+                                        liftPx.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 320f))
+                                    }
+                                },
+                            )
                         }
                     }
                 }
@@ -1132,6 +986,239 @@ private fun HeroRemoveOptionsPanel(
                 color = colors.textMuted,
                 style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
             )
+        }
+    }
+}
+
+@Composable
+private fun CarouselSlotCard(
+    slot: Int,
+    slotA: Int,
+    entry: ComicContinueEntry,
+    geometry: CarouselGeometry,
+    coverWidth: Dp,
+    detailsWidth: Dp,
+    cardHeight: Dp,
+    heroBg: Color,
+    heroAccentBorder: Color,
+    progressTrackBg: Color,
+    readGreen: Color,
+    readGreenBg: Color,
+    isCompact: Boolean,
+    isDark: Boolean,
+    isActiveHero: Boolean,
+    composeDetails: Boolean,
+    showRemoveOptions: Boolean,
+    scrollPosProvider: () -> Float,
+    liftPxProvider: () -> Float,
+    liftThresholdPx: Float,
+    liftOutPx: Float,
+    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+    onCardTap: () -> Unit,
+    onOpen: () -> Unit,
+    onMarkRead: () -> Unit,
+    onShowRemoveOptions: () -> Unit,
+    onPutBack: () -> Unit,
+    onIgnore: () -> Unit,
+    onBackFromRemove: () -> Unit,
+    onVerticalLiftDrag: (Float) -> Unit,
+    onVerticalLiftEnd: () -> Unit,
+    onVerticalLiftCancel: () -> Unit,
+) {
+    val colors = Notee.colors
+    val interaction = remember(entry.id) { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val hoverBoostAlpha by animateFloatAsState(
+        targetValue = if (hovered && !isActiveHero) 0.12f else 0f,
+        animationSpec = tween(140),
+    )
+    val baseBorderColor = lerp(colors.cardBorder, heroAccentBorder, if (isActiveHero) 1f else 0f)
+    val borderColor by animateColorAsState(
+        targetValue = if (hovered && !isActiveHero) colors.accent.copy(alpha = 0.62f) else baseBorderColor,
+        animationSpec = tween(140),
+    )
+    val isReading = entry.kind == ComicContinueKind.READING
+    val item = entry.item
+    val pageCurrent = (item.progress.currentPage + 1).coerceAtMost(item.progress.pageCount.coerceAtLeast(1))
+    val cardHeightPx = geometry.cardHeightPx
+
+    // Zero hover scale jitter: only border color & subtle alpha lift animate on hover.
+    Box(
+        modifier = Modifier
+            .zIndex(if (isActiveHero) 10f else (9f - abs(slot - slotA)).coerceAtLeast(0f))
+            .layout { measurable, _ ->
+                val d = abs(slot - scrollPosProvider())
+                val rawW = geometry.rawWidth(d).roundToInt().coerceAtLeast(1)
+                val rawH = cardHeightPx.roundToInt().coerceAtLeast(1)
+                val placeable = measurable.measure(Constraints.fixed(rawW, rawH))
+                layout(rawW, rawH) {
+                    placeable.place(0, 0)
+                }
+            }
+            .graphicsLayer {
+                val signedOffset = slot - scrollPosProvider()
+                val d = abs(signedOffset)
+                val sc = geometry.scale(d)
+                val baseAlpha = geometry.alpha(d)
+                val currentLift = if (isActiveHero) liftPxProvider() else 0f
+                val liftRotation = if (isActiveHero) (currentLift / (cardHeightPx * 0.18f)).coerceIn(-3.5f, 0f) else 0f
+                val liftFade = if (isActiveHero) (1f + currentLift / (liftOutPx * 2.2f)).coerceIn(0.45f, 1f) else 1f
+                translationX = geometry.centerX(signedOffset)
+                translationY = currentLift
+                scaleX = sc
+                scaleY = sc
+                rotationZ = liftRotation
+                alpha = ((baseAlpha + hoverBoostAlpha) * liftFade).coerceIn(0f, 1f)
+            }
+            .softCardShadow(
+                cornerRadius = CarouselCardCornerRadius,
+                isDark = isDark,
+                hoverFraction = if (isActiveHero) 0.35f else 0f,
+                alphaScale = if (isActiveHero) 0.9f else 0.45f,
+            )
+            .clip(CarouselCardShape)
+            .background(heroBg)
+            .border(1.dp, borderColor, CarouselCardShape)
+            .hoverable(interaction)
+            .pointerInput(entry.id, slot) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { _, dragAmount -> onVerticalLiftDrag(dragAmount) },
+                    onDragEnd = { onVerticalLiftEnd() },
+                    onDragCancel = { onVerticalLiftCancel() },
+                )
+            },
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            // Left album cover (fixed width, zero reflow while unfolding).
+            Box(
+                modifier = Modifier
+                    .width(coverWidth)
+                    .height(cardHeight)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onCardTap,
+                    ),
+            ) {
+                ComicCoverArtBox(
+                    item = item,
+                    loadCover = loadCover,
+                    widthPx = 300,
+                    showFallbackTitle = false,
+                    cornerRadius = 0.dp,
+                    isOffline = item.isOfflineUnavailable,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                val captionMod = Modifier.graphicsLayer {
+                    val openness = geometry.openness(abs(slot - scrollPosProvider()))
+                    alpha = (1f - openness * 1.5f).coerceIn(0f, 1f)
+                }
+                Box(
+                    modifier = captionMod
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(82.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                            ),
+                        ),
+                )
+                Column(
+                    modifier = captionMod
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = entry.seriesTitle ?: cleanComicDisplayTitle(item.effectiveTitle),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                    val pill = when {
+                        isReading && item.progress.pageCount > 0 -> "p. $pageCurrent"
+                        entry.tomeBadge != null -> entry.tomeBadge
+                        entry.seriesTotalCount > 1 -> "${entry.seriesReadCount}/${entry.seriesTotalCount}"
+                        else -> ""
+                    }
+                    if (pill.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (isReading) colors.accent else Color.Black.copy(alpha = 0.50f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = pill,
+                                color = if (isReading) colors.onAccent else Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Right editorial details pane (pre-composed for adjacent slots so zero frame-2 hitch).
+            if (composeDetails) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clipToBounds(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .requiredWidth(detailsWidth)
+                            .fillMaxHeight()
+                            .align(Alignment.CenterStart)
+                            .graphicsLayer {
+                                val openness = geometry.openness(abs(slot - scrollPosProvider()))
+                                alpha = ((openness - 0.16f) / 0.64f).coerceIn(0f, 1f)
+                            }
+                            .padding(
+                                horizontal = if (isCompact) 13.dp else 18.dp,
+                                vertical = if (isCompact) 12.dp else 16.dp,
+                            ),
+                    ) {
+                        HeroEditorialPanel(
+                            entry = entry,
+                            isCompact = isCompact,
+                            progressTrackBg = progressTrackBg,
+                            readGreen = readGreen,
+                            readGreenBg = readGreenBg,
+                            onOpen = onOpen,
+                            onMarkRead = onMarkRead,
+                            onShowRemoveOptions = onShowRemoveOptions,
+                        )
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showRemoveOptions,
+                            enter = fadeIn(tween(150)),
+                            exit = fadeOut(tween(120)),
+                            modifier = Modifier.fillMaxSize().background(heroBg),
+                        ) {
+                            HeroRemoveOptionsPanel(
+                                entry = entry,
+                                isCompact = isCompact,
+                                onPutBack = onPutBack,
+                                onIgnore = onIgnore,
+                                onBack = onBackFromRemove,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

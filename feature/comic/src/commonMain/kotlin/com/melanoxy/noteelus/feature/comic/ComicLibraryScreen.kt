@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -63,6 +64,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +88,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRi
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -849,14 +852,17 @@ private fun ComicLibraryScreenImpl(
                             }
                         }
 
-                        val sortLabel = stringResource(
-                            when (sortOrder) {
-                                ComicLibrarySort.RECENT -> Res.string.comic_library_sort_recent
-                                ComicLibrarySort.UPDATED -> Res.string.comic_library_sort_updated
-                                ComicLibrarySort.TITLE_AZ -> Res.string.comic_library_sort_title
-                                ComicLibrarySort.PROGRESS -> Res.string.comic_library_sort_progress
-                            },
-                        )
+                        val sortTextStyle = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        val sortRecent = stringResource(Res.string.comic_library_sort_recent)
+                        val sortUpdated = stringResource(Res.string.comic_library_sort_updated)
+                        val sortTitle = stringResource(Res.string.comic_library_sort_title)
+                        val sortProgress = stringResource(Res.string.comic_library_sort_progress)
+                        val sortLabel = when (sortOrder) {
+                            ComicLibrarySort.RECENT -> sortRecent
+                            ComicLibrarySort.UPDATED -> sortUpdated
+                            ComicLibrarySort.TITLE_AZ -> sortTitle
+                            ComicLibrarySort.PROGRESS -> sortProgress
+                        }
                         val ctrlShape = RoundedCornerShape(8.dp)
                         Row(
                             modifier = Modifier
@@ -877,13 +883,20 @@ private fun ComicLibraryScreenImpl(
                                 tint = colors.icon,
                                 modifier = Modifier.size(14.dp),
                             )
-                            Text(
-                                text = sortLabel,
-                                color = colors.text,
-                                maxLines = 1,
-                                softWrap = false,
-                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                            )
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                // Invisible sizers keep the pill width constant across all 4 sort labels in any locale.
+                                Text(text = sortRecent, maxLines = 1, softWrap = false, style = sortTextStyle, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+                                Text(text = sortUpdated, maxLines = 1, softWrap = false, style = sortTextStyle, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+                                Text(text = sortTitle, maxLines = 1, softWrap = false, style = sortTextStyle, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+                                Text(text = sortProgress, maxLines = 1, softWrap = false, style = sortTextStyle, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+                                Text(
+                                    text = sortLabel,
+                                    color = colors.text,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = sortTextStyle,
+                                )
+                            }
                         }
 
                         Row(
@@ -947,7 +960,7 @@ private fun ComicLibraryScreenImpl(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = ActionbarIconPack.Folder,
+                                    imageVector = ActionbarIconPack.Settings,
                                     contentDescription = null,
                                     tint = colors.icon,
                                     modifier = Modifier.size(15.dp),

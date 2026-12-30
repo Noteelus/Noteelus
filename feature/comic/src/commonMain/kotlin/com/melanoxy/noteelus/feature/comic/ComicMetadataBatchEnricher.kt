@@ -1,0 +1,172 @@
+package com.melanoxy.noteelus.feature.comic
+
+import androidx.compose.runtime.Immutable
+import com.melanoxy.noteelus.core.platform.ComicEntryNaturalComparator
+
+@Immutable
+internal data class ComicMetadataBatchProgress(
+    val processed: Int = 0,
+    val total: Int = 0,
+    val enriched: Int = 0,
+    val isRunning: Boolean = false,
+    val isFinished: Boolean = false,
+)
+
+internal data class ComicMetadataEnrichTarget(
+    val seriesName: String,
+    val query: String,
+    val leadItem: ComicLibraryItem,
+)
+
+/**
+ * Selects one representative item per series that is missing either a synopsis or authors,
+ * prioritizing favorite and recently read series first.
+ */
+internal fun selectSeriesNeedingMetadata(
+    items: List<ComicLibraryItem>,
+    standaloneLabel: String,
+): List<ComicMetadataEnrichTarget> {
+    if (items.isEmpty()) return emptyList()
+    val groups = groupComicsIntoSeries(items, standaloneLabel)
+    data class RankedTarget(
+        val isFavorite: Boolean,
+        val lastReadAt: Long,
+        val target: ComicMetadataEnrichTarget,
+    )
+
+    val targets = ArrayList<RankedTarget>()
+    for (group in groups) {
+        val merged = group.mergedMetadata
+        val needsEnrich = merged?.summary.isNullOrBlank() || merged?.authorsLine.isNullOrBlank()
+        if (!needsEnrich) continue
+        val lead = group.items.firstOrNull() ?: continue
+        val query = cleanComicDisplayTitle(group.seriesName).ifBlank { buildComicLookupQuery(lead) }
+        if (query.isBlank()) continue
+        targets += RankedTarget(
+            isFavorite = group.isFavorite,
+            lastReadAt = group.lastReadAt,
+            target = ComicMetadataEnrichTarget(
+                seriesName = group.seriesName,
+                query = query,
+                leadItem = lead,
+            ),
+        )
+    }
+
+    targets.sortWith { a, b ->
+        if (a.isFavorite != b.isFavorite) return@sortWith if (a.isFavorite) -1 else 1
+        val byRead = b.lastReadAt.compareTo(a.lastReadAt)
+        if (byRead != 0) return@sortWith byRead
+        ComicEntryNaturalComparator.compare(a.target.seriesName, b.target.seriesName)
+    }
+    return targets.map { it.target }
+}
+
+/**
+ * Picks the highest-scoring online candidate that genuinely matches [seriesName],
+ * rejecting unrelated entries so batch enrichment never attaches bogus metadata.
+ */
+internal fun pickBestAutoMetadataCandidate(
+    seriesName: String,
+    candidates: List<ComicMetadataCandidate>,
+): ComicMetadataCandidate? {
+    if (candidates.isEmpty()) return null
+    val normSeries = normalizeComicSearchText(cleanComicDisplayTitle(seriesName))
+    if (normSeries.isEmpty()) return null
+    val queryTokens = normSeries.split(' ').filter { it.length >= 2 }
+    if (queryTokens.isEmpty()) return null
+
+    var bestScore = 0
+    var bestCandidate: ComicMetadataCandidate? = null
+
+    for (candidate in candidates) {
+        val hasUsefulData = !candidate.summary.isNullOrBlank() ||
+            !candidate.authorsLine.isNullOrBlank() ||
+            !candidate.publisher.isNullOrBlank()
+        if (!hasUsefulData) continue
+
+        val normCandSeries = candidate.series?.let { normalizeComicSearchText(it) }.orEmpty()
+        val normCandTitle = normalizeComicSearchText(candidate.title)
+        val matchScore = maxOf(
+            titleMatchScore(normSeries, queryTokens, normCandSeries),
+            titleMatchScore(normSeries, queryTokens, normCandTitle),
+        )
+        if (matchScore <= 0) continue
+
+        var score = matchScore
+        if (!candidate.summary.isNullOrBlank()) score += 20
+        if (!candidate.authorsLine.isNullOrBlank()) score += 12
+        if (!candidate.publisher.isNullOrBlank()) score += 6
+        if (candidate.year != null) score += 4
+        if (!candidate.genre.isNullOrBlank()) score += 4
+
+        if (score > bestScore) {
+            bestScore = score
+            bestCandidate = candidate
+        }
+    }
+
+    return bestCandidate
+}
+
+private fun titleMatchScore(
+    normQuery: String,
+    queryTokens: List<String>,
+    normCandidate: String,
+): Int {
+    if (normCandidate.isEmpty()) return 0
+    if (normCandidate == normQuery) return 100
+    if (normCandidate.startsWith("$normQuery ") || normQuery.startsWith("$normCandidate ")) return 70
+    if (normCandidate.startsWith(normQuery)) return 70
+
+    val candTokens = normCandidate.split(' ').filter { it.isNotEmpty() }.toSet()
+    if (candTokens.isEmpty()) return 0
+    var matched = 0
+    var hasMeaningfulMatch = false
+    for (token in queryTokens) {
+        if (token in candTokens) {
+            matched++
+            if (token.length >= 3 || queryTokens.size == 1) {
+                hasMeaningfulMatch = true
+            }
+        }
+    }
+    if (!hasMeaningfulMatch) return 0
+    val ratio = matched.toFloat() / queryTokens.size.toFloat()
+    return if (ratio >= 0.6f) 45 else 0
+}
+
+/**
+ * Merges an online metadata candidate into [leadItem] without overwriting any existing
+ * non-blank user override or embedded metadata field.
+ */
+internal fun mergeEnrichedMetadata(
+    leadItem: ComicLibraryItem,
+    candidate: ComicMetadataCandidate,
+): ComicMetadataEditPayload {
+    val existing = leadItem.effectiveMetadata
+    val p = leadItem.progress
+    return ComicMetadataEditPayload(
+        title = p.titleOverride ?: existing?.title?.takeIf { it.isNotBlank() } ?: candidate.title.takeIf { it.isNotBlank() },
+        series = p.seriesOverride ?: existing?.series?.takeIf { it.isNotBlank() } ?: candidate.series?.takeIf { it.isNotBlank() },
+        issueNumber = p.issueNumberOverride ?: existing?.number?.takeIf { it.isNotBlank() } ?: candidate.issueNumber?.takeIf { it.isNotBlank() },
+        isManga = p.readingDirectionOverride == ComicReadingDirection.RTL || leadItem.effectiveManga || candidate.isManga,
+        isFavorite = leadItem.isFavorite,
+        writer = p.writerOverride?.takeIf { it.isNotBlank() }
+            ?: existing?.writer?.takeIf { it.isNotBlank() }
+            ?: candidate.writer?.takeIf { it.isNotBlank() },
+        penciller = p.pencillerOverride?.takeIf { it.isNotBlank() }
+            ?: existing?.penciller?.takeIf { it.isNotBlank() }
+            ?: candidate.penciller?.takeIf { it.isNotBlank() },
+        publisher = p.publisherOverride?.takeIf { it.isNotBlank() }
+            ?: existing?.publisher?.takeIf { it.isNotBlank() }
+            ?: candidate.publisher?.takeIf { it.isNotBlank() },
+        year = p.yearOverride ?: existing?.year ?: candidate.year,
+        genre = p.genreOverride?.takeIf { it.isNotBlank() }
+            ?: existing?.genre?.takeIf { it.isNotBlank() }
+            ?: candidate.genre?.takeIf { it.isNotBlank() },
+        summary = p.summaryOverride?.takeIf { it.isNotBlank() }
+            ?: existing?.summary?.takeIf { it.isNotBlank() }
+            ?: candidate.summary?.takeIf { it.isNotBlank() },
+    )
+}

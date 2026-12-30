@@ -71,9 +71,18 @@ import com.melanoxy.noteelus.core.resources.comic_duplicates_review
 import com.melanoxy.noteelus.core.resources.comic_duplicates_section_title
 import com.melanoxy.noteelus.core.resources.comic_duplicates_summary
 import com.melanoxy.noteelus.core.resources.comic_library_done
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_complete
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_done
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_missing
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_progress
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_section_title
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_start
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_stop
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_cloud_catalog_subtitle
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
+import com.melanoxy.noteelus.core.resources.comic_sources_folders_section_hint
+import com.melanoxy.noteelus.core.resources.comic_sources_folders_section_title
 import com.melanoxy.noteelus.core.resources.comic_sources_indexing
 import com.melanoxy.noteelus.core.resources.comic_sources_scanning
 import com.melanoxy.noteelus.core.resources.comic_sources_item_count
@@ -115,6 +124,10 @@ internal fun ComicSourcesDialog(
     onOpenDuplicates: (() -> Unit)? = null,
     ignoredContinueCount: Int = 0,
     onRestoreIgnoredContinue: (() -> Unit)? = null,
+    missingMetadataSeriesCount: Int = 0,
+    metadataBatchProgress: ComicMetadataBatchProgress? = null,
+    onStartMetadataEnrich: (() -> Unit)? = null,
+    onStopMetadataEnrich: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -151,209 +164,394 @@ internal fun ComicSourcesDialog(
                 )
             }
 
-            if (indexingProgress != null) {
-                val (done, total) = indexingProgress
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (total <= 0) {
-                        Text(
-                            text = stringResource(Res.string.comic_sources_scanning),
-                            color = colors.accent,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                        )
-                        LinearProgressIndicator(
-                            color = colors.accent,
-                            trackColor = colors.cardBorder,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        val fraction = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                        Text(
-                            text = stringResource(Res.string.comic_sources_indexing, done, total),
-                            color = colors.accent,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                        )
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            color = colors.accent,
-                            trackColor = colors.cardBorder,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-
-            when {
-                sources.isNotEmpty() -> {
+            // Scrollable hub body combining all library management sections cleanly
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // 1. External folders + auto-refresh card
+                if (isSupported || sources.isNotEmpty()) {
+                    val sectionShape = RoundedCornerShape(12.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 320.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .clip(sectionShape)
+                            .background(colors.insetBg)
+                            .border(1.dp, colors.cardBorder, sectionShape)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(Res.string.comic_sources_folders_section_title),
+                                color = colors.text,
+                                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_sources_folders_section_hint),
+                                color = colors.textMuted,
+                                style = NoteeStyle().copy(fontSize = 11.5.sp),
+                            )
+                        }
+
+                        if (indexingProgress != null) {
+                            val (done, total) = indexingProgress
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                if (total <= 0) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_sources_scanning),
+                                        color = colors.accent,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                    )
+                                    LinearProgressIndicator(
+                                        color = colors.accent,
+                                        trackColor = colors.cardBorder,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                } else {
+                                    val fraction = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                    Text(
+                                        text = stringResource(Res.string.comic_sources_indexing, done, total),
+                                        color = colors.accent,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { fraction },
+                                        color = colors.accent,
+                                        trackColor = colors.cardBorder,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+
+                        when {
+                            sources.isNotEmpty() -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (source in sources) {
+                                        ComicSourceRow(
+                                            source = source,
+                                            displayPath = formatDisplayPath(source),
+                                            enabled = !isIndexing,
+                                            onRescan = { onRescanSource(source.id) },
+                                            onRemove = { onRemoveSource(source.id) },
+                                        )
+                                    }
+                                }
+                            }
+                            !isSupported -> {
+                                Text(
+                                    text = stringResource(Res.string.comic_sources_unsupported),
+                                    color = colors.textMuted,
+                                    style = NoteeStyle().copy(fontSize = 12.sp),
+                                )
+                            }
+                            else -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(colors.cardBg)
+                                        .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = ActionbarIconPack.Folder,
+                                        contentDescription = null,
+                                        tint = colors.textMuted,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.comic_sources_empty),
+                                        color = colors.textMuted,
+                                        style = NoteeStyle().copy(fontSize = 12.sp),
+                                    )
+                                }
+                            }
+                        }
+
+                        if (isSupported) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Button(
+                                    onClick = onAddFolder,
+                                    enabled = !isIndexing,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.accent,
+                                        contentColor = colors.onAccent,
+                                    ),
+                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                ) {
+                                    Icon(
+                                        imageVector = ActionbarIconPack.FolderPlus,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(Res.string.comic_sources_add_folder),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                    )
+                                }
+                                if (sources.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = onRescanAll,
+                                        enabled = !isIndexing,
+                                        shape = RoundedCornerShape(CornerShapeInSize),
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.comic_sources_rescan_all),
+                                            color = colors.text,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (isSupported && onRefreshModeChange != null) {
+                            HorizontalDivider(color = colors.dividerSoft)
+                            Text(
+                                text = stringResource(Res.string.comic_sources_refresh_mode_title),
+                                color = colors.textMuted,
+                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                val options = listOf(
+                                    ComicExternalRefreshMode.MANUAL to Res.string.comic_sources_refresh_manual,
+                                    ComicExternalRefreshMode.ON_OPEN to Res.string.comic_sources_refresh_on_open,
+                                    ComicExternalRefreshMode.ON_CLOSE to Res.string.comic_sources_refresh_on_close,
+                                    ComicExternalRefreshMode.ON_OPEN_AND_CLOSE to Res.string.comic_sources_refresh_open_and_close,
+                                )
+                                for ((mode, labelRes) in options) {
+                                    val selected = refreshMode == mode
+                                    val pillShape = RoundedCornerShape(999.dp)
+                                    val pillBg = if (selected) {
+                                        colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                                    } else {
+                                        colors.cardBg
+                                    }
+                                    val pillBorder = if (selected) {
+                                        colors.accent.copy(alpha = 0.55f)
+                                    } else {
+                                        colors.cardBorder
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(pillShape)
+                                            .background(pillBg)
+                                            .border(1.dp, pillBorder, pillShape)
+                                            .clickable(role = Role.RadioButton) { onRefreshModeChange(mode) }
+                                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            color = if (selected) colors.accent else colors.textMuted,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Online metadata batch enrichment card
+                if (onStartMetadataEnrich != null) {
+                    val metaShape = RoundedCornerShape(12.dp)
+                    val batch = metadataBatchProgress
+                    val isRunning = batch?.isRunning == true
+                    val hasMissing = missingMetadataSeriesCount > 0
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(metaShape)
+                            .background(colors.insetBg)
+                            .border(
+                                1.dp,
+                                if (isRunning) colors.accent.copy(alpha = 0.45f) else colors.cardBorder,
+                                metaShape,
+                            )
+                            .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        for (source in sources) {
-                            ComicSourceRow(
-                                source = source,
-                                displayPath = formatDisplayPath(source),
-                                enabled = !isIndexing,
-                                onRescan = { onRescanSource(source.id) },
-                                onRemove = { onRemoveSource(source.id) },
-                            )
-                        }
-                    }
-                }
-                !isSupported -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.insetBg)
-                            .padding(16.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.comic_sources_unsupported),
-                            color = colors.textMuted,
-                            style = NoteeStyle().copy(fontSize = 13.sp),
-                        )
-                    }
-                }
-                else -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.insetBg)
-                            .border(1.dp, colors.cardBorder, RoundedCornerShape(10.dp))
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.Folder,
-                                contentDescription = null,
-                                tint = colors.textMuted,
-                                modifier = Modifier.size(28.dp),
-                            )
-                            Text(
-                                text = stringResource(Res.string.comic_sources_empty),
-                                color = colors.textMuted,
-                                style = NoteeStyle().copy(fontSize = 13.sp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (isSupported && onRefreshModeChange != null) {
-                val refreshShape = RoundedCornerShape(10.dp)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(refreshShape)
-                        .background(colors.insetBg)
-                        .border(1.dp, colors.cardBorder, refreshShape)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.comic_sources_refresh_mode_title),
-                        color = colors.text,
-                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        val options = listOf(
-                            ComicExternalRefreshMode.MANUAL to Res.string.comic_sources_refresh_manual,
-                            ComicExternalRefreshMode.ON_OPEN to Res.string.comic_sources_refresh_on_open,
-                            ComicExternalRefreshMode.ON_CLOSE to Res.string.comic_sources_refresh_on_close,
-                            ComicExternalRefreshMode.ON_OPEN_AND_CLOSE to Res.string.comic_sources_refresh_open_and_close,
-                        )
-                        for ((mode, labelRes) in options) {
-                            val selected = refreshMode == mode
-                            val pillShape = RoundedCornerShape(999.dp)
-                            val pillBg = if (selected) {
-                                colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                            } else {
-                                colors.cardBg
-                            }
-                            val pillBorder = if (selected) {
-                                colors.accent.copy(alpha = 0.55f)
-                            } else {
-                                colors.cardBorder
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(pillShape)
-                                    .background(pillBg)
-                                    .border(1.dp, pillBorder, pillShape)
-                                    .clickable(role = Role.RadioButton) { onRefreshModeChange(mode) }
-                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
-                                    text = stringResource(labelRes),
-                                    color = if (selected) colors.accent else colors.textMuted,
+                                    text = stringResource(Res.string.comic_metadata_batch_section_title),
+                                    color = colors.text,
+                                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                                )
+                                val statusText = when {
+                                    isRunning -> stringResource(
+                                        Res.string.comic_metadata_batch_progress,
+                                        batch.processed,
+                                        batch.total,
+                                        batch.enriched,
+                                    )
+                                    batch?.isFinished == true -> stringResource(
+                                        Res.string.comic_metadata_batch_done,
+                                        batch.enriched,
+                                        batch.processed,
+                                    )
+                                    hasMissing -> stringResource(
+                                        Res.string.comic_metadata_batch_missing,
+                                        missingMetadataSeriesCount,
+                                    )
+                                    else -> stringResource(Res.string.comic_metadata_batch_complete)
+                                }
+                                Text(
+                                    text = statusText,
+                                    color = if (isRunning || batch?.isFinished == true) colors.accent else colors.textMuted,
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
+                                )
+                            }
+                            if (isRunning && onStopMetadataEnrich != null) {
+                                OutlinedButton(
+                                    onClick = onStopMetadataEnrich,
+                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_metadata_batch_stop),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                    )
+                                }
+                            } else if (hasMissing) {
+                                OutlinedButton(
+                                    onClick = onStartMetadataEnrich,
+                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_metadata_batch_start),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                    )
+                                }
+                            }
+                        }
+                        if (isRunning) {
+                            val frac = if (batch.total > 0) (batch.processed.toFloat() / batch.total.toFloat()).coerceIn(0f, 1f) else 0f
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                color = colors.accent,
+                                trackColor = colors.cardBorder,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                // 3. Duplicates card
+                if (onOpenDuplicates != null) {
+                    val dupShape = RoundedCornerShape(12.dp)
+                    val hasDups = duplicateSummary.groups.isNotEmpty()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(dupShape)
+                            .background(colors.insetBg)
+                            .border(1.dp, if (hasDups) colors.accent.copy(alpha = 0.40f) else colors.cardBorder, dupShape)
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_duplicates_section_title),
+                                color = colors.text,
+                                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            Text(
+                                text = if (hasDups) {
+                                    stringResource(
+                                        Res.string.comic_duplicates_summary,
+                                        duplicateSummary.groups.size,
+                                        formatComicBytes(duplicateSummary.totalReclaimableBytes),
+                                    )
+                                } else {
+                                    stringResource(Res.string.comic_duplicates_none)
+                                },
+                                color = if (hasDups) colors.accent else colors.textMuted,
+                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
+                            )
+                        }
+                        if (hasDups) {
+                            OutlinedButton(
+                                onClick = onOpenDuplicates,
+                                shape = RoundedCornerShape(CornerShapeInSize),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_duplicates_review),
                                     maxLines = 1,
                                     softWrap = false,
-                                    style = NoteeStyle().copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    ),
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            if (onOpenDuplicates != null) {
-                val dupShape = RoundedCornerShape(10.dp)
-                val hasDups = duplicateSummary.groups.isNotEmpty()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(dupShape)
-                        .background(colors.insetBg)
-                        .border(1.dp, if (hasDups) colors.accent.copy(alpha = 0.40f) else colors.cardBorder, dupShape)
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                // 4. Ignored continue-reading entries
+                if (ignoredContinueCount > 0 && onRestoreIgnoredContinue != null) {
+                    val ignShape = RoundedCornerShape(12.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(ignShape)
+                            .background(colors.insetBg)
+                            .border(1.dp, colors.cardBorder, ignShape)
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = stringResource(Res.string.comic_duplicates_section_title),
-                            color = colors.text,
-                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            text = stringResource(Res.string.comic_continue_ignored_count, ignoredContinueCount),
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontFeatureSettings = "tnum"),
+                            modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            text = if (hasDups) {
-                                stringResource(
-                                    Res.string.comic_duplicates_summary,
-                                    duplicateSummary.groups.size,
-                                    formatComicBytes(duplicateSummary.totalReclaimableBytes),
-                                )
-                            } else {
-                                stringResource(Res.string.comic_duplicates_none)
-                            },
-                            color = if (hasDups) colors.accent else colors.textMuted,
-                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
-                        )
-                    }
-                    if (hasDups) {
                         OutlinedButton(
-                            onClick = onOpenDuplicates,
+                            onClick = onRestoreIgnoredContinue,
                             shape = RoundedCornerShape(CornerShapeInSize),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
                         ) {
                             Text(
-                                text = stringResource(Res.string.comic_duplicates_review),
+                                text = stringResource(Res.string.comic_continue_restore_ignored),
                                 maxLines = 1,
                                 softWrap = false,
                                 style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
@@ -361,136 +559,104 @@ internal fun ComicSourcesDialog(
                         }
                     }
                 }
-            }
 
-            if (ignoredContinueCount > 0 && onRestoreIgnoredContinue != null) {
-                val ignShape = RoundedCornerShape(10.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(ignShape)
-                        .background(colors.insetBg)
-                        .border(1.dp, colors.cardBorder, ignShape)
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.comic_continue_ignored_count, ignoredContinueCount),
-                        color = colors.textMuted,
-                        style = NoteeStyle().copy(fontSize = 12.sp, fontFeatureSettings = "tnum"),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedButton(
-                        onClick = onRestoreIgnoredContinue,
-                        shape = RoundedCornerShape(CornerShapeInSize),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                // 5. JSON backup card
+                if (onExportBackup != null || onImportBackup != null) {
+                    val backupShape = RoundedCornerShape(12.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(backupShape)
+                            .background(colors.insetBg)
+                            .border(1.dp, colors.cardBorder, backupShape)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = stringResource(Res.string.comic_continue_restore_ignored),
-                            maxLines = 1,
-                            softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                            text = stringResource(Res.string.comic_backup_section_title),
+                            color = colors.text,
+                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                         )
-                    }
-                }
-            }
-
-            if (onExportBackup != null || onImportBackup != null) {
-                val backupShape = RoundedCornerShape(10.dp)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(backupShape)
-                        .background(colors.insetBg)
-                        .border(1.dp, colors.cardBorder, backupShape)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.comic_backup_section_title),
-                        color = colors.text,
-                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                    )
-                    Text(
-                        text = stringResource(Res.string.comic_backup_section_hint),
-                        color = colors.textMuted,
-                        style = NoteeStyle().copy(fontSize = 11.5.sp),
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (onExportBackup != null) {
-                            TextButton(
-                                enabled = !backupBusy,
-                                onClick = {
-                                    backupBusy = true
-                                    backupStatusText = null
-                                    backupImportedCount = null
-                                    scope.launch {
-                                        val ok = runCatching { onExportBackup() }.getOrDefault(false)
-                                        if (ok) {
-                                            backupStatusText = exportOkMsg
-                                            backupStatusIsError = false
-                                        }
-                                        backupBusy = false
-                                    }
-                                },
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.comic_backup_export),
-                                    color = colors.accent,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                        if (onImportBackup != null) {
-                            TextButton(
-                                enabled = !backupBusy,
-                                onClick = {
-                                    backupBusy = true
-                                    backupStatusText = null
-                                    backupImportedCount = null
-                                    scope.launch {
-                                        when (val result = runCatching { onImportBackup() }.getOrElse { ComicBackupImportResult.Invalid }) {
-                                            ComicBackupImportResult.Cancelled -> Unit
-                                            ComicBackupImportResult.Invalid -> {
-                                                backupStatusText = importInvalidMsg
-                                                backupStatusIsError = true
-                                            }
-                                            is ComicBackupImportResult.Imported -> {
-                                                backupImportedCount = result.count
+                        Text(
+                            text = stringResource(Res.string.comic_backup_section_hint),
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 11.5.sp),
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (onExportBackup != null) {
+                                TextButton(
+                                    enabled = !backupBusy,
+                                    onClick = {
+                                        backupBusy = true
+                                        backupStatusText = null
+                                        backupImportedCount = null
+                                        scope.launch {
+                                            val ok = runCatching { onExportBackup() }.getOrDefault(false)
+                                            if (ok) {
+                                                backupStatusText = exportOkMsg
                                                 backupStatusIsError = false
                                             }
+                                            backupBusy = false
                                         }
-                                        backupBusy = false
-                                    }
-                                },
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.comic_backup_import),
-                                    color = colors.text,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
+                                    },
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_backup_export),
+                                        color = colors.accent,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                            if (onImportBackup != null) {
+                                TextButton(
+                                    enabled = !backupBusy,
+                                    onClick = {
+                                        backupBusy = true
+                                        backupStatusText = null
+                                        backupImportedCount = null
+                                        scope.launch {
+                                            when (val result = runCatching { onImportBackup() }.getOrElse { ComicBackupImportResult.Invalid }) {
+                                                ComicBackupImportResult.Cancelled -> Unit
+                                                ComicBackupImportResult.Invalid -> {
+                                                    backupStatusText = importInvalidMsg
+                                                    backupStatusIsError = true
+                                                }
+                                                is ComicBackupImportResult.Imported -> {
+                                                    backupImportedCount = result.count
+                                                    backupStatusIsError = false
+                                                }
+                                            }
+                                            backupBusy = false
+                                        }
+                                    },
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_backup_import),
+                                        color = colors.text,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
                             }
                         }
-                    }
-                    val importedCount = backupImportedCount
-                    if (backupStatusText != null || importedCount != null) {
-                        Text(
-                            text = if (importedCount != null) {
-                                stringResource(Res.string.comic_backup_import_ok, importedCount)
-                            } else {
-                                backupStatusText.orEmpty()
-                            },
-                            color = if (backupStatusIsError) colors.error else colors.accent,
-                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                        )
+                        val importedCount = backupImportedCount
+                        if (backupStatusText != null || importedCount != null) {
+                            Text(
+                                text = if (importedCount != null) {
+                                    stringResource(Res.string.comic_backup_import_ok, importedCount)
+                                } else {
+                                    backupStatusText.orEmpty()
+                                },
+                                color = if (backupStatusIsError) colors.error else colors.accent,
+                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                            )
+                        }
                     }
                 }
             }
@@ -499,50 +665,9 @@ internal fun ComicSourcesDialog(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (isSupported) {
-                        Button(
-                            onClick = onAddFolder,
-                            enabled = !isIndexing,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent,
-                                contentColor = colors.onAccent,
-                            ),
-                            shape = RoundedCornerShape(CornerShapeInSize),
-                        ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.FolderPlus,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(Res.string.comic_sources_add_folder),
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                        if (sources.isNotEmpty()) {
-                            TextButton(
-                                onClick = onRescanAll,
-                                enabled = !isIndexing,
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.comic_sources_rescan_all),
-                                    color = colors.text,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                    }
-                }
                 TextButton(onClick = onDismiss) {
                     Text(
                         text = stringResource(Res.string.comic_library_done),
