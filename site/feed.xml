@@ -8,6 +8,13 @@
   <updated>2026-12-30T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.320</id>
+    <title>Noteelus v1.0.320</title>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.320"/>
+    <summary type="text">- Full-pane Comic Library: the Library now fills the main workspace pane (matching the Semantic Map and Agenda) with adaptive multi-column List layout, unified navigation/back handling, and cleaner transitions when opening notes or whiteboards. - Portable .noteelus-comics/ sidecar cache: external comic folders now export and reuse a device-independent index (index.json) and streaming cover pack (covers.ncov) across Desktop, iPadOS/iOS, and Android, paired with mutex-locked startup loading and a 5-minute auto-refresh cooldown so reconnecting a drive never triggers redundant rescans. - Backgroun</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.319</id>
     <title>Noteelus v1.0.319</title>
     <updated>2026-12-30T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.292"/>
     <summary type="text">- Sharing: a file shared by link or QR code can be protected with a 4-digit code. The page asks for it before it shows the files, and five wrong tries block it until you give a new one.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.291</id>
-    <title>Noteelus v1.0.291</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.291"/>
-    <summary type="text">- Sharing: Share by link / QR code gives a file or a note to someone on the same Wi-Fi who does not have Noteelus. They scan the code or open the link in a browser and download it from your device. A note arrives as a PDF with its attached files. No size limit. From Mac, Windows, Linux, Android, iPhone and iPad. - Sharing between two Noteelus devices: files saved to the disk no longer have a size limit (150 MB before). They go from disk to disk, and the free space is checked first. Both devices need this version. - Sharing between two Noteelus devices: a transfer longer than 30 seconds is no l</summary>
   </entry>
 </feed>
