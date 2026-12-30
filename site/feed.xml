@@ -8,6 +8,13 @@
   <updated>2026-12-30T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.347</id>
+    <title>Noteelus v1.0.347</title>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.347"/>
+    <summary type="text">- Refined Collection folder tiles: replaced the hollow outer collector frame and side stripe with a clean matte pocket holding organically fanned covers that spread and lift smoothly on hover. - LAN Comic Library UX &amp; persistence: fixed Light/Dark contrast on access-code inputs and disabled connect buttons, enabled the numeric keypad for 6-digit codes, remembered paired servers when disconnecting (with one-tap reconnect), and added passive background rediscovery while Library is open. - LAN comic semantic search sync: syncs indexed comic story and artwork vectors directly over LAN (/v1/semanti</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.346</id>
     <title>Noteelus v1.0.346</title>
     <updated>2026-12-30T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-25T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.302"/>
     <summary type="text">- Android: fixed a crash when tapping or selecting text inline inside a rendered note caused by Compose requiring its native AndroidClipboard instance.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.301</id>
-    <title>Noteelus v1.0.301</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.301"/>
-    <summary type="text">- Library external folders and content fingerprinting: link external folders (local folders on Desktop, persistent SAF folders on Android, security-scoped folders on iOS) with incremental indexing, persistent cover caching, offline volume retention, and fast content fingerprints (fp_) that preserve reading progress, favorites, bookmarks, and metadata across drive moves, folder renames, and Drive/LAN sync. - Library favorites, rich metadata, and backup: add a Favorites filter and toggle, editable writer, artist, publisher, year, genre, and summary fields, French metadata auto-fill via BnF SRU, </summary>
   </entry>
 </feed>
