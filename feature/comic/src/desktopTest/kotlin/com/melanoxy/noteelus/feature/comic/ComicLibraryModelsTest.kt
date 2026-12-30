@@ -1,6 +1,10 @@
 package com.melanoxy.noteelus.feature.comic
 
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.data.notes.services.GalleryFile
+import com.melanoxy.noteelus.data.notes.services.GalleryKind
+import com.melanoxy.noteelus.data.notes.services.GalleryNote
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -323,6 +327,76 @@ class ComicLibraryModelsTest {
         assertEquals(609, group.totalPageCount)
         assertEquals("2021–2023", group.yearSpanLabel)
         assertEquals("2\u202F251", formatGroupedInt(2251))
+    }
+
+    @Test
+    fun filtersOrphanedAndTrashedDriveComicRemnantsWhileKeepingLiveAndNamedStandalone() {
+        fun galleryComic(
+            storedName: String,
+            notes: List<GalleryNote> = emptyList(),
+            trashNoteCount: Int = 0,
+            isLocal: Boolean = false,
+            isStandalone: Boolean = false,
+            driveCopyCount: Int = 1,
+        ) = GalleryFile(
+            storedName = storedName,
+            path = if (isLocal) "/tmp/$storedName" else "",
+            kind = GalleryKind.Other,
+            name = null,
+            description = null,
+            legends = emptyList(),
+            size = 1024L,
+            noteCount = notes.size,
+            addedAtMillis = 100L,
+            isSealed = false,
+            notes = notes,
+            trashNoteCount = trashNoteCount,
+            isLocal = isLocal,
+            driveCopyCount = driveCopyCount,
+            isStandalone = isStandalone,
+        )
+
+        val orphanRemnant = galleryComic("c7b3ea22-0474-4310-b7c8-2dea5a1f9826.cbr")
+        val trashedOnly = galleryComic("11111111-1111-1111-1111-111111111111.cbz", trashNoteCount = 1)
+        val liveNoteComic = galleryComic(
+            "22222222-2222-2222-2222-222222222222.cbz",
+            notes = listOf(GalleryNote(id = 42L, title = "Lectures")),
+            isLocal = true,
+        )
+        val localStandalone = galleryComic(
+            "33333333-3333-3333-3333-333333333333.cbz",
+            isLocal = true,
+            isStandalone = true,
+        )
+        val syncedNamedStandalone = galleryComic(
+            "7fa8a024-b501-4f25-98e0-59bec1b89b05.cbz",
+            isLocal = false,
+            isStandalone = false,
+            driveCopyCount = 1,
+        )
+
+        val snapshot = buildLibraryWorkspaceSnapshot(
+            libraryFiles = listOf(orphanRemnant, trashedOnly, liveNoteComic, localStandalone, syncedNamedStandalone),
+            externalEntries = emptyList(),
+            externalSourceById = emptyMap(),
+            externalCoverPaths = emptyMap(),
+            comicStates = mapOf(
+                orphanRemnant.storedName to ComicReadingStateEntity(storedName = orphanRemnant.storedName, titleOverride = null),
+                trashedOnly.storedName to ComicReadingStateEntity(storedName = trashedOnly.storedName, titleOverride = "Trashed Comic"),
+                syncedNamedStandalone.storedName to ComicReadingStateEntity(storedName = syncedNamedStandalone.storedName, titleOverride = "Pepper & Carrot"),
+            ),
+            comicPosterPaths = emptyMap(),
+            standaloneOriginLabel = "Dans Médias",
+        )
+
+        assertEquals(
+            setOf(liveNoteComic.storedName, localStandalone.storedName, syncedNamedStandalone.storedName),
+            snapshot.items.map { it.storedName }.toSet(),
+        )
+        assertEquals(
+            "Pepper & Carrot",
+            snapshot.items.first { it.storedName == syncedNamedStandalone.storedName }.effectiveTitle,
+        )
     }
 
     private fun comic(

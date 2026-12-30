@@ -822,65 +822,66 @@ fun ComicLibraryScreen(
                 }
 
                 // Sub-bar: clickable folder breadcrumb (when inside subfolder) + restrained filter tabs
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = sidePadding, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (isFolderBrowseMode && currentFolderPath.isNotEmpty()) {
-                        ComicFolderBreadcrumb(
-                            path = currentFolderPath,
-                            onNavigate = navigateToFolder,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-
+                if (items.isNotEmpty() || filter != ComicLibraryFilter.ALL) {
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = sidePadding, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        LibraryFilterChip(
-                            label = stringResource(Res.string.comic_library_filter_all),
-                            active = filter == ComicLibraryFilter.ALL,
-                            accent = colors.accent,
-                            onClick = { filter = ComicLibraryFilter.ALL },
-                        )
-                        if (counts.reading > 0 || filter == ComicLibraryFilter.READING) {
+                        if (isFolderBrowseMode && currentFolderPath.isNotEmpty()) {
+                            ComicFolderBreadcrumb(
+                                path = currentFolderPath,
+                                onNavigate = navigateToFolder,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             LibraryFilterChip(
-                                label = "${stringResource(Res.string.comic_library_filter_reading)} · ${counts.reading}",
-                                active = filter == ComicLibraryFilter.READING,
+                                label = stringResource(Res.string.comic_library_filter_all),
+                                active = filter == ComicLibraryFilter.ALL,
                                 accent = colors.accent,
-                                onClick = { filter = ComicLibraryFilter.READING },
+                                onClick = { filter = ComicLibraryFilter.ALL },
                             )
-                        }
-                        if (counts.favorites > 0 || filter == ComicLibraryFilter.FAVORITES) {
-                            LibraryFilterChip(
-                                label = stringResource(Res.string.comic_library_filter_favorites, counts.favorites),
-                                active = filter == ComicLibraryFilter.FAVORITES,
-                                accent = favGold,
-                                onClick = { filter = ComicLibraryFilter.FAVORITES },
-                            )
-                        }
-                        if (counts.unread > 0 || filter == ComicLibraryFilter.UNREAD) {
-                            LibraryFilterChip(
-                                label = "${stringResource(Res.string.comic_library_filter_unread)} · ${counts.unread}",
-                                active = filter == ComicLibraryFilter.UNREAD,
-                                accent = colors.accent,
-                                onClick = { filter = ComicLibraryFilter.UNREAD },
-                            )
-                        }
-                        if (counts.read > 0 || filter == ComicLibraryFilter.READ) {
-                            LibraryFilterChip(
-                                label = "${stringResource(Res.string.comic_library_filter_read)} · ${counts.read}",
-                                active = filter == ComicLibraryFilter.READ,
-                                accent = readGreen,
-                                onClick = { filter = ComicLibraryFilter.READ },
-                            )
+                            if (counts.reading > 0 || filter == ComicLibraryFilter.READING) {
+                                LibraryFilterChip(
+                                    label = "${stringResource(Res.string.comic_library_filter_reading)} · ${counts.reading}",
+                                    active = filter == ComicLibraryFilter.READING,
+                                    accent = colors.accent,
+                                    onClick = { filter = ComicLibraryFilter.READING },
+                                )
+                            }
+                            if (counts.favorites > 0 || filter == ComicLibraryFilter.FAVORITES) {
+                                LibraryFilterChip(
+                                    label = stringResource(Res.string.comic_library_filter_favorites, counts.favorites),
+                                    active = filter == ComicLibraryFilter.FAVORITES,
+                                    accent = favGold,
+                                    onClick = { filter = ComicLibraryFilter.FAVORITES },
+                                )
+                            }
+                            if (counts.unread > 0 || filter == ComicLibraryFilter.UNREAD) {
+                                LibraryFilterChip(
+                                    label = "${stringResource(Res.string.comic_library_filter_unread)} · ${counts.unread}",
+                                    active = filter == ComicLibraryFilter.UNREAD,
+                                    accent = colors.accent,
+                                    onClick = { filter = ComicLibraryFilter.UNREAD },
+                                )
+                            }
+                            if (counts.read > 0 || filter == ComicLibraryFilter.READ) {
+                                LibraryFilterChip(
+                                    label = "${stringResource(Res.string.comic_library_filter_read)} · ${counts.read}",
+                                    active = filter == ComicLibraryFilter.READ,
+                                    accent = readGreen,
+                                    onClick = { filter = ComicLibraryFilter.READ },
+                                )
+                            }
                         }
                     }
                 }

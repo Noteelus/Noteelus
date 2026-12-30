@@ -2312,6 +2312,23 @@ class EditorViewModel : ViewModel(), KoinComponent {
             val comicRepo = getKoin().getOrNull<ComicStateRepository>()
             if (comicRepo != null) {
                 for (att in imported) {
+                    val originalTitle = att.originalName
+                        .substringAfterLast('/')
+                        .substringAfterLast('\\')
+                        .substringBeforeLast('.')
+                        .trim()
+                        .takeIf { it.isNotEmpty() }
+                    val prev = comicRepo.states.value[att.storedName]
+                    if (originalTitle != null && prev?.titleOverride.isNullOrBlank()) {
+                        comicRepo.updateMetadataOverrides(
+                            storedName = att.storedName,
+                            titleOverride = originalTitle,
+                            seriesOverride = prev?.seriesOverride,
+                            issueNumberOverride = prev?.issueNumberOverride,
+                            readingDirectionOverride = prev?.readingDirectionOverride,
+                            sealedContainerUuid = null,
+                        )
+                    }
                     if (att.storedName.endsWith(".pdf", ignoreCase = true)) {
                         comicRepo.setPdfInComicLibrary(
                             storedName = att.storedName,

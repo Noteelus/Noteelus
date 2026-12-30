@@ -51,12 +51,12 @@ import org.koin.compose.currentKoinScope
 private const val ASYNC_ITEMS_THRESHOLD = 300
 private const val INDEXING_SNAPSHOT_COALESCE_MS = 200L
 
-private data class LibraryWorkspaceSnapshot(
+internal data class LibraryWorkspaceSnapshot(
     val items: List<ComicLibraryItem> = emptyList(),
     val externalEntryByUniqueKey: Map<String, ComicExternalIndexEntry> = emptyMap(),
 )
 
-private fun buildLibraryWorkspaceSnapshot(
+internal fun buildLibraryWorkspaceSnapshot(
     libraryFiles: List<GalleryFile>,
     externalEntries: List<ComicExternalIndexEntry>,
     externalSourceById: Map<String, ComicExternalSource>,
@@ -69,6 +69,12 @@ private fun buildLibraryWorkspaceSnapshot(
         val fmt = ComicFormat.fromExtension(file.extension) ?: return@mapNotNull null
         val saved = comicStates[file.storedName]
         if (fmt == ComicFormat.PDF && saved?.isComicPdf != true) return@mapNotNull null
+        if (file.noteCount == 0 && !file.isStandalone) {
+            if (file.trashNoteCount > 0) return@mapNotNull null
+            val hasExplicitComicRecord = saved != null &&
+                (saved.isComicPdf || !saved.titleOverride.isNullOrBlank())
+            if (!hasExplicitComicRecord) return@mapNotNull null
+        }
         val firstNote = file.notes.firstOrNull()
         val origin = firstNote?.title?.takeIf { it.isNotBlank() } ?: standaloneOriginLabel
         ComicLibraryItem(
