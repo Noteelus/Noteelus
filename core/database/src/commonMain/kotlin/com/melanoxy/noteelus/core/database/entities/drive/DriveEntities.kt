@@ -141,3 +141,14 @@ data class DriveRemoteFileEntity(
     val size: Long? = null,
     val thumbnailLink: String? = null,
 )
+
+// Tracks the per-account `explorer-order.json` manifest synced to Google Drive so manual explorer
+// ordering of Spaces, Containers, Folders, and Notes converges with a 3-way merge and 0 idle I/O.
+@Entity(tableName = "explorerOrderSync")
+data class ExplorerOrderSyncEntity(
+    @PrimaryKey
+    val accountKey: String = "",
+    val fileId: String = "",
+    val revision: String = "",
+    val snapshotJson: String = "",
+)

@@ -54,7 +54,7 @@ data class FolderEntity(
     @ColumnInfo(defaultValue = "0")
     val creationInstant: Instant = Clock.System.now(), // what the Date sort reads
     @ColumnInfo(defaultValue = "0")
-    val position: Int = 0, // the manual order among the folders of its level, on this device only
+    val position: Int = 0, // the manual order among the folders of its level, synced via explorer-order.json
     val containerId: Long? = null, // null at the Space root
     // In an encrypted container: its name and creation date sealed, while name is "" and the dates
     // 0. A database trigger refuses any other row there (encrypted-containers.md, §3)

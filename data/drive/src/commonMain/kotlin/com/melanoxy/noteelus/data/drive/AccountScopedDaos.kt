@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.database.dao.BorderDao
 import com.melanoxy.noteelus.core.database.dao.DriveDao
+import com.melanoxy.noteelus.core.database.dao.NoteOrderRow
 import com.melanoxy.noteelus.core.database.dao.SealedDao
 import com.melanoxy.noteelus.core.database.dao.SyncedNoteRow
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
@@ -9,6 +10,7 @@ import com.melanoxy.noteelus.core.database.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveAccountRootEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
+import com.melanoxy.noteelus.core.database.entities.drive.ExplorerOrderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.SpaceSyncEntity
@@ -62,6 +64,8 @@ internal class AccountDriveDao(
 
     override suspend fun allNotes(): List<SyncedNoteRow> = raw.allNotesForAccount(accountKey)
 
+    override suspend fun allNoteOrderRows(): List<NoteOrderRow> = raw.allNoteOrderRowsForAccount(accountKey)
+
     override suspend fun allFolders(): List<FolderEntity> = raw.allFoldersForAccount(accountKey)
 
     override suspend fun allContainers(): List<ContainerEntity> = raw.allContainersForAccount(accountKey)
@@ -111,6 +115,15 @@ internal class AccountDriveDao(
 
     override suspend fun upsertSpaceSyncRow(row: SpaceSyncEntity) =
         raw.upsertSpaceSyncRow(row.copy(accountKey = accountKey))
+
+    override suspend fun explorerOrderSync(): ExplorerOrderSyncEntity? =
+        raw.explorerOrderSync(accountKey)
+
+    override suspend fun upsertExplorerOrderSync(row: ExplorerOrderSyncEntity) =
+        raw.upsertExplorerOrderSync(row.copy(accountKey = accountKey))
+
+    override suspend fun deleteExplorerOrderSync() =
+        raw.deleteExplorerOrderSync(accountKey)
 
     override suspend fun deleteAllContainerSyncRows() = raw.deleteAllContainerSyncRows(accountKey)
 

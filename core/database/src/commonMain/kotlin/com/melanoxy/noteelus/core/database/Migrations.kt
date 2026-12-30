@@ -502,3 +502,19 @@ val MIGRATION_30_31 = object : Migration(30, 31) {
         connection.execSQL("ALTER TABLE `comic_reading_state` ADD COLUMN `genreOverride` TEXT")
     }
 }
+
+val MIGRATION_31_32 = object : Migration(31, 32) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `explorerOrderSync` (
+                `accountKey` TEXT NOT NULL,
+                `fileId` TEXT NOT NULL,
+                `revision` TEXT NOT NULL,
+                `snapshotJson` TEXT NOT NULL,
+                PRIMARY KEY(`accountKey`)
+            )
+            """.trimIndent()
+        )
+    }
+}

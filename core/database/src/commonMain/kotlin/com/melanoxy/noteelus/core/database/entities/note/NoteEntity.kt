@@ -58,8 +58,7 @@ data class NoteEntity(
     val updatedInstant: Instant = Clock.System.now(),
     val uuid: String = Uuid.random().toString(), // identifies the note across devices, ids stay local
     val deletedAt: Instant? = null,
-    // On this device only, like the whole database: neither goes to Drive, and neither changes
-    // updatedInstant, which sync reads as an edit
+    // position is synced via explorer-order.json without touching updatedInstant; isFavorite stays local
     @ColumnInfo(defaultValue = "0")
     val position: Int = 0, // the manual order in its folder, or among its container's direct notes
     @ColumnInfo(defaultValue = "0")

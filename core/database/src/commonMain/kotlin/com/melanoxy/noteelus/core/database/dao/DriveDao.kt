@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.core.database.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveAccountRootEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
+import com.melanoxy.noteelus.core.database.entities.drive.ExplorerOrderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.SpaceSyncEntity
@@ -43,6 +44,16 @@ data class SyncedNoteRow(
     val place: NotePlace get() = folderId?.let { NotePlace.Folder(it) } ?: NotePlace.Container(checkNotNull(containerId))
 }
 
+data class NoteOrderRow(
+    val id: Long,
+    val uuid: String,
+    val folderId: Long?,
+    val containerId: Long?,
+    val position: Int,
+    val deletedAt: Long?,
+    val waitsForSeal: Boolean,
+)
+
 private const val SYNCED_NOTE_ROWS =
     "SELECT note.id, note.uuid, note.title, note.content, note.folderId, note.containerId, " +
         "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant, note.mediaStorage, note.icon, note.iconColor FROM note " +
@@ -68,6 +79,19 @@ interface DriveDao {
             "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = LOWER(:accountKey)))"
     )
     suspend fun allNotesForAccount(accountKey: String): List<SyncedNoteRow>
+
+    @Query(
+        "SELECT note.id, note.uuid, note.folderId, note.containerId, note.position, note.deletedAt, note.waitsForSeal FROM note " +
+            "LEFT JOIN folder ON folder.id = note.folderId " +
+            "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
+            "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
+            "WHERE (space.uuid IS NULL OR space.uuid != '$SHARED_WITH_ME_SPACE_UUID') " +
+            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL OR space.driveAccountEmail = '')) " +
+            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = LOWER(:accountKey)))"
+    )
+    suspend fun allNoteOrderRowsForAccount(accountKey: String): List<NoteOrderRow>
+
+    suspend fun allNoteOrderRows(): List<NoteOrderRow> = allNoteOrderRowsForAccount("")
 
     @Query("$SYNCED_NOTE_ROWS WHERE note.uuid = :uuid")
     suspend fun note(uuid: String): SyncedNoteRow?
@@ -186,11 +210,15 @@ interface DriveDao {
             "COALESCE(UNICODE(SUBSTR(icon, 2, 1)), 0) * 5 + COALESCE(UNICODE(SUBSTR(icon, 3, 1)), 0) * 7 + " +
             "COALESCE(UNICODE(SUBSTR(icon, 4, 1)), 0) * 11 + COALESCE(LENGTH(iconColor), 0) * 173 + " +
             "COALESCE(UNICODE(SUBSTR(iconColor, 1, 1)), 0) * 13 + COALESCE(UNICODE(SUBSTR(iconColor, 2, 1)), 0) * 19), 0) + " +
-            "COALESCE(SUM(COALESCE(folderId, 0) * 31 + COALESCE(containerId, 0) * 17 + id * (COALESCE(folderId, 0) + COALESCE(containerId, 0) * 3)), 0) FROM note) + " +
+            "COALESCE(SUM(COALESCE(folderId, 0) * 31 + COALESCE(containerId, 0) * 17 + id * (COALESCE(folderId, 0) + COALESCE(containerId, 0) * 3)), 0) + " +
+            "COALESCE(SUM(id * (position + 1) * 13), 0) FROM note) + " +
             "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
-            "COALESCE(SUM(COALESCE(containerId, 0) * 31 + COALESCE(spaceId, 0) * 17 + id * (COALESCE(containerId, 0) + COALESCE(spaceId, 0) * 3)), 0) FROM folder) + " +
-            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM container) + " +
-            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + COALESCE(SUM(position), 0) FROM space)"
+            "COALESCE(SUM(COALESCE(containerId, 0) * 31 + COALESCE(spaceId, 0) * 17 + id * (COALESCE(containerId, 0) + COALESCE(spaceId, 0) * 3)), 0) + " +
+            "COALESCE(SUM(id * (position + 1) * 29), 0) FROM folder) + " +
+            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
+            "COALESCE(SUM(id * (position + 1) * 41), 0) FROM container) + " +
+            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
+            "COALESCE(SUM(CASE WHEN uuid = '$SHARED_WITH_ME_SPACE_UUID' THEN 0 ELSE id * (position + 1) * 53 END), 0) FROM space)"
     )
     fun changes(): Flow<Long>
 
@@ -221,6 +249,18 @@ interface DriveDao {
 
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM space")
     suspend fun nextSpacePosition(): Int
+
+    @Query("UPDATE space SET position = :position WHERE id = :id AND position != :position")
+    suspend fun writeSpacePosition(id: Long, position: Int)
+
+    @Query("UPDATE container SET position = :position WHERE id = :id AND position != :position")
+    suspend fun writeContainerPosition(id: Long, position: Int)
+
+    @Query("UPDATE folder SET position = :position WHERE id = :id AND position != :position")
+    suspend fun writeFolderPosition(id: Long, position: Int)
+
+    @Query("UPDATE note SET position = :position WHERE id = :id AND position != :position")
+    suspend fun writeNotePosition(id: Long, position: Int)
 
     @Insert
     suspend fun insertNote(note: NoteEntity): Long
@@ -552,6 +592,17 @@ interface DriveDao {
     @Query("DELETE FROM spaceSync WHERE accountKey = :accountKey")
     suspend fun deleteAllSpaceSyncRows(accountKey: String)
 
+    @Query("SELECT * FROM explorerOrderSync WHERE accountKey = :accountKey LIMIT 1")
+    suspend fun explorerOrderSync(accountKey: String): ExplorerOrderSyncEntity?
+    suspend fun explorerOrderSync(): ExplorerOrderSyncEntity? = explorerOrderSync("")
+
+    @Upsert
+    suspend fun upsertExplorerOrderSync(row: ExplorerOrderSyncEntity)
+
+    @Query("DELETE FROM explorerOrderSync WHERE accountKey = :accountKey")
+    suspend fun deleteExplorerOrderSync(accountKey: String)
+    suspend fun deleteExplorerOrderSync() = deleteExplorerOrderSync("")
+
     @Query("DELETE FROM containerSync WHERE accountKey = :accountKey")
     suspend fun deleteAllContainerSyncRows(accountKey: String)
     suspend fun deleteAllContainerSyncRows() = deleteAllContainerSyncRows("")
@@ -574,6 +625,7 @@ interface DriveDao {
         deleteAllFolderSyncRows(accountKey)
         deleteAllContainerSyncRows(accountKey)
         deleteAllSpaceSyncRows(accountKey)
+        deleteExplorerOrderSync(accountKey)
         detachConflictsFromTheirFiles(accountKey)
         clearRemoteFiles(accountKey)
         setAccountRoot(DriveAccountRootEntity(accountKey = accountKey, rootFolderId = rootFolderId))

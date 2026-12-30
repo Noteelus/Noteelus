@@ -40,7 +40,7 @@ data class ContainerEntity(
     val uuid: String = Uuid.random().toString(), // identifies the container across devices, ids stay local
     val deletedAt: Instant? = null,
     val creationInstant: Instant = Clock.System.now(), // what the Date sort reads
-    val position: Int = 0, // the manual order among the containers, on this device only
+    val position: Int = 0, // the manual order among the containers, synced via explorer-order.json
     // Its folders and notes are sealed (docs/design/encrypted-containers.md, §3). Its own row stays
     // in clear: only its name and its padlock show while it is locked
     @ColumnInfo(defaultValue = "0")

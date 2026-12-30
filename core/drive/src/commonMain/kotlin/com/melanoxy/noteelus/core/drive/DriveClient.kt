@@ -78,6 +78,8 @@ const val DRIVE_COMICS_FILE_NAME = "comics-state.json"
 const val DRIVE_KIND_COMICS_CATALOG = "comics-catalog"
 const val DRIVE_COMICS_CATALOG_FILE_NAME = "comics-catalog.json"
 const val DRIVE_COMICS_CATALOG_HASH = "catalogHash"
+const val DRIVE_KIND_EXPLORER_ORDER = "explorer-order"
+const val DRIVE_EXPLORER_ORDER_FILE_NAME = "explorer-order.json"
 const val DRIVE_KIND_SEMANTIC_INDEX = "semantic-index"
 const val DRIVE_SEMANTIC_INDEX_FILE_NAME = "semantic-index.nidx"
 const val DRIVE_KIND_COMIC_SEMANTIC_INDEX = "comic-semantic-index"
@@ -243,6 +245,7 @@ class DriveClient(
             DRIVE_KIND_CONTAINER, DRIVE_KIND_FOLDER, DRIVE_KIND_NOTE,
             DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_CONTAINER_KEY, DRIVE_KIND_SEALED_FOLDER, DRIVE_KIND_SEALED_NOTE,
             DRIVE_KIND_AGENT_GUIDE, DRIVE_KIND_AGENT_INBOX, DRIVE_KIND_AGENT_INDEX,
+            DRIVE_KIND_EXPLORER_ORDER,
         ).joinToString(" or ", "(", ")") { "appProperties has { key='$DRIVE_KIND' and value='$it' }" }
         return list(if (modifiedAfter == null) kinds else "$kinds and modifiedTime > '$modifiedAfter'")
     }
@@ -257,6 +260,7 @@ class DriveClient(
             DRIVE_KIND_CONTAINER, DRIVE_KIND_FOLDER, DRIVE_KIND_NOTE,
             DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_CONTAINER_KEY, DRIVE_KIND_SEALED_FOLDER, DRIVE_KIND_SEALED_NOTE,
             DRIVE_KIND_AGENT_GUIDE, DRIVE_KIND_AGENT_INBOX, DRIVE_KIND_AGENT_INDEX,
+            DRIVE_KIND_EXPLORER_ORDER,
         ).joinToString(" or ", "(", ")") { "appProperties has { key='$DRIVE_KIND' and value='$it' }" }
         return list(kinds)
     }

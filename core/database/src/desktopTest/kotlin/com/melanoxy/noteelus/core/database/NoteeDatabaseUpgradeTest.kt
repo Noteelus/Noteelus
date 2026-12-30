@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCa
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaPinnedNoteEntity
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
+import com.melanoxy.noteelus.core.database.entities.drive.ExplorerOrderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.entities.note.NoteEntity
 import com.melanoxy.noteelus.core.database.entities.space.DEFAULT_SPACE_UUID
@@ -746,6 +747,45 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(2000, updated.yearOverride)
         assertEquals("Polar", updated.genreOverride)
         assertEquals("John Blacksad enquête sur le meurtre de Natalia Wilford.", updated.summaryOverride)
+        database.close()
+
+        withoutRoom { connection ->
+            connection.assertAtCurrentSchema()
+        }
+    }
+
+    @Test
+    fun aVersion31DatabaseMigratesTo32PreservingDataAndAddingExplorerOrderSync() = runTest {
+        writeDatabaseFromSchema(31)
+        withoutRoom { connection ->
+            connection.execSQL("INSERT INTO space (id, uuid, name, position, creationInstant, updatedInstant) VALUES (1, 's1', 'Main', 0, 0, 0)")
+            connection.execSQL("INSERT INTO container (id, uuid, name, color, position, creationInstant, updatedInstant, spaceId) VALUES (1, 'c1', 'Work', 'Grey', 0, 0, 0, 1)")
+            connection.execSQL("INSERT INTO folder (id, uuid, name, position, creationInstant, updatedInstant, containerId) VALUES (1, 'f1', 'Notes', 0, 0, 0, 1)")
+            connection.execSQL(
+                "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite) " +
+                    "VALUES (1, 1, 'Hello', 'World', 0, 0, 'n1', 0, 0)"
+            )
+        }
+
+        val database = openDatabase()
+        val kept = database.noteDao().getNoteById(1).first()
+        assertEquals("Hello", kept?.title)
+        assertEquals("World", kept?.content)
+
+        val driveDao = database.driveDao()
+        assertEquals(null, driveDao.explorerOrderSync(""))
+        driveDao.upsertExplorerOrderSync(
+            ExplorerOrderSyncEntity(
+                accountKey = "",
+                fileId = "order-file-1",
+                revision = "rev-1",
+                snapshotJson = """{"version":1,"spaces":["s1","s2"]}""",
+            )
+        )
+        val stored = driveDao.explorerOrderSync("")
+        assertEquals("order-file-1", stored?.fileId)
+        assertEquals("rev-1", stored?.revision)
+        assertEquals("""{"version":1,"spaces":["s1","s2"]}""", stored?.snapshotJson)
         database.close()
 
         withoutRoom { connection ->

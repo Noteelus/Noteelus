@@ -351,6 +351,7 @@ internal class DriveSyncEngine(
     private val rawDao: DriveDao = (dao as? AccountDriveDao)?.raw ?: dao
     private val accountKey: String = (dao as? AccountDriveDao)?.accountKey.orEmpty()
     private val agentPass = DriveAgentPass(drive, dao, rawDao, accountKey, session, clock, versionHistory, cacheMutex)
+    private val orderPass = DriveOrderPass(drive, dao, rawDao, accountKey, cacheMutex)
 
     // The encrypted containers of this device and all they hold, by uuid: the plain pass leaves them
     // out on both sides, so that it never takes one for a container deleted on Drive, never sends
@@ -493,6 +494,12 @@ internal class DriveSyncEngine(
             locallyModifiedNoteUuids = locallyModifiedNoteUuids,
             skipIndexWrite = skipIndexWrite,
         )
+        orderPass.sync(
+            rootId = rootId,
+            files = files,
+            spaceContext = spaceContext,
+            keptOutContainers = sealed?.keptOutOfDrive?.value.orEmpty(),
+        )
         if (deferredCrossAccountCollision) {
             cacheMutex.withLock { dao.updateChangePageToken(previousChangePageToken) }
         }
@@ -560,7 +567,8 @@ internal class DriveSyncEngine(
             if (local == null) return true
             if (local.state() != base.state()) return true
         }
-        return sealed?.hasChangesToPush() == true
+        if (sealed?.hasChangesToPush() == true) return true
+        return orderPass.hasChangesToPush(sealed?.keptOutOfDrive?.value.orEmpty())
     }
 
     private fun now(): Long = clock.now().toEpochMilliseconds()

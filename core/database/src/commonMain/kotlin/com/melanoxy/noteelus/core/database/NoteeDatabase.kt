@@ -36,6 +36,7 @@ import com.melanoxy.noteelus.core.database.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveAccountRootEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.core.database.entities.drive.DriveRemoteFileEntity
+import com.melanoxy.noteelus.core.database.entities.drive.ExplorerOrderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.core.database.entities.drive.SharedLinkEntity
@@ -65,6 +66,7 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferen
         DriveConflictEntity::class,
         DriveAccountRootEntity::class,
         DriveRemoteFileEntity::class,
+        ExplorerOrderSyncEntity::class,
         ContainerEntity::class,
         ContainerSyncEntity::class,
         SpaceSyncEntity::class,
@@ -107,7 +109,8 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferen
     // 29: Unify day/weekly tasks into board tasks (`boardStatus` + optional `dueDateIso`), migrated via MIGRATION_28_29.
     // 30: Synced comic reading progress, bookmarks, PDF comic-library opt-in, and metadata overrides (`comic_reading_state`), migrated via MIGRATION_29_30.
     // 31: Comic favorites and rich French metadata overrides (`isFavorite`, `summaryOverride`, `writerOverride`, `pencillerOverride`, `publisherOverride`, `yearOverride`, `genreOverride`), migrated via MIGRATION_30_31.
-    version = 31,
+    // 32: Synced manual explorer order manifest tracking (`explorerOrderSync`), migrated via MIGRATION_31_32.
+    version = 32,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 @ColumnTypeConverters(AccentColorConverter::class, ContainerColorConverter::class)
