@@ -268,6 +268,9 @@ class ComicExternalLibraryStore(
     private val _indexingProgress = MutableStateFlow<Pair<Int, Int>?>(null)
     val indexingProgress: StateFlow<Pair<Int, Int>?> = _indexingProgress.asStateFlow()
 
+    private val _isLoaded = MutableStateFlow(false)
+    val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
+
     val isSupported: Boolean get() = access.isSupported
 
     fun formatDisplayPath(source: ComicExternalSource): String = access.formatDisplayPath(source)
@@ -289,6 +292,7 @@ class ComicExternalLibraryStore(
         removedTombstones = loadedTombstones
         publishCombinedStateLocked()
         loadedFromDisk = true
+        _isLoaded.value = true
     }
 
     private suspend fun publishCombinedStateLocked() {

@@ -36,11 +36,18 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 
 /**
+ * Opaque matte placeholder surface so stacked/staggered covers never alpha-blend over dark
+ * cavities or other covers underneath.
+ */
+internal fun comicPlaceholderSurface(isDark: Boolean): Color =
+    if (isDark) Color(0xFF262932) else Color(0xFFE9ECF1)
+
+/**
  * Tactile 3D comic cover box:
  * - Portrait images fill the frame cleanly (`ContentScale.Crop`).
  * - Landscape images use ambient blurred backdrop + uncropped `ContentScale.Fit` foreground.
  * - Loaded covers receive subtle physical paper-edge lighting (never a heavy dark spine bar).
- * - Missing covers render a calm flat matte theme surface with a clean open-book outline icon.
+ * - Missing covers render a calm flat opaque matte surface with a clean open-book outline icon.
  */
 @Composable
 internal fun ComicCoverArtBox(
@@ -70,10 +77,12 @@ internal fun ComicCoverArtBox(
 
     val hasCover = item.coverPosterPath != null || renderedCover != null
 
+    val placeholderBg = comicPlaceholderSurface(colors.isDark)
+
     Box(
         modifier = modifier
             .clip(shape)
-            .background(colors.insetBg)
+            .background(placeholderBg)
             .border(1.dp, colors.cardBorder.copy(alpha = if (hasCover) 0.72f else 0.85f), shape),
         contentAlignment = Alignment.Center,
     ) {
@@ -212,15 +221,20 @@ internal fun ComicCoverArtBox(
             )
         }
 
-        if (hasCover && dimOverlayAlpha > 0f) {
+        if (dimOverlayAlpha > 0f) {
+            val alpha = if (hasCover) {
+                dimOverlayAlpha
+            } else {
+                dimOverlayAlpha * (if (colors.isDark) 0.55f else 0.18f)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = dimOverlayAlpha)),
+                    .background(Color.Black.copy(alpha = alpha)),
             )
         }
 
-        if (isOffline) {
+        if (isOffline && hasCover) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -240,7 +254,7 @@ internal fun NeutralMattePlaceholder(largeIcon: Boolean = true) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.insetBg),
+            .background(comicPlaceholderSurface(colors.isDark)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

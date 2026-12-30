@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -133,6 +135,13 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val ASYNC_DERIVE_THRESHOLD = 300
 private const val SEARCH_DEBOUNCE_MS = 150L
+
+private enum class LibraryBodyPhase {
+    LOADING,
+    EMPTY,
+    NO_RESULTS,
+    CONTENT,
+}
 
 private data class DerivedLibraryState(
     val counts: ComicLibraryCounts = ComicLibraryCounts(),
@@ -311,14 +320,20 @@ fun ComicLibraryScreen(
         }
     }
     var asyncDerived by remember { mutableStateOf(DerivedLibraryState()) }
+    var asyncDerivedReady by remember { mutableStateOf(false) }
     LaunchedEffect(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel) {
         if (items.size > ASYNC_DERIVE_THRESHOLD) {
             asyncDerived = withContext(Dispatchers.Default) {
                 computeDerivedLibraryState(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel)
             }
+            asyncDerivedReady = true
+        } else if (items.isEmpty()) {
+            asyncDerivedReady = false
         }
     }
 
+    val isDerivingInitial = items.size > ASYNC_DERIVE_THRESHOLD && !asyncDerivedReady
+    val isBootstrapping = isLoading || isDerivingInitial
     val derived = syncDerived ?: asyncDerived
     val counts = derived.counts
     val continueReading = derived.continueReading
@@ -567,7 +582,7 @@ fun ComicLibraryScreen(
                                     letterSpacing = (-0.3).sp,
                                 ),
                             )
-                            if (counts.all > 0) {
+                            if (!isBootstrapping && counts.all > 0) {
                                 Text(
                                     text = "${counts.all}",
                                     color = colors.textMuted,
@@ -822,7 +837,7 @@ fun ComicLibraryScreen(
                 }
 
                 // Sub-bar: clickable folder breadcrumb (when inside subfolder) + restrained filter tabs
-                if (items.isNotEmpty() || filter != ComicLibraryFilter.ALL) {
+                if ((!isBootstrapping && items.isNotEmpty()) || filter != ComicLibraryFilter.ALL) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -886,18 +901,30 @@ fun ComicLibraryScreen(
                     }
                 }
 
-                when {
-                    isLoading && items.isEmpty() -> {
+                val bodyPhase = when {
+                    isBootstrapping && (items.isEmpty() || isDerivingInitial) -> LibraryBodyPhase.LOADING
+                    items.isEmpty() -> LibraryBodyPhase.EMPTY
+                    filtered.isEmpty() -> LibraryBodyPhase.NO_RESULTS
+                    else -> LibraryBodyPhase.CONTENT
+                }
+
+                Crossfade(
+                    targetState = bodyPhase,
+                    animationSpec = tween(180),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) { phase ->
+                    when (phase) {
+                    LibraryBodyPhase.LOADING -> {
                         Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator(color = colors.accent, strokeWidth = 2.5.dp)
                         }
                     }
-                    items.isEmpty() -> {
+                    LibraryBodyPhase.EMPTY -> {
                         Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth().padding(32.dp),
+                            modifier = Modifier.fillMaxSize().padding(32.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(
@@ -956,9 +983,9 @@ fun ComicLibraryScreen(
                             }
                         }
                     }
-                    filtered.isEmpty() -> {
+                    LibraryBodyPhase.NO_RESULTS -> {
                         Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth().padding(32.dp),
+                            modifier = Modifier.fillMaxSize().padding(32.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(
@@ -986,7 +1013,7 @@ fun ComicLibraryScreen(
                             }
                         }
                     }
-                    else -> {
+                    LibraryBodyPhase.CONTENT -> {
                         val gridCols = when {
                             displayLayout == ComicLibraryDisplayLayout.LIST ->
                                 if (isWideList) GridCells.Adaptive(minSize = 380.dp) else GridCells.Fixed(1)
@@ -1008,8 +1035,7 @@ fun ComicLibraryScreen(
                             columns = gridCols,
                             state = gridState,
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
+                                .fillMaxSize()
                                 .then(if (useMobileIsland) Modifier.nestedScroll(nestedScrollConnection) else Modifier),
                             contentPadding = PaddingValues(
                                 start = sidePadding,
@@ -1183,6 +1209,7 @@ fun ComicLibraryScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

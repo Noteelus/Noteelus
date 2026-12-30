@@ -201,6 +201,7 @@ fun ComicLibraryWorkspace(
     val externalEntries by (externalStore?.entries ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val externalCoverPaths by (externalStore?.coverPaths ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
     val indexingProgress by (externalStore?.indexingProgress ?: remember { MutableStateFlow(null) }).collectAsState()
+    val isExternalLoaded by (externalStore?.isLoaded ?: remember { MutableStateFlow(externalStore == null) }).collectAsState()
 
     var reloadTick by remember { mutableIntStateOf(0) }
     var isInitialLoading by remember { mutableStateOf(true) }
@@ -303,6 +304,7 @@ fun ComicLibraryWorkspace(
         }
     }
     var asyncSnapshot by remember { mutableStateOf(LibraryWorkspaceSnapshot()) }
+    var hasBuiltAsyncSnapshot by remember { mutableStateOf(false) }
     LaunchedEffect(
         libraryFiles,
         externalEntries,
@@ -313,7 +315,7 @@ fun ComicLibraryWorkspace(
         comicPosterPaths.size,
     ) {
         if (externalEntries.size > ASYNC_ITEMS_THRESHOLD) {
-            if (indexingProgress != null) {
+            if (indexingProgress != null && hasBuiltAsyncSnapshot) {
                 delay(INDEXING_SNAPSHOT_COALESCE_MS)
             }
             val posterSnapshot = comicPosterPaths.toMap()
@@ -328,16 +330,20 @@ fun ComicLibraryWorkspace(
                     standaloneOriginLabel = standaloneOriginLabel,
                 )
             }
+            hasBuiltAsyncSnapshot = true
         }
     }
 
     val workspaceSnapshot = syncSnapshot ?: asyncSnapshot
-    val comicLibraryItems = workspaceSnapshot.items
+    val workspaceIsLoading = isInitialLoading ||
+        !isExternalLoaded ||
+        (externalEntries.size > ASYNC_ITEMS_THRESHOLD && !hasBuiltAsyncSnapshot)
+    val comicLibraryItems = if (isExternalLoaded) workspaceSnapshot.items else emptyList()
     val externalEntryByUniqueKey = workspaceSnapshot.externalEntryByUniqueKey
 
     ComicLibraryScreen(
         items = comicLibraryItems,
-        isLoading = isInitialLoading || (externalEntries.size > ASYNC_ITEMS_THRESHOLD && asyncSnapshot.items.isEmpty()),
+        isLoading = workspaceIsLoading,
         searchQuery = searchQuery,
         onSearchQueryChange = { searchQuery = it },
         loadCover = { item, widthPx ->

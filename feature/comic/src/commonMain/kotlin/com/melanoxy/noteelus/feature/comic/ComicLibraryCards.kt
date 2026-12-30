@@ -540,12 +540,18 @@ internal fun ComicSubfolderCollectorTile(
     } else {
         colors.cardBorder
     }
-    val cavityColor = if (colors.isDark) Color(0xFF101216) else Color(0xFF272A32)
     val wallColor = if (colors.isDark) Color(0xFF2E3139) else Color(0xFFECEEF2)
     val frontTopColor = if (colors.isDark) Color(0xFF31343D) else Color(0xFFFFFFFF)
     val frontBottomColor = if (colors.isDark) Color(0xFF24272F) else Color(0xFFECEFF4)
     val specularColor = Color.White.copy(alpha = if (colors.isDark) 0.16f else 0.85f)
     val peekCovers = node.leadItems
+    val hasRealPeekCover = peekCovers.any {
+        it.coverPosterPath != null || (!it.isExternal && it.path.isNotEmpty())
+    }
+    val cavityColor = when {
+        hasRealPeekCover -> if (colors.isDark) Color(0xFF101216) else Color(0xFF272A32)
+        else -> if (colors.isDark) Color(0xFF1B1E25) else Color(0xFFDFE3EB)
+    }
     val frontShape = remember { collectorTabFrontShape(tabFraction = 0.44f, dropPx = 22f, topLeftRadiusPx = 14f) }
 
     Column(
@@ -570,7 +576,7 @@ internal fun ComicSubfolderCollectorTile(
                 .clip(outerShape)
                 .background(wallColor),
         ) {
-            // Recessed dark cavity holding up to 3 staggered real covers
+            // Recessed cavity holding either up to 3 staggered real covers or clean matte stepped tops
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -579,55 +585,104 @@ internal fun ComicSubfolderCollectorTile(
                     .clip(RoundedCornerShape(4.dp))
                     .background(cavityColor),
             ) {
-                val c0 = peekCovers.getOrNull(0)
-                val c1 = peekCovers.getOrNull(1)
-                val c2 = peekCovers.getOrNull(2)
-                if (c2 != null) {
-                    ComicCoverArtBox(
-                        item = c2,
-                        loadCover = loadCover,
-                        widthPx = 220,
-                        showFallbackTitle = false,
-                        cornerRadius = 4.dp,
-                        dimOverlayAlpha = 0.30f,
-                        isOffline = isOffline,
+                if (hasRealPeekCover) {
+                    val c0 = peekCovers.getOrNull(0)
+                    val c1 = peekCovers.getOrNull(1)
+                    val c2 = peekCovers.getOrNull(2)
+                    if (c2 != null) {
+                        ComicCoverArtBox(
+                            item = c2,
+                            loadCover = loadCover,
+                            widthPx = 220,
+                            showFallbackTitle = false,
+                            cornerRadius = 4.dp,
+                            dimOverlayAlpha = 0.30f,
+                            isOffline = isOffline,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(0.76f)
+                                .aspectRatio(2f / 3f)
+                                .offset(x = 12.dp, y = peekLiftY + 2.dp),
+                        )
+                    }
+                    if (c1 != null) {
+                        ComicCoverArtBox(
+                            item = c1,
+                            loadCover = loadCover,
+                            widthPx = 220,
+                            showFallbackTitle = false,
+                            cornerRadius = 4.dp,
+                            dimOverlayAlpha = 0.14f,
+                            isOffline = isOffline,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(0.80f)
+                                .aspectRatio(2f / 3f)
+                                .offset(x = 3.dp, y = peekLiftY + 8.dp),
+                        )
+                    }
+                    if (c0 != null) {
+                        ComicCoverArtBox(
+                            item = c0,
+                            loadCover = loadCover,
+                            widthPx = 240,
+                            showFallbackTitle = false,
+                            cornerRadius = 4.dp,
+                            isOffline = isOffline,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(0.84f)
+                                .aspectRatio(2f / 3f)
+                                .offset(x = (-6).dp, y = peekLiftY + 14.dp),
+                        )
+                    }
+                } else {
+                    val sheetShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
+                    val sheetBorder = if (colors.isDark) Color(0xFF3F4554) else Color(0xFFC6CCD8)
+                    val backTone = if (colors.isDark) Color(0xFF242832) else Color(0xFFD1D6E0)
+                    val midTone = if (colors.isDark) Color(0xFF2B303C) else Color(0xFFDCE0E9)
+                    val frontTone = if (colors.isDark) Color(0xFF333947) else Color(0xFFEAEDF3)
+
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth(0.76f)
-                            .aspectRatio(2f / 3f)
-                            .offset(x = 12.dp, y = peekLiftY + 2.dp),
+                            .fillMaxHeight()
+                            .offset(y = peekLiftY + 4.dp)
+                            .clip(sheetShape)
+                            .background(backTone)
+                            .border(1.dp, sheetBorder, sheetShape),
                     )
-                }
-                if (c1 != null) {
-                    ComicCoverArtBox(
-                        item = c1,
-                        loadCover = loadCover,
-                        widthPx = 220,
-                        showFallbackTitle = false,
-                        cornerRadius = 4.dp,
-                        dimOverlayAlpha = 0.14f,
-                        isOffline = isOffline,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth(0.80f)
-                            .aspectRatio(2f / 3f)
-                            .offset(x = 3.dp, y = peekLiftY + 8.dp),
-                    )
-                }
-                if (c0 != null) {
-                    ComicCoverArtBox(
-                        item = c0,
-                        loadCover = loadCover,
-                        widthPx = 240,
-                        showFallbackTitle = false,
-                        cornerRadius = 4.dp,
-                        isOffline = isOffline,
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth(0.84f)
-                            .aspectRatio(2f / 3f)
-                            .offset(x = (-6).dp, y = peekLiftY + 14.dp),
+                            .fillMaxHeight()
+                            .offset(y = peekLiftY + 10.dp)
+                            .clip(sheetShape)
+                            .background(midTone)
+                            .border(1.dp, sheetBorder, sheetShape),
                     )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(0.92f)
+                            .fillMaxHeight()
+                            .offset(y = peekLiftY + 16.dp)
+                            .clip(sheetShape)
+                            .background(frontTone)
+                            .border(1.dp, sheetBorder, sheetShape),
+                    ) {
+                        Icon(
+                            imageVector = ComicOpenBookIcon,
+                            contentDescription = null,
+                            tint = colors.textMuted.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 28.dp)
+                                .size(22.dp),
+                        )
+                    }
                 }
             }
 
