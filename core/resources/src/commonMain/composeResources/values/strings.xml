@@ -2880,6 +2880,7 @@
     <string name="comic_sources_cloud_catalog_subtitle">Synced via Google Drive · link folder on this device to read</string>
     <string name="comic_sources_remove">Remove</string>
     <string name="comic_sources_indexing">Indexing %1$d / %2$d…</string>
+    <string name="comic_sources_scanning">Scanning folder…</string>
     <string name="comic_sources_badge_external">External</string>
     <string name="comic_sources_unsupported">External folders are not supported on web.</string>
     <string name="comic_library_done">Done</string>

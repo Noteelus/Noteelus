@@ -120,6 +120,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_view_list
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_button
 import com.melanoxy.noteelus.core.resources.comic_sources_indexing
+import com.melanoxy.noteelus.core.resources.comic_sources_scanning
 import com.melanoxy.noteelus.core.resources.comic_sources_item_count
 import com.melanoxy.noteelus.feature.shell.actionBar.ComicLibraryEntrySign
 import kotlinx.coroutines.Dispatchers
@@ -1018,13 +1019,21 @@ private fun ComicLibraryScreenImpl(
                         )
                         if (indexingProgress != null) {
                             val (done, total) = indexingProgress
-                            val frac = if (total > 0) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-                            LinearProgressIndicator(
-                                progress = { frac },
-                                color = colors.accent,
-                                trackColor = Color.Transparent,
-                                modifier = Modifier.fillMaxWidth().height(2.dp),
-                            )
+                            if (total <= 0) {
+                                LinearProgressIndicator(
+                                    color = colors.accent,
+                                    trackColor = Color.Transparent,
+                                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                                )
+                            } else {
+                                val frac = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                LinearProgressIndicator(
+                                    progress = { frac },
+                                    color = colors.accent,
+                                    trackColor = Color.Transparent,
+                                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -1032,14 +1041,22 @@ private fun ComicLibraryScreenImpl(
                 // On mobile header, overlay a thin 2dp bar without shifting layout.
                 if (useMobileIsland && indexingProgress != null) {
                     val (done, total) = indexingProgress
-                    val frac = if (total > 0) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
                     Box(modifier = Modifier.fillMaxWidth().height(0.dp)) {
-                        LinearProgressIndicator(
-                            progress = { frac },
-                            color = colors.accent,
-                            trackColor = Color.Transparent,
-                            modifier = Modifier.fillMaxWidth().height(2.dp),
-                        )
+                        if (total <= 0) {
+                            LinearProgressIndicator(
+                                color = colors.accent,
+                                trackColor = Color.Transparent,
+                                modifier = Modifier.fillMaxWidth().height(2.dp),
+                            )
+                        } else {
+                            val frac = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                color = colors.accent,
+                                trackColor = Color.Transparent,
+                                modifier = Modifier.fillMaxWidth().height(2.dp),
+                            )
+                        }
                     }
                 }
 
@@ -1117,7 +1134,11 @@ private fun ComicLibraryScreenImpl(
                                     if (indexingProgress != null) {
                                         val (done, total) = indexingProgress
                                         Text(
-                                            text = stringResource(Res.string.comic_sources_indexing, done, total),
+                                            text = if (total <= 0) {
+                                                stringResource(Res.string.comic_sources_scanning)
+                                            } else {
+                                                stringResource(Res.string.comic_sources_indexing, done, total)
+                                            },
                                             color = colors.accent,
                                             maxLines = 1,
                                             softWrap = false,

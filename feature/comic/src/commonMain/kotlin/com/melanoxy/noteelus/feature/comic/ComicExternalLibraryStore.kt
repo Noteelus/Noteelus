@@ -640,7 +640,7 @@ class ComicExternalLibraryStore(
                     val isRemoving = scanControlMutex.withLock { source.id in removingSourceIds }
                     if (isRemoving) continue
                     scanControlMutex.withLock { activeScanSourceId = source.id }
-                    if (rescanSourceLocked(source)) anyCatalogChanged = true
+                    if (rescanSourceLocked(source, showScanningIndicator = (source.lastScannedAtMillis == 0L))) anyCatalogChanged = true
                 }
                 pruneOrphanCovers()
             } finally {
@@ -669,7 +669,7 @@ class ComicExternalLibraryStore(
                 activeScanSourceId = sourceId
             }
             try {
-                catalogChanged = rescanSourceLocked(source)
+                catalogChanged = rescanSourceLocked(source, showScanningIndicator = true)
                 pruneOrphanCovers()
             } finally {
                 scanControlMutex.withLock {
@@ -683,7 +683,14 @@ class ComicExternalLibraryStore(
         if (catalogChanged) onCatalogChanged?.invoke()
     }
 
-    private suspend fun rescanSourceLocked(source: ComicExternalSource): Boolean = withContext(IoDispatcher) {
+    private suspend fun rescanSourceLocked(
+        source: ComicExternalSource,
+        showScanningIndicator: Boolean = false,
+    ): Boolean = withContext(IoDispatcher) {
+        if (showScanningIndicator && _indexingProgress.value == null) {
+            _indexingProgress.value = 0 to 0
+        }
+        try {
         val scan = try {
             access.scanFolder(source)
         } catch (e: CancellationException) {
@@ -1237,6 +1244,11 @@ class ComicExternalLibraryStore(
             }
         }
         entriesChanged
+        } finally {
+            if (_indexingProgress.value == (0 to 0)) {
+                _indexingProgress.value = null
+            }
+        }
     }
 
     private suspend fun exportPortableCacheIfNeeded(

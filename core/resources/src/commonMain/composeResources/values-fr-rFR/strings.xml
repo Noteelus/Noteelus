@@ -2875,6 +2875,7 @@
     <string name="comic_sources_cloud_catalog_subtitle">Synchronisé via Google Drive · liez le dossier sur cet appareil pour lire</string>
     <string name="comic_sources_remove">Retirer</string>
     <string name="comic_sources_indexing">Indexation %1$d / %2$d…</string>
+    <string name="comic_sources_scanning">Analyse du dossier en cours…</string>
     <string name="comic_sources_badge_external">Externe</string>
     <string name="comic_sources_unsupported">Les dossiers externes ne sont pas pris en charge sur le web.</string>
     <string name="comic_library_done">Terminé</string>

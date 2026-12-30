@@ -352,7 +352,17 @@ class ComicExternalLibraryStoreTest {
             }
 
             val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            val initialProgress = mutableListOf<Pair<Int, Int>?>()
+            val initialJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.indexingProgress.toList(initialProgress)
+            }
             assertNotNull(store.addFolder())
+            initialJob.cancel()
+            assertTrue(
+                initialProgress.contains(0 to 0),
+                "Expected indeterminate (0 to 0) scanning state during addFolder(), got $initialProgress",
+            )
+            assertEquals(null, store.indexingProgress.value)
             assertEquals(1, infoCalls)
             assertEquals(1, coverCalls)
             assertEquals(1, fingerprintCalls)

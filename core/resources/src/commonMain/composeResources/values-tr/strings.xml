@@ -2877,6 +2877,7 @@
     <string name="comic_sources_cloud_catalog_subtitle">Google Drive ile senkronize edildi · okumak için klasörü bu cihazda bağlayın</string>
     <string name="comic_sources_remove">Kaldır</string>
     <string name="comic_sources_indexing">Dizinleniyor %1$d / %2$d…</string>
+    <string name="comic_sources_scanning">Klasör taranıyor…</string>
     <string name="comic_sources_badge_external">Harici</string>
     <string name="comic_sources_unsupported">Harici klasörler web sürümünde desteklenmez.</string>
     <string name="comic_library_done">Tamam</string>

@@ -75,6 +75,7 @@ import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_cloud_catalog_subtitle
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
 import com.melanoxy.noteelus.core.resources.comic_sources_indexing
+import com.melanoxy.noteelus.core.resources.comic_sources_scanning
 import com.melanoxy.noteelus.core.resources.comic_sources_item_count
 import com.melanoxy.noteelus.core.resources.comic_sources_refresh_manual
 import com.melanoxy.noteelus.core.resources.comic_sources_refresh_mode_title
@@ -152,19 +153,32 @@ internal fun ComicSourcesDialog(
 
             if (indexingProgress != null) {
                 val (done, total) = indexingProgress
-                val fraction = if (total > 0) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        text = stringResource(Res.string.comic_sources_indexing, done, total),
-                        color = colors.accent,
-                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                    )
-                    LinearProgressIndicator(
-                        progress = { fraction },
-                        color = colors.accent,
-                        trackColor = colors.cardBorder,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (total <= 0) {
+                        Text(
+                            text = stringResource(Res.string.comic_sources_scanning),
+                            color = colors.accent,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                        )
+                        LinearProgressIndicator(
+                            color = colors.accent,
+                            trackColor = colors.cardBorder,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        val fraction = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                        Text(
+                            text = stringResource(Res.string.comic_sources_indexing, done, total),
+                            color = colors.accent,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                        )
+                        LinearProgressIndicator(
+                            progress = { fraction },
+                            color = colors.accent,
+                            trackColor = colors.cardBorder,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
 
@@ -595,8 +609,9 @@ private fun ComicSourceRow(
                     style = NoteeStyle().copy(fontSize = 11.sp),
                 )
             }
+            val isInitialScanning = !isCloud && source.itemCount == 0 && source.lastScannedAtMillis == 0L && !enabled
             Text(
-                text = stringResource(Res.string.comic_sources_item_count, source.itemCount),
+                text = if (isInitialScanning) "…" else stringResource(Res.string.comic_sources_item_count, source.itemCount),
                 color = colors.textMuted,
                 maxLines = 1,
                 softWrap = false,
