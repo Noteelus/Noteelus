@@ -1,18 +1,5 @@
 package com.melanoxy.noteelus.feature.comic
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,31 +10,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.FileType
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.common.platformIsDesktop
-import com.melanoxy.noteelus.core.designsystem.theme.BigElevation
-import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
-import com.melanoxy.noteelus.core.designsystem.theme.Notee
-import com.melanoxy.noteelus.core.filekit.FilePicker
-import com.melanoxy.noteelus.core.filekit.LocalAppConfiguration
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import com.melanoxy.noteelus.core.notee.NoteeNoNetwork
+import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
 import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
+import com.melanoxy.noteelus.core.platform.ComicExternalSource
 import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.FileSaver
@@ -64,94 +38,97 @@ import com.melanoxy.noteelus.data.notes.repository.comicRepository.decodeComicBo
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 
-/**
- * Floating modal dialog hosting the "Bibliothèque" Place (matching `NoteFilesGalleryDialog`'s
- * framing, sizing, and click-outside dismissal), with no left panel / drawer access.
- */
-@Composable
-fun ComicLibraryDialog(
-    onOpenNote: (Long) -> Unit,
-    onImportComics: suspend () -> Int,
-    onClose: () -> Unit,
-    fullWindow: @Composable (
-        onClose: () -> Unit,
-        isFullScreen: Boolean,
-        keepScreenOn: Boolean,
-        content: @Composable () -> Unit,
-    ) -> Unit,
-) {
-    val density = LocalDensity.current
-    var roomLeft by remember { mutableStateOf(Dp.Infinity) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .onSizeChanged { roomLeft = with(density) { it.height.toDp() } },
-    )
+private const val ASYNC_ITEMS_THRESHOLD = 300
+private const val INDEXING_SNAPSHOT_COALESCE_MS = 200L
 
-    val configuration = LocalAppConfiguration.current
-    val isNarrow = configuration.screenWidthInDp < 600.dp
-    val width = if (isNarrow) {
-        configuration.screenWidthInDp - 16.dp
-    } else {
-        min(configuration.screenWidthInDp * 0.92f, 980.dp)
-    }
-    val height = if (isNarrow) {
-        min(configuration.screenHeightInDp, roomLeft) - 16.dp
-    } else {
-        min(min(configuration.screenHeightInDp * 0.9f, roomLeft - 24.dp), 820.dp)
+private data class LibraryWorkspaceSnapshot(
+    val items: List<ComicLibraryItem> = emptyList(),
+    val externalEntryByUniqueKey: Map<String, ComicExternalIndexEntry> = emptyMap(),
+)
+
+private fun buildLibraryWorkspaceSnapshot(
+    libraryFiles: List<GalleryFile>,
+    externalEntries: List<ComicExternalIndexEntry>,
+    externalSourceById: Map<String, ComicExternalSource>,
+    externalCoverPaths: Map<String, String>,
+    comicStates: Map<String, ComicReadingStateEntity>,
+    comicPosterPaths: Map<String, String?>,
+    standaloneOriginLabel: String,
+): LibraryWorkspaceSnapshot {
+    val internalItems = libraryFiles.mapNotNull { file ->
+        val fmt = ComicFormat.fromExtension(file.extension) ?: return@mapNotNull null
+        val saved = comicStates[file.storedName]
+        if (fmt == ComicFormat.PDF && saved?.isComicPdf != true) return@mapNotNull null
+        val firstNote = file.notes.firstOrNull()
+        val origin = firstNote?.title?.takeIf { it.isNotBlank() } ?: standaloneOriginLabel
+        ComicLibraryItem(
+            storedName = file.storedName,
+            path = file.path,
+            fileName = file.name ?: file.storedName,
+            displayCaption = file.caption,
+            format = fmt,
+            sizeBytes = file.size,
+            isOnlineOnly = file.isOnlineOnly,
+            isSealed = file.isSealed,
+            sealedContainerUuid = if (file.isSealed) file.containerUuid else null,
+            originLabel = origin,
+            noteTitleForGrouping = firstNote?.title?.takeIf { it.isNotBlank() },
+            noteId = firstNote?.id,
+            coverPosterPath = comicPosterPaths[file.storedName],
+            progress = comicCardProgressOf(saved),
+            lastReadAt = saved?.lastReadAt ?: 0L,
+        )
     }
 
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnClickOutside = false,
-        ),
-    ) {
-        var cardBounds by remember { mutableStateOf(Rect.Zero) }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        if (cardBounds.contains(down.position)) return@awaitEachGesture
-                        val up = waitForUpOrCancellation()
-                        if (up != null && !cardBounds.contains(up.position)) {
-                            up.consume()
-                            onClose()
-                        }
-                    }
-                },
-            contentAlignment = if (isNarrow) Alignment.TopCenter else Alignment.Center,
-        ) {
-            Card(
-                modifier = Modifier
-                    .padding(top = if (isNarrow) 8.dp else 0.dp)
-                    .onGloballyPositioned { cardBounds = it.boundsInParent() }
-                    .width(width)
-                    .height(height.coerceAtLeast(260.dp)),
-                shape = RoundedCornerShape(CornerShapeInSize),
-                elevation = CardDefaults.cardElevation(defaultElevation = BigElevation),
-                colors = CardDefaults.cardColors(containerColor = Notee.colors.dialogBg),
-                border = BorderStroke(1.dp, Notee.colors.cardBorder),
-            ) {
-                ComicLibraryWorkspace(
-                    onOpenNote = onOpenNote,
-                    onImportComics = onImportComics,
-                    onOpenDrawer = null,
-                    onClose = onClose,
-                    fullWindow = fullWindow,
-                )
-            }
+    val entryByUniqueKey = HashMap<String, ComicExternalIndexEntry>(externalEntries.size * 2)
+    val externalItems = ArrayList<ComicLibraryItem>(externalEntries.size)
+    for (entry in externalEntries) {
+        entryByUniqueKey[entry.uniqueKey] = entry
+        val source = externalSourceById[entry.sourceId]
+        val saved = comicStates[entry.key]
+        val meta = entry.metadata?.toModel()
+        val baseProgress = comicCardProgressOf(saved)
+        val progress = if (baseProgress.pageCount <= 0 && entry.pageCount > 0) {
+            baseProgress.copy(pageCount = entry.pageCount)
+        } else {
+            baseProgress
         }
+        externalItems += ComicLibraryItem(
+            storedName = entry.key,
+            path = entry.uriOrPath,
+            fileName = entry.fileName,
+            displayCaption = null,
+            format = entry.format,
+            sizeBytes = entry.sizeBytes,
+            isOnlineOnly = false,
+            isSealed = false,
+            sealedContainerUuid = null,
+            originLabel = source?.displayName ?: entry.parentFolderName.orEmpty(),
+            noteTitleForGrouping = entry.parentFolderName ?: source?.displayName,
+            noteId = null,
+            coverPosterPath = externalCoverPaths[entry.key],
+            progress = progress,
+            lastReadAt = saved?.lastReadAt ?: 0L,
+            comicInfo = meta,
+            isExternal = true,
+            externalSourceId = entry.sourceId,
+            externalRelativePath = entry.relativePath,
+            isOfflineUnavailable = source?.isAccessible == false,
+        )
     }
+
+    return LibraryWorkspaceSnapshot(
+        items = internalItems + externalItems,
+        externalEntryByUniqueKey = entryByUniqueKey,
+    )
 }
 
 /**
@@ -239,98 +216,90 @@ fun ComicLibraryWorkspace(
 
     LaunchedEffect(libraryFiles, storage, driveSync) {
         val localStorage = storage ?: return@LaunchedEffect
-        for (file in libraryFiles) {
-            if (file.storedName in comicPosterPaths) continue
-            val isComicOrPdf = FileType.fromExtension(file.extension) == FileType.COMIC ||
-                file.extension.equals("pdf", ignoreCase = true)
-            if (!isComicOrPdf) continue
-            val posterPath = when {
-                runCatching { localStorage.posterFileExists(file.storedName) }.getOrDefault(false) ->
-                    localStorage.posterPathOf(file.storedName)
-                runCatching { localStorage.comicCoverExists(file.storedName) }.getOrDefault(false) ->
-                    localStorage.comicCoverPathOf(file.storedName)
-                file.isOnlineOnly ->
-                    runCatching { driveSync?.fetchVideoPoster(file.storedName) }.getOrNull()
-                else -> null
+        val knownKeys = comicPosterPaths.keys.toSet()
+        val discovered = withContext(IoDispatcher) {
+            val result = HashMap<String, String?>()
+            for (file in libraryFiles) {
+                if (file.storedName in knownKeys) continue
+                val isComicOrPdf = FileType.fromExtension(file.extension) == FileType.COMIC ||
+                    file.extension.equals("pdf", ignoreCase = true)
+                if (!isComicOrPdf) continue
+                val posterPath = when {
+                    runCatching { localStorage.posterFileExists(file.storedName) }.getOrDefault(false) ->
+                        localStorage.posterPathOf(file.storedName)
+                    runCatching { localStorage.comicCoverExists(file.storedName) }.getOrDefault(false) ->
+                        localStorage.comicCoverPathOf(file.storedName)
+                    file.isOnlineOnly ->
+                        runCatching { driveSync?.fetchVideoPoster(file.storedName) }.getOrNull()
+                    else -> null
+                }
+                result[file.storedName] = posterPath
             }
-            comicPosterPaths[file.storedName] = posterPath
+            result
+        }
+        if (discovered.isNotEmpty()) {
+            comicPosterPaths.putAll(discovered)
         }
     }
 
     val galleryFileByStoredName = remember(libraryFiles) { libraryFiles.associateBy { it.storedName } }
-    val externalEntryByUniqueKey = remember(externalEntries) { externalEntries.associateBy { it.uniqueKey } }
     val externalSourceById = remember(externalSources) { externalSources.associateBy { it.id } }
 
-    val comicLibraryItems = remember(
+    val syncSnapshot = remember(
         libraryFiles,
         externalEntries,
-        externalSources,
+        externalSourceById,
         externalCoverPaths,
         comicStates,
         standaloneOriginLabel,
         comicPosterPaths.size,
     ) {
-        val internalItems = libraryFiles.mapNotNull { file ->
-            val fmt = ComicFormat.fromExtension(file.extension) ?: return@mapNotNull null
-            val saved = comicStates[file.storedName]
-            if (fmt == ComicFormat.PDF && saved?.isComicPdf != true) return@mapNotNull null
-            val firstNote = file.notes.firstOrNull()
-            val origin = firstNote?.title?.takeIf { it.isNotBlank() } ?: standaloneOriginLabel
-            ComicLibraryItem(
-                storedName = file.storedName,
-                path = file.path,
-                fileName = file.name ?: file.storedName,
-                displayCaption = file.caption,
-                format = fmt,
-                sizeBytes = file.size,
-                isOnlineOnly = file.isOnlineOnly,
-                isSealed = file.isSealed,
-                sealedContainerUuid = if (file.isSealed) file.containerUuid else null,
-                originLabel = origin,
-                noteTitleForGrouping = firstNote?.title?.takeIf { it.isNotBlank() },
-                noteId = firstNote?.id,
-                coverPosterPath = comicPosterPaths[file.storedName],
-                progress = comicCardProgressOf(saved),
-                lastReadAt = saved?.lastReadAt ?: 0L,
+        if (externalEntries.size <= ASYNC_ITEMS_THRESHOLD) {
+            buildLibraryWorkspaceSnapshot(
+                libraryFiles = libraryFiles,
+                externalEntries = externalEntries,
+                externalSourceById = externalSourceById,
+                externalCoverPaths = externalCoverPaths,
+                comicStates = comicStates,
+                comicPosterPaths = comicPosterPaths.toMap(),
+                standaloneOriginLabel = standaloneOriginLabel,
             )
+        } else {
+            null
         }
-
-        val externalItems = externalEntries.map { entry ->
-            val source = externalSourceById[entry.sourceId]
-            val saved = comicStates[entry.key]
-            val meta = entry.metadata?.toModel()
-            val baseProgress = comicCardProgressOf(saved)
-            val progress = if (baseProgress.pageCount <= 0 && entry.pageCount > 0) {
-                baseProgress.copy(pageCount = entry.pageCount)
-            } else {
-                baseProgress
-            }
-            ComicLibraryItem(
-                storedName = entry.key,
-                path = entry.uriOrPath,
-                fileName = entry.fileName,
-                displayCaption = null,
-                format = entry.format,
-                sizeBytes = entry.sizeBytes,
-                isOnlineOnly = false,
-                isSealed = false,
-                sealedContainerUuid = null,
-                originLabel = source?.displayName ?: entry.parentFolderName.orEmpty(),
-                noteTitleForGrouping = entry.parentFolderName ?: source?.displayName,
-                noteId = null,
-                coverPosterPath = externalCoverPaths[entry.key],
-                progress = progress,
-                lastReadAt = saved?.lastReadAt ?: 0L,
-                comicInfo = meta,
-                isExternal = true,
-                externalSourceId = entry.sourceId,
-                externalRelativePath = entry.relativePath,
-                isOfflineUnavailable = source?.isAccessible == false,
-            )
-        }
-
-        internalItems + externalItems
     }
+    var asyncSnapshot by remember { mutableStateOf(LibraryWorkspaceSnapshot()) }
+    LaunchedEffect(
+        libraryFiles,
+        externalEntries,
+        externalSourceById,
+        externalCoverPaths,
+        comicStates,
+        standaloneOriginLabel,
+        comicPosterPaths.size,
+    ) {
+        if (externalEntries.size > ASYNC_ITEMS_THRESHOLD) {
+            if (indexingProgress != null) {
+                delay(INDEXING_SNAPSHOT_COALESCE_MS)
+            }
+            val posterSnapshot = comicPosterPaths.toMap()
+            asyncSnapshot = withContext(Dispatchers.Default) {
+                buildLibraryWorkspaceSnapshot(
+                    libraryFiles = libraryFiles,
+                    externalEntries = externalEntries,
+                    externalSourceById = externalSourceById,
+                    externalCoverPaths = externalCoverPaths,
+                    comicStates = comicStates,
+                    comicPosterPaths = posterSnapshot,
+                    standaloneOriginLabel = standaloneOriginLabel,
+                )
+            }
+        }
+    }
+
+    val workspaceSnapshot = syncSnapshot ?: asyncSnapshot
+    val comicLibraryItems = workspaceSnapshot.items
+    val externalEntryByUniqueKey = workspaceSnapshot.externalEntryByUniqueKey
 
     ComicLibraryScreen(
         items = comicLibraryItems,
@@ -345,15 +314,18 @@ fun ComicLibraryWorkspace(
                 }
                 null
             } else if (item.path.isNotEmpty()) {
-                val rendered = runCatching { comicOpener.renderCover(item.path, widthPx, item.fileName) }.getOrNull()
-                if (rendered != null && storage != null && !item.isSealed) {
-                    val jpeg = encodeComicBitmapToJpeg(rendered.picture, normalizedCrop = null, quality = 80)
-                    if (jpeg != null) {
-                        val savedPath = runCatching { storage.saveComicCover(item.storedName, jpeg) }.getOrNull()
-                        if (savedPath != null) {
-                            comicPosterPaths[item.storedName] = savedPath
+                val (rendered, savedPath) = withContext(IoDispatcher) {
+                    val img = runCatching { comicOpener.renderCover(item.path, widthPx, item.fileName) }.getOrNull()
+                    val path = if (img != null && storage != null && !item.isSealed) {
+                        val jpeg = encodeComicBitmapToJpeg(img.picture, normalizedCrop = null, quality = 80)
+                        jpeg?.let { bytes ->
+                            runCatching { storage.saveComicCover(item.storedName, bytes) }.getOrNull()
                         }
-                    }
+                    } else null
+                    img to path
+                }
+                if (savedPath != null) {
+                    comicPosterPaths[item.storedName] = savedPath
                 }
                 rendered
             } else null

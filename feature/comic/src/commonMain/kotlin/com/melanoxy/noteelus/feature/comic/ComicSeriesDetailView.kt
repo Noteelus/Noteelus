@@ -124,9 +124,9 @@ internal fun ComicSeriesDetailView(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    colors.dialogBg.copy(alpha = 0.25f),
-                                    colors.dialogBg.copy(alpha = 0.85f),
-                                    colors.dialogBg,
+                                    colors.windowBg.copy(alpha = 0.25f),
+                                    colors.windowBg.copy(alpha = 0.85f),
+                                    colors.windowBg,
                                 ),
                             ),
                         ),

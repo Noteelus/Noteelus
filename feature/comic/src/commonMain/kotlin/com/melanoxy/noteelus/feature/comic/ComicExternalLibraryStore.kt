@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.comic
 
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.CONTENT_FINGERPRINT_KEY_PREFIX
@@ -18,7 +19,6 @@ import com.melanoxy.noteelus.core.platform.isValidPortableComicKey
 import com.melanoxy.noteelus.core.platform.parentFolderNameOfRelativePath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
@@ -42,8 +43,11 @@ internal const val COMIC_EXTERNAL_SOURCES_FILE = "comic-external-sources.json"
 internal const val COMIC_EXTERNAL_INDEX_FILE = "comic-external-index.json"
 private const val COVER_THUMB_WIDTH_PX = 320
 private const val COVER_THUMB_JPEG_QUALITY = 80
-private const val INDEX_SAVE_BATCH_SIZE = 50
-private const val INDEX_PARALLELISM = 4
+private const val INDEX_SAVE_BATCH_SIZE = 200
+private const val CHECKPOINT_MIN_INTERVAL_MS = 10_000L
+private const val PROGRESS_EMIT_INTERVAL_MS = 250L
+private const val INDEX_PARALLELISM = 2
+private const val COVER_RENDER_PARALLELISM = 2
 private const val DEFAULT_AUTO_REFRESH_INTERVAL_MS = 5 * 60_000L
 private const val PORTABLE_MTIME_TOLERANCE_MS = 2_500L
 private val EXTERNAL_COVER_PREFIXES = setOf(CONTENT_FINGERPRINT_KEY_PREFIX, EXTERNAL_COMIC_KEY_PREFIX)
@@ -222,10 +226,14 @@ class ComicExternalLibraryStore(
 ) {
     private val mutex = Mutex()
     private val scanControlMutex = Mutex()
+    private val checkpointDiskMutex = Mutex()
+    private val portableExportMutex = Mutex()
+    private val coverRenderSemaphore = Semaphore(COVER_RENDER_PARALLELISM)
     private var loadedFromDisk = false
     private var lastCompletedRescanMillis = 0L
     private var activeScanJob: Job? = null
     private var activeScanSourceId: String? = null
+    private val portableExportJobs = mutableMapOf<String, Job>()
     private val removingSourceIds = mutableSetOf<String>()
 
     private val _sources = MutableStateFlow<List<ComicExternalSource>>(emptyList())
@@ -248,7 +256,7 @@ class ComicExternalLibraryStore(
         loadCachedLocked(force)
     }
 
-    private suspend fun loadCachedLocked(force: Boolean = false) = withContext(Dispatchers.Default) {
+    private suspend fun loadCachedLocked(force: Boolean = false) = withContext(IoDispatcher) {
         if (loadedFromDisk && !force) return@withContext
         val loadedSources = readSourcesFromDisk()
         val sourceIds = loadedSources.mapTo(HashSet(loadedSources.size)) { it.id }
@@ -281,23 +289,23 @@ class ComicExternalLibraryStore(
     }
 
     fun launchAddFolder() {
-        scope?.launch(Dispatchers.Default) { addFolder() }
+        scope?.launch(IoDispatcher) { addFolder() }
     }
 
     fun launchRescanSource(sourceId: String) {
-        scope?.launch(Dispatchers.Default) { rescanSource(sourceId) }
+        scope?.launch(IoDispatcher) { rescanSource(sourceId) }
     }
 
     fun launchRescanAll() {
         val appScope = scope ?: return
-        appScope.launch(Dispatchers.Default) {
+        appScope.launch(IoDispatcher) {
             val running = scanControlMutex.withLock { activeScanJob?.isActive == true }
             if (!running) rescanAll()
         }
     }
 
     fun launchRemoveFolder(sourceId: String) {
-        scope?.launch(Dispatchers.Default) { removeFolder(sourceId) }
+        scope?.launch(IoDispatcher) { removeFolder(sourceId) }
     }
 
     suspend fun addFolder(): ComicExternalSource? {
@@ -320,11 +328,14 @@ class ComicExternalLibraryStore(
     }
 
     suspend fun removeFolder(sourceId: String) {
-        val jobToCancel = scanControlMutex.withLock {
+        val (jobToCancel, exportJobToCancel) = scanControlMutex.withLock {
             removingSourceIds += sourceId
-            if (activeScanSourceId == sourceId || activeScanSourceId == null) activeScanJob else null
+            val scanJob = if (activeScanSourceId == sourceId || activeScanSourceId == null) activeScanJob else null
+            val exportJob = portableExportJobs.remove(sourceId)
+            scanJob to exportJob
         }
         jobToCancel?.cancel()
+        exportJobToCancel?.cancel()
         try {
             mutex.withLock {
                 loadCachedLocked()
@@ -400,7 +411,7 @@ class ComicExternalLibraryStore(
         }
     }
 
-    private suspend fun rescanSourceLocked(source: ComicExternalSource) = withContext(Dispatchers.Default) {
+    private suspend fun rescanSourceLocked(source: ComicExternalSource) = withContext(IoDispatcher) {
         val scan = try {
             access.scanFolder(source)
         } catch (e: CancellationException) {
@@ -519,6 +530,7 @@ class ComicExternalLibraryStore(
         if (neededPortableCoverKeys.isNotEmpty()) {
             val coverTotal = neededPortableCoverKeys.size
             var importedCovers = 0
+            var lastProgressEmitMillis = clock.now().toEpochMilliseconds()
             _indexingProgress.value = 0 to coverTotal
             try {
                 runCatching {
@@ -531,8 +543,13 @@ class ComicExternalLibraryStore(
                                 existingCovers += key
                                 newCoverPaths[key] = savedPath
                                 importedCovers++
-                                _indexingProgress.value = importedCovers to coverTotal
+                                val nowEmit = clock.now().toEpochMilliseconds()
+                                if (importedCovers == coverTotal || nowEmit - lastProgressEmitMillis >= PROGRESS_EMIT_INTERVAL_MS) {
+                                    lastProgressEmitMillis = nowEmit
+                                    _indexingProgress.value = importedCovers to coverTotal
+                                }
                             }
+                            yield()
                         },
                     )
                 }
@@ -545,6 +562,7 @@ class ComicExternalLibraryStore(
         var changedSinceLastWrite = 0
         var dirtyEntriesProcessed = 0
         var anyMetadataOrPathChanged = false
+        var lastCheckpointMillis = clock.now().toEpochMilliseconds()
 
         for ((idx, seeded) in portableSeeded) {
             val hasSeededCover = seeded.key in existingCovers || seeded.coverFailed
@@ -562,14 +580,18 @@ class ComicExternalLibraryStore(
 
         suspend fun isSourceRemoved(): Boolean = scanControlMutex.withLock { source.id in removingSourceIds }
 
-        suspend fun flushCheckpoint(count: Int, includeRemaining: Boolean) {
-            if (isSourceRemoved()) return
+        data class CheckpointSnapshot(
+            val entries: List<ComicExternalIndexEntry>,
+            val sources: List<ComicExternalSource>,
+        )
+
+        fun buildCheckpointSnapshotLocked(includeRemaining: Boolean): CheckpointSnapshot {
             if (newCoverPaths.isNotEmpty()) {
                 _coverPaths.value = _coverPaths.value + newCoverPaths
                 newCoverPaths.clear()
             }
             val mergedForSource = ArrayList<ComicExternalIndexEntry>(
-                count + if (includeRemaining) remainingPrevByRelPath.size else 0,
+                resolvedCount + if (includeRemaining) remainingPrevByRelPath.size else 0,
             )
             for (item in resolvedByIndex) {
                 if (item != null) mergedForSource += item
@@ -579,30 +601,52 @@ class ComicExternalLibraryStore(
             }
             val merged = otherEntries + mergedForSource
             _entries.value = merged
-            writeIndexToDisk(merged)
             val checkpointSource = source.copy(
                 displayName = scan.resolvedDisplayName?.takeIf { it.isNotBlank() } ?: source.displayName,
                 itemCount = mergedForSource.size,
                 isAccessible = true,
             )
-            _sources.value = _sources.value.map { if (it.id == source.id) checkpointSource else it }
-            writeSourcesToDisk(_sources.value)
+            val nextSources = _sources.value.map { if (it.id == source.id) checkpointSource else it }
+            _sources.value = nextSources
             changedSinceLastWrite = 0
+            lastCheckpointMillis = clock.now().toEpochMilliseconds()
+            return CheckpointSnapshot(entries = merged, sources = nextSources)
+        }
+
+        suspend fun writeCheckpointSnapshot(snapshot: CheckpointSnapshot, forceWait: Boolean) {
+            if (forceWait) {
+                checkpointDiskMutex.withLock {
+                    if (isSourceRemoved()) return
+                    writeIndexToDisk(snapshot.entries)
+                    writeSourcesToDisk(snapshot.sources)
+                }
+            } else if (checkpointDiskMutex.tryLock()) {
+                try {
+                    if (!isSourceRemoved()) {
+                        writeIndexToDisk(snapshot.entries)
+                        writeSourcesToDisk(snapshot.sources)
+                    }
+                } finally {
+                    checkpointDiskMutex.unlock()
+                }
+            }
         }
 
         // Phase 2: only process files that are new, changed, moved, legacy-keyed, or missing cache.
-        // Uses single-open indexEntry() and bounded parallelism (INDEX_PARALLELISM = 4).
+        // Uses single-open indexEntry() and bounded parallelism (INDEX_PARALLELISM = 2) on IoDispatcher.
         if (workIndices.isNotEmpty()) {
             val workTotal = workIndices.size
             val stateMutex = Mutex()
             val semaphore = Semaphore(INDEX_PARALLELISM)
             var completedWork = 0
+            var lastProgressEmitMillis = clock.now().toEpochMilliseconds()
             _indexingProgress.value = 0 to workTotal
             try {
                 coroutineScope {
                     workIndices.map { idx ->
-                        async(Dispatchers.Default) {
+                        async(IoDispatcher) {
                             semaphore.withPermit {
+                                yield()
                                 if (isSourceRemoved()) return@withPermit
                                 val fileEntry = scan.entries[idx]
                                 val prevByPath = prevByRelPath[fileEntry.relativePath]
@@ -781,7 +825,7 @@ class ComicExternalLibraryStore(
                                     entryModified = true
                                 }
 
-                                stateMutex.withLock {
+                                val pendingSnapshot = stateMutex.withLock {
                                     if (savedCoverPath != null) {
                                         existingCovers += resolvedKey
                                         newCoverPaths[resolvedKey] = savedCoverPath
@@ -799,10 +843,22 @@ class ComicExternalLibraryStore(
                                         remainingPrevByRelPath.remove(prev.relativePath)
                                     }
                                     completedWork++
-                                    _indexingProgress.value = completedWork to workTotal
-                                    if (changedSinceLastWrite >= INDEX_SAVE_BATCH_SIZE) {
-                                        flushCheckpoint(count = resolvedCount, includeRemaining = true)
+                                    val nowEmit = clock.now().toEpochMilliseconds()
+                                    if (completedWork == workTotal || nowEmit - lastProgressEmitMillis >= PROGRESS_EMIT_INTERVAL_MS) {
+                                        lastProgressEmitMillis = nowEmit
+                                        _indexingProgress.value = completedWork to workTotal
                                     }
+                                    if (changedSinceLastWrite >= INDEX_SAVE_BATCH_SIZE &&
+                                        nowEmit - lastCheckpointMillis >= CHECKPOINT_MIN_INTERVAL_MS &&
+                                        !isSourceRemoved()
+                                    ) {
+                                        buildCheckpointSnapshotLocked(includeRemaining = true)
+                                    } else {
+                                        null
+                                    }
+                                }
+                                if (pendingSnapshot != null) {
+                                    writeCheckpointSnapshot(pendingSnapshot, forceWait = false)
                                 }
                             }
                         }
@@ -810,12 +866,16 @@ class ComicExternalLibraryStore(
                 }
             } finally {
                 _indexingProgress.value = null
-                val shouldFlush = stateMutex.withLock { changedSinceLastWrite > 0 && resolvedCount < total }
-                if (shouldFlush) {
+                val finalSnapshot = stateMutex.withLock {
+                    if (changedSinceLastWrite > 0 && resolvedCount < total && !isSourceRemoved()) {
+                        buildCheckpointSnapshotLocked(includeRemaining = true)
+                    } else {
+                        null
+                    }
+                }
+                if (finalSnapshot != null) {
                     withContext(NonCancellable) {
-                        stateMutex.withLock {
-                            flushCheckpoint(count = resolvedCount, includeRemaining = true)
-                        }
+                        writeCheckpointSnapshot(finalSnapshot, forceWait = true)
                     }
                 }
             }
@@ -859,58 +919,111 @@ class ComicExternalLibraryStore(
 
         // Best-effort export of portable sidecar cache (`.noteelus-comics/`) so other devices
         // connecting this same drive import entries and cover thumbnails in seconds.
+        // In production (scope != null), run detached in the background so scanning finishes immediately.
         if (!isSourceRemoved() && finalForSource.isNotEmpty()) {
-            val currentPortableEntries = finalForSource.mapNotNull { entry ->
-                if (!isValidPortableComicKey(entry.key)) return@mapNotNull null
-                PortableComicIndexEntry(
-                    key = entry.key,
-                    relativePath = entry.relativePath,
-                    fileName = entry.fileName,
-                    formatName = entry.formatName,
-                    sizeBytes = entry.sizeBytes,
-                    lastModifiedMillis = entry.lastModifiedMillis,
-                    pageCount = entry.pageCount,
-                    metadata = entry.metadata,
-                    infoFailed = entry.infoFailed,
-                    coverFailed = entry.coverFailed,
+            val existingCoversSnapshot = HashSet(existingCovers)
+            val appScope = scope
+            if (appScope != null) {
+                scanControlMutex.withLock {
+                    portableExportJobs.remove(source.id)?.cancel()
+                    if (source.id !in removingSourceIds) {
+                        lateinit var job: Job
+                        job = appScope.launch(IoDispatcher) {
+                            try {
+                                exportPortableCacheIfNeeded(
+                                    source = source,
+                                    finalForSource = finalForSource,
+                                    existingCovers = existingCoversSnapshot,
+                                    portablePayload = portablePayload,
+                                )
+                            } finally {
+                                scanControlMutex.withLock {
+                                    if (portableExportJobs[source.id] === job) {
+                                        portableExportJobs.remove(source.id)
+                                    }
+                                }
+                            }
+                        }
+                        portableExportJobs[source.id] = job
+                    }
+                }
+            } else {
+                exportPortableCacheIfNeeded(
+                    source = source,
+                    finalForSource = finalForSource,
+                    existingCovers = existingCoversSnapshot,
+                    portablePayload = portablePayload,
                 )
             }
-            if (currentPortableEntries.isNotEmpty()) {
-                val currentCoverKeys = currentPortableEntries.asSequence()
-                    .map { it.key }
-                    .filter { it in existingCovers }
-                    .distinct()
-                    .sorted()
-                    .toList()
-                val currentCoverKeysHash = sha256Hex(currentCoverKeys.joinToString("\n"))
-                val coversNeedWrite = portablePayload == null || portablePayload.coverKeysHash != currentCoverKeysHash
-                var effectiveCoverKeysHash = portablePayload?.coverKeysHash.orEmpty()
-                if (coversNeedWrite) {
-                    val wroteCovers = runCatching {
-                        access.writePortableCovers(source, currentCoverKeys) { key ->
-                            runCatching { storage.readFile(storage.comicCoverPathOf(key)) }.getOrNull()
-                        }
-                    }.getOrDefault(false)
-                    if (wroteCovers) {
-                        effectiveCoverKeysHash = currentCoverKeysHash
-                    }
-                } else {
-                    effectiveCoverKeysHash = currentCoverKeysHash
+        }
+    }
+
+    private suspend fun exportPortableCacheIfNeeded(
+        source: ComicExternalSource,
+        finalForSource: List<ComicExternalIndexEntry>,
+        existingCovers: Set<String>,
+        portablePayload: PortableComicIndexPayload?,
+    ) = portableExportMutex.withLock {
+        suspend fun isRemoved(): Boolean = scanControlMutex.withLock { source.id in removingSourceIds }
+        if (isRemoved()) return@withLock
+
+        val currentPortableEntries = finalForSource.mapNotNull { entry ->
+            if (!isValidPortableComicKey(entry.key)) return@mapNotNull null
+            PortableComicIndexEntry(
+                key = entry.key,
+                relativePath = entry.relativePath,
+                fileName = entry.fileName,
+                formatName = entry.formatName,
+                sizeBytes = entry.sizeBytes,
+                lastModifiedMillis = entry.lastModifiedMillis,
+                pageCount = entry.pageCount,
+                metadata = entry.metadata,
+                infoFailed = entry.infoFailed,
+                coverFailed = entry.coverFailed,
+            )
+        }
+        if (currentPortableEntries.isEmpty() || isRemoved()) return@withLock
+
+        val currentCoverKeys = currentPortableEntries.asSequence()
+            .map { it.key }
+            .filter { it in existingCovers }
+            .distinct()
+            .sorted()
+            .toList()
+        val currentCoverKeysHash = sha256Hex(currentCoverKeys.joinToString("\n"))
+        val coversNeedWrite = portablePayload == null || portablePayload.coverKeysHash != currentCoverKeysHash
+        var effectiveCoverKeysHash = portablePayload?.coverKeysHash.orEmpty()
+        if (coversNeedWrite) {
+            var readCounter = 0
+            val wroteCovers = runCatching {
+                access.writePortableCovers(source, currentCoverKeys) { key ->
+                    if (isRemoved()) return@writePortableCovers null
+                    if ((++readCounter and 7) == 0) yield()
+                    runCatching { storage.readFile(storage.comicCoverPathOf(key)) }.getOrNull()
                 }
-                val indexNeedsWrite = portablePayload == null ||
-                    portablePayload.coverKeysHash != effectiveCoverKeysHash ||
-                    !portableEntriesEquivalent(portablePayload.entries, currentPortableEntries)
-                if (indexNeedsWrite) {
-                    val payloadBytes = externalJson.encodeToString(
-                        PortableComicIndexPayload.serializer(),
-                        PortableComicIndexPayload(
-                            schemaVersion = 1,
-                            coverKeysHash = effectiveCoverKeysHash,
-                            entries = currentPortableEntries,
-                        ),
-                    ).encodeToByteArray()
-                    runCatching { access.writePortableIndexBytes(source, payloadBytes) }
-                }
+            }.getOrDefault(false)
+            if (wroteCovers) {
+                effectiveCoverKeysHash = currentCoverKeysHash
+            }
+        } else {
+            effectiveCoverKeysHash = currentCoverKeysHash
+        }
+        if (isRemoved()) return@withLock
+
+        val indexNeedsWrite = portablePayload == null ||
+            portablePayload.coverKeysHash != effectiveCoverKeysHash ||
+            !portableEntriesEquivalent(portablePayload.entries, currentPortableEntries)
+        if (indexNeedsWrite) {
+            val payloadBytes = externalJson.encodeToString(
+                PortableComicIndexPayload.serializer(),
+                PortableComicIndexPayload(
+                    schemaVersion = 1,
+                    coverKeysHash = effectiveCoverKeysHash,
+                    entries = currentPortableEntries,
+                ),
+            ).encodeToByteArray()
+            if (!isRemoved()) {
+                runCatching { access.writePortableIndexBytes(source, payloadBytes) }
             }
         }
     }
@@ -918,16 +1031,20 @@ class ComicExternalLibraryStore(
     suspend fun getOrCacheCoverPath(
         entry: ComicExternalIndexEntry,
         maxWidthPx: Int = COVER_THUMB_WIDTH_PX,
-    ): String? {
-        _coverPaths.value[entry.key]?.let { return it }
+    ): String? = withContext(IoDispatcher) {
+        _coverPaths.value[entry.key]?.let { return@withContext it }
         if (runCatching { storage.comicCoverExists(entry.key) }.getOrDefault(false)) {
-            return storage.comicCoverPathOf(entry.key).also {
+            return@withContext storage.comicCoverPathOf(entry.key).also {
                 _coverPaths.value = _coverPaths.value + (entry.key to it)
             }
         }
-        val source = _sources.value.firstOrNull { it.id == entry.sourceId } ?: return null
-        return cacheCoverInternal(entry.key, entry.toFileEntry(), source, maxWidthPx)?.also {
-            _coverPaths.value = _coverPaths.value + (entry.key to it)
+        val source = _sources.value.firstOrNull { it.id == entry.sourceId } ?: return@withContext null
+        coverRenderSemaphore.withPermit {
+            yield()
+            _coverPaths.value[entry.key]?.let { return@withPermit it }
+            cacheCoverInternal(entry.key, entry.toFileEntry(), source, maxWidthPx)?.also {
+                _coverPaths.value = _coverPaths.value + (entry.key to it)
+            }
         }
     }
 

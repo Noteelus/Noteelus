@@ -303,7 +303,7 @@ fun ComicLibraryScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.dialogBg),
+            .background(colors.windowBg),
     ) {
         val isCompact = maxWidth < 640.dp
         val useMobileIsland = isTouch && isCompact
@@ -838,7 +838,7 @@ fun ComicLibraryScreen(
                     else -> {
                         val gridCols = when {
                             displayLayout == ComicLibraryDisplayLayout.LIST ->
-                                if (isWideList) GridCells.Fixed(2) else GridCells.Fixed(1)
+                                if (isWideList) GridCells.Adaptive(minSize = 380.dp) else GridCells.Fixed(1)
                             isPhoneGrid -> GridCells.Fixed(2)
                             else -> GridCells.Adaptive(minSize = 156.dp)
                         }

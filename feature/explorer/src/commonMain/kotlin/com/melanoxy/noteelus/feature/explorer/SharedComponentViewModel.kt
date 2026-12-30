@@ -582,6 +582,8 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
 
     fun openComicLibrary() {
         closeDrawer()
+        closeAgenda()
+        closeNotesMap()
         isComicLibraryOpenMutableStateFlow.value = true
     }
 
@@ -1761,6 +1763,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             ActionBarAction.CreateNewNote -> {
                 closeAgenda()
                 closeNotesMap()
+                closeComicLibrary()
                 viewModelScope.launch {
                     spaceSwitchJob?.join()
                     // A container or folder highlighted in the explorer takes the note; otherwise the
@@ -1787,16 +1790,19 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             is ActionBarAction.CreateNewNoteIn -> {
                 closeAgenda()
                 closeNotesMap()
+                closeComicLibrary()
                 createNewNoteAt(actionBarAction.place)
             }
             ActionBarAction.CreateNewWhiteboard -> {
                 closeAgenda()
                 closeNotesMap()
+                closeComicLibrary()
                 createWhiteboardNote(explicitPlace = null)
             }
             is ActionBarAction.CreateNewWhiteboardIn -> {
                 closeAgenda()
                 closeNotesMap()
+                closeComicLibrary()
                 createWhiteboardNote(explicitPlace = actionBarAction.place)
             }
             is ActionBarAction.SetContainerColor -> {
@@ -1911,6 +1917,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             is ActionBarAction.OpenSharedNote -> {
                 closeAgenda()
                 closeNotesMap()
+                closeComicLibrary()
                 viewModelScope.launch {
                     noteRepository.openNoteAcrossSpaces(actionBarAction.noteId)
                     if (!isDesktop) closeDrawer()
@@ -1923,6 +1930,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
 
                 closeAgenda()
                 closeNotesMap()
+                closeComicLibrary()
                 explorerElementSelectedMutableStateFlow.value = actionBarAction.explorerElement
 
                 when (actionBarAction.explorerElement) {
@@ -2144,6 +2152,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             is ActionBarAction.SelectSpaceAndOpenNote -> viewModelScope.launch {
                 closeAgenda()
                 closeNotesMap()
+                closeComicLibrary()
                 noteRepository.openNoteAcrossSpaces(actionBarAction.noteId, withItsCaret = actionBarAction.withItsCaret)
             }
             ActionBarAction.CreateNewSpace -> createSpaceDialog()
