@@ -64,6 +64,8 @@ import com.melanoxy.noteelus.core.resources.comic_backup_import_invalid
 import com.melanoxy.noteelus.core.resources.comic_backup_import_ok
 import com.melanoxy.noteelus.core.resources.comic_backup_section_hint
 import com.melanoxy.noteelus.core.resources.comic_backup_section_title
+import com.melanoxy.noteelus.core.resources.comic_continue_ignored_count
+import com.melanoxy.noteelus.core.resources.comic_continue_restore_ignored
 import com.melanoxy.noteelus.core.resources.comic_duplicates_none
 import com.melanoxy.noteelus.core.resources.comic_duplicates_review
 import com.melanoxy.noteelus.core.resources.comic_duplicates_section_title
@@ -110,6 +112,8 @@ internal fun ComicSourcesDialog(
     onImportBackup: (suspend () -> ComicBackupImportResult)? = null,
     duplicateSummary: ComicDuplicateScanSummary = ComicDuplicateScanSummary(),
     onOpenDuplicates: (() -> Unit)? = null,
+    ignoredContinueCount: Int = 0,
+    onRestoreIgnoredContinue: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -341,6 +345,39 @@ internal fun ComicSourcesDialog(
                                 style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                             )
                         }
+                    }
+                }
+            }
+
+            if (ignoredContinueCount > 0 && onRestoreIgnoredContinue != null) {
+                val ignShape = RoundedCornerShape(10.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ignShape)
+                        .background(colors.insetBg)
+                        .border(1.dp, colors.cardBorder, ignShape)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.comic_continue_ignored_count, ignoredContinueCount),
+                        color = colors.textMuted,
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontFeatureSettings = "tnum"),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedButton(
+                        onClick = onRestoreIgnoredContinue,
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.comic_continue_restore_ignored),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                        )
                     }
                 }
             }

@@ -82,6 +82,7 @@ internal class ComicLibrarySessionCache {
     var derivedFolderPath: List<String>? = null
     var derivedStandaloneLabel: String? = null
     var derivedDismissedContinue: Map<String, Long>? = null
+    var derivedIgnoredContinue: Set<String>? = null
     var derivedState: DerivedLibraryState? = null
 }
 
@@ -245,6 +246,9 @@ fun ComicLibraryWorkspace(
     var duplicatesDialogOpen by remember { mutableStateOf(false) }
     var externalRefreshMode by remember(preferences) {
         mutableStateOf(preferences?.loadExternalRefreshMode() ?: ComicExternalRefreshMode.ON_OPEN)
+    }
+    var ignoredContinue by remember(preferences) {
+        mutableStateOf(preferences?.loadContinueIgnored().orEmpty())
     }
     val latestRefreshMode by rememberUpdatedState(externalRefreshMode)
 
@@ -455,6 +459,11 @@ fun ComicLibraryWorkspace(
         items = comicLibraryItems,
         isLoading = workspaceIsLoading,
         sessionCache = uiCache,
+        ignoredContinue = ignoredContinue,
+        onIgnoreContinueChange = { next ->
+            ignoredContinue = next
+            preferences?.saveContinueIgnored(next)
+        },
         searchQuery = searchQuery,
         onSearchQueryChange = { searchQuery = it },
         loadCover = { item, widthPx ->
@@ -602,6 +611,11 @@ fun ComicLibraryWorkspace(
             } else null,
             duplicateSummary = duplicateSummary,
             onOpenDuplicates = { duplicatesDialogOpen = true },
+            ignoredContinueCount = ignoredContinue.size,
+            onRestoreIgnoredContinue = {
+                ignoredContinue = emptySet()
+                preferences?.saveContinueIgnored(emptySet())
+            },
             onDismiss = { sourcesDialogOpen = false },
         )
     }

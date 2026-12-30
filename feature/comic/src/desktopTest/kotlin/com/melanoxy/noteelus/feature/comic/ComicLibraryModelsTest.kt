@@ -454,6 +454,14 @@ class ComicLibraryModelsTest {
         val djinn6Reopened = djinn6.copy(lastReadAt = 900L)
         val restored = buildContinueReadingCarousel(listOf(djinn1, djinn6Reopened, djinn7, mages1, mages2, mages3), dismissed)
         assertEquals(listOf("dj6"), restored.map { it.item.storedName })
+
+        // Permanent ignore hides the whole series even when a strictly newer read occurs
+        val ignoredSeries = setOf(initial[0].ignoreKey)
+        val afterIgnore = buildContinueReadingCarousel(
+            listOf(djinn1, djinn6Reopened, djinn7, mages1, mages2, mages3),
+            ignoredKeys = ignoredSeries,
+        )
+        assertEquals(listOf("mg3"), afterIgnore.map { it.item.storedName })
     }
 
     private fun externalComic(

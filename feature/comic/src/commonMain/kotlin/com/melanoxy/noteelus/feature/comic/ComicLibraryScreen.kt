@@ -157,9 +157,10 @@ private fun computeDerivedLibraryState(
     currentFolderPath: List<String>,
     standaloneLabel: String,
     dismissedContinue: Map<String, Long> = emptyMap(),
+    ignoredContinue: Set<String> = emptySet(),
 ): DerivedLibraryState {
     val counts = computeComicLibraryCounts(items)
-    val continueEntries = buildContinueReadingCarousel(items, dismissedContinue)
+    val continueEntries = buildContinueReadingCarousel(items, dismissedContinue, ignoredContinue)
     val searchResult = searchComicLibrary(items, filter, query)
     val sortedItems = sortComicItemsByRelevance(searchResult.items, sortOrder, searchResult.scoresByUniqueKey)
     val seriesGroups = sortComicSeriesGroupsByRelevance(
@@ -219,6 +220,8 @@ fun ComicLibraryScreen(
     items = items,
     isLoading = isLoading,
     sessionCache = null,
+    ignoredContinue = null,
+    onIgnoreContinueChange = null,
     searchQuery = searchQuery,
     onSearchQueryChange = onSearchQueryChange,
     loadCover = loadCover,
@@ -247,6 +250,8 @@ internal fun ComicLibraryScreen(
     items: List<ComicLibraryItem>,
     isLoading: Boolean = false,
     sessionCache: ComicLibrarySessionCache?,
+    ignoredContinue: Set<String>? = null,
+    onIgnoreContinueChange: ((Set<String>) -> Unit)? = null,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     loadCover: suspend (ComicLibraryItem, maxWidthPx: Int) -> ComicPageImage?,
@@ -272,6 +277,8 @@ internal fun ComicLibraryScreen(
     items = items,
     isLoading = isLoading,
     sessionCache = sessionCache,
+    ignoredContinue = ignoredContinue,
+    onIgnoreContinueChange = onIgnoreContinueChange,
     searchQuery = searchQuery,
     onSearchQueryChange = onSearchQueryChange,
     loadCover = loadCover,
@@ -300,6 +307,8 @@ private fun ComicLibraryScreenImpl(
     items: List<ComicLibraryItem>,
     isLoading: Boolean = false,
     sessionCache: ComicLibrarySessionCache? = null,
+    ignoredContinue: Set<String>? = null,
+    onIgnoreContinueChange: ((Set<String>) -> Unit)? = null,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     loadCover: suspend (ComicLibraryItem, maxWidthPx: Int) -> ComicPageImage?,
@@ -408,6 +417,25 @@ private fun ComicLibraryScreenImpl(
     var dismissedContinue by remember(preferences) {
         mutableStateOf(preferences?.loadContinueDismissed().orEmpty())
     }
+    var localIgnoredContinue by remember(preferences) {
+        mutableStateOf(preferences?.loadContinueIgnored().orEmpty())
+    }
+    val effectiveIgnoredContinue = ignoredContinue ?: localIgnoredContinue
+    val updateIgnoredContinue: (Set<String>) -> Unit = { next ->
+        if (onIgnoreContinueChange != null) {
+            onIgnoreContinueChange(next)
+        } else {
+            localIgnoredContinue = next
+            preferences?.saveContinueIgnored(next)
+        }
+    }
+    var lastUndoBanner by remember { mutableStateOf<ContinueUndoBanner?>(null) }
+    LaunchedEffect(lastUndoBanner) {
+        if (lastUndoBanner != null) {
+            delay(4_500L)
+            lastUndoBanner = null
+        }
+    }
 
     // Synchronous derivation for small libraries (instant UI/tests); debounced off-main for large collections.
     var debouncedQuery by remember { mutableStateOf(searchQuery) }
@@ -420,7 +448,7 @@ private fun ComicLibraryScreenImpl(
         }
     }
 
-    val syncDerived = remember(items, filter, searchQuery, sortOrder, currentFolderPath, standaloneLabel, dismissedContinue) {
+    val syncDerived = remember(items, filter, searchQuery, sortOrder, currentFolderPath, standaloneLabel, dismissedContinue, effectiveIgnoredContinue) {
         if (items.size <= ASYNC_DERIVE_THRESHOLD) {
             computeDerivedLibraryState(
                 items = items,
@@ -430,6 +458,7 @@ private fun ComicLibraryScreenImpl(
                 currentFolderPath = currentFolderPath,
                 standaloneLabel = standaloneLabel,
                 dismissedContinue = dismissedContinue,
+                ignoredContinue = effectiveIgnoredContinue,
             )
         } else {
             null
@@ -445,7 +474,8 @@ private fun ComicLibraryScreenImpl(
             cache.derivedSortOrder == sortOrder &&
             cache.derivedFolderPath == currentFolderPath &&
             cache.derivedStandaloneLabel == standaloneLabel &&
-            cache.derivedDismissedContinue == dismissedContinue
+            cache.derivedDismissedContinue == dismissedContinue &&
+            cache.derivedIgnoredContinue == effectiveIgnoredContinue
         ) {
             state
         } else {
@@ -454,7 +484,7 @@ private fun ComicLibraryScreenImpl(
     }
     var asyncDerived by remember { mutableStateOf(initialCachedDerived ?: DerivedLibraryState()) }
     var asyncDerivedReady by remember { mutableStateOf(initialCachedDerived != null) }
-    LaunchedEffect(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel, dismissedContinue) {
+    LaunchedEffect(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel, dismissedContinue, effectiveIgnoredContinue) {
         if (items.size > ASYNC_DERIVE_THRESHOLD) {
             val cache = sessionCache
             val cachedMatch = cache != null &&
@@ -465,7 +495,8 @@ private fun ComicLibraryScreenImpl(
                 cache.derivedSortOrder == sortOrder &&
                 cache.derivedFolderPath == currentFolderPath &&
                 cache.derivedStandaloneLabel == standaloneLabel &&
-                cache.derivedDismissedContinue == dismissedContinue
+                cache.derivedDismissedContinue == dismissedContinue &&
+                cache.derivedIgnoredContinue == effectiveIgnoredContinue
             if (cachedMatch) {
                 asyncDerived = cache.derivedState!!
                 asyncDerivedReady = true
@@ -480,6 +511,7 @@ private fun ComicLibraryScreenImpl(
                     currentFolderPath = currentFolderPath,
                     standaloneLabel = standaloneLabel,
                     dismissedContinue = dismissedContinue,
+                    ignoredContinue = effectiveIgnoredContinue,
                 )
             }
             asyncDerived = nextDerived
@@ -491,6 +523,7 @@ private fun ComicLibraryScreenImpl(
                 cache.derivedFolderPath = currentFolderPath
                 cache.derivedStandaloneLabel = standaloneLabel
                 cache.derivedDismissedContinue = dismissedContinue
+                cache.derivedIgnoredContinue = effectiveIgnoredContinue
                 cache.derivedState = nextDerived
             }
             asyncDerivedReady = true
@@ -1265,25 +1298,50 @@ private fun ComicLibraryScreenImpl(
                             horizontalArrangement = Arrangement.spacedBy(hGap),
                             verticalArrangement = Arrangement.spacedBy(vGap),
                         ) {
-                            if (continueEntries.isNotEmpty() && filter == ComicLibraryFilter.ALL && searchQuery.isBlank() && currentFolderPath.isEmpty()) {
+                            if ((continueEntries.isNotEmpty() || lastUndoBanner != null) && filter == ComicLibraryFilter.ALL && searchQuery.isBlank() && currentFolderPath.isEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "continue_reading_shelf") {
                                     ContinueReadingCarousel(
                                         entries = continueEntries,
+                                        undoBanner = lastUndoBanner,
                                         isCompact = isCompact,
                                         loadCover = loadCover,
                                         onOpen = { entry -> handleOpenComic(entry.item, entry.playlist) },
                                         onMarkRead = { entry -> onToggleRead(entry.item, true) },
                                         onDismiss = { entry ->
+                                            val prevDismissed = dismissedContinue[entry.id]
                                             val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
                                             val next = dismissedContinue + (entry.id to now)
                                             dismissedContinue = next
                                             preferences?.saveContinueDismissed(next)
+                                            lastUndoBanner = ContinueUndoBanner(
+                                                entry = entry,
+                                                wasIgnored = false,
+                                                previousDismissedAt = prevDismissed,
+                                            )
                                         },
-                                        onClearAll = {
-                                            val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
-                                            val next = dismissedContinue + continueEntries.associate { it.id to now }
-                                            dismissedContinue = next
-                                            preferences?.saveContinueDismissed(next)
+                                        onIgnore = { entry ->
+                                            val nextIgnored = effectiveIgnoredContinue + entry.ignoreKey
+                                            updateIgnoredContinue(nextIgnored)
+                                            lastUndoBanner = ContinueUndoBanner(
+                                                entry = entry,
+                                                wasIgnored = true,
+                                                previousDismissedAt = null,
+                                            )
+                                        },
+                                        onUndo = {
+                                            val banner = lastUndoBanner ?: return@ContinueReadingCarousel
+                                            if (banner.wasIgnored) {
+                                                updateIgnoredContinue(effectiveIgnoredContinue - banner.entry.ignoreKey)
+                                            } else {
+                                                val nextDismissed = if (banner.previousDismissedAt != null) {
+                                                    dismissedContinue + (banner.entry.id to banner.previousDismissedAt)
+                                                } else {
+                                                    dismissedContinue - banner.entry.id
+                                                }
+                                                dismissedContinue = nextDismissed
+                                                preferences?.saveContinueDismissed(nextDismissed)
+                                            }
+                                            lastUndoBanner = null
                                         },
                                     )
                                 }

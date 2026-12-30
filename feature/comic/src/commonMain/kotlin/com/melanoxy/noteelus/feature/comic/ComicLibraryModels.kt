@@ -808,6 +808,7 @@ data class ComicContinueEntry(
     val seriesTotalCount: Int = 0,
     val lastReadAt: Long = 0L,
     val playlist: List<ComicLibraryItem> = listOf(item),
+    val ignoreKey: String = id,
 )
 
 private val continueTrailingBracketRegex = Regex("""\s*(\([^)]*\)|\[[^\]]*\])\s*$""")
@@ -876,10 +877,12 @@ fun extractShortTomeBadge(item: ComicLibraryItem): String? {
  *    when the current issue is marked read.
  *
  * Entries present in [dismissedAtByKey] stay hidden until a strictly newer `lastReadAt` occurs.
+ * Entries whose `id` or [ComicContinueEntry.ignoreKey] is in [ignoredKeys] stay hidden permanently.
  */
 fun buildContinueReadingCarousel(
     items: List<ComicLibraryItem>,
     dismissedAtByKey: Map<String, Long> = emptyMap(),
+    ignoredKeys: Set<String> = emptySet(),
     limit: Int = 12,
 ): List<ComicContinueEntry> {
     if (items.isEmpty() || limit <= 0) return emptyList()
@@ -935,6 +938,8 @@ fun buildContinueReadingCarousel(
             coveredBucketKeys += bKey
         }
         val id = "item:${item.storedName}"
+        val ignoreKey = if (bKey != null && isMulti) "series:$bKey" else id
+        if (id in ignoredKeys || ignoreKey in ignoredKeys) continue
         val dismissedAt = dismissedAtByKey[id]
         if (dismissedAt != null && dismissedAt >= item.lastReadAt) continue
 
@@ -955,6 +960,7 @@ fun buildContinueReadingCarousel(
             seriesTotalCount = totalCount,
             lastReadAt = item.lastReadAt,
             playlist = if (isMulti) bucketItems else listOf(item),
+            ignoreKey = ignoreKey,
         )
     }
 
@@ -971,6 +977,7 @@ fun buildContinueReadingCarousel(
 
         val bucketLastReadAt = sorted.maxOf { it.lastReadAt }
         val id = "series:$bKey"
+        if (id in ignoredKeys) continue
         val dismissedAt = dismissedAtByKey[id]
         if (dismissedAt != null && dismissedAt >= bucketLastReadAt) continue
 
@@ -993,6 +1000,7 @@ fun buildContinueReadingCarousel(
             seriesTotalCount = sorted.size,
             lastReadAt = bucketLastReadAt,
             playlist = sorted,
+            ignoreKey = id,
         )
     }
 
