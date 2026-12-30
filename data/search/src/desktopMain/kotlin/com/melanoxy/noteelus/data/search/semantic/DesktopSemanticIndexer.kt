@@ -202,6 +202,10 @@ class DesktopSemanticIndexer(
         // Mark deleted or stale-version plain/unlocked rows as tombstones
         val staleKeys = ArrayList<String>()
         for (row in existingRows) {
+            if (row.ownerKind == com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_SERIES) {
+                // Comic semantic vectors are managed by DesktopSemanticCoordinator.indexComicSeries.
+                continue
+            }
             if (row.containerUuid != null && row.containerUuid in lockedContainerUuids) {
                 // Never touch rows belonging to currently locked encrypted containers!
                 continue

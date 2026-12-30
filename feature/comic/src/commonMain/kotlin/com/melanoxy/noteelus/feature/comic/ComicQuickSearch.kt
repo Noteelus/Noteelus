@@ -4,6 +4,10 @@ import androidx.compose.runtime.Immutable
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.platform.ComicEntryNaturalComparator
 import com.melanoxy.noteelus.core.platform.ComicExternalSource
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticEngine
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticMode
+import com.melanoxy.noteelus.data.search.semantic.SemanticModality
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -39,7 +43,7 @@ suspend fun searchComicsForQuickPalette(
     if (entries.isEmpty()) return emptyList()
     val sourcesById = externalStore.sources.value.associateBy { it.id }
     val coverPaths = externalStore.coverPaths.value
-    return withContext(Dispatchers.Default) {
+    val lexicalHits = withContext(Dispatchers.Default) {
         rankExternalComicsForQuickSearch(
             entries = entries,
             sourcesById = sourcesById,
@@ -49,6 +53,72 @@ suspend fun searchComicsForQuickPalette(
             limit = limit,
         )
     }
+    if (lexicalHits.size >= limit || query.trim().length < 3) return lexicalHits
+
+    val comicStats = SemanticSearchBridge.comicStatsFlow.value
+    if (!comicStats.hasAnyVectors) return lexicalHits
+
+    val remaining = limit - lexicalHits.size
+    val seenKeys = lexicalHits.mapTo(HashSet(lexicalHits.size)) { it.uniqueKey }
+    val seriesLeadByKey = withContext(Dispatchers.Default) {
+        val map = LinkedHashMap<String, Pair<String, ComicExternalIndexEntry>>()
+        for (entry in entries) {
+            val saved = comicStates[entry.key]
+            val series = saved?.seriesOverride?.takeIf { it.isNotBlank() }
+                ?: entry.metadata?.series?.takeIf { it.isNotBlank() }
+                ?: inferComicSeriesAndIssue(entry.fileName).first
+                ?: entry.parentFolderName?.takeIf { it.isNotBlank() }
+                ?: cleanComicDisplayTitle(saved?.titleOverride ?: entry.metadata?.title ?: entry.fileName)
+            val key = "series|$series"
+            if (!map.containsKey(key)) {
+                map[key] = series to entry
+            }
+        }
+        map
+    }
+    val seriesNamesByKey = seriesLeadByKey.mapValues { it.value.first }
+    val likeMatch = ComicSemanticEngine.parseComicLikeQuery(query, seriesNamesByKey)
+    val semanticEntries: List<Triple<String, SemanticModality, Float>> = if (likeMatch != null) {
+        SemanticSearchBridge.findSimilarComicSeries(
+            targetSeriesKey = likeMatch.targetSeriesKey,
+            mode = likeMatch.mode,
+            limit = remaining * 2,
+        ).map { Triple(it.seriesKey, it.matchedModality, it.score) }
+    } else {
+        SemanticSearchBridge.searchComicSeries(
+            query = query,
+            mode = ComicSemanticMode.ALL,
+            limit = remaining * 2,
+        ).values.map { Triple(it.seriesKey, it.primaryModality, it.score) }
+    }
+    if (semanticEntries.isEmpty()) return lexicalHits
+
+    val combined = ArrayList<ComicQuickSearchHit>(limit)
+    combined.addAll(lexicalHits)
+    for ((seriesKey, modality, _) in semanticEntries) {
+        if (combined.size >= limit) break
+        val (seriesName, entry) = seriesLeadByKey[seriesKey] ?: continue
+        if (!seenKeys.add(entry.uniqueKey)) continue
+        val saved = comicStates[entry.key]
+        val isOffline = sourcesById[entry.sourceId]?.isAccessible == false
+        val badgePrefix = if (modality == SemanticModality.IMAGE) "Style visuel" else "Thème"
+        val subtitle = if (likeMatch != null) {
+            "≈ ${likeMatch.targetSeriesName} · $seriesName"
+        } else {
+            "$badgePrefix · $seriesName"
+        }
+        combined += ComicQuickSearchHit(
+            uniqueKey = entry.uniqueKey,
+            title = cleanComicDisplayTitle(saved?.titleOverride ?: entry.metadata?.title ?: entry.fileName),
+            subtitle = subtitle,
+            formatLabel = entry.format.badgeLabel,
+            coverPath = coverPaths[entry.key],
+            pageBadge = null,
+            isRead = saved?.isRead == true,
+            isOffline = isOffline,
+        )
+    }
+    return combined
 }
 
 private fun allTokensIn(haystack: String, tokens: List<String>): Boolean {

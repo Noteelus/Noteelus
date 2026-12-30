@@ -29,6 +29,12 @@ interface SemanticVectorDao {
     @Query("SELECT * FROM $SEMANTIC_VECTOR_TABLE WHERE containerUuid = :containerUuid")
     suspend fun getAllForContainerIncludingDeleted(containerUuid: String): List<SemanticVectorEntity>
 
+    @Query("SELECT * FROM $SEMANTIC_VECTOR_TABLE WHERE ownerKind = :ownerKind AND deletedAt IS NULL")
+    suspend fun getLiveByOwnerKind(ownerKind: String): List<SemanticVectorEntity>
+
+    @Query("SELECT COUNT(*) FROM $SEMANTIC_VECTOR_TABLE WHERE ownerKind = :ownerKind AND modality = :modality AND deletedAt IS NULL")
+    fun observeLiveCountByOwnerKindAndModality(ownerKind: String, modality: String): Flow<Int>
+
     @Upsert
     suspend fun upsertAll(rows: List<SemanticVectorEntity>)
 

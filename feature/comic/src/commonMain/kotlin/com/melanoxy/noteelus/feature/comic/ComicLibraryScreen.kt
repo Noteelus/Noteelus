@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,7 +121,18 @@ import com.melanoxy.noteelus.core.resources.comic_library_standalone_series
 import com.melanoxy.noteelus.core.resources.comic_library_view_folders
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
+import com.melanoxy.noteelus.core.resources.comic_semantic_badge_story
+import com.melanoxy.noteelus.core.resources.comic_semantic_badge_visual
+import com.melanoxy.noteelus.core.resources.comic_semantic_like_banner
+import com.melanoxy.noteelus.core.resources.comic_semantic_mode_all
+import com.melanoxy.noteelus.core.resources.comic_semantic_mode_story
+import com.melanoxy.noteelus.core.resources.comic_semantic_mode_visual
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticEngine
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticHit
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticMode
+import com.melanoxy.noteelus.data.search.semantic.SemanticModality
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.core.resources.comic_sources_button
 import com.melanoxy.noteelus.core.resources.comic_sources_indexing
 import com.melanoxy.noteelus.core.resources.comic_sources_scanning
@@ -147,11 +159,21 @@ private enum class LibraryBodyPhase {
 internal data class DerivedLibraryState(
     val counts: ComicLibraryCounts = ComicLibraryCounts(),
     val continueEntries: List<ComicContinueEntry> = emptyList(),
+    val allSeriesGroups: List<ComicSeriesGroup> = emptyList(),
     val filtered: List<ComicLibraryItem> = emptyList(),
     val sortedItems: List<ComicLibraryItem> = emptyList(),
     val seriesGroups: List<ComicSeriesGroup> = emptyList(),
     val browseEntries: List<ComicBrowseEntry> = emptyList(),
+    val semanticBadgeModalityBySeriesKey: Map<String, SemanticModality> = emptyMap(),
 )
+
+private fun filterMatchesItem(item: ComicLibraryItem, filter: ComicLibraryFilter): Boolean = when (filter) {
+    ComicLibraryFilter.ALL -> true
+    ComicLibraryFilter.FAVORITES -> item.isFavorite
+    ComicLibraryFilter.READING -> item.readStatus == ComicReadStatus.READING
+    ComicLibraryFilter.UNREAD -> item.readStatus == ComicReadStatus.UNREAD
+    ComicLibraryFilter.READ -> item.readStatus == ComicReadStatus.READ
+}
 
 private fun computeDerivedLibraryState(
     items: List<ComicLibraryItem>,
@@ -162,28 +184,84 @@ private fun computeDerivedLibraryState(
     standaloneLabel: String,
     dismissedContinue: Map<String, Long> = emptyMap(),
     ignoredContinue: Set<String> = emptySet(),
+    semanticHitsBySeriesKey: Map<String, ComicSemanticHit> = emptyMap(),
+    forceShowSemanticAsMatch: Boolean = false,
 ): DerivedLibraryState {
     val counts = computeComicLibraryCounts(items)
     val continueEntries = buildContinueReadingCarousel(items, dismissedContinue, ignoredContinue)
+    val allSeriesGroups = groupComicsIntoSeries(items, standaloneLabel)
     val searchResult = searchComicLibrary(items, filter, query)
-    val sortedItems = sortComicItemsByRelevance(searchResult.items, sortOrder, searchResult.scoresByUniqueKey)
+
+    var mergedFiltered = searchResult.items
+    val mergedScores = if (searchResult.scoresByUniqueKey.isEmpty()) {
+        HashMap()
+    } else {
+        HashMap(searchResult.scoresByUniqueKey)
+    }
+    val badgeModalityBySeriesKey = HashMap<String, SemanticModality>()
+
+    if (query.isNotBlank() && semanticHitsBySeriesKey.isNotEmpty()) {
+        val allGroupByKey = allSeriesGroups.associateBy { it.uniqueKey }
+        val lexicalUniqueKeys = searchResult.items.mapTo(HashSet(searchResult.items.size)) { it.uniqueKey }
+        val semanticAdded = ArrayList<ComicLibraryItem>()
+        val sortedHits = semanticHitsBySeriesKey.values.sortedByDescending { it.score }
+
+        if (forceShowSemanticAsMatch) {
+            for (hit in sortedHits) {
+                val sg = allGroupByKey[hit.seriesKey] ?: continue
+                badgeModalityBySeriesKey[sg.uniqueKey] = hit.primaryModality
+                val syntheticScore = (hit.score * 500f).toInt().coerceAtLeast(1)
+                for (it in sg.items) {
+                    if (!filterMatchesItem(it, filter)) continue
+                    semanticAdded += it
+                    mergedScores[it.uniqueKey] = syntheticScore
+                }
+            }
+            if (semanticAdded.isNotEmpty()) {
+                mergedFiltered = semanticAdded
+            }
+        } else {
+            for (hit in sortedHits) {
+                val sg = allGroupByKey[hit.seriesKey] ?: continue
+                val syntheticScore = (hit.score * 320f).toInt().coerceAtLeast(1)
+                var addedAny = false
+                for (it in sg.items) {
+                    if (!filterMatchesItem(it, filter)) continue
+                    if (it.uniqueKey in lexicalUniqueKeys) continue
+                    semanticAdded += it
+                    mergedScores[it.uniqueKey] = syntheticScore
+                    addedAny = true
+                }
+                if (addedAny) {
+                    badgeModalityBySeriesKey[sg.uniqueKey] = hit.primaryModality
+                }
+            }
+            if (semanticAdded.isNotEmpty()) {
+                mergedFiltered = searchResult.items + semanticAdded
+            }
+        }
+    }
+
+    val sortedItems = sortComicItemsByRelevance(mergedFiltered, sortOrder, mergedScores)
     val seriesGroups = sortComicSeriesGroupsByRelevance(
-        groupComicsIntoSeries(searchResult.items, standaloneLabel),
+        groupComicsIntoSeries(mergedFiltered, standaloneLabel),
         sortOrder,
-        searchResult.scoresByUniqueKey,
+        mergedScores,
     )
     val browseEntries = if (query.isBlank()) {
-        buildComicFolderView(searchResult.items, currentFolderPath, sortOrder)
+        buildComicFolderView(mergedFiltered, currentFolderPath, sortOrder)
     } else {
         emptyList()
     }
     return DerivedLibraryState(
         counts = counts,
         continueEntries = continueEntries,
-        filtered = searchResult.items,
+        allSeriesGroups = allSeriesGroups,
+        filtered = mergedFiltered,
         sortedItems = sortedItems,
         seriesGroups = seriesGroups,
         browseEntries = browseEntries,
+        semanticBadgeModalityBySeriesKey = badgeModalityBySeriesKey,
     )
 }
 
@@ -441,6 +519,11 @@ private fun ComicLibraryScreenImpl(
         }
     }
 
+    val comicSemanticStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
+    var semanticMode by remember { mutableStateOf(ComicSemanticMode.ALL) }
+    var semanticHitsBySeriesKey by remember { mutableStateOf<Map<String, ComicSemanticHit>>(emptyMap()) }
+    var likeMatchLabel by remember { mutableStateOf<String?>(null) }
+
     // Synchronous derivation for small libraries (instant UI/tests); debounced off-main for large collections.
     var debouncedQuery by remember { mutableStateOf(searchQuery) }
     LaunchedEffect(searchQuery, items.size > ASYNC_DERIVE_THRESHOLD) {
@@ -452,7 +535,18 @@ private fun ComicLibraryScreenImpl(
         }
     }
 
-    val syncDerived = remember(items, filter, searchQuery, sortOrder, currentFolderPath, standaloneLabel, dismissedContinue, effectiveIgnoredContinue) {
+    val syncDerived = remember(
+        items,
+        filter,
+        searchQuery,
+        sortOrder,
+        currentFolderPath,
+        standaloneLabel,
+        dismissedContinue,
+        effectiveIgnoredContinue,
+        semanticHitsBySeriesKey,
+        likeMatchLabel,
+    ) {
         if (items.size <= ASYNC_DERIVE_THRESHOLD) {
             computeDerivedLibraryState(
                 items = items,
@@ -463,6 +557,8 @@ private fun ComicLibraryScreenImpl(
                 standaloneLabel = standaloneLabel,
                 dismissedContinue = dismissedContinue,
                 ignoredContinue = effectiveIgnoredContinue,
+                semanticHitsBySeriesKey = semanticHitsBySeriesKey,
+                forceShowSemanticAsMatch = likeMatchLabel != null,
             )
         } else {
             null
@@ -479,7 +575,8 @@ private fun ComicLibraryScreenImpl(
             cache.derivedFolderPath == currentFolderPath &&
             cache.derivedStandaloneLabel == standaloneLabel &&
             cache.derivedDismissedContinue == dismissedContinue &&
-            cache.derivedIgnoredContinue == effectiveIgnoredContinue
+            cache.derivedIgnoredContinue == effectiveIgnoredContinue &&
+            cache.derivedSemanticHits == semanticHitsBySeriesKey
         ) {
             state
         } else {
@@ -488,7 +585,18 @@ private fun ComicLibraryScreenImpl(
     }
     var asyncDerived by remember { mutableStateOf(initialCachedDerived ?: DerivedLibraryState()) }
     var asyncDerivedReady by remember { mutableStateOf(initialCachedDerived != null) }
-    LaunchedEffect(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel, dismissedContinue, effectiveIgnoredContinue) {
+    LaunchedEffect(
+        items,
+        filter,
+        debouncedQuery,
+        sortOrder,
+        currentFolderPath,
+        standaloneLabel,
+        dismissedContinue,
+        effectiveIgnoredContinue,
+        semanticHitsBySeriesKey,
+        likeMatchLabel,
+    ) {
         if (items.size > ASYNC_DERIVE_THRESHOLD) {
             val cache = sessionCache
             val cachedMatch = cache != null &&
@@ -500,7 +608,8 @@ private fun ComicLibraryScreenImpl(
                 cache.derivedFolderPath == currentFolderPath &&
                 cache.derivedStandaloneLabel == standaloneLabel &&
                 cache.derivedDismissedContinue == dismissedContinue &&
-                cache.derivedIgnoredContinue == effectiveIgnoredContinue
+                cache.derivedIgnoredContinue == effectiveIgnoredContinue &&
+                cache.derivedSemanticHits == semanticHitsBySeriesKey
             if (cachedMatch) {
                 asyncDerived = cache.derivedState!!
                 asyncDerivedReady = true
@@ -516,6 +625,8 @@ private fun ComicLibraryScreenImpl(
                     standaloneLabel = standaloneLabel,
                     dismissedContinue = dismissedContinue,
                     ignoredContinue = effectiveIgnoredContinue,
+                    semanticHitsBySeriesKey = semanticHitsBySeriesKey,
+                    forceShowSemanticAsMatch = likeMatchLabel != null,
                 )
             }
             asyncDerived = nextDerived
@@ -528,6 +639,7 @@ private fun ComicLibraryScreenImpl(
                 cache.derivedStandaloneLabel = standaloneLabel
                 cache.derivedDismissedContinue = dismissedContinue
                 cache.derivedIgnoredContinue = effectiveIgnoredContinue
+                cache.derivedSemanticHits = semanticHitsBySeriesKey
                 cache.derivedState = nextDerived
             }
             asyncDerivedReady = true
@@ -539,20 +651,81 @@ private fun ComicLibraryScreenImpl(
     val isDerivingInitial = items.size > ASYNC_DERIVE_THRESHOLD && !asyncDerivedReady
     val isBootstrapping = isLoading || isDerivingInitial
     val derived = syncDerived ?: asyncDerived
+
+    // Natural-language "comme <série>" (works 100% offline on Desktop + iPad) and hybrid semantic search
+    LaunchedEffect(debouncedQuery, semanticMode, derived.allSeriesGroups, comicSemanticStats) {
+        val q = debouncedQuery.trim()
+        if (q.length < 2 || !comicSemanticStats.hasAnyVectors) {
+            if (semanticHitsBySeriesKey.isNotEmpty()) semanticHitsBySeriesKey = emptyMap()
+            if (likeMatchLabel != null) likeMatchLabel = null
+            return@LaunchedEffect
+        }
+        val namesByKey = withContext(Dispatchers.Default) {
+            derived.allSeriesGroups.associate { it.uniqueKey to cleanComicDisplayTitle(it.seriesName) }
+        }
+        val likeMatch = ComicSemanticEngine.parseComicLikeQuery(q, namesByKey)
+        if (likeMatch != null) {
+            val effectiveMode = if (likeMatch.mode != ComicSemanticMode.ALL) likeMatch.mode else semanticMode
+            val sims = SemanticSearchBridge.findSimilarComicSeries(
+                targetSeriesKey = likeMatch.targetSeriesKey,
+                mode = effectiveMode,
+                limit = 40,
+            )
+            likeMatchLabel = likeMatch.targetSeriesName
+            semanticHitsBySeriesKey = sims.associate { res ->
+                res.seriesKey to ComicSemanticHit(
+                    seriesKey = res.seriesKey,
+                    score = res.score,
+                    matchedText = res.matchedModality == SemanticModality.TEXT,
+                    matchedVisual = res.matchedModality == SemanticModality.IMAGE,
+                    primaryModality = res.matchedModality,
+                )
+            }
+        } else {
+            likeMatchLabel = null
+            semanticHitsBySeriesKey = SemanticSearchBridge.searchComicSeries(
+                query = q,
+                mode = semanticMode,
+                limit = 50,
+            )
+        }
+    }
+
     val counts = derived.counts
     val continueEntries = derived.continueEntries
     val filtered = derived.filtered
     val sortedItems = derived.sortedItems
     val seriesGroups = derived.seriesGroups
     val browseEntries = derived.browseEntries
+    val semanticBadgeModalityBySeriesKey = derived.semanticBadgeModalityBySeriesKey
+    val semanticBadgeStory = stringResource(Res.string.comic_semantic_badge_story)
+    val semanticBadgeVisual = stringResource(Res.string.comic_semantic_badge_visual)
+    val itemSeriesKeyByUniqueKey = remember(derived.allSeriesGroups, semanticBadgeModalityBySeriesKey) {
+        if (semanticBadgeModalityBySeriesKey.isEmpty()) emptyMap()
+        else buildMap {
+            for (sg in derived.allSeriesGroups) {
+                if (sg.uniqueKey in semanticBadgeModalityBySeriesKey) {
+                    for (it in sg.items) put(it.uniqueKey, sg.uniqueKey)
+                }
+            }
+        }
+    }
+    val badgeForSeriesKey: (String) -> String? = { seriesKey ->
+        when (semanticBadgeModalityBySeriesKey[seriesKey]) {
+            SemanticModality.IMAGE -> semanticBadgeVisual
+            SemanticModality.TEXT -> semanticBadgeStory
+            else -> null
+        }
+    }
     val isFolderBrowseMode = viewMode == ComicLibraryViewMode.SERIES && searchQuery.isBlank()
-    val activeSeriesGroup = remember(seriesGroups, browseEntries, expandedSeriesKey, expandedFolderSeriesKey) {
+    val activeSeriesGroup = remember(derived.allSeriesGroups, seriesGroups, browseEntries, expandedSeriesKey, expandedFolderSeriesKey) {
         expandedFolderSeriesKey?.let { key ->
             browseEntries.firstOrNull { it.uniqueKey == key }?.let { entry ->
                 (entry as? ComicBrowseEntry.Series)?.group
             }
         } ?: expandedSeriesKey?.let { key ->
             seriesGroups.firstOrNull { it.uniqueKey == key }
+                ?: derived.allSeriesGroups.firstOrNull { it.uniqueKey == key }
         }
     }
 
@@ -629,6 +802,16 @@ private fun ComicLibraryScreenImpl(
                 onOpenComic = { comic -> handleOpenComic(comic, activeSeriesGroup.items) },
                 onToggleFavorite = onToggleFavorite,
                 onEditComic = { editingItem = it },
+                allSeriesGroups = derived.allSeriesGroups,
+                onSearchTag = { tag ->
+                    expandedSeriesKey = null
+                    expandedFolderSeriesKey = null
+                    onSearchQueryChange(tag)
+                },
+                onOpenSeries = { target ->
+                    expandedFolderSeriesKey = null
+                    expandedSeriesKey = target.uniqueKey
+                },
             )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -1134,6 +1317,46 @@ private fun ComicLibraryScreenImpl(
                                         onClick = { filter = ComicLibraryFilter.READ },
                                     )
                                 }
+                                if (searchQuery.trim().length >= 2 && comicSemanticStats.hasAnyVectors) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(horizontal = 4.dp)
+                                            .width(1.dp)
+                                            .height(16.dp)
+                                            .background(colors.dividerSoft),
+                                    )
+                                    val modes = listOf(
+                                        ComicSemanticMode.ALL to Res.string.comic_semantic_mode_all,
+                                        ComicSemanticMode.STORY to Res.string.comic_semantic_mode_story,
+                                        ComicSemanticMode.VISUAL to Res.string.comic_semantic_mode_visual,
+                                    )
+                                    for ((mode, labelRes) in modes) {
+                                        LibraryFilterChip(
+                                            label = stringResource(labelRes),
+                                            active = semanticMode == mode,
+                                            accent = colors.accent,
+                                            onClick = { semanticMode = mode },
+                                        )
+                                    }
+                                    val likeLabel = likeMatchLabel
+                                    if (likeLabel != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f))
+                                                .border(1.dp, colors.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(Res.string.comic_semantic_like_banner, likeLabel),
+                                                color = colors.accent,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
                             if (!useMobileIsland && (counts.all > 0 || indexingProgress != null)) {
@@ -1481,6 +1704,7 @@ private fun ComicLibraryScreenImpl(
                                     }
                                 } else if (viewMode == ComicLibraryViewMode.SERIES) {
                                     items(seriesGroups, key = { "grid_${it.uniqueKey}" }) { group ->
+                                        val semBadge = badgeForSeriesKey(group.uniqueKey)
                                         if (group.items.size == 1 && !group.isStandaloneBucket) {
                                             val single = group.items.first()
                                             ComicCoverTile(
@@ -1491,6 +1715,7 @@ private fun ComicLibraryScreenImpl(
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
                                                 onEdit = { editingItem = single },
                                                 showSubfolderContext = searchQuery.isNotBlank(),
+                                                semanticBadgeLabel = semBadge,
                                             )
                                         } else {
                                             ComicSeriesStackTile(
@@ -1498,11 +1723,13 @@ private fun ComicLibraryScreenImpl(
                                                 compact = isPhoneGrid,
                                                 loadCover = loadCover,
                                                 onClick = { expandedSeriesKey = group.uniqueKey },
+                                                semanticBadgeLabel = semBadge,
                                             )
                                         }
                                     }
                                 } else {
                                     items(sortedItems, key = { "grid_item_${it.uniqueKey}" }) { comic ->
+                                        val semBadge = itemSeriesKeyByUniqueKey[comic.uniqueKey]?.let(badgeForSeriesKey)
                                         ComicCoverTile(
                                             item = comic,
                                             compact = isPhoneGrid,
@@ -1511,6 +1738,7 @@ private fun ComicLibraryScreenImpl(
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
                                             onEdit = { editingItem = comic },
                                             showSubfolderContext = searchQuery.isNotBlank(),
+                                            semanticBadgeLabel = semBadge,
                                         )
                                     }
                                 }

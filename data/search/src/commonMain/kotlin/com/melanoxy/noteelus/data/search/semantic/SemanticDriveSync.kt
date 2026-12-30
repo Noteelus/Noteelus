@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.data.search.semantic
 
+import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_SEMANTIC_INDEX_FILE_NAME
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_SEMANTIC_INDEX
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEALED_SEMANTIC_INDEX
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_SEMANTIC_INDEX
 import com.melanoxy.noteelus.core.drive.DRIVE_SEALED_SEMANTIC_INDEX_FILE_NAME
@@ -14,6 +16,7 @@ import com.melanoxy.noteelus.core.drive.DriveFile
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_COMIC_SPACE_UUID
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_SEALED
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.core.database.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
@@ -131,7 +134,6 @@ class SemanticDriveSyncService(
         val spaces = spaceDao.liveSpaces().filterNot {
             it.isLanSpace || it.driveAccountEmail == SHARED_WITH_ME_ACCOUNT_SENTINEL
         }
-        if (spaces.isEmpty()) return@withLock
 
         val primaryAccount = auth.account.value
         val primaryEmail = (primaryAccount as? DriveAccount.SignedIn)?.email
@@ -160,6 +162,89 @@ class SemanticDriveSyncService(
             for (container in encContainers) {
                 if (container.isKeychain) continue
                 syncSealedContainer(container.uuid, accountKey, accountDrive)
+            }
+        }
+
+        if (primaryAccount is DriveAccount.SignedIn && primaryEmail != null) {
+            val rootFolderId = driveDao.accountRoot("")?.rootFolderId?.takeIf { it.isNotBlank() }
+                ?: driveDao.accountRoot(primaryEmail.lowercase())?.rootFolderId?.takeIf { it.isNotBlank() }
+            if (rootFolderId != null) {
+                syncComicSemanticIndex(rootFolderId, drive)
+            }
+        }
+    }
+
+    private suspend fun syncComicSemanticIndex(
+        rootFolderId: String,
+        accountDrive: DriveClient,
+    ) {
+        val localRows = vectorDao.getAllPlainForSpaceIncludingDeleted(SEMANTIC_COMIC_SPACE_UUID)
+        val localDtos = localRows.map { it.toDto(isSealed = false) }
+        val localModelVersion = localRows.firstOrNull { it.deletedAt == null }?.modelVersion
+            ?: settingsStore.current.installedVersion.orEmpty()
+
+        val remoteFile: DriveFile? = accountDrive.listComicSemanticIndexFiles(rootFolderId).firstOrNull()
+        val remoteSnapshot: SemanticIndexSnapshotV1? = remoteFile?.let { file ->
+            val raw = runCatching { accountDrive.download(file.id) }.getOrNull() ?: return@let null
+            val json = decodeSemanticSnapshotWire(raw) ?: return@let null
+            runCatching { semanticSyncJson.decodeFromString<SemanticIndexSnapshotV1>(json) }.getOrNull()
+        }
+
+        if (remoteSnapshot == null && localDtos.isEmpty()) return
+
+        val mergedDtos = mergeSnapshotEntries(
+            local = localDtos,
+            remote = remoteSnapshot?.entries.orEmpty(),
+            preferredModelVersion = pickModelVersion(
+                localModelVersion,
+                remoteSnapshot?.modelVersion.orEmpty(),
+                localDtos,
+                remoteSnapshot?.entries.orEmpty(),
+            ),
+        )
+
+        if (mergedDtos != localDtos) {
+            val entities = mergedDtos.mapNotNull { dto ->
+                dto.toEntity(spaceUuid = SEMANTIC_COMIC_SPACE_UUID, containerUuid = null)
+            }
+            if (entities.isNotEmpty()) {
+                vectorDao.upsertAll(entities)
+            }
+        }
+
+        if (!canWriteIndex) return
+
+        val outSnapshot = SemanticIndexSnapshotV1(
+            schemaVersion = SEMANTIC_SNAPSHOT_SCHEMA_VERSION,
+            scopeUuid = SEMANTIC_COMIC_SPACE_UUID,
+            isSealed = false,
+            modelId = SEMANTIC_MODEL_ID,
+            modelVersion = mergedDtos.firstOrNull { it.deletedAt == null }?.modelVersion ?: localModelVersion,
+            dims = SEMANTIC_DEFAULT_DIMS,
+            entries = mergedDtos,
+        )
+        if (remoteFile == null || outSnapshot.entries != remoteSnapshot?.entries) {
+            val encodedJson = semanticSyncJson.encodeToString(SemanticIndexSnapshotV1.serializer(), outSnapshot)
+            val encoded = encodeSemanticSnapshotWire(encodedJson)
+            val props = mapOf(
+                DRIVE_KIND to DRIVE_KIND_COMIC_SEMANTIC_INDEX,
+                DRIVE_UUID to SEMANTIC_COMIC_SPACE_UUID,
+            )
+            if (remoteFile == null) {
+                accountDrive.createFile(
+                    name = DRIVE_COMIC_SEMANTIC_INDEX_FILE_NAME,
+                    parentId = rootFolderId,
+                    appProperties = props,
+                    content = encoded,
+                    mimeType = "application/json",
+                )
+            } else {
+                accountDrive.update(
+                    fileId = remoteFile.id,
+                    appProperties = props,
+                    content = encoded,
+                    mimeType = "application/json",
+                )
             }
         }
     }

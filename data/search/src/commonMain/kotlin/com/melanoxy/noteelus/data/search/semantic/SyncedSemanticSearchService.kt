@@ -2,6 +2,9 @@ package com.melanoxy.noteelus.data.search.semantic
 
 import com.melanoxy.noteelus.core.database.dao.SemanticIndexStats
 import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_IMAGE
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_TEXT
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_SERIES
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
@@ -39,6 +42,9 @@ class SyncedSemanticSearchService(
     private val _settings = MutableStateFlow(buildSnapshot(SemanticIndexStats(0, 0, 0, 0)))
     override val settingsFlow: StateFlow<SemanticSettingsSnapshot> = _settings.asStateFlow()
 
+    private val _comicStats = MutableStateFlow(ComicSemanticStats())
+    override val comicStatsFlow: StateFlow<ComicSemanticStats> = _comicStats.asStateFlow()
+
     fun start() {
         SemanticSearchBridge.attach(this, this)
         scope.launch {
@@ -48,6 +54,17 @@ class SyncedSemanticSearchService(
             }.collectLatest { snap ->
                 _settings.value = snap
                 SemanticSearchBridge.update(snap)
+            }
+        }
+        scope.launch {
+            combine(
+                vectorDao.observeLiveCountByOwnerKindAndModality(SEMANTIC_OWNER_COMIC_SERIES, SEMANTIC_MODALITY_TEXT),
+                vectorDao.observeLiveCountByOwnerKindAndModality(SEMANTIC_OWNER_COMIC_SERIES, SEMANTIC_MODALITY_IMAGE),
+            ) { textCount, visualCount ->
+                ComicSemanticStats(textSeriesCount = textCount, visualSeriesCount = visualCount)
+            }.collectLatest { stats ->
+                _comicStats.value = stats
+                SemanticSearchBridge.updateComicStats(stats)
             }
         }
     }
@@ -161,6 +178,33 @@ class SyncedSemanticSearchService(
             untitledLabel = untitledLabel(),
             limit = limit,
         )
+    }
+
+    override suspend fun searchComicSeries(
+        query: String,
+        mode: ComicSemanticMode,
+        limit: Int,
+    ): Map<String, ComicSemanticHit> {
+        val trimmed = query.trim()
+        val embedder = remoteQueryEmbedder ?: return emptyMap()
+        if (trimmed.length < 2 || limit <= 0) return emptyMap()
+        val (version, quantizedQuery) = runCatching { embedder(trimmed) }.getOrNull() ?: return emptyMap()
+        val queryVec = runCatching { SemanticVectorCodec.dequantizeInt8(quantizedQuery) }.getOrNull() ?: return emptyMap()
+        val rows = vectorDao.getLiveByOwnerKind(SEMANTIC_OWNER_COMIC_SERIES)
+            .filter { it.modelId == SEMANTIC_MODEL_ID && it.modelVersion == version }
+        if (rows.isEmpty()) return emptyMap()
+        return ComicSemanticEngine.scoreQueryAgainstComicRows(queryVec, rows, mode, limit)
+    }
+
+    override suspend fun findSimilarComicSeries(
+        targetSeriesKey: String,
+        mode: ComicSemanticMode,
+        limit: Int,
+    ): List<ComicSimilarSeriesResult> {
+        if (targetSeriesKey.isBlank() || limit <= 0) return emptyList()
+        val rows = vectorDao.getLiveByOwnerKind(SEMANTIC_OWNER_COMIC_SERIES)
+        if (rows.isEmpty()) return emptyList()
+        return ComicSemanticEngine.findSimilarSeriesFromRows(targetSeriesKey, rows, mode, limit)
     }
 
     override fun setEnabled(enabled: Boolean) {

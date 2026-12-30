@@ -748,6 +748,7 @@ internal fun ComicSeriesStackTile(
     compact: Boolean,
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onClick: () -> Unit,
+    semanticBadgeLabel: String? = null,
 ) {
     val colors = Notee.colors
     val density = LocalDensity.current
@@ -874,6 +875,25 @@ internal fun ComicSeriesStackTile(
                         )
                     }
                 }
+                if (semanticBadgeLabel != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = semanticBadgeLabel,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                }
                 if (group.progressFraction > 0f) {
                     Box(
                         modifier = Modifier
@@ -932,6 +952,7 @@ internal fun ComicCoverTile(
     onToggleFavorite: () -> Unit,
     onEdit: () -> Unit,
     showSubfolderContext: Boolean = false,
+    semanticBadgeLabel: String? = null,
 ) {
     val colors = Notee.colors
     val density = LocalDensity.current
@@ -1072,7 +1093,7 @@ internal fun ComicCoverTile(
                 }
             }
 
-            // Offline badge when external volume is unreachable
+            // Offline badge when external volume is unreachable, or subtle semantic match badge
             if (item.isOfflineUnavailable) {
                 Row(
                     modifier = Modifier
@@ -1096,6 +1117,24 @@ internal fun ComicCoverTile(
                         maxLines = 1,
                         softWrap = false,
                         style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            } else if (semanticBadgeLabel != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, end = 6.dp, bottom = 8.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = semanticBadgeLabel,
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
                     )
                 }
             }

@@ -18,6 +18,7 @@ private const val KEY_LIBRARY_SORT_ORDER = "comic.library.sort_order"
 private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_refresh_mode"
 private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismissed"
 private const val KEY_LIBRARY_CONTINUE_IGNORED = "comic.library.continue_ignored"
+private const val KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES = "comic.library.semantic_interior_pages"
 private const val MAX_CONTINUE_DISMISSED_ENTRIES = 200
 private const val MAX_CONTINUE_IGNORED_ENTRIES = 500
 private const val KEY_LOCAL_PROGRESS_PREFIX = "comic.local.progress."
@@ -172,6 +173,12 @@ class ComicReaderPreferences(
             .joinToString("\n")
         settings.setString(KEY_LIBRARY_CONTINUE_IGNORED, bounded)
     }
+
+    fun loadSemanticIncludeInteriorPages(): Boolean =
+        settings.boolean(KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES) ?: false
+
+    fun saveSemanticIncludeInteriorPages(include: Boolean) =
+        settings.setBoolean(KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES, include)
 
     fun loadLocalExternalPage(key: String): Int =
         settings.int(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key))?.coerceAtLeast(0) ?: 0

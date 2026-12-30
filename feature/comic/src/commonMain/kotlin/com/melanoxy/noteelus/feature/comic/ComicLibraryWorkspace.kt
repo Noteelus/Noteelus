@@ -41,6 +41,8 @@ import com.melanoxy.noteelus.data.notes.repository.comicRepository.decodeComicBo
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticHit
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -92,6 +94,7 @@ internal class ComicLibrarySessionCache {
     var derivedStandaloneLabel: String? = null
     var derivedDismissedContinue: Map<String, Long>? = null
     var derivedIgnoredContinue: Set<String>? = null
+    var derivedSemanticHits: Map<String, ComicSemanticHit>? = null
     var derivedState: DerivedLibraryState? = null
 }
 
@@ -258,8 +261,18 @@ fun ComicLibraryWorkspace(
     var duplicatesDialogOpen by remember { mutableStateOf(false) }
     var metadataBatchProgress by remember { mutableStateOf<ComicMetadataBatchProgress?>(null) }
     var metadataBatchJob by remember { mutableStateOf<Job?>(null) }
+    var semanticIndexJob by remember { mutableStateOf<Job?>(null) }
+    val semanticSettings by SemanticSearchBridge.settingsFlow.collectAsState()
+    val comicSemanticStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
+    val comicSemanticProgress by SemanticSearchBridge.comicIndexProgressFlow.collectAsState()
+    var semanticIncludeInteriorPages by remember(preferences) {
+        mutableStateOf(preferences?.loadSemanticIncludeInteriorPages() ?: false)
+    }
     DisposableEffect(Unit) {
-        onDispose { metadataBatchJob?.cancel() }
+        onDispose {
+            metadataBatchJob?.cancel()
+            semanticIndexJob?.cancel()
+        }
     }
     var externalRefreshMode by remember(preferences) {
         mutableStateOf(preferences?.loadExternalRefreshMode() ?: ComicExternalRefreshMode.ON_OPEN)
@@ -621,6 +634,37 @@ fun ComicLibraryWorkspace(
         }
     }
 
+    val startComicSemanticIndex: (() -> Unit)? = if (semanticSettings.isDesktopEngineSupported) {
+        {
+            semanticIndexJob?.cancel()
+            val itemsSnapshot = comicLibraryItems
+            val entriesMap = externalEntryByUniqueKey
+            val sourcesMap = externalSourceById
+            val includeInteriors = semanticIncludeInteriorPages
+            semanticIndexJob = scope.launch(IoDispatcher) {
+                val inputs = buildComicSemanticSeriesInputs(
+                    items = itemsSnapshot,
+                    standaloneLabel = standaloneOriginLabel,
+                    includeInteriorPages = includeInteriors,
+                    comicOpener = comicOpener,
+                    externalAccess = externalAccess,
+                    externalEntryByUniqueKey = entriesMap,
+                    externalSourceById = sourcesMap,
+                )
+                SemanticSearchBridge.indexComicSeries(
+                    inputs = inputs,
+                    includeInteriorPages = includeInteriors,
+                )
+            }
+        }
+    } else null
+
+    val stopComicSemanticIndex: () -> Unit = {
+        SemanticSearchBridge.cancelComicIndexing()
+        semanticIndexJob?.cancel()
+        semanticIndexJob = null
+    }
+
     val startMetadataEnrich: (() -> Unit)? = if (comicStateRepository != null) {
         {
             metadataBatchJob?.cancel()
@@ -692,6 +736,9 @@ fun ComicLibraryWorkspace(
                             isRunning = false,
                             isFinished = true,
                         )
+                        if (enriched > 0 && SemanticSearchBridge.settingsFlow.value.isTextReady) {
+                            startComicSemanticIndex?.invoke()
+                        }
                     } catch (_: CancellationException) {
                         metadataBatchProgress = progressMutex.withLock {
                             ComicMetadataBatchProgress(
@@ -769,6 +816,16 @@ fun ComicLibraryWorkspace(
             metadataBatchProgress = metadataBatchProgress,
             onStartMetadataEnrich = startMetadataEnrich,
             onStopMetadataEnrich = stopMetadataEnrich,
+            semanticSettings = semanticSettings,
+            comicSemanticStats = comicSemanticStats,
+            comicSemanticProgress = comicSemanticProgress,
+            semanticIncludeInteriorPages = semanticIncludeInteriorPages,
+            onToggleSemanticInteriorPages = { next ->
+                semanticIncludeInteriorPages = next
+                preferences?.saveSemanticIncludeInteriorPages(next)
+            },
+            onStartSemanticIndex = startComicSemanticIndex,
+            onStopSemanticIndex = stopComicSemanticIndex,
             onDismiss = { sourcesDialogOpen = false },
         )
     }

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,10 +30,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +44,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,13 +103,29 @@ import com.melanoxy.noteelus.core.resources.comic_library_volume_number
 import com.melanoxy.noteelus.core.resources.comic_page_count_short
 import com.melanoxy.noteelus.core.resources.comic_progress_page
 import com.melanoxy.noteelus.core.resources.comic_read_badge
+import com.melanoxy.noteelus.core.resources.comic_similar_empty_story
+import com.melanoxy.noteelus.core.resources.comic_similar_empty_visual
+import com.melanoxy.noteelus.core.resources.comic_similar_section_heading
+import com.melanoxy.noteelus.core.resources.comic_similar_tab_authors
+import com.melanoxy.noteelus.core.resources.comic_similar_tab_story
+import com.melanoxy.noteelus.core.resources.comic_similar_tab_visual
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticMode
+import com.melanoxy.noteelus.data.search.semantic.ComicSimilarSeriesResult
+import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import org.jetbrains.compose.resources.stringResource
+
+private enum class SimilarShelfTab {
+    STORY,
+    VISUAL,
+    SAME_AUTHORS,
+}
 
 /**
  * Visual-first Series Detail view backed by [LazyVerticalGrid] so huge series stay smooth while
  * showcasing covers in an atmospheric hero banner and an adaptive cover grid (with a compact
  * List toggle).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ComicSeriesDetailView(
     group: ComicSeriesGroup,
@@ -113,6 +135,9 @@ internal fun ComicSeriesDetailView(
     onOpenComic: (ComicLibraryItem) -> Unit,
     onToggleFavorite: (ComicLibraryItem, Boolean) -> Unit,
     onEditComic: (ComicLibraryItem) -> Unit,
+    allSeriesGroups: List<ComicSeriesGroup> = emptyList(),
+    onSearchTag: ((String) -> Unit)? = null,
+    onOpenSeries: ((ComicSeriesGroup) -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val density = LocalDensity.current
@@ -133,6 +158,46 @@ internal fun ComicSeriesDetailView(
     }
 
     var seriesLayout by remember(group.uniqueKey) { mutableStateOf(ComicLibraryDisplayLayout.GRID) }
+
+    val comicStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
+    val seriesByKey = remember(allSeriesGroups) { allSeriesGroups.associateBy { it.uniqueKey } }
+    val sameAuthors = remember(group.uniqueKey, allSeriesGroups) {
+        findSameAuthorsSeries(group, allSeriesGroups, limit = 12)
+    }
+    var similarStory by remember(group.uniqueKey) { mutableStateOf<List<Pair<ComicSeriesGroup, Float>>>(emptyList()) }
+    var similarVisual by remember(group.uniqueKey) { mutableStateOf<List<Pair<ComicSeriesGroup, Float>>>(emptyList()) }
+    LaunchedEffect(group.uniqueKey, comicStats.textSeriesCount, seriesByKey) {
+        similarStory = if (comicStats.textSeriesCount > 0 && seriesByKey.isNotEmpty()) {
+            SemanticSearchBridge.findSimilarComicSeries(
+                targetSeriesKey = group.uniqueKey,
+                mode = ComicSemanticMode.STORY,
+                limit = 12,
+            ).mapNotNull { res: ComicSimilarSeriesResult ->
+                seriesByKey[res.seriesKey]?.let { it to res.score }
+            }
+        } else {
+            emptyList()
+        }
+    }
+    LaunchedEffect(group.uniqueKey, comicStats.visualSeriesCount, seriesByKey) {
+        similarVisual = if (comicStats.visualSeriesCount > 0 && seriesByKey.isNotEmpty()) {
+            SemanticSearchBridge.findSimilarComicSeries(
+                targetSeriesKey = group.uniqueKey,
+                mode = ComicSemanticMode.VISUAL,
+                limit = 12,
+            ).mapNotNull { res: ComicSimilarSeriesResult ->
+                seriesByKey[res.seriesKey]?.let { it to res.score }
+            }
+        } else {
+            emptyList()
+        }
+    }
+    var selectedSimilarTab by remember(group.uniqueKey) { mutableStateOf<SimilarShelfTab?>(null) }
+    val activeSimilarTab = selectedSimilarTab ?: when {
+        similarStory.isNotEmpty() -> SimilarShelfTab.STORY
+        similarVisual.isNotEmpty() -> SimilarShelfTab.VISUAL
+        else -> SimilarShelfTab.SAME_AUTHORS
+    }
 
     val ctaLabel = when {
         nextItem.readStatus == ComicReadStatus.READING -> {
@@ -370,20 +435,49 @@ internal fun ComicSeriesDetailView(
                                     ),
                                 )
 
-                                val subtitleLine = listOfNotNull(
-                                    meta?.authorsLine?.takeIf(String::isNotBlank),
-                                    meta?.publisher?.takeIf(String::isNotBlank),
-                                    group.yearSpanLabel,
-                                    meta?.genre?.takeIf(String::isNotBlank),
-                                ).distinct().joinToString(" · ")
-                                if (subtitleLine.isNotEmpty()) {
-                                    Text(
-                                        text = subtitleLine,
-                                        color = colors.textMuted,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                                    )
+                                val authorTags = remember(meta?.writer, meta?.penciller) {
+                                    (splitComicMetaTags(meta?.writer) + splitComicMetaTags(meta?.penciller))
+                                        .distinctBy { normalizeComicSearchText(it) }
+                                }
+                                val publisherTag = meta?.publisher?.takeIf(String::isNotBlank)
+                                val genreTags = remember(meta?.genre) { splitComicMetaTags(meta?.genre) }
+                                val yearLabel = group.yearSpanLabel
+                                if (authorTags.isNotEmpty() || publisherTag != null || genreTags.isNotEmpty() || yearLabel != null) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        for (tag in authorTags) {
+                                            ClickableSeriesMetaChip(
+                                                text = tag,
+                                                onClick = onSearchTag?.let { fn -> { fn(tag) } },
+                                            )
+                                        }
+                                        if (publisherTag != null) {
+                                            ClickableSeriesMetaChip(
+                                                text = publisherTag,
+                                                onClick = onSearchTag?.let { fn -> { fn(publisherTag) } },
+                                            )
+                                        }
+                                        if (yearLabel != null) {
+                                            Text(
+                                                text = yearLabel,
+                                                color = colors.textMuted,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                                                modifier = Modifier.align(Alignment.CenterVertically).padding(horizontal = 2.dp),
+                                            )
+                                        }
+                                        for (gTag in genreTags) {
+                                            ClickableSeriesMetaChip(
+                                                text = gTag,
+                                                accentStyle = true,
+                                                onClick = onSearchTag?.let { fn -> { fn(gTag) } },
+                                            )
+                                        }
+                                    }
                                 }
 
                                 val summary = meta?.summary?.takeIf(String::isNotBlank)
@@ -667,7 +761,228 @@ internal fun ComicSeriesDetailView(
                     )
                 }
             }
+
+            // "Dans le même esprit" recommendation shelf (Story / Art Style / Same Authors)
+            val showSimilarShelf = onOpenSeries != null &&
+                (sameAuthors.isNotEmpty() || comicStats.hasAnyVectors || similarStory.isNotEmpty() || similarVisual.isNotEmpty())
+            if (showSimilarShelf) {
+                item(
+                    key = "series_similar_shelf",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_similar_section_heading).uppercase(),
+                                color = colors.textMuted,
+                                style = NoteeStyle().copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.7.sp,
+                                ),
+                            )
+                            val tabs = buildList {
+                                if (similarStory.isNotEmpty() || comicStats.textSeriesCount > 0) {
+                                    add(SimilarShelfTab.STORY to Res.string.comic_similar_tab_story)
+                                }
+                                if (similarVisual.isNotEmpty() || comicStats.visualSeriesCount > 0) {
+                                    add(SimilarShelfTab.VISUAL to Res.string.comic_similar_tab_visual)
+                                }
+                                if (sameAuthors.isNotEmpty()) {
+                                    add(SimilarShelfTab.SAME_AUTHORS to Res.string.comic_similar_tab_authors)
+                                }
+                            }
+                            if (tabs.size > 1) {
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    for ((tab, labelRes) in tabs) {
+                                        val selected = activeSimilarTab == tab
+                                        val tabShape = RoundedCornerShape(999.dp)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(tabShape)
+                                                .background(
+                                                    if (selected) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                                                    else colors.insetBg,
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (selected) colors.accent.copy(alpha = 0.50f) else colors.cardBorder,
+                                                    tabShape,
+                                                )
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .clickable(role = Role.Tab) { selectedSimilarTab = tab }
+                                                .padding(horizontal = 11.dp, vertical = 5.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(labelRes),
+                                                color = if (selected) colors.accent else colors.textMuted,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        val shownCards: List<Pair<ComicSeriesGroup, Float?>> = when (activeSimilarTab) {
+                            SimilarShelfTab.STORY -> similarStory.map { it.first to it.second }
+                            SimilarShelfTab.VISUAL -> similarVisual.map { it.first to it.second }
+                            SimilarShelfTab.SAME_AUTHORS -> sameAuthors.map { it to null }
+                        }
+
+                        if (shownCards.isEmpty()) {
+                            val emptyMsgRes = if (activeSimilarTab == SimilarShelfTab.VISUAL) {
+                                Res.string.comic_similar_empty_visual
+                            } else {
+                                Res.string.comic_similar_empty_story
+                            }
+                            Text(
+                                text = stringResource(emptyMsgRes),
+                                color = colors.textMuted,
+                                style = NoteeStyle().copy(fontSize = 12.sp),
+                            )
+                        } else {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                contentPadding = PaddingValues(vertical = 4.dp),
+                            ) {
+                                lazyRowItems(shownCards, key = { (sg, _) -> "sim_${activeSimilarTab.name}_${sg.uniqueKey}" }) { (sg, score) ->
+                                    SimilarSeriesMiniCard(
+                                        group = sg,
+                                        similarityScore = score,
+                                        loadCover = loadCover,
+                                        onClick = { onOpenSeries(sg) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun ClickableSeriesMetaChip(
+    text: String,
+    accentStyle: Boolean = false,
+    onClick: (() -> Unit)?,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(999.dp)
+    val bg = when {
+        accentStyle -> colors.accent.copy(alpha = if (colors.isDark) 0.18f else 0.11f)
+        colors.isDark -> Color.White.copy(alpha = 0.09f)
+        else -> Color.Black.copy(alpha = 0.05f)
+    }
+    val border = when {
+        accentStyle -> colors.accent.copy(alpha = 0.35f)
+        colors.isDark -> Color.White.copy(alpha = 0.10f)
+        else -> Color.Black.copy(alpha = 0.06f)
+    }
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, border, shape)
+            .then(
+                if (onClick != null) {
+                    Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button, onClick = onClick)
+                } else Modifier,
+            )
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            color = if (accentStyle) colors.accent else colors.text,
+            maxLines = 1,
+            softWrap = false,
+            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+        )
+    }
+}
+
+@Composable
+private fun SimilarSeriesMiniCard(
+    group: ComicSeriesGroup,
+    similarityScore: Float?,
+    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+    onClick: () -> Unit,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(6.dp)
+    Column(
+        modifier = Modifier
+            .width(116.dp)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .softCardShadow(cornerRadius = 6.dp, isDark = colors.isDark, hoverFraction = 0.1f, alphaScale = 0.75f)
+                .clip(shape),
+        ) {
+            ComicCoverArtBox(
+                item = group.leadItem,
+                loadCover = loadCover,
+                widthPx = 220,
+                cornerRadius = 6.dp,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (similarityScore != null) {
+                val pct = (similarityScore * 100f).toInt().coerceIn(1, 99)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                ) {
+                    Text(
+                        text = "$pct%",
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(1.dp, colors.cardBorder.copy(alpha = 0.65f), shape),
+            )
+        }
+        Text(
+            text = cleanComicDisplayTitle(group.seriesName),
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+        )
     }
 }
 

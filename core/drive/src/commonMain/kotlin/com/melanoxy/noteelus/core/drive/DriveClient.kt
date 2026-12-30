@@ -80,6 +80,8 @@ const val DRIVE_COMICS_CATALOG_FILE_NAME = "comics-catalog.json"
 const val DRIVE_COMICS_CATALOG_HASH = "catalogHash"
 const val DRIVE_KIND_SEMANTIC_INDEX = "semantic-index"
 const val DRIVE_SEMANTIC_INDEX_FILE_NAME = "semantic-index.nidx"
+const val DRIVE_KIND_COMIC_SEMANTIC_INDEX = "comic-semantic-index"
+const val DRIVE_COMIC_SEMANTIC_INDEX_FILE_NAME = "comic-semantic-index.nidx"
 const val DRIVE_KIND_SEALED_SEMANTIC_INDEX = "sealed-semantic-index"
 const val DRIVE_SEALED_SEMANTIC_INDEX_FILE_NAME = "sealed-semantic-index.nidx"
 const val DRIVE_UUID = "uuid"
@@ -341,6 +343,9 @@ class DriveClient(
 
     suspend fun listSemanticIndexFiles(spaceFolderId: String): List<DriveFile> =
         list("'$spaceFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEMANTIC_INDEX' } and trashed = false")
+
+    suspend fun listComicSemanticIndexFiles(parentFolderId: String): List<DriveFile> =
+        list("'$parentFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_COMIC_SEMANTIC_INDEX' } and trashed = false")
 
     suspend fun listSealedSemanticIndexFiles(containerFolderId: String): List<DriveFile> =
         list("'$containerFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_SEMANTIC_INDEX' } and trashed = false")

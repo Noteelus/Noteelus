@@ -51,6 +51,10 @@ data class AgendaSemanticScores(
 
 interface SemanticSearchService {
     val settingsFlow: StateFlow<SemanticSettingsSnapshot>
+    val comicIndexProgressFlow: StateFlow<ComicSemanticIndexProgress>
+        get() = MutableStateFlow(ComicSemanticIndexProgress())
+    val comicStatsFlow: StateFlow<ComicSemanticStats>
+        get() = MutableStateFlow(ComicSemanticStats())
 
     suspend fun searchNotesAndFiles(
         query: String,
@@ -98,6 +102,25 @@ interface SemanticSearchService {
         minScore: Float = 0.60f,
         limitPerKind: Int = 8,
     ): AgendaSemanticScores = AgendaSemanticScores()
+
+    suspend fun indexComicSeries(
+        inputs: List<ComicSemanticSeriesInput>,
+        includeInteriorPages: Boolean = false,
+    ) {}
+
+    fun cancelComicIndexing() {}
+
+    suspend fun searchComicSeries(
+        query: String,
+        mode: ComicSemanticMode = ComicSemanticMode.ALL,
+        limit: Int = 40,
+    ): Map<String, ComicSemanticHit> = emptyMap()
+
+    suspend fun findSimilarComicSeries(
+        targetSeriesKey: String,
+        mode: ComicSemanticMode = ComicSemanticMode.STORY,
+        limit: Int = 12,
+    ): List<ComicSimilarSeriesResult> = emptyList()
 }
 
 interface SemanticController {
@@ -124,6 +147,12 @@ object SemanticSearchBridge {
     private val _settings = MutableStateFlow(SemanticSettingsSnapshot())
     val settingsFlow: StateFlow<SemanticSettingsSnapshot> = _settings.asStateFlow()
 
+    private val _comicIndexProgress = MutableStateFlow(ComicSemanticIndexProgress())
+    val comicIndexProgressFlow: StateFlow<ComicSemanticIndexProgress> = _comicIndexProgress.asStateFlow()
+
+    private val _comicStats = MutableStateFlow(ComicSemanticStats())
+    val comicStatsFlow: StateFlow<ComicSemanticStats> = _comicStats.asStateFlow()
+
     @Volatile
     var controller: SemanticController? = null
         private set
@@ -136,10 +165,20 @@ object SemanticSearchBridge {
         this.service = service
         this.controller = controller
         _settings.value = service.settingsFlow.value
+        _comicIndexProgress.value = service.comicIndexProgressFlow.value
+        _comicStats.value = service.comicStatsFlow.value
     }
 
     fun update(snapshot: SemanticSettingsSnapshot) {
         _settings.value = snapshot
+    }
+
+    fun updateComicProgress(progress: ComicSemanticIndexProgress) {
+        _comicIndexProgress.value = progress
+    }
+
+    fun updateComicStats(stats: ComicSemanticStats) {
+        _comicStats.value = stats
     }
 
     fun detach(service: SemanticSearchService) {
@@ -147,6 +186,8 @@ object SemanticSearchBridge {
             this.service = NoOpSemanticSearchService
             this.controller = null
             _settings.value = SemanticSettingsSnapshot()
+            _comicIndexProgress.value = ComicSemanticIndexProgress()
+            _comicStats.value = ComicSemanticStats()
         }
     }
 
@@ -205,4 +246,23 @@ object SemanticSearchBridge {
         minScore = minScore,
         limitPerKind = limitPerKind,
     )
+
+    suspend fun indexComicSeries(
+        inputs: List<ComicSemanticSeriesInput>,
+        includeInteriorPages: Boolean = false,
+    ) = service.indexComicSeries(inputs, includeInteriorPages)
+
+    fun cancelComicIndexing() = service.cancelComicIndexing()
+
+    suspend fun searchComicSeries(
+        query: String,
+        mode: ComicSemanticMode = ComicSemanticMode.ALL,
+        limit: Int = 40,
+    ): Map<String, ComicSemanticHit> = service.searchComicSeries(query, mode, limit)
+
+    suspend fun findSimilarComicSeries(
+        targetSeriesKey: String,
+        mode: ComicSemanticMode = ComicSemanticMode.STORY,
+        limit: Int = 12,
+    ): List<ComicSimilarSeriesResult> = service.findSimilarComicSeries(targetSeriesKey, mode, limit)
 }

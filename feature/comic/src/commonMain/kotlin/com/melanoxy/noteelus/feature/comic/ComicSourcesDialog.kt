@@ -78,6 +78,21 @@ import com.melanoxy.noteelus.core.resources.comic_metadata_batch_progress
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_section_title
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_start
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_stop
+import com.melanoxy.noteelus.core.resources.comic_semantic_index_progress
+import com.melanoxy.noteelus.core.resources.comic_semantic_index_reindex
+import com.melanoxy.noteelus.core.resources.comic_semantic_index_start
+import com.melanoxy.noteelus.core.resources.comic_semantic_index_stop
+import com.melanoxy.noteelus.core.resources.comic_semantic_interior_pages_toggle
+import com.melanoxy.noteelus.core.resources.comic_semantic_mobile_hint
+import com.melanoxy.noteelus.core.resources.comic_semantic_model_not_ready
+import com.melanoxy.noteelus.core.resources.comic_semantic_section_hint
+import com.melanoxy.noteelus.core.resources.comic_semantic_section_title
+import com.melanoxy.noteelus.core.resources.comic_semantic_status_counts
+import com.melanoxy.noteelus.core.resources.comic_semantic_status_empty
+import com.melanoxy.noteelus.core.resources.comic_semantic_status_synced
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticIndexProgress
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticStats
+import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_cloud_catalog_subtitle
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
@@ -128,6 +143,13 @@ internal fun ComicSourcesDialog(
     metadataBatchProgress: ComicMetadataBatchProgress? = null,
     onStartMetadataEnrich: (() -> Unit)? = null,
     onStopMetadataEnrich: (() -> Unit)? = null,
+    semanticSettings: SemanticSettingsSnapshot = SemanticSettingsSnapshot(),
+    comicSemanticStats: ComicSemanticStats = ComicSemanticStats(),
+    comicSemanticProgress: ComicSemanticIndexProgress = ComicSemanticIndexProgress(),
+    semanticIncludeInteriorPages: Boolean = false,
+    onToggleSemanticInteriorPages: ((Boolean) -> Unit)? = null,
+    onStartSemanticIndex: (() -> Unit)? = null,
+    onStopSemanticIndex: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -467,6 +489,162 @@ internal fun ComicSourcesDialog(
                                 color = colors.accent,
                                 trackColor = colors.cardBorder,
                                 modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                // 2b. Comic semantic search card (Story / Art Style / Drive Sync)
+                run {
+                    val semShape = RoundedCornerShape(12.dp)
+                    val semRunning = comicSemanticProgress.isRunning
+                    val isDesktop = semanticSettings.isDesktopEngineSupported
+                    val textReady = semanticSettings.isTextReady
+                    val visionReady = semanticSettings.visionEnabled && semanticSettings.isVisionReady
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(semShape)
+                            .background(colors.insetBg)
+                            .border(
+                                1.dp,
+                                if (semRunning) colors.accent.copy(alpha = 0.45f) else colors.cardBorder,
+                                semShape,
+                            )
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_semantic_section_title),
+                                    color = colors.text,
+                                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                                )
+                                val statusMsg = when {
+                                    semRunning -> stringResource(
+                                        Res.string.comic_semantic_index_progress,
+                                        comicSemanticProgress.processed,
+                                        comicSemanticProgress.total,
+                                    )
+                                    !isDesktop && comicSemanticStats.hasAnyVectors -> stringResource(
+                                        Res.string.comic_semantic_status_synced,
+                                        comicSemanticStats.textSeriesCount,
+                                        comicSemanticStats.visualSeriesCount,
+                                    )
+                                    !isDesktop -> stringResource(Res.string.comic_semantic_mobile_hint)
+                                    !textReady -> stringResource(Res.string.comic_semantic_model_not_ready)
+                                    comicSemanticStats.hasAnyVectors -> stringResource(
+                                        Res.string.comic_semantic_status_counts,
+                                        comicSemanticStats.textSeriesCount,
+                                        comicSemanticStats.visualSeriesCount,
+                                    )
+                                    else -> stringResource(Res.string.comic_semantic_status_empty)
+                                }
+                                Text(
+                                    text = statusMsg,
+                                    color = if (semRunning) colors.accent else colors.textMuted,
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
+                                )
+                            }
+                            if (isDesktop && textReady) {
+                                if (semRunning && onStopSemanticIndex != null) {
+                                    OutlinedButton(
+                                        onClick = onStopSemanticIndex,
+                                        shape = RoundedCornerShape(CornerShapeInSize),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.comic_semantic_index_stop),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                } else if (onStartSemanticIndex != null) {
+                                    OutlinedButton(
+                                        onClick = onStartSemanticIndex,
+                                        shape = RoundedCornerShape(CornerShapeInSize),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                if (comicSemanticStats.hasAnyVectors) {
+                                                    Res.string.comic_semantic_index_reindex
+                                                } else {
+                                                    Res.string.comic_semantic_index_start
+                                                },
+                                            ),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (semRunning) {
+                            val frac = if (comicSemanticProgress.total > 0) {
+                                (comicSemanticProgress.processed.toFloat() / comicSemanticProgress.total.toFloat()).coerceIn(0f, 1f)
+                            } else 0f
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                color = colors.accent,
+                                trackColor = colors.cardBorder,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            comicSemanticProgress.currentLabel?.let { label ->
+                                Text(
+                                    text = label,
+                                    color = colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(fontSize = 11.sp),
+                                )
+                            }
+                        } else if (isDesktop && textReady && visionReady && onToggleSemanticInteriorPages != null) {
+                            val pillShape = RoundedCornerShape(999.dp)
+                            val pillBg = if (semanticIncludeInteriorPages) {
+                                colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                            } else {
+                                colors.cardBg
+                            }
+                            val pillBorder = if (semanticIncludeInteriorPages) {
+                                colors.accent.copy(alpha = 0.50f)
+                            } else {
+                                colors.cardBorder
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(pillBg)
+                                    .border(1.dp, pillBorder, pillShape)
+                                    .clickable(role = Role.Checkbox) {
+                                        onToggleSemanticInteriorPages(!semanticIncludeInteriorPages)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_semantic_interior_pages_toggle),
+                                    color = if (semanticIncludeInteriorPages) colors.accent else colors.textMuted,
+                                    style = NoteeStyle().copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = if (semanticIncludeInteriorPages) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = stringResource(Res.string.comic_semantic_section_hint),
+                                color = colors.textMuted,
+                                style = NoteeStyle().copy(fontSize = 11.sp),
                             )
                         }
                     }
