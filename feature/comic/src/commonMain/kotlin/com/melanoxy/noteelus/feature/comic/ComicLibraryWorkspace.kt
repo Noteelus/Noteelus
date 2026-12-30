@@ -46,6 +46,7 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -709,6 +710,7 @@ fun ComicLibraryWorkspace(
                     var nextIndex = 0
                     var processed = 0
                     var enriched = 0
+                    var consecutiveOffline = 0
                     var dirtyChecked = false
                     try {
                         coroutineScope {
@@ -717,22 +719,21 @@ fun ComicLibraryWorkspace(
                                 launch {
                                     while (true) {
                                         val target = stateMutex.withLock {
-                                            if (nextIndex >= total) null else targets[nextIndex++]
+                                            if (nextIndex >= total || consecutiveOffline >= 3) null else targets[nextIndex++]
                                         } ?: break
-                                        var lookupSucceeded = false
-                                        val candidates = try {
-                                            val res = metadataLookup.searchFrench(
+                                        val lookupResult = try {
+                                            metadataLookup.searchFrenchWithStatus(
                                                 rawQuery = target.query,
                                                 seriesHint = target.seriesName,
                                                 issueHint = null,
                                             )
-                                            lookupSucceeded = true
-                                            res
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
                                         } catch (_: Exception) {
-                                            emptyList()
+                                            ComicMetadataLookupResult(emptyList(), hadAnyOnlineResponse = false)
                                         }
+                                        val lookupSucceeded = lookupResult.hadAnyOnlineResponse
+                                        val candidates = lookupResult.candidates
                                         val best = if (lookupSucceeded) {
                                             pickBestAutoMetadataCandidate(target.seriesName, candidates)
                                         } else null
@@ -760,9 +761,14 @@ fun ComicLibraryWorkspace(
                                         val persistSnapshot = stateMutex.withLock {
                                             processed++
                                             if (updated) enriched++
-                                            if (lookupSucceeded && target.checkedKey.isNotEmpty()) {
-                                                workingChecked += target.checkedKey
-                                                dirtyChecked = true
+                                            if (lookupSucceeded) {
+                                                consecutiveOffline = 0
+                                                if (target.checkedKey.isNotEmpty()) {
+                                                    workingChecked += target.checkedKey
+                                                    dirtyChecked = true
+                                                }
+                                            } else {
+                                                consecutiveOffline++
                                             }
                                             metadataBatchProgress = ComicMetadataBatchProgress(
                                                 processed = processed,
@@ -806,15 +812,17 @@ fun ComicLibraryWorkspace(
                             )
                         }
                     } finally {
-                        val finalSnapshot = stateMutex.withLock {
-                            if (dirtyChecked) {
-                                dirtyChecked = false
-                                workingChecked.toSet()
-                            } else null
-                        }
-                        if (finalSnapshot != null) {
-                            checkedMetadataSeries = finalSnapshot
-                            preferences?.saveMetadataCheckedSeries(finalSnapshot)
+                        withContext(NonCancellable) {
+                            val finalSnapshot = stateMutex.withLock {
+                                if (dirtyChecked) {
+                                    dirtyChecked = false
+                                    workingChecked.toSet()
+                                } else null
+                            }
+                            if (finalSnapshot != null) {
+                                checkedMetadataSeries = finalSnapshot
+                                preferences?.saveMetadataCheckedSeries(finalSnapshot)
+                            }
                         }
                     }
                 }

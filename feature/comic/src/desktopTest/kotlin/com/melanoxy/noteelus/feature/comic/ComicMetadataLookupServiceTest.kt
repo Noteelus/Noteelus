@@ -320,4 +320,18 @@ class ComicMetadataLookupServiceTest {
         assertEquals("BD et mangas", item.genre)
         assertEquals("Derniers nés des laboratoires Tomorrow Foundation.Deux robots immortels.", item.summary)
     }
+
+    @Test
+    fun distinguishesOfflineFailureFromEmptyOnlineSearch() = runTest {
+        val offline = ComicMetadataLookupService(FakeApiFetcher { NoteeApiFetch.NoNetwork })
+            .searchFrenchWithStatus("Thorgal")
+        assertTrue(!offline.hadAnyOnlineResponse)
+        assertTrue(offline.candidates.isEmpty())
+
+        val onlineEmpty = ComicMetadataLookupService(
+            FakeApiFetcher { NoteeApiFetch.Answer("""{"data":[],"query":{"pages":{}},"results":[],"items":[]}""") },
+        ).searchFrenchWithStatus("CompletelyUnknownComicXYZ")
+        assertTrue(onlineEmpty.hadAnyOnlineResponse)
+        assertTrue(onlineEmpty.candidates.isEmpty())
+    }
 }

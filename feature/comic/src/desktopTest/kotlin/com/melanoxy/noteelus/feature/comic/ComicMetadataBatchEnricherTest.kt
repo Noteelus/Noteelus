@@ -186,5 +186,18 @@ class ComicMetadataBatchEnricherTest {
         val dedupedTargets = selectSeriesNeedingMetadata(variantItems, "Standalone")
         assertEquals(1, dedupedTargets.size)
         assertEquals("Gaston", dedupedTargets.single().query)
+
+        // Generic non-series folders and 1-char names are skipped without network calls.
+        val genericItems = listOf(
+            comic("gen-1", "Bonus 01.cbz", series = "Bonus"),
+            comic("gen-2", "HS 01.cbz", series = "Hors série"),
+            comic("gen-3", "Art 01.cbz", series = "Artbooks"),
+            comic("gen-4", "G 01.cbz", series = "Goodies"),
+            comic("gen-5", "ST 01.cbz", series = "ScanTrad"),
+            comic("gen-6", "C1 01.cbz", series = "Cycle 1"),
+            comic("gen-7", "s 01.cbz", series = "s"),
+            comic("real-1", "Thorgal T01.cbz", series = "Thorgal"),
+        )
+        assertEquals(listOf("Thorgal"), selectSeriesNeedingMetadata(genericItems, "Standalone").map { it.seriesName })
     }
 }

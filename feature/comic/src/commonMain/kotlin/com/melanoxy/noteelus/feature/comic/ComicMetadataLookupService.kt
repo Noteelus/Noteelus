@@ -97,25 +97,51 @@ fun buildComicLookupQuery(item: ComicLibraryItem): String {
  *
  * All remote payloads are treated strictly as untrusted data and sanitized before returning.
  */
+data class ComicMetadataLookupResult(
+    val candidates: List<ComicMetadataCandidate>,
+    val hadAnyOnlineResponse: Boolean,
+)
+
+private data class FetchOutcome(
+    val text: String?,
+    val reachedServer: Boolean,
+)
+
+private data class ProviderResult(
+    val candidates: List<ComicMetadataCandidate>,
+    val reachedServer: Boolean,
+)
+
 class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
 
     suspend fun searchFrench(
         rawQuery: String,
         seriesHint: String? = null,
         issueHint: String? = null,
-    ): List<ComicMetadataCandidate> {
+    ): List<ComicMetadataCandidate> =
+        searchFrenchWithStatus(rawQuery, seriesHint, issueHint).candidates
+
+    suspend fun searchFrenchWithStatus(
+        rawQuery: String,
+        seriesHint: String? = null,
+        issueHint: String? = null,
+    ): ComicMetadataLookupResult {
         val cleanedQuery = normalizeLookupQuery(rawQuery)
-        if (cleanedQuery.isEmpty()) return emptyList()
+        if (cleanedQuery.isEmpty()) return ComicMetadataLookupResult(emptyList(), hadAnyOnlineResponse = true)
         val wikiQuery = normalizeLookupQuery(
             seriesHint?.takeIf { it.isNotBlank() } ?: cleanedQuery,
         )
 
-        val (bnfHits, mangaDexHits, wikiHits) = coroutineScope {
+        val (bnfRes, mangaDexRes, wikiRes) = coroutineScope {
             val bnfDeferred = async { searchBnf(cleanedQuery) }
             val mangaDeferred = async { searchMangaDex(wikiQuery.ifEmpty { cleanedQuery }) }
             val wikiDeferred = async { searchWikipediaFr(wikiQuery.ifEmpty { cleanedQuery }) }
             Triple(bnfDeferred.await(), mangaDeferred.await(), wikiDeferred.await())
         }
+        val bnfHits = bnfRes.candidates
+        val mangaDexHits = mangaDexRes.candidates
+        val wikiHits = wikiRes.candidates
+        var anyOnline = bnfRes.reachedServer || mangaDexRes.reachedServer || wikiRes.reachedServer
 
         // Cross-enrich summary-less BnF entries from matching Wikipedia FR intros.
         var enrichedBnf = crossEnrichSummaries(bnfHits, wikiHits)
@@ -135,12 +161,23 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
                 val wikiEnDeferred = async { searchWikipediaEn(fallbackQuery) }
                 val olDeferred = async { searchOpenLibrary(cleanedQuery) }
                 val jikanDeferred = if (needsMangaFallback) async { searchJikan(fallbackQuery) } else null
+                val appleRes = appleDeferred.await()
+                val gbRes = gbDeferred.await()
+                val wikiEnRes = wikiEnDeferred.await()
+                val olRes = olDeferred.await()
+                val jikanRes = jikanDeferred?.await()
+                anyOnline = anyOnline ||
+                    appleRes.reachedServer ||
+                    gbRes.reachedServer ||
+                    wikiEnRes.reachedServer ||
+                    olRes.reachedServer ||
+                    (jikanRes?.reachedServer == true)
                 FallbackBatch(
-                    appleBooks = appleDeferred.await(),
-                    googleBooks = gbDeferred.await(),
-                    wikiEn = wikiEnDeferred.await(),
-                    openLibrary = olDeferred.await(),
-                    jikan = jikanDeferred?.await().orEmpty(),
+                    appleBooks = appleRes.candidates,
+                    googleBooks = gbRes.candidates,
+                    wikiEn = wikiEnRes.candidates,
+                    openLibrary = olRes.candidates,
+                    jikan = jikanRes?.candidates.orEmpty(),
                 )
             }
             if (batch.wikiEn.isNotEmpty() || batch.appleBooks.isNotEmpty()) {
@@ -182,129 +219,139 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
             }
             if (deduped.size >= MAX_CANDIDATES) break
         }
-        return deduped.values.toList()
+        return ComicMetadataLookupResult(deduped.values.toList(), hadAnyOnlineResponse = anyOnline)
     }
 
-    private suspend fun searchBnf(query: String): List<ComicMetadataCandidate> {
+    private suspend fun searchBnf(query: String): ProviderResult {
         val safeCql = query.replace("\"", " ").replace(MULTI_SPACE_REGEX, " ").trim()
-        if (safeCql.isEmpty()) return emptyList()
+        if (safeCql.isEmpty()) return ProviderResult(emptyList(), reachedServer = true)
 
         val bdQuery = """bib.anywhere all "$safeCql" and bib.subject all "bande dessinee""""
-        val primaryXml = fetchText(
+        val primaryOut = fetchOutcome(
             name = "bnf_sru",
             host = "catalogue.bnf.fr",
             url = "https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcxchange&maximumRecords=8&query=${urlEncode(bdQuery)}",
         )
-        val primary = primaryXml?.let(::parseBnfSruXml).orEmpty()
-        if (primary.isNotEmpty()) return primary
+        val primary = primaryOut.text?.let(::parseBnfSruXml).orEmpty()
+        if (primary.isNotEmpty()) return ProviderResult(primary, reachedServer = true)
 
         val fallbackQuery = """bib.anywhere all "$safeCql""""
-        val fallbackXml = fetchText(
+        val fallbackOut = fetchOutcome(
             name = "bnf_sru_fallback",
             host = "catalogue.bnf.fr",
             url = "https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcxchange&maximumRecords=8&query=${urlEncode(fallbackQuery)}",
         )
-        return fallbackXml?.let(::parseBnfSruXml).orEmpty()
+        return ProviderResult(
+            fallbackOut.text?.let(::parseBnfSruXml).orEmpty(),
+            reachedServer = primaryOut.reachedServer || fallbackOut.reachedServer,
+        )
     }
 
-    private suspend fun searchMangaDex(query: String): List<ComicMetadataCandidate> {
-        val raw = fetchText(
+    private suspend fun searchMangaDex(query: String): ProviderResult {
+        val out = fetchOutcome(
             name = "mangadex_search",
             host = "api.mangadex.org",
             url = "https://api.mangadex.org/manga?title=${urlEncode(query)}&limit=5&includes[]=author&includes[]=artist&order[relevance]=desc",
-        ) ?: return emptyList()
-        return parseMangaDexJson(raw)
+        )
+        return ProviderResult(out.text?.let(::parseMangaDexJson).orEmpty(), reachedServer = out.reachedServer)
     }
 
-    private suspend fun searchWikipediaFr(query: String): List<ComicMetadataCandidate> {
-        val raw = fetchText(
+    private suspend fun searchWikipediaFr(query: String): ProviderResult {
+        val primaryOut = fetchOutcome(
             name = "wikipedia_fr_search",
             host = "fr.wikipedia.org",
             url = "https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode("$query bande dessinée")}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
             headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
-        ) ?: return emptyList()
-        val parsed = parseWikipediaFrJson(raw, query)
-        if (parsed.isNotEmpty()) return parsed
+        )
+        val parsed = primaryOut.text?.let { parseWikipediaFrJson(it, query) }.orEmpty()
+        if (parsed.isNotEmpty()) return ProviderResult(parsed, reachedServer = true)
 
-        val fallbackRaw = fetchText(
+        val fallbackOut = fetchOutcome(
             name = "wikipedia_fr_fallback",
             host = "fr.wikipedia.org",
             url = "https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode(query)}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
             headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
-        ) ?: return emptyList()
-        return parseWikipediaFrJson(fallbackRaw, query)
+        )
+        return ProviderResult(
+            fallbackOut.text?.let { parseWikipediaFrJson(it, query) }.orEmpty(),
+            reachedServer = primaryOut.reachedServer || fallbackOut.reachedServer,
+        )
     }
 
-    private suspend fun searchWikipediaEn(query: String): List<ComicMetadataCandidate> {
-        val raw = fetchText(
+    private suspend fun searchWikipediaEn(query: String): ProviderResult {
+        val primaryOut = fetchOutcome(
             name = "wikipedia_en_search",
             host = "en.wikipedia.org",
             url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode("$query comic")}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
             headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
-        ) ?: return emptyList()
-        val parsed = parseWikipediaEnJson(raw, query)
-        if (parsed.isNotEmpty()) return parsed
+        )
+        val parsed = primaryOut.text?.let { parseWikipediaEnJson(it, query) }.orEmpty()
+        if (parsed.isNotEmpty()) return ProviderResult(parsed, reachedServer = true)
 
-        val fallbackRaw = fetchText(
+        val fallbackOut = fetchOutcome(
             name = "wikipedia_en_fallback",
             host = "en.wikipedia.org",
             url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode(query)}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
             headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
-        ) ?: return emptyList()
-        return parseWikipediaEnJson(fallbackRaw, query)
+        )
+        return ProviderResult(
+            fallbackOut.text?.let { parseWikipediaEnJson(it, query) }.orEmpty(),
+            reachedServer = primaryOut.reachedServer || fallbackOut.reachedServer,
+        )
     }
 
-    private suspend fun searchAppleBooks(query: String): List<ComicMetadataCandidate> {
-        val raw = fetchText(
+    private suspend fun searchAppleBooks(query: String): ProviderResult {
+        val out = fetchOutcome(
             name = "apple_books_search",
             host = "itunes.apple.com",
             url = "https://itunes.apple.com/search?media=ebook&country=fr&limit=5&term=${urlEncode(query)}",
-        ) ?: return emptyList()
-        return parseAppleBooksJson(raw)
+        )
+        return ProviderResult(out.text?.let(::parseAppleBooksJson).orEmpty(), reachedServer = out.reachedServer)
     }
 
-    private suspend fun searchGoogleBooks(query: String): List<ComicMetadataCandidate> {
-        val raw = fetchText(
+    private suspend fun searchGoogleBooks(query: String): ProviderResult {
+        val out = fetchOutcome(
             name = "google_books_search",
             host = "www.googleapis.com",
             url = "https://www.googleapis.com/books/v1/volumes?q=${urlEncode(query)}&maxResults=5&printType=books",
-        ) ?: return emptyList()
-        return parseGoogleBooksJson(raw)
+        )
+        return ProviderResult(out.text?.let(::parseGoogleBooksJson).orEmpty(), reachedServer = out.reachedServer)
     }
 
-    private suspend fun searchJikan(query: String): List<ComicMetadataCandidate> {
-        val raw = fetchText(
+    private suspend fun searchJikan(query: String): ProviderResult {
+        val out = fetchOutcome(
             name = "jikan_manga_search",
             host = "api.jikan.moe",
             url = "https://api.jikan.moe/v4/manga?q=${urlEncode(query)}&limit=5&sfw=true",
-        ) ?: return emptyList()
-        return parseJikanJson(raw)
+        )
+        return ProviderResult(out.text?.let(::parseJikanJson).orEmpty(), reachedServer = out.reachedServer)
     }
 
-    private suspend fun searchOpenLibrary(query: String): List<ComicMetadataCandidate> {
-        val raw = fetchText(
+    private suspend fun searchOpenLibrary(query: String): ProviderResult {
+        val out = fetchOutcome(
             name = "openlibrary_search",
             host = "openlibrary.org",
             url = "https://openlibrary.org/search.json?q=${urlEncode(query)}&limit=5&fields=title,author_name,publisher,first_publish_year,subject",
-        ) ?: return emptyList()
-        return parseOpenLibraryJson(raw)
+        )
+        return ProviderResult(out.text?.let(::parseOpenLibraryJson).orEmpty(), reachedServer = out.reachedServer)
     }
 
-    private suspend fun fetchText(
+    private suspend fun fetchOutcome(
         name: String,
         host: String,
         url: String,
         headers: List<Pair<String, String>> = emptyList(),
-    ): String? {
+    ): FetchOutcome {
         return try {
             when (val res = fetcher.get(NoteeApiRequest(name = name, host = host, url = url, headers = headers))) {
-                is NoteeApiFetch.Answer -> res.text
-                is NoteeApiFetch.HttpError, NoteeApiFetch.NoAnswer, NoteeApiFetch.NoNetwork -> null
+                is NoteeApiFetch.Answer -> FetchOutcome(res.text, reachedServer = true)
+                is NoteeApiFetch.HttpError -> FetchOutcome(null, reachedServer = true)
+                NoteeApiFetch.NoAnswer, NoteeApiFetch.NoNetwork -> FetchOutcome(null, reachedServer = false)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
-            null
+            FetchOutcome(null, reachedServer = false)
         }
     }
 }

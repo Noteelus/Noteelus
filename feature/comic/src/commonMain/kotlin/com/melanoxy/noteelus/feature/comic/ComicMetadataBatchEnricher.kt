@@ -143,6 +143,14 @@ internal fun cleanSeriesNameForLookup(raw: String): String {
     return finalCleaned.ifBlank { cleanComicDisplayTitle(raw) }
 }
 
+private val GENERIC_NON_SERIES_KEYS = setOf(
+    "bonus", "hors serie", "hs", "artbook", "artbooks", "goodies", "compil",
+    "compilation", "bd compilation adulte", "mags", "pub", "scantrad",
+    "autres editions", "divers", "inclassables", "one shot", "collection",
+    "simple edition", "format a l italienne", "histoire courte",
+    "cycle 1", "cycle 2", "cycle 3", "pack",
+)
+
 internal fun comicMetadataCheckedKey(seriesName: String): String =
     normalizeComicSearchText(cleanSeriesNameForLookup(seriesName))
 
@@ -183,11 +191,10 @@ internal fun selectSeriesNeedingMetadata(
             (!merged?.authorsLine.isNullOrBlank() && !merged.publisher.isNullOrBlank())
         if (isAlreadyCovered) continue
         val checkedKey = comicMetadataCheckedKey(group.seriesName)
-        if (checkedKey.isNotEmpty()) {
-            if (checkedKey in coveredCleanedKeys) continue
-            if (checkedKey in alreadyCheckedKeys) continue
-            if (!seenTargetKeys.add(checkedKey)) continue
-        }
+        if (checkedKey.length < 2 || checkedKey in GENERIC_NON_SERIES_KEYS) continue
+        if (checkedKey in coveredCleanedKeys) continue
+        if (checkedKey in alreadyCheckedKeys) continue
+        if (!seenTargetKeys.add(checkedKey)) continue
         val lead = group.items.firstOrNull() ?: continue
         val query = cleanSeriesNameForLookup(group.seriesName).ifBlank { buildComicLookupQuery(lead) }
         if (query.isBlank()) continue
