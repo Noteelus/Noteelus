@@ -2893,6 +2893,11 @@
     <string name="comic_sources_subtitle">Индексируйте комиксы вне Noteelus без копирования. Пути и миниатюры хранятся на этом устройстве.</string>
     <string name="comic_sources_add_folder">Добавить папку</string>
     <string name="comic_sources_rescan_all">Переиндексировать</string>
+    <string name="comic_sources_refresh_mode_title">Автообновление</string>
+    <string name="comic_sources_refresh_manual">Вручную</string>
+    <string name="comic_sources_refresh_on_open">При открытии</string>
+    <string name="comic_sources_refresh_on_close">При закрытии</string>
+    <string name="comic_sources_refresh_open_and_close">При открытии и закрытии</string>
     <string name="comic_sources_empty">Внешние папки еще не добавлены.</string>
     <string name="comic_sources_item_count">Комиксов: %1$d</string>
     <string name="comic_badge_manga_rtl">Манга П→Л</string>

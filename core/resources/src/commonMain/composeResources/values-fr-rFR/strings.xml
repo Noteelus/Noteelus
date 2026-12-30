@@ -2829,6 +2829,11 @@
     <string name="comic_sources_subtitle">Indexez des BD situées hors de Noteelus sans les copier. Les chemins et miniatures sont conservés sur cet appareil.</string>
     <string name="comic_sources_add_folder">Ajouter un dossier</string>
     <string name="comic_sources_rescan_all">Réindexer</string>
+    <string name="comic_sources_refresh_mode_title">Actualisation automatique</string>
+    <string name="comic_sources_refresh_manual">Manuel</string>
+    <string name="comic_sources_refresh_on_open">À l&apos;ouverture</string>
+    <string name="comic_sources_refresh_on_close">À la fermeture</string>
+    <string name="comic_sources_refresh_open_and_close">Ouverture et fermeture</string>
     <string name="comic_sources_empty">Aucun dossier externe ajouté.</string>
     <string name="comic_sources_item_count">%1$d BD</string>
     <string name="comic_badge_manga_rtl">Manga D→G</string>

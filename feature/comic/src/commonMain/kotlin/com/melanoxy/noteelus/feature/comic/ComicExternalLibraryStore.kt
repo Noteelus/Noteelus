@@ -48,7 +48,6 @@ private const val CHECKPOINT_MIN_INTERVAL_MS = 10_000L
 private const val PROGRESS_EMIT_INTERVAL_MS = 250L
 private const val INDEX_PARALLELISM = 2
 private const val COVER_RENDER_PARALLELISM = 2
-private const val DEFAULT_AUTO_REFRESH_INTERVAL_MS = 5 * 60_000L
 private const val PORTABLE_MTIME_TOLERANCE_MS = 2_500L
 private val EXTERNAL_COVER_PREFIXES = setOf(CONTENT_FINGERPRINT_KEY_PREFIX, EXTERNAL_COMIC_KEY_PREFIX)
 
@@ -230,7 +229,6 @@ class ComicExternalLibraryStore(
     private val portableExportMutex = Mutex()
     private val coverRenderSemaphore = Semaphore(COVER_RENDER_PARALLELISM)
     private var loadedFromDisk = false
-    private var lastCompletedRescanMillis = 0L
     private var activeScanJob: Job? = null
     private var activeScanSourceId: String? = null
     private val portableExportJobs = mutableMapOf<String, Job>()
@@ -274,17 +272,26 @@ class ComicExternalLibraryStore(
         loadedFromDisk = true
     }
 
-    suspend fun ensureLoadedAndRefresh(minIntervalMillis: Long = DEFAULT_AUTO_REFRESH_INTERVAL_MS) {
+    suspend fun ensureLoadedAndRefresh(autoRefresh: Boolean = true) {
         loadCached()
-        val now = clock.now().toEpochMilliseconds()
+        if (!autoRefresh) return
         val scanAlreadyRunning = scanControlMutex.withLock { activeScanJob?.isActive == true }
         if (scanAlreadyRunning) return
-        if (lastCompletedRescanMillis > 0L && now - lastCompletedRescanMillis < minIntervalMillis) return
         val appScope = scope
         if (appScope != null) {
             launchRescanAll()
         } else {
             rescanAll()
+        }
+    }
+
+    fun triggerBackgroundRefresh() {
+        val appScope = scope ?: return
+        appScope.launch(IoDispatcher) {
+            loadCached()
+            if (_sources.value.isEmpty()) return@launch
+            val running = scanControlMutex.withLock { activeScanJob?.isActive == true }
+            if (!running) rescanAll()
         }
     }
 
@@ -374,7 +381,6 @@ class ComicExternalLibraryStore(
                     rescanSourceLocked(source)
                 }
                 pruneOrphanCovers()
-                lastCompletedRescanMillis = clock.now().toEpochMilliseconds()
             } finally {
                 scanControlMutex.withLock {
                     if (activeScanJob === selfJob) {

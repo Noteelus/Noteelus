@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -9,6 +10,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.core.common.DeviceSettings
@@ -197,6 +199,10 @@ fun ComicLibraryWorkspace(
     var activeComicPlaylist by remember { mutableStateOf<Pair<List<ComicLibraryItem>, Int>?>(null) }
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
+    var externalRefreshMode by remember(preferences) {
+        mutableStateOf(preferences?.loadExternalRefreshMode() ?: ComicExternalRefreshMode.ON_OPEN)
+    }
+    val latestRefreshMode by rememberUpdatedState(externalRefreshMode)
 
     val comicPosterPaths = remember { mutableStateMapOf<String, String?>() }
     val standaloneOriginLabel = stringResource(Res.string.gallery_standalone_label)
@@ -204,7 +210,19 @@ fun ComicLibraryWorkspace(
 
     LaunchedEffect(externalStore) {
         val store = externalStore ?: return@LaunchedEffect
-        store.ensureLoadedAndRefresh()
+        val shouldRefreshOnOpen = externalRefreshMode == ComicExternalRefreshMode.ON_OPEN ||
+            externalRefreshMode == ComicExternalRefreshMode.ON_OPEN_AND_CLOSE
+        store.ensureLoadedAndRefresh(autoRefresh = shouldRefreshOnOpen)
+    }
+
+    DisposableEffect(externalStore) {
+        onDispose {
+            val store = externalStore ?: return@onDispose
+            val mode = latestRefreshMode
+            if (mode == ComicExternalRefreshMode.ON_CLOSE || mode == ComicExternalRefreshMode.ON_OPEN_AND_CLOSE) {
+                store.triggerBackgroundRefresh()
+            }
+        }
     }
 
     LaunchedEffect(noteFiles, reloadTick, vaultState) {
@@ -413,6 +431,11 @@ fun ComicLibraryWorkspace(
             isSupported = externalStore.isSupported,
             indexingProgress = indexingProgress,
             formatDisplayPath = externalStore::formatDisplayPath,
+            refreshMode = externalRefreshMode,
+            onRefreshModeChange = { next ->
+                externalRefreshMode = next
+                preferences?.saveExternalRefreshMode(next)
+            },
             onAddFolder = {
                 externalStore.launchAddFolder()
             },

@@ -15,7 +15,15 @@ private const val KEY_GAMMA = "comic.reader.gamma"
 private const val KEY_LIBRARY_VIEW_MODE = "comic.library.view_mode"
 private const val KEY_LIBRARY_DISPLAY_LAYOUT = "comic.library.display_layout"
 private const val KEY_LIBRARY_SORT_ORDER = "comic.library.sort_order"
+private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_refresh_mode"
 private const val KEY_LOCAL_PROGRESS_PREFIX = "comic.local.progress."
+
+enum class ComicExternalRefreshMode {
+    MANUAL,
+    ON_OPEN,
+    ON_CLOSE,
+    ON_OPEN_AND_CLOSE,
+}
 private const val KEY_LOCAL_BOOKMARKS_PREFIX = "comic.local.bookmarks."
 
 /**
@@ -103,6 +111,14 @@ class ComicReaderPreferences(
 
     fun saveLibrarySortOrder(sort: ComicLibrarySort) =
         settings.setString(KEY_LIBRARY_SORT_ORDER, sort.name)
+
+    fun loadExternalRefreshMode(): ComicExternalRefreshMode =
+        settings.string(KEY_LIBRARY_EXTERNAL_REFRESH_MODE)?.let { raw ->
+            ComicExternalRefreshMode.entries.firstOrNull { it.name == raw }
+        } ?: ComicExternalRefreshMode.ON_OPEN
+
+    fun saveExternalRefreshMode(mode: ComicExternalRefreshMode) =
+        settings.setString(KEY_LIBRARY_EXTERNAL_REFRESH_MODE, mode.name)
 
     fun loadLocalExternalPage(key: String): Int =
         settings.int(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key))?.coerceAtLeast(0) ?: 0

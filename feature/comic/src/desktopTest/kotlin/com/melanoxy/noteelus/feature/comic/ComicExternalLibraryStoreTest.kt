@@ -737,4 +737,94 @@ class ComicExternalLibraryStoreTest {
             driveRoot.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun ensureLoadedAndRefreshHonorsAutoRefreshWithoutTimeCooldown() = runTest {
+        val tempDir = Files.createTempDirectory("noteelus-comic-refresh-mode-test")
+        try {
+            appDataDirectoryOverride = tempDir.toFile()
+            val storage = FileStorageManagerImpl()
+            val source = ComicExternalSource(
+                id = "src_refresh_mode",
+                displayName = "BD",
+                path = "/fake/bd",
+                bookmarkBase64 = null,
+                addedAtMillis = 100L,
+            )
+            var scanCalls = 0
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override fun formatDisplayPath(source: ComicExternalSource): String = source.path
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun releaseFolder(source: ComicExternalSource) = Unit
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult {
+                    scanCalls++
+                    return ComicExternalScanResult(
+                        entries = listOf(
+                            ComicExternalFileEntry(
+                                sourceId = source.id,
+                                relativePath = "Series/T01.cbz",
+                                uriOrPath = "/fake/bd/Series/T01.cbz",
+                                fileName = "T01.cbz",
+                                format = ComicFormat.CBZ,
+                                sizeBytes = 100L,
+                                lastModifiedMillis = 1000L,
+                            ),
+                        ),
+                        isAccessible = true,
+                        resolvedDisplayName = source.displayName,
+                    )
+                }
+                override suspend fun openRandomAccess(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                ): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                ): String = "fp_111111111111111111111111"
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(
+                    format = entry.format,
+                    pageCount = 12,
+                    firstPageAspectRatio = 0.7f,
+                    metadata = null,
+                )
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage? = null
+            }
+
+            // First store seeds disk cache.
+            val store1 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store1.addFolder()
+            assertEquals(1, scanCalls)
+
+            // Fresh store with autoRefresh = false loads cache without scanning.
+            val store2 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store2.ensureLoadedAndRefresh(autoRefresh = false)
+            assertEquals(1, scanCalls)
+            assertEquals(1, store2.entries.value.size)
+
+            // Consecutive calls with autoRefresh = true scan immediately (no time cooldown).
+            store2.ensureLoadedAndRefresh(autoRefresh = true)
+            assertEquals(2, scanCalls)
+            store2.ensureLoadedAndRefresh(autoRefresh = true)
+            assertEquals(3, scanCalls)
+        } finally {
+            appDataDirectoryOverride = null
+            tempDir.toFile().deleteRecursively()
+        }
+    }
 }

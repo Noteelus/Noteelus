@@ -2831,6 +2831,11 @@
     <string name="comic_sources_subtitle">Indexe BDs fora do Noteelus sem copiá-las. Os caminhos e miniaturas ficam neste dispositivo.</string>
     <string name="comic_sources_add_folder">Adicionar pasta</string>
     <string name="comic_sources_rescan_all">Reindexar</string>
+    <string name="comic_sources_refresh_mode_title">Atualização automática</string>
+    <string name="comic_sources_refresh_manual">Manual</string>
+    <string name="comic_sources_refresh_on_open">Ao abrir</string>
+    <string name="comic_sources_refresh_on_close">Ao fechar</string>
+    <string name="comic_sources_refresh_open_and_close">Ao abrir e fechar</string>
     <string name="comic_sources_empty">Nenhuma pasta externa adicionada.</string>
     <string name="comic_sources_item_count">%1$d BDs</string>
     <string name="comic_badge_manga_rtl">Mangá D→E</string>

@@ -2831,6 +2831,11 @@
     <string name="comic_sources_subtitle">Noteelus dışındaki çizgi romanları kopyalamadan dizinleyin. Yollar ve küçük resimler bu cihazda saklanır.</string>
     <string name="comic_sources_add_folder">Klasör ekle</string>
     <string name="comic_sources_rescan_all">Yeniden dizinle</string>
+    <string name="comic_sources_refresh_mode_title">Otomatik yenileme</string>
+    <string name="comic_sources_refresh_manual">Manuel</string>
+    <string name="comic_sources_refresh_on_open">Açılışta</string>
+    <string name="comic_sources_refresh_on_close">Kapanışta</string>
+    <string name="comic_sources_refresh_open_and_close">Açılışta ve kapanışta</string>
     <string name="comic_sources_empty">Henüz harici klasör eklenmedi.</string>
     <string name="comic_sources_item_count">%1$d çizgi roman</string>
     <string name="comic_badge_manga_rtl">Manga Sağ→Sol</string>

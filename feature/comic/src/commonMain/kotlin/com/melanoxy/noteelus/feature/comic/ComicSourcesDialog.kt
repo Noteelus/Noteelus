@@ -2,9 +2,12 @@ package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +36,7 @@ import androidx.compose.ui.Alignment
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +67,11 @@ import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
 import com.melanoxy.noteelus.core.resources.comic_sources_indexing
 import com.melanoxy.noteelus.core.resources.comic_sources_item_count
+import com.melanoxy.noteelus.core.resources.comic_sources_refresh_manual
+import com.melanoxy.noteelus.core.resources.comic_sources_refresh_mode_title
+import com.melanoxy.noteelus.core.resources.comic_sources_refresh_on_close
+import com.melanoxy.noteelus.core.resources.comic_sources_refresh_on_open
+import com.melanoxy.noteelus.core.resources.comic_sources_refresh_open_and_close
 import com.melanoxy.noteelus.core.resources.comic_sources_remove
 import com.melanoxy.noteelus.core.resources.comic_sources_rescan_all
 import com.melanoxy.noteelus.core.resources.comic_sources_subtitle
@@ -77,12 +86,15 @@ internal sealed interface ComicBackupImportResult {
     data class Imported(val count: Int) : ComicBackupImportResult
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ComicSourcesDialog(
     sources: List<ComicExternalSource>,
     isSupported: Boolean,
     indexingProgress: Pair<Int, Int>?,
     formatDisplayPath: (ComicExternalSource) -> String,
+    refreshMode: ComicExternalRefreshMode = ComicExternalRefreshMode.ON_OPEN,
+    onRefreshModeChange: ((ComicExternalRefreshMode) -> Unit)? = null,
     onAddFolder: () -> Unit,
     onRescanSource: (sourceId: String) -> Unit,
     onRescanAll: () -> Unit,
@@ -203,6 +215,69 @@ internal fun ComicSourcesDialog(
                                 onRescan = { onRescanSource(source.id) },
                                 onRemove = { onRemoveSource(source.id) },
                             )
+                        }
+                    }
+                }
+            }
+
+            if (isSupported && onRefreshModeChange != null) {
+                val refreshShape = RoundedCornerShape(10.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(refreshShape)
+                        .background(colors.insetBg)
+                        .border(1.dp, colors.cardBorder, refreshShape)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.comic_sources_refresh_mode_title),
+                        color = colors.text,
+                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val options = listOf(
+                            ComicExternalRefreshMode.MANUAL to Res.string.comic_sources_refresh_manual,
+                            ComicExternalRefreshMode.ON_OPEN to Res.string.comic_sources_refresh_on_open,
+                            ComicExternalRefreshMode.ON_CLOSE to Res.string.comic_sources_refresh_on_close,
+                            ComicExternalRefreshMode.ON_OPEN_AND_CLOSE to Res.string.comic_sources_refresh_open_and_close,
+                        )
+                        for ((mode, labelRes) in options) {
+                            val selected = refreshMode == mode
+                            val pillShape = RoundedCornerShape(999.dp)
+                            val pillBg = if (selected) {
+                                colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                            } else {
+                                colors.cardBg
+                            }
+                            val pillBorder = if (selected) {
+                                colors.accent.copy(alpha = 0.55f)
+                            } else {
+                                colors.cardBorder
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(pillBg)
+                                    .border(1.dp, pillBorder, pillShape)
+                                    .clickable(role = Role.RadioButton) { onRefreshModeChange(mode) }
+                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    color = if (selected) colors.accent else colors.textMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }

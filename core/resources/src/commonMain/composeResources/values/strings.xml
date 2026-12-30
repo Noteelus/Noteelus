@@ -2834,6 +2834,11 @@
     <string name="comic_sources_subtitle">Index comics stored outside Noteelus without copying them. Paths and thumbnails are kept on this device.</string>
     <string name="comic_sources_add_folder">Add folder</string>
     <string name="comic_sources_rescan_all">Rescan</string>
+    <string name="comic_sources_refresh_mode_title">Auto-refresh</string>
+    <string name="comic_sources_refresh_manual">Manual</string>
+    <string name="comic_sources_refresh_on_open">On open</string>
+    <string name="comic_sources_refresh_on_close">On close</string>
+    <string name="comic_sources_refresh_open_and_close">Open &amp; close</string>
     <string name="comic_sources_empty">No external folders added yet.</string>
     <string name="comic_sources_item_count">%1$d comics</string>
     <string name="comic_badge_manga_rtl">Manga R→L</string>

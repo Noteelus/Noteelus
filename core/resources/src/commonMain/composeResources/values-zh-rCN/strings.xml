@@ -2800,6 +2800,11 @@
     <string name="comic_sources_subtitle">无需复制即可索引 Noteelus 外部的漫画。路径和缩略图保存在此设备上。</string>
     <string name="comic_sources_add_folder">添加文件夹</string>
     <string name="comic_sources_rescan_all">重新索引</string>
+    <string name="comic_sources_refresh_mode_title">自动刷新</string>
+    <string name="comic_sources_refresh_manual">手动</string>
+    <string name="comic_sources_refresh_on_open">打开时</string>
+    <string name="comic_sources_refresh_on_close">关闭时</string>
+    <string name="comic_sources_refresh_open_and_close">打开和关闭时</string>
     <string name="comic_sources_empty">尚未添加外部文件夹。</string>
     <string name="comic_sources_item_count">%1$d 部漫画</string>
     <string name="comic_badge_manga_rtl">漫画 右→左</string>
