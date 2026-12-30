@@ -521,6 +521,35 @@ class ComicLibraryModelsTest {
         )
     }
 
+    @Test
+    fun folderViewSortingSatisfiesTimSortContractAcrossMixedEntries() {
+        val mixed = buildList {
+            // Mix of Subfolders, Series (2+ items), numbered Albums, and unnumbered Albums
+            repeat(15) { i ->
+                add(externalComic("sub_${i}_a", "Folder_$i/Sub/T01.cbz", 0, 48, false, 0L))
+                add(externalComic("sub_${i}_b", "Folder_$i/Sub/T02.cbz", 0, 48, false, 0L))
+                add(externalComic("ser_${i}_a", "Series_${('A' + (i % 26))}$i/T01.cbz", 0, 48, false, 0L))
+                add(externalComic("ser_${i}_b", "Series_${('A' + (i % 26))}$i/T02.cbz", 0, 48, false, 0L))
+                add(externalComic("num_$i", "Zebra_$i - T${(i + 1).toString().padStart(2, '0')}.cbz", 0, 48, false, 0L))
+                add(externalComic("unnum_$i", "Alpha_$i OneShot.cbz", 0, 48, false, 0L))
+                // Also inside a shared subfolder
+                add(externalComic("in_sub_$i", "Mixed/Sub_$i/Deep/T01.cbz", 0, 48, false, 0L))
+                add(externalComic("in_ser_${i}_a", "Mixed/Ser_$i/T01.cbz", 0, 48, false, 0L))
+                add(externalComic("in_ser_${i}_b", "Mixed/Ser_$i/T02.cbz", 0, 48, false, 0L))
+                add(externalComic("in_num_$i", "Mixed/Zebra_$i - T${(i + 1).toString().padStart(2, '0')}.cbz", 0, 48, false, 0L))
+                add(externalComic("in_unnum_$i", "Mixed/Alpha_$i OneShot.cbz", 0, 48, false, 0L))
+            }
+        }
+        val rng = kotlin.random.Random(42)
+        val shuffled = mixed.shuffled(rng)
+        for (sort in ComicLibrarySort.entries) {
+            val root = buildComicFolderView(shuffled, emptyList(), sort)
+            assertTrue(root.isNotEmpty())
+            val sub = buildComicFolderView(shuffled, listOf("Mixed"), sort)
+            assertTrue(sub.isNotEmpty())
+        }
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

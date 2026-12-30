@@ -1026,8 +1026,8 @@ fun buildContinueReadingCarousel(
 }
 
 private val ComicIssueComparator: Comparator<ComicLibraryItem> = Comparator { a, b ->
-    val na = a.effectiveIssueNumber?.toDoubleOrNull()
-    val nb = b.effectiveIssueNumber?.toDoubleOrNull()
+    val na = a.effectiveIssueNumber?.toDoubleOrNull()?.takeIf { it.isFinite() }
+    val nb = b.effectiveIssueNumber?.toDoubleOrNull()?.takeIf { it.isFinite() }
     when {
         na != null && nb != null && na != nb -> na.compareTo(nb)
         na != null && nb == null -> -1
@@ -1407,15 +1407,21 @@ fun buildComicFolderView(
     entries.addAll(directAlbums)
 
     if (entries.size <= 1) return entries
-    fun compareByTitleOrIssue(a: ComicBrowseEntry, b: ComicBrowseEntry): Int {
-        if (a is ComicBrowseEntry.Album && b is ComicBrowseEntry.Album) {
+    val isSubfolderView = currentPath.isNotEmpty()
+    fun entryTier(entry: ComicBrowseEntry): Int = when (entry) {
+        is ComicBrowseEntry.Subfolder -> 0
+        is ComicBrowseEntry.Series -> 1
+        is ComicBrowseEntry.Album -> if (isSubfolderView) 2 else 1
+    }
+    fun compareFallback(a: ComicBrowseEntry, b: ComicBrowseEntry): Int {
+        val cmpTier = entryTier(a).compareTo(entryTier(b))
+        if (cmpTier != 0) return cmpTier
+        if (isSubfolderView && a is ComicBrowseEntry.Album && b is ComicBrowseEntry.Album) {
             return ComicIssueComparator.compare(a.item, b.item)
         }
         return ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
     }
     return entries.sortedWith { a, b ->
-        val aIsFolder = a is ComicBrowseEntry.Subfolder
-        val bIsFolder = b is ComicBrowseEntry.Subfolder
         when (sort) {
             ComicLibrarySort.RECENT -> {
                 val cmpRecent = b.lastReadAt.compareTo(a.lastReadAt)
@@ -1423,23 +1429,19 @@ fun buildComicFolderView(
                 else {
                     val cmpFav = b.isFavorite.compareTo(a.isFavorite)
                     if (cmpFav != 0) cmpFav
-                    else if (aIsFolder != bIsFolder) if (aIsFolder) -1 else 1
-                    else compareByTitleOrIssue(a, b)
+                    else compareFallback(a, b)
                 }
             }
             ComicLibrarySort.UPDATED -> {
                 val cmpUpdated = b.latestUpdatedAtMillis.compareTo(a.latestUpdatedAtMillis)
                 if (cmpUpdated != 0) cmpUpdated
-                else compareByTitleOrIssue(a, b)
+                else compareFallback(a, b)
             }
-            ComicLibrarySort.TITLE_AZ -> {
-                if (aIsFolder != bIsFolder) if (aIsFolder) -1 else 1
-                else compareByTitleOrIssue(a, b)
-            }
+            ComicLibrarySort.TITLE_AZ -> compareFallback(a, b)
             ComicLibrarySort.PROGRESS -> {
                 val cmpProg = b.progressFraction.compareTo(a.progressFraction)
                 if (cmpProg != 0) cmpProg
-                else compareByTitleOrIssue(a, b)
+                else compareFallback(a, b)
             }
         }
     }
