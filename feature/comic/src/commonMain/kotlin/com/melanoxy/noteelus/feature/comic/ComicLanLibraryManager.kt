@@ -25,6 +25,8 @@ import com.melanoxy.noteelus.data.lan.ComicLanMetadataDto
 import com.melanoxy.noteelus.data.lan.ComicLanOpenResponse
 import com.melanoxy.noteelus.data.lan.ComicLanPageDto
 import com.melanoxy.noteelus.data.lan.ComicLanPingResult
+import com.melanoxy.noteelus.data.lan.ComicLanSemanticPayload
+import com.melanoxy.noteelus.data.lan.ComicLanSemanticResult
 import com.melanoxy.noteelus.data.lan.ComicLanServerProvider
 import com.melanoxy.noteelus.data.lan.ComicLanServerState
 import com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer
@@ -92,8 +94,13 @@ class ComicLanLibraryManager(
     private val scope: CoroutineScope,
     private val deviceNameProvider: () -> String = { "Noteelus" },
     private val deviceIdProvider: () -> String = { "local" },
+    private val exportSemanticVectors: (suspend () -> ComicLanSemanticPayload)? = null,
+    private val importSemanticVectors: (suspend (ComicLanSemanticPayload) -> Unit)? = null,
     private val clock: Clock = Clock.System,
 ) : ComicLanServerProvider {
+
+    @kotlin.concurrent.Volatile
+    var semanticQueryEmbedder: (suspend (String) -> Pair<String, ByteArray>?)? = null
 
     val hostSupported: Boolean get() = host.isSupported && access.isSupported
     val clientSupported: Boolean get() = client.isSupported
@@ -107,6 +114,9 @@ class ComicLanLibraryManager(
     val savedEndpoint: StateFlow<ComicLanEndpoint?> = _savedEndpoint.asStateFlow()
 
     private var cachedRemoteEtag: String? = null
+    private var cachedRemoteSemanticEtag: String? = null
+    private var lastAutoReconnectAtMillis: Long = 0L
+    private var lastAutoReconnectKey: String = ""
     private val coverFetchSemaphore = Semaphore(LAN_COVER_FETCH_PARALLELISM)
     private val sessionsMutex = Mutex()
     private val sessionKeyMutexes = HashMap<String, Mutex>()
@@ -126,18 +136,25 @@ class ComicLanLibraryManager(
             scope.launch(IoDispatcher) {
                 discovery.discoveredServers.collect { peers ->
                     val current = _clientState.value
-                    if (current is ComicLanClientState.Connected || current is ComicLanClientState.Connecting) {
+                    val canAutoRetry = current is ComicLanClientState.Disconnected ||
+                        (current is ComicLanClientState.Error && current.reason == ComicLanConnectError.UNREACHABLE)
+                    if (!canAutoRetry) return@collect
+                    val saved = _savedEndpoint.value ?: return@collect
+                    val match = peers.firstOrNull { peer ->
+                        (saved.serverName.isNotBlank() && peer.serverName.equals(saved.serverName, ignoreCase = true)) ||
+                            (saved.serverName.isBlank() && peer.host == saved.host)
+                    } ?: return@collect
+                    val targetKey = "${match.host}:${match.port}"
+                    val now = clock.now().toEpochMilliseconds()
+                    val endpointChanged = match.host != saved.host || match.port != saved.port
+                    if (!endpointChanged && targetKey == lastAutoReconnectKey && now - lastAutoReconnectAtMillis < 10_000L) {
                         return@collect
                     }
-                    val saved = _savedEndpoint.value ?: return@collect
-                    if (saved.serverName.isBlank()) return@collect
-                    val match = peers.firstOrNull {
-                        it.serverName.equals(saved.serverName, ignoreCase = true)
-                    } ?: return@collect
-                    if (match.host != saved.host || match.port != saved.port) {
-                        val updated = saved.copy(host = match.host, port = match.port, serverName = match.serverName)
-                        connectInternal(updated, persist = true, silentFailure = true)
-                    }
+                    lastAutoReconnectKey = targetKey
+                    lastAutoReconnectAtMillis = now
+                    val updated = saved.copy(host = match.host, port = match.port, serverName = match.serverName)
+                    val shouldPersist = endpointChanged || match.serverName != saved.serverName
+                    connectInternal(updated, persist = shouldPersist, silentFailure = true)
                 }
             }
         }
@@ -265,7 +282,10 @@ class ComicLanLibraryManager(
     suspend fun refreshRemoteCatalog(): Boolean {
         val current = _clientState.value as? ComicLanClientState.Connected ?: return reconnectSaved()
         return when (val result = client.fetchCatalog(current.endpoint, ifNoneMatch = cachedRemoteEtag)) {
-            is ComicLanCatalogResult.NotModified -> true
+            is ComicLanCatalogResult.NotModified -> {
+                launchRemoteSemanticSync(current.endpoint)
+                true
+            }
             is ComicLanCatalogResult.Updated -> {
                 cachedRemoteEtag = result.payload.etag.takeIf { it.isNotBlank() }
                 store.setLanRemoteCatalog(result.payload)
@@ -275,6 +295,7 @@ class ComicLanLibraryManager(
                     itemCount = result.payload.entries.size,
                     sourceCount = result.payload.sources.size,
                 )
+                launchRemoteSemanticSync(current.endpoint)
                 true
             }
             ComicLanCatalogResult.WrongCode -> {
@@ -300,12 +321,31 @@ class ComicLanLibraryManager(
 
     suspend fun disconnect(forget: Boolean = true) {
         cachedRemoteEtag = null
+        cachedRemoteSemanticEtag = null
         store.setLanRemoteCatalog(null)
         if (forget) {
             _savedEndpoint.value = null
             preferences?.saveLanClientEndpoint(null)
         }
         _clientState.value = ComicLanClientState.Disconnected
+    }
+
+    private fun launchRemoteSemanticSync(endpoint: ComicLanEndpoint) {
+        val importer = importSemanticVectors ?: return
+        scope.launch(IoDispatcher) {
+            when (val result = client.fetchSemanticVectors(endpoint, ifNoneMatch = cachedRemoteSemanticEtag)) {
+                is ComicLanSemanticResult.Updated -> {
+                    cachedRemoteSemanticEtag = result.payload.etag.takeIf { it.isNotBlank() }
+                    runCatching { importer(result.payload) }
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    suspend fun requestRemoteQueryEmbedding(query: String): Pair<String, ByteArray>? {
+        val connected = _clientState.value as? ComicLanClientState.Connected ?: return null
+        return client.embedSemanticQuery(connected.endpoint, query)
     }
 
     private suspend fun connectInternal(
@@ -331,6 +371,7 @@ class ComicLanLibraryManager(
                             itemCount = cat.payload.entries.size,
                             sourceCount = cat.payload.sources.size,
                         )
+                        launchRemoteSemanticSync(withName)
                         return true
                     }
                     ComicLanCatalogResult.NotModified -> {
@@ -344,6 +385,7 @@ class ComicLanLibraryManager(
                             itemCount = ping.info.itemCount,
                             sourceCount = ping.info.sourceCount,
                         )
+                        launchRemoteSemanticSync(withName)
                         return true
                     }
                     ComicLanCatalogResult.WrongCode -> {
@@ -444,6 +486,14 @@ class ComicLanLibraryManager(
             serverName = deviceNameProvider().ifBlank { "Noteelus" },
             serverId = deviceIdProvider().ifBlank { "local" },
         )
+
+    override suspend fun currentSemanticVectors(): ComicLanSemanticPayload =
+        withContext(IoDispatcher) {
+            runCatching { exportSemanticVectors?.invoke() }.getOrNull() ?: ComicLanSemanticPayload()
+        }
+
+    override suspend fun embedSemanticQuery(query: String): Pair<String, ByteArray>? =
+        runCatching { semanticQueryEmbedder?.invoke(query) }.getOrNull()
 
     override suspend fun readCoverJpeg(comicKey: String, maxWidthPx: Int): ByteArray? = withContext(IoDispatcher) {
         val (entry, _) = store.findAccessibleLocalEntry(comicKey) ?: return@withContext null

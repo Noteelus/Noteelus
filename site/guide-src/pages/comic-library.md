@@ -2,7 +2,7 @@
 
 Store, organize, and read comic books, manga, and illustrated albums inside Noteelus. Open **Library** from the toolbar or sidebar to browse your collection in a full-pane workspace, completely offline, synced via Google Drive, or streamed over your local Wi-Fi.
 
-::media{light="/assets/guide/guide-library.jpg?v=5" dark="/assets/guide/guide-library-dark.jpg?v=5" alt="Noteelus Comic Library showing the infinite Continue Reading carousel, 3D collector folder boxsets, 3D series stacks, and status filters" caption="The full-pane Comic Library in Noteelus with the Continue Reading carousel, 3D collector folder boxsets, 3D series stacks, and status filters."}
+::media{light="/assets/guide/guide-library.jpg?v=6" dark="/assets/guide/guide-library-dark.jpg?v=6" alt="Noteelus Comic Library showing the infinite Continue Reading carousel, 3D collector folder boxsets, 3D series stacks, and status filters" caption="The full-pane Comic Library in Noteelus with the Continue Reading carousel, 3D collector folder boxsets, 3D series stacks, and status filters."}
 
 ## Supported Formats, Importing & External Folders
 

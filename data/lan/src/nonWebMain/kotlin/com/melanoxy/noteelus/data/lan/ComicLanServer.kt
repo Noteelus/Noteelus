@@ -29,6 +29,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -370,6 +372,55 @@ class ComicLanServer(
                 }
             }
 
+            parts == listOf("v1", "semantic") -> {
+                val payload = provider.currentSemanticVectors()
+                val clientTag = request.headers["if-none-match"]?.trim('"')
+                if (payload.etag.isNotEmpty() && clientTag == payload.etag) {
+                    output.writeResponse(
+                        "304 Not Modified",
+                        "application/json; charset=utf-8",
+                        ByteArray(0),
+                        isHead = true,
+                        extra = listOf("ETag" to "\"${payload.etag}\""),
+                    )
+                } else {
+                    val body = comicLanJson.encodeToString(
+                        ComicLanSemanticPayload.serializer(),
+                        payload,
+                    ).encodeToByteArray()
+                    output.writeResponse(
+                        "200 OK",
+                        "application/json; charset=utf-8",
+                        body,
+                        isHead,
+                        extra = if (payload.etag.isNotEmpty()) listOf("ETag" to "\"${payload.etag}\"") else emptyList(),
+                    )
+                }
+            }
+
+            parts == listOf("v1", "semantic", "embed") -> {
+                val rawQuery = request.query["q"].orEmpty()
+                val query = percentDecodeUtf8(rawQuery).trim()
+                if (query.length < 2) {
+                    output.writeResponse("400 Bad Request", "text/plain", ByteArray(0), isHead = true)
+                    return
+                }
+                val embedded = provider.embedSemanticQuery(query)
+                if (embedded == null) {
+                    output.writeResponse("404 Not Found", "text/plain", ByteArray(0), isHead = true)
+                } else {
+                    @OptIn(ExperimentalEncodingApi::class)
+                    val body = comicLanJson.encodeToString(
+                        ComicLanEmbedResponse.serializer(),
+                        ComicLanEmbedResponse(
+                            modelVersion = embedded.first,
+                            vectorB64 = Base64.encode(embedded.second),
+                        ),
+                    ).encodeToByteArray()
+                    output.writeResponse("200 OK", "application/json; charset=utf-8", body, isHead)
+                }
+            }
+
             else -> {
                 output.writeResponse("404 Not Found", "text/plain", ByteArray(0), isHead = true)
             }
@@ -480,4 +531,35 @@ private suspend fun ByteWriteChannel.writeResponse(
         writeFully(body)
     }
     flush()
+}
+
+private fun percentDecodeUtf8(raw: String): String {
+    if ('%' !in raw && '+' !in raw) return raw
+    val out = ArrayList<Byte>(raw.length)
+    var i = 0
+    while (i < raw.length) {
+        val ch = raw[i]
+        when {
+            ch == '+' -> {
+                out.add(' '.code.toByte())
+                i++
+            }
+            ch == '%' && i + 2 < raw.length -> {
+                val hi = raw[i + 1].digitToIntOrNull(16)
+                val lo = raw[i + 2].digitToIntOrNull(16)
+                if (hi != null && lo != null) {
+                    out.add(((hi shl 4) or lo).toByte())
+                    i += 3
+                } else {
+                    for (b in ch.toString().encodeToByteArray()) out.add(b)
+                    i++
+                }
+            }
+            else -> {
+                for (b in ch.toString().encodeToByteArray()) out.add(b)
+                i++
+            }
+        }
+    }
+    return out.toByteArray().decodeToString()
 }

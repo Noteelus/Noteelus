@@ -65,6 +65,33 @@ class ComicLanServerClientTest {
         override fun closeIdleSessions() {
             sessionsClosed++
         }
+
+        val queryEmbedBytes = byteArrayOf(10, 20, 30, 40)
+        var lastEmbedQuery: String? = null
+
+        override suspend fun currentSemanticVectors(): ComicLanSemanticPayload = ComicLanSemanticPayload(
+            etag = "sem_v1",
+            entries = listOf(
+                ComicLanSemanticEntryDto(
+                    itemKey = "comic|series|Talion|TEXT",
+                    ownerKind = "COMIC_SERIES",
+                    ownerUuid = "series|Talion",
+                    modality = "TEXT",
+                    modelId = "gemma",
+                    modelVersion = "v1",
+                    dims = 4,
+                    contentHash = "hash1",
+                    vectorB64 = "AQIDBA==",
+                    snippet = "Sci-fi",
+                    updatedAt = 999L,
+                ),
+            ),
+        )
+
+        override suspend fun embedSemanticQuery(query: String): Pair<String, ByteArray>? {
+            lastEmbedQuery = query
+            return "v1" to queryEmbedBytes
+        }
     }
 
     @Test
@@ -109,6 +136,21 @@ class ComicLanServerClientTest {
             assertNotNull(page)
             assertContentEquals(provider.pageBytes, page)
             assertEquals(1200 to 1800, client.probePageDimensions(okEndpoint, "fp_0123456789abcdef01234567", 0))
+
+            // Semantic vectors + ETag 304
+            val sem = assertIs<ComicLanSemanticResult.Updated>(client.fetchSemanticVectors(okEndpoint))
+            assertEquals("sem_v1", sem.payload.etag)
+            assertEquals(1, sem.payload.entries.size)
+            assertEquals("series|Talion", sem.payload.entries.single().ownerUuid)
+            assertIs<ComicLanSemanticResult.NotModified>(client.fetchSemanticVectors(okEndpoint, ifNoneMatch = "sem_v1"))
+            assertIs<ComicLanSemanticResult.WrongCode>(client.fetchSemanticVectors(badEndpoint))
+
+            // Live query embedding with percent-encoded French query
+            val embedded = client.embedSemanticQuery(okEndpoint, "héros médiéval & magie")
+            assertNotNull(embedded)
+            assertEquals("v1", embedded.first)
+            assertContentEquals(provider.queryEmbedBytes, embedded.second)
+            assertEquals("héros médiéval & magie", provider.lastEmbedQuery)
         } finally {
             server.stop()
         }

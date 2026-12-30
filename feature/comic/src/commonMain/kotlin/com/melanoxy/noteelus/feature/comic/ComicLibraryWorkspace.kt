@@ -279,6 +279,20 @@ fun ComicLibraryWorkspace(
     var activeComicPlaylist by remember { mutableStateOf<Pair<List<ComicLibraryItem>, Int>?>(null) }
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
+    DisposableEffect(comicLanManager, lanSavedEndpoint, lanClientState, sourcesDialogOpen) {
+        val shouldListen = comicLanManager != null &&
+            lanSavedEndpoint != null &&
+            lanClientState !is ComicLanClientState.Connected &&
+            !sourcesDialogOpen
+        if (shouldListen) {
+            comicLanManager.startDiscovery()
+        }
+        onDispose {
+            if (shouldListen && !sourcesDialogOpen) {
+                comicLanManager.stopDiscovery()
+            }
+        }
+    }
     var duplicatesDialogOpen by remember { mutableStateOf(false) }
     var metadataBatchProgress by remember { mutableStateOf<ComicMetadataBatchProgress?>(null) }
     var metadataBatchJob by remember { mutableStateOf<Job?>(null) }

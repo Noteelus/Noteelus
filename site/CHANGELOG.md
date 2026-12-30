@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.347] - 2026-12-30
+- **Refined Collection folder tiles**: replaced the hollow outer collector frame and side stripe with a clean matte pocket holding organically fanned covers that spread and lift smoothly on hover.
+- **LAN Comic Library UX & persistence**: fixed Light/Dark contrast on access-code inputs and disabled connect buttons, enabled the numeric keypad for 6-digit codes, remembered paired servers when disconnecting (with one-tap reconnect), and added passive background rediscovery while Library is open.
+- **LAN comic semantic search sync**: syncs indexed comic story and artwork vectors directly over LAN (`/v1/semantic`, ETag-cached) and supports live remote semantic query embedding (`/v1/semantic/embed`) on iPad and Android.
+
 ## [1.0.346] - 2026-12-30
 - **Automatic LAN Comic Library discovery**: Noteelus now discovers shared Comic Libraries automatically on your local Wi-Fi (matching LAN Spaces) with one-tap selection and a 6-digit access code; manual IP entry remains available as a collapsed fallback.
 - **Synced hidden Continue Reading items**: excluding or restoring entries in the Continue Reading carousel now syncs across all signed-in devices via Google Drive (`comics-state.json`) with cross-source matching.

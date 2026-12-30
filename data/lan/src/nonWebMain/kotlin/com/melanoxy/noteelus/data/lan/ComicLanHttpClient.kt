@@ -10,6 +10,8 @@ import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -142,6 +144,53 @@ class ComicLanHttpClient : ComicLanClient {
         }.getOrNull()
     }
 
+    override suspend fun fetchSemanticVectors(
+        endpoint: ComicLanEndpoint,
+        ifNoneMatch: String?,
+    ): ComicLanSemanticResult {
+        val extra = if (!ifNoneMatch.isNullOrBlank()) {
+            listOf("If-None-Match" to "\"${ifNoneMatch.trim('"')}\"")
+        } else emptyList()
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/semantic",
+            timeout = 25.seconds,
+            maxBodyBytes = MAX_CATALOG_BYTES,
+            extraHeaders = extra,
+        ) ?: return ComicLanSemanticResult.Unreachable
+        return when (res.statusCode) {
+            304 -> ComicLanSemanticResult.NotModified
+            401 -> ComicLanSemanticResult.WrongCode
+            200 -> runCatching {
+                ComicLanSemanticResult.Updated(
+                    comicLanJson.decodeFromString(ComicLanSemanticPayload.serializer(), res.body.decodeToString()),
+                )
+            }.getOrDefault(ComicLanSemanticResult.Unreachable)
+            else -> ComicLanSemanticResult.Unreachable
+        }
+    }
+
+    override suspend fun embedSemanticQuery(
+        endpoint: ComicLanEndpoint,
+        query: String,
+    ): Pair<String, ByteArray>? {
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return null
+        val encoded = percentEncodeUtf8(trimmed)
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/semantic/embed?q=$encoded",
+            timeout = 5.seconds,
+            maxBodyBytes = MAX_PING_BYTES,
+        ) ?: return null
+        if (res.statusCode != 200) return null
+        return runCatching {
+            @OptIn(ExperimentalEncodingApi::class)
+            val dto = comicLanJson.decodeFromString(ComicLanEmbedResponse.serializer(), res.body.decodeToString())
+            dto.modelVersion to Base64.decode(dto.vectorB64)
+        }.getOrNull()
+    }
+
     private data class RawHttpResponse(
         val statusCode: Int,
         val headers: Map<String, String>,
@@ -259,6 +308,27 @@ class ComicLanHttpClient : ComicLanClient {
             null
         } finally {
             runCatching { selector.close() }
+        }
+    }
+}
+
+private fun percentEncodeUtf8(raw: String): String {
+    val hex = "0123456789ABCDEF"
+    val bytes = raw.encodeToByteArray()
+    return buildString(bytes.size * 2) {
+        for (b in bytes) {
+            val v = b.toInt() and 0xFF
+            val isUnreserved = (v in 'A'.code..'Z'.code) ||
+                (v in 'a'.code..'z'.code) ||
+                (v in '0'.code..'9'.code) ||
+                v == '-'.code || v == '_'.code || v == '.'.code || v == '~'.code
+            if (isUnreserved) {
+                append(v.toChar())
+            } else {
+                append('%')
+                append(hex[v ushr 4])
+                append(hex[v and 0x0F])
+            }
         }
     }
 }

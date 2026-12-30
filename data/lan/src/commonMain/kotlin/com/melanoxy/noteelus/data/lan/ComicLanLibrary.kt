@@ -142,6 +142,33 @@ data class ComicLanDimsResponse(
 )
 
 @Serializable
+data class ComicLanSemanticEntryDto(
+    val itemKey: String,
+    val ownerKind: String,
+    val ownerUuid: String,
+    val modality: String,
+    val modelId: String,
+    val modelVersion: String,
+    val dims: Int,
+    val contentHash: String,
+    val vectorB64: String,
+    val snippet: String? = null,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class ComicLanSemanticPayload(
+    val etag: String = "",
+    val entries: List<ComicLanSemanticEntryDto> = emptyList(),
+)
+
+@Serializable
+data class ComicLanEmbedResponse(
+    val modelVersion: String,
+    val vectorB64: String,
+)
+
+@Serializable
 data class ComicLanEndpoint(
     val host: String,
     val port: Int = COMIC_LAN_DEFAULT_PORT,
@@ -174,6 +201,13 @@ sealed interface ComicLanCatalogResult {
     data object Unreachable : ComicLanCatalogResult
 }
 
+sealed interface ComicLanSemanticResult {
+    data class Updated(val payload: ComicLanSemanticPayload) : ComicLanSemanticResult
+    data object NotModified : ComicLanSemanticResult
+    data object WrongCode : ComicLanSemanticResult
+    data object Unreachable : ComicLanSemanticResult
+}
+
 interface ComicLanServerProvider {
     fun currentCatalog(): ComicLanCatalogPayload
     suspend fun readCoverJpeg(comicKey: String, maxWidthPx: Int): ByteArray?
@@ -181,6 +215,8 @@ interface ComicLanServerProvider {
     suspend fun renderComicPageBytes(comicKey: String, pageIndex: Int, maxWidthPx: Int): Pair<String, ByteArray>?
     suspend fun probeComicPageDimensions(comicKey: String, pageIndex: Int): Pair<Int, Int>?
     fun closeIdleSessions()
+    suspend fun currentSemanticVectors(): ComicLanSemanticPayload = ComicLanSemanticPayload()
+    suspend fun embedSemanticQuery(query: String): Pair<String, ByteArray>? = null
 }
 
 interface ComicLanHost {
@@ -207,6 +243,9 @@ interface ComicLanClient {
     suspend fun openComic(endpoint: ComicLanEndpoint, comicKey: String): ComicLanOpenResponse?
     suspend fun fetchPageBytes(endpoint: ComicLanEndpoint, comicKey: String, pageIndex: Int, maxWidthPx: Int): ByteArray?
     suspend fun probePageDimensions(endpoint: ComicLanEndpoint, comicKey: String, pageIndex: Int): Pair<Int, Int>?
+    suspend fun fetchSemanticVectors(endpoint: ComicLanEndpoint, ifNoneMatch: String? = null): ComicLanSemanticResult =
+        ComicLanSemanticResult.Unreachable
+    suspend fun embedSemanticQuery(endpoint: ComicLanEndpoint, query: String): Pair<String, ByteArray>? = null
 }
 
 object UnavailableComicLanHost : ComicLanHost {

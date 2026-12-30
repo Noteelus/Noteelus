@@ -456,9 +456,8 @@ internal fun SmallMetaPill(text: String, bg: Color, fg: Color) {
 }
 
 /**
- * Option 2 **Coffret Collector 3D** with the sculpted macOS folder-tab décroché along the top of
- * the lower matte front plate. Visually distinct from a 3D Series stack so subfolders read
- * immediately as containers in the folder hierarchy.
+ * **Pochette épurée** (Option A) displaying organically fanned covers tucked into a clean matte
+ * curved front pocket with zero hollow outer frame clutter or side stripe.
  */
 @Composable
 internal fun ComicSubfolderCollectorTile(
@@ -472,29 +471,25 @@ internal fun ComicSubfolderCollectorTile(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isOffline = node.isOfflineUnavailable
-    val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
-    val peekLiftY by animateDpAsState(if (isHovered) (-6).dp else 0.dp, animationSpec = tween(160))
-    val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
+    val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(160))
+    val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(220))
 
-    val outerShape = RoundedCornerShape(8.dp)
+    val outerShape = RoundedCornerShape(10.dp)
     val borderColor = if (isHovered) {
         if (isOffline) colors.textMuted.copy(alpha = 0.50f) else colors.accent.copy(alpha = 0.65f)
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.14f)
     } else {
-        colors.cardBorder
+        Color(0xFF0F172A).copy(alpha = 0.14f)
     }
-    val wallColor = if (colors.isDark) Color(0xFF2E3139) else Color(0xFFECEEF2)
-    val frontTopColor = if (colors.isDark) Color(0xFF31343D) else Color(0xFFFFFFFF)
-    val frontBottomColor = if (colors.isDark) Color(0xFF24272F) else Color(0xFFECEFF4)
-    val specularColor = Color.White.copy(alpha = if (colors.isDark) 0.16f else 0.85f)
+    val frontTopColor = if (colors.isDark) Color(0xFF2D323E) else Color(0xFFFFFFFF)
+    val frontBottomColor = if (colors.isDark) Color(0xFF222630) else Color(0xFFF1F3F7)
+    val specularColor = Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.90f)
     val peekCovers = node.leadItems
     val hasRealPeekCover = peekCovers.any {
         it.coverPosterPath != null || (!it.isExternal && it.path.isNotEmpty())
     }
-    val cavityColor = when {
-        hasRealPeekCover -> if (colors.isDark) Color(0xFF101216) else Color(0xFF272A32)
-        else -> if (colors.isDark) Color(0xFF1B1E25) else Color(0xFFDFE3EB)
-    }
-    val frontShape = remember { collectorTabFrontShape(tabFraction = 0.44f, dropPx = 18f, topLeftRadiusPx = 14f) }
+    val frontShape = remember { collectorTabFrontShape(tabFraction = 0.42f, dropPx = 14f, topLeftRadiusPx = 14f) }
 
     Column(
         modifier = Modifier
@@ -515,133 +510,93 @@ internal fun ComicSubfolderCollectorTile(
                 .aspectRatio(2f / 3f)
                 .graphicsLayer { translationY = with(density) { liftY.toPx() } },
         ) {
-            // Back sleeve shell + recessed cavity (clipped so placeholder sheets stay inside)
+            // Organically fanned covers (or matte placeholder sheets) sitting directly behind the pocket
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .softCardShadow(
-                        cornerRadius = 8.dp,
-                        isDark = colors.isDark,
-                        hoverFraction = if (isOffline) hoverFraction * 0.45f else hoverFraction,
-                    )
-                    .clip(outerShape)
-                    .background(wallColor)
-                    .border(if (isHovered) 1.5.dp else 1.dp, borderColor, outerShape),
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.84f)
+                    .align(Alignment.TopCenter),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.66f)
-                        .padding(start = 6.dp, end = 6.dp, top = 5.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(cavityColor),
-                ) {
-                    if (!hasRealPeekCover) {
-                        val sheetShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-                        val sheetBorder = if (colors.isDark) Color(0xFF3F4554) else Color(0xFFC6CCD8)
-                        val backTone = if (colors.isDark) Color(0xFF242832) else Color(0xFFD1D6E0)
-                        val midTone = if (colors.isDark) Color(0xFF2B303C) else Color(0xFFDCE0E9)
-                        val frontTone = if (colors.isDark) Color(0xFF333947) else Color(0xFFEAEDF3)
-
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.76f)
-                                .fillMaxHeight()
-                                .offset(y = peekLiftY + 4.dp)
-                                .clip(sheetShape)
-                                .background(backTone)
-                                .border(1.dp, sheetBorder, sheetShape),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.84f)
-                                .fillMaxHeight()
-                                .offset(y = peekLiftY + 10.dp)
-                                .clip(sheetShape)
-                                .background(midTone)
-                                .border(1.dp, sheetBorder, sheetShape),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.92f)
-                                .fillMaxHeight()
-                                .offset(y = peekLiftY + 16.dp)
-                                .clip(sheetShape)
-                                .background(frontTone)
-                                .border(1.dp, sheetBorder, sheetShape),
-                        ) {
-                            Icon(
-                                imageVector = ComicOpenBookIcon,
-                                contentDescription = null,
-                                tint = colors.textMuted.copy(alpha = 0.55f),
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 28.dp)
-                                    .size(22.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Unclipped real peek covers protruding slightly above the sleeve rim and rising on hover
-            if (hasRealPeekCover) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.74f)
-                        .padding(horizontal = 4.dp),
-                ) {
+                if (hasRealPeekCover) {
                     val c0 = peekCovers.getOrNull(0)
                     val c1 = peekCovers.getOrNull(1)
                     val c2 = peekCovers.getOrNull(2)
                     if (c2 != null) {
-                        ComicCoverArtBox(
-                            item = c2,
-                            loadCover = loadCover,
-                            widthPx = 220,
-                            showFallbackTitle = false,
-                            cornerRadius = 4.dp,
-                            dimOverlayAlpha = 0.30f,
-                            isOffline = isOffline,
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.72f)
+                                .fillMaxWidth(0.70f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = 19.dp, y = peekLiftY - 11.dp),
-                        )
+                                .graphicsLayer {
+                                    rotationZ = 5.5f + 2.5f * hoverFraction
+                                    translationX = with(density) { (18.dp + 4.dp * hoverFraction).toPx() }
+                                    translationY = with(density) { ((-4).dp - 7.dp * hoverFraction).toPx() }
+                                }
+                                .softCardShadow(
+                                    cornerRadius = 5.dp,
+                                    isDark = colors.isDark,
+                                    hoverFraction = if (isOffline) hoverFraction * 0.35f else hoverFraction * 0.6f,
+                                    alphaScale = 0.65f,
+                                ),
+                        ) {
+                            ComicCoverArtBox(
+                                item = c2,
+                                loadCover = loadCover,
+                                widthPx = 220,
+                                showFallbackTitle = false,
+                                cornerRadius = 5.dp,
+                                dimOverlayAlpha = 0.24f,
+                                isOffline = isOffline,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                     if (c1 != null) {
-                        ComicCoverArtBox(
-                            item = c1,
-                            loadCover = loadCover,
-                            widthPx = 220,
-                            showFallbackTitle = false,
-                            cornerRadius = 4.dp,
-                            dimOverlayAlpha = 0.14f,
-                            isOffline = isOffline,
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.76f)
+                                .fillMaxWidth(0.74f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = 5.dp, y = peekLiftY - 7.dp),
-                        )
+                                .graphicsLayer {
+                                    rotationZ = 1.0f + 0.6f * hoverFraction
+                                    translationX = with(density) { (2.dp + 1.dp * hoverFraction).toPx() }
+                                    translationY = with(density) { ((-2).dp - 6.dp * hoverFraction).toPx() }
+                                }
+                                .softCardShadow(
+                                    cornerRadius = 5.dp,
+                                    isDark = colors.isDark,
+                                    hoverFraction = if (isOffline) hoverFraction * 0.35f else hoverFraction * 0.7f,
+                                    alphaScale = 0.75f,
+                                ),
+                        ) {
+                            ComicCoverArtBox(
+                                item = c1,
+                                loadCover = loadCover,
+                                widthPx = 220,
+                                showFallbackTitle = false,
+                                cornerRadius = 5.dp,
+                                dimOverlayAlpha = 0.10f,
+                                isOffline = isOffline,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                     if (c0 != null) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.80f)
+                                .fillMaxWidth(0.78f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = (-10).dp, y = peekLiftY - 3.dp)
+                                .graphicsLayer {
+                                    rotationZ = -3.5f - 1.5f * hoverFraction
+                                    translationX = with(density) { ((-13).dp - 4.dp * hoverFraction).toPx() }
+                                    translationY = with(density) { (1.dp - 5.dp * hoverFraction).toPx() }
+                                }
                                 .softCardShadow(
-                                    cornerRadius = 4.dp,
+                                    cornerRadius = 5.dp,
                                     isDark = colors.isDark,
                                     hoverFraction = if (isOffline) hoverFraction * 0.4f else hoverFraction * 0.85f,
-                                    alphaScale = 0.85f,
+                                    alphaScale = 0.90f,
                                 ),
                         ) {
                             ComicCoverArtBox(
@@ -649,16 +604,100 @@ internal fun ComicSubfolderCollectorTile(
                                 loadCover = loadCover,
                                 widthPx = 240,
                                 showFallbackTitle = false,
-                                cornerRadius = 4.dp,
+                                cornerRadius = 5.dp,
                                 isOffline = isOffline,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
+                } else {
+                    val sheetShape = RoundedCornerShape(5.dp)
+                    val sheetBorder = if (colors.isDark) Color(0xFF3F4554) else Color(0xFFC6CCD8)
+                    val backTone = if (colors.isDark) Color(0xFF242832) else Color(0xFFD1D6E0)
+                    val midTone = if (colors.isDark) Color(0xFF2B303C) else Color(0xFFDCE0E9)
+                    val frontTone = if (colors.isDark) Color(0xFF333947) else Color(0xFFEAEDF3)
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(0.70f)
+                            .aspectRatio(2f / 3f)
+                            .graphicsLayer {
+                                rotationZ = 5.5f + 2.5f * hoverFraction
+                                translationX = with(density) { (18.dp + 4.dp * hoverFraction).toPx() }
+                                translationY = with(density) { ((-4).dp - 7.dp * hoverFraction).toPx() }
+                            }
+                            .clip(sheetShape)
+                            .background(backTone)
+                            .border(1.dp, sheetBorder, sheetShape),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(0.74f)
+                            .aspectRatio(2f / 3f)
+                            .graphicsLayer {
+                                rotationZ = 1.0f + 0.6f * hoverFraction
+                                translationX = with(density) { (2.dp + 1.dp * hoverFraction).toPx() }
+                                translationY = with(density) { ((-2).dp - 6.dp * hoverFraction).toPx() }
+                            }
+                            .clip(sheetShape)
+                            .background(midTone)
+                            .border(1.dp, sheetBorder, sheetShape),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(0.78f)
+                            .aspectRatio(2f / 3f)
+                            .graphicsLayer {
+                                rotationZ = -3.5f - 1.5f * hoverFraction
+                                translationX = with(density) { ((-13).dp - 4.dp * hoverFraction).toPx() }
+                                translationY = with(density) { (1.dp - 5.dp * hoverFraction).toPx() }
+                            }
+                            .clip(sheetShape)
+                            .background(frontTone)
+                            .border(1.dp, sheetBorder, sheetShape),
+                    ) {
+                        Icon(
+                            imageVector = ComicOpenBookIcon,
+                            contentDescription = null,
+                            tint = colors.textMuted.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 28.dp)
+                                .size(22.dp),
+                        )
+                    }
                 }
             }
 
-            // Sculpted matte collector front plate clipped to bottom rounded sleeve corners
+            // Soft cast shadow lip right behind the curved pocket top rim
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.42f)
+                    .offset(y = (-6).dp)
+                    .clip(outerShape),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = if (colors.isDark) 0.42f else 0.15f),
+                                ),
+                            ),
+                        ),
+                )
+            }
+
+            // Clean matte curved front pocket clipped to bottom rounded corners
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -668,92 +707,83 @@ internal fun ComicSubfolderCollectorTile(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .fillMaxHeight(0.48f)
+                        .fillMaxHeight(0.42f)
+                        .softCardShadow(
+                            cornerRadius = 10.dp,
+                            isDark = colors.isDark,
+                            hoverFraction = if (isOffline) hoverFraction * 0.45f else hoverFraction,
+                        )
                         .clip(frontShape)
-                        .background(Brush.verticalGradient(listOf(frontTopColor, frontBottomColor))),
+                        .background(Brush.verticalGradient(listOf(frontTopColor, frontBottomColor)))
+                        .border(if (isHovered) 1.5.dp else 1.dp, borderColor, frontShape),
                 ) {
-                // Vertical accent spine stripe on left edge
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .fillMaxHeight()
-                        .width(3.5.dp)
-                        .background(
-                            colors.accent.copy(
-                                alpha = if (isOffline) 0.50f else if (colors.isDark) 0.85f else 0.90f,
-                            ),
-                        ),
-                )
-
-                // Top specular highlight hugging the sculpted S-curve
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val path = buildCollectorTabTopCurve(
-                        width = size.width,
-                        tabFraction = 0.44f,
-                        dropPx = 18f,
-                        leftRadius = 14f,
-                    )
-                    drawPath(
-                        path = path,
-                        color = specularColor,
-                        style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
-                    )
-                }
-
-                // Soft engraved typography inside the collector front plate
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 15.dp, end = 12.dp, top = 22.dp, bottom = 11.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .width(24.dp)
-                                .height(1.5.dp)
-                                .background(colors.dividerSoft),
+                    // Top specular highlight hugging the sculpted S-curve
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val path = buildCollectorTabTopCurve(
+                            width = size.width,
+                            tabFraction = 0.42f,
+                            dropPx = 14f,
+                            leftRadius = 14f,
                         )
-                        Text(
-                            text = stringResource(Res.string.comic_library_folder_eyebrow),
-                            color = colors.accent.copy(alpha = if (isOffline) 0.50f else 1f),
-                            maxLines = 1,
-                            softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
-                        )
-                        Text(
-                            text = node.name,
-                            color = colors.text,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold, lineHeight = if (compact) 17.sp else 19.sp),
+                        drawPath(
+                            path = path,
+                            color = specularColor,
+                            style = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round),
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    // Clean typography inside the matte pocket
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 10.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = stringResource(Res.string.comic_library_subfolders_count, node.directSubfolderCount, node.items.size),
-                            color = colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (node.isOfflineUnavailable) {
-                            Icon(
-                                imageVector = ActionbarIconPack.AlertTriangle,
-                                contentDescription = null,
-                                tint = Color(0xFFF59E0B),
-                                modifier = Modifier.size(12.dp),
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(Res.string.comic_library_folder_eyebrow),
+                                color = colors.accent.copy(alpha = if (isOffline) 0.50f else 1f),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp),
                             )
+                            Text(
+                                text = node.name,
+                                color = colors.text,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(
+                                    fontSize = if (compact) 13.sp else 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = if (compact) 16.sp else 17.sp,
+                                ),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_library_subfolders_count, node.directSubfolderCount, node.items.size),
+                                color = colors.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (node.isOfflineUnavailable) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.AlertTriangle,
+                                    contentDescription = null,
+                                    tint = Color(0xFFF59E0B),
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            }
                         }
                     }
                 }
-            }
             }
         }
 

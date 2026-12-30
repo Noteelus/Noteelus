@@ -2,7 +2,7 @@
 
 在 Noteelus 中收藏、整理和阅读漫画、日漫与画册。从工具栏或侧边栏打开**书库**，即可在主工作区全屏浏览藏书，支持完全离线使用、Google Drive 同步以及局域网 Wi-Fi 流式阅读。
 
-::media{light="/assets/guide/guide-library.jpg?v=5" dark="/assets/guide/guide-library-dark.jpg?v=5" alt="Noteelus 漫画库显示无限循环继续阅读轮播、3D 文件夹收藏盒、3D 系列叠层和状态筛选" caption="全工作区漫画库，包含继续阅读轮播、3D 文件夹收藏盒、3D 系列叠层和状态筛选。"}
+::media{light="/assets/guide/guide-library.jpg?v=6" dark="/assets/guide/guide-library-dark.jpg?v=6" alt="Noteelus 漫画库显示无限循环继续阅读轮播、3D 文件夹收藏盒、3D 系列叠层和状态筛选" caption="全工作区漫画库，包含继续阅读轮播、3D 文件夹收藏盒、3D 系列叠层和状态筛选。"}
 
 ## 格式、导入与外部文件夹
 

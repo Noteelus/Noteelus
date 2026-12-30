@@ -314,6 +314,64 @@ val repositoryModule = module {
             scope = get(),
             deviceNameProvider = { lanTransport?.localDeviceName?.takeIf { it.isNotBlank() } ?: "Noteelus" },
             deviceIdProvider = { lanTransport?.localDeviceId?.takeIf { it.isNotBlank() } ?: "local" },
+            exportSemanticVectors = {
+                @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+                val rows = koinScope.get<NoteeDatabase>().semanticVectorDao().getLiveByOwnerKind(
+                    com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_SERIES,
+                )
+                val entries = rows.mapNotNull { row ->
+                    val vec = row.vectorBytes ?: return@mapNotNull null
+                    com.melanoxy.noteelus.data.lan.ComicLanSemanticEntryDto(
+                        itemKey = row.itemKey,
+                        ownerKind = row.ownerKind,
+                        ownerUuid = row.ownerUuid,
+                        modality = row.modality,
+                        modelId = row.modelId,
+                        modelVersion = row.modelVersion,
+                        dims = row.dims,
+                        contentHash = row.contentHash,
+                        vectorB64 = kotlin.io.encoding.Base64.encode(vec),
+                        snippet = row.snippet,
+                        updatedAt = row.updatedAt,
+                    )
+                }
+                var hash = 17
+                for (row in rows) {
+                    hash = 31 * hash + row.itemKey.hashCode()
+                    hash = 31 * hash + row.contentHash.hashCode()
+                }
+                val etag = "${rows.size}_${rows.maxOfOrNull { it.updatedAt } ?: 0L}_${hash.toUInt().toString(16)}"
+                com.melanoxy.noteelus.data.lan.ComicLanSemanticPayload(etag = etag, entries = entries)
+            },
+            importSemanticVectors = { payload ->
+                if (payload.entries.isNotEmpty()) {
+                    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+                    val entities = payload.entries.mapNotNull { dto ->
+                        val bytes = runCatching { kotlin.io.encoding.Base64.decode(dto.vectorB64) }.getOrNull()
+                            ?: return@mapNotNull null
+                        com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity(
+                            itemKey = dto.itemKey,
+                            ownerKind = dto.ownerKind,
+                            ownerUuid = dto.ownerUuid,
+                            spaceUuid = com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_COMIC_SPACE_UUID,
+                            containerUuid = null,
+                            modality = dto.modality,
+                            modelId = dto.modelId,
+                            modelVersion = dto.modelVersion,
+                            dims = dto.dims,
+                            contentHash = dto.contentHash,
+                            vectorBytes = bytes,
+                            snippet = dto.snippet,
+                            lineNumber = null,
+                            updatedAt = dto.updatedAt,
+                            deletedAt = null,
+                        )
+                    }
+                    if (entities.isNotEmpty()) {
+                        koinScope.get<NoteeDatabase>().semanticVectorDao().upsertAll(entities)
+                    }
+                }
+            },
         )
     }
     single {
@@ -604,6 +662,7 @@ val repositoryModule = module {
             scope = get(),
             remoteQueryEmbedder = { query ->
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.lan.LanSpaceService>()?.requestRemoteQueryEmbedding(query)
+                    ?: koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()?.requestRemoteQueryEmbedding(query)
             },
         )
     }

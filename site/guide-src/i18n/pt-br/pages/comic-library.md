@@ -2,7 +2,7 @@
 
 Guarde, organize e leia quadrinhos, mangás e álbuns ilustrados no Noteelus. Abra **Biblioteca** pela barra de ferramentas ou menu lateral para ver sua coleção no painel completo, offline, sincronizada pelo Google Drive ou transmitida pelo Wi-Fi local.
 
-::media{light="/assets/guide/guide-library.jpg?v=5" dark="/assets/guide/guide-library-dark.jpg?v=5" alt="Biblioteca de quadrinhos do Noteelus com carrossel infinito Continuar lendo, caixas 3D de pastas, pilhas 3D de séries e filtros de status" caption="A Biblioteca de quadrinhos em painel completo com carrossel Continuar lendo, caixas 3D de pastas, pilhas 3D de séries e filtros de status."}
+::media{light="/assets/guide/guide-library.jpg?v=6" dark="/assets/guide/guide-library-dark.jpg?v=6" alt="Biblioteca de quadrinhos do Noteelus com carrossel infinito Continuar lendo, caixas 3D de pastas, pilhas 3D de séries e filtros de status" caption="A Biblioteca de quadrinhos em painel completo com carrossel Continuar lendo, caixas 3D de pastas, pilhas 3D de séries e filtros de status."}
 
 ## Formatos, importação e pastas externas
 

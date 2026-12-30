@@ -438,18 +438,24 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             }
             DisposableEffect(semanticCoordinator) {
                 val lanService = koin.getOrNull<com.melanoxy.noteelus.data.lan.LanSpaceService>()
+                val comicLanManager = koin.getOrNull<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()
                 lanService?.semanticQueryEmbedder = { query ->
+                    semanticCoordinator.embedQueryQuantizedForLan(query)
+                }
+                comicLanManager?.semanticQueryEmbedder = { query ->
                     semanticCoordinator.embedQueryQuantizedForLan(query)
                 }
                 semanticCoordinator.start()
                 val shutdownThread = Thread {
                     lanService?.semanticQueryEmbedder = null
+                    comicLanManager?.semanticQueryEmbedder = null
                     semanticCoordinator.stop()
                 }
                 runCatching { Runtime.getRuntime().addShutdownHook(shutdownThread) }
                 onDispose {
                     runCatching { Runtime.getRuntime().removeShutdownHook(shutdownThread) }
                     lanService?.semanticQueryEmbedder = null
+                    comicLanManager?.semanticQueryEmbedder = null
                     semanticCoordinator.stop()
                 }
             }

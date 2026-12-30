@@ -22,11 +22,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +51,8 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -472,6 +477,23 @@ internal fun ComicSourcesDialog(
                 // 1b. Local Network (LAN) Comic Library distribution (Host + Client)
                 if (lanHostSupported || lanClientSupported) {
                     val lanShape = RoundedCornerShape(12.dp)
+                    val lanTextFieldColors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = colors.text,
+                        unfocusedTextColor = colors.text,
+                        cursorColor = colors.accent,
+                        focusedBorderColor = colors.accent,
+                        unfocusedBorderColor = colors.cardBorder,
+                        focusedPlaceholderColor = colors.textMuted,
+                        unfocusedPlaceholderColor = colors.textMuted,
+                        focusedContainerColor = colors.insetBg,
+                        unfocusedContainerColor = colors.insetBg,
+                    )
+                    val lanConnectButtonColors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.onAccent,
+                        disabledContainerColor = colors.cardBorder.copy(alpha = 0.80f),
+                        disabledContentColor = colors.textMuted,
+                    )
                     var hostInput by remember(lanSavedEndpoint?.host, lanSavedEndpoint?.port) {
                         mutableStateOf(
                             lanSavedEndpoint?.let { "${it.host}:${it.port}" }.orEmpty(),
@@ -631,7 +653,7 @@ internal fun ComicSourcesDialog(
                                         }
                                         if (onDisconnectLan != null) {
                                             OutlinedButton(
-                                                onClick = { onDisconnectLan(true) },
+                                                onClick = { onDisconnectLan(false) },
                                                 shape = RoundedCornerShape(CornerShapeInSize),
                                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
                                             ) {
@@ -659,7 +681,7 @@ internal fun ComicSourcesDialog(
                                 }
                                 else -> {
                                     val saved = lanSavedEndpoint
-                                    if (st is ComicLanClientState.Error && st.savedAvailable && saved != null) {
+                                    if (saved != null) {
                                         Text(
                                             text = stringResource(
                                                 Res.string.comic_lan_client_offline,
@@ -713,9 +735,21 @@ internal fun ComicSourcesDialog(
                                                 style = NoteeStyle().copy(fontSize = 11.5.sp),
                                             )
                                         } else {
+                                            val wrongCodeError = st is ComicLanClientState.Error && st.reason == ComicLanConnectError.WRONG_CODE
                                             for (server in discoveredLanServers) {
+                                                val matchesSaved = saved != null &&
+                                                    saved.accessCode.length == 6 &&
+                                                    ((saved.serverName.isNotBlank() && saved.serverName.equals(server.serverName, ignoreCase = true)) ||
+                                                        saved.host == server.host)
                                                 val isSelected = selectedServerId == server.serverId
                                                 val peerShape = RoundedCornerShape(8.dp)
+                                                val connectDiscovered: () -> Unit = {
+                                                    if (onConnectDiscoveredLan != null) {
+                                                        onConnectDiscoveredLan(server, codeInput)
+                                                    } else {
+                                                        onConnectLan("${server.host}:${server.port}", codeInput)
+                                                    }
+                                                }
                                                 Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
@@ -727,7 +761,18 @@ internal fun ComicSourcesDialog(
                                                             peerShape,
                                                         )
                                                         .clickable(role = Role.Button) {
-                                                            selectedServerId = if (isSelected) null else server.serverId
+                                                            if (matchesSaved && !wrongCodeError && saved != null) {
+                                                                if (onConnectDiscoveredLan != null) {
+                                                                    onConnectDiscoveredLan(server, saved.accessCode)
+                                                                } else {
+                                                                    onConnectLan("${server.host}:${server.port}", saved.accessCode)
+                                                                }
+                                                            } else {
+                                                                if (matchesSaved && saved != null && codeInput.isEmpty()) {
+                                                                    codeInput = saved.accessCode
+                                                                }
+                                                                selectedServerId = if (isSelected) null else server.serverId
+                                                            }
                                                         }
                                                         .pointerHoverIcon(PointerIcon.Hand)
                                                         .padding(10.dp),
@@ -760,7 +805,13 @@ internal fun ComicSourcesDialog(
                                                         }
                                                         if (!isSelected) {
                                                             Text(
-                                                                text = stringResource(Res.string.comic_lan_discovery_select),
+                                                                text = stringResource(
+                                                                    if (matchesSaved && !wrongCodeError) {
+                                                                        Res.string.comic_lan_client_reconnect
+                                                                    } else {
+                                                                        Res.string.comic_lan_discovery_select
+                                                                    },
+                                                                ),
                                                                 color = colors.accent,
                                                                 maxLines = 1,
                                                                 softWrap = false,
@@ -780,9 +831,20 @@ internal fun ComicSourcesDialog(
                                                                     codeInput = next.filter { it in '0'..'9' }.take(6)
                                                                 },
                                                                 singleLine = true,
+                                                                colors = lanTextFieldColors,
+                                                                keyboardOptions = KeyboardOptions(
+                                                                    keyboardType = KeyboardType.Number,
+                                                                    imeAction = ImeAction.Done,
+                                                                ),
+                                                                keyboardActions = KeyboardActions(
+                                                                    onDone = {
+                                                                        if (codeInput.length == 6) connectDiscovered()
+                                                                    },
+                                                                ),
                                                                 placeholder = {
                                                                     Text(
                                                                         text = stringResource(Res.string.comic_lan_client_code_hint),
+                                                                        color = colors.textMuted,
                                                                         maxLines = 1,
                                                                         overflow = TextOverflow.Ellipsis,
                                                                         style = NoteeStyle().copy(fontSize = 11.5.sp),
@@ -792,18 +854,9 @@ internal fun ComicSourcesDialog(
                                                                 modifier = Modifier.weight(1f),
                                                             )
                                                             Button(
-                                                                onClick = {
-                                                                    if (onConnectDiscoveredLan != null) {
-                                                                        onConnectDiscoveredLan(server, codeInput)
-                                                                    } else {
-                                                                        onConnectLan("${server.host}:${server.port}", codeInput)
-                                                                    }
-                                                                },
+                                                                onClick = connectDiscovered,
                                                                 enabled = codeInput.length == 6,
-                                                                colors = ButtonDefaults.buttonColors(
-                                                                    containerColor = colors.accent,
-                                                                    contentColor = colors.onAccent,
-                                                                ),
+                                                                colors = lanConnectButtonColors,
                                                                 shape = RoundedCornerShape(CornerShapeInSize),
                                                             ) {
                                                                 Text(
@@ -841,9 +894,15 @@ internal fun ComicSourcesDialog(
                                                     value = hostInput,
                                                     onValueChange = { hostInput = it },
                                                     singleLine = true,
+                                                    colors = lanTextFieldColors,
+                                                    keyboardOptions = KeyboardOptions(
+                                                        keyboardType = KeyboardType.Uri,
+                                                        imeAction = ImeAction.Next,
+                                                    ),
                                                     placeholder = {
                                                         Text(
                                                             text = stringResource(Res.string.comic_lan_client_host_hint),
+                                                            color = colors.textMuted,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis,
                                                             style = NoteeStyle().copy(fontSize = 11.5.sp),
@@ -858,9 +917,22 @@ internal fun ComicSourcesDialog(
                                                         codeInput = next.filter { it in '0'..'9' }.take(6)
                                                     },
                                                     singleLine = true,
+                                                    colors = lanTextFieldColors,
+                                                    keyboardOptions = KeyboardOptions(
+                                                        keyboardType = KeyboardType.Number,
+                                                        imeAction = ImeAction.Done,
+                                                    ),
+                                                    keyboardActions = KeyboardActions(
+                                                        onDone = {
+                                                            if (hostInput.isNotBlank() && codeInput.length == 6) {
+                                                                onConnectLan(hostInput, codeInput)
+                                                            }
+                                                        },
+                                                    ),
                                                     placeholder = {
                                                         Text(
                                                             text = stringResource(Res.string.comic_lan_client_code_hint),
+                                                            color = colors.textMuted,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis,
                                                             style = NoteeStyle().copy(fontSize = 11.5.sp),
@@ -873,10 +945,7 @@ internal fun ComicSourcesDialog(
                                             Button(
                                                 onClick = { onConnectLan(hostInput, codeInput) },
                                                 enabled = hostInput.isNotBlank() && codeInput.length == 6,
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = colors.accent,
-                                                    contentColor = colors.onAccent,
-                                                ),
+                                                colors = lanConnectButtonColors,
                                                 shape = RoundedCornerShape(CornerShapeInSize),
                                             ) {
                                                 Text(
