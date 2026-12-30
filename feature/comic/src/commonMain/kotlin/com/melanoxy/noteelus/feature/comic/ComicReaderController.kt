@@ -132,6 +132,14 @@ class ComicReaderController(
     var pageMaxScrollY by mutableFloatStateOf(0f)
     var viewportHeightPx by mutableFloatStateOf(0f)
 
+    // Signals for Webtoon keyboard scrolling and explicit page jumps
+    var pageJumpSeq by mutableIntStateOf(0)
+        private set
+    var webtoonScrollDeltaPx by mutableFloatStateOf(0f)
+        private set
+    var webtoonScrollSeq by mutableIntStateOf(0)
+        private set
+
     // Probed natural dimensions per page index (drives smart double-page isolation)
     val pageDimensions = mutableStateMapOf<Int, Pair<Int, Int>>()
 
@@ -255,6 +263,7 @@ class ComicReaderController(
         if (total <= 0) return
         val clamped = pageIndex.coerceIn(0, total - 1)
         currentPageIndex = clamped
+        pageJumpSeq += 1
         resetViewTransform(scrollToBottom = scrollToBottom)
         loadVisiblePages()
         emitProgress()
@@ -265,12 +274,19 @@ class ComicReaderController(
         if (list.isEmpty()) return
         val clamped = spreadIdx.coerceIn(0, list.lastIndex)
         currentPageIndex = list[clamped].firstPageIndex
+        pageJumpSeq += 1
         resetViewTransform(scrollToBottom = scrollToBottom)
         loadVisiblePages()
         emitProgress()
     }
 
     fun stepForward(useSmartScroll: Boolean = false): Boolean {
+        if (layoutMode == ComicLayoutMode.WEBTOON && useSmartScroll) {
+            val step = (viewportHeightPx * 0.78f).coerceAtLeast(360f)
+            webtoonScrollDeltaPx = step
+            webtoonScrollSeq += 1
+            return true
+        }
         if (useSmartScroll && fitMode != ComicFitMode.FIT_PAGE && zoomScale <= 1.02f) {
             val decision = computeSmartVerticalStep(pageScrollY, pageMaxScrollY, viewportHeightPx, forward = true)
             if (decision.turnPageDelta == 0) {
@@ -289,6 +305,12 @@ class ComicReaderController(
     }
 
     fun stepBackward(useSmartScroll: Boolean = false): Boolean {
+        if (layoutMode == ComicLayoutMode.WEBTOON && useSmartScroll) {
+            val step = (viewportHeightPx * 0.78f).coerceAtLeast(360f)
+            webtoonScrollDeltaPx = -step
+            webtoonScrollSeq += 1
+            return true
+        }
         if (useSmartScroll && fitMode != ComicFitMode.FIT_PAGE && zoomScale <= 1.02f) {
             val decision = computeSmartVerticalStep(pageScrollY, pageMaxScrollY, viewportHeightPx, forward = false)
             if (decision.turnPageDelta == 0) {

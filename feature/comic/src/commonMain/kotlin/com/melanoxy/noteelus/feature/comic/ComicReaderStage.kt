@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -112,6 +113,7 @@ internal fun ComicReaderStage(
     isTouch: Boolean,
     onToggleHud: () -> Unit,
     onPointerActivity: () -> Unit,
+    onRequestFocus: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colorFilter = remember(controller.adjustments) { buildComicColorFilter(controller.adjustments) }
@@ -124,6 +126,7 @@ internal fun ComicReaderStage(
             rotation = rotation,
             onToggleHud = onToggleHud,
             onPointerActivity = onPointerActivity,
+            onRequestFocus = onRequestFocus,
             modifier = modifier,
         )
         return
@@ -185,6 +188,9 @@ internal fun ComicReaderStage(
                         val event = awaitPointerEvent()
                         val pos = event.changes.firstOrNull()?.position
                         when (event.type) {
+                            PointerEventType.Press -> {
+                                onRequestFocus()
+                            }
                             PointerEventType.Move -> {
                                 if (!isTouch && event.changes.none { it.pressed }) {
                                     onPointerActivity()
@@ -598,6 +604,7 @@ private fun ComicWebtoonStage(
     rotation: Float,
     onToggleHud: () -> Unit,
     onPointerActivity: () -> Unit,
+    onRequestFocus: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val session = controller.session ?: return
@@ -617,18 +624,27 @@ private fun ComicWebtoonStage(
             }
     }
 
-    LaunchedEffect(controller.currentPageIndex) {
-        val visible = listState.layoutInfo.visibleItemsInfo.map { it.index }
-        if (controller.currentPageIndex !in visible && controller.currentPageIndex in 0 until session.pageCount) {
-            listState.scrollToItem(controller.currentPageIndex)
+    LaunchedEffect(controller.pageJumpSeq) {
+        if (controller.pageJumpSeq > 0 && controller.currentPageIndex in 0 until session.pageCount) {
+            listState.animateScrollToItem(controller.currentPageIndex)
+        }
+    }
+
+    LaunchedEffect(controller.webtoonScrollSeq) {
+        if (controller.webtoonScrollSeq > 0) {
+            listState.animateScrollBy(controller.webtoonScrollDeltaPx)
         }
     }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                controller.viewportHeightPx = coords.size.height.toFloat()
+            }
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
+                    onRequestFocus()
                     if (controller.activePopover != ComicReaderPopover.NONE) {
                         controller.dismissOverlays()
                     } else {

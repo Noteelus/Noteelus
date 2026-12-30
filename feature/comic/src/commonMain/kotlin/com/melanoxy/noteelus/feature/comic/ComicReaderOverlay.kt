@@ -50,11 +50,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -241,8 +243,31 @@ fun ComicReaderOverlay(
     }
 
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(sessionKey) {
-        runCatching { focusRequester.requestFocus() }
+    var hasFocus by remember { mutableStateOf(false) }
+    val requestReaderFocus: () -> Unit = {
+        if (controller.activePopover != ComicReaderPopover.BOOKMARKS) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(
+        sessionKey,
+        isFullScreen,
+        hudVisible,
+        controller.activePopover,
+        controller.isPageGridOpen,
+        controller.isFilmstripOpen,
+        controller.session != null,
+        hasFocus,
+    ) {
+        if (!hasFocus && controller.activePopover != ComicReaderPopover.BOOKMARKS) {
+            withFrameNanos { }
+            requestReaderFocus()
+            if (!hasFocus) {
+                delay(50L)
+                requestReaderFocus()
+            }
+        }
     }
 
     val handleBack = {
@@ -264,18 +289,54 @@ fun ComicReaderOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(bgColor)
-            .focusRequester(focusRequester)
-            .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (controller.activePopover == ComicReaderPopover.BOOKMARKS && event.key != Key.Escape) {
+                    return@onPreviewKeyEvent false
+                }
                 val hasCmd = event.isCtrlPressed || event.isMetaPressed || event.isAltPressed
+                val canSwitchIssue = controller.activePopover == ComicReaderPopover.NONE && !controller.isPageGridOpen
                 when (event.key) {
                     Key.Escape -> {
                         handleBack()
                         true
                     }
-                    Key.DirectionRight -> if (!hasCmd) { controller.navigateVisualRight(); true } else false
-                    Key.DirectionLeft -> if (!hasCmd) { controller.navigateVisualLeft(); true } else false
+                    Key.DirectionRight -> if (!hasCmd) {
+                        if (event.isShiftPressed && canSwitchIssue && onOpenNextIssue != null) {
+                            onOpenNextIssue()
+                            true
+                        } else {
+                            controller.navigateVisualRight()
+                            true
+                        }
+                    } else false
+                    Key.DirectionLeft -> if (!hasCmd) {
+                        if (event.isShiftPressed && canSwitchIssue && onOpenPreviousIssue != null) {
+                            onOpenPreviousIssue()
+                            true
+                        } else {
+                            controller.navigateVisualLeft()
+                            true
+                        }
+                    } else false
+                    Key.RightBracket -> if (!hasCmd && canSwitchIssue && onOpenNextIssue != null) {
+                        onOpenNextIssue()
+                        true
+                    } else false
+                    Key.LeftBracket -> if (!hasCmd && canSwitchIssue && onOpenPreviousIssue != null) {
+                        onOpenPreviousIssue()
+                        true
+                    } else false
+                    Key.Enter, Key.NumPadEnter -> if (
+                        !hasCmd &&
+                        canSwitchIssue &&
+                        controller.isOnLastSpread &&
+                        !nextBannerDismissed &&
+                        onOpenNextIssue != null
+                    ) {
+                        onOpenNextIssue()
+                        true
+                    } else false
                     Key.PageDown -> if (!hasCmd) { controller.stepForward(useSmartScroll = false); true } else false
                     Key.PageUp -> if (!hasCmd) { controller.stepBackward(useSmartScroll = false); true } else false
                     Key.Spacebar -> if (!hasCmd) {
@@ -314,7 +375,10 @@ fun ComicReaderOverlay(
                     Key.Zero -> if (!hasCmd) { controller.resetViewTransform(); true } else false
                     else -> false
                 }
-            },
+            }
+            .onFocusChanged { hasFocus = it.hasFocus }
+            .focusRequester(focusRequester)
+            .focusable(),
     ) {
         val isCompact = maxWidth < 680.dp
         val isLightBackdrop = controller.backdrop.isLightSurface
@@ -393,6 +457,7 @@ fun ComicReaderOverlay(
                         }
                     },
                     onPointerActivity = wakeHud,
+                    onRequestFocus = requestReaderFocus,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
