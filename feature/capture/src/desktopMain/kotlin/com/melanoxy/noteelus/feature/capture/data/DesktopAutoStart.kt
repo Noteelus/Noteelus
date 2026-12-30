@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.capture.data
 
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.MacLoginItemNative
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.data.mcp.resolveNoteelusExecutablePath
@@ -318,7 +319,13 @@ private fun runProcessCommand(command: List<String>): AutoStartCommandResult {
         } else {
             AutoStartCommandResult(process.exitValue(), output)
         }
-    } catch (_: Throwable) {
+    } catch (t: Throwable) {
+        AppDiagnostics.recordError(
+            tag = "capture",
+            event = "autostart_cmd_failed",
+            throwable = t,
+            reportToTelemetry = true,
+        )
         AutoStartCommandResult(-1, "")
     }
 }

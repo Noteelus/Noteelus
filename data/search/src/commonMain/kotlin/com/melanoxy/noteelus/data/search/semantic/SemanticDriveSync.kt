@@ -9,7 +9,9 @@ import com.melanoxy.noteelus.core.drive.DRIVE_UUID
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DriveException
 import com.melanoxy.noteelus.core.drive.DriveFile
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.database.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_SEALED
@@ -103,7 +105,15 @@ class SemanticDriveSyncService(
                 syncAllAccounts()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                    AppDiagnostics.recordError(
+                        tag = "search",
+                        event = "semantic_drive_sync_unexpected",
+                        throwable = e,
+                        reportToTelemetry = true,
+                    )
+                }
             }
         }
     }

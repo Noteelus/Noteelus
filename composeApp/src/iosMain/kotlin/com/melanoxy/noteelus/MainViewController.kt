@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.core.platform.IosNativeComicArchiveBridge
 import com.melanoxy.noteelus.core.platform.IosNativeComicArchiveRegistry
+import com.melanoxy.noteelus.core.platform.IosUiFreezeWatchdog
 import com.melanoxy.noteelus.app.di.initKoin
 import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.database.noteeDatabaseExists
@@ -41,6 +42,7 @@ import org.koin.mp.KoinPlatform
 
 private val pendingIosUrls = mutableListOf<NSURL>()
 private var iosKoinStarted = false
+private var iosFreezeWatchdog: IosUiFreezeWatchdog? = null
 
 fun handleIncomingFileUrl(url: NSURL) {
     val file = PlatformFile(url)
@@ -68,6 +70,7 @@ fun MainViewController() = ComposeUIViewController(
             val isFirstLaunch = !noteeDatabaseExists()
             initKoin()
             iosKoinStarted = true
+            iosFreezeWatchdog = IosUiFreezeWatchdog().also { it.start() }
             // A new installation starts with the demo notes, « Bienvenue » open
             val koin = KoinPlatform.getKoin()
             CoroutineScope(IoDispatcher).launch { DemoContent.createOnFirstLaunch(isFirstLaunch, koin.get(), koin.get()) }

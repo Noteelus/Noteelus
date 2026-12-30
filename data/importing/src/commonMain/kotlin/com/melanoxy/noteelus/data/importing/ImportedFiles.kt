@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.importing
 
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.ZipArchive
 import com.melanoxy.noteelus.core.platform.ZipProblem
 import com.melanoxy.noteelus.core.platform.ZipProblemKind
@@ -27,7 +28,16 @@ fun readImportedFile(
     throw e
 } catch (_: ImportTooBigException) {
     ImportRefused(ImportRefusal.TooBig)
-} catch (_: Throwable) {
+} catch (e: ZipProblem) {
+    if (e.kind == ZipProblemKind.TooBig) ImportRefused(ImportRefusal.TooBig)
+    else ImportRefused(ImportRefusal.Unreadable)
+} catch (t: Throwable) {
+    AppDiagnostics.recordError(
+        tag = "import",
+        event = "read_unexpected",
+        throwable = t,
+        reportToTelemetry = true,
+    )
     ImportRefused(ImportRefusal.Unreadable)
 }
 

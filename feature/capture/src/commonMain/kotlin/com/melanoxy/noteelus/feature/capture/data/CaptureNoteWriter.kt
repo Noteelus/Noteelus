@@ -12,6 +12,8 @@ import com.melanoxy.noteelus.core.notee.NoteeWebClipMeta
 import com.melanoxy.noteelus.core.notee.formatWebClipBlock
 import com.melanoxy.noteelus.core.common.formatLocalDate
 import com.melanoxy.noteelus.core.common.randomUUID
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 
@@ -316,6 +318,13 @@ class CaptureNoteWriter(
             if (locked != null) CaptureWriteResult.RequiresVaultUnlock(locked.id, locked.name)
             else CaptureWriteResult.RequiresAppUnlock
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            AppDiagnostics.recordError(
+                tag = "capture",
+                event = "write_note_failed",
+                throwable = t,
+                reportToTelemetry = true,
+            )
             CaptureWriteResult.Error(t.message ?: "Erreur d'écriture")
         }
     }

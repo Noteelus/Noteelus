@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
@@ -612,6 +613,12 @@ class LanDirectTransferService(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
+            AppDiagnostics.recordError(
+                tag = "lan-transfer",
+                event = "receive_save_failed",
+                throwable = e,
+                reportToTelemetry = true,
+            )
             LanDirectTransferEvent.ReceiveFailed(transferId, senderName, e.message ?: "save_failed")
         } finally {
             files.forEach { it.diskFile?.discard() }

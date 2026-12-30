@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.explorer
 
 import com.melanoxy.noteelus.core.crypto.ByteArrayRandomAccessSource
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.feature.shell.space.LanWebShareDialog
 import com.melanoxy.noteelus.feature.shell.space.LanWebShareContent
 import com.melanoxy.noteelus.data.lan.lanSharedFileOf
@@ -876,6 +877,12 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
                             withContext(Dispatchers.Default) { autoBackup.runIfDue() }
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
+                            AppDiagnostics.recordError(
+                                tag = "backup",
+                                event = "auto_backup_failed",
+                                throwable = e,
+                                reportToTelemetry = true,
+                            )
                         }
                         delay(1.hours)
                     }

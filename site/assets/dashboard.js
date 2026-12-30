@@ -34,7 +34,8 @@
     detailTab: "search",
     showAllReleases: false,
     platDenoised: true,
-    relDenoised: true
+    relDenoised: true,
+    crashFilter: "all"
   };
 
   var fb = null;
@@ -73,6 +74,7 @@
     crashSub: document.getElementById("st-crash-sub"),
     crashExportBtn: document.getElementById("st-crash-export-btn"),
     crashClearAll: document.getElementById("st-crash-clear-all"),
+    crashFilterBtns: Array.prototype.slice.call(document.querySelectorAll("#st-crash-filters [data-crash-filter]")),
     crashMeta: document.getElementById("st-crash-meta"),
     crashList: document.getElementById("st-crash-list"),
     relSub: document.getElementById("st-rel-sub"),
@@ -479,27 +481,57 @@
         ]
       },
       crashes: {
-        total30d: 4,
-        total7d: 3,
-        today: 1,
-        uniqueGroups30d: 2,
-        byPlatform: { macos: 2, android: 1, windows: 1 },
-        byVersion: [{ v: "1.0.266", c: 3 }, { v: "1.0.262", c: 1 }],
+        total30d: 7,
+        total7d: 6,
+        today: 2,
+        fatal30d: 4,
+        nonFatal30d: 3,
+        fatalToday: 1,
+        nonFatalToday: 1,
+        uniqueGroups30d: 4,
+        byPlatform: { macos: 3, android: 1, windows: 3 },
+        byVersion: [{ v: "1.0.266", c: 6 }, { v: "1.0.262", c: 1 }],
         groups: [
           {
             fp: "9a7b3c1d2e4f5061",
             ex: "java.lang.IllegalStateException",
+            kind: "fatal",
             count: 3,
             firstSeen: new Date(now.getTime() - 2 * 86400000).toISOString(),
             lastSeen: new Date(now.getTime() - 1800000).toISOString(),
             versions: ["1.0.266", "1.0.262"],
             platforms: ["macos", "windows"],
-            sampleSystem: "Mac OS X 15.2 (aarch64), Java 21.0.5",
+            sampleSystem: "Mac OS X 15.2 (aarch64), Java 21.0.5 · METAL",
             sampleTrace: "java.lang.IllegalStateException\n\tat com.melanoxy.noteelus.ui.Editor.save(Editor.kt:142)\n\tat com.melanoxy.noteelus.AppKt.App(App.kt:212)"
+          },
+          {
+            fp: "33445566778899aa",
+            ex: "NonFatal.ui.edt_freeze",
+            kind: "nonfatal",
+            count: 2,
+            firstSeen: new Date(now.getTime() - 86400000).toISOString(),
+            lastSeen: new Date(now.getTime() - 900000).toISOString(),
+            versions: ["1.0.266"],
+            platforms: ["windows"],
+            sampleSystem: "Windows 11 (amd64), Java 21 · DIRECT3D",
+            sampleTrace: "NonFatal.ui.edt_freeze\n\tat com.melanoxy.noteelus.feature.editor.EditorScreen.render(EditorScreen.kt:42)"
+          },
+          {
+            fp: "5566778899aabbcc",
+            ex: "NonFatal.graphics.skiko_software_fallback",
+            kind: "nonfatal",
+            count: 1,
+            firstSeen: new Date(now.getTime() - 3 * 86400000).toISOString(),
+            lastSeen: new Date(now.getTime() - 3 * 86400000).toISOString(),
+            versions: ["1.0.266"],
+            platforms: ["windows"],
+            sampleSystem: "Windows 11 (amd64), Java 21 · SOFTWARE_FAST",
+            sampleTrace: "NonFatal.graphics.skiko_software_fallback\n\tat DesktopGraphicsConfig.publishWindowRenderer(api=SOFTWARE_FAST,configured=auto)"
           },
           {
             fp: "1122aabb3344ccdd",
             ex: "java.io.IOException",
+            kind: "fatal",
             count: 1,
             firstSeen: new Date(now.getTime() - 6 * 86400000).toISOString(),
             lastSeen: new Date(now.getTime() - 6 * 86400000).toISOString(),
@@ -1537,6 +1569,10 @@
     return "";
   }
 
+  function isNonFatalEvent(ex, kind) {
+    return kind === "nonfatal" || String(ex || "").indexOf("NonFatal.") === 0;
+  }
+
   function mergeCrashGroups(data) {
     var syncedAt = (data && data.updatedAt) ? String(data.updatedAt) : "";
     var hist = (data && data.crashes) || {};
@@ -1551,9 +1587,11 @@
 
     (Array.isArray(hist.groups) ? hist.groups : []).forEach(function (g) {
       if (!g || !g.fp) return;
+      var ex = String(g.ex || "UnknownException");
       groupsByFp[g.fp] = {
         fp: String(g.fp),
-        ex: String(g.ex || "UnknownException"),
+        ex: ex,
+        kind: isNonFatalEvent(ex, g.kind) ? "nonfatal" : "fatal",
         count: Number(g.count || 0),
         firstSeen: String(g.firstSeen || ""),
         lastSeen: String(g.lastSeen || ""),
@@ -1567,12 +1605,16 @@
     });
 
     var liveNewCount = 0;
+    var liveFatalNew = 0;
+    var liveNonFatalNew = 0;
     var todayUtc = new Date().toISOString().slice(0, 10);
     var liveTodayCount = 0;
     (state.liveCrashes || []).forEach(function (ev) {
       if (!ev || !ev.id) return;
       var ts = toIsoTime(ev.createdAt);
       var fp = String(ev.fingerprint || "unknown");
+      var ex = String(ev.exceptionClass || "UnknownException");
+      var kind = isNonFatalEvent(ex, ev.kind) ? "nonfatal" : "fatal";
       var plat = String(ev.platform || "other").toLowerCase();
       var ver = String(ev.version || "?").trim().replace(/^v/i, "");
       if (targetVer && ver !== targetVer) return;
@@ -1583,7 +1625,8 @@
       if (!grp) {
         grp = {
           fp: fp,
-          ex: String(ev.exceptionClass || "UnknownException"),
+          ex: ex,
+          kind: kind,
           count: 0,
           firstSeen: ts,
           lastSeen: ts,
@@ -1601,6 +1644,8 @@
         grp.count += 1;
         grp.isLiveNew = true;
         liveNewCount += 1;
+        if (kind === "nonfatal") liveNonFatalNew += 1;
+        else liveFatalNew += 1;
         byPlat[plat] = (byPlat[plat] || 0) + 1;
         if (ts && (!grp.lastSeen || ts > grp.lastSeen)) {
           grp.lastSeen = ts;
@@ -1620,8 +1665,30 @@
       return String(b.lastSeen || "").localeCompare(String(a.lastSeen || ""));
     });
 
+    var fatalGroups = 0;
+    var nonFatalGroups = 0;
+    var sumFatal = 0;
+    var sumNonFatal = 0;
+    groups.forEach(function (g) {
+      if (g.kind === "nonfatal") {
+        nonFatalGroups += 1;
+        sumNonFatal += g.count;
+      } else {
+        fatalGroups += 1;
+        sumFatal += g.count;
+      }
+    });
+
+    var hasSplit = hist.fatal30d !== undefined || hist.nonFatal30d !== undefined;
+    var fatal30d = hasSplit ? Number(hist.fatal30d || 0) + liveFatalNew : sumFatal;
+    var nonFatal30d = hasSplit ? Number(hist.nonFatal30d || 0) + liveNonFatalNew : sumNonFatal;
+
     return {
       total30d: Number(hist.total30d || 0) + liveNewCount,
+      fatal30d: fatal30d,
+      nonFatal30d: nonFatal30d,
+      fatalGroups: fatalGroups,
+      nonFatalGroups: nonFatalGroups,
       today: Number(hist.today || 0) + liveTodayCount,
       uniqueGroups: groups.length,
       liveNewCount: liveNewCount,
@@ -1638,12 +1705,24 @@
 
     var merged = mergeCrashGroups(data);
     var subParts = [
-      fmtInt(merged.total30d) + " events (30d)",
+      fmtInt(merged.fatal30d) + " fatal",
+      fmtInt(merged.nonFatal30d) + " non-fatal",
       fmtInt(merged.uniqueGroups) + " groups"
     ];
     if (merged.targetVersion) subParts.unshift("v" + merged.targetVersion + " only");
     if (merged.today > 0) subParts.push(fmtInt(merged.today) + " today");
     els.crashSub.textContent = subParts.join(" · ");
+
+    if (els.crashFilterBtns && els.crashFilterBtns.length) {
+      els.crashFilterBtns.forEach(function (btn) {
+        var mode = btn.getAttribute("data-crash-filter");
+        btn.setAttribute("aria-selected", mode === state.crashFilter ? "true" : "false");
+        if (mode === "all") btn.textContent = "All (" + fmtInt(merged.total30d) + ")";
+        else if (mode === "fatal") btn.textContent = "Fatal (" + fmtInt(merged.fatal30d) + ")";
+        else if (mode === "nonfatal") btn.textContent = "Non-fatal (" + fmtInt(merged.nonFatal30d) + ")";
+      });
+    }
+
     if (els.crashExportBtn) {
       els.crashExportBtn.hidden = !(merged.groups.length > 0 || state.liveCrashes.length > 0);
     }
@@ -1675,17 +1754,30 @@
       els.crashMeta.hidden = true;
     }
 
-    if (!merged.groups.length) {
-      els.crashList.appendChild(el("p", "st-crash-empty", "No crash events recorded in the last 30 days."));
+    var visibleGroups = merged.groups.filter(function (grp) {
+      if (state.crashFilter === "fatal") return grp.kind !== "nonfatal";
+      if (state.crashFilter === "nonfatal") return grp.kind === "nonfatal";
+      return true;
+    });
+
+    if (!visibleGroups.length) {
+      var emptyMsg = state.crashFilter === "fatal"
+        ? "No fatal crash events recorded in the last 30 days."
+        : state.crashFilter === "nonfatal"
+          ? "No non-fatal diagnostic events recorded in the last 30 days."
+          : "No crash or diagnostic events recorded in the last 30 days.";
+      els.crashList.appendChild(el("p", "st-crash-empty", emptyMsg));
       return;
     }
 
-    merged.groups.forEach(function (grp) {
+    visibleGroups.forEach(function (grp) {
       var details = el("details", "st-crash-item");
       var summary = el("summary", "st-crash-summary");
 
       var main = el("span", "st-crash-main");
       main.appendChild(el("span", "st-crash-count", fmtInt(grp.count) + "×"));
+      var isNonFatal = grp.kind === "nonfatal";
+      main.appendChild(el("span", "st-crash-pill " + (isNonFatal ? "st-crash-pill-nonfatal" : "st-crash-pill-fatal"), isNonFatal ? "non-fatal" : "fatal"));
       main.appendChild(el("span", "st-crash-ex", grp.ex));
       if (grp.isLiveNew) {
         main.appendChild(el("span", "st-crash-pill st-crash-pill-live", "live"));
@@ -1702,6 +1794,7 @@
 
       var body = el("div", "st-crash-body");
       var detailParts = [
+        "Type: " + (isNonFatal ? "non-fatal" : "fatal"),
         "Fingerprint: " + grp.fp,
         "System: " + grp.sampleSystem
       ];
@@ -2063,6 +2156,8 @@
           exportedAt: new Date().toISOString(),
           summary: {
             total30d: merged.total30d,
+            fatal30d: merged.fatal30d,
+            nonFatal30d: merged.nonFatal30d,
             today: merged.today,
             uniqueGroups: merged.uniqueGroups,
             liveNewCount: merged.liveNewCount,
@@ -2070,6 +2165,14 @@
           },
           groups: merged.groups,
           liveRaw: state.liveCrashes
+        });
+      });
+    }
+    if (els.crashFilterBtns && els.crashFilterBtns.length) {
+      els.crashFilterBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.crashFilter = btn.getAttribute("data-crash-filter") || "all";
+          if (state.data) renderCrashes(state.data);
         });
       });
     }

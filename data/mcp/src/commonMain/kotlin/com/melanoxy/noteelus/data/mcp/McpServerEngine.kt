@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.agenda.AgendaTaskView
 import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.core.crypto.md5Hex
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.common.mimeTypeOf
 import com.melanoxy.noteelus.core.database.dao.ContainerDao
 import com.melanoxy.noteelus.core.database.dao.DocumentFileDao
@@ -198,6 +199,12 @@ class McpServerEngine(
         } catch (_: ContainerLockedException) {
             jsonRpcSuccess(id, mcpJson.encodeToJsonElement(containerLockedError()))
         } catch (e: Exception) {
+            AppDiagnostics.recordError(
+                tag = "mcp",
+                event = "request_internal_error",
+                throwable = e,
+                reportToTelemetry = true,
+            )
             jsonRpcFailure(id, JSON_RPC_INTERNAL_ERROR, e.message ?: "Internal MCP error")
         }
     }
@@ -289,6 +296,12 @@ class McpServerEngine(
         } catch (_: ContainerLockedException) {
             containerLockedError()
         } catch (e: Exception) {
+            AppDiagnostics.recordError(
+                tag = "mcp",
+                event = "tool_execution_error",
+                throwable = e,
+                reportToTelemetry = true,
+            )
             McpToolCallResult.error(e.message ?: "Tool execution failed", code = "EXECUTION_ERROR")
         }
 

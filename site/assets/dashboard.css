@@ -890,7 +890,11 @@
   font-weight: 600;
 }
 
-/* Crash events */
+/* Crash & diagnostic events */
+.st-crash-filters {
+  margin-bottom: 12px;
+}
+
 .st-crash-meta {
   display: flex;
   flex-wrap: wrap;
@@ -920,6 +924,23 @@
   background: rgba(217, 107, 67, 0.14);
   color: var(--coral);
   font-weight: 600;
+}
+
+.st-crash-pill-fatal {
+  background: rgba(217, 107, 67, 0.16);
+  color: var(--coral);
+  font-weight: 600;
+}
+
+.st-crash-pill-nonfatal {
+  background: rgba(217, 160, 67, 0.16);
+  color: #b57b16;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .st-crash-pill-nonfatal {
+  background: rgba(242, 193, 102, 0.16);
+  color: #f2c166;
 }
 
 .st-crash-list {

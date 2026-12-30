@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.agenda
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import kotlinx.coroutines.CancellationException
 import org.koin.mp.KoinPlatform
 
@@ -23,8 +24,18 @@ class AgendaReminderWorker(
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.success()
+        } catch (e: Exception) {
+            if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
+                Result.retry()
+            } else {
+                AppDiagnostics.recordError(
+                    tag = "agenda",
+                    event = "reminder_worker_failed",
+                    throwable = e,
+                    reportToTelemetry = true,
+                )
+                Result.success()
+            }
         }
     }
 

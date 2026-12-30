@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.agenda
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveException
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.database.dao.AgendaDao
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaBoardStatus
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaGoogleTaskSyncEntity
@@ -176,6 +177,14 @@ class AgendaGoogleTasksSyncService(
                     throw offline
                 } catch (e: Exception) {
                     anyError = e
+                    if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http && e !is TasksScopeMissingException) {
+                        AppDiagnostics.recordError(
+                            tag = "agenda",
+                            event = "tasks_sync_unexpected",
+                            throwable = e,
+                            reportToTelemetry = true,
+                        )
+                    }
                     syncLog?.record(
                         AgendaSyncPhase.TASKS,
                         AgendaSyncOutcomeKind.ERROR,
@@ -196,6 +205,14 @@ class AgendaGoogleTasksSyncService(
             syncStateFlow.value = AgendaGoogleTasksSyncStatus.Offline
             syncLog?.record(AgendaSyncPhase.TASKS, AgendaSyncOutcomeKind.SKIP, "offline")
         } catch (e: Exception) {
+            if (e !is DriveException.Unauthorized && e !is DriveException.Http && e !is TasksScopeMissingException) {
+                AppDiagnostics.recordError(
+                    tag = "agenda",
+                    event = "tasks_sync_unexpected",
+                    throwable = e,
+                    reportToTelemetry = true,
+                )
+            }
             syncStateFlow.value = AgendaGoogleTasksSyncStatus.Error(e.message ?: "Tasks sync error")
             syncLog?.record(AgendaSyncPhase.TASKS, AgendaSyncOutcomeKind.ERROR, "${e::class.simpleName}: ${e.message.orEmpty()}")
         }

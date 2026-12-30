@@ -19,6 +19,7 @@ import com.melanoxy.noteelus.core.database.model.SpacesTree
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.search.extractAttachmentTextFromBytes
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.GalleryKind
 import com.melanoxy.noteelus.core.platform.MediaEditorEngine
@@ -926,7 +927,13 @@ class DesktopSemanticIndexer(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AppDiagnostics.recordError(
+                    tag = "search",
+                    event = "indexer_read_failed",
+                    throwable = t,
+                    reportToTelemetry = true,
+                )
                 null
             }
         } else {
@@ -970,7 +977,13 @@ class DesktopSemanticIndexer(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AppDiagnostics.recordError(
+                    tag = "search",
+                    event = "indexer_read_failed",
+                    throwable = t,
+                    reportToTelemetry = true,
+                )
                 null
             }
         } else {

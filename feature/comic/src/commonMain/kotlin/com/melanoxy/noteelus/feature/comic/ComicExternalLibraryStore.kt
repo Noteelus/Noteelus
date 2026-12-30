@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.comic
 
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.CONTENT_FINGERPRINT_KEY_PREFIX
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
@@ -236,7 +237,13 @@ class ComicExternalLibraryStore(
             access.scanFolder(source, includePdfs = source.includePdfs)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AppDiagnostics.recordError(
+                tag = "comic",
+                event = "library_scan_failed",
+                throwable = t,
+                reportToTelemetry = true,
+            )
             return
         }
 

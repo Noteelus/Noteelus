@@ -16,7 +16,7 @@
 (function(){var r=document.documentElement;try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)r.setAttribute("data-theme","dark");}})();
 </script>
 <link rel="stylesheet" href="/assets/site.css?v=26">
-<link rel="stylesheet" href="/assets/dashboard.css?v=4">
+<link rel="stylesheet" href="/assets/dashboard.css?v=5">
 </head>
 <body>
 
@@ -152,14 +152,19 @@
         </div>
       </section>
 
-      <section class="st-band st-crashes-band" id="st-crashes-band" aria-label="Crash events">
+      <section class="st-band st-crashes-band" id="st-crashes-band" aria-label="Crash and diagnostic events">
         <div class="st-col-head">
-          <h2>Crash events</h2>
+          <h2>Crash &amp; diagnostic events</h2>
           <div class="st-rel-head-right">
             <span class="st-col-sub" id="st-crash-sub">—</span>
             <button type="button" class="st-text-btn" id="st-crash-export-btn" hidden>Export JSON</button>
             <button type="button" class="st-text-btn st-crash-del" id="st-crash-clear-all" hidden>Clear all live</button>
           </div>
+        </div>
+        <div class="st-tabs st-tabs-sm st-crash-filters" id="st-crash-filters" role="tablist" aria-label="Filter events by severity">
+          <button type="button" class="st-tab" role="tab" data-crash-filter="all" aria-selected="true">All</button>
+          <button type="button" class="st-tab" role="tab" data-crash-filter="fatal" aria-selected="false">Fatal</button>
+          <button type="button" class="st-tab" role="tab" data-crash-filter="nonfatal" aria-selected="false">Non-fatal</button>
         </div>
         <div class="st-crash-meta" id="st-crash-meta" hidden></div>
         <div class="st-crash-list" id="st-crash-list"></div>
@@ -203,6 +208,6 @@
 
 <script src="/assets/site.js?v=22" defer></script>
 <script src="/community/firebase-config.js?v=3" defer></script>
-<script type="module" src="/assets/dashboard.js?v=4"></script>
+<script type="module" src="/assets/dashboard.js?v=5"></script>
 </body>
 </html>

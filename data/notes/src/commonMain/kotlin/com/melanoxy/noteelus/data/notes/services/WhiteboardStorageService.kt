@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.notes.services
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.core.database.model.NotePlace
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.NoteSnapshotReason
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
@@ -183,7 +184,13 @@ class WhiteboardStorageService(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppDiagnostics.recordError(
+                tag = "whiteboard",
+                event = "read_image_failed",
+                throwable = e,
+                reportToTelemetry = true,
+            )
             null
         }
     }

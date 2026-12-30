@@ -1213,6 +1213,10 @@ def fetch_crash_events(
                 "total30d": 0,
                 "total7d": 0,
                 "today": 0,
+                "fatal30d": 0,
+                "nonFatal30d": 0,
+                "fatalToday": 0,
+                "nonFatalToday": 0,
                 "uniqueGroups30d": 0,
                 "byPlatform": {},
                 "byVersion": [],
@@ -1255,6 +1259,10 @@ def fetch_crash_events(
     total_30 = 0
     total_7 = 0
     total_today = 0
+    fatal_30 = 0
+    non_fatal_30 = 0
+    fatal_today = 0
+    non_fatal_today = 0
     by_platform: dict[str, int] = {}
     by_version: dict[str, int] = {}
     daily_map: dict[str, int] = {}
@@ -1265,12 +1273,25 @@ def fetch_crash_events(
         if day < cutoff_30:
             continue
 
+        fp = str(doc.get("fingerprint") or "unknown").strip()[:16] or "unknown"
+        ex = str(doc.get("exceptionClass") or "UnknownException").strip()[:180]
+        is_non_fatal = ex.startswith("NonFatal.")
+        kind = "nonfatal" if is_non_fatal else "fatal"
+
         total_30 += 1
         daily_map[day] = daily_map.get(day, 0) + 1
+        if is_non_fatal:
+            non_fatal_30 += 1
+        else:
+            fatal_30 += 1
         if day >= cutoff_7:
             total_7 += 1
         if day == today_str:
             total_today += 1
+            if is_non_fatal:
+                non_fatal_today += 1
+            else:
+                fatal_today += 1
 
         plat = str(doc.get("platform") or "other").lower()
         if plat not in CRASH_PLATFORMS:
@@ -1280,8 +1301,6 @@ def fetch_crash_events(
         ver = str(doc.get("version") or "?").strip()[:32] or "?"
         by_version[ver] = by_version.get(ver, 0) + 1
 
-        fp = str(doc.get("fingerprint") or "unknown").strip()[:16] or "unknown"
-        ex = str(doc.get("exceptionClass") or "UnknownException").strip()[:180]
         sys_str = str(doc.get("system") or "?").strip()[:140]
         trace = str(doc.get("stackTrace") or "").strip()[:1500]
         ts = created_at or f"{day}T00:00:00Z"
@@ -1291,6 +1310,7 @@ def fetch_crash_events(
             groups_map[fp] = {
                 "fp": fp,
                 "ex": ex,
+                "kind": kind,
                 "count": 1,
                 "firstSeen": ts,
                 "lastSeen": ts,
@@ -1317,7 +1337,7 @@ def fetch_crash_events(
         groups_map.values(),
         key=lambda g: (g["count"], g["lastSeen"]),
         reverse=True,
-    )[:25]
+    )[:40]
 
     version_rows = [
         {"v": v, "c": c}
@@ -1328,6 +1348,10 @@ def fetch_crash_events(
         "total30d": total_30,
         "total7d": total_7,
         "today": total_today,
+        "fatal30d": fatal_30,
+        "nonFatal30d": non_fatal_30,
+        "fatalToday": fatal_today,
+        "nonFatalToday": non_fatal_today,
         "uniqueGroups30d": len(groups_map),
         "byPlatform": by_platform,
         "byVersion": version_rows,
@@ -1335,7 +1359,7 @@ def fetch_crash_events(
         "prunedDocs": pruned,
         "targetVersion": target_ver,
     }
-    note = f"{total_30} events, {len(groups_map)} groups (30d)"
+    note = f"{total_30} events ({fatal_30} fatal, {non_fatal_30} non-fatal), {len(groups_map)} groups (30d)"
     if pruned:
         note += f", pruned {pruned}"
     return data, daily_map, {"ok": True, "note": note}

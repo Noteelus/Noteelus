@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCa
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaSubtaskCodec
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.entities.space.isLanSpace
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.localTimeZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,6 +95,14 @@ class AgendaCalendarSyncService(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
+                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                    AppDiagnostics.recordError(
+                        tag = "agenda",
+                        event = "calendar_sync_unexpected",
+                        throwable = e,
+                        reportToTelemetry = true,
+                    )
+                }
                 syncLog?.record(
                     AgendaSyncPhase.CALENDAR,
                     AgendaSyncOutcomeKind.ERROR,
@@ -955,6 +964,14 @@ class AgendaCalendarSyncService(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
+                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                    AppDiagnostics.recordError(
+                        tag = "agenda",
+                        event = "calendar_sync_unexpected",
+                        throwable = e,
+                        reportToTelemetry = true,
+                    )
+                }
                 syncLog?.record(AgendaSyncPhase.CALENDAR, AgendaSyncOutcomeKind.ERROR, "deleteReminder($eventId): ${e::class.simpleName}: ${e.message.orEmpty()}")
             }
         }

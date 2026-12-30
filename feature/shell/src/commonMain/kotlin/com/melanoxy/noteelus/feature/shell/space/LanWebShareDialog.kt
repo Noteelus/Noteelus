@@ -125,7 +125,12 @@ fun LanWebShareDialog(webShare: LanWebShare, load: suspend () -> LanWebShareCont
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            AppDiagnostics.recordError(tag = "lan", event = "web_share_load_failed", throwable = failure)
+            AppDiagnostics.recordError(
+                tag = "lan",
+                event = "web_share_load_failed",
+                throwable = failure,
+                reportToTelemetry = true,
+            )
             null
         }
         if (loaded == null || loaded.files.isEmpty()) isUnreadable = true else content = loaded
