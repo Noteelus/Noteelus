@@ -96,6 +96,7 @@ internal class ComicLibrarySessionCache {
     var derivedIgnoredContinue: Set<String>? = null
     var derivedSemanticHits: Map<String, ComicSemanticHit>? = null
     var derivedState: DerivedLibraryState? = null
+    var selectedContinueEntry: ContinueCarouselSelection? = null
 }
 
 internal fun buildLibraryWorkspaceSnapshot(
@@ -282,6 +283,17 @@ fun ComicLibraryWorkspace(
     }
     var ignoredContinue by remember(preferences) {
         mutableStateOf(preferences?.loadContinueIgnored().orEmpty())
+    }
+    var selectedContinue by remember(uiCache) {
+        mutableStateOf(uiCache?.selectedContinueEntry)
+    }
+    val updateSelectedContinue: (ContinueCarouselSelection?) -> Unit = { next ->
+        selectedContinue = next
+        uiCache?.selectedContinueEntry = next
+    }
+    LaunchedEffect(activeComicPlaylist) {
+        val openedItem = activeComicPlaylist?.let { (pl, i) -> pl.getOrNull(i) } ?: return@LaunchedEffect
+        updateSelectedContinue(continueSelectionForItem(openedItem))
     }
     val latestRefreshMode by rememberUpdatedState(externalRefreshMode)
 
@@ -528,6 +540,8 @@ fun ComicLibraryWorkspace(
             ignoredContinue = next
             preferences?.saveContinueIgnored(next)
         },
+        selectedContinue = selectedContinue,
+        onSelectedContinueChange = updateSelectedContinue,
         searchQuery = searchQuery,
         onSearchQueryChange = { searchQuery = it },
         loadCover = { item, widthPx ->

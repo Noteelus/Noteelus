@@ -167,10 +167,16 @@ internal data class DerivedLibraryState(
     val semanticBadgeModalityBySeriesKey: Map<String, SemanticModality> = emptyMap(),
 )
 
-private fun filterMatchesItem(item: ComicLibraryItem, filter: ComicLibraryFilter): Boolean = when (filter) {
+private fun filterMatchesItem(
+    item: ComicLibraryItem,
+    filter: ComicLibraryFilter,
+    inProgressKeys: Set<String>? = null,
+): Boolean = when (filter) {
     ComicLibraryFilter.ALL -> true
     ComicLibraryFilter.FAVORITES -> item.isFavorite
-    ComicLibraryFilter.READING -> item.readStatus == ComicReadStatus.READING
+    ComicLibraryFilter.READING ->
+        if (inProgressKeys != null) item.uniqueKey in inProgressKeys
+        else item.readStatus == ComicReadStatus.READING
     ComicLibraryFilter.UNREAD -> item.readStatus == ComicReadStatus.UNREAD
     ComicLibraryFilter.READ -> item.readStatus == ComicReadStatus.READ
 }
@@ -199,6 +205,10 @@ private fun computeDerivedLibraryState(
         HashMap(searchResult.scoresByUniqueKey)
     }
     val badgeModalityBySeriesKey = HashMap<String, SemanticModality>()
+    val readingSeriesItems = if (filter == ComicLibraryFilter.READING) inProgressSeriesItems(items) else null
+    val readingSeriesKeys = if (query.isNotBlank() && readingSeriesItems != null) {
+        readingSeriesItems.mapTo(HashSet(readingSeriesItems.size)) { it.uniqueKey }
+    } else null
 
     if (query.isNotBlank() && semanticHitsBySeriesKey.isNotEmpty()) {
         val allGroupByKey = allSeriesGroups.associateBy { it.uniqueKey }
@@ -212,7 +222,7 @@ private fun computeDerivedLibraryState(
                 badgeModalityBySeriesKey[sg.uniqueKey] = hit.primaryModality
                 val syntheticScore = (hit.score * 500f).toInt().coerceAtLeast(1)
                 for (it in sg.items) {
-                    if (!filterMatchesItem(it, filter)) continue
+                    if (!filterMatchesItem(it, filter, readingSeriesKeys)) continue
                     semanticAdded += it
                     mergedScores[it.uniqueKey] = syntheticScore
                 }
@@ -226,7 +236,7 @@ private fun computeDerivedLibraryState(
                 val syntheticScore = (hit.score * 320f).toInt().coerceAtLeast(1)
                 var addedAny = false
                 for (it in sg.items) {
-                    if (!filterMatchesItem(it, filter)) continue
+                    if (!filterMatchesItem(it, filter, readingSeriesKeys)) continue
                     if (it.uniqueKey in lexicalUniqueKeys) continue
                     semanticAdded += it
                     mergedScores[it.uniqueKey] = syntheticScore
@@ -243,13 +253,14 @@ private fun computeDerivedLibraryState(
     }
 
     val sortedItems = sortComicItemsByRelevance(mergedFiltered, sortOrder, mergedScores)
+    val seriesSourceItems = if (query.isBlank() && readingSeriesItems != null) readingSeriesItems else mergedFiltered
     val seriesGroups = sortComicSeriesGroupsByRelevance(
-        groupComicsIntoSeries(mergedFiltered, standaloneLabel),
+        groupComicsIntoSeries(seriesSourceItems, standaloneLabel),
         sortOrder,
         mergedScores,
     )
     val browseEntries = if (query.isBlank()) {
-        buildComicFolderView(mergedFiltered, currentFolderPath, sortOrder)
+        buildComicFolderView(seriesSourceItems, currentFolderPath, sortOrder)
     } else {
         emptyList()
     }
@@ -334,6 +345,8 @@ internal fun ComicLibraryScreen(
     sessionCache: ComicLibrarySessionCache?,
     ignoredContinue: Set<String>? = null,
     onIgnoreContinueChange: ((Set<String>) -> Unit)? = null,
+    selectedContinue: ContinueCarouselSelection? = null,
+    onSelectedContinueChange: ((ContinueCarouselSelection?) -> Unit)? = null,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     loadCover: suspend (ComicLibraryItem, maxWidthPx: Int) -> ComicPageImage?,
@@ -361,6 +374,8 @@ internal fun ComicLibraryScreen(
     sessionCache = sessionCache,
     ignoredContinue = ignoredContinue,
     onIgnoreContinueChange = onIgnoreContinueChange,
+    selectedContinue = selectedContinue,
+    onSelectedContinueChange = onSelectedContinueChange,
     searchQuery = searchQuery,
     onSearchQueryChange = onSearchQueryChange,
     loadCover = loadCover,
@@ -391,6 +406,8 @@ private fun ComicLibraryScreenImpl(
     sessionCache: ComicLibrarySessionCache? = null,
     ignoredContinue: Set<String>? = null,
     onIgnoreContinueChange: ((Set<String>) -> Unit)? = null,
+    selectedContinue: ContinueCarouselSelection? = null,
+    onSelectedContinueChange: ((ContinueCarouselSelection?) -> Unit)? = null,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     loadCover: suspend (ComicLibraryItem, maxWidthPx: Int) -> ComicPageImage?,
@@ -509,6 +526,18 @@ private fun ComicLibraryScreenImpl(
         } else {
             localIgnoredContinue = next
             preferences?.saveContinueIgnored(next)
+        }
+    }
+    var localSelectedContinue by remember(sessionCache) {
+        mutableStateOf(sessionCache?.selectedContinueEntry)
+    }
+    val effectiveSelectedContinue = selectedContinue ?: localSelectedContinue
+    val updateSelectedContinue: (ContinueCarouselSelection?) -> Unit = { next ->
+        if (onSelectedContinueChange != null) {
+            onSelectedContinueChange(next)
+        } else {
+            localSelectedContinue = next
+            sessionCache?.selectedContinueEntry = next
         }
     }
     var lastUndoBanner by remember { mutableStateOf<ContinueUndoBanner?>(null) }
@@ -1562,8 +1591,16 @@ private fun ComicLibraryScreenImpl(
                                         undoBanner = lastUndoBanner,
                                         isCompact = isCompact,
                                         loadCover = loadCover,
-                                        onOpen = { entry -> handleOpenComic(entry.item, entry.playlist) },
-                                        onMarkRead = { entry -> onToggleRead(entry.item, true) },
+                                        selectedEntry = effectiveSelectedContinue,
+                                        onSelectionChange = updateSelectedContinue,
+                                        onOpen = { entry ->
+                                            updateSelectedContinue(entry.toSelection())
+                                            handleOpenComic(entry.item, entry.playlist)
+                                        },
+                                        onMarkRead = { entry ->
+                                            updateSelectedContinue(entry.toSelection())
+                                            onToggleRead(entry.item, true)
+                                        },
                                         onDismiss = { entry ->
                                             val prevDismissed = dismissedContinue[entry.id]
                                             val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
@@ -1598,6 +1635,7 @@ private fun ComicLibraryScreenImpl(
                                                 dismissedContinue = nextDismissed
                                                 preferences?.saveContinueDismissed(nextDismissed)
                                             }
+                                            updateSelectedContinue(banner.entry.toSelection())
                                             lastUndoBanner = null
                                         },
                                     )

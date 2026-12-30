@@ -167,6 +167,42 @@ private class CarouselGeometry(
 private val CarouselCardCornerRadius = 15.dp
 
 @Immutable
+internal data class ContinueCarouselSelection(
+    val entryId: String,
+    val storedName: String,
+    val ignoreKey: String,
+)
+
+internal fun ComicContinueEntry.toSelection(): ContinueCarouselSelection =
+    ContinueCarouselSelection(
+        entryId = id,
+        storedName = item.storedName,
+        ignoreKey = ignoreKey,
+    )
+
+/**
+ * Resolves the index in [entries] matching [selection] with fallback precedence:
+ * 1. Exact [ComicContinueEntry.id]
+ * 2. Same comic [ComicLibraryItem.storedName] (e.g. NEXT_IN_SERIES promoted to READING)
+ * 3. Same series [ComicContinueEntry.ignoreKey] (e.g. tome marked read, advancing to next tome)
+ * Returns -1 if [selection] is no longer present in [entries], or 0 when [selection] is null.
+ */
+internal fun resolveContinueCarouselIndex(
+    entries: List<ComicContinueEntry>,
+    selection: ContinueCarouselSelection?,
+): Int {
+    if (entries.isEmpty()) return -1
+    if (selection == null) return 0
+    val byId = entries.indexOfFirst { it.id == selection.entryId }
+    if (byId >= 0) return byId
+    val byStoredName = entries.indexOfFirst { it.item.storedName == selection.storedName }
+    if (byStoredName >= 0) return byStoredName
+    val byIgnoreKey = entries.indexOfFirst { it.ignoreKey == selection.ignoreKey }
+    if (byIgnoreKey >= 0) return byIgnoreKey
+    return -1
+}
+
+@Immutable
 internal data class ContinueUndoBanner(
     val entry: ComicContinueEntry,
     val wasIgnored: Boolean,
@@ -195,6 +231,8 @@ internal fun ContinueReadingCarousel(
     onDismiss: (ComicContinueEntry) -> Unit,
     onIgnore: (ComicContinueEntry) -> Unit,
     onUndo: () -> Unit,
+    selectedEntry: ContinueCarouselSelection? = null,
+    onSelectionChange: (ContinueCarouselSelection?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (entries.isEmpty() && undoBanner == null) return
@@ -225,21 +263,64 @@ internal fun ContinueReadingCarousel(
         )
     }
 
-    val scrollPos = remember { Animatable(0f) }
+    val initialIdx = remember {
+        val resolved = resolveContinueCarouselIndex(entries, selectedEntry)
+        if (resolved >= 0) resolved else 0
+    }
+    val scrollPos = remember { Animatable(initialIdx.toFloat()) }
     val liftPx = remember { Animatable(0f) }
+    var isDragging by remember { mutableStateOf(false) }
     var showingRemoveOptions by remember { mutableStateOf(false) }
 
     val n = entries.size
-    LaunchedEffect(n) {
-        if (n <= 1) {
+    val slotA by remember { derivedStateOf { floor(scrollPos.value).toInt() } }
+    val activeSlot by remember { derivedStateOf { scrollPos.value.roundToInt() } }
+    val latestOnSelectionChange by rememberUpdatedState(onSelectionChange)
+
+    LaunchedEffect(activeSlot, scrollPos.isRunning, isDragging, n) {
+        if (n <= 0 || isDragging || scrollPos.isRunning) return@LaunchedEffect
+        val settled = entries.getOrNull(floorMod(activeSlot, n)) ?: return@LaunchedEffect
+        latestOnSelectionChange(settled.toSelection())
+    }
+
+    LaunchedEffect(entries, selectedEntry) {
+        if (n <= 0) {
             scrollPos.snapTo(0f)
+            showingRemoveOptions = false
+            liftPx.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (n == 1) {
+            scrollPos.snapTo(0f)
+            val only = entries[0].toSelection()
+            if (only != selectedEntry) latestOnSelectionChange(only)
+            showingRemoveOptions = false
+            liftPx.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (isDragging) return@LaunchedEffect
+        val resolvedIdx = resolveContinueCarouselIndex(entries, selectedEntry)
+        if (resolvedIdx >= 0) {
+            val currentSlot = scrollPos.value.roundToInt()
+            val currentIdx = floorMod(currentSlot, n)
+            if (currentIdx != resolvedIdx) {
+                val raw = floorMod(resolvedIdx - currentIdx, n)
+                val delta = if (raw > n / 2) raw - n else raw
+                scrollPos.snapTo((currentSlot + delta).toFloat())
+            }
+            val resolvedSel = entries[resolvedIdx].toSelection()
+            if (resolvedSel != selectedEntry) {
+                latestOnSelectionChange(resolvedSel)
+            }
+        } else {
+            // Selected card was dismissed/ignored: stay on the current visual slot and adopt its replacement.
+            val clampedIdx = floorMod(scrollPos.value.roundToInt(), n)
+            entries.getOrNull(clampedIdx)?.let { latestOnSelectionChange(it.toSelection()) }
         }
         showingRemoveOptions = false
         liftPx.snapTo(0f)
     }
 
-    val slotA by remember { derivedStateOf { floor(scrollPos.value).toInt() } }
-    val activeSlot by remember { derivedStateOf { scrollPos.value.roundToInt() } }
     val displayIdx = if (n > 0) floorMod(activeSlot, n) else 0
     val activeEntry = entries.getOrNull(displayIdx)
     val activeCount = n
@@ -454,6 +535,7 @@ internal fun ContinueReadingCarousel(
                             if (n <= 1) return@pointerInput
                             detectHorizontalDragGestures(
                                 onDragStart = {
+                                    isDragging = true
                                     showingRemoveOptions = false
                                     scope.launch { liftPx.snapTo(0f) }
                                 },
@@ -462,6 +544,7 @@ internal fun ContinueReadingCarousel(
                                     scope.launch { scrollPos.snapTo(scrollPos.value + deltaIndex) }
                                 },
                                 onDragEnd = {
+                                    isDragging = false
                                     val target = scrollPos.value.roundToInt()
                                     scope.launch {
                                         scrollPos.animateTo(
@@ -471,6 +554,7 @@ internal fun ContinueReadingCarousel(
                                     }
                                 },
                                 onDragCancel = {
+                                    isDragging = false
                                     val target = scrollPos.value.roundToInt()
                                     scope.launch {
                                         scrollPos.animateTo(
@@ -555,6 +639,7 @@ internal fun ContinueReadingCarousel(
                                         if (latestShowingRemove) {
                                             showingRemoveOptions = false
                                         } else {
+                                            latestOnSelectionChange(entry.toSelection())
                                             latestOnOpen(entry)
                                         }
                                     } else {
@@ -563,9 +648,17 @@ internal fun ContinueReadingCarousel(
                                 },
                                 onOpen = {
                                     val dist = abs(slot - scrollPos.value)
-                                    if (dist < 0.2f) latestOnOpen(entry) else animateToSlot(slot)
+                                    if (dist < 0.2f) {
+                                        latestOnSelectionChange(entry.toSelection())
+                                        latestOnOpen(entry)
+                                    } else {
+                                        animateToSlot(slot)
+                                    }
                                 },
-                                onMarkRead = { latestOnMarkRead(entry) },
+                                onMarkRead = {
+                                    latestOnSelectionChange(entry.toSelection())
+                                    latestOnMarkRead(entry)
+                                },
                                 onShowRemoveOptions = {
                                     val dist = abs(slot - scrollPos.value)
                                     if (dist >= 0.2f) animateToSlot(slot)

@@ -550,6 +550,82 @@ class ComicLibraryModelsTest {
         }
     }
 
+    @Test
+    fun continueCarouselSelectionFollowsExactIdStoredNameAndSeries() {
+        val alpha1 = comic("a1", "Alpha T01.cbz", 0, 50, false, 100L).copy(
+            isExternal = true,
+            externalSourceId = "src1",
+            externalRelativePath = "Alpha/Alpha T01.cbz",
+        )
+        val beta1 = comic("b1", "Beta T01.cbz", 0, 50, false, 100L).copy(
+            isExternal = true,
+            externalSourceId = "src1",
+            externalRelativePath = "Beta/Beta T01.cbz",
+        )
+        val nains16 = comic("n16", "Nains T16.cbz", 0, 56, false, 100L).copy(
+            isExternal = true,
+            externalSourceId = "src1",
+            externalRelativePath = "Nains/Nains T16.cbz",
+        )
+        val nains17 = comic("n17", "Nains T17.cbz", 0, 56, false, 100L).copy(
+            isExternal = true,
+            externalSourceId = "src1",
+            externalRelativePath = "Nains/Nains T17.cbz",
+        )
+
+        val eAlpha = ComicContinueEntry("item:a1", alpha1, ComicContinueKind.READING, "Alpha", "T1", 0, 1, 100L, listOf(alpha1), "item:a1")
+        val eBeta = ComicContinueEntry("item:b1", beta1, ComicContinueKind.READING, "Beta", "T1", 0, 1, 90L, listOf(beta1), "item:b1")
+        val eNainsNext = ComicContinueEntry("series:src1|nains", nains16, ComicContinueKind.NEXT_IN_SERIES, "Nains", "T16", 4, 25, 80L, listOf(nains16, nains17), "series:src1|nains")
+
+        // 1. Exact entryId keeps index 2 when returning with unchanged list.
+        val sel = eNainsNext.toSelection()
+        assertEquals(2, resolveContinueCarouselIndex(listOf(eAlpha, eBeta, eNainsNext), sel))
+
+        // 2. storedName fallback follows NEXT_IN_SERIES promoted to READING at index 0.
+        val eNainsReading = eNainsNext.copy(id = "item:n16", kind = ComicContinueKind.READING, lastReadAt = 200L)
+        assertEquals(0, resolveContinueCarouselIndex(listOf(eNainsReading, eAlpha, eBeta), sel))
+
+        // 3. ignoreKey fallback follows the same series after tome is marked read and next tome takes index 0.
+        val eNains17 = eNainsNext.copy(item = nains17, tomeBadge = "T17", seriesReadCount = 5, lastReadAt = 250L)
+        assertEquals(0, resolveContinueCarouselIndex(listOf(eNains17, eAlpha, eBeta), sel))
+
+        // 4. Returns -1 when selected entry is absent (dismissed/ignored).
+        assertEquals(-1, resolveContinueCarouselIndex(listOf(eAlpha, eBeta), sel))
+
+        // 5. continueSelectionForItem produces matching storedName & ignoreKey for external series items.
+        val fromGrid = continueSelectionForItem(nains16)
+        assertEquals("n16", fromGrid.storedName)
+        assertEquals("series:src1|nains", fromGrid.ignoreKey)
+        assertEquals(2, resolveContinueCarouselIndex(listOf(eAlpha, eBeta, eNainsNext), fromGrid))
+    }
+
+    @Test
+    fun inProgressFilterAndCountsIncludePartiallyReadSeries() {
+        val djinn1 = comic("d1", "Djinn T01.cbz", 50, 50, true, 100L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Djinn/Djinn T01.cbz")
+        val djinn6 = comic("d6", "Djinn T06.cbz", 20, 54, false, 300L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Djinn/Djinn T06.cbz")
+        val djinn7 = comic("d7", "Djinn T07.cbz", 0, 54, false, 0L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Djinn/Djinn T07.cbz")
+
+        val nains1 = comic("n1", "Nains T01.cbz", 56, 56, true, 200L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Nains/Nains T01.cbz")
+        val nains2 = comic("n2", "Nains T02.cbz", 0, 56, false, 0L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Nains/Nains T02.cbz")
+        val nains3 = comic("n3", "Nains T03.cbz", 0, 56, false, 0L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Nains/Nains T03.cbz")
+
+        val blacksad1 = comic("b1", "Blacksad T01.cbz", 48, 48, true, 50L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Blacksad/Blacksad T01.cbz")
+        val blacksad2 = comic("b2", "Blacksad T02.cbz", 48, 48, true, 60L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Blacksad/Blacksad T02.cbz")
+
+        val thorgal1 = comic("t1", "Thorgal T01.cbz", 0, 48, false, 0L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Thorgal/Thorgal T01.cbz")
+        val thorgal2 = comic("t2", "Thorgal T02.cbz", 0, 48, false, 0L).copy(isExternal = true, externalSourceId = "s", externalRelativePath = "Thorgal/Thorgal T02.cbz")
+
+        val all = listOf(djinn1, djinn6, djinn7, nains1, nains2, nains3, blacksad1, blacksad2, thorgal1, thorgal2)
+
+        assertEquals(2, computeComicLibraryCounts(all).reading)
+        val inProg = inProgressComicItems(all)
+        assertEquals(listOf("d6", "n2"), inProg.map { it.storedName })
+        assertEquals(listOf("d6", "n2"), filterComicLibrary(all, ComicLibraryFilter.READING, "").map { it.storedName })
+
+        val seriesItems = inProgressSeriesItems(all)
+        assertEquals(setOf("d1", "d6", "d7", "n1", "n2", "n3"), seriesItems.map { it.storedName }.toSet())
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

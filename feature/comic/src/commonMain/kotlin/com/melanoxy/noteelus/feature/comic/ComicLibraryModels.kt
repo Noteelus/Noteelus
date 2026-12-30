@@ -230,21 +230,38 @@ data class ComicLibraryCounts(
 
 fun computeComicLibraryCounts(items: List<ComicLibraryItem>): ComicLibraryCounts {
     var fav = 0
-    var reading = 0
     var unread = 0
     var read = 0
+    val seenReadingStoredNames = HashSet<String>()
+    class BucketFlags(var total: Int = 0, var readCount: Int = 0, var hasReading: Boolean = false)
+    val buckets = HashMap<String, BucketFlags>()
     for (item in items) {
         if (item.isFavorite) fav++
+        val isReading = item.readStatus == ComicReadStatus.READING
+        val isRead = item.readStatus == ComicReadStatus.READ
         when (item.readStatus) {
-            ComicReadStatus.READING -> reading++
+            ComicReadStatus.READING -> seenReadingStoredNames.add(item.storedName)
             ComicReadStatus.UNREAD -> unread++
             ComicReadStatus.READ -> read++
+        }
+        val bKey = continueBucketKeyOf(item)
+        if (bKey != null) {
+            val flags = buckets.getOrPut(bKey) { BucketFlags() }
+            flags.total++
+            if (isRead) flags.readCount++
+            if (isReading) flags.hasReading = true
+        }
+    }
+    var partialSeriesCount = 0
+    for (flags in buckets.values) {
+        if (flags.total >= 2 && !flags.hasReading && flags.readCount in 1 until flags.total) {
+            partialSeriesCount++
         }
     }
     return ComicLibraryCounts(
         all = items.size,
         favorites = fav,
-        reading = reading,
+        reading = seenReadingStoredNames.size + partialSeriesCount,
         unread = unread,
         read = read,
     )
@@ -758,14 +775,12 @@ fun searchComicLibrary(
     filter: ComicLibraryFilter,
     query: String,
 ): ComicLibrarySearchResult {
-    val filteredByStatus = items.filter { item ->
-        when (filter) {
-            ComicLibraryFilter.ALL -> true
-            ComicLibraryFilter.FAVORITES -> item.isFavorite
-            ComicLibraryFilter.READING -> item.readStatus == ComicReadStatus.READING
-            ComicLibraryFilter.UNREAD -> item.readStatus == ComicReadStatus.UNREAD
-            ComicLibraryFilter.READ -> item.readStatus == ComicReadStatus.READ
-        }
+    val filteredByStatus = when (filter) {
+        ComicLibraryFilter.ALL -> items
+        ComicLibraryFilter.FAVORITES -> items.filter { it.isFavorite }
+        ComicLibraryFilter.READING -> inProgressComicItems(items)
+        ComicLibraryFilter.UNREAD -> items.filter { it.readStatus == ComicReadStatus.UNREAD }
+        ComicLibraryFilter.READ -> items.filter { it.readStatus == ComicReadStatus.READ }
     }
     val normalizedQuery = normalizeComicSearchText(query)
     if (normalizedQuery.isEmpty()) {
@@ -891,11 +906,77 @@ fun extractShortTomeBadge(item: ComicLibraryItem): String? {
  * Entries present in [dismissedAtByKey] stay hidden until a strictly newer `lastReadAt` occurs.
  * Entries whose `id` or [ComicContinueEntry.ignoreKey] is in [ignoredKeys] stay hidden permanently.
  */
+internal fun continueBucketKeyOf(item: ComicLibraryItem): String? = if (item.isExternal) {
+    val rel = item.externalRelativePath?.replace('\\', '/').orEmpty()
+    val slash = rel.lastIndexOf('/')
+    if (slash > 0) {
+        "${item.externalSourceId.orEmpty()}|${rel.substring(0, slash).lowercase()}"
+    } else {
+        null
+    }
+} else {
+    val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
+    if (series != null) "int|${series.lowercase()}" else null
+}
+
+internal fun continueSelectionForItem(item: ComicLibraryItem): ContinueCarouselSelection {
+    val bKey = continueBucketKeyOf(item)
+    return ContinueCarouselSelection(
+        entryId = "item:${item.storedName}",
+        storedName = item.storedName,
+        ignoreKey = if (bKey != null) "series:$bKey" else "item:${item.storedName}",
+    )
+}
+
+/**
+ * Returns every actionable in-progress comic: all actively started comics (`READING`) plus the
+ * next unread tome of each partially read multi-issue series without a `READING` tome.
+ */
+fun inProgressComicItems(items: List<ComicLibraryItem>): List<ComicLibraryItem> =
+    buildContinueReadingCarousel(
+        items = items,
+        dismissedAtByKey = emptyMap(),
+        ignoredKeys = emptySet(),
+        limit = Int.MAX_VALUE,
+    ).map { it.item }
+
+/**
+ * Returns full series context for every in-progress series (all tomes of multi-issue buckets that
+ * have a `READING` tome or are partially read) plus standalone `READING` comics.
+ */
+fun inProgressSeriesItems(items: List<ComicLibraryItem>): List<ComicLibraryItem> {
+    if (items.isEmpty()) return emptyList()
+    class BucketFlags(var total: Int = 0, var readCount: Int = 0, var hasReading: Boolean = false)
+    val buckets = HashMap<String, BucketFlags>()
+    val itemBucketKey = ArrayList<String?>(items.size)
+    for (item in items) {
+        val bKey = continueBucketKeyOf(item)
+        itemBucketKey += bKey
+        if (bKey != null) {
+            val flags = buckets.getOrPut(bKey) { BucketFlags() }
+            flags.total++
+            if (item.progress.isRead) flags.readCount++
+            if (item.readStatus == ComicReadStatus.READING) flags.hasReading = true
+        }
+    }
+    return buildList {
+        for (i in items.indices) {
+            val item = items[i]
+            val bKey = itemBucketKey[i]
+            val flags = bKey?.let { buckets[it] }
+            val inActiveBucket = flags != null && flags.total >= 2 && (flags.hasReading || flags.readCount in 1 until flags.total)
+            if (inActiveBucket || item.readStatus == ComicReadStatus.READING) {
+                add(item)
+            }
+        }
+    }
+}
+
 fun buildContinueReadingCarousel(
     items: List<ComicLibraryItem>,
     dismissedAtByKey: Map<String, Long> = emptyMap(),
     ignoredKeys: Set<String> = emptySet(),
-    limit: Int = 12,
+    limit: Int = 24,
 ): List<ComicContinueEntry> {
     if (items.isEmpty() || limit <= 0) return emptyList()
 
@@ -909,22 +990,14 @@ fun buildContinueReadingCarousel(
     val bucketKeyByUniqueKey = HashMap<String, String>(items.size)
 
     for (item in items) {
-        val bucketPair: Pair<String, String>? = if (item.isExternal) {
-            val rel = item.externalRelativePath?.replace('\\', '/').orEmpty()
-            val slash = rel.lastIndexOf('/')
-            if (slash > 0) {
-                val parentDir = rel.substring(0, slash)
-                val display = parentDir.substringAfterLast('/')
-                "${item.externalSourceId.orEmpty()}|${parentDir.lowercase()}" to display
+        val bKey = continueBucketKeyOf(item)
+        if (bKey != null) {
+            val rawName = if (item.isExternal) {
+                val rel = item.externalRelativePath?.replace('\\', '/').orEmpty()
+                rel.substringBeforeLast('/').substringAfterLast('/')
             } else {
-                null
+                item.effectiveSeries?.trim().orEmpty()
             }
-        } else {
-            val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
-            if (series != null) "int|${series.lowercase()}" to series else null
-        }
-        if (bucketPair != null) {
-            val (bKey, rawName) = bucketPair
             val bucket = bucketsByKey.getOrPut(bKey) { Bucket(bKey, rawName) }
             bucket.items += item
             bucketKeyByUniqueKey[item.uniqueKey] = bKey
