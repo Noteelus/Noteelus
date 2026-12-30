@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.321] - 2026-12-30
+- Redesigned Comic Library UI: replaced flattened series tiles with a hierarchical folder browser (`Folders | All` toggle and clickable breadcrumbs) preserving full nested subfolder depth. Subfolders now appear as 3D collector boxsets with a sculpted folder-tab cutout and cover preview, multi-volume series render as 3D physical stacks of real covers, missing thumbnails use a clean flat matte placeholder with a larger open-book icon, and hover feedback uses a subtle 3D lift instead of rectangular Material ripples.
+- Configurable external folder auto-refresh: replaced the fixed 5-minute cooldown with a per-device refresh mode (`Manual`, `On open`, `On close`, or `Open & close`) in the External Folders dialog.
+- Recently added sort: added a `Recently added` sort order across the Comic Library toolbar and mobile floating island.
+- Reader and progress fixes: fixed the bottom scrubber preview bubble jump while dragging, added progress reset from `In progress` back to `Unread` in both the Library edit dialog and the reader HUD, and ensured comics auto-mark as `Read` upon reaching the end across Single, Double-page, and Webtoon modes.
+
 ## [1.0.320] - 2026-12-30
 - Full-pane Comic Library: the Library now fills the main workspace pane (matching the Semantic Map and Agenda) with adaptive multi-column List layout, unified navigation/back handling, and cleaner transitions when opening notes or whiteboards.
 - Portable `.noteelus-comics/` sidecar cache: external comic folders now export and reuse a device-independent index (`index.json`) and streaming cover pack (`covers.ncov`) across Desktop, iPadOS/iOS, and Android, paired with mutex-locked startup loading and a 5-minute auto-refresh cooldown so reconnecting a drive never triggers redundant rescans.
