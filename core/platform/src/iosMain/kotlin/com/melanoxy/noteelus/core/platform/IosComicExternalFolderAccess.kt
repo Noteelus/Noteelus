@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import okio.FileHandle
 import okio.Path.Companion.toPath
 import okio.buffer
+import okio.use
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSDirectoryEnumerationSkipsHiddenFiles
@@ -20,7 +21,6 @@ import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
-import platform.Foundation.bookmarkDataWithOptions
 import platform.Foundation.create
 import platform.Foundation.timeIntervalSince1970
 import platform.posix.memcpy

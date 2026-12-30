@@ -147,6 +147,7 @@
 			packageReferences = (
 				C0A1C0072F00100100000007 /* XCRemoteSwiftPackageReference "Unrar.swift" */,
 				C0A1C0082F00100100000008 /* XCRemoteSwiftPackageReference "SWCompression" */,
+				C0A1C0092F00100100000009 /* XCRemoteSwiftPackageReference "BitByteData" */,
 			);
 			productRefGroup = 7555FF7C242A565900829871 /* Products */;
 			projectDirPath = "";
@@ -416,6 +417,14 @@
 			requirement = {
 				kind = exactVersion;
 				version = 4.8.6;
+			};
+		};
+		C0A1C0092F00100100000009 /* XCRemoteSwiftPackageReference "BitByteData" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/tsolomko/BitByteData";
+			requirement = {
+				kind = exactVersion;
+				version = 2.0.4;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
