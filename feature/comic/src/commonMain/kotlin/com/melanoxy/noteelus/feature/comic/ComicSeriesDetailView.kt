@@ -768,15 +768,17 @@ private fun ComicSeriesVolumeTile(
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val liftY by animateDpAsState(if (isHovered) (-4).dp else 0.dp, animationSpec = tween(140))
-    val elevation by animateDpAsState(if (isHovered) 14.dp else 4.dp, animationSpec = tween(160))
+    val isOffline = issue.isOfflineUnavailable
+    val liftY by animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-4).dp) else 0.dp, animationSpec = tween(140))
+    val elevation by animateDpAsState(if (isHovered) (if (isOffline) 6.dp else 14.dp) else 4.dp, animationSpec = tween(160))
 
     val coverShape = RoundedCornerShape(6.dp)
     val borderWidth = if (isHovered || isActiveReading) 1.5.dp else 1.dp
-    val borderColor = if (isHovered || isActiveReading) {
-        colors.accent.copy(alpha = 0.78f)
-    } else {
-        colors.cardBorder.copy(alpha = 0.72f)
+    val borderColor = when {
+        isActiveReading -> colors.accent.copy(alpha = 0.78f)
+        isHovered && isOffline -> colors.textMuted.copy(alpha = 0.45f)
+        isHovered -> colors.accent.copy(alpha = 0.78f)
+        else -> colors.cardBorder.copy(alpha = 0.72f)
     }
     val editDesc = stringResource(Res.string.comic_library_edit_metadata)
     val favDesc = stringResource(
@@ -796,7 +798,7 @@ private fun ComicSeriesVolumeTile(
                 .offset(y = liftY)
                 .shadow(elevation, coverShape)
                 .clip(coverShape)
-                .pointerHoverIcon(PointerIcon.Hand)
+                .pointerHoverIcon(if (isOffline) PointerIcon.Default else PointerIcon.Hand)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -810,9 +812,8 @@ private fun ComicSeriesVolumeTile(
                 loadCover = loadCover,
                 widthPx = 300,
                 cornerRadius = 6.dp,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(if (issue.isOfflineUnavailable) 0.55f else 1f),
+                isOffline = isOffline,
+                modifier = Modifier.fillMaxSize(),
             )
 
             // Top-left frosted dark #N badge
@@ -1076,8 +1077,13 @@ private fun ComicSeriesVolumeListCard(
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isOffline = issue.isOfflineUnavailable
     val cardShape = RoundedCornerShape(10.dp)
-    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.55f) else colors.cardBorder
+    val borderColor = if (isHovered) {
+        if (isOffline) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.55f)
+    } else {
+        colors.cardBorder
+    }
     val editDesc = stringResource(Res.string.comic_library_edit_metadata)
     val favDesc = stringResource(
         if (issue.isFavorite) Res.string.comic_library_favorite_remove else Res.string.comic_library_favorite_add,
@@ -1089,7 +1095,7 @@ private fun ComicSeriesVolumeListCard(
             .clip(cardShape)
             .background(innerCardBg)
             .border(1.dp, borderColor, cardShape)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerHoverIcon(if (isOffline) PointerIcon.Default else PointerIcon.Hand)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -1106,6 +1112,7 @@ private fun ComicSeriesVolumeListCard(
             widthPx = 140,
             showFallbackTitle = false,
             cornerRadius = 5.dp,
+            isOffline = isOffline,
             modifier = Modifier.width(48.dp).aspectRatio(2f / 3f),
         )
         Column(

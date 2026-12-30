@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,9 +52,13 @@ internal fun ComicCoverArtBox(
     cornerRadius: Dp = 6.dp,
     dimOverlayAlpha: Float = 0f,
     showPaperBevel: Boolean = true,
+    isOffline: Boolean = false,
 ) {
     val colors = Notee.colors
     val shape = RoundedCornerShape(cornerRadius)
+    val offlineFilter = remember(isOffline) {
+        if (isOffline) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.32f) }) else null
+    }
     var renderedCover by remember(item.uniqueKey, item.path, item.coverPosterPath) { mutableStateOf<ComicPageImage?>(null) }
     var isLandscapePoster by remember(item.coverPosterPath) { mutableStateOf(false) }
 
@@ -78,6 +84,7 @@ internal fun ComicCoverArtBox(
                         model = item.coverPosterPath,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
+                        colorFilter = offlineFilter,
                         modifier = Modifier.fillMaxSize().blur(20.dp),
                     )
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))
@@ -92,6 +99,7 @@ internal fun ComicCoverArtBox(
                             model = item.coverPosterPath,
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
+                            colorFilter = offlineFilter,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .shadow(4.dp, framedShape)
@@ -103,6 +111,7 @@ internal fun ComicCoverArtBox(
                         model = item.coverPosterPath,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
+                        colorFilter = offlineFilter,
                         onSuccess = { state ->
                             val size = state.painter.intrinsicSize
                             if (size.width > 0f && size.height > 0f && size.width > size.height * 1.08f) {
@@ -121,6 +130,7 @@ internal fun ComicCoverArtBox(
                         bitmap = img.picture,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
+                        colorFilter = offlineFilter,
                         modifier = Modifier.fillMaxSize().blur(20.dp),
                     )
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))
@@ -135,6 +145,7 @@ internal fun ComicCoverArtBox(
                             bitmap = img.picture,
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
+                            colorFilter = offlineFilter,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .shadow(4.dp, framedShape)
@@ -146,6 +157,7 @@ internal fun ComicCoverArtBox(
                         bitmap = img.picture,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
+                        colorFilter = offlineFilter,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -205,6 +217,14 @@ internal fun ComicCoverArtBox(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = dimOverlayAlpha)),
+            )
+        }
+
+        if (isOffline) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.insetBg.copy(alpha = if (colors.isDark) 0.28f else 0.22f)),
             )
         }
     }

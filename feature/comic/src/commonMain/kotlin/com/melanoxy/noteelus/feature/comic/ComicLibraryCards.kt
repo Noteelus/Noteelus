@@ -157,7 +157,12 @@ internal fun ComicEditorialListCard(
         else -> item.progress.isRead
     }
     val shape = RoundedCornerShape(10.dp)
-    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.55f) else colors.cardBorder
+    val isOfflineAlbum = isOffline && !isFolder && !isSeries
+    val borderColor = if (isHovered) {
+        if (isOfflineAlbum) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.55f)
+    } else {
+        colors.cardBorder
+    }
 
     Row(
         modifier = Modifier
@@ -165,7 +170,7 @@ internal fun ComicEditorialListCard(
             .clip(shape)
             .background(innerCardBg)
             .border(1.dp, borderColor, shape)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerHoverIcon(if (isOfflineAlbum) PointerIcon.Default else PointerIcon.Hand)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -183,9 +188,8 @@ internal fun ComicEditorialListCard(
                 widthPx = 180,
                 showFallbackTitle = false,
                 cornerRadius = 5.dp,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(if (isOffline) 0.55f else 1f),
+                isOffline = isOffline,
+                modifier = Modifier.fillMaxSize(),
             )
             if (isFolder) {
                 Box(
@@ -525,12 +529,17 @@ internal fun ComicSubfolderCollectorTile(
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isOffline = node.isOfflineUnavailable
     val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
     val peekLiftY by animateDpAsState(if (isHovered) (-4).dp else 0.dp, animationSpec = tween(160))
-    val elevation by animateDpAsState(if (isHovered) 14.dp else 4.dp, animationSpec = tween(160))
+    val elevation by animateDpAsState(if (isHovered) (if (isOffline) 9.dp else 14.dp) else 4.dp, animationSpec = tween(160))
 
     val outerShape = RoundedCornerShape(8.dp)
-    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.65f) else colors.cardBorder
+    val borderColor = if (isHovered) {
+        if (isOffline) colors.textMuted.copy(alpha = 0.50f) else colors.accent.copy(alpha = 0.65f)
+    } else {
+        colors.cardBorder
+    }
     val cavityColor = if (colors.isDark) Color(0xFF101216) else Color(0xFF272A32)
     val wallColor = if (colors.isDark) Color(0xFF2E3139) else Color(0xFFECEEF2)
     val frontTopColor = if (colors.isDark) Color(0xFF31343D) else Color(0xFFFFFFFF)
@@ -559,8 +568,7 @@ internal fun ComicSubfolderCollectorTile(
                 .offset(y = liftY)
                 .shadow(elevation, outerShape)
                 .clip(outerShape)
-                .background(wallColor)
-                .alpha(if (node.isOfflineUnavailable) 0.62f else 1f),
+                .background(wallColor),
         ) {
             // Recessed dark cavity holding up to 3 staggered real covers
             Box(
@@ -582,6 +590,7 @@ internal fun ComicSubfolderCollectorTile(
                         showFallbackTitle = false,
                         cornerRadius = 4.dp,
                         dimOverlayAlpha = 0.30f,
+                        isOffline = isOffline,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth(0.76f)
@@ -597,6 +606,7 @@ internal fun ComicSubfolderCollectorTile(
                         showFallbackTitle = false,
                         cornerRadius = 4.dp,
                         dimOverlayAlpha = 0.14f,
+                        isOffline = isOffline,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth(0.80f)
@@ -611,6 +621,7 @@ internal fun ComicSubfolderCollectorTile(
                         widthPx = 240,
                         showFallbackTitle = false,
                         cornerRadius = 4.dp,
+                        isOffline = isOffline,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth(0.84f)
@@ -635,7 +646,11 @@ internal fun ComicSubfolderCollectorTile(
                         .align(Alignment.CenterStart)
                         .fillMaxHeight()
                         .width(3.5.dp)
-                        .background(colors.accent.copy(alpha = if (colors.isDark) 0.85f else 0.90f)),
+                        .background(
+                            colors.accent.copy(
+                                alpha = if (isOffline) 0.50f else if (colors.isDark) 0.85f else 0.90f,
+                            ),
+                        ),
                 )
 
                 // Top specular highlight hugging the sculpted S-curve
@@ -669,7 +684,7 @@ internal fun ComicSubfolderCollectorTile(
                         )
                         Text(
                             text = stringResource(Res.string.comic_library_folder_eyebrow),
-                            color = colors.accent,
+                            color = colors.accent.copy(alpha = if (isOffline) 0.50f else 1f),
                             maxLines = 1,
                             softWrap = false,
                             style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
@@ -736,10 +751,11 @@ internal fun ComicSeriesStackTile(
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isOffline = group.isOfflineUnavailable
     val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
     val midOffsetY by animateDpAsState(if (isHovered) (-7.5).dp else (-5.5).dp, animationSpec = tween(160))
     val backOffsetY by animateDpAsState(if (isHovered) (-14).dp else (-11).dp, animationSpec = tween(180))
-    val elevation by animateDpAsState(if (isHovered) 14.dp else 5.dp, animationSpec = tween(160))
+    val elevation by animateDpAsState(if (isHovered) (if (isOffline) 9.dp else 14.dp) else 5.dp, animationSpec = tween(160))
 
     val favGold = Color(0xFFF59E0B)
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
@@ -750,7 +766,11 @@ internal fun ComicSeriesStackTile(
     val mid = stackCovers.getOrNull(1)
     val back = stackCovers.getOrNull(2)
     val coverShape = RoundedCornerShape(6.dp)
-    val frontBorderColor = if (isHovered) colors.accent.copy(alpha = 0.65f) else colors.cardBorder.copy(alpha = 0.72f)
+    val frontBorderColor = if (isHovered) {
+        if (isOffline) colors.textMuted.copy(alpha = 0.50f) else colors.accent.copy(alpha = 0.65f)
+    } else {
+        colors.cardBorder.copy(alpha = 0.72f)
+    }
 
     Column(
         modifier = Modifier
@@ -768,8 +788,7 @@ internal fun ComicSeriesStackTile(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .alpha(if (group.isOfflineUnavailable) 0.55f else 1f),
+                .aspectRatio(2f / 3f),
         ) {
             // Back volume (Tome 3)
             if (back != null) {
@@ -787,6 +806,7 @@ internal fun ComicSeriesStackTile(
                         showFallbackTitle = false,
                         cornerRadius = 6.dp,
                         dimOverlayAlpha = if (colors.isDark) 0.34f else 0.22f,
+                        isOffline = isOffline,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -808,6 +828,7 @@ internal fun ComicSeriesStackTile(
                         showFallbackTitle = false,
                         cornerRadius = 6.dp,
                         dimOverlayAlpha = if (colors.isDark) 0.16f else 0.10f,
+                        isOffline = isOffline,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -826,6 +847,7 @@ internal fun ComicSeriesStackTile(
                     loadCover = loadCover,
                     widthPx = 300,
                     cornerRadius = 6.dp,
+                    isOffline = isOffline,
                     modifier = Modifier.fillMaxSize(),
                 )
                 if (group.isFavorite) {
@@ -908,8 +930,9 @@ internal fun ComicCoverTile(
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
-    val elevation by animateDpAsState(if (isHovered) 14.dp else 4.dp, animationSpec = tween(160))
+    val isOffline = item.isOfflineUnavailable
+    val liftY by animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-3).dp) else 0.dp, animationSpec = tween(140))
+    val elevation by animateDpAsState(if (isHovered) (if (isOffline) 6.dp else 14.dp) else 4.dp, animationSpec = tween(160))
 
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
@@ -918,7 +941,11 @@ internal fun ComicCoverTile(
         if (item.isFavorite) Res.string.comic_library_favorite_remove else Res.string.comic_library_favorite_add,
     )
     val coverShape = RoundedCornerShape(6.dp)
-    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.65f) else colors.cardBorder.copy(alpha = 0.72f)
+    val borderColor = if (isHovered) {
+        if (isOffline) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.65f)
+    } else {
+        colors.cardBorder.copy(alpha = 0.72f)
+    }
 
     Column(
         modifier = Modifier
@@ -933,7 +960,7 @@ internal fun ComicCoverTile(
                 .offset(y = liftY)
                 .shadow(elevation, coverShape)
                 .clip(coverShape)
-                .pointerHoverIcon(PointerIcon.Hand)
+                .pointerHoverIcon(if (isOffline) PointerIcon.Default else PointerIcon.Hand)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -947,9 +974,8 @@ internal fun ComicCoverTile(
                 loadCover = loadCover,
                 widthPx = 300,
                 cornerRadius = 6.dp,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(if (item.isOfflineUnavailable) 0.55f else 1f),
+                isOffline = isOffline,
+                modifier = Modifier.fillMaxSize(),
             )
 
             // Top-left favorite star toggle chip
