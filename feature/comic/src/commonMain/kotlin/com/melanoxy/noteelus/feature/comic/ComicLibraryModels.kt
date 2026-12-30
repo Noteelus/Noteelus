@@ -1547,7 +1547,8 @@ fun buildComicFolderView(
 
     data class FolderBucket(
         val displayName: String,
-        val directSubfolderKeys: HashSet<String> = HashSet(),
+        val subCounts: HashMap<String, Int> = HashMap(),
+        val subHasDeeperSubfolder: HashSet<String> = HashSet(),
         val items: MutableList<ComicLibraryItem> = ArrayList(),
     )
 
@@ -1589,7 +1590,11 @@ fun buildComicFolderView(
             val bucket = childBuckets.getOrPut(childKey) { FolderBucket(displayName = childName) }
             bucket.items += item
             if (segments.size > depth + 1) {
-                bucket.directSubfolderKeys += segments[depth + 1].lowercase()
+                val subKey = segments[depth + 1].lowercase()
+                bucket.subCounts[subKey] = (bucket.subCounts[subKey] ?: 0) + 1
+                if (segments.size > depth + 2) {
+                    bucket.subHasDeeperSubfolder += subKey
+                }
             }
         }
     }
@@ -1597,13 +1602,16 @@ fun buildComicFolderView(
     val entries = ArrayList<ComicBrowseEntry>(childBuckets.size + directAlbums.size)
     for ((_, bucket) in childBuckets) {
         val sortedItems = bucket.items.sortedWith(ComicIssueComparator)
+        val realSubfolderCount = bucket.subCounts.count { (subKey, count) ->
+            subKey in bucket.subHasDeeperSubfolder || count >= 2
+        }
         when {
-            bucket.directSubfolderKeys.isNotEmpty() -> {
+            realSubfolderCount > 0 -> {
                 entries += ComicBrowseEntry.Subfolder(
                     ComicFolderNode(
                         path = currentPath + bucket.displayName,
                         name = bucket.displayName,
-                        directSubfolderCount = bucket.directSubfolderKeys.size,
+                        directSubfolderCount = bucket.subCounts.size,
                         items = sortedItems,
                     ),
                 )

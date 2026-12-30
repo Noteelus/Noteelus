@@ -593,7 +593,7 @@ internal fun ComicSubfolderCollectorTile(
                     modifier = Modifier
                         .fillMaxWidth()
                         .fillMaxHeight(0.74f)
-                        .padding(horizontal = 7.dp),
+                        .padding(horizontal = 4.dp),
                 ) {
                     val c0 = peekCovers.getOrNull(0)
                     val c1 = peekCovers.getOrNull(1)
@@ -609,9 +609,9 @@ internal fun ComicSubfolderCollectorTile(
                             isOffline = isOffline,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.76f)
+                                .fillMaxWidth(0.72f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = 12.dp, y = peekLiftY - 11.dp),
+                                .offset(x = 19.dp, y = peekLiftY - 11.dp),
                         )
                     }
                     if (c1 != null) {
@@ -625,18 +625,18 @@ internal fun ComicSubfolderCollectorTile(
                             isOffline = isOffline,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.80f)
+                                .fillMaxWidth(0.76f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = 3.dp, y = peekLiftY - 7.dp),
+                                .offset(x = 5.dp, y = peekLiftY - 7.dp),
                         )
                     }
                     if (c0 != null) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.84f)
+                                .fillMaxWidth(0.80f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = (-6).dp, y = peekLiftY - 3.dp)
+                                .offset(x = (-10).dp, y = peekLiftY - 3.dp)
                                 .softCardShadow(
                                     cornerRadius = 4.dp,
                                     isDark = colors.isDark,

@@ -2,10 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
-## [1.0.345] - 2026-12-30
+## [1.0.346] - 2026-12-30
 - **Automatic LAN Comic Library discovery**: Noteelus now discovers shared Comic Libraries automatically on your local Wi-Fi (matching LAN Spaces) with one-tap selection and a 6-digit access code; manual IP entry remains available as a collapsed fallback.
 - **Synced hidden Continue Reading items**: excluding or restoring entries in the Continue Reading carousel now syncs across all signed-in devices via Google Drive (`comics-state.json`) with cross-source matching.
-- **Unclipped collector folder covers**: peek covers inside 3D subfolder collector tiles now rise cleanly above the top rim (especially on hover) instead of being clipped.
+- **Refined collector folder tiles and series detection**: peek covers inside 3D subfolder collector tiles rise cleanly above the top rim with a wider horizontal fan, and folders whose only subfolders hold a single issue now display as a Series instead of a Collection.
 
 ## [1.0.344] - 2026-12-30
 - **LAN Comic Library streaming**: host an external Comic Library over local Wi-Fi/LAN with a 6-digit access code so iPad, Android, and secondary desktop devices can browse covers and stream pages even when the hard drive is attached to another machine.

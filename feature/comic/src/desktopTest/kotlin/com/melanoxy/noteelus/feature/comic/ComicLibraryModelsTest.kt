@@ -721,4 +721,48 @@ class ComicLibraryModelsTest {
         assertTrue(!isContinueKeyIgnored("series:src_ipad_cloud|bd/autre", ignored))
         assertTrue(!isContinueKeyIgnored("series:int|compilation", ignored))
     }
+
+    @Test
+    fun treatsFolderWithOnlySingleComicSubfoldersAsSeriesAndMultiComicSubfolderAsCollection() {
+        fun extComic(id: String, relPath: String) = ComicLibraryItem(
+            storedName = id,
+            path = "/bd/$relPath",
+            fileName = relPath.substringAfterLast('/'),
+            displayCaption = null,
+            format = ComicFormat.CBZ,
+            sizeBytes = 1024L,
+            isOnlineOnly = false,
+            isSealed = false,
+            sealedContainerUuid = null,
+            originLabel = "BD",
+            noteTitleForGrouping = null,
+            coverPosterPath = null,
+            progress = ComicCardProgress(),
+            lastReadAt = 0L,
+            isExternal = true,
+            externalSourceId = "src1",
+            externalRelativePath = relPath,
+        )
+
+        val talion = listOf(
+            extComic("t1", "Talion.T01.T02.T03/Talion.T01.Racine.2022.cbz"),
+            extComic("t2", "Talion.T01.T02.T03/Talion.T02.Veines.2022.cbz"),
+            extComic("t3", "Talion.T01.T02.T03/Talion T03 Coeur 2023/Talion.T03.Coeur.2023.cbz"),
+        )
+        val collection = listOf(
+            extComic("b1", "Batman/Year One/01.cbz"),
+            extComic("b2", "Batman/Year One/02.cbz"),
+            extComic("b3", "Batman/Long Halloween/Single/01.cbz"),
+        )
+
+        val entries = buildComicFolderView(talion + collection, currentPath = emptyList(), sort = ComicLibrarySort.TITLE_AZ)
+
+        val talionEntry = entries.first { it.sortTitle == "Talion.T01.T02.T03" }
+        assertTrue(talionEntry is ComicBrowseEntry.Series, "Expected Series for Talion, got $talionEntry")
+        assertEquals(3, talionEntry.group.items.size)
+
+        val batmanEntry = entries.first { it.sortTitle == "Batman" }
+        assertTrue(batmanEntry is ComicBrowseEntry.Subfolder, "Expected Subfolder for Batman, got $batmanEntry")
+        assertEquals(2, batmanEntry.node.directSubfolderCount)
+    }
 }
