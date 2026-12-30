@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -55,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.core.designsystem.components.NoteeHashLoader
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSegmented
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitch
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
@@ -76,9 +79,11 @@ import com.melanoxy.noteelus.core.resources.comic_library_field_summary
 import com.melanoxy.noteelus.core.resources.comic_library_field_title
 import com.melanoxy.noteelus.core.resources.comic_library_field_writer
 import com.melanoxy.noteelus.core.resources.comic_library_field_year
-import com.melanoxy.noteelus.core.resources.comic_library_mark_read
-import com.melanoxy.noteelus.core.resources.comic_library_mark_unread
+import com.melanoxy.noteelus.core.resources.comic_library_filter_read
+import com.melanoxy.noteelus.core.resources.comic_library_filter_reading
+import com.melanoxy.noteelus.core.resources.comic_library_filter_unread
 import com.melanoxy.noteelus.core.resources.comic_library_open_note
+import com.melanoxy.noteelus.core.resources.comic_library_sort_progress
 import com.melanoxy.noteelus.core.resources.comic_lookup_apply_hint
 import com.melanoxy.noteelus.core.resources.comic_lookup_no_results
 import com.melanoxy.noteelus.core.resources.comic_lookup_query_hint
@@ -102,6 +107,7 @@ data class ComicMetadataEditPayload(
     val year: Int? = null,
     val genre: String? = null,
     val summary: String? = null,
+    val readStatusChange: Boolean? = null,
 )
 
 @Composable
@@ -127,6 +133,9 @@ internal fun ComicMetadataEditDialog(
     var summaryText by remember(item) { mutableStateOf(item.progress.summaryOverride ?: meta?.summary.orEmpty()) }
     var mangaChecked by remember(item) { mutableStateOf(item.effectiveManga) }
     var favoriteChecked by remember(item) { mutableStateOf(item.isFavorite) }
+    val initialReadStatus = item.readStatus
+    var selectedReadStatus by remember(item) { mutableStateOf(initialReadStatus) }
+    val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
 
     var lookupQuery by remember(item) { mutableStateOf(buildComicLookupQuery(item)) }
     var lookupLoading by remember { mutableStateOf(false) }
@@ -468,71 +477,129 @@ internal fun ComicMetadataEditDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                // Row 6: Sleek toggle pills (Favorite & Manga reading direction)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // Row 6: Grouped native controls (Reading status segmented + Favorite & Manga switches)
+                val groupShape = RoundedCornerShape(12.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp)
+                        .clip(groupShape)
+                        .background(colors.insetBg)
+                        .border(1.dp, colors.cardBorder, groupShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    val pillShape = RoundedCornerShape(999.dp)
+                    val unreadLabel = stringResource(Res.string.comic_library_filter_unread)
+                    val readingLabel = stringResource(Res.string.comic_library_filter_reading)
+                    val readLabel = stringResource(Res.string.comic_library_filter_read)
                     Row(
                         modifier = Modifier
-                            .clip(pillShape)
-                            .background(
-                                if (favoriteChecked) favGold.copy(alpha = if (colors.isDark) 0.20f else 0.14f)
-                                else colors.insetBg,
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.comic_library_sort_progress),
+                            color = colors.text,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                        )
+                        if (initialReadStatus == ComicReadStatus.READING) {
+                            val opts = listOf(unreadLabel, readingLabel, readLabel)
+                            val dots = listOf(colors.textMuted, colors.accent, readGreen)
+                            val selIdx = when (selectedReadStatus) {
+                                ComicReadStatus.UNREAD -> 0
+                                ComicReadStatus.READING -> 1
+                                ComicReadStatus.READ -> 2
+                            }
+                            SettingsSegmented(
+                                options = opts,
+                                selectedIndex = selIdx,
+                                dots = dots,
+                                fillsWidth = false,
+                                onSelect = { idx ->
+                                    selectedReadStatus = when (idx) {
+                                        0 -> ComicReadStatus.UNREAD
+                                        1 -> ComicReadStatus.READING
+                                        else -> ComicReadStatus.READ
+                                    }
+                                },
                             )
-                            .border(
-                                width = 1.dp,
-                                color = if (favoriteChecked) favGold.copy(alpha = 0.55f) else colors.cardBorder,
-                                shape = pillShape,
+                        } else {
+                            val opts = listOf(unreadLabel, readLabel)
+                            val dots = listOf(colors.textMuted, readGreen)
+                            val selIdx = if (selectedReadStatus == ComicReadStatus.READ) 1 else 0
+                            SettingsSegmented(
+                                options = opts,
+                                selectedIndex = selIdx,
+                                dots = dots,
+                                fillsWidth = false,
+                                onSelect = { idx ->
+                                    selectedReadStatus = if (idx == 1) ComicReadStatus.READ else ComicReadStatus.UNREAD
+                                },
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = colors.dividerSoft)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .toggleable(
+                                value = favoriteChecked,
+                                role = Role.Switch,
+                                onValueChange = { favoriteChecked = it },
                             )
                             .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(role = Role.Checkbox) { favoriteChecked = !favoriteChecked }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = ComicStarFilledIcon,
                             contentDescription = null,
                             tint = if (favoriteChecked) favGold else colors.textMuted,
-                            modifier = Modifier.size(13.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = stringResource(Res.string.comic_library_field_favorite),
-                            color = if (favoriteChecked) colors.text else colors.textMuted,
+                            color = colors.text,
                             maxLines = 1,
                             softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = if (favoriteChecked) FontWeight.SemiBold else FontWeight.Medium),
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                            modifier = Modifier.weight(1f),
                         )
+                        SettingsSwitch(checked = favoriteChecked)
                     }
+
+                    HorizontalDivider(color = colors.dividerSoft)
 
                     Row(
                         modifier = Modifier
-                            .clip(pillShape)
-                            .background(
-                                if (mangaChecked) colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.12f)
-                                else colors.insetBg,
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (mangaChecked) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
-                                shape = pillShape,
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .toggleable(
+                                value = mangaChecked,
+                                role = Role.Switch,
+                                onValueChange = { mangaChecked = it },
                             )
                             .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(role = Role.Checkbox) { mangaChecked = !mangaChecked }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.comic_library_field_manga),
-                            color = if (mangaChecked) colors.accent else colors.textMuted,
+                            color = colors.text,
                             maxLines = 1,
                             softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = if (mangaChecked) FontWeight.SemiBold else FontWeight.Medium),
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                            modifier = Modifier.weight(1f),
                         )
+                        SettingsSwitch(checked = mangaChecked)
                     }
                 }
             }
@@ -546,31 +613,9 @@ internal fun ComicMetadataEditDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (item.progress.isRead || item.progress.currentPage > 0) {
-                        TextButton(onClick = { onToggleRead(false) }) {
-                            Text(
-                                text = stringResource(Res.string.comic_library_mark_unread),
-                                color = if (item.progress.isRead) colors.accent else colors.textMuted,
-                                maxLines = 1,
-                                softWrap = false,
-                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                            )
-                        }
-                    }
-                    if (!item.progress.isRead) {
-                        TextButton(onClick = { onToggleRead(true) }) {
-                            Text(
-                                text = stringResource(Res.string.comic_library_mark_read),
-                                color = colors.textMuted,
-                                maxLines = 1,
-                                softWrap = false,
-                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                            )
-                        }
-                    }
                     if (onOpenNote != null) {
                         TextButton(onClick = onOpenNote) {
                             Text(
@@ -606,6 +651,12 @@ internal fun ComicMetadataEditDialog(
                     Spacer(Modifier.width(6.dp))
                     Button(
                         onClick = {
+                            val readChange = when {
+                                selectedReadStatus == initialReadStatus -> null
+                                selectedReadStatus == ComicReadStatus.READ -> true
+                                selectedReadStatus == ComicReadStatus.UNREAD -> false
+                                else -> null
+                            }
                             onSave(
                                 ComicMetadataEditPayload(
                                     title = titleText.trim().takeIf { it.isNotEmpty() },
@@ -619,6 +670,7 @@ internal fun ComicMetadataEditDialog(
                                     year = yearText.trim().toIntOrNull()?.takeIf { it in 1800..2200 },
                                     genre = genreText.trim().takeIf { it.isNotEmpty() },
                                     summary = summaryText.trim().takeIf { it.isNotEmpty() },
+                                    readStatusChange = readChange,
                                 ),
                             )
                         },

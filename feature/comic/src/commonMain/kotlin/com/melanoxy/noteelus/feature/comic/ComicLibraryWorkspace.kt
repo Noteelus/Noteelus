@@ -577,6 +577,14 @@ fun ComicLibraryWorkspace(
                     genreOverride = update.genre,
                     updateExtendedMetadata = true,
                 )
+                if (update.readStatusChange != null) {
+                    comicStateRepository?.markRead(
+                        storedName = item.storedName,
+                        isRead = update.readStatusChange,
+                        pageCount = item.progress.pageCount,
+                        sealedContainerUuid = item.sealedContainerUuid,
+                    )
+                }
             }
         },
         onToggleFavorite = { item, isFav ->
