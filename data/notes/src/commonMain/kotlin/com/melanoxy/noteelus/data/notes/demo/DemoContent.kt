@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
 import com.melanoxy.noteelus.core.database.model.ContainerColor
 import com.melanoxy.noteelus.core.database.model.NotePlace
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import kotlinx.coroutines.flow.first
@@ -95,7 +96,13 @@ object DemoContent {
             create(noteRepository, storage, read, isFirstLaunchSeed = true)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppDiagnostics.recordError(
+                tag = "demo",
+                event = "first_launch_failed",
+                throwable = e,
+                reportToTelemetry = true,
+            )
             return false // a first launch without its demo is still a launch
         }
         if (outcome !is Outcome.Created) return false

@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.core.notee.attachmentNamesOf
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.flow.combine
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.NoteVersionHistoryStore
 import com.melanoxy.noteelus.core.platform.evictedLocalFiles
@@ -749,6 +750,12 @@ class DriveSyncService(
         } catch (unexpected: Exception) {
             // Never shown or logged: its message can hold a note's text. The next sync starts over
             lastUnexpected = unexpected
+            AppDiagnostics.recordError(
+                tag = "drive",
+                event = "notes_sync_unexpected",
+                throwable = unexpected,
+                reportToTelemetry = true,
+            )
             DriveSyncState.Error(DriveSyncError.Unexpected)
         } finally {
             inFlightSyncStamp = null
@@ -919,6 +926,12 @@ class DriveSyncService(
                 is DriveException.Http -> DriveSyncState.Error(if (failed.isRateLimit) DriveSyncError.RateLimited else DriveSyncError.Drive)
                 else -> {
                     lastUnexpected = failed
+                    AppDiagnostics.recordError(
+                        tag = "drive",
+                        event = "files_sync_unexpected",
+                        throwable = failed,
+                        reportToTelemetry = true,
+                    )
                     DriveSyncState.Error(DriveSyncError.Unexpected)
                 }
             }

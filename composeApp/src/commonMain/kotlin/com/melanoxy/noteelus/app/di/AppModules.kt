@@ -578,13 +578,31 @@ fun initKoin(
     // The files no note names any more go at each launch, in the app's scope: never in the way of
     // the first screen (docs/design/note-files.md)
     val koin = koinApplication.koin
-    koin.get<CoroutineScope>().launch {
+    val reporter = koin.getOrNullIfOpen<com.melanoxy.noteelus.core.platform.CrashEventReporter>()
+    val appScope = koin.get<CoroutineScope>()
+    if (reporter != null && reporter.isAvailable) {
+        AppDiagnostics.setTelemetrySink { event ->
+            if (reporter.isSendingAllowed) {
+                appScope.launch {
+                    reporter.reportDiagnosticEventIfEnabled(event)
+                }
+            }
+        }
+    } else {
+        AppDiagnostics.setTelemetrySink(null)
+    }
+    appScope.launch {
         try {
             koin.getOrNullIfOpen<NoteFiles>()?.cleanUpAtLaunch()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            // Tried again at the next launch
+        } catch (e: Exception) {
+            AppDiagnostics.recordError(
+                tag = "storage",
+                event = "launch_cleanup_failed",
+                throwable = e,
+                reportToTelemetry = true,
+            )
         }
     }
     if (!com.melanoxy.noteelus.core.common.platformIsDesktop()) {

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
 import androidx.room3.withWriteTransaction
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.common.STORED_NAME
 import com.melanoxy.noteelus.core.common.mimeTypeOf
 import com.melanoxy.noteelus.core.crypto.md5Hex
@@ -289,6 +290,12 @@ class SharedDriveService(
                 } catch (_: DriveException.Unauthorized) {
                     SharePublicOutcome.MustReconnect
                 } catch (e: Exception) {
+                    AppDiagnostics.recordError(
+                        tag = "shared-drive",
+                        event = "share_public_unexpected",
+                        throwable = e,
+                        reportToTelemetry = true,
+                    )
                     SharePublicOutcome.Failed(e.message)
                 }
             }
@@ -333,6 +340,12 @@ class SharedDriveService(
                 } catch (_: DriveException.Unauthorized) {
                     SharePublicOutcome.MustReconnect
                 } catch (e: Exception) {
+                    AppDiagnostics.recordError(
+                        tag = "shared-drive",
+                        event = "share_mode_unexpected",
+                        throwable = e,
+                        reportToTelemetry = true,
+                    )
                     SharePublicOutcome.Failed(e.message)
                 }
             }

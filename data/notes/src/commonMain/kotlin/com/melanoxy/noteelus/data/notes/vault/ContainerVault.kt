@@ -2511,6 +2511,7 @@ class ContainerVault(
                         event = "seal_stream_failed",
                         details = "ext=${AppDiagnostics.safeExtensionOf(originalName)}",
                         throwable = t,
+                        reportToTelemetry = true,
                     )
                 }
                 throw t
@@ -2661,6 +2662,7 @@ class ContainerVault(
                     tag = "drive",
                     event = "migrate_plain_to_sealed_size_mismatch",
                     details = "expected=$expectedSize actual=$totalPlainBytes",
+                    reportToTelemetry = true,
                 )
                 sink.discard()
                 false
@@ -2679,6 +2681,7 @@ class ContainerVault(
                 event = "migrate_plain_to_sealed_failed",
                 details = "expected=$expectedSize",
                 throwable = failed,
+                reportToTelemetry = true,
             )
             false
         }
@@ -3006,6 +3009,7 @@ class ContainerVault(
                             tag = "vault",
                             event = "${event}_damaged",
                             details = "ext=$ext sealedSize=${sealedSize()}",
+                            reportToTelemetry = true,
                         )
                         runCatching { source?.close() }
                         null
@@ -3027,6 +3031,7 @@ class ContainerVault(
                     event = "${event}_exception",
                     details = "ext=$ext sealedSize=${sealedSize()}",
                     throwable = error,
+                    reportToTelemetry = true,
                 )
                 runCatching { source?.close() }
                 null
@@ -3071,6 +3076,7 @@ class ContainerVault(
                         event = "opened_copy_exception",
                         details = "ext=$ext sealedSize=${files.size(sealedFile)}",
                         throwable = error,
+                        reportToTelemetry = true,
                     )
                     sink.discard()
                     null
@@ -3093,6 +3099,7 @@ class ContainerVault(
                             event = "opened_copy_move_failed",
                             details = "ext=$ext",
                             throwable = moveResult.exceptionOrNull(),
+                            reportToTelemetry = true,
                         )
                         sink.discard()
                         null
@@ -3104,6 +3111,7 @@ class ContainerVault(
                             tag = "vault",
                             event = if (opening == FileOpening.Damaged) "opened_copy_damaged" else "opened_copy_newer_format",
                             details = "ext=$ext sealedSize=${files.size(sealedFile)}",
+                            reportToTelemetry = opening == FileOpening.Damaged,
                         )
                     }
                     sink.discard()

@@ -130,4 +130,42 @@ class CrashLogTest {
         assertContains(manager.readCrashLog()!!, "[drive] sync_failed")
         assertNull(manager.readPendingCrashReport())
     }
+
+    @Test
+    fun appDiagnosticsForwardsToTelemetrySinkOnlyWhenOptedInAndWithoutDetails() = runTest {
+        val manager = InMemoryFileStorageManager()
+        val forwarded = mutableListOf<DiagnosticEvent>()
+        AppDiagnostics.install(manager) { false }
+        AppDiagnostics.setTelemetrySink { forwarded += it }
+
+        AppDiagnostics.recordError(
+            tag = "video",
+            event = "poster_failed",
+            details = "secret.mp4",
+            throwable = IllegalStateException("local only"),
+        )
+        assertEquals(0, forwarded.size)
+
+        AppDiagnostics.recordError(
+            tag = "vault",
+            event = "seal_stream_failed",
+            details = "ext=pdf secret_name",
+            safeTrace = "NonFatal.vault.seal_stream_failed",
+            reportToTelemetry = true,
+        )
+        assertEquals(1, forwarded.size)
+        assertEquals("vault", forwarded[0].tag)
+        assertEquals("seal_stream_failed", forwarded[0].event)
+        assertEquals("NonFatal.vault.seal_stream_failed", forwarded[0].safeTrace)
+        assertNull(forwarded[0].throwable)
+        assertContains(manager.readCrashLog()!!, "NonFatal.vault.seal_stream_failed")
+
+        AppDiagnostics.reset()
+        AppDiagnostics.recordError(
+            tag = "drive",
+            event = "notes_sync_unexpected",
+            reportToTelemetry = true,
+        )
+        assertEquals(1, forwarded.size)
+    }
 }

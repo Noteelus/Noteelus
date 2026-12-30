@@ -9,6 +9,7 @@ import java.awt.Component
 import java.awt.Container
 import java.awt.Window
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.Volatile
 
 data class AppliedGraphicsConfig(
@@ -37,6 +38,14 @@ object DesktopGraphicsConfig {
 
     @Volatile
     private var appliedConfig: AppliedGraphicsConfig = AppliedGraphicsConfig()
+
+    private val reportedSoftwareFallback = AtomicBoolean(false)
+    private val reportedMissingSkiaLayer = AtomicBoolean(false)
+
+    internal fun resetTelemetryFlagsForTests() {
+        reportedSoftwareFallback.set(false)
+        reportedMissingSkiaLayer.set(false)
+    }
 
     fun applyAtStart() {
         val osName = System.getProperty("os.name").orEmpty()
@@ -140,6 +149,37 @@ object DesktopGraphicsConfig {
                 activeRenderApi = apiName ?: cur.activeRenderApi,
                 activeAdapter = adapter ?: cur.activeAdapter,
                 activeVsyncEnabled = vsyncEnabled ?: cur.activeVsyncEnabled,
+            )
+        }
+        maybeReportRendererAnomaly(apiName, appliedConfig.configuredRenderApi)
+    }
+
+    internal fun maybeReportRendererAnomaly(apiName: String?, configuredRenderApi: DesktopRenderApiMode) {
+        if (
+            apiName != null &&
+            apiName.startsWith("SOFTWARE", ignoreCase = true) &&
+            configuredRenderApi != DesktopRenderApiMode.SOFTWARE &&
+            reportedSoftwareFallback.compareAndSet(false, true)
+        ) {
+            AppDiagnostics.recordError(
+                tag = "graphics",
+                event = "skiko_software_fallback",
+                safeTrace = "NonFatal.graphics.skiko_software_fallback\n\tat DesktopGraphicsConfig.publishWindowRenderer(api=$apiName,configured=${configuredRenderApi.wireValue})",
+                reportToTelemetry = true,
+            )
+        }
+    }
+
+    fun reportMissingSkiaLayerIfUnresolved() {
+        if (
+            DesktopGraphicsBridge.stateFlow.value.activeRenderApi == null &&
+            reportedMissingSkiaLayer.compareAndSet(false, true)
+        ) {
+            AppDiagnostics.recordError(
+                tag = "graphics",
+                event = "skia_layer_missing",
+                safeTrace = "NonFatal.graphics.skia_layer_missing\n\tat DesktopGraphicsConfig.publishWindowRenderer(configured=${appliedConfig.configuredRenderApi.wireValue})",
+                reportToTelemetry = true,
             )
         }
     }

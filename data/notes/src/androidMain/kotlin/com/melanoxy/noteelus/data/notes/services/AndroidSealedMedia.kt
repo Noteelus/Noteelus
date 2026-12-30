@@ -31,6 +31,7 @@ internal class RandomAccessMediaDataSource(
                     event = "datasource_read_failed",
                     details = "pos=$position size=$size",
                     throwable = e,
+                    reportToTelemetry = true,
                 )
             }
             close()
@@ -71,6 +72,7 @@ internal class SealedMediaDataSource(reader: SealedFileReader) : MediaDataSource
                     event = "datasource_read_failed",
                     details = "pos=$position size=$size",
                     throwable = e,
+                    reportToTelemetry = true,
                 )
             }
             close()

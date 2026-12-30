@@ -11,7 +11,10 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.melanoxy.noteelus.core.platform.AndroidUiFreezeWatchdog
 import com.melanoxy.noteelus.data.agenda.AgendaPreferences
 import com.melanoxy.noteelus.data.agenda.AgendaReminderService
 import com.melanoxy.noteelus.data.agenda.EXTRA_AGENDA_REMINDER_CALENDAR_ID
@@ -60,6 +63,17 @@ class MainActivity : FragmentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val uiFreezeWatchdog = AndroidUiFreezeWatchdog()
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) {
+                uiFreezeWatchdog.start()
+            }
+
+            override fun onPause(owner: LifecycleOwner) {
+                uiFreezeWatchdog.stop()
+            }
+        })
 
         // Draw behind the system bars, as Android 15 does anyway: below it, the window keeps
         // the keyboard's insets to itself and the app never sees the keyboard. App pads its content.

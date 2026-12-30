@@ -882,6 +882,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                             event = "pick_failed",
                             details = "ext=${AppDiagnostics.safeExtensionOf(it.name)} size=${runCatching { it.getSize() }.getOrNull()}",
                             throwable = e,
+                            reportToTelemetry = true,
                         )
                         isAFileMissing = true
                     }
@@ -944,6 +945,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                             event = "pick_failed",
                             details = "ext=${AppDiagnostics.safeExtensionOf(it.name)} size=${runCatching { it.getSize() }.getOrNull()}",
                             throwable = e,
+                            reportToTelemetry = true,
                         )
                         if (pendingBatch != null) {
                             noteEditorSession.removePendingImportTokens(pendingBatch, setOf(dest))
@@ -1171,6 +1173,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                                 event = "drop_or_paste_failed",
                                 details = "stage=read ext=${AppDiagnostics.safeExtensionOf(file.name)}",
                                 throwable = e,
+                                reportToTelemetry = true,
                             )
                             null
                         }
@@ -1215,6 +1218,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         event = "drop_or_paste_failed",
                         details = "stage=store count=${files.size}",
                         throwable = e,
+                        reportToTelemetry = true,
                     )
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
                     return@launch
@@ -2279,6 +2283,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         event = "standalone_import_failed",
                         details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} size=${runCatching { file.getSize() }.getOrNull()}",
                         throwable = e,
+                        reportToTelemetry = true,
                     )
                     failedAny = true
                 }

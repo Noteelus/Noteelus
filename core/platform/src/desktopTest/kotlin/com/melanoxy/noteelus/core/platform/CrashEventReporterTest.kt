@@ -266,7 +266,102 @@ class CrashEventReporterTest {
     }
 
     @Test
-    fun reporterSkipsOutdatedVersionAndAllowsLatestOrNewerWithoutConsumingQuota() = runTest {
+    fun reporterOnlySendsForExactLatestStableVersionAndCachesLookup() = runTest {
+        val settings = InMemoryDeviceSettings()
+        val sent = mutableListOf<CrashEventPayload>()
+        var nowMs = 1_000L
+        var fetchCalls = 0
+        var latestToReturn: String? = "v1.0.267"
+        val reporter = CrashEventReporter(
+            sender = CrashEventSender { payload ->
+                sent += payload
+                true
+            },
+            settings = settings,
+            todayUtc = { "2026-12-22" },
+            latestVersionProvider = {
+                fetchCalls += 1
+                latestToReturn
+            },
+            nowMillis = { nowMs },
+        )
+
+        val oldReport = sampleReport(version = "1.0.266", frameMethod = "com.melanoxy.noteelus.Old.run")
+        assertEquals(CrashAutoSendOutcome.OutdatedVersion, reporter.reportPendingCrashIfEnabled(oldReport))
+        assertEquals(0, sent.size)
+        assertEquals(1, fetchCalls)
+        assertNull(settings.string(KEY_CRASH_DAILY_BUCKET))
+
+        // Beta / newer versions are also rejected so Firestore rules never return 403
+        val betaReport = sampleReport(version = "1.0.268", frameMethod = "com.melanoxy.noteelus.Beta.run")
+        assertEquals(CrashAutoSendOutcome.OutdatedVersion, reporter.reportPendingCrashIfEnabled(betaReport))
+        assertEquals(0, sent.size)
+        assertEquals(1, fetchCalls, "Latest stable version lookup must be cached within TTL")
+
+        val latestReport = sampleReport(version = "1.0.267", frameMethod = "com.melanoxy.noteelus.Latest.run")
+        assertEquals(CrashAutoSendOutcome.Sent, reporter.reportPendingCrashIfEnabled(latestReport))
+        assertEquals(1, sent.size)
+        assertEquals(1, fetchCalls)
+
+        // After TTL expires, failing lookup skips send without consuming quota
+        nowMs += 7L * 60L * 60L * 1000L
+        latestToReturn = null
+        val otherLatest = sampleReport(version = "1.0.267", frameMethod = "com.melanoxy.noteelus.Other.run")
+        assertEquals(CrashAutoSendOutcome.Failed, reporter.reportPendingCrashIfEnabled(otherLatest))
+        assertEquals(1, sent.size)
+        assertEquals(2, fetchCalls)
+    }
+
+    @Test
+    fun buildDiagnosticEventPayloadSanitizesTagEventMessageAndSupportsSafeTrace() {
+        val fromThrowable = assertNotNull(
+            buildDiagnosticEventPayload(
+                DiagnosticEvent(
+                    tag = "drive / sync",
+                    event = "notes sync unexpected!",
+                    throwable = IllegalStateException("secret user note text /Users/alice/x.md"),
+                ),
+                currentVersion = "1.0.318",
+                systemSummary = "Windows 11 (amd64), Java 21 · DIRECT3D",
+            ),
+        )
+        assertEquals("1.0.318", fromThrowable.version)
+        assertEquals("windows", fromThrowable.platform)
+        assertTrue(fromThrowable.exceptionClass.startsWith("NonFatal.drive_sync.notes_sync_unexpected"))
+        assertTrue(fromThrowable.exceptionClass.contains("IllegalStateException"))
+        assertFalse(fromThrowable.stackTrace.contains("secret user note"))
+        assertFalse(fromThrowable.stackTrace.contains("/Users/alice/x.md"))
+
+        val fromSafeTrace = assertNotNull(
+            buildDiagnosticEventPayload(
+                DiagnosticEvent(
+                    tag = "ui",
+                    event = "edt_freeze",
+                    safeTrace = "NonFatal.ui.edt_freeze\n\tat com.melanoxy.noteelus.Main.render(Main.kt:42)",
+                ),
+                currentVersion = "1.0.318",
+                systemSummary = "Windows 11 (amd64), Java 21 · OPENGL",
+            ),
+        )
+        assertEquals("NonFatal.ui.edt_freeze", fromSafeTrace.exceptionClass)
+        assertTrue(fromSafeTrace.stackTrace.contains("com.melanoxy.noteelus.Main.render(Main.kt:42)"))
+        assertEquals(
+            fromSafeTrace.fingerprint,
+            buildDiagnosticEventPayload(
+                DiagnosticEvent(
+                    tag = "ui",
+                    event = "edt_freeze",
+                    safeTrace = "NonFatal.ui.edt_freeze\n\tat com.melanoxy.noteelus.Main.render(Main.kt:42)",
+                ),
+                currentVersion = "1.0.318",
+                systemSummary = "Windows 11 (amd64), Java 21 · OPENGL",
+            )!!.fingerprint,
+        )
+        assertNull(buildDiagnosticEventPayload(DiagnosticEvent(tag = "  ", event = "ok")))
+    }
+
+    @Test
+    fun diagnosticReportingUsesSeparateDailyBucketDedupesAndRespectsOptOut() = runTest {
         val settings = InMemoryDeviceSettings()
         val sent = mutableListOf<CrashEventPayload>()
         val reporter = CrashEventReporter(
@@ -275,21 +370,33 @@ class CrashEventReporterTest {
                 true
             },
             settings = settings,
-            todayUtc = { "2026-12-22" },
-            latestVersionProvider = { "v1.0.267" },
+            currentVersion = { "1.0.318" },
+            systemSummary = { "Windows 11 (amd64), Java 21 · DIRECT3D" },
+            todayUtc = { "2026-12-30" },
+            latestVersionProvider = { "1.0.318" },
         )
 
-        val oldReport = sampleReport(version = "1.0.266", frameMethod = "com.melanoxy.noteelus.Old.run")
-        assertEquals(CrashAutoSendOutcome.OutdatedVersion, reporter.reportPendingCrashIfEnabled(oldReport))
-        assertEquals(0, sent.size)
-        assertNull(settings.string(KEY_CRASH_DAILY_BUCKET))
-
-        val latestReport = sampleReport(version = "1.0.267", frameMethod = "com.melanoxy.noteelus.Latest.run")
-        assertEquals(CrashAutoSendOutcome.Sent, reporter.reportPendingCrashIfEnabled(latestReport))
+        val e0 = DiagnosticEvent(tag = "ui", event = "edt_freeze", safeTrace = "NonFatal.ui.edt_freeze\n\tat A.f0(A.kt:1)")
+        assertEquals(CrashAutoSendOutcome.Sent, reporter.reportDiagnosticEventIfEnabled(e0))
+        assertEquals(CrashAutoSendOutcome.DuplicateToday, reporter.reportDiagnosticEventIfEnabled(e0))
         assertEquals(1, sent.size)
 
-        val devReport = sampleReport(version = "1.0.268", frameMethod = "com.melanoxy.noteelus.Dev.run")
-        assertEquals(CrashAutoSendOutcome.Sent, reporter.reportPendingCrashIfEnabled(devReport))
-        assertEquals(2, sent.size)
+        for (i in 1..4) {
+            val ev = DiagnosticEvent(tag = "ui", event = "edt_freeze", safeTrace = "NonFatal.ui.edt_freeze\n\tat A.f$i(A.kt:$i)")
+            assertEquals(CrashAutoSendOutcome.Sent, reporter.reportDiagnosticEventIfEnabled(ev))
+        }
+        val e6 = DiagnosticEvent(tag = "ui", event = "edt_freeze", safeTrace = "NonFatal.ui.edt_freeze\n\tat A.f6(A.kt:6)")
+        assertEquals(CrashAutoSendOutcome.RateLimited, reporter.reportDiagnosticEventIfEnabled(e6))
+        assertEquals(5, sent.size)
+
+        // Separate bucket: exhausting non-fatal quota must NOT block a fatal crash report.
+        val fatal = sampleReport(version = "1.0.318", frameMethod = "com.melanoxy.noteelus.Fatal.boom")
+        assertEquals(CrashAutoSendOutcome.Sent, reporter.reportPendingCrashIfEnabled(fatal))
+        assertEquals(6, sent.size)
+
+        // Opt-out blocks diagnostics too.
+        reporter.setAutoSendEnabled(false)
+        val e7 = DiagnosticEvent(tag = "drive", event = "notes_sync_unexpected")
+        assertEquals(CrashAutoSendOutcome.Disabled, reporter.reportDiagnosticEventIfEnabled(e7))
     }
 }

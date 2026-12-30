@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus
 
+import com.melanoxy.noteelus.core.common.CRASH_REPORT_SWITCH
+import com.melanoxy.noteelus.core.common.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.core.common.UPDATE_SWITCH
+import com.melanoxy.noteelus.core.platform.DesktopUiFreezeWatchdog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import com.melanoxy.noteelus.data.notes.demo.DemoContent
@@ -525,6 +529,19 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 if (com.melanoxy.noteelus.core.platform.DesktopGraphicsBridge.stateFlow.value.activeRenderApi == null) {
                     delay(400L)
                     DesktopGraphicsConfig.publishWindowRenderer(window)
+                    if (perfRun == null && com.melanoxy.noteelus.core.platform.DesktopGraphicsBridge.stateFlow.value.activeRenderApi == null) {
+                        DesktopGraphicsConfig.reportMissingSkiaLayerIfUnresolved()
+                    }
+                }
+            }
+            DisposableEffect(Unit) {
+                val watchdogEnabled = perfRun == null &&
+                    System.getProperty(CRASH_REPORT_SWITCH) != "off" &&
+                    System.getProperty(UPDATE_SWITCH) != "off" &&
+                    System.getProperty(KEY_STORE_SWITCH) != "memory"
+                val watchdog = if (watchdogEnabled) DesktopUiFreezeWatchdog().also { it.start() } else null
+                onDispose {
+                    watchdog?.stop()
                 }
             }
             val latestAlwaysOnTop by rememberUpdatedState(alwaysOnTop)

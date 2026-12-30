@@ -102,6 +102,7 @@ class LocalVideoStreamServer(
                     event = "range_handler_error",
                     details = "ext=${AppDiagnostics.safeExtensionOf(safeName)} size=${runCatching { source.size }.getOrNull()}",
                     throwable = e,
+                    reportToTelemetry = true,
                 )
             }
         } catch (e: Exception) {
@@ -111,6 +112,7 @@ class LocalVideoStreamServer(
                 event = "range_handler_error",
                 details = "ext=${AppDiagnostics.safeExtensionOf(safeName)} size=${runCatching { source.size }.getOrNull()}",
                 throwable = e,
+                reportToTelemetry = true,
             )
             runCatching { exchange.sendResponseHeaders(500, -1) }
         } finally {

@@ -20,6 +20,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -31,12 +33,17 @@ const val DEFAULT_CRASH_EVENTS_COMMIT_URL =
     "https://firestore.googleapis.com/v1/projects/$CRASH_EVENTS_FIREBASE_PROJECT/databases/(default)/documents:commit"
 const val KEY_AUTO_SEND_CRASH_REPORTS = "crash.autoSend"
 const val KEY_CRASH_DAILY_BUCKET = "crash.sentDailyBucket"
+const val KEY_DIAGNOSTIC_DAILY_BUCKET = "crash.diagSentDailyBucket"
 const val MAX_CRASH_EVENTS_PER_DAY = 5
+const val MAX_DIAGNOSTIC_EVENTS_PER_DAY = 5
 const val MAX_CRASH_EVENT_TRACE_CHARS = 3900
 
 private const val MAX_VERSION_CHARS = 32
 private const val MAX_SYSTEM_CHARS = 140
 private const val MAX_EXCEPTION_CLASS_CHARS = 180
+private const val MAX_DIAG_TOKEN_CHARS = 40
+private const val LATEST_VERSION_CACHE_SUCCESS_MS = 6L * 60L * 60L * 1000L
+private const val LATEST_VERSION_CACHE_FAILURE_MS = 5L * 60L * 1000L
 private const val CRASH_CONNECT_TIMEOUT_MILLIS = 8_000L
 private const val CRASH_SOCKET_TIMEOUT_MILLIS = 10_000L
 private const val CRASH_REQUEST_TIMEOUT_MILLIS = 12_000L
@@ -45,6 +52,14 @@ private val EVENT_ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 private val CRASH_ISO_LINE = Regex("^\\d{4}-\\d{2}-\\d{2}T\\S+.*")
 private val CRASH_HEADER_LINE = Regex("^Noteelus\\s+([^\\s—-]+)(?:\\s+[—-]\\s+(.+))?$")
 private val CRASH_CLASS_LINE = Regex("^\\s*(?:Caused by: |Suppressed: )?([A-Za-z_][\\w$]*(?:\\.[A-Za-z_][\\w$]*)*)(?::.*)?$")
+private val SAFE_DIAG_TOKEN = Regex("[^A-Za-z0-9_-]+")
+
+data class DiagnosticEvent(
+    val tag: String,
+    val event: String,
+    val throwable: Throwable? = null,
+    val safeTrace: String? = null,
+)
 
 data class CrashEventPayload(
     val fingerprint: String,
@@ -159,6 +174,63 @@ fun buildCrashEventPayload(
         stackTrace = finalTrace,
     )
 }
+
+/**
+ * Extracts a privacy-safe non-fatal diagnostic payload compatible with the `crashEvents` schema.
+ *
+ * Exception messages and native addresses/paths are always stripped via [withoutMessages] and
+ * [nativeFrameToSend]; caller-supplied `details` are never accepted or sent.
+ */
+fun buildDiagnosticEventPayload(
+    event: DiagnosticEvent,
+    currentVersion: String = getAppVersion(),
+    systemSummary: String = crashSystemSummary(),
+): CrashEventPayload? {
+    val safeTag = sanitizeDiagToken(event.tag) ?: return null
+    val safeEvent = sanitizeDiagToken(event.event) ?: return null
+
+    val rawTrace = when {
+        event.throwable != null -> event.throwable.stackTraceToString()
+        !event.safeTrace.isNullOrBlank() -> event.safeTrace
+        else -> ""
+    }
+    val sanitizedTrace = if (rawTrace.isNotBlank()) {
+        withoutMessages(rawTrace).lineSequence().joinToString("\n", transform = ::nativeFrameToSend).trim()
+    } else {
+        ""
+    }
+    val throwableClass = if (event.throwable != null) {
+        extractFirstExceptionClass(sanitizedTrace) ?: extractFirstExceptionClass(rawTrace)
+    } else {
+        null
+    }
+
+    val baseClass = "NonFatal.$safeTag.$safeEvent"
+    val exceptionClass = (if (throwableClass != null) "$baseClass ($throwableClass)" else baseClass)
+        .take(MAX_EXCEPTION_CLASS_CHARS)
+    val finalTrace = (sanitizedTrace.ifBlank { exceptionClass }).take(MAX_CRASH_EVENT_TRACE_CHARS)
+
+    val version = currentVersion.trim().ifEmpty { "?" }.take(MAX_VERSION_CHARS)
+    val system = systemSummary.trim().ifEmpty { "?" }.take(MAX_SYSTEM_CHARS)
+    val platform = detectCrashPlatform(system)
+    val fingerprint = computeCrashFingerprint(exceptionClass, finalTrace)
+
+    return CrashEventPayload(
+        fingerprint = fingerprint,
+        version = version,
+        platform = platform,
+        system = system,
+        exceptionClass = exceptionClass,
+        stackTrace = finalTrace,
+    )
+}
+
+private fun sanitizeDiagToken(raw: String): String? =
+    raw.trim()
+        .replace(SAFE_DIAG_TOKEN, "_")
+        .trim('_')
+        .take(MAX_DIAG_TOKEN_CHARS)
+        .takeIf { it.isNotEmpty() }
 
 internal fun detectCrashPlatform(system: String): String {
     val s = system.lowercase()
@@ -280,9 +352,12 @@ class KtorCrashEventSender(
 }
 
 /**
- * Coordinates automatic anonymous crash event reporting on restart (opt-out in Settings -> About).
- * Deduplicates by crash fingerprint per UTC day and caps sends to [MAX_CRASH_EVENTS_PER_DAY] per
- * UTC day per device. Never writes to [settings] on construction.
+ * Coordinates automatic anonymous crash and non-fatal diagnostic event reporting (opt-out in
+ * Settings -> About). Strictly gates sends to the latest stable version when a
+ * [latestVersionProvider] is supplied, deduplicates by fingerprint per UTC day, and caps fatal
+ * crashes ([MAX_CRASH_EVENTS_PER_DAY]) and non-fatal diagnostics ([MAX_DIAGNOSTIC_EVENTS_PER_DAY])
+ * in separate daily buckets so diagnostics never starve fatal crash reports. Never writes to
+ * [settings] on construction.
  */
 class CrashEventReporter(
     private val sender: CrashEventSender,
@@ -293,9 +368,19 @@ class CrashEventReporter(
     private val systemSummary: () -> String = { crashSystemSummary() },
     private val todayUtc: () -> String = { Clock.System.now().toString().take(10) },
     private val latestVersionProvider: (suspend () -> String?)? = null,
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val _autoSendEnabled = MutableStateFlow(settings.boolean(KEY_AUTO_SEND_CRASH_REPORTS) ?: true)
     val autoSendEnabled: StateFlow<Boolean> = _autoSendEnabled.asStateFlow()
+
+    val isSendingAllowed: Boolean
+        get() = isAvailable && sendingEnabled && _autoSendEnabled.value
+
+    private val sendMutex = Mutex()
+    private var cachedLatestVersion: String? = null
+    private var cachedLatestExpiresAtMs: Long = Long.MIN_VALUE
+    private var seenDiagDay: String? = null
+    private val seenDiagFingerprints = mutableSetOf<String>()
 
     fun setAutoSendEnabled(enabled: Boolean) {
         settings.setBoolean(KEY_AUTO_SEND_CRASH_REPORTS, enabled)
@@ -303,52 +388,124 @@ class CrashEventReporter(
     }
 
     suspend fun reportPendingCrashIfEnabled(report: String): CrashAutoSendOutcome {
-        if (!isAvailable || !sendingEnabled || !_autoSendEnabled.value) {
-            return CrashAutoSendOutcome.Disabled
-        }
+        if (!isSendingAllowed) return CrashAutoSendOutcome.Disabled
         val payload = buildCrashEventPayload(
             report = report,
             currentVersion = runCatching { currentVersion() }.getOrDefault("?"),
             systemSummary = runCatching { systemSummary() }.getOrDefault("?"),
         ) ?: return CrashAutoSendOutcome.InvalidReport
 
-        val provider = latestVersionProvider
-        if (provider != null) {
-            val latest = runCatching { provider.invoke() }.getOrNull()
-                ?.trim()
-                ?.removePrefix("v")
-                ?.removePrefix("V")
-                ?.takeIf { it.isNotEmpty() }
-            if (latest != null) {
-                val currentSv = parseSemVer(payload.version)
-                val latestSv = parseSemVer(latest)
-                val isOutdated = if (currentSv != null && latestSv != null) {
-                    currentSv < latestSv
-                } else {
-                    payload.version != latest
-                }
-                if (isOutdated) return CrashAutoSendOutcome.OutdatedVersion
+        return sendPayloadWithQuota(
+            payload = payload,
+            bucketKey = KEY_CRASH_DAILY_BUCKET,
+            dailyCap = MAX_CRASH_EVENTS_PER_DAY,
+            isDiagnostic = false,
+            requireLatestIfProviderPresent = true,
+        )
+    }
+
+    suspend fun reportDiagnosticEventIfEnabled(event: DiagnosticEvent): CrashAutoSendOutcome {
+        if (!isSendingAllowed) return CrashAutoSendOutcome.Disabled
+        val payload = buildDiagnosticEventPayload(
+            event = event,
+            currentVersion = runCatching { currentVersion() }.getOrDefault("?"),
+            systemSummary = runCatching { systemSummary() }.getOrDefault("?"),
+        ) ?: return CrashAutoSendOutcome.InvalidReport
+
+        return sendPayloadWithQuota(
+            payload = payload,
+            bucketKey = KEY_DIAGNOSTIC_DAILY_BUCKET,
+            dailyCap = MAX_DIAGNOSTIC_EVENTS_PER_DAY,
+            isDiagnostic = true,
+            requireLatestIfProviderPresent = true,
+        )
+    }
+
+    private suspend fun sendPayloadWithQuota(
+        payload: CrashEventPayload,
+        bucketKey: String,
+        dailyCap: Int,
+        isDiagnostic: Boolean,
+        requireLatestIfProviderPresent: Boolean,
+    ): CrashAutoSendOutcome = sendMutex.withLock {
+        if (!isSendingAllowed) return@withLock CrashAutoSendOutcome.Disabled
+
+        val today = todayUtc()
+        if (isDiagnostic && seenDiagDay == today && payload.fingerprint in seenDiagFingerprints) {
+            return@withLock CrashAutoSendOutcome.DuplicateToday
+        }
+
+        val bucket = parseDailyBucket(settings.string(bucketKey), today)
+        if (payload.fingerprint in bucket.fingerprints) {
+            if (isDiagnostic) rememberDiagFingerprint(today, payload.fingerprint)
+            return@withLock CrashAutoSendOutcome.DuplicateToday
+        }
+        if (bucket.count >= dailyCap) {
+            return@withLock CrashAutoSendOutcome.RateLimited
+        }
+
+        if (latestVersionProvider != null) {
+            val latest = resolveLatestStableVersion()
+            if (latest == null) {
+                if (requireLatestIfProviderPresent) return@withLock CrashAutoSendOutcome.Failed
+            } else if (!matchesLatestStableVersion(payload.version, latest)) {
+                return@withLock CrashAutoSendOutcome.OutdatedVersion
             }
         }
 
-        val today = todayUtc()
-        val bucket = parseDailyBucket(settings.string(KEY_CRASH_DAILY_BUCKET), today)
-        if (payload.fingerprint in bucket.fingerprints) {
-            return CrashAutoSendOutcome.DuplicateToday
-        }
-        if (bucket.count >= MAX_CRASH_EVENTS_PER_DAY) {
-            return CrashAutoSendOutcome.RateLimited
-        }
-
         val ok = sender.send(payload)
-        if (!ok) return CrashAutoSendOutcome.Failed
+        if (!ok) return@withLock CrashAutoSendOutcome.Failed
 
         val updated = bucket.copy(
             count = bucket.count + 1,
             fingerprints = bucket.fingerprints + payload.fingerprint,
         )
-        settings.setString(KEY_CRASH_DAILY_BUCKET, updated.serialize())
-        return CrashAutoSendOutcome.Sent
+        settings.setString(bucketKey, updated.serialize())
+        if (isDiagnostic) rememberDiagFingerprint(today, payload.fingerprint)
+        CrashAutoSendOutcome.Sent
+    }
+
+    private fun rememberDiagFingerprint(day: String, fingerprint: String) {
+        if (seenDiagDay != day) {
+            seenDiagDay = day
+            seenDiagFingerprints.clear()
+        }
+        seenDiagFingerprints += fingerprint
+    }
+
+    private suspend fun resolveLatestStableVersion(): String? {
+        val now = nowMillis()
+        if (now < cachedLatestExpiresAtMs) return cachedLatestVersion
+        val provider = latestVersionProvider ?: return null
+        val fetched = try {
+            provider.invoke()
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            null
+        } catch (_: Exception) {
+            null
+        }?.trim()
+            ?.removePrefix("v")
+            ?.removePrefix("V")
+            ?.takeIf { it.isNotEmpty() }
+
+        cachedLatestVersion = fetched
+        cachedLatestExpiresAtMs = now + if (fetched != null) {
+            LATEST_VERSION_CACHE_SUCCESS_MS
+        } else {
+            LATEST_VERSION_CACHE_FAILURE_MS
+        }
+        return fetched
+    }
+
+    private fun matchesLatestStableVersion(payloadVersion: String, latestStable: String): Boolean {
+        val currentSv = parseSemVer(payloadVersion)
+        val latestSv = parseSemVer(latestStable)
+        return if (currentSv != null && latestSv != null) {
+            currentSv == latestSv
+        } else {
+            payloadVersion == latestStable
+        }
     }
 
     private data class DailyBucket(

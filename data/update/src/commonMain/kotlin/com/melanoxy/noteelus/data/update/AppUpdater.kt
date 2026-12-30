@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.update
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.isNewerVersion
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -284,6 +285,12 @@ class AppUpdater(
         when (downloadResult) {
             is UpdateDownloadResult.Success -> launchDownloadedFile(update, downloadResult.filePath)
             UpdateDownloadResult.IntegrityMismatch -> {
+                AppDiagnostics.recordError(
+                    tag = "update",
+                    event = "integrity_failed",
+                    safeTrace = "NonFatal.update.integrity_failed\n\tat AppUpdater.handleForegroundDownloadResult(platform=${platform.platformKey.key},target=${update.version})",
+                    reportToTelemetry = true,
+                )
                 stateFlow.value = AppUpdateState.Error(UpdateErrorKind.IntegrityFailed, update)
             }
             UpdateDownloadResult.Cancelled -> {
@@ -472,6 +479,14 @@ class AppUpdater(
             when (deltaResult) {
                 is UpdateDownloadResult.Success, UpdateDownloadResult.Cancelled -> return deltaResult
                 null, is UpdateDownloadResult.Failed, UpdateDownloadResult.IntegrityMismatch -> {
+                    if (deltaResult == UpdateDownloadResult.IntegrityMismatch) {
+                        AppDiagnostics.recordError(
+                            tag = "update",
+                            event = "delta_integrity_failed",
+                            safeTrace = "NonFatal.update.delta_integrity_failed\n\tat AppUpdater.downloadAssetWithDeltaFallback(platform=${platform.platformKey.key},target=$targetVersion)",
+                            reportToTelemetry = true,
+                        )
+                    }
                     onResetTotal(asset.size)
                 }
             }
@@ -505,6 +520,12 @@ class AppUpdater(
                 stateFlow.value = AppUpdateState.ReadyToInstall(update, filePath, needsInstallPermission = true)
             }
             is UpdateInstallResult.Failed -> {
+                AppDiagnostics.recordError(
+                    tag = "update",
+                    event = "install_failed",
+                    safeTrace = "NonFatal.update.install_failed\n\tat AppUpdater.launchDownloadedFile(platform=${platform.platformKey.key},target=${update.version})",
+                    reportToTelemetry = true,
+                )
                 stateFlow.value = AppUpdateState.Error(UpdateErrorKind.InstallFailed, update)
             }
         }

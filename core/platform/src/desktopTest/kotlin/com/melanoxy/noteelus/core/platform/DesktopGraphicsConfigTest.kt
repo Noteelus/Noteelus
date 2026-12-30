@@ -12,6 +12,8 @@ class DesktopGraphicsConfigTest {
 
     @AfterTest
     fun tearDown() {
+        AppDiagnostics.reset()
+        DesktopGraphicsConfig.resetTelemetryFlagsForTests()
         DesktopGraphicsBridge.detach()
     }
 
@@ -141,5 +143,30 @@ class DesktopGraphicsConfigTest {
             activeVsyncEnabled = false,
         )
         assertEquals("DIRECT3D · AMD Radeon Pro W5700X (VSync off)", snap.runtimeSummary())
+    }
+
+    @Test
+    fun rendererAnomalyReportsSoftwareFallbackOnceAndCrashSystemSummaryIncludesRenderApi() {
+        val events = mutableListOf<DiagnosticEvent>()
+        AppDiagnostics.setTelemetrySink { events += it }
+
+        // Explicit SOFTWARE mode must not report a fallback anomaly
+        DesktopGraphicsConfig.maybeReportRendererAnomaly("SOFTWARE_FAST", DesktopRenderApiMode.SOFTWARE)
+        assertEquals(0, events.size)
+
+        // Hardware backend must not report an anomaly
+        DesktopGraphicsConfig.maybeReportRendererAnomaly("DIRECT3D", DesktopRenderApiMode.AUTO)
+        assertEquals(0, events.size)
+
+        // Unexpected fallback to SOFTWARE under AUTO reports once
+        DesktopGraphicsConfig.maybeReportRendererAnomaly("SOFTWARE_FAST", DesktopRenderApiMode.AUTO)
+        DesktopGraphicsConfig.maybeReportRendererAnomaly("SOFTWARE_FAST", DesktopRenderApiMode.AUTO)
+        assertEquals(1, events.size)
+        assertEquals("graphics", events[0].tag)
+        assertEquals("skiko_software_fallback", events[0].event)
+
+        // crashSystemSummary appends active renderApi when present
+        DesktopGraphicsBridge.update { it.copy(activeRenderApi = "DIRECT3D") }
+        assertTrue(crashSystemSummary().endsWith(" · DIRECT3D"), crashSystemSummary())
     }
 }
