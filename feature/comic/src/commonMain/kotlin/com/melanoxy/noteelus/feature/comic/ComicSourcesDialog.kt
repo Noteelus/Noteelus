@@ -84,6 +84,7 @@ import com.melanoxy.noteelus.core.resources.comic_metadata_batch_reset
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_section_title
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_start
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_stop
+import com.melanoxy.noteelus.core.resources.comic_semantic_auto_index_toggle
 import com.melanoxy.noteelus.core.resources.comic_semantic_index_progress
 import com.melanoxy.noteelus.core.resources.comic_semantic_index_reindex
 import com.melanoxy.noteelus.core.resources.comic_semantic_index_start
@@ -158,6 +159,8 @@ internal fun ComicSourcesDialog(
     comicSemanticProgress: ComicSemanticIndexProgress = ComicSemanticIndexProgress(),
     semanticIncludeInteriorPages: Boolean = false,
     onToggleSemanticInteriorPages: ((Boolean) -> Unit)? = null,
+    autoSemanticIndex: Boolean = true,
+    onToggleAutoSemanticIndex: ((Boolean) -> Unit)? = null,
     onStartSemanticIndex: (() -> Unit)? = null,
     onStopSemanticIndex: (() -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -661,31 +664,62 @@ internal fun ComicSourcesDialog(
                                     style = NoteeStyle().copy(fontSize = 11.sp),
                                 )
                             }
-                        } else if (isDesktop && textReady && visionReady && onToggleSemanticInteriorPages != null) {
-                            HorizontalDivider(color = colors.dividerSoft)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .toggleable(
-                                        value = semanticIncludeInteriorPages,
-                                        role = Role.Switch,
-                                        onValueChange = onToggleSemanticInteriorPages,
-                                    )
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.comic_semantic_interior_pages_toggle),
-                                    color = colors.text,
-                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                SettingsSwitch(checked = semanticIncludeInteriorPages)
+                        }
+                        if (isDesktop && textReady) {
+                            val showAuto = onToggleAutoSemanticIndex != null
+                            val showInterior = visionReady && onToggleSemanticInteriorPages != null
+                            if (showAuto || showInterior) {
+                                HorizontalDivider(color = colors.dividerSoft)
                             }
-                        } else {
+                            if (showAuto) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .toggleable(
+                                            value = autoSemanticIndex,
+                                            role = Role.Switch,
+                                            onValueChange = onToggleAutoSemanticIndex,
+                                        )
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_semantic_auto_index_toggle),
+                                        color = colors.text,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    SettingsSwitch(checked = autoSemanticIndex)
+                                }
+                            }
+                            if (showInterior) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .toggleable(
+                                            value = semanticIncludeInteriorPages,
+                                            role = Role.Switch,
+                                            onValueChange = onToggleSemanticInteriorPages,
+                                        )
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_semantic_interior_pages_toggle),
+                                        color = colors.text,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    SettingsSwitch(checked = semanticIncludeInteriorPages)
+                                }
+                            }
+                        } else if (!semRunning) {
                             Text(
                                 text = stringResource(Res.string.comic_semantic_section_hint),
                                 color = colors.textMuted,

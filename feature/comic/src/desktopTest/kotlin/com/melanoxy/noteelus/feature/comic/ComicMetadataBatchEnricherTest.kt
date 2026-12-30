@@ -1,8 +1,10 @@
 package com.melanoxy.noteelus.feature.comic
 
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.platform.ComicFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -199,5 +201,129 @@ class ComicMetadataBatchEnricherTest {
             comic("real-1", "Thorgal T01.cbz", series = "Thorgal"),
         )
         assertEquals(listOf("Thorgal"), selectSeriesNeedingMetadata(genericItems, "Standalone").map { it.seriesName })
+    }
+
+    @Test
+    fun rejectsShortTitleHijacksFolderTrapsAndPrefersNonMangaForWesternBd() {
+        val genericTraps = listOf(
+            comic("t1", "a.cbz", series = "Saison 1"),
+            comic("t2", "b.cbz", series = "Best Of"),
+            comic("t3", "c.cbz", series = "OneShot"),
+            comic("t4", "d.cbz", series = "Doc"),
+            comic("t5", "e.cbz", series = "2099"),
+            comic("t6", "f.cbz", series = "Urban"),
+        )
+        assertEquals(listOf("Urban"), selectSeriesNeedingMetadata(genericTraps, "Standalone").map { it.seriesName })
+
+        // "Miss" must not match "Miss 130" (candTokens 1 < 2 * 0.6)
+        assertNull(
+            pickBestAutoMetadataCandidate(
+                "Miss 130",
+                listOf(
+                    ComicMetadataCandidate(
+                        provider = ComicLookupProvider.WIKIPEDIA_FR,
+                        title = "Miss",
+                        summary = "Shojo manga.",
+                    ),
+                ),
+            ),
+        )
+
+        // "Hustler's Taboo Illustrated" must not match "Taboo Tattoo"
+        assertNull(
+            pickBestAutoMetadataCandidate(
+                "Hustler's Taboo Illustrated",
+                listOf(
+                    ComicMetadataCandidate(
+                        provider = ComicLookupProvider.MANGADEX,
+                        title = "Taboo Tattoo",
+                        summary = "Action manga.",
+                        isManga = true,
+                    ),
+                ),
+            ),
+        )
+
+        // Western BD prefers BnF/Wikipedia FR over MangaDex homonym with identical title
+        val homonymCandidates = listOf(
+            ComicMetadataCandidate(
+                provider = ComicLookupProvider.MANGADEX,
+                title = "Urban",
+                summary = "Chinese manhua.",
+                writer = "Island Project",
+                isManga = true,
+            ),
+            ComicMetadataCandidate(
+                provider = ComicLookupProvider.BNF,
+                title = "Urban",
+                series = "Urban",
+                writer = "Luc Brunschwig",
+                publisher = "Futuropolis",
+                summary = "Science-fiction BD.",
+            ),
+        )
+        assertEquals(
+            ComicLookupProvider.BNF,
+            pickBestAutoMetadataCandidate("Urban", homonymCandidates, preferManga = false)?.provider,
+        )
+    }
+
+    @Test
+    fun contentSignatureIgnoresReadingProgressButDetectsMetadataAndFileChanges() {
+        val ext1 = ComicExternalIndexEntry(
+            key = "fp_av1",
+            sourceId = "src1",
+            relativePath = "Avatar/Avatar - 1.cbr",
+            uriOrPath = "/Volumes/BD/BD/Avatar/Avatar - 1.cbr",
+            fileName = "Avatar - 1.cbr",
+            formatName = ComicFormat.CBR.name,
+            sizeBytes = 1000L,
+            lastModifiedMillis = 100L,
+        )
+        val baseState = ComicReadingStateEntity(
+            storedName = "fp_av1",
+            currentPage = 1,
+            pageCount = 50,
+            isRead = false,
+            lastReadAt = 1000L,
+            bookmarksJson = "[]",
+            isFavorite = false,
+            writerOverride = "Jeremy Barlow",
+            summaryOverride = "Old summary",
+            updatedAt = 1000L,
+        )
+        val sigBase = computeComicLibraryContentSignature(listOf(ext1), emptyList(), 1, mapOf("fp_av1" to baseState), false)
+
+        // Reading progress changes must NOT alter the signature.
+        val afterReading = baseState.copy(
+            currentPage = 42,
+            isRead = true,
+            lastReadAt = 9999L,
+            bookmarksJson = "[10,20]",
+            isFavorite = true,
+            updatedAt = 9999L,
+        )
+        assertEquals(
+            sigBase,
+            computeComicLibraryContentSignature(listOf(ext1), emptyList(), 1, mapOf("fp_av1" to afterReading), false),
+        )
+
+        // Metadata, path, cover count, or interior-pages toggle MUST alter the signature.
+        assertNotEquals(
+            sigBase,
+            computeComicLibraryContentSignature(listOf(ext1), emptyList(), 1, mapOf("fp_av1" to baseState.copy(summaryOverride = "New summary")), false),
+        )
+        assertNotEquals(
+            sigBase,
+            computeComicLibraryContentSignature(listOf(ext1.copy(relativePath = "AVATAR/Avatar - 1.cbr")), emptyList(), 1, mapOf("fp_av1" to baseState), false),
+        )
+        assertNotEquals(
+            sigBase,
+            computeComicLibraryContentSignature(listOf(ext1), emptyList(), 2, mapOf("fp_av1" to baseState), false),
+        )
+        assertNotEquals(
+            sigBase,
+            computeComicLibraryContentSignature(listOf(ext1), emptyList(), 1, mapOf("fp_av1" to baseState), true),
+        )
     }
 }

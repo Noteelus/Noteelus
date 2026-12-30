@@ -519,6 +519,7 @@ class DesktopSemanticCoordinator(
     override suspend fun indexComicSeries(
         inputs: List<ComicSemanticSeriesInput>,
         includeInteriorPages: Boolean,
+        silentIfUpToDate: Boolean,
     ) {
         val snap = _settings.value
         if (!snap.isTextReady) return
@@ -527,24 +528,23 @@ class DesktopSemanticCoordinator(
             modelManager.packStatesFlow.value[SemanticPackKind.VISION] is SemanticPackState.Installed
 
         if (inputs.isEmpty()) {
-            val done = ComicSemanticIndexProgress(isRunning = false, isFinished = true)
-            _comicIndexProgress.value = done
-            SemanticSearchBridge.updateComicProgress(done)
+            if (!silentIfUpToDate) {
+                val done = ComicSemanticIndexProgress(isRunning = false, isFinished = true)
+                _comicIndexProgress.value = done
+                SemanticSearchBridge.updateComicProgress(done)
+            }
             return
         }
 
         comicIndexMutex.withLock {
-            val total = inputs.size
             var processed = 0
+            var total = inputs.size
             var indexedText = 0
             var indexedVisual = 0
             var mutated = false
-            val initial = ComicSemanticIndexProgress(processed = 0, total = total, isRunning = true, isFinished = false)
-            _comicIndexProgress.value = initial
-            SemanticSearchBridge.updateComicProgress(initial)
 
             try {
-                withContext(Dispatchers.IO) {
+                val shortCircuitDone = withContext(Dispatchers.IO) {
                     coroutineScope {
                         comicIndexJob = coroutineContext[Job]
                         val existingByKey = vectorDao.getAllPlainForSpaceIncludingDeleted(SEMANTIC_COMIC_SPACE_UUID)
@@ -565,12 +565,67 @@ class DesktopSemanticCoordinator(
                         }
                         if (staleKeys.isNotEmpty()) {
                             vectorDao.markDeletedByItemKeys(staleKeys, now)
+                            vectorCache.invalidate()
                             mutated = true
                         }
 
-                        val pendingUpserts = ArrayList<SemanticVectorEntity>(24)
+                        data class DirtyComicInput(
+                            val input: ComicSemanticSeriesInput,
+                            val needsText: Boolean,
+                            val needsVisual: Boolean,
+                            val expectedTextHash: String,
+                            val expectedVisualHash: String?,
+                        )
+                        val modeTag = if (includeInteriorPages) "p3" else "p1"
+                        val dirtyInputs = ArrayList<DirtyComicInput>()
                         for (input in inputs) {
+                            val textKey = ComicSemanticEngine.itemKeyText(input.seriesKey)
+                            val expectedTextHash = "$modelVersion|ct1|${input.textHash}"
+                            val existingText = existingByKey[textKey]
+                            val textFresh = existingText != null &&
+                                existingText.deletedAt == null &&
+                                existingText.modelVersion == modelVersion &&
+                                existingText.contentHash == expectedTextHash
+                            val needsText = !textFresh && input.textDocument.isNotBlank()
+
+                            val coverPath = input.coverPath
+                            val expectedVisualHash = if (visionReady && !coverPath.isNullOrBlank()) {
+                                "$modelVersion|cv1|$modeTag|${input.visualHash ?: coverPath}"
+                            } else null
+                            val needsVisual = if (expectedVisualHash != null) {
+                                val visualKey = ComicSemanticEngine.itemKeyVisual(input.seriesKey)
+                                val existingVisual = existingByKey[visualKey]
+                                val visualFresh = existingVisual != null &&
+                                    existingVisual.deletedAt == null &&
+                                    existingVisual.modelVersion == modelVersion &&
+                                    existingVisual.contentHash == expectedVisualHash
+                                !visualFresh
+                            } else false
+
+                            if (needsText || needsVisual) {
+                                dirtyInputs += DirtyComicInput(
+                                    input = input,
+                                    needsText = needsText,
+                                    needsVisual = needsVisual,
+                                    expectedTextHash = expectedTextHash,
+                                    expectedVisualHash = expectedVisualHash,
+                                )
+                            }
+                        }
+
+                        if (dirtyInputs.isEmpty()) {
+                            return@coroutineScope true
+                        }
+
+                        total = dirtyInputs.size
+                        val initial = ComicSemanticIndexProgress(processed = 0, total = total, isRunning = true, isFinished = false)
+                        _comicIndexProgress.value = initial
+                        SemanticSearchBridge.updateComicProgress(initial)
+
+                        val pendingUpserts = ArrayList<SemanticVectorEntity>(24)
+                        for (dirty in dirtyInputs) {
                             coroutineContext.ensureActive()
+                            val input = dirty.input
                             processed++
                             val textProgress = ComicSemanticIndexProgress(
                                 processed = processed,
@@ -584,14 +639,8 @@ class DesktopSemanticCoordinator(
                             _comicIndexProgress.value = textProgress
                             SemanticSearchBridge.updateComicProgress(textProgress)
 
-                            val textKey = ComicSemanticEngine.itemKeyText(input.seriesKey)
-                            val expectedTextHash = "$modelVersion|ct1|${input.textHash}"
-                            val existingText = existingByKey[textKey]
-                            val textFresh = existingText != null &&
-                                existingText.deletedAt == null &&
-                                existingText.modelVersion == modelVersion &&
-                                existingText.contentHash == expectedTextHash
-                            if (!textFresh && input.textDocument.isNotBlank()) {
+                            if (dirty.needsText) {
+                                val textKey = ComicSemanticEngine.itemKeyText(input.seriesKey)
                                 val vec = runCatching {
                                     engine.embedDocument(title = input.seriesName, content = input.textDocument)
                                 }.getOrNull()
@@ -606,7 +655,7 @@ class DesktopSemanticCoordinator(
                                         modelId = SEMANTIC_MODEL_ID,
                                         modelVersion = modelVersion,
                                         dims = vec.size,
-                                        contentHash = expectedTextHash,
+                                        contentHash = dirty.expectedTextHash,
                                         vectorBytes = SemanticVectorCodec.quantizeInt8(vec),
                                         snippet = input.seriesName.take(120),
                                         lineNumber = null,
@@ -620,60 +669,52 @@ class DesktopSemanticCoordinator(
                             }
 
                             val coverPath = input.coverPath
-                            if (visionReady && !coverPath.isNullOrBlank()) {
+                            val expectedVisualHash = dirty.expectedVisualHash
+                            if (dirty.needsVisual && !coverPath.isNullOrBlank() && expectedVisualHash != null) {
                                 val visualKey = ComicSemanticEngine.itemKeyVisual(input.seriesKey)
-                                val modeTag = if (includeInteriorPages) "p3" else "p1"
-                                val expectedVisualHash = "$modelVersion|cv1|$modeTag|${input.visualHash ?: coverPath}"
-                                val existingVisual = existingByKey[visualKey]
-                                val visualFresh = existingVisual != null &&
-                                    existingVisual.deletedAt == null &&
-                                    existingVisual.modelVersion == modelVersion &&
-                                    existingVisual.contentHash == expectedVisualHash
-                                if (!visualFresh) {
-                                    val coverBytes = runCatching {
-                                        val f = File(coverPath)
-                                        if (f.isFile && f.length() in 64L..(12L * 1024L * 1024L)) f.readBytes() else null
+                                val coverBytes = runCatching {
+                                    val f = File(coverPath)
+                                    if (f.isFile && f.length() in 64L..(12L * 1024L * 1024L)) f.readBytes() else null
+                                }.getOrNull()
+                                if (coverBytes != null) {
+                                    val coverVec = runCatching {
+                                        engine.embedImage(coverBytes, title = null)
                                     }.getOrNull()
-                                    if (coverBytes != null) {
-                                        val coverVec = runCatching {
-                                            engine.embedImage(coverBytes, title = null)
-                                        }.getOrNull()
-                                        if (coverVec != null) {
-                                            val interiorVecs = if (includeInteriorPages && input.sampleInteriorPages != null) {
-                                                val pages = runCatching { input.sampleInteriorPages!!.invoke() }
-                                                    .getOrDefault(emptyList())
-                                                pages.mapNotNull { pageBytes ->
-                                                    if (pageBytes.size < 64) return@mapNotNull null
-                                                    runCatching { engine.embedImage(pageBytes, title = null) }.getOrNull()
-                                                }
-                                            } else {
-                                                emptyList()
+                                    if (coverVec != null) {
+                                        val interiorVecs = if (includeInteriorPages && input.sampleInteriorPages != null) {
+                                            val pages = runCatching { input.sampleInteriorPages!!.invoke() }
+                                                .getOrDefault(emptyList())
+                                            pages.mapNotNull { pageBytes ->
+                                                if (pageBytes.size < 64) return@mapNotNull null
+                                                runCatching { engine.embedImage(pageBytes, title = null) }.getOrNull()
                                             }
-                                            val finalVisualVec = ComicSemanticEngine.combineWeightedVisualVectors(
-                                                coverVec = coverVec,
-                                                interiorVecs = interiorVecs,
-                                            )
-                                            pendingUpserts += SemanticVectorEntity(
-                                                itemKey = visualKey,
-                                                ownerKind = SEMANTIC_OWNER_COMIC_SERIES,
-                                                ownerUuid = input.seriesKey,
-                                                containerUuid = null,
-                                                spaceUuid = SEMANTIC_COMIC_SPACE_UUID,
-                                                modality = SEMANTIC_MODALITY_IMAGE,
-                                                modelId = SEMANTIC_MODEL_ID,
-                                                modelVersion = modelVersion,
-                                                dims = finalVisualVec.size,
-                                                contentHash = expectedVisualHash,
-                                                vectorBytes = SemanticVectorCodec.quantizeInt8(finalVisualVec),
-                                                snippet = input.seriesName.take(120),
-                                                lineNumber = null,
-                                                sealedPayload = null,
-                                                updatedAt = System.currentTimeMillis(),
-                                                deletedAt = null,
-                                            )
-                                            indexedVisual++
-                                            mutated = true
+                                        } else {
+                                            emptyList()
                                         }
+                                        val finalVisualVec = ComicSemanticEngine.combineWeightedVisualVectors(
+                                            coverVec = coverVec,
+                                            interiorVecs = interiorVecs,
+                                        )
+                                        pendingUpserts += SemanticVectorEntity(
+                                            itemKey = visualKey,
+                                            ownerKind = SEMANTIC_OWNER_COMIC_SERIES,
+                                            ownerUuid = input.seriesKey,
+                                            containerUuid = null,
+                                            spaceUuid = SEMANTIC_COMIC_SPACE_UUID,
+                                            modality = SEMANTIC_MODALITY_IMAGE,
+                                            modelId = SEMANTIC_MODEL_ID,
+                                            modelVersion = modelVersion,
+                                            dims = finalVisualVec.size,
+                                            contentHash = expectedVisualHash,
+                                            vectorBytes = SemanticVectorCodec.quantizeInt8(finalVisualVec),
+                                            snippet = input.seriesName.take(120),
+                                            lineNumber = null,
+                                            sealedPayload = null,
+                                            updatedAt = System.currentTimeMillis(),
+                                            deletedAt = null,
+                                        )
+                                        indexedVisual++
+                                        mutated = true
                                     }
                                 }
                             }
@@ -690,7 +731,27 @@ class DesktopSemanticCoordinator(
                             pendingUpserts.clear()
                             vectorCache.invalidate()
                         }
+                        false
                     }
+                }
+                if (mutated) {
+                    driveSyncService?.scheduleSync()
+                }
+                if (shortCircuitDone) {
+                    if (!silentIfUpToDate) {
+                        val finished = ComicSemanticIndexProgress(
+                            processed = inputs.size,
+                            total = inputs.size,
+                            indexedText = 0,
+                            indexedVisual = 0,
+                            isRunning = false,
+                            isFinished = true,
+                            currentLabel = null,
+                        )
+                        _comicIndexProgress.value = finished
+                        SemanticSearchBridge.updateComicProgress(finished)
+                    }
+                    return
                 }
                 val finished = ComicSemanticIndexProgress(
                     processed = processed,
@@ -703,9 +764,6 @@ class DesktopSemanticCoordinator(
                 )
                 _comicIndexProgress.value = finished
                 SemanticSearchBridge.updateComicProgress(finished)
-                if (mutated) {
-                    driveSyncService?.scheduleSync()
-                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 val stopped = ComicSemanticIndexProgress(
                     processed = processed,

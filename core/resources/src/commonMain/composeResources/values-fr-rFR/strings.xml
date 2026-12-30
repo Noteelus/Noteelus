@@ -2872,6 +2872,7 @@
     <string name="comic_semantic_status_synced">%1$d textes · %2$d visuels synchronisés via Google Drive</string>
     <string name="comic_semantic_model_not_ready">Activez la recherche sémantique locale dans les Réglages pour indexer les BD.</string>
     <string name="comic_semantic_mobile_hint">L’indexation se fait sur ordinateur et se synchronise via Google Drive.</string>
+    <string name="comic_semantic_auto_index_toggle">Mettre à jour automatiquement au rafraîchissement</string>
     <string name="comic_semantic_interior_pages_toggle">Inclure des planches intérieures (style de dessin)</string>
     <string name="comic_semantic_index_start">Indexer</string>
     <string name="comic_semantic_index_reindex">Réindexer</string>

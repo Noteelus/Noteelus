@@ -2,16 +2,88 @@ package com.melanoxy.noteelus.feature.comic
 
 import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.crypto.sha256Hex
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
 import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.ComicExternalSource
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
+import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticSeriesInput
 import kotlinx.coroutines.withContext
 
 private const val INTERIOR_SAMPLE_WIDTH_PX = 384
 private const val INTERIOR_SAMPLE_JPEG_QUALITY = 78
 private val AUTHOR_SPLIT_REGEX = Regex("""[,;/|&·]+""")
+
+/**
+ * Computes a deterministic content fingerprint for everything that affects comic semantic vectors
+ * or online metadata coverage. Deliberately excludes reading progress (`currentPage`, `pageCount`,
+ * `isRead`, `lastReadAt`, `bookmarksJson`, `isFavorite`, `doublePageOffsetOverride`) so turning
+ * pages or toggling favorites never triggers spurious re-indexing.
+ */
+fun computeComicLibraryContentSignature(
+    externalEntries: List<ComicExternalIndexEntry>,
+    libraryFiles: List<GalleryFile>,
+    externalCoverCount: Int,
+    comicStates: Map<String, ComicReadingStateEntity>,
+    includeInteriorPages: Boolean,
+): String {
+    val sb = StringBuilder(4096)
+    sb.append("v1|int=").append(includeInteriorPages).append("|cov=").append(externalCoverCount).append('\n')
+
+    if (externalEntries.isNotEmpty()) {
+        val sortedExt = externalEntries.sortedBy { it.uniqueKey }
+        for (e in sortedExt) {
+            sb.append("E|").append(e.uniqueKey)
+                .append('|').append(e.relativePath)
+                .append('|').append(e.sizeBytes)
+                .append('|').append(e.lastModifiedMillis)
+                .append('\n')
+        }
+    }
+
+    if (libraryFiles.isNotEmpty()) {
+        val sortedFiles = libraryFiles.sortedBy { it.storedName }
+        for (f in sortedFiles) {
+            sb.append("F|").append(f.storedName)
+                .append('|').append(f.name.orEmpty())
+                .append('|').append(f.size)
+                .append('|').append(f.addedAtMillis)
+                .append('\n')
+        }
+    }
+
+    if (comicStates.isNotEmpty()) {
+        val metaEntries = comicStates.entries.filter { (_, st) ->
+            !st.titleOverride.isNullOrBlank() ||
+                !st.seriesOverride.isNullOrBlank() ||
+                !st.issueNumberOverride.isNullOrBlank() ||
+                !st.writerOverride.isNullOrBlank() ||
+                !st.pencillerOverride.isNullOrBlank() ||
+                !st.publisherOverride.isNullOrBlank() ||
+                st.yearOverride != null ||
+                !st.genreOverride.isNullOrBlank() ||
+                !st.summaryOverride.isNullOrBlank() ||
+                !st.readingDirectionOverride.isNullOrBlank()
+        }.sortedBy { it.key }
+        for ((key, st) in metaEntries) {
+            sb.append("M|").append(key)
+                .append('|').append(st.titleOverride.orEmpty())
+                .append('|').append(st.seriesOverride.orEmpty())
+                .append('|').append(st.issueNumberOverride.orEmpty())
+                .append('|').append(st.writerOverride.orEmpty())
+                .append('|').append(st.pencillerOverride.orEmpty())
+                .append('|').append(st.publisherOverride.orEmpty())
+                .append('|').append(st.yearOverride?.toString().orEmpty())
+                .append('|').append(st.genreOverride.orEmpty())
+                .append('|').append(st.summaryOverride.orEmpty())
+                .append('|').append(st.readingDirectionOverride.orEmpty())
+                .append('\n')
+        }
+    }
+
+    return sha256Hex(sb.toString())
+}
 
 /**
  * Builds multimodal semantic indexing inputs for every comic series / standalone album group.

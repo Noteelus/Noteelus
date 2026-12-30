@@ -364,6 +364,93 @@ private data class FallbackBatch(
     val jikan: List<ComicMetadataCandidate>,
 )
 
+private val COMIC_EVIDENCE_KEYWORDS = listOf(
+    "bd", "bande dessin", "manga", "comic", "graphic novel", "roman graphique",
+    "superhero", "super-héros", "fumetti", "manhwa", "webtoon", "strip",
+)
+
+private val BNF_CATALOG_NOISE_REGEX = Regex(
+    """\[\s*(?:directeur de la publication|dir\.\s*publ\.|published by|in collaboration|s\.n\.)[^]]*]|\[\[\s*s\.n\.\s*]]""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val DISQUALIFIED_SUBJECT_REGEX = Regex(
+    """^(?:series:|fiction\b|juvenile\s+(?:fiction|literature)|general\b|literature\b|comics?\s*&\s*graphic novels(?:\s*/\s*general)?|graphic novels?|bandes?\s+dessin[eé]es?|romans?\s+et\s+litt[eé]rature|bd\s+et\s+mangas|history\s+and\s+criticism|world\s+war|spanish\s+language|french\s+language|english\s+language|biographies?|outcasts|marginaux|food\s+habits|diamond\s+industry|literary\s+recreations|orphans|celestial\s+mechanics|mutation\s*\(biology\)|children:\s*grades?|motion\s+pictures|movies|novels?$)""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val WIKI_DISAMBIG_REGEX = Regex(
+    """\((?:homonymie|disambiguation)\)|peut d[eé]signer|peut faire r[eé]f[eé]rence|may refer to""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val WIKI_PUBLISHER_REGEX = Regex(
+    """\b(?:est une maison d'[eé]dition|est un [eé]diteur|est une collection(?:\s+manga|\s+de\s+bande|\s+[eé]ditoriale)?|is a (?:comic book )?publisher|is an? (?:manga |comic |publishing )?imprint|publishing company|publishing house)\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val WIKI_BIO_REGEX = Regex(
+    """\b(?:n[eé]e?\s+(?:le\s+\d|en\s+1[789]\d\d)|est un(?:e)?\s+(?:sc[eé]nariste|dessinat(?:eur|rice)|aut(?:eur|rice|eure)|[eé]crivain(?:e)?|act(?:eur|rice)|chanteu(?:r|se)|r[eé]alisat(?:eur|rice)|peintre|musicien(?:ne)?|homme politique)|is an?\s+(?:american|french|british|japanese|italian|belgian|canadian|spanish|german|australian)\s+(?:author|writer|cartoonist|artist|actor|actress|singer|director|politician|comics?))\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val WIKI_NON_COMIC_ENTITY_REGEX = Regex(
+    """\b(?:est un film|est une s[eé]rie t[eé]l[eé]vis[eé]e|est un jeu vid[eé]o|est une rivi[eè]re|est un fleuve|est une commune|est une chanson|est un op[eé]ra|est un pr[eé]nom|is a\s+(?:\d{4}\s+)?(?:[a-z]+\s+){0,2}film|is a video game|is a song|is a television series)\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+private val WIKI_COMIC_TITLE_REGEX = Regex(
+    """\b(?:bande dessin[eé]e|comics?|manga|manhwa|roman graphique|graphic novel)\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun isDisqualifiedWikipediaArticle(title: String, extract: String): Boolean {
+    if (WIKI_DISAMBIG_REGEX.containsMatchIn(title) || WIKI_DISAMBIG_REGEX.containsMatchIn(extract)) return true
+    val lead = extract.take(200)
+    if (WIKI_PUBLISHER_REGEX.containsMatchIn(lead)) return true
+    if (WIKI_BIO_REGEX.containsMatchIn(lead.take(180))) return true
+    if (WIKI_NON_COMIC_ENTITY_REGEX.containsMatchIn(lead.take(150)) && !WIKI_COMIC_TITLE_REGEX.containsMatchIn(title)) {
+        return true
+    }
+    return false
+}
+
+private fun cleanBnfCatalogString(raw: String?): String? {
+    if (raw == null) return null
+    val stripped = raw.replace(BNF_CATALOG_NOISE_REGEX, " ").replace(MULTI_SPACE_REGEX, " ").trim()
+        .trim(',', ';', ':', '/', '[', ']', ' ')
+    return stripped.takeIf { it.length >= 2 }
+}
+
+private fun filterComicGenreTags(rawTags: List<String>): String? {
+    val kept = rawTags
+        .map { it.trim() }
+        .filter { tag ->
+            tag.length >= 2 &&
+                '…' !in tag &&
+                !DISQUALIFIED_SUBJECT_REGEX.containsMatchIn(tag) &&
+                !tag.contains("fictitious", ignoreCase = true) &&
+                !tag.contains("fiction", ignoreCase = true) &&
+                !tag.contains("series:", ignoreCase = true)
+        }
+        .distinctBy { it.lowercase() }
+    return kept.take(3).joinToString(", ").takeIf { it.isNotEmpty() }
+}
+
+private fun hasStrongWikiTitleOverlap(entryText: String, wikiTitle: String): Boolean {
+    val normEntry = normalizeComicSearchText(entryText)
+    val normWiki = normalizeComicSearchText(wikiTitle)
+    if (normEntry.length < 3 || normWiki.length < 3) return false
+    if (normEntry == normWiki) return true
+    val entryTokens = normEntry.split(' ').filter { it.length >= 2 }
+    val wikiTokens = normWiki.split(' ').filter { it.length >= 2 }.toSet()
+    if (entryTokens.isEmpty() || wikiTokens.isEmpty()) return false
+    val matched = entryTokens.count { it in wikiTokens }
+    val hasLongMatch = entryTokens.any { it.length >= 4 && it in wikiTokens }
+    if (!hasLongMatch) return false
+    return matched.toFloat() / entryTokens.size.toFloat() >= 0.75f
+}
+
 private fun crossEnrichSummaries(
     targets: List<ComicMetadataCandidate>,
     wikiHits: List<ComicMetadataCandidate>,
@@ -371,12 +458,13 @@ private fun crossEnrichSummaries(
     if (targets.isEmpty() || wikiHits.isEmpty()) return targets
     return targets.map { entry ->
         if (!entry.summary.isNullOrBlank()) return@map entry
+        val entryPub = entry.publisher?.trim().orEmpty()
+        val usableSeries = entry.series?.trim()?.takeIf {
+            it.length >= 3 && (entryPub.isEmpty() || !it.equals(entryPub, ignoreCase = true))
+        }.orEmpty()
         val matchingWiki = wikiHits.firstOrNull { wiki ->
-            val entrySeries = entry.series?.lowercase().orEmpty()
-            val entryTitle = entry.title.lowercase()
-            val wikiTitle = wiki.title.lowercase()
-            (entrySeries.length >= 3 && (wikiTitle == entrySeries || wikiTitle.startsWith(entrySeries) || wikiTitle.contains(entrySeries))) ||
-                (entryTitle.length >= 3 && (wikiTitle == entryTitle || wikiTitle.contains(entryTitle)))
+            (usableSeries.isNotEmpty() && hasStrongWikiTitleOverlap(usableSeries, wiki.title)) ||
+                hasStrongWikiTitleOverlap(entry.title, wiki.title)
         }
         if (matchingWiki?.summary != null) {
             entry.copy(summary = matchingWiki.summary)
@@ -512,7 +600,7 @@ internal fun parseBnfSruXml(xml: String): List<ComicMetadataCandidate> {
         val issueNumber = rawIssue?.let { ISSUE_DIGITS_REGEX.find(it)?.groupValues?.get(1) ?: it.take(16) }
 
         val fPub = fields.firstOrNull { it.tag == "214" } ?: fields.firstOrNull { it.tag == "210" }
-        val publisher = cleanText(fPub?.first("c"))
+        val publisher = cleanBnfCatalogString(cleanText(fPub?.first("c")))
         val year = fPub?.first("d")?.let { YEAR_REGEX.find(it)?.value?.toIntOrNull() }
 
         val summary = fields.firstOrNull { it.tag == "330" }?.first("a")
@@ -554,8 +642,11 @@ internal fun parseBnfSruXml(xml: String): List<ComicMetadataCandidate> {
             penciller = unassigned.removeAt(0)
         }
         if (writer == null && penciller == null) {
-            writer = cleanText(f200.first("f"))
-            penciller = cleanText(f200.first("g"))
+            writer = cleanBnfCatalogString(cleanText(f200.first("f")))
+            penciller = cleanBnfCatalogString(cleanText(f200.first("g")))
+        } else {
+            writer = cleanBnfCatalogString(writer)
+            penciller = cleanBnfCatalogString(penciller)
         }
 
         val combinedText = listOfNotNull(genre, title, series, publisher).joinToString(" ").lowercase()
@@ -700,6 +791,7 @@ private fun parseWikipediaJson(
             val title = cleanText(page["title"]?.jsonPrimitive?.contentOrNull) ?: return@mapNotNull null
             val extract = cleanText(page["extract"]?.jsonPrimitive?.contentOrNull, maxChars = MAX_SUMMARY_CHARS)
                 ?: return@mapNotNull null
+            if (isDisqualifiedWikipediaArticle(title, extract)) return@mapNotNull null
             val titleLower = title.lowercase()
             val extractLower = extract.lowercase()
             val isRelevant = comicKeywords.any { it in titleLower || it in extractLower } ||
@@ -788,15 +880,17 @@ internal fun parseGoogleBooksJson(rawJson: String): List<ComicMetadataCandidate>
         val publisher = cleanText(vol["publisher"]?.jsonPrimitive?.contentOrNull, 100)
         val year = vol["publishedDate"]?.jsonPrimitive?.contentOrNull
             ?.let { YEAR_REGEX.find(it)?.value?.toIntOrNull() }
-        val genre = (vol["categories"] as? JsonArray)
+        if (year != null && year < 1930) return@mapNotNull null
+        val rawCategories = (vol["categories"] as? JsonArray)
             ?.mapNotNull { cleanText(it.jsonPrimitive.contentOrNull, 40) }
             ?.distinct()
-            ?.take(3)
-            ?.joinToString(", ")
-            ?.takeIf { it.isNotEmpty() }
+            .orEmpty()
         val summary = cleanText(vol["description"]?.jsonPrimitive?.contentOrNull, maxChars = MAX_SUMMARY_CHARS)
         val lang = cleanText(vol["language"]?.jsonPrimitive?.contentOrNull, 8)?.lowercase()
-        val combined = listOfNotNull(genre, title, summary).joinToString(" ").lowercase()
+        val combined = listOfNotNull(rawCategories.joinToString(" "), title, summary).joinToString(" ").lowercase()
+        val isComicEvidence = COMIC_EVIDENCE_KEYWORDS.any { it in combined }
+        if (!isComicEvidence) return@mapNotNull null
+        val genre = filterComicGenreTags(rawCategories)
         ComicMetadataCandidate(
             provider = ComicLookupProvider.GOOGLE_BOOKS,
             title = title,
@@ -881,12 +975,14 @@ internal fun parseOpenLibraryJson(rawJson: String): List<ComicMetadataCandidate>
         val publisher = (doc["publisher"] as? JsonArray)
             ?.firstNotNullOfOrNull { cleanText(it.jsonPrimitive.contentOrNull, 100) }
         val year = doc["first_publish_year"]?.jsonPrimitive?.intOrNull
-        val genre = (doc["subject"] as? JsonArray)
+        if (year != null && year < 1930) return@mapNotNull null
+        val rawSubjects = (doc["subject"] as? JsonArray)
             ?.mapNotNull { cleanText(it.jsonPrimitive.contentOrNull, 40) }
             ?.distinct()
-            ?.take(3)
-            ?.joinToString(", ")
-            ?.takeIf { it.isNotEmpty() }
+            .orEmpty()
+        val combined = (rawSubjects + title).joinToString(" ").lowercase()
+        if (COMIC_EVIDENCE_KEYWORDS.none { it in combined }) return@mapNotNull null
+        val genre = filterComicGenreTags(rawSubjects)
         ComicMetadataCandidate(
             provider = ComicLookupProvider.OPEN_LIBRARY,
             title = title,
@@ -894,7 +990,7 @@ internal fun parseOpenLibraryJson(rawJson: String): List<ComicMetadataCandidate>
             publisher = publisher,
             year = year,
             genre = genre,
-            isManga = genre?.contains("manga", ignoreCase = true) == true,
+            isManga = rawSubjects.any { it.contains("manga", ignoreCase = true) },
             languageIso = null,
         )
     }

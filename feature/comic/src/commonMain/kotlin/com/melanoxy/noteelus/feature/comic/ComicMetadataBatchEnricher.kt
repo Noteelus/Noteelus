@@ -146,9 +146,12 @@ internal fun cleanSeriesNameForLookup(raw: String): String {
 private val GENERIC_NON_SERIES_KEYS = setOf(
     "bonus", "hors serie", "hs", "artbook", "artbooks", "goodies", "compil",
     "compilation", "bd compilation adulte", "mags", "pub", "scantrad",
-    "autres editions", "divers", "inclassables", "one shot", "collection",
+    "autres editions", "divers", "inclassables", "one shot", "oneshot", "collection",
     "simple edition", "format a l italienne", "histoire courte",
     "cycle 1", "cycle 2", "cycle 3", "pack",
+    "saison 1", "saison 2", "saison 3", "doc", "docs", "perfect edition",
+    "best of", "sketchbook", "ech", "s", "inedits", "parodies", "pastiches",
+    "serie rouge", "bd climax", "2099",
 )
 
 internal fun comicMetadataCheckedKey(seriesName: String): String =
@@ -226,6 +229,7 @@ internal fun selectSeriesNeedingMetadata(
 internal fun pickBestAutoMetadataCandidate(
     seriesName: String,
     candidates: List<ComicMetadataCandidate>,
+    preferManga: Boolean = false,
 ): ComicMetadataCandidate? {
     if (candidates.isEmpty()) return null
     val normSeries = normalizeComicSearchText(cleanSeriesNameForLookup(seriesName))
@@ -233,7 +237,7 @@ internal fun pickBestAutoMetadataCandidate(
     val queryTokens = normSeries.split(' ').filter { it.length >= 2 }
     if (queryTokens.isEmpty()) return null
 
-    var bestScore = 0
+    var bestScore = Int.MIN_VALUE
     var bestCandidate: ComicMetadataCandidate? = null
 
     for (candidate in candidates) {
@@ -250,12 +254,17 @@ internal fun pickBestAutoMetadataCandidate(
         )
         if (matchScore <= 0) continue
 
+        val isMangaProvider = candidate.provider == ComicLookupProvider.MANGADEX ||
+            candidate.provider == ComicLookupProvider.JIKAN
+        if (!preferManga && isMangaProvider && matchScore < 100) continue
+
         var score = matchScore
         if (!candidate.summary.isNullOrBlank()) score += 20
         if (!candidate.authorsLine.isNullOrBlank()) score += 12
         if (!candidate.publisher.isNullOrBlank()) score += 6
         if (candidate.year != null) score += 4
         if (!candidate.genre.isNullOrBlank()) score += 4
+        if (!preferManga && isMangaProvider) score -= 15
 
         if (score > bestScore) {
             bestScore = score
@@ -273,15 +282,16 @@ private fun titleMatchScore(
 ): Int {
     if (normCandidate.isEmpty()) return 0
     if (normCandidate == normQuery) return 100
-    if (normCandidate.startsWith("$normQuery ") || normQuery.startsWith("$normCandidate ")) return 70
-    if (normCandidate.startsWith(normQuery)) return 70
-
-    val candTokens = normCandidate.split(' ').filter { it.isNotEmpty() }.toSet()
+    val candTokens = normCandidate.split(' ').filter { it.isNotEmpty() }
     if (candTokens.isEmpty()) return 0
+    if (normCandidate.startsWith("$normQuery ")) return 70
+    if (normQuery.startsWith("$normCandidate ") && candTokens.size >= queryTokens.size * 0.6f) return 70
+
+    val candTokenSet = candTokens.toSet()
     var matched = 0
     var hasMeaningfulMatch = false
     for (token in queryTokens) {
-        if (token in candTokens) {
+        if (token in candTokenSet) {
             matched++
             if (token.length >= 3 || queryTokens.size == 1) {
                 hasMeaningfulMatch = true

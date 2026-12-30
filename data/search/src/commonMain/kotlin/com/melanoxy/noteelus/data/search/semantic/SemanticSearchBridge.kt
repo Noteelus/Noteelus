@@ -106,6 +106,7 @@ interface SemanticSearchService {
     suspend fun indexComicSeries(
         inputs: List<ComicSemanticSeriesInput>,
         includeInteriorPages: Boolean = false,
+        silentIfUpToDate: Boolean = false,
     ) {}
 
     fun cancelComicIndexing() {}
@@ -250,7 +251,8 @@ object SemanticSearchBridge {
     suspend fun indexComicSeries(
         inputs: List<ComicSemanticSeriesInput>,
         includeInteriorPages: Boolean = false,
-    ) = service.indexComicSeries(inputs, includeInteriorPages)
+        silentIfUpToDate: Boolean = false,
+    ) = service.indexComicSeries(inputs, includeInteriorPages, silentIfUpToDate)
 
     fun cancelComicIndexing() = service.cancelComicIndexing()
 

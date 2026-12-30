@@ -19,6 +19,7 @@ private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_re
 private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismissed"
 private const val KEY_LIBRARY_CONTINUE_IGNORED = "comic.library.continue_ignored"
 private const val KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES = "comic.library.semantic_interior_pages"
+private const val KEY_LIBRARY_SEMANTIC_AUTO_INDEX = "comic.library.semantic_auto_index"
 private const val KEY_LIBRARY_METADATA_CHECKED_SERIES = "comic.library.metadata_checked_series"
 private const val KEY_LIBRARY_METADATA_AUTO_ENRICH = "comic.library.metadata_auto_enrich"
 private const val MAX_METADATA_CHECKED_SERIES = 10_000
@@ -182,6 +183,12 @@ class ComicReaderPreferences(
 
     fun saveSemanticIncludeInteriorPages(include: Boolean) =
         settings.setBoolean(KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES, include)
+
+    fun loadAutoSemanticIndex(): Boolean =
+        settings.boolean(KEY_LIBRARY_SEMANTIC_AUTO_INDEX) ?: true
+
+    fun saveAutoSemanticIndex(enabled: Boolean) =
+        settings.setBoolean(KEY_LIBRARY_SEMANTIC_AUTO_INDEX, enabled)
 
     fun loadMetadataCheckedSeries(): Set<String> {
         val raw = settings.string(KEY_LIBRARY_METADATA_CHECKED_SERIES) ?: return emptySet()

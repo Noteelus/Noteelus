@@ -334,4 +334,59 @@ class ComicMetadataLookupServiceTest {
         assertTrue(onlineEmpty.hadAnyOnlineResponse)
         assertTrue(onlineEmpty.candidates.isEmpty())
     }
+
+    @Test
+    fun rejectsDisqualifiedWikipediaArticlesNonComicBooksAndBnfCatalogNoise() {
+        val wikiFrBad = """
+            {
+              "query": {
+                "pages": {
+                  "1": { "index": 1, "title": "Doki-Doki", "extract": "Doki-Doki est une collection manga créée en avril 2006 par la maison d'édition Bamboo Édition." },
+                  "2": { "index": 2, "title": "Leon Lazarus", "extract": "Leon Lazarus (né le 22 août 1919 à New York) est un scénariste de bande dessinée américain." },
+                  "3": { "index": 3, "title": "Macedo", "extract": "Macedo peut désigner plusieurs personnes ou lieux." },
+                  "4": { "index": 4, "title": "Sambre", "extract": "La Sambre est une rivière franco-belge affluent de la Meuse." },
+                  "5": { "index": 5, "title": "Sambre (bande dessinée)", "extract": "Sambre est une série de bande dessinée française créée par Yslaire." }
+                }
+              }
+            }
+        """.trimIndent()
+        val wikiHits = parseWikipediaFrJson(wikiFrBad, "Sambre")
+        assertEquals(1, wikiHits.size)
+        assertEquals("Sambre (bande dessinée)", wikiHits.single().title)
+
+        val olBad = """
+            {
+              "docs": [
+                { "title": "Servitude et grandeur militaires", "author_name": ["Alfred de Vigny"], "first_publish_year": 1800, "subject": ["Soldiers", "Fiction"] },
+                { "title": "Traité de mécanique céleste", "author_name": ["Pierre Simon Laplace"], "first_publish_year": 1829, "subject": ["Celestial mechanics"] },
+                { "title": "Blacksad", "author_name": ["Juan Díaz Canales"], "first_publish_year": 2000, "subject": ["Comics & Graphic Novels", "Polar", "series:Blacksad", "Fictitious characters"] }
+              ]
+            }
+        """.trimIndent()
+        val olHits = parseOpenLibraryJson(olBad)
+        assertEquals(1, olHits.size)
+        assertEquals("Blacksad", olHits.single().title)
+        assertEquals("Polar", olHits.single().genre)
+
+        val bnfNoise = """
+            <srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/" xmlns:mxc="info:lc/xmlns/marcxchange-v2">
+              <srw:records>
+                <srw:record><srw:recordData><mxc:record>
+                  <mxc:datafield tag="200">
+                    <mxc:subfield code="a">L'Homme qui venait d'ailleurs</mxc:subfield>
+                    <mxc:subfield code="f">[directeur de la publication Pôl Scorteccia]</mxc:subfield>
+                  </mxc:datafield>
+                  <mxc:datafield tag="214">
+                    <mxc:subfield code="c">[[s.n.]]</mxc:subfield>
+                    <mxc:subfield code="d">2022</mxc:subfield>
+                  </mxc:datafield>
+                </mxc:record></srw:recordData></srw:record>
+              </srw:records>
+            </srw:searchRetrieveResponse>
+        """.trimIndent()
+        val bnf = parseBnfSruXml(bnfNoise).single()
+        assertEquals(null, bnf.writer)
+        assertEquals(null, bnf.publisher)
+        assertEquals(2022, bnf.year)
+    }
 }

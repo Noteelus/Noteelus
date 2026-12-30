@@ -98,6 +98,7 @@ internal class ComicLibrarySessionCache {
     var derivedSemanticHits: Map<String, ComicSemanticHit>? = null
     var derivedState: DerivedLibraryState? = null
     var selectedContinueEntry: ContinueCarouselSelection? = null
+    var lastAutoSemanticSignature: String? = null
 }
 
 internal fun buildLibraryWorkspaceSnapshot(
@@ -269,6 +270,9 @@ fun ComicLibraryWorkspace(
     val comicSemanticProgress by SemanticSearchBridge.comicIndexProgressFlow.collectAsState()
     var semanticIncludeInteriorPages by remember(preferences) {
         mutableStateOf(preferences?.loadSemanticIncludeInteriorPages() ?: false)
+    }
+    var autoSemanticIndex by remember(preferences) {
+        mutableStateOf(preferences?.loadAutoSemanticIndex() ?: true)
     }
     var checkedMetadataSeries by remember(preferences) {
         mutableStateOf(preferences?.loadMetadataCheckedSeries().orEmpty())
@@ -663,8 +667,24 @@ fun ComicLibraryWorkspace(
         }
     }
 
-    val startComicSemanticIndex: (() -> Unit)? = if (semanticSettings.isDesktopEngineSupported) {
-        {
+    val libraryContentSignature = remember(
+        externalEntries,
+        libraryFiles,
+        externalCoverPaths.size,
+        comicStates,
+        semanticIncludeInteriorPages,
+    ) {
+        computeComicLibraryContentSignature(
+            externalEntries = externalEntries,
+            libraryFiles = libraryFiles,
+            externalCoverCount = externalCoverPaths.size,
+            comicStates = comicStates,
+            includeInteriorPages = semanticIncludeInteriorPages,
+        )
+    }
+
+    val launchComicSemanticIndex: (Boolean) -> Unit = { silentIfUpToDate ->
+        if (semanticSettings.isDesktopEngineSupported) {
             semanticIndexJob?.cancel()
             val itemsSnapshot = comicLibraryItems
             val entriesMap = externalEntryByUniqueKey
@@ -683,9 +703,14 @@ fun ComicLibraryWorkspace(
                 SemanticSearchBridge.indexComicSeries(
                     inputs = inputs,
                     includeInteriorPages = includeInteriors,
+                    silentIfUpToDate = silentIfUpToDate,
                 )
             }
         }
+    }
+
+    val startComicSemanticIndex: (() -> Unit)? = if (semanticSettings.isDesktopEngineSupported) {
+        { launchComicSemanticIndex(false) }
     } else null
 
     val stopComicSemanticIndex: () -> Unit = {
@@ -735,7 +760,11 @@ fun ComicLibraryWorkspace(
                                         val lookupSucceeded = lookupResult.hadAnyOnlineResponse
                                         val candidates = lookupResult.candidates
                                         val best = if (lookupSucceeded) {
-                                            pickBestAutoMetadataCandidate(target.seriesName, candidates)
+                                            pickBestAutoMetadataCandidate(
+                                                seriesName = target.seriesName,
+                                                candidates = candidates,
+                                                preferManga = target.leadItem.effectiveManga,
+                                            )
                                         } else null
                                         var updated = false
                                         if (best != null) {
@@ -798,8 +827,8 @@ fun ComicLibraryWorkspace(
                             isRunning = false,
                             isFinished = true,
                         )
-                        if (enriched > 0 && SemanticSearchBridge.settingsFlow.value.isTextReady) {
-                            startComicSemanticIndex?.invoke()
+                        if (enriched > 0 && autoSemanticIndex && SemanticSearchBridge.settingsFlow.value.isTextReady) {
+                            launchComicSemanticIndex(true)
                         }
                     } catch (_: CancellationException) {
                         metadataBatchProgress = stateMutex.withLock {
@@ -842,7 +871,28 @@ fun ComicLibraryWorkspace(
         metadataBatchProgress = metadataBatchProgress?.copy(isRunning = false)
     }
 
-    LaunchedEffect(autoMetadataEnrich, workspaceIsLoading, indexingProgress == null, externalEntries.size) {
+    LaunchedEffect(
+        autoSemanticIndex,
+        libraryContentSignature,
+        workspaceIsLoading,
+        indexingProgress == null,
+        semanticSettings.isDesktopEngineSupported,
+        semanticSettings.isTextReady,
+        semanticSettings.isVisionReady,
+        semanticIncludeInteriorPages,
+    ) {
+        if (!autoSemanticIndex || workspaceIsLoading || indexingProgress != null) return@LaunchedEffect
+        if (!semanticSettings.isDesktopEngineSupported || !semanticSettings.isTextReady) return@LaunchedEffect
+        if (comicLibraryItems.isEmpty()) return@LaunchedEffect
+        val autoKey = "$libraryContentSignature|v=${semanticSettings.isVisionReady}|mv=${semanticSettings.installedVersion}"
+        if (uiCache?.lastAutoSemanticSignature == autoKey) return@LaunchedEffect
+        delay(1200L)
+        if (comicSemanticProgress.isRunning) return@LaunchedEffect
+        uiCache?.lastAutoSemanticSignature = autoKey
+        launchComicSemanticIndex(true)
+    }
+
+    LaunchedEffect(autoMetadataEnrich, libraryContentSignature, workspaceIsLoading, indexingProgress == null, externalEntries.size) {
         if (!autoMetadataEnrich || workspaceIsLoading || indexingProgress != null) return@LaunchedEffect
         if (comicLibraryItems.isEmpty() || metadataBatchProgress?.isRunning == true) return@LaunchedEffect
         val pending = selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)
@@ -920,6 +970,11 @@ fun ComicLibraryWorkspace(
             onToggleSemanticInteriorPages = { next ->
                 semanticIncludeInteriorPages = next
                 preferences?.saveSemanticIncludeInteriorPages(next)
+            },
+            autoSemanticIndex = autoSemanticIndex,
+            onToggleAutoSemanticIndex = { next ->
+                autoSemanticIndex = next
+                preferences?.saveAutoSemanticIndex(next)
             },
             onStartSemanticIndex = startComicSemanticIndex,
             onStopSemanticIndex = stopComicSemanticIndex,
