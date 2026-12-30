@@ -9,7 +9,7 @@ import Unrar
 import SWCompression
 #endif
 
-final class IosComicArchiveBridge: NSObject, IosNativeComicArchiveBridge {
+final class IosComicArchiveBridge: NSObject, PlatformIosNativeComicArchiveBridge {
 
     func supportsFormat(formatExtension: String) -> Bool {
         switch formatExtension.lowercased() {
@@ -30,7 +30,7 @@ final class IosComicArchiveBridge: NSObject, IosNativeComicArchiveBridge {
         }
     }
 
-    func openPath(path: String, formatExtension: String) -> (any IosNativeComicArchiveHandle)? {
+    func openPath(path: String, formatExtension: String) -> (any PlatformIosNativeComicArchiveHandle)? {
         switch formatExtension.lowercased() {
         case "cbr":
             #if canImport(Unrar)
@@ -52,7 +52,7 @@ final class IosComicArchiveBridge: NSObject, IosNativeComicArchiveBridge {
         }
     }
 
-    func openData(data: Data, formatExtension: String) -> (any IosNativeComicArchiveHandle)? {
+    func openData(data: Data, formatExtension: String) -> (any PlatformIosNativeComicArchiveHandle)? {
         switch formatExtension.lowercased() {
         case "cbr":
             #if canImport(Unrar)
@@ -87,7 +87,7 @@ final class IosComicArchiveBridge: NSObject, IosNativeComicArchiveBridge {
 }
 
 #if canImport(Unrar)
-private final class UnrarComicHandle: NSObject, IosNativeComicArchiveHandle {
+private final class UnrarComicHandle: NSObject, PlatformIosNativeComicArchiveHandle {
     private let archive: Unrar.Archive
     private let entriesByPath: [String: Unrar.Entry]
     private let tempURLToCleanup: URL?
@@ -127,7 +127,7 @@ private final class UnrarComicHandle: NSObject, IosNativeComicArchiveHandle {
 #endif
 
 #if canImport(SWCompression)
-private final class SevenZipComicHandle: NSObject, IosNativeComicArchiveHandle {
+private final class SevenZipComicHandle: NSObject, PlatformIosNativeComicArchiveHandle {
     private var entriesByPath: [String: Data]
     let entryPaths: [String]
 
