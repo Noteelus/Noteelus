@@ -38,6 +38,7 @@ class DesktopComicExternalFolderAccessTest {
 
             val scanned = access.scanFolder(source)
             assertTrue(scanned.isAccessible)
+            assertEquals(true, access.probeAccessible(source))
             assertEquals(
                 listOf("Pepper & Carrot/Tome 1.cbz", "Pepper & Carrot/Tome 2.cbz", "standalone.pdf"),
                 scanned.entries.map { it.relativePath },
@@ -56,6 +57,7 @@ class DesktopComicExternalFolderAccessTest {
             assertTrue(cover.width > 0 && cover.height > 0)
 
             val missingSource = source.copy(path = root.resolve("does-not-exist").toString())
+            assertEquals(false, access.probeAccessible(missingSource))
             val missingScan = access.scanFolder(missingSource)
             assertFalse(missingScan.isAccessible)
             assertTrue(missingScan.entries.isEmpty())

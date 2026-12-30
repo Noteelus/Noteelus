@@ -143,6 +143,9 @@ interface ComicExternalFolderAccess {
 
     suspend fun pickFolder(): ComicExternalSource?
 
+    /** Fast (<1 ms) accessibility check without walking the folder tree; `null` if unknown. */
+    suspend fun probeAccessible(source: ComicExternalSource): Boolean? = null
+
     suspend fun scanFolder(
         source: ComicExternalSource,
     ): ComicExternalScanResult

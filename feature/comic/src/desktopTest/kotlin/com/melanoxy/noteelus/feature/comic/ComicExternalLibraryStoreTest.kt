@@ -965,4 +965,65 @@ class ComicExternalLibraryStoreTest {
             tempDir.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun loadCachedAppliesProbeAccessibleImmediatelyBeforePublishingSources() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-probe-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val offlineJson = """
+                {
+                  "schemaVersion": 1,
+                  "sources": [
+                    {
+                      "id": "src_probe_now_online",
+                      "displayName": "DD Reconnecte",
+                      "path": "/Volumes/BD/BD",
+                      "itemCount": 1,
+                      "isAccessible": false
+                    },
+                    {
+                      "id": "src_probe_now_offline",
+                      "displayName": "SD Retiree",
+                      "path": "/Volumes/SD",
+                      "itemCount": 1,
+                      "isAccessible": true
+                    }
+                  ]
+                }
+            """.trimIndent()
+            storage.saveFileNamed(COMIC_EXTERNAL_SOURCES_FILE, offlineJson.encodeToByteArray())
+
+            var scanCalls = 0
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? = null
+                override suspend fun probeAccessible(source: ComicExternalSource): Boolean =
+                    source.id == "src_probe_now_online"
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult {
+                    scanCalls++
+                    return ComicExternalScanResult(emptyList(), isAccessible = true)
+                }
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store.loadCached()
+
+            assertEquals(0, scanCalls)
+            val byId = store.sources.value.associateBy { it.id }
+            assertEquals(true, byId["src_probe_now_online"]?.isAccessible)
+            assertEquals(false, byId["src_probe_now_offline"]?.isAccessible)
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
 }

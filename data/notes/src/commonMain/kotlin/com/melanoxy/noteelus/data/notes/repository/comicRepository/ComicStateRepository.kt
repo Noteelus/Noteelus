@@ -162,6 +162,8 @@ class ComicStateRepository(
 ) {
     private val mutex = Mutex()
     private val sealedByContainer = MutableStateFlow<Map<String, Map<String, ComicReadingStateEntity>>>(emptyMap())
+    private val _isLoaded = MutableStateFlow(false)
+    val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
 
     val states: StateFlow<Map<String, ComicReadingStateEntity>> = combine(
         dao.observeActive(),
@@ -176,6 +178,7 @@ class ComicStateRepository(
                 if (row.deletedAt == null) merged[name] = row
             }
         }
+        _isLoaded.value = true
         merged
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 

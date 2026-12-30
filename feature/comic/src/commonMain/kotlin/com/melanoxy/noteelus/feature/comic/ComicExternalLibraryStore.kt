@@ -271,6 +271,8 @@ class ComicExternalLibraryStore(
     private val _isLoaded = MutableStateFlow(false)
     val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
 
+    internal val uiCache = ComicLibrarySessionCache()
+
     val isSupported: Boolean get() = access.isSupported
 
     val canDeleteExternalFiles: Boolean get() = access.canDeleteFiles
@@ -283,7 +285,10 @@ class ComicExternalLibraryStore(
 
     private suspend fun loadCachedLocked(force: Boolean = false) = withContext(IoDispatcher) {
         if (loadedFromDisk && !force) return@withContext
-        val loadedSources = readSourcesFromDisk().filterNot { it.isCloudSynced }
+        val loadedSources = readSourcesFromDisk().filterNot { it.isCloudSynced }.map { src ->
+            val probed = runCatching { access.probeAccessible(src) }.getOrNull()
+            if (probed != null && probed != src.isAccessible) src.copy(isAccessible = probed) else src
+        }
         val sourceIds = loadedSources.mapTo(HashSet(loadedSources.size)) { it.id }
         val loadedEntries = readIndexFromDisk().filter { entry -> entry.sourceId in sourceIds }
         val loadedCloud = readCloudCatalogFromDisk()

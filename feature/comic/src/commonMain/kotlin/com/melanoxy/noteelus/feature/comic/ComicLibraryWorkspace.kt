@@ -57,6 +57,33 @@ internal data class LibraryWorkspaceSnapshot(
     val externalEntryByUniqueKey: Map<String, ComicExternalIndexEntry> = emptyMap(),
 )
 
+/**
+ * In-memory per-session cache attached to [ComicExternalLibraryStore] so closing and re-opening
+ * the Library view renders immediately on Frame 1 with zero spinner or layout jump.
+ */
+internal class ComicLibrarySessionCache {
+    var hasLoadedLibraryFiles: Boolean = false
+    var libraryFiles: List<GalleryFile> = emptyList()
+    var comicPosterPaths: Map<String, String?> = emptyMap()
+
+    var snapshotExternalEntries: List<ComicExternalIndexEntry>? = null
+    var snapshotExternalSources: List<ComicExternalSource>? = null
+    var snapshotExternalCoverPaths: Map<String, String>? = null
+    var snapshotComicStates: Map<String, ComicReadingStateEntity>? = null
+    var snapshotLibraryFiles: List<GalleryFile>? = null
+    var snapshotPosterCount: Int = -1
+    var snapshotStandaloneLabel: String? = null
+    var snapshot: LibraryWorkspaceSnapshot? = null
+
+    var derivedItems: List<ComicLibraryItem>? = null
+    var derivedFilter: ComicLibraryFilter? = null
+    var derivedQuery: String? = null
+    var derivedSortOrder: ComicLibrarySort? = null
+    var derivedFolderPath: List<String>? = null
+    var derivedStandaloneLabel: String? = null
+    var derivedState: DerivedLibraryState? = null
+}
+
 internal fun buildLibraryWorkspaceSnapshot(
     libraryFiles: List<GalleryFile>,
     externalEntries: List<ComicExternalIndexEntry>,
@@ -197,15 +224,19 @@ fun ComicLibraryWorkspace(
 
     val vaultState by (vault?.state ?: remember { MutableStateFlow(null) }).collectAsState()
     val comicStates by (comicStateRepository?.states ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
+    val isComicStatesLoaded by (comicStateRepository?.isLoaded ?: remember { MutableStateFlow(true) }).collectAsState()
     val externalSources by (externalStore?.sources ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val externalEntries by (externalStore?.entries ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val externalCoverPaths by (externalStore?.coverPaths ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
     val indexingProgress by (externalStore?.indexingProgress ?: remember { MutableStateFlow(null) }).collectAsState()
     val isExternalLoaded by (externalStore?.isLoaded ?: remember { MutableStateFlow(externalStore == null) }).collectAsState()
+    val uiCache = externalStore?.uiCache
 
     var reloadTick by remember { mutableIntStateOf(0) }
-    var isInitialLoading by remember { mutableStateOf(true) }
-    var libraryFiles by remember { mutableStateOf<List<GalleryFile>>(emptyList()) }
+    var isInitialLoading by remember { mutableStateOf(uiCache?.hasLoadedLibraryFiles != true) }
+    var libraryFiles by remember {
+        mutableStateOf(if (uiCache?.hasLoadedLibraryFiles == true) uiCache.libraryFiles else emptyList())
+    }
     var searchQuery by remember { mutableStateOf("") }
     var activeComicPlaylist by remember { mutableStateOf<Pair<List<ComicLibraryItem>, Int>?>(null) }
     var comicFullScreen by remember { mutableStateOf(false) }
@@ -216,7 +247,13 @@ fun ComicLibraryWorkspace(
     }
     val latestRefreshMode by rememberUpdatedState(externalRefreshMode)
 
-    val comicPosterPaths = remember { mutableStateMapOf<String, String?>() }
+    val comicPosterPaths = remember {
+        mutableStateMapOf<String, String?>().apply {
+            if (uiCache != null && uiCache.comicPosterPaths.isNotEmpty()) {
+                putAll(uiCache.comicPosterPaths)
+            }
+        }
+    }
     val standaloneOriginLabel = stringResource(Res.string.gallery_standalone_label)
     val scope = rememberCoroutineScope()
 
@@ -242,40 +279,46 @@ fun ComicLibraryWorkspace(
         }
     }
 
-    LaunchedEffect(noteFiles, reloadTick, vaultState) {
+    LaunchedEffect(noteFiles, reloadTick, vaultState, storage, driveSync) {
         val loaded = runCatching {
             noteFiles?.gallery?.library(noteId = null, place = null, openText = "")?.files.orEmpty()
         }.getOrDefault(emptyList())
-        libraryFiles = loaded
-        isInitialLoading = false
-    }
-
-    LaunchedEffect(libraryFiles, storage, driveSync) {
-        val localStorage = storage ?: return@LaunchedEffect
-        val knownKeys = comicPosterPaths.keys.toSet()
-        val discovered = withContext(IoDispatcher) {
-            val result = HashMap<String, String?>()
-            for (file in libraryFiles) {
-                if (file.storedName in knownKeys) continue
-                val isComicOrPdf = FileType.fromExtension(file.extension) == FileType.COMIC ||
-                    file.extension.equals("pdf", ignoreCase = true)
-                if (!isComicOrPdf) continue
-                val posterPath = when {
-                    runCatching { localStorage.posterFileExists(file.storedName) }.getOrDefault(false) ->
-                        localStorage.posterPathOf(file.storedName)
-                    runCatching { localStorage.comicCoverExists(file.storedName) }.getOrDefault(false) ->
-                        localStorage.comicCoverPathOf(file.storedName)
-                    file.isOnlineOnly ->
-                        runCatching { driveSync?.fetchVideoPoster(file.storedName) }.getOrNull()
-                    else -> null
+        val localStorage = storage
+        val discovered = if (localStorage != null && loaded.isNotEmpty()) {
+            val knownKeys = comicPosterPaths.keys.toSet()
+            withContext(IoDispatcher) {
+                val result = HashMap<String, String?>()
+                for (file in loaded) {
+                    if (file.storedName in knownKeys) continue
+                    val isComicOrPdf = FileType.fromExtension(file.extension) == FileType.COMIC ||
+                        file.extension.equals("pdf", ignoreCase = true)
+                    if (!isComicOrPdf) continue
+                    val posterPath = when {
+                        runCatching { localStorage.posterFileExists(file.storedName) }.getOrDefault(false) ->
+                            localStorage.posterPathOf(file.storedName)
+                        runCatching { localStorage.comicCoverExists(file.storedName) }.getOrDefault(false) ->
+                            localStorage.comicCoverPathOf(file.storedName)
+                        file.isOnlineOnly ->
+                            runCatching { driveSync?.fetchVideoPoster(file.storedName) }.getOrNull()
+                        else -> null
+                    }
+                    result[file.storedName] = posterPath
                 }
-                result[file.storedName] = posterPath
+                result
             }
-            result
+        } else {
+            emptyMap()
         }
         if (discovered.isNotEmpty()) {
             comicPosterPaths.putAll(discovered)
         }
+        libraryFiles = loaded
+        if (uiCache != null) {
+            uiCache.libraryFiles = loaded
+            uiCache.comicPosterPaths = comicPosterPaths.toMap()
+            uiCache.hasLoadedLibraryFiles = true
+        }
+        isInitialLoading = false
     }
 
     val galleryFileByStoredName = remember(libraryFiles) { libraryFiles.associateBy { it.storedName } }
@@ -304,23 +347,59 @@ fun ComicLibraryWorkspace(
             null
         }
     }
-    var asyncSnapshot by remember { mutableStateOf(LibraryWorkspaceSnapshot()) }
-    var hasBuiltAsyncSnapshot by remember { mutableStateOf(false) }
+    val initialCachedSnapshot = remember(uiCache) {
+        val cache = uiCache ?: return@remember null
+        val snap = cache.snapshot ?: return@remember null
+        if (cache.snapshotExternalEntries === externalEntries &&
+            cache.snapshotExternalSources === externalSources &&
+            cache.snapshotExternalCoverPaths === externalCoverPaths &&
+            cache.snapshotComicStates === comicStates &&
+            cache.snapshotLibraryFiles === libraryFiles &&
+            cache.snapshotPosterCount == comicPosterPaths.size &&
+            cache.snapshotStandaloneLabel == standaloneOriginLabel
+        ) {
+            snap
+        } else {
+            null
+        }
+    }
+    var asyncSnapshot by remember { mutableStateOf(initialCachedSnapshot ?: LibraryWorkspaceSnapshot()) }
+    var hasBuiltAsyncSnapshot by remember { mutableStateOf(initialCachedSnapshot != null) }
     LaunchedEffect(
+        isExternalLoaded,
+        isInitialLoading,
+        isComicStatesLoaded,
         libraryFiles,
         externalEntries,
+        externalSources,
         externalSourceById,
         externalCoverPaths,
         comicStates,
         standaloneOriginLabel,
         comicPosterPaths.size,
     ) {
+        if (!isExternalLoaded || isInitialLoading || !isComicStatesLoaded) return@LaunchedEffect
         if (externalEntries.size > ASYNC_ITEMS_THRESHOLD) {
+            val cache = uiCache
+            val cachedMatch = cache != null &&
+                cache.snapshot != null &&
+                cache.snapshotExternalEntries === externalEntries &&
+                cache.snapshotExternalSources === externalSources &&
+                cache.snapshotExternalCoverPaths === externalCoverPaths &&
+                cache.snapshotComicStates === comicStates &&
+                cache.snapshotLibraryFiles === libraryFiles &&
+                cache.snapshotPosterCount == comicPosterPaths.size &&
+                cache.snapshotStandaloneLabel == standaloneOriginLabel
+            if (cachedMatch) {
+                asyncSnapshot = cache.snapshot!!
+                hasBuiltAsyncSnapshot = true
+                return@LaunchedEffect
+            }
             if (indexingProgress != null && hasBuiltAsyncSnapshot) {
                 delay(INDEXING_SNAPSHOT_COALESCE_MS)
             }
             val posterSnapshot = comicPosterPaths.toMap()
-            asyncSnapshot = withContext(Dispatchers.Default) {
+            val nextSnapshot = withContext(Dispatchers.Default) {
                 buildLibraryWorkspaceSnapshot(
                     libraryFiles = libraryFiles,
                     externalEntries = externalEntries,
@@ -331,6 +410,17 @@ fun ComicLibraryWorkspace(
                     standaloneOriginLabel = standaloneOriginLabel,
                 )
             }
+            asyncSnapshot = nextSnapshot
+            if (cache != null) {
+                cache.snapshotExternalEntries = externalEntries
+                cache.snapshotExternalSources = externalSources
+                cache.snapshotExternalCoverPaths = externalCoverPaths
+                cache.snapshotComicStates = comicStates
+                cache.snapshotLibraryFiles = libraryFiles
+                cache.snapshotPosterCount = posterSnapshot.size
+                cache.snapshotStandaloneLabel = standaloneOriginLabel
+                cache.snapshot = nextSnapshot
+            }
             hasBuiltAsyncSnapshot = true
         }
     }
@@ -338,8 +428,13 @@ fun ComicLibraryWorkspace(
     val workspaceSnapshot = syncSnapshot ?: asyncSnapshot
     val workspaceIsLoading = isInitialLoading ||
         !isExternalLoaded ||
+        !isComicStatesLoaded ||
         (externalEntries.size > ASYNC_ITEMS_THRESHOLD && !hasBuiltAsyncSnapshot)
-    val comicLibraryItems = if (isExternalLoaded) workspaceSnapshot.items else emptyList()
+    val comicLibraryItems = if (isExternalLoaded && !isInitialLoading && isComicStatesLoaded) {
+        workspaceSnapshot.items
+    } else {
+        emptyList()
+    }
     val externalEntryByUniqueKey = workspaceSnapshot.externalEntryByUniqueKey
 
     val readingStateKeys = remember(comicStates) { comicStates.keys }
@@ -358,6 +453,7 @@ fun ComicLibraryWorkspace(
     ComicLibraryScreen(
         items = comicLibraryItems,
         isLoading = workspaceIsLoading,
+        sessionCache = uiCache,
         searchQuery = searchQuery,
         onSearchQueryChange = { searchQuery = it },
         loadCover = { item, widthPx ->

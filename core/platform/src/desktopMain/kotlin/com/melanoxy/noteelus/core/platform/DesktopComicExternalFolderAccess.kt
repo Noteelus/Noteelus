@@ -42,6 +42,11 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
         )
     }
 
+    override suspend fun probeAccessible(source: ComicExternalSource): Boolean = withContext(Dispatchers.IO) {
+        val path = runCatching { Paths.get(source.path) }.getOrNull() ?: return@withContext false
+        Files.isDirectory(path) && Files.isReadable(path)
+    }
+
     override suspend fun scanFolder(
         source: ComicExternalSource,
     ): ComicExternalScanResult = withContext(Dispatchers.IO) {
