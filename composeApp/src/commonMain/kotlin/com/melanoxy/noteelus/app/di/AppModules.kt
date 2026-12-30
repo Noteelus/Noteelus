@@ -284,6 +284,11 @@ val repositoryModule = module {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository>()
                     ?.migrateKey(oldKey, newKey)
             },
+            onCatalogChanged = {
+                koinScope.getOrNullIfOpen<CoroutineScope>()?.launch(Dispatchers.Default) {
+                    koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.syncAllAccounts()
+                }
+            },
         )
     }
     single {
@@ -292,6 +297,7 @@ val repositoryModule = module {
             drive = get(),
             database = get(),
             repository = get(),
+            catalogBridge = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>(),
         )
     }
     single {

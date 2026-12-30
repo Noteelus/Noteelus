@@ -2,6 +2,9 @@ package com.melanoxy.noteelus.feature.comic
 
 import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
+import com.melanoxy.noteelus.data.drive.CloudComicEntryDto
+import com.melanoxy.noteelus.data.drive.CloudComicMetadataDto
+import com.melanoxy.noteelus.data.drive.CloudComicSourceCatalogDto
 import com.melanoxy.noteelus.core.platform.ComicBookInfo
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
@@ -822,6 +825,141 @@ class ComicExternalLibraryStoreTest {
             assertEquals(2, scanCalls)
             store2.ensureLoadedAndRefresh(autoRefresh = true)
             assertEquals(3, scanCalls)
+        } finally {
+            appDataDirectoryOverride = null
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun exposesCloudCatalogOfflineAndHandsOverWithoutDuplicatesWhenLocalFolderMatches() = runTest {
+        val tempDir = Files.createTempDirectory("comic-cloud-catalog-test")
+        try {
+            appDataDirectoryOverride = tempDir.toFile()
+            val storage = FileStorageManagerImpl()
+            var scanCalls = 0
+            var catalogChangedCount = 0
+            val localSource = ComicExternalSource(
+                id = "src_ipad_local",
+                displayName = "BD iPad",
+                path = "/ipad/bd",
+                bookmarkBase64 = null,
+                addedAtMillis = 200L,
+            )
+            val sharedFp = "fp_aaaaaaaaaaaaaaaaaaaaaaaa"
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override fun formatDisplayPath(source: ComicExternalSource): String = source.path
+                override suspend fun pickFolder(): ComicExternalSource = localSource
+                override suspend fun releaseFolder(source: ComicExternalSource) = Unit
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult {
+                    scanCalls++
+                    return ComicExternalScanResult(
+                        entries = listOf(
+                            ComicExternalFileEntry(
+                                sourceId = source.id,
+                                relativePath = "Series/T01.cbz",
+                                uriOrPath = "/ipad/bd/Series/T01.cbz",
+                                fileName = "T01.cbz",
+                                format = ComicFormat.CBZ,
+                                sizeBytes = 500L,
+                                lastModifiedMillis = 2000L,
+                            ),
+                        ),
+                        isAccessible = true,
+                        resolvedDisplayName = source.displayName,
+                    )
+                }
+                override suspend fun openRandomAccess(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                ): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                ): String = sharedFp
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(
+                    format = entry.format,
+                    pageCount = 42,
+                    firstPageAspectRatio = 0.7f,
+                    metadata = null,
+                )
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage? = null
+            }
+
+            val store = ComicExternalLibraryStore(
+                storage = storage,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                onCatalogChanged = { catalogChangedCount++ },
+            )
+            val cloudSource = CloudComicSourceCatalogDto(
+                sourceId = "src_mac_cloud",
+                displayName = "BD Mac",
+                updatedAtMillis = 100L,
+                entries = listOf(
+                    CloudComicEntryDto(
+                        key = sharedFp,
+                        relativePath = "Series/T01.cbz",
+                        fileName = "T01.cbz",
+                        formatName = "CBZ",
+                        sizeBytes = 500L,
+                        lastModifiedMillis = 2000L,
+                        pageCount = 42,
+                        metadata = CloudComicMetadataDto(series = "My Series", number = "1"),
+                    ),
+                ),
+            )
+            assertTrue(store.applyMergedCloudCatalog(listOf(cloudSource), "hash-1"))
+            assertEquals("hash-1", store.currentSyncedCatalogHash())
+            assertEquals(1, store.sources.value.size)
+            assertTrue(store.sources.value.first().isCloudSynced)
+            assertEquals(1, store.entries.value.size)
+            assertEquals("", store.entries.value.first().uriOrPath)
+
+            // Rescan skips cloud-only sources and cover caching returns null cleanly
+            store.rescanAll()
+            assertEquals(0, scanCalls)
+            assertEquals(null, store.getOrCacheCoverPath(store.entries.value.first()))
+
+            // Connecting the real local drive hands over seamlessly with zero duplicates
+            store.addFolder()
+            assertEquals(1, scanCalls)
+            assertEquals(1, store.sources.value.size)
+            assertEquals(false, store.sources.value.first().isCloudSynced)
+            assertEquals(1, store.entries.value.size)
+            assertEquals(null, store.currentSyncedCatalogHash())
+            assertTrue(catalogChangedCount >= 1)
+
+            // Export reuses the canonical cloud sourceId so Drive never duplicates the same drive
+            val exported = store.exportLocalCatalogSources()
+            assertEquals(1, exported.size)
+            assertEquals("src_mac_cloud", exported.first().sourceId)
+
+            // Removing the local folder records tombstones for both local and canonical cloud IDs
+            store.removeFolder(localSource.id)
+            assertTrue(store.sources.value.isEmpty())
+            assertTrue(store.entries.value.isEmpty())
+            val tombstoneIds = store.exportLocalCatalogSources()
+                .filter { it.deletedAtMillis != null }
+                .map { it.sourceId }
+                .toSet()
+            assertTrue(localSource.id in tombstoneIds)
+            assertTrue("src_mac_cloud" in tombstoneIds)
         } finally {
             appDataDirectoryOverride = null
             tempDir.toFile().deleteRecursively()

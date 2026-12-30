@@ -104,6 +104,7 @@ data class ComicExternalSource(
     val lastScannedAtMillis: Long = 0L,
     val itemCount: Int = 0,
     val isAccessible: Boolean = true,
+    val isCloudSynced: Boolean = false,
 )
 
 data class ComicExternalFileEntry(

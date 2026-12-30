@@ -2908,6 +2908,7 @@
     <string name="comic_badge_cloud">Облако</string>
     <string name="comic_page_count_short">%1$d с.</string>
     <string name="comic_sources_unavailable">Папка недоступна или нет доступа</string>
+    <string name="comic_sources_cloud_catalog_subtitle">Синхронизировано с Google Drive · подключите папку на этом устройстве для чтения</string>
     <string name="comic_sources_remove">Убрать</string>
     <string name="comic_sources_indexing">Индексация %1$d / %2$d…</string>
     <string name="comic_sources_badge_external">Внешний</string>

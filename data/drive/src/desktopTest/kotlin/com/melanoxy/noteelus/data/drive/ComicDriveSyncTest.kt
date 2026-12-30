@@ -131,4 +131,111 @@ class ComicDriveSyncTest {
         assertTrue(restored.isFavorite)
         assertEquals(0, repoB.importBackupJson(backupJson))
     }
+
+    @Test
+    fun syncsExternalComicCatalogBetweenDevicesAndSkipsUnchangedSteadyState() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("reader@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+        dbB.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(10_000L))
+        val repoB = ComicStateRepository(dbB.comicReadingStateDao(), scopeB, clock = SteppingClock(20_000L))
+
+        class FakeCatalogBridge(
+            var localSources: List<CloudComicSourceCatalogDto> = emptyList(),
+        ) : ComicCatalogSyncBridge {
+            var appliedSources: List<CloudComicSourceCatalogDto> = emptyList()
+            var syncedHash: String? = null
+            var applyCalls = 0
+            override suspend fun exportLocalCatalogSources(): List<CloudComicSourceCatalogDto> = localSources
+            override suspend fun currentSyncedCatalogHash(): String? = syncedHash
+            override suspend fun applyMergedCloudCatalog(
+                sources: List<CloudComicSourceCatalogDto>,
+                mergedHash: String,
+            ): Boolean {
+                applyCalls++
+                val changed = sources != appliedSources
+                appliedSources = sources
+                syncedHash = mergedHash
+                return changed
+            }
+        }
+
+        val entries = (1..25).map { idx ->
+            CloudComicEntryDto(
+                key = "fp_${idx.toString().padStart(24, '0')}",
+                relativePath = "ALIENS/Bonus/Tome_${idx.toString().padStart(2, '0')}.cbz",
+                fileName = "Tome_${idx.toString().padStart(2, '0')}.cbz",
+                formatName = "CBZ",
+                sizeBytes = 10_000L * idx,
+                lastModifiedMillis = 1_000L * idx,
+                pageCount = 48,
+                metadata = CloudComicMetadataDto(series = "Aliens", number = idx.toString(), writer = "Dark Horse"),
+            )
+        }
+        val bridgeA = FakeCatalogBridge(
+            localSources = listOf(
+                CloudComicSourceCatalogDto(
+                    sourceId = "src_mac_bd",
+                    displayName = "BD",
+                    updatedAtMillis = 50_000L,
+                    entries = entries,
+                ),
+            ),
+        )
+        val bridgeB = FakeCatalogBridge()
+
+        val syncA = ComicDriveSyncService(auth, client, dbA, repoA, catalogBridge = bridgeA)
+        val syncB = ComicDriveSyncService(auth, client, dbB, repoB, catalogBridge = bridgeB)
+
+        // Mac pushes compressed catalog (`DEFLATE1:` wire format)
+        syncA.syncAllAccounts()
+        val remoteFiles = client.listComicCatalogFiles(rootFolderId)
+        assertEquals(1, remoteFiles.size)
+        val wire = client.download(remoteFiles.first().id)
+        assertTrue(wire.startsWith("DEFLATE1:"), "expected compressed DEFLATE1 wire payload")
+
+        // Steady-state on Mac skips re-applying/re-uploading when remote hash matches
+        val applyBeforeSteady = bridgeA.applyCalls
+        syncA.syncAllAccounts()
+        assertEquals(applyBeforeSteady, bridgeA.applyCalls)
+
+        // Empty iPad pulls full catalog cleanly
+        val outB = syncB.syncAllAccounts()
+        assertTrue(outB.localChanged)
+        assertEquals(1, bridgeB.appliedSources.size)
+        assertEquals(25, bridgeB.appliedSources.first().entries.size)
+        assertEquals("Aliens", bridgeB.appliedSources.first().entries.first().metadata?.series)
+
+        // Steady-state on iPad skips re-downloading
+        val applyBeforeBSteady = bridgeB.applyCalls
+        val outBSteady = syncB.syncAllAccounts()
+        assertEquals(false, outBSteady.localChanged)
+        assertEquals(applyBeforeBSteady, bridgeB.applyCalls)
+
+        // Mac removes folder -> tombstone propagates to iPad
+        bridgeA.syncedHash = null
+        bridgeA.localSources = listOf(
+            CloudComicSourceCatalogDto(
+                sourceId = "src_mac_bd",
+                displayName = "",
+                updatedAtMillis = 90_000L,
+                deletedAtMillis = 90_000L,
+                entries = emptyList(),
+            ),
+        )
+        syncA.syncAllAccounts()
+        val outBRemoved = syncB.syncAllAccounts()
+        assertTrue(outBRemoved.localChanged)
+        assertEquals(90_000L, bridgeB.appliedSources.first().deletedAtMillis)
+        assertTrue(bridgeB.appliedSources.first().entries.isEmpty())
+    }
 }

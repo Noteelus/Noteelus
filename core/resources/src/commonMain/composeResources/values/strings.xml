@@ -2849,6 +2849,7 @@
     <string name="comic_badge_cloud">Cloud</string>
     <string name="comic_page_count_short">%1$d p.</string>
     <string name="comic_sources_unavailable">Folder unavailable or permission revoked</string>
+    <string name="comic_sources_cloud_catalog_subtitle">Synced via Google Drive · link folder on this device to read</string>
     <string name="comic_sources_remove">Remove</string>
     <string name="comic_sources_indexing">Indexing %1$d / %2$d…</string>
     <string name="comic_sources_badge_external">External</string>

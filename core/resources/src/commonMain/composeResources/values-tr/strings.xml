@@ -2846,6 +2846,7 @@
     <string name="comic_badge_cloud">Bulut</string>
     <string name="comic_page_count_short">%1$d s.</string>
     <string name="comic_sources_unavailable">Klasör kullanılamıyor veya izin kaldırıldı</string>
+    <string name="comic_sources_cloud_catalog_subtitle">Google Drive ile senkronize edildi · okumak için klasörü bu cihazda bağlayın</string>
     <string name="comic_sources_remove">Kaldır</string>
     <string name="comic_sources_indexing">Dizinleniyor %1$d / %2$d…</string>
     <string name="comic_sources_badge_external">Harici</string>

@@ -1,11 +1,17 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_CATALOG_FILE_NAME
+import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_CATALOG_HASH
 import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_FILE_NAME
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS_CATALOG
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.platform.decodeDeflateWire
+import com.melanoxy.noteelus.core.platform.encodeDeflateWire
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStatesPayload
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicStateDtos
@@ -34,6 +40,7 @@ class ComicDriveSyncService(
     private val drive: DriveClient,
     private val database: NoteeDatabase,
     private val repository: ComicStateRepository,
+    private val catalogBridge: ComicCatalogSyncBridge? = null,
 ) {
     private val mutex = Mutex()
 
@@ -71,40 +78,37 @@ class ComicDriveSyncService(
                     remoteItems = mergeComicStateDtos(remoteItems, decoded.items)
                 }
 
-                if (localItems.isEmpty() && remoteItems.isEmpty()) {
-                    synced++
-                    continue
-                }
-
-                val merged = mergeComicStateDtos(localItems, remoteItems)
-                if (merged != localItems) {
-                    if (repository.mergeRemoteDtos(merged)) {
-                        anyLocalChanged = true
+                if (localItems.isNotEmpty() || remoteItems.isNotEmpty()) {
+                    val merged = mergeComicStateDtos(localItems, remoteItems)
+                    if (merged != localItems) {
+                        if (repository.mergeRemoteDtos(merged)) {
+                            anyLocalChanged = true
+                        }
                     }
-                }
 
-                val needsUpload = canonicalFile == null || merged != canonicalItems
-                if (needsUpload) {
-                    val encoded = comicSyncJson.encodeToString(
-                        ComicStatesPayload.serializer(),
-                        ComicStatesPayload(items = merged),
-                    )
-                    val props = mapOf(DRIVE_KIND to DRIVE_KIND_COMICS)
-                    if (canonicalFile == null) {
-                        accountDrive.createFile(
-                            name = DRIVE_COMICS_FILE_NAME,
-                            parentId = rootFolderId,
-                            appProperties = props,
-                            content = encoded,
-                            mimeType = "application/json",
+                    val needsUpload = canonicalFile == null || merged != canonicalItems
+                    if (needsUpload) {
+                        val encoded = comicSyncJson.encodeToString(
+                            ComicStatesPayload.serializer(),
+                            ComicStatesPayload(items = merged),
                         )
-                    } else {
-                        accountDrive.update(
-                            fileId = canonicalFile.id,
-                            appProperties = props,
-                            content = encoded,
-                            mimeType = "application/json",
-                        )
+                        val props = mapOf(DRIVE_KIND to DRIVE_KIND_COMICS)
+                        if (canonicalFile == null) {
+                            accountDrive.createFile(
+                                name = DRIVE_COMICS_FILE_NAME,
+                                parentId = rootFolderId,
+                                appProperties = props,
+                                content = encoded,
+                                mimeType = "application/json",
+                            )
+                        } else {
+                            accountDrive.update(
+                                fileId = canonicalFile.id,
+                                appProperties = props,
+                                content = encoded,
+                                mimeType = "application/json",
+                            )
+                        }
                     }
                 }
                 synced++
@@ -113,7 +117,83 @@ class ComicDriveSyncService(
             } catch (_: Exception) {
                 // Non-fatal: comic reading progress sync never blocks notes sync
             }
+
+            if (catalogBridge != null) {
+                try {
+                    if (syncCatalogForAccount(accountDrive, rootFolderId, catalogBridge)) {
+                        anyLocalChanged = true
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Non-fatal: comic catalog anchoring never blocks notes or progress sync
+                }
+            }
         }
         ComicDriveSyncOutcome(syncedAccounts = synced, localChanged = anyLocalChanged)
+    }
+
+    private suspend fun syncCatalogForAccount(
+        accountDrive: DriveClient,
+        rootFolderId: String,
+        bridge: ComicCatalogSyncBridge,
+    ): Boolean {
+        val localSources = bridge.exportLocalCatalogSources()
+        val remoteFiles = accountDrive.listComicCatalogFiles(rootFolderId)
+        val canonicalFile = remoteFiles.firstOrNull()
+        val canonicalRemoteHash = canonicalFile?.appProperties?.get(DRIVE_COMICS_CATALOG_HASH)
+
+        // Steady-state fast path: skip downloading/uploading when the remote hash already matches.
+        val localHash = bridge.currentSyncedCatalogHash()
+        if (remoteFiles.size == 1 && canonicalFile != null && localHash != null && canonicalRemoteHash == localHash) {
+            return false
+        }
+
+        var remoteSources = emptyList<CloudComicSourceCatalogDto>()
+        for (file in remoteFiles) {
+            val raw = accountDrive.download(file.id)
+            val decodedJson = decodeDeflateWire(raw) ?: continue
+            val decoded = runCatching {
+                comicSyncJson.decodeFromString<CloudComicCatalogPayload>(decodedJson)
+            }.getOrNull() ?: continue
+            remoteSources = mergeCloudComicCatalogSources(remoteSources, decoded.sources)
+        }
+
+        if (localSources.isEmpty() && remoteSources.isEmpty()) {
+            return false
+        }
+
+        val merged = mergeCloudComicCatalogSources(localSources, remoteSources)
+        val canonicalJson = comicSyncJson.encodeToString(
+            CloudComicCatalogPayload.serializer(),
+            CloudComicCatalogPayload(sources = merged),
+        )
+        val mergedHash = sha256Hex(canonicalJson)
+        val localChanged = bridge.applyMergedCloudCatalog(merged, mergedHash)
+
+        if (canonicalFile == null || mergedHash != canonicalRemoteHash) {
+            val wire = encodeDeflateWire(canonicalJson)
+            val props = mapOf(
+                DRIVE_KIND to DRIVE_KIND_COMICS_CATALOG,
+                DRIVE_COMICS_CATALOG_HASH to mergedHash,
+            )
+            if (canonicalFile == null) {
+                accountDrive.createFile(
+                    name = DRIVE_COMICS_CATALOG_FILE_NAME,
+                    parentId = rootFolderId,
+                    appProperties = props,
+                    content = wire,
+                    mimeType = "application/json",
+                )
+            } else {
+                accountDrive.update(
+                    fileId = canonicalFile.id,
+                    appProperties = props,
+                    content = wire,
+                    mimeType = "application/json",
+                )
+            }
+        }
+        return localChanged
     }
 }

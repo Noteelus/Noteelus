@@ -45,6 +45,7 @@ import androidx.compose.ui.window.Dialog
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Refresh
@@ -64,6 +65,7 @@ import com.melanoxy.noteelus.core.resources.comic_backup_section_hint
 import com.melanoxy.noteelus.core.resources.comic_backup_section_title
 import com.melanoxy.noteelus.core.resources.comic_library_done
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
+import com.melanoxy.noteelus.core.resources.comic_sources_cloud_catalog_subtitle
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
 import com.melanoxy.noteelus.core.resources.comic_sources_indexing
 import com.melanoxy.noteelus.core.resources.comic_sources_item_count
@@ -156,6 +158,25 @@ internal fun ComicSourcesDialog(
             }
 
             when {
+                sources.isNotEmpty() -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (source in sources) {
+                            ComicSourceRow(
+                                source = source,
+                                displayPath = formatDisplayPath(source),
+                                enabled = !isIndexing,
+                                onRescan = { onRescanSource(source.id) },
+                                onRemove = { onRemoveSource(source.id) },
+                            )
+                        }
+                    }
+                }
                 !isSupported -> {
                     Box(
                         modifier = Modifier
@@ -171,7 +192,7 @@ internal fun ComicSourcesDialog(
                         )
                     }
                 }
-                sources.isEmpty() -> {
+                else -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -195,25 +216,6 @@ internal fun ComicSourcesDialog(
                                 text = stringResource(Res.string.comic_sources_empty),
                                 color = colors.textMuted,
                                 style = NoteeStyle().copy(fontSize = 13.sp),
-                            )
-                        }
-                    }
-                }
-                else -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (source in sources) {
-                            ComicSourceRow(
-                                source = source,
-                                displayPath = formatDisplayPath(source),
-                                enabled = !isIndexing,
-                                onRescan = { onRescanSource(source.id) },
-                                onRemove = { onRemoveSource(source.id) },
                             )
                         }
                     }
@@ -454,12 +456,14 @@ private fun ComicSourceRow(
 ) {
     val colors = Notee.colors
     val shape = RoundedCornerShape(10.dp)
+    val isCloud = source.isCloudSynced
+    val borderColor = if (isCloud || source.isAccessible) colors.cardBorder else colors.error.copy(alpha = 0.5f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.insetBg)
-            .border(1.dp, if (source.isAccessible) colors.cardBorder else colors.error.copy(alpha = 0.5f), shape)
+            .border(1.dp, borderColor, shape)
             .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -469,9 +473,13 @@ private fun ComicSourceRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                imageVector = if (source.isAccessible) ActionbarIconPack.Folder else ActionbarIconPack.AlertTriangle,
+                imageVector = when {
+                    isCloud -> ActionbarIconPack.Cloud
+                    source.isAccessible -> ActionbarIconPack.Folder
+                    else -> ActionbarIconPack.AlertTriangle
+                },
                 contentDescription = null,
-                tint = if (source.isAccessible) colors.accent else colors.error,
+                tint = if (isCloud || source.isAccessible) colors.accent else colors.error,
                 modifier = Modifier.size(18.dp),
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -483,7 +491,7 @@ private fun ComicSourceRow(
                     style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
                 )
                 Text(
-                    text = displayPath,
+                    text = if (isCloud) stringResource(Res.string.comic_sources_cloud_catalog_subtitle) else displayPath,
                     color = colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -497,14 +505,16 @@ private fun ComicSourceRow(
                 softWrap = false,
                 style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
             )
-            NoteeIconButton(
-                icon = ActionbarIconPack.Refresh,
-                onClick = { if (enabled) onRescan() },
-                tooltip = Res.string.comic_sources_rescan_all,
-                size = 32.dp,
-                iconSize = 16.dp,
-                tint = if (enabled) colors.icon else colors.textHint,
-            )
+            if (!isCloud) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.Refresh,
+                    onClick = { if (enabled) onRescan() },
+                    tooltip = Res.string.comic_sources_rescan_all,
+                    size = 32.dp,
+                    iconSize = 16.dp,
+                    tint = if (enabled) colors.icon else colors.textHint,
+                )
+            }
             NoteeIconButton(
                 icon = ActionbarIconPack.Trash,
                 onClick = onRemove,
@@ -515,7 +525,7 @@ private fun ComicSourceRow(
             )
         }
 
-        if (!source.isAccessible) {
+        if (!isCloud && !source.isAccessible) {
             Text(
                 text = stringResource(Res.string.comic_sources_unavailable),
                 color = colors.error,
