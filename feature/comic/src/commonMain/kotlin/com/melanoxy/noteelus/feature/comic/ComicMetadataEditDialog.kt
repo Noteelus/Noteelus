@@ -764,6 +764,7 @@ private fun ComicLookupCandidateCard(
     val shape = RoundedCornerShape(8.dp)
     val badgeBg = when (candidate.provider) {
         ComicLookupProvider.BNF -> Color(0xFF1E40AF)
+        ComicLookupProvider.APPLE_BOOKS -> Color(0xFFBE185D)
         ComicLookupProvider.MANGADEX -> Color(0xFFC2410C)
         ComicLookupProvider.WIKIPEDIA_FR -> Color(0xFF374151)
         ComicLookupProvider.WIKIPEDIA_EN -> Color(0xFF4B5563)

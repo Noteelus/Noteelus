@@ -30,6 +30,7 @@ private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
 
 enum class ComicLookupProvider(val badgeLabel: String) {
     BNF("BnF"),
+    APPLE_BOOKS("Apple Books"),
     MANGADEX("MangaDex"),
     WIKIPEDIA_FR("Wikipédia FR"),
     WIKIPEDIA_EN("Wikipédia EN"),
@@ -128,33 +129,39 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
         if (needsFallback) {
             val fallbackQuery = wikiQuery.ifEmpty { cleanedQuery }
             val needsMangaFallback = mangaDexHits.isEmpty()
-            val (googleBooksHits, wikiEnHits, openLibraryHits, jikanHits) = coroutineScope {
+            val batch = coroutineScope {
+                val appleDeferred = async { searchAppleBooks(fallbackQuery) }
                 val gbDeferred = async { searchGoogleBooks(fallbackQuery) }
                 val wikiEnDeferred = async { searchWikipediaEn(fallbackQuery) }
                 val olDeferred = async { searchOpenLibrary(cleanedQuery) }
                 val jikanDeferred = if (needsMangaFallback) async { searchJikan(fallbackQuery) } else null
                 FallbackBatch(
+                    appleBooks = appleDeferred.await(),
                     googleBooks = gbDeferred.await(),
                     wikiEn = wikiEnDeferred.await(),
                     openLibrary = olDeferred.await(),
                     jikan = jikanDeferred?.await().orEmpty(),
                 )
             }
-            if (wikiEnHits.isNotEmpty()) {
-                val reEnrichedBnf = crossEnrichSummaries(enrichedBnf, wikiEnHits)
-                val reEnrichedGb = crossEnrichSummaries(googleBooksHits, wikiEnHits)
+            if (batch.wikiEn.isNotEmpty() || batch.appleBooks.isNotEmpty()) {
+                val reEnrichedBnf = crossEnrichSummaries(
+                    crossEnrichSummaries(enrichedBnf, batch.appleBooks),
+                    batch.wikiEn,
+                )
+                val reEnrichedGb = crossEnrichSummaries(batch.googleBooks, batch.wikiEn)
                 combined.clear()
                 combined += reEnrichedBnf
+                combined += batch.appleBooks
                 combined += mangaDexHits
                 combined += wikiHits
                 combined += reEnrichedGb
-                combined += wikiEnHits
-                combined += jikanHits
-                combined += openLibraryHits
+                combined += batch.wikiEn
+                combined += batch.jikan
+                combined += batch.openLibrary
             } else {
-                combined += googleBooksHits
-                combined += jikanHits
-                combined += openLibraryHits
+                combined += batch.googleBooks
+                combined += batch.jikan
+                combined += batch.openLibrary
             }
         }
 
@@ -247,6 +254,15 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
         return parseWikipediaEnJson(fallbackRaw, query)
     }
 
+    private suspend fun searchAppleBooks(query: String): List<ComicMetadataCandidate> {
+        val raw = fetchText(
+            name = "apple_books_search",
+            host = "itunes.apple.com",
+            url = "https://itunes.apple.com/search?media=ebook&country=fr&limit=5&term=${urlEncode(query)}",
+        ) ?: return emptyList()
+        return parseAppleBooksJson(raw)
+    }
+
     private suspend fun searchGoogleBooks(query: String): List<ComicMetadataCandidate> {
         val raw = fetchText(
             name = "google_books_search",
@@ -294,6 +310,7 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
 }
 
 private data class FallbackBatch(
+    val appleBooks: List<ComicMetadataCandidate>,
     val googleBooks: List<ComicMetadataCandidate>,
     val wikiEn: List<ComicMetadataCandidate>,
     val openLibrary: List<ComicMetadataCandidate>,
@@ -653,6 +670,55 @@ private fun parseWikipediaJson(
                 languageIso = languageIso,
             )
         }
+}
+
+// ---------------------------------------------------------------------------
+// Apple Books FR JSON parser
+// ---------------------------------------------------------------------------
+
+internal fun parseAppleBooksJson(rawJson: String): List<ComicMetadataCandidate> {
+    val root = runCatching { lookupJson.parseToJsonElement(rawJson).jsonObject }.getOrNull()
+        ?: return emptyList()
+    val items = root["results"] as? JsonArray ?: return emptyList()
+    val comicGenreKeywords = listOf("bd", "bande dessin", "manga", "comic", "graphic novel", "roman graphique")
+    return items.mapNotNull { el ->
+        val obj = el as? JsonObject ?: return@mapNotNull null
+        val rawGenres = (obj["genres"] as? JsonArray)
+            ?.mapNotNull { cleanText(it.jsonPrimitive.contentOrNull, 40) }
+            ?.distinct()
+            .orEmpty()
+        val isComic = rawGenres.any { g ->
+            val gl = g.lowercase()
+            comicGenreKeywords.any { it in gl }
+        }
+        if (!isComic) return@mapNotNull null
+        val title = cleanText(obj["trackName"]?.jsonPrimitive?.contentOrNull) ?: return@mapNotNull null
+        val writer = cleanText(obj["artistName"]?.jsonPrimitive?.contentOrNull, 120)
+        val year = obj["releaseDate"]?.jsonPrimitive?.contentOrNull
+            ?.let { YEAR_REGEX.find(it)?.value?.toIntOrNull() }
+        val specificGenres = rawGenres.filterNot { g ->
+            g.equals("Livres", ignoreCase = true) ||
+                g.equals("Books", ignoreCase = true) ||
+                g.equals("BD et mangas", ignoreCase = true)
+        }
+        val genre = (specificGenres.ifEmpty { rawGenres.filterNot { it.equals("Livres", ignoreCase = true) || it.equals("Books", ignoreCase = true) } })
+            .take(3)
+            .joinToString(", ")
+            .takeIf { it.isNotEmpty() }
+        val summary = cleanText(obj["description"]?.jsonPrimitive?.contentOrNull, maxChars = MAX_SUMMARY_CHARS)
+        val combined = listOfNotNull(genre, title, summary).joinToString(" ").lowercase()
+        ComicMetadataCandidate(
+            provider = ComicLookupProvider.APPLE_BOOKS,
+            title = title,
+            series = title,
+            writer = writer,
+            year = year,
+            genre = genre,
+            summary = summary,
+            isManga = "manga" in combined,
+            languageIso = "fr",
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------

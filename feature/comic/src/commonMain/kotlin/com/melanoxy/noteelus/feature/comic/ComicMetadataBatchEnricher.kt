@@ -31,12 +31,39 @@ private val LOOKUP_NOISE_TOKEN_IN_BRACKETS = Regex(
     RegexOption.IGNORE_CASE,
 )
 private val LOOKUP_TRAILING_RANGE_REGEX = Regex(
-    """(?:\s*[-–—:,·]\s*|\s+)(?:(?:bd\s+)?(?:int[ée]grale|int|pack(?:\s+complet)?|one[- ]shot|hors[- ]s[ée]rie|hs|tomes?|tom|comics?|t|v\d+)\b.*|(?:t\.?\s*)?\d{1,3}\s*(?:[-–—àa]|et)\s*(?:t\.?\s*)?\d{1,3}\b.*|\d{1,3}\s*(?:tomes?|t|hs)\b.*|\+\s*.*|#\d+.*|(?:(?:\b(?:fr|vf|eng|cbz|cbr|cb7|cbt|pdf|hd|complet|collectif|panini|delcourt|urban\s*comics|soleil|les\s+humano[iï]des\s+associ[ée]s|r[ée]fl[ée]xions|lu\s+partiel)\b|&)\s*)+)$""",
+    """(?:\s*[-–—:,·]\s*|\s+)(?:(?:bd\s+)?(?:l['’]\s*)?(?:int[ée]grales?|int|version\s+int[ée]grale|pack(?:\s+complet)?|one[- ]shot|hors[- ]s[ée]rie|hs|tomes?|tom|volumes?|vol\.?|part\s+\d+|comics?|t|v\d+|black\s+label|edition\s+original|2[èe]me\s+edition|\d+(?:[èe]me|er|e)\s+[ée]dition)\b.*|(?:t\.?\s*)?\d{1,3}\s*(?:[-–—àa]|et)\s*(?:t\.?\s*)?\d{1,3}\b.*|\d{1,3}\s*(?:tomes?|t|hs)\b.*|\d{3,4}x\d{3,4}\b.*|\+\s*.*|#\d+.*|(?:(?:\b(?:fr|vf|vo|eng|cbz|cbr|cb7|cbt|pdf|hd|bd|lu|complet|collectif|panini|delcourt|urban\s*comics|soleil|gl[ée]nat|dargaud|dupuis|les\s+humano[iï]des\s+associ[ée]s|r[ée]fl[ée]xions|lu\s+partiel)\b|&)\s*)+)$""",
     RegexOption.IGNORE_CASE,
 )
 private val LOOKUP_MULTI_SPACE_REGEX = Regex("""\s+""")
 private val LOOKUP_DOT_SEP_REGEX = Regex("""\.+""")
-private val LOOKUP_ARTICLE_SUFFIX_REGEX = Regex("""^(.*?)\s*\(\s*(le|la|les|l'|une|un|the)\s*\)$""", RegexOption.IGNORE_CASE)
+private val LOOKUP_ARTICLE_SUFFIX_REGEX = Regex("""^(.*?)\s*\(\s*(le|la|les|l['’]|une|un|the)\s*\)$""", RegexOption.IGNORE_CASE)
+private val LOOKUP_COMMA_ARTICLE_REGEX = Regex("""^(.*?)\s*,\s*(le|la|les|l['’]|une|un|the)\b\s*(.*)$""", RegexOption.IGNORE_CASE)
+private val LOOKUP_PRESENTE_PREFIX_REGEX = Regex("""^[A-Za-zÀ-ÖØ-öø-ÿ.'’\-]+(?:\s+[A-Za-zÀ-ÖØ-öø-ÿ.'’\-]+){0,3}\s+pr[ée]sente\s+(.+)$""", RegexOption.IGNORE_CASE)
+
+/**
+ * Folds macOS NFD decomposed French/Spanish accented letters to NFC precomposed characters
+ * so regex character classes and online API lookups behave identically across OSes.
+ */
+internal fun normalizeFrenchNfd(raw: String): String {
+    if (raw.none { it.code in 0x0300..0x036F }) return raw
+    return raw
+        .replace("e\u0301", "é").replace("E\u0301", "É")
+        .replace("e\u0300", "è").replace("E\u0300", "È")
+        .replace("e\u0302", "ê").replace("E\u0302", "Ê")
+        .replace("e\u0308", "ë").replace("E\u0308", "Ë")
+        .replace("a\u0300", "à").replace("A\u0300", "À")
+        .replace("a\u0302", "â").replace("A\u0302", "Â")
+        .replace("a\u0308", "ä").replace("A\u0308", "Ä")
+        .replace("u\u0300", "ù").replace("U\u0300", "Ù")
+        .replace("u\u0302", "û").replace("U\u0302", "Û")
+        .replace("u\u0308", "ü").replace("U\u0308", "Ü")
+        .replace("o\u0302", "ô").replace("O\u0302", "Ô")
+        .replace("o\u0308", "ö").replace("O\u0308", "Ö")
+        .replace("i\u0302", "î").replace("I\u0302", "Î")
+        .replace("i\u0308", "ï").replace("I\u0308", "Ï")
+        .replace("c\u0327", "ç").replace("C\u0327", "Ç")
+        .replace("n\u0303", "ñ").replace("N\u0303", "Ñ")
+}
 
 /**
  * Aggressively strips torrent/pack/format/publisher/author-tag noise from a folder or series name
@@ -44,7 +71,7 @@ private val LOOKUP_ARTICLE_SUFFIX_REGEX = Regex("""^(.*?)\s*\(\s*(le|la|les|l'|u
  * -> `"Quetzalcoatl"`, `"(BDX) Blanche Neige Intégrale 3 Tomes (Triff-Celestini) FR"` -> `"Blanche Neige"`).
  */
 internal fun cleanSeriesNameForLookup(raw: String): String {
-    var s = raw.trim()
+    var s = normalizeFrenchNfd(raw.trim())
     if (s.isEmpty()) return ""
     // Keep only the first segment if a Unicode fraction slash duplicated path text was embedded.
     if ('⁄' in s) s = s.substringBefore('⁄').trim()
@@ -56,8 +83,23 @@ internal fun cleanSeriesNameForLookup(raw: String): String {
         val base = m.groupValues[1].trim()
         val art = m.groupValues[2].trim()
         if (base.isNotEmpty()) {
-            s = if (art.endsWith("'")) "$art$base" else "$art $base"
+            s = if (art.endsWith("'") || art.endsWith("’")) "$art$base" else "$art $base"
         }
+    }
+    // Preserve comma-inverted article like "Grand Mort ,Le - 01 à 06" -> "Le Grand Mort - 01 à 06".
+    LOOKUP_COMMA_ARTICLE_REGEX.matchEntire(s)?.let { m ->
+        val base = m.groupValues[1].trim()
+        val art = m.groupValues[2].trim()
+        val rest = m.groupValues[3].trim()
+        if (base.isNotEmpty()) {
+            val prefixed = if (art.endsWith("'") || art.endsWith("’")) "$art$base" else "$art $base"
+            s = if (rest.isNotEmpty()) "$prefixed $rest" else prefixed
+        }
+    }
+    // Strip "<Author> Présente <Series>" prefix like "Alan Moore Présente Swamp Thing" -> "Swamp Thing".
+    LOOKUP_PRESENTE_PREFIX_REGEX.matchEntire(s)?.let { m ->
+        val inner = m.groupValues[1].trim()
+        if (inner.length >= 2) s = inner
     }
     // Collapse dot-separated names like "Aspen.[INTEGRALE].FR".
     if (s.count { it == '.' } >= 2 && ' ' !in s) {

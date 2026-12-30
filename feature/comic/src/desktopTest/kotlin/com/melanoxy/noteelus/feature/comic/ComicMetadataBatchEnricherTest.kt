@@ -148,6 +148,11 @@ class ComicMetadataBatchEnricherTest {
         assertEquals("Aspen", cleanSeriesNameForLookup("Aspen.[INTEGRALE].FR"))
         assertEquals("BATMAN & DRACULA", cleanSeriesNameForLookup("B A T M A N & D R A C U L A (Comics) - Intégrale - 3 Tomes - [1600}"))
         assertEquals("Aryanne", cleanSeriesNameForLookup("Aryanne (INT-T01-T09) FR CBZ & PDF⁄Aryanne (INT-T01-T09)"))
+        // macOS NFD decomposed accents, comma-inverted articles, and "<Author> Présente" prefixes.
+        assertEquals("Descender", cleanSeriesNameForLookup("Descender L'Inte\u0301grale"))
+        assertEquals("La Quête De L'Oiseau Du Temps", cleanSeriesNameForLookup("Que\u0302te De L'Oiseau Du Temps ,La - 01 a\u0300 07 - Le Tendre & Loisel"))
+        assertEquals("Swamp Thing", cleanSeriesNameForLookup("Alan Moore Pre\u0301sente Swamp Thing - 3 Tomes"))
+        assertEquals("Cañari", cleanSeriesNameForLookup("Can\u0303ari"))
 
         val matched = pickBestAutoMetadataCandidate(
             "Quetzalcoatl (T01-T07)",

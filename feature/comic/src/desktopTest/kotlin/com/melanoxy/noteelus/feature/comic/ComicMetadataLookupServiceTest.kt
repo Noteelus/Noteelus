@@ -285,4 +285,39 @@ class ComicMetadataLookupServiceTest {
         assertTrue(results.any { it.provider == ComicLookupProvider.WIKIPEDIA_EN })
         assertTrue(results.any { it.provider == ComicLookupProvider.JIKAN })
     }
+
+    @Test
+    fun parsesAppleBooksAndFiltersOutNonComicEntries() {
+        val json = """
+            {
+              "resultCount": 2,
+              "results": [
+                {
+                  "trackName": "Carbone & Silicium",
+                  "artistName": "Mathieu Bablet",
+                  "genres": ["BD et mangas", "Livres"],
+                  "releaseDate": "2020-09-28T07:00:00Z",
+                  "description": "Derniers nés des laboratoires Tomorrow Foundation.<br />Deux robots immortels."
+                },
+                {
+                  "trackName": "La Guerre entre les Êtres Carbonés et Silicium",
+                  "artistName": "Eric Giegelmann",
+                  "genres": ["Informatique et Internet", "Livres"],
+                  "releaseDate": "2025-09-07T07:00:00Z",
+                  "description": "Un essai informatique."
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = parseAppleBooksJson(json)
+        assertEquals(1, parsed.size)
+        val item = parsed.single()
+        assertEquals(ComicLookupProvider.APPLE_BOOKS, item.provider)
+        assertEquals("Carbone & Silicium", item.title)
+        assertEquals("Mathieu Bablet", item.writer)
+        assertEquals(2020, item.year)
+        assertEquals("BD et mangas", item.genre)
+        assertEquals("Derniers nés des laboratoires Tomorrow Foundation.Deux robots immortels.", item.summary)
+    }
 }
