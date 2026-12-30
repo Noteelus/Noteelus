@@ -215,7 +215,7 @@ fun MobileDrawerRail(
                     .clip(MobileRailCapsuleShape)
                     .background(capsuleBg, MobileRailCapsuleShape)
                     .border(1.dp, colors.cardBorder, MobileRailCapsuleShape)
-                    .padding(vertical = 5.dp, horizontal = 3.dp),
+                    .padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -234,6 +234,7 @@ fun MobileDrawerRail(
                                 onClick = { cell.item.onClick?.invoke() },
                                 tooltip = cell.item.labelResourceId,
                                 size = MobileRailActionButtonSize,
+                                cornerRadius = MobileRailActionButtonSize / 2,
                                 iconSize = MobileRailActionIconSize,
                                 tint = tint,
                             )
@@ -256,6 +257,7 @@ fun MobileDrawerRail(
                                     onClick = { exportMenuOpen = true },
                                     tooltip = Res.string.action_item_export,
                                     size = MobileRailActionButtonSize,
+                                    cornerRadius = MobileRailActionButtonSize / 2,
                                     iconSize = MobileRailActionIconSize,
                                     tint = colors.icon,
                                 )
@@ -275,6 +277,7 @@ fun MobileDrawerRail(
                                 NoteeIconButtonBox(
                                     onClick = { shareMenuOpen = true },
                                     size = MobileRailActionButtonSize,
+                                    cornerRadius = MobileRailActionButtonSize / 2,
                                     label = cell.item.labelResourceId?.let { stringResource(it) },
                                     tooltip = cell.item.labelResourceId,
                                 ) {
@@ -403,25 +406,29 @@ fun MobileDrawerRail(
                     .clip(MobileRailCapsuleShape)
                     .background(capsuleBg, MobileRailCapsuleShape)
                     .border(1.dp, colors.cardBorder, MobileRailCapsuleShape)
-                    .padding(vertical = 5.dp, horizontal = 3.dp),
+                    .padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 AgendaEntryIcon(
                     actionStateItems = actionBarUiState.actionStateItems,
                     unselectedTint = accentColorOf(AccentColor.Coral),
+                    buttonSize = MobileRailActionButtonSize,
                 )
                 FilesEntryIcon(
                     actionStateItems = actionBarUiState.actionStateItems,
                     unselectedTint = accentColorOf(AccentColor.Blue),
+                    buttonSize = MobileRailActionButtonSize,
                 )
                 NotesMapEntryIcon(
                     actionStateItems = actionBarUiState.actionStateItems,
                     unselectedTint = accentColorOf(AccentColor.Violet),
+                    buttonSize = MobileRailActionButtonSize,
                 )
                 ComicLibraryEntryIcon(
                     actionStateItems = actionBarUiState.actionStateItems,
                     unselectedTint = accentColorOf(AccentColor.Gold),
+                    buttonSize = MobileRailActionButtonSize,
                 )
             }
         }

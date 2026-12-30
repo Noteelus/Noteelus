@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.feature.shell.actionBar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -20,10 +21,11 @@ fun ComicLibraryEntryIcon(
     actionStateItems: List<ActionStateItem>,
     modifier: Modifier = Modifier,
     unselectedTint: Color? = null,
+    buttonSize: Dp = MobileDrawerHeaderButtonSize,
 ) {
     val item = actionStateItems.firstOrNull { it.imageVector == ComicLibraryEntrySign } ?: return
     val bgModifier = if (item.isSelected) {
-        modifier.background(Notee.colors.accent.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+        modifier.background(Notee.colors.accent.copy(alpha = 0.14f), CircleShape)
     } else {
         modifier
     }
@@ -32,9 +34,11 @@ fun ComicLibraryEntryIcon(
             icon = item.imageVector,
             onClick = { item.onClick?.invoke() },
             tooltip = item.labelResourceId,
-            size = MobileDrawerHeaderButtonSize,
+            size = buttonSize,
+            cornerRadius = buttonSize / 2,
             iconSize = MobileDrawerHeaderIconSize - 1.dp,
             tint = if (item.isSelected) Notee.colors.accent else (unselectedTint ?: Notee.colors.icon.copy(alpha = 0.78f)),
+            isSelected = item.isSelected,
         )
     }
 }
