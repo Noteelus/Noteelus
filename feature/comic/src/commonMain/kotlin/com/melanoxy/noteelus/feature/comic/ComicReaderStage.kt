@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +66,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.core.designsystem.components.NoteeHashLoader
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
+import com.melanoxy.noteelus.core.designsystem.components.NoteeHashLoader
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
@@ -476,11 +477,7 @@ internal fun ComicReaderStage(
                                 .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(6.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(
-                                color = Notee.colors.accent,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(28.dp),
-                            )
+                            NoteeHashLoader(size = 34.dp, isDark = true)
                         }
                     }
                 }
@@ -693,11 +690,7 @@ private fun ComicWebtoonStage(
                             .background(Color.White.copy(alpha = 0.03f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(
-                            color = Notee.colors.accent,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(26.dp),
-                        )
+                        NoteeHashLoader(size = 32.dp, isDark = true)
                     }
                 }
             }
