@@ -2927,6 +2927,7 @@
     <string name="comic_metadata_batch_section_title">Метаданные из сети</string>
     <string name="comic_metadata_batch_missing">%1$d серий без описания или авторов (BnF, Wikipédia FR, MangaDex, Open Library)</string>
     <string name="comic_metadata_batch_complete">У всех серий уже есть метаданные.</string>
+    <string name="comic_metadata_batch_reset">Повторить все</string>
     <string name="comic_semantic_section_title">Семантический поиск комиксов</string>
     <string name="comic_semantic_section_hint">Локально индексирует сюжет, темы и стиль рисовки для поиска похожих серий.</string>
     <string name="comic_semantic_status_counts">Проиндексировано: %1$d текст · %2$d визуал</string>

@@ -2834,6 +2834,7 @@
     <string name="comic_metadata_batch_section_title">在线元数据</string>
     <string name="comic_metadata_batch_missing">%1$d 个系列缺少简介或作者（BnF、Wikipédia FR、MangaDex、Open Library）</string>
     <string name="comic_metadata_batch_complete">所有系列均已有元数据。</string>
+    <string name="comic_metadata_batch_reset">全部重试</string>
     <string name="comic_semantic_section_title">漫画语义搜索</string>
     <string name="comic_semantic_section_hint">在本地为剧情、主题与画风建立索引，用于发现相似漫画。</string>
     <string name="comic_semantic_status_counts">已索引 %1$d 文本 · %2$d 视觉系列</string>

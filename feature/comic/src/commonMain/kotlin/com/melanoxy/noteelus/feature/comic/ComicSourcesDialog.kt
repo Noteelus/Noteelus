@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -37,6 +38,8 @@ import androidx.compose.ui.Alignment
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
+import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitch
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
@@ -75,6 +79,7 @@ import com.melanoxy.noteelus.core.resources.comic_metadata_batch_complete
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_done
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_missing
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_progress
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_reset
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_section_title
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_start
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_stop
@@ -140,9 +145,11 @@ internal fun ComicSourcesDialog(
     ignoredContinueCount: Int = 0,
     onRestoreIgnoredContinue: (() -> Unit)? = null,
     missingMetadataSeriesCount: Int = 0,
+    checkedMetadataSeriesCount: Int = 0,
     metadataBatchProgress: ComicMetadataBatchProgress? = null,
     onStartMetadataEnrich: (() -> Unit)? = null,
     onStopMetadataEnrich: (() -> Unit)? = null,
+    onResetCheckedMetadata: (() -> Unit)? = null,
     semanticSettings: SemanticSettingsSnapshot = SemanticSettingsSnapshot(),
     comicSemanticStats: ComicSemanticStats = ComicSemanticStats(),
     comicSemanticProgress: ComicSemanticIndexProgress = ComicSemanticIndexProgress(),
@@ -490,6 +497,23 @@ internal fun ComicSourcesDialog(
                                 trackColor = colors.cardBorder,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                        } else if (checkedMetadataSeriesCount > 0 && onResetCheckedMetadata != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(
+                                    onClick = onResetCheckedMetadata,
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_metadata_batch_reset),
+                                        color = colors.textMuted,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -610,35 +634,28 @@ internal fun ComicSourcesDialog(
                                 )
                             }
                         } else if (isDesktop && textReady && visionReady && onToggleSemanticInteriorPages != null) {
-                            val pillShape = RoundedCornerShape(999.dp)
-                            val pillBg = if (semanticIncludeInteriorPages) {
-                                colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                            } else {
-                                colors.cardBg
-                            }
-                            val pillBorder = if (semanticIncludeInteriorPages) {
-                                colors.accent.copy(alpha = 0.50f)
-                            } else {
-                                colors.cardBorder
-                            }
-                            Box(
+                            HorizontalDivider(color = colors.dividerSoft)
+                            Row(
                                 modifier = Modifier
-                                    .clip(pillShape)
-                                    .background(pillBg)
-                                    .border(1.dp, pillBorder, pillShape)
-                                    .clickable(role = Role.Checkbox) {
-                                        onToggleSemanticInteriorPages(!semanticIncludeInteriorPages)
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .toggleable(
+                                        value = semanticIncludeInteriorPages,
+                                        role = Role.Switch,
+                                        onValueChange = onToggleSemanticInteriorPages,
+                                    )
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Text(
                                     text = stringResource(Res.string.comic_semantic_interior_pages_toggle),
-                                    color = if (semanticIncludeInteriorPages) colors.accent else colors.textMuted,
-                                    style = NoteeStyle().copy(
-                                        fontSize = 11.sp,
-                                        fontWeight = if (semanticIncludeInteriorPages) FontWeight.SemiBold else FontWeight.Medium,
-                                    ),
+                                    color = colors.text,
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                    modifier = Modifier.weight(1f),
                                 )
+                                SettingsSwitch(checked = semanticIncludeInteriorPages)
                             }
                         } else {
                             Text(

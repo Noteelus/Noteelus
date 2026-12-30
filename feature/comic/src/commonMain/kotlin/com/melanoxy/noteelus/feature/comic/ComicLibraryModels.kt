@@ -322,6 +322,10 @@ private val TRAILING_FORMAT_PAREN_REGEX =
 private val PAREN_YEAR_REGEX = Regex("""\((\d{4})\)""")
 private val LEADING_ISSUE_MARKER_REGEX =
     Regex("""^(?:tome|t\.?|vol\.?|volume|v\.?|ch\.?|chapitre|#|n°|no\.?)\s*0*\d+(?:\.\d+)?(?=\s|[-–—·•_:./|]|$)""", RegexOption.IGNORE_CASE)
+private val LEADING_ISSUE_ONLY_REGEX =
+    Regex("""^(?:tome|t\.?|vol\.?|volume|v\.?|ch\.?|chapitre|#|n°|no\.?)\s*0*(\d+(?:\.\d+)?)(?:\s*[-–—·•_:.\s].*|$)""", RegexOption.IGNORE_CASE)
+private val LEADING_BARE_ISSUE_REGEX =
+    Regex("""^0*(\d{1,3})\s*[-–—·•_.\s]+\s*[A-Za-zÀ-ÿ].*$""")
 private val TRAILING_PAREN_META_REGEX = Regex("""\s*\([^()]{1,40}\)\s*$""")
 private val CAPTION_TRIM_CHARS = charArrayOf(' ', '-', '–', '—', '·', '•', '_', '.', ':', '/', '|')
 
@@ -448,6 +452,14 @@ fun inferComicSeriesAndIssue(rawName: String): Pair<String?, String?> {
         if (series.length >= 2 && issue.isNotEmpty()) {
             return series to issue
         }
+    }
+    LEADING_ISSUE_ONLY_REGEX.matchEntire(clean)?.let { m ->
+        val issue = m.groupValues[1].trim()
+        if (issue.isNotEmpty()) return null to issue
+    }
+    LEADING_BARE_ISSUE_REGEX.matchEntire(clean)?.let { m ->
+        val issue = m.groupValues[1].trim()
+        if (issue.isNotEmpty()) return null to issue
     }
     return null to null
 }
@@ -1395,6 +1407,12 @@ fun buildComicFolderView(
     entries.addAll(directAlbums)
 
     if (entries.size <= 1) return entries
+    fun compareByTitleOrIssue(a: ComicBrowseEntry, b: ComicBrowseEntry): Int {
+        if (a is ComicBrowseEntry.Album && b is ComicBrowseEntry.Album) {
+            return ComicIssueComparator.compare(a.item, b.item)
+        }
+        return ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+    }
     return entries.sortedWith { a, b ->
         val aIsFolder = a is ComicBrowseEntry.Subfolder
         val bIsFolder = b is ComicBrowseEntry.Subfolder
@@ -1406,22 +1424,22 @@ fun buildComicFolderView(
                     val cmpFav = b.isFavorite.compareTo(a.isFavorite)
                     if (cmpFav != 0) cmpFav
                     else if (aIsFolder != bIsFolder) if (aIsFolder) -1 else 1
-                    else ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+                    else compareByTitleOrIssue(a, b)
                 }
             }
             ComicLibrarySort.UPDATED -> {
                 val cmpUpdated = b.latestUpdatedAtMillis.compareTo(a.latestUpdatedAtMillis)
                 if (cmpUpdated != 0) cmpUpdated
-                else ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+                else compareByTitleOrIssue(a, b)
             }
             ComicLibrarySort.TITLE_AZ -> {
                 if (aIsFolder != bIsFolder) if (aIsFolder) -1 else 1
-                else ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+                else compareByTitleOrIssue(a, b)
             }
             ComicLibrarySort.PROGRESS -> {
                 val cmpProg = b.progressFraction.compareTo(a.progressFraction)
                 if (cmpProg != 0) cmpProg
-                else ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+                else compareByTitleOrIssue(a, b)
             }
         }
     }

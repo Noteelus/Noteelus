@@ -491,6 +491,36 @@ class ComicLibraryModelsTest {
         externalRelativePath = relativePath,
     )
 
+    @Test
+    fun infersLeadingIssuesAndSortsAlbumsNumericallyInFolderView() {
+        assertEquals(null to "25", inferComicSeriesAndIssue("T25 - La Guerre des ombres.pdf"))
+        assertEquals(null to "23", inferComicSeriesAndIssue("T23.pdf"))
+        assertEquals(null to "6", inferComicSeriesAndIssue("06 Le sixième doigt du Pendjab.cbz"))
+        assertEquals(null to "1", inferComicSeriesAndIssue("01 - Nécron.cbr"))
+
+        val t32 = externalComic("g32", "La Geste/La geste - 32 - Et la Hache.cbz", 0, 56, false, 0L).copy(
+            comicInfo = com.melanoxy.noteelus.core.platform.ComicBookMetadata(
+                title = "Et La Hache Passe",
+                series = "Geste Des Chevaliers Dragons (La)",
+                number = "32",
+            ),
+        )
+        val t29 = externalComic("g29", "La Geste/La Geste - T29 - Les Soeurs.cbz", 0, 56, false, 0L)
+        val t25 = externalComic("g25", "La Geste/T25 - La Guerre des ombres.pdf", 0, 56, false, 0L)
+        val t30 = externalComic("g30", "La Geste/T30 - L'Ancienne.pdf", 0, 56, false, 0L)
+        val t26 = externalComic("g26", "La Geste/T26 - Nous ne nous reverrons jamais.pdf", 0, 56, false, 0L)
+
+        val entries = buildComicFolderView(
+            items = listOf(t32, t29, t25, t30, t26),
+            currentPath = listOf("La Geste"),
+            sort = ComicLibrarySort.RECENT,
+        )
+        assertEquals(
+            listOf("g25", "g26", "g29", "g30", "g32"),
+            entries.map { (it as ComicBrowseEntry.Album).item.storedName },
+        )
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

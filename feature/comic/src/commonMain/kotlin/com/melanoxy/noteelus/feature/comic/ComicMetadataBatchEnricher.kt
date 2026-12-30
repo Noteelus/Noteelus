@@ -14,17 +14,23 @@ internal data class ComicMetadataBatchProgress(
 
 internal data class ComicMetadataEnrichTarget(
     val seriesName: String,
+    val checkedKey: String,
     val query: String,
     val leadItem: ComicLibraryItem,
 )
 
+internal fun comicMetadataCheckedKey(seriesName: String): String =
+    normalizeComicSearchText(cleanComicDisplayTitle(seriesName))
+
 /**
- * Selects one representative item per series that is missing either a synopsis or authors,
- * prioritizing favorite and recently read series first.
+ * Selects one representative item per series that is missing either a synopsis or authors and
+ * has not already been checked in [alreadyCheckedKeys], prioritizing favorite and recently read
+ * series first.
  */
 internal fun selectSeriesNeedingMetadata(
     items: List<ComicLibraryItem>,
     standaloneLabel: String,
+    alreadyCheckedKeys: Set<String> = emptySet(),
 ): List<ComicMetadataEnrichTarget> {
     if (items.isEmpty()) return emptyList()
     val groups = groupComicsIntoSeries(items, standaloneLabel)
@@ -39,6 +45,8 @@ internal fun selectSeriesNeedingMetadata(
         val merged = group.mergedMetadata
         val needsEnrich = merged?.summary.isNullOrBlank() || merged?.authorsLine.isNullOrBlank()
         if (!needsEnrich) continue
+        val checkedKey = comicMetadataCheckedKey(group.seriesName)
+        if (checkedKey.isNotEmpty() && checkedKey in alreadyCheckedKeys) continue
         val lead = group.items.firstOrNull() ?: continue
         val query = cleanComicDisplayTitle(group.seriesName).ifBlank { buildComicLookupQuery(lead) }
         if (query.isBlank()) continue
@@ -47,6 +55,7 @@ internal fun selectSeriesNeedingMetadata(
             lastReadAt = group.lastReadAt,
             target = ComicMetadataEnrichTarget(
                 seriesName = group.seriesName,
+                checkedKey = checkedKey,
                 query = query,
                 leadItem = lead,
             ),

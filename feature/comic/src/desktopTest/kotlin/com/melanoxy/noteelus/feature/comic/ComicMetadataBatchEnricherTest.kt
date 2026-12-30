@@ -59,6 +59,13 @@ class ComicMetadataBatchEnricherTest {
 
         val targets = selectSeriesNeedingMetadata(items, "Standalone")
         assertEquals(listOf("Fav", "Recent", "Alpha"), targets.map { it.seriesName })
+
+        val resumed = selectSeriesNeedingMetadata(
+            items,
+            "Standalone",
+            alreadyCheckedKeys = setOf(comicMetadataCheckedKey("Fav"), comicMetadataCheckedKey("Alpha")),
+        )
+        assertEquals(listOf("Recent"), resumed.map { it.seriesName })
     }
 
     @Test

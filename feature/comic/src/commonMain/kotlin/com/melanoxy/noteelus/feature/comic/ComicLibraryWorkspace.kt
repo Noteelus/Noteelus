@@ -268,6 +268,9 @@ fun ComicLibraryWorkspace(
     var semanticIncludeInteriorPages by remember(preferences) {
         mutableStateOf(preferences?.loadSemanticIncludeInteriorPages() ?: false)
     }
+    var checkedMetadataSeries by remember(preferences) {
+        mutableStateOf(preferences?.loadMetadataCheckedSeries().orEmpty())
+    }
     DisposableEffect(Unit) {
         onDispose {
             metadataBatchJob?.cancel()
@@ -626,9 +629,9 @@ fun ComicLibraryWorkspace(
         modifier = modifier,
     )
 
-    val missingMetadataTargets = remember(sourcesDialogOpen, metadataBatchProgress, comicLibraryItems, standaloneOriginLabel) {
+    val missingMetadataTargets = remember(sourcesDialogOpen, metadataBatchProgress, comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries) {
         if (sourcesDialogOpen || metadataBatchProgress != null) {
-            selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel)
+            selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)
         } else {
             emptyList()
         }
@@ -668,30 +671,46 @@ fun ComicLibraryWorkspace(
     val startMetadataEnrich: (() -> Unit)? = if (comicStateRepository != null) {
         {
             metadataBatchJob?.cancel()
-            val targets = selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel)
+            val initialChecked = checkedMetadataSeries
+            val targets = selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, initialChecked)
             if (targets.isEmpty()) {
                 metadataBatchProgress = ComicMetadataBatchProgress(processed = 0, total = 0, enriched = 0, isRunning = false, isFinished = true)
             } else {
                 val total = targets.size
                 metadataBatchProgress = ComicMetadataBatchProgress(processed = 0, total = total, enriched = 0, isRunning = true, isFinished = false)
                 metadataBatchJob = scope.launch(IoDispatcher) {
-                    val sem = Semaphore(2)
-                    val progressMutex = Mutex()
+                    val stateMutex = Mutex()
+                    val workingChecked = LinkedHashSet(initialChecked)
+                    var nextIndex = 0
                     var processed = 0
                     var enriched = 0
+                    var dirtyChecked = false
                     try {
                         coroutineScope {
-                            targets.map { target ->
-                                async {
-                                    sem.withPermit {
-                                        val candidates = runCatching {
-                                            metadataLookup.searchFrench(
+                            val workerCount = minOf(3, total)
+                            repeat(workerCount) {
+                                launch {
+                                    while (true) {
+                                        val target = stateMutex.withLock {
+                                            if (nextIndex >= total) null else targets[nextIndex++]
+                                        } ?: break
+                                        var lookupSucceeded = false
+                                        val candidates = try {
+                                            val res = metadataLookup.searchFrench(
                                                 rawQuery = target.query,
                                                 seriesHint = target.seriesName,
                                                 issueHint = null,
                                             )
-                                        }.getOrDefault(emptyList())
-                                        val best = pickBestAutoMetadataCandidate(target.seriesName, candidates)
+                                            lookupSucceeded = true
+                                            res
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            emptyList()
+                                        }
+                                        val best = if (lookupSucceeded) {
+                                            pickBestAutoMetadataCandidate(target.seriesName, candidates)
+                                        } else null
                                         var updated = false
                                         if (best != null) {
                                             val payload = mergeEnrichedMetadata(target.leadItem, best)
@@ -713,10 +732,13 @@ fun ComicLibraryWorkspace(
                                             )
                                             updated = true
                                         }
-                                        delay(250L)
-                                        progressMutex.withLock {
+                                        val persistSnapshot = stateMutex.withLock {
                                             processed++
                                             if (updated) enriched++
+                                            if (lookupSucceeded && target.checkedKey.isNotEmpty()) {
+                                                workingChecked += target.checkedKey
+                                                dirtyChecked = true
+                                            }
                                             metadataBatchProgress = ComicMetadataBatchProgress(
                                                 processed = processed,
                                                 total = total,
@@ -724,10 +746,19 @@ fun ComicLibraryWorkspace(
                                                 isRunning = true,
                                                 isFinished = false,
                                             )
+                                            if (dirtyChecked && processed % 5 == 0) {
+                                                dirtyChecked = false
+                                                workingChecked.toSet()
+                                            } else null
                                         }
+                                        if (persistSnapshot != null) {
+                                            checkedMetadataSeries = persistSnapshot
+                                            preferences?.saveMetadataCheckedSeries(persistSnapshot)
+                                        }
+                                        delay(150L)
                                     }
                                 }
-                            }.awaitAll()
+                            }
                         }
                         metadataBatchProgress = ComicMetadataBatchProgress(
                             processed = processed,
@@ -740,7 +771,7 @@ fun ComicLibraryWorkspace(
                             startComicSemanticIndex?.invoke()
                         }
                     } catch (_: CancellationException) {
-                        metadataBatchProgress = progressMutex.withLock {
+                        metadataBatchProgress = stateMutex.withLock {
                             ComicMetadataBatchProgress(
                                 processed = processed,
                                 total = total,
@@ -749,11 +780,28 @@ fun ComicLibraryWorkspace(
                                 isFinished = false,
                             )
                         }
+                    } finally {
+                        val finalSnapshot = stateMutex.withLock {
+                            if (dirtyChecked) {
+                                dirtyChecked = false
+                                workingChecked.toSet()
+                            } else null
+                        }
+                        if (finalSnapshot != null) {
+                            checkedMetadataSeries = finalSnapshot
+                            preferences?.saveMetadataCheckedSeries(finalSnapshot)
+                        }
                     }
                 }
             }
         }
     } else null
+
+    val resetCheckedMetadataSeries: () -> Unit = {
+        checkedMetadataSeries = emptySet()
+        preferences?.saveMetadataCheckedSeries(emptySet())
+        metadataBatchProgress = null
+    }
 
     val stopMetadataEnrich: () -> Unit = {
         metadataBatchJob?.cancel()
@@ -813,9 +861,11 @@ fun ComicLibraryWorkspace(
                 preferences?.saveContinueIgnored(emptySet())
             },
             missingMetadataSeriesCount = missingMetadataTargets.size,
+            checkedMetadataSeriesCount = checkedMetadataSeries.size,
             metadataBatchProgress = metadataBatchProgress,
             onStartMetadataEnrich = startMetadataEnrich,
             onStopMetadataEnrich = stopMetadataEnrich,
+            onResetCheckedMetadata = resetCheckedMetadataSeries,
             semanticSettings = semanticSettings,
             comicSemanticStats = comicSemanticStats,
             comicSemanticProgress = comicSemanticProgress,

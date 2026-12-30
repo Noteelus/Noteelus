@@ -19,6 +19,8 @@ private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_re
 private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismissed"
 private const val KEY_LIBRARY_CONTINUE_IGNORED = "comic.library.continue_ignored"
 private const val KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES = "comic.library.semantic_interior_pages"
+private const val KEY_LIBRARY_METADATA_CHECKED_SERIES = "comic.library.metadata_checked_series"
+private const val MAX_METADATA_CHECKED_SERIES = 10_000
 private const val MAX_CONTINUE_DISMISSED_ENTRIES = 200
 private const val MAX_CONTINUE_IGNORED_ENTRIES = 500
 private const val KEY_LOCAL_PROGRESS_PREFIX = "comic.local.progress."
@@ -179,6 +181,29 @@ class ComicReaderPreferences(
 
     fun saveSemanticIncludeInteriorPages(include: Boolean) =
         settings.setBoolean(KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES, include)
+
+    fun loadMetadataCheckedSeries(): Set<String> {
+        val raw = settings.string(KEY_LIBRARY_METADATA_CHECKED_SERIES) ?: return emptySet()
+        if (raw.isBlank()) return emptySet()
+        return raw.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toCollection(LinkedHashSet())
+    }
+
+    fun saveMetadataCheckedSeries(keys: Set<String>) {
+        if (keys.isEmpty()) {
+            settings.setString(KEY_LIBRARY_METADATA_CHECKED_SERIES, "")
+            return
+        }
+        val bounded = keys.asSequence()
+            .map { it.replace('\n', ' ').trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+            .takeLast(MAX_METADATA_CHECKED_SERIES)
+            .joinToString("\n")
+        settings.setString(KEY_LIBRARY_METADATA_CHECKED_SERIES, bounded)
+    }
 
     fun loadLocalExternalPage(key: String): Int =
         settings.int(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key))?.coerceAtLeast(0) ?: 0
