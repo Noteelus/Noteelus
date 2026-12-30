@@ -244,6 +244,21 @@ interface FileStorageManager {
         fileExists(comicCoverPathOf(cacheKey))
     }
 
+    suspend fun existingComicCoverKeys(): Set<String> = withContext(Dispatchers.Default) {
+        val system = platformFileSystem
+        val folder = getComicCoverStoragePath().toPath()
+        if (!system.exists(folder)) return@withContext emptySet()
+        val entries = runCatching { system.list(folder) }.getOrNull() ?: return@withContext emptySet()
+        val keys = HashSet<String>(entries.size)
+        for (path in entries) {
+            val fileName = path.name
+            if (fileName.endsWith(".jpg")) {
+                keys += fileName.removeSuffix(".jpg")
+            }
+        }
+        keys
+    }
+
     suspend fun saveComicCover(cacheKey: String, data: ByteArray): String = withContext(Dispatchers.Default) {
         requirePlainFileName(cacheKey)
         val system = platformFileSystem
@@ -261,7 +276,10 @@ interface FileStorageManager {
         }
     }
 
-    suspend fun pruneComicCovers(keepKeys: Set<String>) {
+    suspend fun pruneComicCovers(
+        keepKeys: Set<String>,
+        onlyPrefixes: Set<String> = emptySet(),
+    ) {
         withContext(Dispatchers.Default) {
             val system = platformFileSystem
             val folder = getComicCoverStoragePath().toPath()
@@ -271,6 +289,7 @@ interface FileStorageManager {
                 val fileName = path.name
                 if (!fileName.endsWith(".jpg")) continue
                 val key = fileName.removeSuffix(".jpg")
+                if (onlyPrefixes.isNotEmpty() && onlyPrefixes.none { key.startsWith(it) }) continue
                 if (key !in keepKeys) {
                     runCatching { deleteFile(path.toString()) }
                 }

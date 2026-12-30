@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.feature.comic
 
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.CONTENT_FINGERPRINT_KEY_PREFIX
+import com.melanoxy.noteelus.core.platform.EXTERNAL_COMIC_KEY_PREFIX
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
 import com.melanoxy.noteelus.core.platform.ComicExternalFileEntry
@@ -14,6 +15,7 @@ import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.core.platform.parentFolderNameOfRelativePath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +30,8 @@ internal const val COMIC_EXTERNAL_SOURCES_FILE = "comic-external-sources.json"
 internal const val COMIC_EXTERNAL_INDEX_FILE = "comic-external-index.json"
 private const val COVER_THUMB_WIDTH_PX = 320
 private const val COVER_THUMB_JPEG_QUALITY = 80
-private const val INDEX_SAVE_BATCH_SIZE = 8
+private const val INDEX_SAVE_BATCH_SIZE = 50
+private val EXTERNAL_COVER_PREFIXES = setOf(CONTENT_FINGERPRINT_KEY_PREFIX, EXTERNAL_COMIC_KEY_PREFIX)
 
 private val externalJson = Json {
     ignoreUnknownKeys = true
@@ -106,6 +109,8 @@ data class ComicExternalIndexEntry(
     val pageCount: Int = 0,
     val metadata: ComicExternalMetadataDto? = null,
     val parentFolderName: String? = null,
+    val infoFailed: Boolean = false,
+    val coverFailed: Boolean = false,
 ) {
     val format: ComicFormat
         get() = runCatching { ComicFormat.valueOf(formatName) }.getOrDefault(ComicFormat.CBZ)
@@ -165,12 +170,12 @@ class ComicExternalLibraryStore(
 
     suspend fun loadCached() = withContext(Dispatchers.Default) {
         val loadedSources = readSourcesFromDisk()
-        val loadedEntries = readIndexFromDisk().filter { entry ->
-            loadedSources.any { it.id == entry.sourceId }
-        }
-        val covers = mutableMapOf<String, String>()
+        val sourceIds = loadedSources.mapTo(HashSet(loadedSources.size)) { it.id }
+        val loadedEntries = readIndexFromDisk().filter { entry -> entry.sourceId in sourceIds }
+        val existingCovers = runCatching { storage.existingComicCoverKeys() }.getOrDefault(emptySet())
+        val covers = HashMap<String, String>(minOf(loadedEntries.size, existingCovers.size))
         for (entry in loadedEntries) {
-            if (runCatching { storage.comicCoverExists(entry.key) }.getOrDefault(false)) {
+            if (entry.key in existingCovers) {
                 covers[entry.key] = storage.comicCoverPathOf(entry.key)
             }
         }
@@ -204,7 +209,7 @@ class ComicExternalLibraryStore(
         _coverPaths.value = _coverPaths.value.filterKeys { it in keepKeys }
         writeSourcesToDisk(nextSources)
         writeIndexToDisk(nextEntries)
-        runCatching { storage.pruneComicCovers(keepKeys) }
+        runCatching { storage.pruneComicCovers(keepKeys, onlyPrefixes = EXTERNAL_COVER_PREFIXES) }
     }
 
     suspend fun rescanAll() = mutex.withLock {
@@ -222,7 +227,7 @@ class ComicExternalLibraryStore(
         pruneOrphanCovers()
     }
 
-    private suspend fun rescanSourceLocked(source: ComicExternalSource) {
+    private suspend fun rescanSourceLocked(source: ComicExternalSource) = withContext(Dispatchers.Default) {
         val scan = try {
             access.scanFolder(source)
         } catch (e: CancellationException) {
@@ -234,134 +239,282 @@ class ComicExternalLibraryStore(
                 throwable = t,
                 reportToTelemetry = true,
             )
-            return
+            return@withContext
         }
 
         val now = clock.now().toEpochMilliseconds()
         if (!scan.isAccessible) {
-            val updatedSource = source.copy(isAccessible = false)
-            _sources.value = _sources.value.map { if (it.id == source.id) updatedSource else it }
-            writeSourcesToDisk(_sources.value)
-            return
+            if (source.isAccessible) {
+                val updatedSource = source.copy(isAccessible = false)
+                _sources.value = _sources.value.map { if (it.id == source.id) updatedSource else it }
+                writeSourcesToDisk(_sources.value)
+            }
+            return@withContext
         }
 
-        val sourceEntries = _entries.value.filter { it.sourceId == source.id }
-        val prevByRelPath = sourceEntries.associateBy { it.relativePath }
-        val prevByKey = sourceEntries.associateBy { it.key }
+        val existingCovers = runCatching { storage.existingComicCoverKeys() }
+            .getOrDefault(emptySet())
+            .toMutableSet()
+        val currentCoverPaths = _coverPaths.value
+        val newCoverPaths = HashMap<String, String>()
+
+        val allEntries = _entries.value
+        val sourceEntries = allEntries.filter { it.sourceId == source.id }
+        val otherEntries = allEntries.filterNot { it.sourceId == source.id }
+        val prevByRelPath = HashMap<String, ComicExternalIndexEntry>(sourceEntries.size * 2)
+        val prevByKey = HashMap<String, ComicExternalIndexEntry>(sourceEntries.size * 2)
+        val remainingPrevByRelPath = LinkedHashMap<String, ComicExternalIndexEntry>(sourceEntries.size * 2)
+        for (entry in sourceEntries) {
+            prevByRelPath[entry.relativePath] = entry
+            prevByKey[entry.key] = entry
+            remainingPrevByRelPath[entry.relativePath] = entry
+        }
+
         val total = scan.entries.size
-        val nextForSource = ArrayList<ComicExternalIndexEntry>(total)
-        val pendingPersist = mutableListOf<ComicExternalIndexEntry>()
-        val otherEntries = _entries.value.filterNot { it.sourceId == source.id }
+        val resolvedByIndex = arrayOfNulls<ComicExternalIndexEntry>(total)
+        val workIndices = ArrayList<Int>()
+
+        // Phase 1: fast in-memory diff against cached index + single directory listing of covers.
+        for (idx in 0 until total) {
+            val fileEntry = scan.entries[idx]
+            val prev = prevByRelPath[fileEntry.relativePath]
+            val hasInfo = prev != null && (prev.pageCount > 0 || prev.infoFailed)
+            val hasCover = prev != null && (prev.key in existingCovers || prev.coverFailed)
+            val statsMatch = prev != null &&
+                prev.sizeBytes == fileEntry.sizeBytes &&
+                prev.lastModifiedMillis == fileEntry.lastModifiedMillis
+            if (statsMatch && prev.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) && hasInfo && hasCover) {
+                resolvedByIndex[idx] = prev
+                remainingPrevByRelPath.remove(prev.relativePath)
+                if (prev.key in existingCovers && prev.key !in currentCoverPaths) {
+                    newCoverPaths[prev.key] = storage.comicCoverPathOf(prev.key)
+                }
+            } else {
+                workIndices += idx
+            }
+        }
+
+        var resolvedCount = total - workIndices.size
         var changedSinceLastWrite = 0
+        var dirtyEntriesProcessed = 0
+        var anyMetadataOrPathChanged = false
 
-        if (total > 0) _indexingProgress.value = 0 to total
-        try {
-            for ((idx, fileEntry) in scan.entries.withIndex()) {
-                val prev = prevByRelPath[fileEntry.relativePath] ?: prevByKey[fileEntry.key]
-                val statsUnchanged = prev != null &&
-                    prev.sizeBytes == fileEntry.sizeBytes &&
-                    prev.lastModifiedMillis == fileEntry.lastModifiedMillis &&
-                    prev.pageCount > 0
+        suspend fun flushCheckpoint(count: Int, includeRemaining: Boolean) {
+            if (newCoverPaths.isNotEmpty()) {
+                _coverPaths.value = _coverPaths.value + newCoverPaths
+                newCoverPaths.clear()
+            }
+            val mergedForSource = ArrayList<ComicExternalIndexEntry>(
+                count + if (includeRemaining) remainingPrevByRelPath.size else 0,
+            )
+            for (item in resolvedByIndex) {
+                if (item != null) mergedForSource += item
+            }
+            if (includeRemaining) {
+                mergedForSource.addAll(remainingPrevByRelPath.values)
+            }
+            val merged = otherEntries + mergedForSource
+            _entries.value = merged
+            writeIndexToDisk(merged)
+            val checkpointSource = source.copy(
+                displayName = scan.resolvedDisplayName?.takeIf { it.isNotBlank() } ?: source.displayName,
+                itemCount = mergedForSource.size,
+                isAccessible = true,
+            )
+            _sources.value = _sources.value.map { if (it.id == source.id) checkpointSource else it }
+            writeSourcesToDisk(_sources.value)
+            changedSinceLastWrite = 0
+        }
 
-                val resolvedKey = if (statsUnchanged && prev.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) {
-                    prev.key
-                } else {
-                    try {
-                        access.computeFingerprint(fileEntry, source) ?: fileEntry.key
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
-                        fileEntry.key
-                    }
-                }
+        // Phase 2: only process files that are new, changed, moved, legacy-keyed, or missing cache.
+        if (workIndices.isNotEmpty()) {
+            val workTotal = workIndices.size
+            _indexingProgress.value = 0 to workTotal
+            try {
+                for ((workPos, idx) in workIndices.withIndex()) {
+                    val fileEntry = scan.entries[idx]
+                    val prevByPath = prevByRelPath[fileEntry.relativePath]
+                    val pathStatsUnchanged = prevByPath != null &&
+                        prevByPath.sizeBytes == fileEntry.sizeBytes &&
+                        prevByPath.lastModifiedMillis == fileEntry.lastModifiedMillis
 
-                // Automatically migrate legacy `ext_...` entries (and their cached covers) to `fp_...`.
-                val keyMigrated = prev != null && prev.key != resolvedKey
-                if (keyMigrated) {
-                    val oldCoverExists = runCatching { storage.comicCoverExists(prev.key) }.getOrDefault(false)
-                    val newCoverExists = runCatching { storage.comicCoverExists(resolvedKey) }.getOrDefault(false)
-                    if (oldCoverExists && !newCoverExists) {
-                        val oldBytes = runCatching { storage.readFile(storage.comicCoverPathOf(prev.key)) }.getOrNull()
-                        if (oldBytes != null) {
-                            val copiedPath = runCatching { storage.saveComicCover(resolvedKey, oldBytes) }.getOrNull()
-                            if (copiedPath != null) {
-                                _coverPaths.value = _coverPaths.value + (resolvedKey to copiedPath)
-                            }
-                        }
-                    }
-                    runCatching { onMigrateComicKey?.invoke(prev.key, resolvedKey) }
-                }
-
-                val hasCachedCover = runCatching { storage.comicCoverExists(resolvedKey) }.getOrDefault(false)
-
-                val indexedEntry = if (statsUnchanged && hasCachedCover) {
-                    prev.copy(key = resolvedKey, uriOrPath = fileEntry.uriOrPath).also {
-                        if (keyMigrated) changedSinceLastWrite++
-                    }
-                } else {
-                    var pageCount = if (statsUnchanged) prev.pageCount else 0
-                    var metaDto = if (statsUnchanged) prev.metadata else null
-                    if (!statsUnchanged) {
-                        val info = try {
-                            access.infoOf(fileEntry, source, opener)
+                    val resolvedKey = if (pathStatsUnchanged && prevByPath.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) {
+                        prevByPath.key
+                    } else {
+                        try {
+                            access.computeFingerprint(fileEntry, source) ?: fileEntry.key
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Throwable) {
-                            null
-                        }
-                        if (info != null) {
-                            pageCount = info.pageCount
-                            metaDto = info.metadata?.toExternalDto()
+                            fileEntry.key
                         }
                     }
-                    if (!hasCachedCover) {
-                        val coverPath = cacheCoverInternal(resolvedKey, fileEntry, source)
-                        if (coverPath != null) {
-                            _coverPaths.value = _coverPaths.value + (resolvedKey to coverPath)
+
+                    val prev = prevByPath ?: prevByKey[resolvedKey]
+                    val sameContent = prev != null &&
+                        prev.sizeBytes == fileEntry.sizeBytes &&
+                        if (prev === prevByPath) {
+                            prev.lastModifiedMillis == fileEntry.lastModifiedMillis
+                        } else {
+                            prev.key == resolvedKey && resolvedKey.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)
                         }
+
+                    // Automatically migrate legacy `ext_...` entries (and their cached covers) to `fp_...`.
+                    val keyMigrated = prev != null && prev.key != resolvedKey
+                    if (keyMigrated) {
+                        val oldCoverExists = prev.key in existingCovers
+                        val newCoverExists = resolvedKey in existingCovers
+                        if (oldCoverExists && !newCoverExists) {
+                            val oldBytes = runCatching { storage.readFile(storage.comicCoverPathOf(prev.key)) }.getOrNull()
+                            if (oldBytes != null) {
+                                val copiedPath = runCatching { storage.saveComicCover(resolvedKey, oldBytes) }.getOrNull()
+                                if (copiedPath != null) {
+                                    existingCovers += resolvedKey
+                                    newCoverPaths[resolvedKey] = copiedPath
+                                }
+                            }
+                        }
+                        runCatching { onMigrateComicKey?.invoke(prev.key, resolvedKey) }
                     }
-                    ComicExternalIndexEntry(
-                        key = resolvedKey,
-                        sourceId = source.id,
-                        relativePath = fileEntry.relativePath,
-                        uriOrPath = fileEntry.uriOrPath,
-                        fileName = fileEntry.fileName,
-                        formatName = fileEntry.format.name,
-                        sizeBytes = fileEntry.sizeBytes,
-                        lastModifiedMillis = fileEntry.lastModifiedMillis,
-                        pageCount = pageCount,
-                        metadata = metaDto,
-                        parentFolderName = parentFolderNameOfRelativePath(fileEntry.relativePath),
-                    ).also { changedSinceLastWrite++ }
+
+                    val infoReady = sameContent && (prev.pageCount > 0 || prev.infoFailed)
+                    val coverExists = resolvedKey in existingCovers
+                    val coverReady = coverExists || (sameContent && prev.coverFailed)
+                    val parentFolder = parentFolderNameOfRelativePath(fileEntry.relativePath)
+
+                    val indexedEntry = if (infoReady && coverReady) {
+                        if (coverExists && resolvedKey !in currentCoverPaths) {
+                            newCoverPaths[resolvedKey] = storage.comicCoverPathOf(resolvedKey)
+                        }
+                        val reused = prev.copy(
+                            key = resolvedKey,
+                            relativePath = fileEntry.relativePath,
+                            uriOrPath = fileEntry.uriOrPath,
+                            fileName = fileEntry.fileName,
+                            formatName = fileEntry.format.name,
+                            sizeBytes = fileEntry.sizeBytes,
+                            lastModifiedMillis = fileEntry.lastModifiedMillis,
+                            parentFolderName = parentFolder,
+                        )
+                        if (reused != prev) {
+                            anyMetadataOrPathChanged = true
+                            changedSinceLastWrite++
+                            dirtyEntriesProcessed++
+                        }
+                        reused
+                    } else {
+                        var pageCount = if (sameContent) prev.pageCount else 0
+                        var metaDto = if (sameContent) prev.metadata else null
+                        var infoFailed = if (sameContent) prev.infoFailed else false
+                        if (!infoReady) {
+                            val info = try {
+                                access.infoOf(fileEntry, source, opener)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Throwable) {
+                                null
+                            }
+                            if (info != null && info.pageCount > 0) {
+                                pageCount = info.pageCount
+                                metaDto = info.metadata?.toExternalDto()
+                                infoFailed = false
+                            } else {
+                                if (info != null) {
+                                    pageCount = info.pageCount
+                                    metaDto = info.metadata?.toExternalDto()
+                                }
+                                infoFailed = true
+                            }
+                        }
+
+                        var coverFailed = if (sameContent) prev.coverFailed else false
+                        if (!coverReady) {
+                            val coverPath = cacheCoverInternal(resolvedKey, fileEntry, source)
+                            if (coverPath != null) {
+                                existingCovers += resolvedKey
+                                newCoverPaths[resolvedKey] = coverPath
+                                coverFailed = false
+                            } else {
+                                coverFailed = true
+                            }
+                        } else if (coverExists && resolvedKey !in currentCoverPaths) {
+                            newCoverPaths[resolvedKey] = storage.comicCoverPathOf(resolvedKey)
+                        }
+
+                        anyMetadataOrPathChanged = true
+                        changedSinceLastWrite++
+                        dirtyEntriesProcessed++
+                        ComicExternalIndexEntry(
+                            key = resolvedKey,
+                            sourceId = source.id,
+                            relativePath = fileEntry.relativePath,
+                            uriOrPath = fileEntry.uriOrPath,
+                            fileName = fileEntry.fileName,
+                            formatName = fileEntry.format.name,
+                            sizeBytes = fileEntry.sizeBytes,
+                            lastModifiedMillis = fileEntry.lastModifiedMillis,
+                            pageCount = pageCount,
+                            metadata = metaDto,
+                            parentFolderName = parentFolder,
+                            infoFailed = infoFailed,
+                            coverFailed = coverFailed,
+                        )
+                    }
+
+                    resolvedByIndex[idx] = indexedEntry
+                    resolvedCount++
+                    if (prev != null) {
+                        remainingPrevByRelPath.remove(prev.relativePath)
+                    }
+                    _indexingProgress.value = (workPos + 1) to workTotal
+
+                    if (changedSinceLastWrite >= INDEX_SAVE_BATCH_SIZE) {
+                        flushCheckpoint(count = resolvedCount, includeRemaining = true)
+                    }
                 }
-
-                nextForSource += indexedEntry
-                pendingPersist += indexedEntry
-                _indexingProgress.value = (idx + 1) to total
-
-                if (changedSinceLastWrite >= INDEX_SAVE_BATCH_SIZE) {
-                    val remainingPrev = prevByKey.filterKeys { k -> nextForSource.none { it.key == k } }.values
-                    val merged = otherEntries + pendingPersist + remainingPrev
-                    _entries.value = merged
-                    writeIndexToDisk(merged)
-                    changedSinceLastWrite = 0
+            } finally {
+                _indexingProgress.value = null
+                if (changedSinceLastWrite > 0 && resolvedCount < total) {
+                    withContext(NonCancellable) {
+                        flushCheckpoint(count = resolvedCount, includeRemaining = true)
+                    }
                 }
             }
-        } finally {
-            _indexingProgress.value = null
         }
 
-        val finalEntries = otherEntries + nextForSource
-        val updatedSource = source.copy(
-            displayName = scan.resolvedDisplayName?.takeIf { it.isNotBlank() } ?: source.displayName,
-            lastScannedAtMillis = now,
-            itemCount = nextForSource.size,
-            isAccessible = true,
-        )
-        _entries.value = finalEntries
-        _sources.value = _sources.value.map { if (it.id == source.id) updatedSource else it }
-        writeIndexToDisk(finalEntries)
-        writeSourcesToDisk(_sources.value)
+        if (newCoverPaths.isNotEmpty()) {
+            _coverPaths.value = _coverPaths.value + newCoverPaths
+            newCoverPaths.clear()
+        }
+
+        val finalForSource = ArrayList<ComicExternalIndexEntry>(total)
+        for (item in resolvedByIndex) {
+            if (item != null) finalForSource += item
+        }
+        val entriesChanged = anyMetadataOrPathChanged ||
+            dirtyEntriesProcessed > 0 ||
+            total != sourceEntries.size ||
+            remainingPrevByRelPath.isNotEmpty()
+        val resolvedDisplay = scan.resolvedDisplayName?.takeIf { it.isNotBlank() } ?: source.displayName
+        val sourceMetaChanged = !source.isAccessible ||
+            source.itemCount != finalForSource.size ||
+            source.displayName != resolvedDisplay
+
+        if (entriesChanged) {
+            val finalEntries = otherEntries + finalForSource
+            _entries.value = finalEntries
+            writeIndexToDisk(finalEntries)
+        }
+        if (entriesChanged || sourceMetaChanged) {
+            val updatedSource = source.copy(
+                displayName = resolvedDisplay,
+                lastScannedAtMillis = now,
+                itemCount = finalForSource.size,
+                isAccessible = true,
+            )
+            _sources.value = _sources.value.map { if (it.id == source.id) updatedSource else it }
+            writeSourcesToDisk(_sources.value)
+        }
     }
 
     suspend fun getOrCacheCoverPath(
@@ -401,7 +554,7 @@ class ComicExternalLibraryStore(
     private suspend fun pruneOrphanCovers() {
         val keepKeys = _entries.value.mapTo(mutableSetOf()) { it.key }
         _coverPaths.value = _coverPaths.value.filterKeys { it in keepKeys }
-        runCatching { storage.pruneComicCovers(keepKeys) }
+        runCatching { storage.pruneComicCovers(keepKeys, onlyPrefixes = EXTERNAL_COVER_PREFIXES) }
     }
 
     private suspend fun readSourcesFromDisk(): List<ComicExternalSource> {

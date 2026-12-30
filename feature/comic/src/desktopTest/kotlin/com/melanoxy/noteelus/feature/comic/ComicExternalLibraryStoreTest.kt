@@ -14,6 +14,9 @@ import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.platform.FileStorageManagerImpl
 import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
 import com.melanoxy.noteelus.core.platform.externalComicKey
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -273,6 +276,233 @@ class ComicExternalLibraryStoreTest {
             assertEquals(1, store.sources.value.size)
             assertEquals("BD", store.sources.value.single().displayName)
             assertEquals("/Volumes/BD/BD", store.sources.value.single().path)
+        } finally {
+            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
+            if (prevHome != null) System.setProperty("user.home", prevHome)
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun incrementalRescanReportsOnlyWorkItemsSkipsUnchangedAndReusesMovedFingerprints() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-inc-test")
+        val prevHome = System.getProperty("user.home")
+        val prevData = System.getProperty("noteelus.dataDir")
+        try {
+            System.setProperty("noteelus.dataDir", tempHome.toString())
+            val storage = FileStorageManagerImpl()
+            val samplePng = ByteArrayOutputStream().also {
+                ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
+            }.toByteArray()
+            val sampleCover = com.melanoxy.noteelus.core.platform.decodeComicImageBitmap(samplePng, 64)!!
+
+            val source = ComicExternalSource(
+                id = "src_deadbeef01234567",
+                displayName = "BD",
+                path = "/fake/bd",
+            )
+            var currentEntries = listOf(
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "SerieA/T01.cbz",
+                    uriOrPath = "/fake/bd/SerieA/T01.cbz",
+                    fileName = "T01.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 10_000L,
+                    lastModifiedMillis = 1_000L,
+                ),
+            )
+            val fpMap = mutableMapOf(
+                "T01.cbz" to "fp_aaaaaaaaaaaaaaaaaaaaaaaa",
+                "T02.cbz" to "fp_bbbbbbbbbbbbbbbbbbbbbbbb",
+            )
+            var infoCalls = 0
+            var coverCalls = 0
+            var fingerprintCalls = 0
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(currentEntries, isAccessible = true)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String? {
+                    fingerprintCalls++
+                    return fpMap[entry.fileName]
+                }
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo {
+                    infoCalls++
+                    return ComicBookInfo(entry.format, 44, 0.7f, ComicBookMetadata(title = entry.fileName, series = "Serie"))
+                }
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage {
+                    coverCalls++
+                    return sampleCover
+                }
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(store.addFolder())
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+            assertEquals(1, fingerprintCalls)
+
+            // Unchanged rescan emits NO indexing progress and does zero fingerprint/info/cover work.
+            val unchangedProgress = mutableListOf<Pair<Int, Int>?>()
+            val unchangedJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.indexingProgress.toList(unchangedProgress)
+            }
+            store.rescanAll()
+            unchangedJob.cancel()
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+            assertEquals(1, fingerprintCalls)
+            assertTrue(unchangedProgress.all { it == null }, "Expected no progress bar for unchanged rescan, got $unchangedProgress")
+
+            // Adding 1 new comic reports progress only for that 1 work item.
+            currentEntries = currentEntries + ComicExternalFileEntry(
+                sourceId = source.id,
+                relativePath = "SerieA/T02.cbz",
+                uriOrPath = "/fake/bd/SerieA/T02.cbz",
+                fileName = "T02.cbz",
+                format = ComicFormat.CBZ,
+                sizeBytes = 12_000L,
+                lastModifiedMillis = 2_000L,
+            )
+            val addProgress = mutableListOf<Pair<Int, Int>?>()
+            val addJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.indexingProgress.toList(addProgress)
+            }
+            store.rescanAll()
+            addJob.cancel()
+            assertEquals(2, infoCalls)
+            assertEquals(2, coverCalls)
+            assertEquals(listOf(0 to 1, 1 to 1), addProgress.filterNotNull())
+
+            // Moving/renaming T01.cbz into another subfolder keeps fp_ and skips infoOf and renderCover.
+            currentEntries = listOf(
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "Deplace/T01.cbz",
+                    uriOrPath = "/fake/bd/Deplace/T01.cbz",
+                    fileName = "T01.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 10_000L,
+                    lastModifiedMillis = 1_000L,
+                ),
+                currentEntries[1],
+            )
+            store.rescanAll()
+            assertEquals(2, infoCalls)
+            assertEquals(2, coverCalls)
+            val moved = store.entries.value.first { it.key == "fp_aaaaaaaaaaaaaaaaaaaaaaaa" }
+            assertEquals("Deplace/T01.cbz", moved.relativePath)
+            assertEquals("Deplace", moved.parentFolderName)
+        } finally {
+            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
+            if (prevHome != null) System.setProperty("user.home", prevHome)
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedInfoAndCoverAreNotRetriedUntilFileChangesAndPrunePreservesInternalCovers() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-fail-test")
+        val prevHome = System.getProperty("user.home")
+        val prevData = System.getProperty("noteelus.dataDir")
+        try {
+            System.setProperty("noteelus.dataDir", tempHome.toString())
+            val storage = FileStorageManagerImpl()
+            val internalCoverKey = "internal-uuid.cbz"
+            storage.saveComicCover(internalCoverKey, byteArrayOf(1, 2, 3))
+
+            val source = ComicExternalSource(
+                id = "src_deadbeef01234567",
+                displayName = "BD",
+                path = "/fake/bd",
+            )
+            var currentMtime = 1_000L
+            var infoCalls = 0
+            var coverCalls = 0
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(
+                        listOf(
+                            ComicExternalFileEntry(
+                                sourceId = source.id,
+                                relativePath = "Broken.pdf",
+                                uriOrPath = "/fake/bd/Broken.pdf",
+                                fileName = "Broken.pdf",
+                                format = ComicFormat.PDF,
+                                sizeBytes = 5_000L,
+                                lastModifiedMillis = currentMtime,
+                            ),
+                        ),
+                        isAccessible = true,
+                    )
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String =
+                    "fp_cccccccccccccccccccccccc"
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo? {
+                    infoCalls++
+                    return null
+                }
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage? {
+                    coverCalls++
+                    return null
+                }
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(store.addFolder())
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+            assertTrue(store.entries.value.single().infoFailed)
+            assertTrue(store.entries.value.single().coverFailed)
+            assertTrue(storage.comicCoverExists(internalCoverKey))
+
+            // Subsequent rescan does NOT retry failed file while size & mtime are unchanged.
+            store.rescanAll()
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+            assertTrue(storage.comicCoverExists(internalCoverKey))
+
+            // Modifying the file's mtime triggers a retry.
+            currentMtime = 2_000L
+            store.rescanAll()
+            assertEquals(2, infoCalls)
+            assertEquals(2, coverCalls)
+            assertTrue(storage.comicCoverExists(internalCoverKey))
         } finally {
             if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
             if (prevHome != null) System.setProperty("user.home", prevHome)
