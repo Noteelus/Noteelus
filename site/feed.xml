@@ -8,6 +8,13 @@
   <updated>2026-12-30T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.321</id>
+    <title>Noteelus v1.0.321</title>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.321"/>
+    <summary type="text">- Redesigned Comic Library UI: replaced flattened series tiles with a hierarchical folder browser (Folders | All toggle and clickable breadcrumbs) preserving full nested subfolder depth. Subfolders now appear as 3D collector boxsets with a sculpted folder-tab cutout and cover preview, multi-volume series render as 3D physical stacks of real covers, missing thumbnails use a clean flat matte placeholder with a larger open-book icon, and hover feedback uses a subtle 3D lift instead of rectangular Material ripples. - Configurable external folder auto-refresh: replaced the fixed 5-minute cooldown w</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.320</id>
     <title>Noteelus v1.0.320</title>
     <updated>2026-12-30T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-24T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.295"/>
     <summary type="text">- Mac, Windows, Linux: closing Noteelus while the smart search is still reading notes or pictures no longer crashes the app.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.292</id>
-    <title>Noteelus v1.0.292</title>
-    <updated>2026-12-24T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.292"/>
-    <summary type="text">- Sharing: a file shared by link or QR code can be protected with a 4-digit code. The page asks for it before it shows the files, and five wrong tries block it until you give a new one.</summary>
   </entry>
 </feed>
