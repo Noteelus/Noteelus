@@ -59,6 +59,7 @@ data class ComicStatesPayload(
     val schemaVersion: Int = 1,
     val items: List<ComicReadingStateDto> = emptyList(),
     val continueIgnored: List<ComicContinueIgnoreDto> = emptyList(),
+    val readingOrders: List<ComicReadingOrderDto> = emptyList(),
 )
 
 /**

@@ -15,9 +15,11 @@ import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.decodeDeflateWire
 import com.melanoxy.noteelus.core.platform.encodeDeflateWire
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStatesPayload
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicContinueIgnoreDtos
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicReadingOrderDtos
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicStateDtos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +52,7 @@ class ComicDriveSyncService(
     private val repository: ComicStateRepository,
     private val catalogBridge: ComicCatalogSyncBridge? = null,
     private val continueIgnoreBridge: ComicContinueIgnoreSyncBridge? = null,
+    private val readingOrderBridge: ComicReadingOrderSyncBridge? = null,
     private val scope: CoroutineScope? = null,
     private val debounceMillis: Long = 2_500L,
 ) {
@@ -107,12 +110,15 @@ class ComicDriveSyncService(
             try {
                 val localItems = repository.exportPlainDtos()
                 val localIgnored = continueIgnoreBridge?.exportLocalContinueIgnored().orEmpty()
+                val localReadingOrders = readingOrderBridge?.exportLocalReadingOrders().orEmpty()
                 val remoteFiles = accountDrive.listComicStateFiles(rootFolderId)
                 val canonicalFile = remoteFiles.firstOrNull()
                 var remoteItems = emptyList<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingStateDto>()
                 var canonicalItems = emptyList<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingStateDto>()
                 var remoteIgnored = emptyList<ComicContinueIgnoreDto>()
                 var canonicalIgnored = emptyList<ComicContinueIgnoreDto>()
+                var remoteReadingOrders = emptyList<ComicReadingOrderDto>()
+                var canonicalReadingOrders = emptyList<ComicReadingOrderDto>()
 
                 for ((index, file) in remoteFiles.withIndex()) {
                     val raw = accountDrive.download(file.id)
@@ -120,12 +126,17 @@ class ComicDriveSyncService(
                     if (index == 0) {
                         canonicalItems = decoded.items.sortedBy { it.storedName }
                         canonicalIgnored = decoded.continueIgnored.sortedBy { it.key }
+                        canonicalReadingOrders = decoded.readingOrders.sortedBy { it.id }
                     }
                     remoteItems = mergeComicStateDtos(remoteItems, decoded.items)
                     remoteIgnored = mergeComicContinueIgnoreDtos(remoteIgnored, decoded.continueIgnored)
+                    remoteReadingOrders = mergeComicReadingOrderDtos(remoteReadingOrders, decoded.readingOrders)
                 }
 
-                if (localItems.isNotEmpty() || remoteItems.isNotEmpty() || localIgnored.isNotEmpty() || remoteIgnored.isNotEmpty()) {
+                if (localItems.isNotEmpty() || remoteItems.isNotEmpty() ||
+                    localIgnored.isNotEmpty() || remoteIgnored.isNotEmpty() ||
+                    localReadingOrders.isNotEmpty() || remoteReadingOrders.isNotEmpty()
+                ) {
                     val merged = mergeComicStateDtos(localItems, remoteItems)
                     if (merged != localItems) {
                         if (repository.mergeRemoteDtos(merged)) {
@@ -138,14 +149,25 @@ class ComicDriveSyncService(
                             anyLocalChanged = true
                         }
                     }
+                    val mergedReadingOrders = mergeComicReadingOrderDtos(localReadingOrders, remoteReadingOrders)
+                    if (readingOrderBridge != null && mergedReadingOrders != localReadingOrders) {
+                        if (readingOrderBridge.applyMergedReadingOrders(mergedReadingOrders)) {
+                            anyLocalChanged = true
+                        }
+                    }
 
                     val needsUpload = canonicalFile == null ||
                         merged != canonicalItems ||
-                        mergedIgnored != canonicalIgnored
+                        mergedIgnored != canonicalIgnored ||
+                        mergedReadingOrders != canonicalReadingOrders
                     if (needsUpload) {
                         val encoded = comicSyncJson.encodeToString(
                             ComicStatesPayload.serializer(),
-                            ComicStatesPayload(items = merged, continueIgnored = mergedIgnored),
+                            ComicStatesPayload(
+                                items = merged,
+                                continueIgnored = mergedIgnored,
+                                readingOrders = mergedReadingOrders,
+                            ),
                         )
                         val props = mapOf(DRIVE_KIND to DRIVE_KIND_COMICS)
                         if (canonicalFile == null) {

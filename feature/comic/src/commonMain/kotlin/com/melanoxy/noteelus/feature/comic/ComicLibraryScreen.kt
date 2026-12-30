@@ -121,6 +121,8 @@ import com.melanoxy.noteelus.core.resources.comic_library_standalone_series
 import com.melanoxy.noteelus.core.resources.comic_library_view_folders
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
+import com.melanoxy.noteelus.core.resources.comic_reading_order_short_label
+import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import com.melanoxy.noteelus.core.resources.comic_semantic_badge_story
 import com.melanoxy.noteelus.core.resources.comic_semantic_badge_visual
 import com.melanoxy.noteelus.core.resources.comic_semantic_like_banner
@@ -310,6 +312,13 @@ fun ComicLibraryScreen(
     onSearchQueryChange: (String) -> Unit,
     loadCover: suspend (ComicLibraryItem, maxWidthPx: Int) -> ComicPageImage?,
     onOpenComic: (item: ComicLibraryItem, playlist: List<ComicLibraryItem>) -> Unit,
+    onOpenComicAtPage: ((item: ComicLibraryItem, playlist: List<ComicLibraryItem>, pageIndex: Int) -> Unit)? = null,
+    openComicSession: (suspend (ComicLibraryItem, (Float) -> Unit) -> com.melanoxy.noteelus.core.platform.ComicBookSession?)? = null,
+    readingOrders: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto> = emptyList(),
+    onSaveReadingOrder: ((com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto) -> Unit)? = null,
+    onDeleteReadingOrder: ((String) -> Unit)? = null,
+    onToggleOrderEntryRead: ((String, String, Boolean) -> Unit)? = null,
+    loadNoteTableCandidates: (suspend () -> List<NoteTableCandidate>)? = null,
     onEditMetadata: (item: ComicLibraryItem, update: ComicMetadataEditPayload) -> Unit,
     onToggleFavorite: (ComicLibraryItem, isFavorite: Boolean) -> Unit = { _, _ -> },
     onToggleRead: (ComicLibraryItem, isRead: Boolean) -> Unit,
@@ -337,6 +346,13 @@ fun ComicLibraryScreen(
     onSearchQueryChange = onSearchQueryChange,
     loadCover = loadCover,
     onOpenComic = onOpenComic,
+    onOpenComicAtPage = onOpenComicAtPage,
+    openComicSession = openComicSession,
+    readingOrders = readingOrders,
+    onSaveReadingOrder = onSaveReadingOrder,
+    onDeleteReadingOrder = onDeleteReadingOrder,
+    onToggleOrderEntryRead = onToggleOrderEntryRead,
+    loadNoteTableCandidates = loadNoteTableCandidates,
     onEditMetadata = onEditMetadata,
     onToggleFavorite = onToggleFavorite,
     onToggleRead = onToggleRead,
@@ -369,6 +385,13 @@ internal fun ComicLibraryScreen(
     onSearchQueryChange: (String) -> Unit,
     loadCover: suspend (ComicLibraryItem, maxWidthPx: Int) -> ComicPageImage?,
     onOpenComic: (item: ComicLibraryItem, playlist: List<ComicLibraryItem>) -> Unit,
+    onOpenComicAtPage: ((item: ComicLibraryItem, playlist: List<ComicLibraryItem>, pageIndex: Int) -> Unit)? = null,
+    openComicSession: (suspend (ComicLibraryItem, (Float) -> Unit) -> com.melanoxy.noteelus.core.platform.ComicBookSession?)? = null,
+    readingOrders: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto> = emptyList(),
+    onSaveReadingOrder: ((com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto) -> Unit)? = null,
+    onDeleteReadingOrder: ((String) -> Unit)? = null,
+    onToggleOrderEntryRead: ((String, String, Boolean) -> Unit)? = null,
+    loadNoteTableCandidates: (suspend () -> List<NoteTableCandidate>)? = null,
     onEditMetadata: (item: ComicLibraryItem, update: ComicMetadataEditPayload) -> Unit,
     onToggleFavorite: (ComicLibraryItem, isFavorite: Boolean) -> Unit = { _, _ -> },
     onToggleRead: (ComicLibraryItem, isRead: Boolean) -> Unit,
@@ -398,6 +421,13 @@ internal fun ComicLibraryScreen(
     onSearchQueryChange = onSearchQueryChange,
     loadCover = loadCover,
     onOpenComic = onOpenComic,
+    onOpenComicAtPage = onOpenComicAtPage,
+    openComicSession = openComicSession,
+    readingOrders = readingOrders,
+    onSaveReadingOrder = onSaveReadingOrder,
+    onDeleteReadingOrder = onDeleteReadingOrder,
+    onToggleOrderEntryRead = onToggleOrderEntryRead,
+    loadNoteTableCandidates = loadNoteTableCandidates,
     onEditMetadata = onEditMetadata,
     onToggleFavorite = onToggleFavorite,
     onToggleRead = onToggleRead,
@@ -430,6 +460,13 @@ private fun ComicLibraryScreenImpl(
     onSearchQueryChange: (String) -> Unit,
     loadCover: suspend (ComicLibraryItem, maxWidthPx: Int) -> ComicPageImage?,
     onOpenComic: (item: ComicLibraryItem, playlist: List<ComicLibraryItem>) -> Unit,
+    onOpenComicAtPage: ((item: ComicLibraryItem, playlist: List<ComicLibraryItem>, pageIndex: Int) -> Unit)? = null,
+    openComicSession: (suspend (ComicLibraryItem, (Float) -> Unit) -> com.melanoxy.noteelus.core.platform.ComicBookSession?)? = null,
+    readingOrders: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto> = emptyList(),
+    onSaveReadingOrder: ((com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto) -> Unit)? = null,
+    onDeleteReadingOrder: ((String) -> Unit)? = null,
+    onToggleOrderEntryRead: ((String, String, Boolean) -> Unit)? = null,
+    loadNoteTableCandidates: (suspend () -> List<NoteTableCandidate>)? = null,
     onEditMetadata: (item: ComicLibraryItem, update: ComicMetadataEditPayload) -> Unit,
     onToggleFavorite: (ComicLibraryItem, isFavorite: Boolean) -> Unit = { _, _ -> },
     onToggleRead: (ComicLibraryItem, isRead: Boolean) -> Unit,
@@ -463,6 +500,9 @@ private fun ComicLibraryScreenImpl(
     var expandedFolderSeriesKey by remember { mutableStateOf<String?>(null) }
     var expandedAlbumKey by remember { mutableStateOf<String?>(null) }
     var expandedAlbumPlaylist by remember { mutableStateOf<List<ComicLibraryItem>>(emptyList()) }
+    var readingOrderScreenOpen by remember { mutableStateOf(false) }
+    var selectedReadingOrderId by remember { mutableStateOf<String?>(null) }
+    var adHocReadingOrderSeries by remember { mutableStateOf<ComicSeriesGroup?>(null) }
     var currentFolderPath by remember { mutableStateOf<List<String>>(emptyList()) }
     var editingItem by remember { mutableStateOf<ComicLibraryItem?>(null) }
     val islandState = remember { ComicLibraryFloatingIslandState() }
@@ -806,7 +846,15 @@ private fun ComicLibraryScreenImpl(
         expandedAlbumPlaylist = playlist.ifEmpty { listOf(album) }
     }
 
-    if (currentFolderPath.isNotEmpty() && activeSeriesGroup == null && isFolderBrowseMode) {
+    if (readingOrderScreenOpen) {
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            onBackCompleted = {
+                readingOrderScreenOpen = false
+                adHocReadingOrderSeries = null
+            },
+        )
+    } else if (currentFolderPath.isNotEmpty() && activeSeriesGroup == null && isFolderBrowseMode) {
         NavigationBackHandler(
             rememberNavigationEventState(NavigationEventInfo.None),
             onBackCompleted = {
@@ -873,7 +921,37 @@ private fun ComicLibraryScreenImpl(
             }
         }
 
-        if (activeSeriesGroup != null) {
+        if (readingOrderScreenOpen) {
+            ComicReadingOrderView(
+                savedOrders = readingOrders,
+                selectedOrderId = selectedReadingOrderId,
+                adHocSeries = adHocReadingOrderSeries,
+                allSeriesGroups = derived.allSeriesGroups,
+                allLibraryItems = items,
+                isCompact = isCompact,
+                loadCover = loadCover,
+                loadNoteTableCandidates = loadNoteTableCandidates,
+                onSelectOrder = { id ->
+                    adHocReadingOrderSeries = null
+                    selectedReadingOrderId = id
+                },
+                onSaveOrder = { order -> onSaveReadingOrder?.invoke(order) },
+                onDeleteOrder = { id ->
+                    onDeleteReadingOrder?.invoke(id)
+                    if (selectedReadingOrderId == id) selectedReadingOrderId = null
+                },
+                onOpenComic = { comic, pl -> handleOpenComic(comic, pl) },
+                onToggleOwnedRead = onToggleRead,
+                onToggleMissingRead = { orderId, entryUid, read ->
+                    onToggleOrderEntryRead?.invoke(orderId, entryUid, read)
+                },
+                onBack = {
+                    readingOrderScreenOpen = false
+                    adHocReadingOrderSeries = null
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (activeSeriesGroup != null) {
             val detailPlaylist = if (expandedAlbumItem != null && expandedAlbumPlaylist.isNotEmpty()) {
                 expandedAlbumPlaylist
             } else {
@@ -911,6 +989,26 @@ private fun ComicLibraryScreenImpl(
                         expandedAlbumPlaylist = emptyList()
                         expandedSeriesKey = target.uniqueKey
                     }
+                },
+                onOpenReadingOrder = if (onSaveReadingOrder != null) {
+                    { targetGroup ->
+                        val targetKeys = targetGroup.items.map { it.storedName }.toSet()
+                        val matching = readingOrders.firstOrNull { ord ->
+                            ord.entries.any { it.comicKey != null && it.comicKey in targetKeys }
+                        }
+                        if (matching != null) {
+                            selectedReadingOrderId = matching.id
+                            adHocReadingOrderSeries = null
+                        } else {
+                            selectedReadingOrderId = null
+                            adHocReadingOrderSeries = targetGroup
+                        }
+                        readingOrderScreenOpen = true
+                    }
+                } else null,
+                openComicSession = openComicSession,
+                onOpenComicAtPage = onOpenComicAtPage?.let { fn ->
+                    { comic, pageIdx -> fn(comic, detailPlaylist, pageIdx) }
                 },
             )
         } else {
@@ -987,6 +1085,29 @@ private fun ComicLibraryScreenImpl(
                             val layoutDesc = stringResource(
                                 if (layoutIsGrid) Res.string.comic_library_view_list else Res.string.comic_library_view_grid,
                             )
+                            if (onSaveReadingOrder != null) {
+                                val roDesc = stringResource(Res.string.comic_reading_order_title)
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(subtlePillBg)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .semantics { contentDescription = roDesc }
+                                        .clickable(role = Role.Button) {
+                                            adHocReadingOrderSeries = null
+                                            readingOrderScreenOpen = true
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = ComicReadingOrderIcon,
+                                        contentDescription = null,
+                                        tint = colors.icon,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
@@ -1147,6 +1268,50 @@ private fun ComicLibraryScreenImpl(
                             ComicLibrarySort.PROGRESS -> sortProgress
                         }
                         val ctrlShape = RoundedCornerShape(8.dp)
+                        if (onSaveReadingOrder != null) {
+                            Row(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(ctrlShape)
+                                    .background(colors.cardBg)
+                                    .border(1.dp, colors.cardBorder, ctrlShape)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button) {
+                                        adHocReadingOrderSeries = null
+                                        readingOrderScreenOpen = true
+                                    }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ComicReadingOrderIcon,
+                                    contentDescription = null,
+                                    tint = colors.icon,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.comic_reading_order_short_label),
+                                    color = colors.text,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                                )
+                                if (readingOrders.isNotEmpty()) {
+                                    Text(
+                                        text = "${readingOrders.size}",
+                                        color = colors.accent,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                            }
+                        }
                         Row(
                             modifier = Modifier
                                 .height(34.dp)
@@ -1881,6 +2046,12 @@ private fun ComicLibraryScreenImpl(
                     onOpenDrawer = onOpenDrawer,
                     onImportComics = onImportComics,
                     onManageSources = onManageSources,
+                    onOpenReadingOrders = if (onSaveReadingOrder != null) {
+                        {
+                            adHocReadingOrderSeries = null
+                            readingOrderScreenOpen = true
+                        }
+                    } else null,
                 )
             }
         }

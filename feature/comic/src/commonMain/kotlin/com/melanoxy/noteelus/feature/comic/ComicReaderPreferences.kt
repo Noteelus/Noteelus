@@ -2,10 +2,12 @@ package com.melanoxy.noteelus.feature.comic
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.drive.ComicContinueIgnoreSyncBridge
+import com.melanoxy.noteelus.data.drive.ComicReadingOrderSyncBridge
 import com.melanoxy.noteelus.data.lan.COMIC_LAN_DEFAULT_PORT
 import com.melanoxy.noteelus.data.lan.ComicLanEndpoint
 import com.melanoxy.noteelus.data.lan.generateComicLanAccessCode
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.builtins.ListSerializer
@@ -29,6 +31,7 @@ private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_re
 private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismissed"
 private const val KEY_LIBRARY_CONTINUE_IGNORED = "comic.library.continue_ignored"
 private const val KEY_LIBRARY_CONTINUE_IGNORED_SYNC = "comic.library.continue_ignored.sync"
+private const val KEY_READING_ORDERS_JSON = "comic_reading_orders_json"
 private const val KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES = "comic.library.semantic_interior_pages"
 private const val KEY_LIBRARY_SEMANTIC_AUTO_INDEX = "comic.library.semantic_auto_index"
 private const val KEY_LIBRARY_METADATA_CHECKED_SERIES = "comic.library.metadata_checked_series"
@@ -200,6 +203,12 @@ class ComicReaderPreferences(
 
     fun saveContinueIgnoredSyncJson(json: String) =
         settings.setString(KEY_LIBRARY_CONTINUE_IGNORED_SYNC, json)
+
+    fun loadReadingOrdersJson(): String? =
+        settings.string(KEY_READING_ORDERS_JSON)?.takeIf { it.isNotBlank() }
+
+    fun saveReadingOrdersJson(raw: String) =
+        settings.setString(KEY_READING_ORDERS_JSON, raw)
 
     fun loadSemanticIncludeInteriorPages(): Boolean =
         settings.boolean(KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES) ?: false
@@ -444,6 +453,113 @@ class ComicContinueIgnoreStore(
         entriesState.value = nextMap
         ignoredKeysState.value = activeKeysOf(nextMap)
         persistEntries(nextMap, preferences)
+        return true
+    }
+}
+
+private val comicReadingOrdersJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+/**
+ * Holds saved comic reading orders with LWW timestamps and deletion tombstones, persisted in
+ * [ComicReaderPreferences] and synced through Google Drive (`comics-state.json`) via
+ * [ComicReadingOrderSyncBridge].
+ */
+class ComicReadingOrderStore(
+    private val preferences: ComicReaderPreferences?,
+    private val clock: Clock = Clock.System,
+    private val onChanged: () -> Unit = {},
+) : ComicReadingOrderSyncBridge {
+
+    private val allOrdersState = MutableStateFlow(loadInitialOrders())
+    private val liveOrdersState = MutableStateFlow(liveOrdersOf(allOrdersState.value))
+    val readingOrders: StateFlow<List<ComicReadingOrderDto>> = liveOrdersState
+
+    private fun loadInitialOrders(): Map<String, ComicReadingOrderDto> {
+        val raw = preferences?.loadReadingOrdersJson() ?: return emptyMap()
+        val decoded = runCatching {
+            comicReadingOrdersJson.decodeFromString(
+                ListSerializer(ComicReadingOrderDto.serializer()),
+                raw,
+            )
+        }.getOrDefault(emptyList())
+        val map = LinkedHashMap<String, ComicReadingOrderDto>(decoded.size)
+        for (order in decoded) {
+            if (order.id.isNotBlank()) map[order.id] = order
+        }
+        return map
+    }
+
+    private fun liveOrdersOf(map: Map<String, ComicReadingOrderDto>): List<ComicReadingOrderDto> =
+        map.values
+            .filter { it.deletedAt == null }
+            .sortedWith(
+                compareByDescending<ComicReadingOrderDto> { it.updatedAt }
+                    .thenBy { it.title.lowercase() },
+            )
+
+    private fun persist(map: Map<String, ComicReadingOrderDto>) {
+        val prefs = preferences ?: return
+        val encoded = runCatching {
+            comicReadingOrdersJson.encodeToString(
+                ListSerializer(ComicReadingOrderDto.serializer()),
+                map.values.sortedBy { it.id },
+            )
+        }.getOrNull() ?: return
+        prefs.saveReadingOrdersJson(encoded)
+    }
+
+    private fun updateMap(next: Map<String, ComicReadingOrderDto>) {
+        allOrdersState.value = next
+        liveOrdersState.value = liveOrdersOf(next)
+        persist(next)
+        onChanged()
+    }
+
+    fun upsertOrder(order: ComicReadingOrderDto) {
+        if (order.id.isBlank()) return
+        val now = clock.now().toEpochMilliseconds()
+        val stamped = order.copy(updatedAt = now, deletedAt = null)
+        val next = LinkedHashMap(allOrdersState.value)
+        next[stamped.id] = stamped
+        updateMap(next)
+    }
+
+    fun deleteOrder(orderId: String) {
+        val existing = allOrdersState.value[orderId] ?: return
+        val now = clock.now().toEpochMilliseconds()
+        val next = LinkedHashMap(allOrdersState.value)
+        next[orderId] = existing.copy(entries = emptyList(), updatedAt = now, deletedAt = now)
+        updateMap(next)
+    }
+
+    fun setEntryMarkedRead(orderId: String, entryUid: String, isRead: Boolean) {
+        val existing = allOrdersState.value[orderId] ?: return
+        if (existing.deletedAt != null) return
+        val updatedEntries = existing.entries.map { entry ->
+            if (entry.uid == entryUid) entry.copy(markedRead = isRead) else entry
+        }
+        if (updatedEntries == existing.entries) return
+        val now = clock.now().toEpochMilliseconds()
+        val next = LinkedHashMap(allOrdersState.value)
+        next[orderId] = existing.copy(entries = updatedEntries, updatedAt = now)
+        updateMap(next)
+    }
+
+    override suspend fun exportLocalReadingOrders(): List<ComicReadingOrderDto> =
+        allOrdersState.value.values.sortedBy { it.id }
+
+    override suspend fun applyMergedReadingOrders(merged: List<ComicReadingOrderDto>): Boolean {
+        val nextMap = LinkedHashMap<String, ComicReadingOrderDto>(merged.size)
+        for (order in merged.sortedBy { it.id }) {
+            if (order.id.isNotBlank()) nextMap[order.id] = order
+        }
+        if (nextMap == allOrdersState.value) return false
+        allOrdersState.value = nextMap
+        liveOrdersState.value = liveOrdersOf(nextMap)
+        persist(nextMap)
         return true
     }
 }

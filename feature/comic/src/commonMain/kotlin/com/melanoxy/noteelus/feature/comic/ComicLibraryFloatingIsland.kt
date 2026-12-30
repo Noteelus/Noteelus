@@ -84,6 +84,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_sort_updated
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
 import com.melanoxy.noteelus.core.resources.comic_library_view_folders
+import com.melanoxy.noteelus.core.resources.comic_reading_order_short_label
 import com.melanoxy.noteelus.core.resources.comic_sources_button
 import com.melanoxy.noteelus.core.resources.drawer_button_close
 import com.melanoxy.noteelus.core.resources.top_bar_quick_actions
@@ -177,6 +178,7 @@ internal fun ComicLibraryFloatingIsland(
     onOpenDrawer: (() -> Unit)?,
     onImportComics: (() -> Unit)?,
     onManageSources: (() -> Unit)?,
+    onOpenReadingOrders: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val isExpanded = state.mode != ComicIslandMode.Compact
@@ -294,6 +296,12 @@ internal fun ComicLibraryFloatingIsland(
                             }
                         },
                         onManageSources = onManageSources?.let { action ->
+                            {
+                                state.collapse()
+                                action()
+                            }
+                        },
+                        onOpenReadingOrders = onOpenReadingOrders?.let { action ->
                             {
                                 state.collapse()
                                 action()
@@ -469,6 +477,7 @@ private fun ComicActionsIslandContent(
     isInteractive: Boolean,
     onImportComics: (() -> Unit)?,
     onManageSources: (() -> Unit)?,
+    onOpenReadingOrders: (() -> Unit)? = null,
     onCycleSort: () -> Unit,
     onToggleDisplayLayout: () -> Unit,
     onToggleViewMode: () -> Unit,
@@ -507,6 +516,16 @@ private fun ComicActionsIslandContent(
                     label = stringResource(Res.string.comic_library_import),
                     enabled = isInteractive,
                     onClick = onImportComics,
+                )
+            }
+            if (onOpenReadingOrders != null) {
+                ComicIslandChip(
+                    tag = "comic_island_chip_reading_orders",
+                    icon = ComicReadingOrderIcon,
+                    iconTint = colors.text,
+                    label = stringResource(Res.string.comic_reading_order_short_label),
+                    enabled = isInteractive,
+                    onClick = onOpenReadingOrders,
                 )
             }
             if (onManageSources != null) {

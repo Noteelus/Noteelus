@@ -366,4 +366,77 @@ class ComicDriveSyncTest {
         assertTrue(outA.localChanged)
         assertEquals(false, bridgeA.entries.single().ignored)
     }
+
+    @Test
+    fun syncsReadingOrdersAndTombstonesViaDrive() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("reader@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+        dbB.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(10_000L))
+        val repoB = ComicStateRepository(dbB.comicReadingStateDao(), scopeB, clock = SteppingClock(20_000L))
+
+        class FakeReadingOrderBridge(
+            var orders: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto> = emptyList(),
+        ) : ComicReadingOrderSyncBridge {
+            override suspend fun exportLocalReadingOrders() = orders.sortedBy { it.id }
+            override suspend fun applyMergedReadingOrders(
+                merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto>,
+            ): Boolean {
+                val sorted = merged.sortedBy { it.id }
+                if (sorted == orders) return false
+                orders = sorted
+                return true
+            }
+        }
+
+        val bridgeA = FakeReadingOrderBridge(
+            listOf(
+                com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto(
+                    id = "ro_arran",
+                    title = "Terres d'Arran",
+                    entries = listOf(
+                        com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto(
+                            uid = "e1",
+                            comicKey = "elfes_1",
+                            seriesName = "Elfes",
+                            tomeNumber = "1",
+                            title = "Le Crystal",
+                            releaseDateIso = "2013-02-20",
+                        ),
+                    ),
+                    updatedAt = 100L,
+                ),
+            ),
+        )
+        val bridgeB = FakeReadingOrderBridge()
+
+        val syncA = ComicDriveSyncService(auth, client, dbA, repoA, readingOrderBridge = bridgeA)
+        val syncB = ComicDriveSyncService(auth, client, dbB, repoB, readingOrderBridge = bridgeB)
+
+        syncA.syncAllAccounts()
+        val outB = syncB.syncAllAccounts()
+        assertTrue(outB.localChanged)
+        assertEquals(1, bridgeB.orders.size)
+        assertEquals("Terres d'Arran", bridgeB.orders.single().title)
+        assertEquals(1, bridgeB.orders.single().entries.size)
+
+        // Device B deletes reading order with newer tombstone -> Device A receives deletion
+        bridgeB.orders = listOf(
+            bridgeB.orders.single().copy(entries = emptyList(), updatedAt = 250L, deletedAt = 250L),
+        )
+        syncB.syncAllAccounts()
+        val outA = syncA.syncAllAccounts()
+        assertTrue(outA.localChanged)
+        assertEquals(250L, bridgeA.orders.single().deletedAt)
+        assertTrue(bridgeA.orders.single().entries.isEmpty())
+    }
 }

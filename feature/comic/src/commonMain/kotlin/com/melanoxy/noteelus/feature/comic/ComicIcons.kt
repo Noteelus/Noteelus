@@ -350,6 +350,48 @@ val ComicSortIcon: ImageVector by lazy {
     }
 }
 
+val ComicReadingOrderIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicReadingOrder") {
+        // Horizontal stepped multi-track timeline
+        moveTo(3f, 6.5f); lineTo(21f, 6.5f)
+        moveTo(3f, 12f); lineTo(21f, 12f)
+        moveTo(3f, 17.5f); lineTo(21f, 17.5f)
+        // Nodes along tracks
+        moveTo(7f, 4.5f); lineTo(7f, 8.5f)
+        moveTo(12.5f, 10f); lineTo(12.5f, 14f)
+        moveTo(17.5f, 15.5f); lineTo(17.5f, 19.5f)
+        // Vertical frontier connector hint
+        moveTo(12.5f, 4f); lineTo(12.5f, 10f)
+        moveTo(12.5f, 14f); lineTo(12.5f, 20f)
+    }
+}
+
+val ComicBrowseMosaicIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicBrowseMosaic") {
+        // Asymmetric editorial 4-pane mosaic
+        moveTo(3f, 4f); lineTo(12.5f, 4f); lineTo(12.5f, 10.5f); lineTo(3f, 10.5f); close()
+        moveTo(15.5f, 4f); lineTo(21f, 4f); lineTo(21f, 10.5f); lineTo(15.5f, 10.5f); close()
+        moveTo(3f, 13.5f); lineTo(8.5f, 13.5f); lineTo(8.5f, 20f); lineTo(3f, 20f); close()
+        moveTo(11.5f, 13.5f); lineTo(21f, 13.5f); lineTo(21f, 20f); lineTo(11.5f, 20f); close()
+    }
+}
+
+val ComicEyeOffIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicEyeOff") {
+        moveTo(3f, 3f); lineTo(21f, 21f)
+        moveTo(10.6f, 10.6f)
+        arcTo(2.4f, 2.4f, 0f, false, false, 13.4f, 13.4f)
+        moveTo(9.9f, 5.2f)
+        curveTo(10.6f, 5.1f, 11.3f, 5f, 12f, 5f)
+        curveTo(16.5f, 5f, 20.1f, 8.2f, 21.5f, 12f)
+        curveTo(20.9f, 13.5f, 20f, 14.9f, 18.8f, 16f)
+        moveTo(6.6f, 6.7f)
+        curveTo(4.7f, 8f, 3.3f, 9.8f, 2.5f, 12f)
+        curveTo(3.9f, 15.8f, 7.5f, 19f, 12f, 19f)
+        curveTo(13.6f, 19f, 15.2f, 18.6f, 16.5f, 17.9f)
+    }
+}
+
 internal fun comicFitIconOf(fitMode: ComicFitMode): ImageVector = when (fitMode) {
     ComicFitMode.FIT_PAGE -> ComicFitPageIcon
     ComicFitMode.FIT_WIDTH -> ComicFitWidthIcon

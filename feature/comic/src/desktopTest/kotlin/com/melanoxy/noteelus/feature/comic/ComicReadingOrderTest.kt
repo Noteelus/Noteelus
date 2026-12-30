@@ -1,0 +1,183 @@
+package com.melanoxy.noteelus.feature.comic
+
+import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicReadingOrderDtos
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ComicReadingOrderTest {
+
+    private fun fakeItem(
+        storedName: String,
+        series: String,
+        issue: String,
+        title: String,
+        isRead: Boolean = false,
+    ): ComicLibraryItem = ComicLibraryItem(
+        storedName = storedName,
+        path = "/fake/$storedName.cbz",
+        fileName = "$series T.$issue - $title.cbz",
+        displayCaption = null,
+        format = ComicFormat.CBZ,
+        sizeBytes = 1000L,
+        isOnlineOnly = false,
+        isSealed = false,
+        sealedContainerUuid = null,
+        originLabel = "Local",
+        noteTitleForGrouping = series,
+        coverPosterPath = null,
+        progress = ComicCardProgress(
+            seriesOverride = series,
+            issueNumberOverride = issue,
+            titleOverride = title,
+            isRead = isRead,
+            pageCount = 56,
+        ),
+    )
+
+    @Test
+    fun resolveTierMatchesAdaptiveSpec() {
+        assertEquals(ComicReadingOrderTier.SHORT_SINGLE, resolveReadingOrderTier(seriesCount = 1, totalEntries = 5))
+        assertEquals(ComicReadingOrderTier.SHORT_SINGLE, resolveReadingOrderTier(seriesCount = 1, totalEntries = 12))
+        assertEquals(ComicReadingOrderTier.LONG_SINGLE, resolveReadingOrderTier(seriesCount = 1, totalEntries = 13))
+        assertEquals(ComicReadingOrderTier.MULTI_SERIES, resolveReadingOrderTier(seriesCount = 2, totalEntries = 4))
+        assertEquals(ComicReadingOrderTier.MULTI_SERIES, resolveReadingOrderTier(seriesCount = 7, totalEntries = 133))
+    }
+
+    @Test
+    fun trackLayoutIsStrictlyChronologicalWithZeroSameSeriesOverlap() {
+        val seriesNames = listOf("Elfes", "Nains", "Orcs & Gobelins", "Mages", "Guerres d'Arran", "Terres d'Ogon", "Les Terres")
+        val entries = (0 until 133).map { i ->
+            val s = seriesNames[i % seriesNames.size]
+            val t = (i / seriesNames.size) + 1
+            ComicReadingOrderEntryDto(
+                uid = "e_$i",
+                seriesName = s,
+                tomeNumber = t.toString(),
+                title = "$s Tome $t",
+                releaseDateIso = "20${13 + (i / 12)}-${((i % 12) + 1).toString().padStart(2, '0')}-01",
+                markedRead = i < 40,
+                manualOrder = i,
+            )
+        }
+        val order = ComicReadingOrderDto(id = "arran", title = "Terres d'Arran", entries = entries)
+        val resolved = resolveReadingOrderEntries(order, emptyList())
+        val layout = computeReadingOrderTrackLayout(resolved)
+
+        assertEquals(133, layout.placements.size)
+        assertEquals(7, layout.seriesRows.size)
+        // Strict global monotonicity: x[i] < x[i+1]
+        for (i in 0 until layout.placements.lastIndex) {
+            assertTrue(
+                layout.placements[i].xDp < layout.placements[i + 1].xDp,
+                "Expected strict chronological increase at $i",
+            )
+        }
+        // Zero overlap inside every series row
+        val byRow = layout.placements.groupBy { it.seriesRowIndex }
+        for ((rowIdx, placements) in byRow) {
+            val sorted = placements.sortedBy { it.xDp }
+            for (i in 0 until sorted.lastIndex) {
+                val delta = sorted[i + 1].xDp - sorted[i].xDp
+                assertTrue(
+                    delta >= layout.coverWidthDp,
+                    "Overlap detected in row $rowIdx: delta=$delta < coverW=${layout.coverWidthDp}",
+                )
+            }
+        }
+        assertEquals(40, findFrontierIndex(resolved))
+    }
+
+    @Test
+    fun noteTableParserExtractsAndAutoLinksNoteelusMarkdownTable() {
+        val markdown = """
+            # Terres d'Arran - Ordre de lecture
+
+            Table: Chronologie
+            | Couverture | Série | Tome | Titre | Sortie | Lu |
+            | --- | --- | --- | --- | --- | --- |
+            | ![elf1](img1.jpg) | **Elfes** | 1 | [Le Crystal des Elfes bleus](note://1) {bg=#111} | 20/02/2013 | [x] |
+            | ![nai1](img2.jpg) | Nains | 1 | Redwin de la Forge | 10/06/2015 | [ ] |
+            | ![orc1](img3.jpg) | Orcs & Gobelins | 1 | Turuk | 05/11/2017 | |
+        """.trimIndent()
+
+        val tables = extractMarkdownTablesFromNote(
+            noteId = 42L,
+            noteUuid = "uuid-arran",
+            noteTitle = "Terres d'Arran - Ordre de lecture",
+            markdown = markdown,
+        )
+        assertEquals(1, tables.size)
+        val table = tables.single()
+        assertEquals("Chronologie", table.tableTitle)
+        assertEquals(3, table.rowCount)
+
+        val library = listOf(
+            fakeItem("elfes_1", "Elfes", "1", "Le Crystal des Elfes bleus"),
+            fakeItem("nains_1", "Nains", "1", "Redwin de la Forge"),
+        )
+        val parsed = parseReadingOrderTable(table, library, includeReadStatus = true)
+        assertEquals(3, parsed.entries.size)
+        assertEquals(2, parsed.matchedOwnedCount)
+        assertEquals(1, parsed.missingCount)
+        assertEquals(1, parsed.readCount)
+
+        assertEquals("elfes_1", parsed.entries[0].comicKey)
+        assertEquals("2013-02-20", parsed.entries[0].releaseDateIso)
+        assertTrue(parsed.entries[0].markedRead)
+        assertEquals("nains_1", parsed.entries[1].comicKey)
+        assertNull(parsed.entries[2].comicKey)
+        assertNotNull(parsed.entries[0].title)
+    }
+
+    @Test
+    fun readingOrderLwwMergeHandlesTombstones() {
+        val local = listOf(
+            ComicReadingOrderDto(id = "a", title = "Old A", updatedAt = 100L, entries = listOf(ComicReadingOrderEntryDto("u1", null, "S", "1", "T"))),
+            ComicReadingOrderDto(id = "b", title = "Alive B", updatedAt = 300L),
+        )
+        val remote = listOf(
+            ComicReadingOrderDto(id = "a", title = "Deleted A", updatedAt = 200L, deletedAt = 200L, entries = listOf(ComicReadingOrderEntryDto("u1", null, "S", "1", "T"))),
+            ComicReadingOrderDto(id = "b", title = "Old B", updatedAt = 150L, deletedAt = 150L),
+        )
+        val merged = mergeComicReadingOrderDtos(local, remote)
+        assertEquals(2, merged.size)
+        val mergedA = merged.first { it.id == "a" }
+        assertEquals(200L, mergedA.deletedAt)
+        assertTrue(mergedA.entries.isEmpty())
+        val mergedB = merged.first { it.id == "b" }
+        assertNull(mergedB.deletedAt)
+        assertEquals("Alive B", mergedB.title)
+    }
+
+    @Test
+    fun browseSamplePagesAndAccordionRowWidthsStayExact() {
+        val samples60 = selectBrowseSamplePages(60, 24)
+        assertEquals(24, samples60.size)
+        assertEquals(0, samples60.first())
+        assertEquals(59, samples60.last())
+        assertEquals(samples60.size, samples60.distinct().size)
+
+        val samples10 = selectBrowseSamplePages(10, 24)
+        assertEquals((0 until 10).toList(), samples10)
+        assertTrue(selectBrowseSamplePages(0, 24).isEmpty())
+
+        val weights = BROWSE_MOSAIC_ROW_WEIGHTS[0]
+        val totalW = 1200f
+        val gap = 6f
+        val rowH = 380f
+        val widthsRest = computeAccordionRowWidths(weights, null, 0.72f, rowH, totalW, gap)
+        assertTrue(abs((widthsRest.sum() + (weights.size - 1) * gap) - totalW) < 0.01f)
+
+        val widthsHover = computeAccordionRowWidths(weights, hoveredCol = 2, hoveredNaturalAspect = 0.75f, rowH, totalW, gap)
+        assertTrue(abs((widthsHover.sum() + (weights.size - 1) * gap) - totalW) < 0.01f)
+        assertTrue(abs(widthsHover[2] - (rowH * 0.75f)) < 0.5f)
+        assertTrue(widthsHover.all { it >= 28f })
+    }
+}

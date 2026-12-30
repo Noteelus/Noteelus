@@ -124,3 +124,14 @@ interface ComicContinueIgnoreSyncBridge {
         merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto>,
     ): Boolean
 }
+
+/**
+ * Bridge implemented by `ComicReadingOrderStore` (in `feature:comic`) so `data:drive` can sync
+ * comic reading orders inside `comics-state.json`.
+ */
+interface ComicReadingOrderSyncBridge {
+    suspend fun exportLocalReadingOrders(): List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto>
+    suspend fun applyMergedReadingOrders(
+        merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto>,
+    ): Boolean
+}

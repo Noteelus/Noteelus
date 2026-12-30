@@ -23,6 +23,7 @@ import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import com.melanoxy.noteelus.core.notee.NoteeNoNetwork
 import com.melanoxy.noteelus.core.filekit.FilePicker
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
+import com.melanoxy.noteelus.core.platform.ComicBookSession
 import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.ComicExternalSource
 import com.melanoxy.noteelus.core.platform.ComicFormat
@@ -37,8 +38,10 @@ import com.melanoxy.noteelus.core.resources.gallery_standalone_label
 import com.melanoxy.noteelus.data.drive.ComicDriveSyncService
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.openDriveAwareComicSession
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.decodeComicBookmarks
+import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
@@ -54,6 +57,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -65,6 +69,12 @@ import org.koin.compose.currentKoinScope
 
 private const val ASYNC_ITEMS_THRESHOLD = 300
 private const val INDEXING_SNAPSHOT_COALESCE_MS = 200L
+
+private data class ActiveComicLaunch(
+    val playlist: List<ComicLibraryItem>,
+    val index: Int,
+    val startPageOverride: Int? = null,
+)
 
 internal data class LibraryWorkspaceSnapshot(
     val items: List<ComicLibraryItem> = emptyList(),
@@ -250,6 +260,9 @@ fun ComicLibraryWorkspace(
     }
     val comicLanManager = remember(koin) { koin.getOrNull<ComicLanLibraryManager>() }
     val continueIgnoreStore = remember(koin) { koin.getOrNull<ComicContinueIgnoreStore>() }
+    val readingOrderStore = remember(koin) { koin.getOrNull<ComicReadingOrderStore>() }
+    val noteRepository = remember(koin) { koin.getOrNull<NoteRepository>() }
+    val readingOrders by (readingOrderStore?.readingOrders ?: remember { MutableStateFlow(emptyList<ComicReadingOrderDto>()) }).collectAsState()
     val lanAvailableKeys by (externalStore?.lanAvailableKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
     val lanServerState by (comicLanManager?.serverState ?: remember { MutableStateFlow(com.melanoxy.noteelus.data.lan.ComicLanServerState()) }).collectAsState()
     val lanClientState by (comicLanManager?.clientState ?: remember { MutableStateFlow(ComicLanClientState.Disconnected) }).collectAsState()
@@ -276,7 +289,7 @@ fun ComicLibraryWorkspace(
         mutableStateOf(if (uiCache?.hasLoadedLibraryFiles == true) uiCache.libraryFiles else emptyList())
     }
     var searchQuery by remember { mutableStateOf("") }
-    var activeComicPlaylist by remember { mutableStateOf<Pair<List<ComicLibraryItem>, Int>?>(null) }
+    var activeComicPlaylist by remember { mutableStateOf<ActiveComicLaunch?>(null) }
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
     DisposableEffect(comicLanManager, lanSavedEndpoint, lanClientState, sourcesDialogOpen) {
@@ -573,7 +586,7 @@ fun ComicLibraryWorkspace(
                 val playlist = siblings.ifEmpty { listOf(target) }
                 val idx = playlist.indexOfFirst { it.uniqueKey == target.uniqueKey }.coerceAtLeast(0)
                 comicFullScreen = false
-                activeComicPlaylist = playlist to idx
+                activeComicPlaylist = ActiveComicLaunch(playlist, idx)
             }
         }
         onConsumePendingOpenComic?.invoke()
@@ -588,6 +601,69 @@ fun ComicLibraryWorkspace(
         } else {
             duplicateSummary = withContext(Dispatchers.Default) {
                 detectComicDuplicates(externalEntries, readingStateKeys)
+            }
+        }
+    }
+
+    val openSessionForItem: suspend (ComicLibraryItem, (Float?) -> Unit) -> ComicBookSession? = { target, onProg ->
+        val galleryFile = galleryFileByStoredName[target.storedName]
+        val externalEntry = externalEntryByUniqueKey[target.uniqueKey]
+        val externalSource = target.externalSourceId?.let { externalSourceById[it] }
+        val localStorage = storage
+        when {
+            target.isExternal && comicLanManager != null &&
+                target.storedName in lanAvailableKeys &&
+                (externalSource?.isAccessible != true || externalSource.isLanRemote) ->
+                comicLanManager.openRemoteSession(target.storedName)
+            target.isExternal && externalEntry != null && externalSource != null ->
+                externalAccess.openComicSession(externalEntry.toFileEntry(), externalSource, comicOpener)
+            localStorage != null -> openDriveAwareComicSession(
+                localPath = galleryFile?.path ?: target.path,
+                storedName = target.storedName,
+                sealedContainerUuid = target.sealedContainerUuid,
+                isOnlineOnly = galleryFile?.isOnlineOnly ?: target.isOnlineOnly,
+                comicOpener = comicOpener,
+                driveSync = driveSync,
+                storage = localStorage,
+                vault = vault,
+                onDownloadProgress = onProg,
+            )
+            target.path.isNotEmpty() -> comicOpener.open(target.path, target.fileName)
+            else -> null
+        }
+    }
+
+    val loadNoteTableCandidates: (suspend () -> List<NoteTableCandidate>)? = noteRepository?.let { repo ->
+        {
+            withContext(IoDispatcher) {
+                val spacesTree = runCatching { repo.getSpacesTreeFlow().first() }.getOrNull()
+                val rawNotes = if (spacesTree != null) {
+                    buildList {
+                        for (branch in spacesTree.spaces) {
+                            val tree = branch.tree
+                            for (c in tree.containers) {
+                                if (c.container.isEncrypted) continue
+                                addAll(c.notes)
+                                for (f in c.folders) addAll(f.notes)
+                            }
+                            for (f in tree.folders) addAll(f.notes)
+                        }
+                    }
+                } else {
+                    emptyList()
+                }
+                val liveNotes = rawNotes
+                    .filter { it.deletedAt == null }
+                    .distinctBy { it.uuid }
+                val withTexts = runCatching { repo.withTheirTexts(liveNotes) }.getOrDefault(liveNotes)
+                withTexts.flatMap { note ->
+                    extractMarkdownTablesFromNote(
+                        noteId = note.id,
+                        noteUuid = note.uuid,
+                        noteTitle = note.title,
+                        markdown = note.content,
+                    )
+                }
             }
         }
     }
@@ -632,8 +708,20 @@ fun ComicLibraryWorkspace(
         onOpenComic = { clicked, playlist ->
             val idx = playlist.indexOfFirst { it.uniqueKey == clicked.uniqueKey }.coerceAtLeast(0)
             comicFullScreen = false
-            activeComicPlaylist = playlist to idx
+            activeComicPlaylist = ActiveComicLaunch(playlist, idx)
         },
+        onOpenComicAtPage = { clicked, playlist, pageIndex ->
+            val safeList = playlist.ifEmpty { listOf(clicked) }
+            val idx = safeList.indexOfFirst { it.uniqueKey == clicked.uniqueKey }.coerceAtLeast(0)
+            comicFullScreen = false
+            activeComicPlaylist = ActiveComicLaunch(safeList, idx, startPageOverride = pageIndex.coerceAtLeast(0))
+        },
+        openComicSession = { target, onProg -> openSessionForItem(target) { p -> if (p != null) onProg(p) } },
+        readingOrders = readingOrders,
+        onSaveReadingOrder = readingOrderStore?.let { store -> { order -> store.upsertOrder(order) } },
+        onDeleteReadingOrder = readingOrderStore?.let { store -> { id -> store.deleteOrder(id) } },
+        onToggleOrderEntryRead = readingOrderStore?.let { store -> { orderId, uid, isRead -> store.setEntryMarkedRead(orderId, uid, isRead) } },
+        loadNoteTableCandidates = loadNoteTableCandidates,
         onEditMetadata = { item, update ->
             scope.launch {
                 comicStateRepository?.updateMetadataOverrides(
@@ -1091,15 +1179,12 @@ fun ComicLibraryWorkspace(
 
     val activePlaylist = activeComicPlaylist
     if (activePlaylist != null) {
-        val (playlist, idx) = activePlaylist
+        val playlist = activePlaylist.playlist
+        val idx = activePlaylist.index
         val currentItem = playlist.getOrNull(idx)
         if (currentItem != null) {
-            val galleryFile = galleryFileByStoredName[currentItem.storedName]
-            val externalEntry = externalEntryByUniqueKey[currentItem.uniqueKey]
-            val externalSource = currentItem.externalSourceId?.let { externalSourceById[it] }
             val prevItem = playlist.getOrNull(idx - 1)
             val nextItem = playlist.getOrNull(idx + 1)
-            val localStorage = storage
             val canOpenExternal = fileOpener != null &&
                 currentItem.path.isNotEmpty() &&
                 !currentItem.path.startsWith("content://")
@@ -1114,30 +1199,8 @@ fun ComicLibraryWorkspace(
                 ComicReaderOverlay(
                     title = currentItem.effectiveTitle,
                     format = currentItem.format,
-                    openSession = { onProg ->
-                        when {
-                            currentItem.isExternal && comicLanManager != null &&
-                                currentItem.storedName in lanAvailableKeys &&
-                                (externalSource?.isAccessible != true || externalSource.isLanRemote) ->
-                                comicLanManager.openRemoteSession(currentItem.storedName)
-                            currentItem.isExternal && externalEntry != null && externalSource != null ->
-                                externalAccess.openComicSession(externalEntry.toFileEntry(), externalSource, comicOpener)
-                            localStorage != null -> openDriveAwareComicSession(
-                                localPath = galleryFile?.path ?: currentItem.path,
-                                storedName = currentItem.storedName,
-                                sealedContainerUuid = currentItem.sealedContainerUuid,
-                                isOnlineOnly = galleryFile?.isOnlineOnly ?: currentItem.isOnlineOnly,
-                                comicOpener = comicOpener,
-                                driveSync = driveSync,
-                                storage = localStorage,
-                                vault = vault,
-                                onDownloadProgress = onProg,
-                            )
-                            currentItem.path.isNotEmpty() -> comicOpener.open(currentItem.path, currentItem.fileName)
-                            else -> null
-                        }
-                    },
-                    sessionKey = "${currentItem.storedName}:${currentItem.path}",
+                    openSession = { onProg -> openSessionForItem(currentItem, onProg) },
+                    sessionKey = "${currentItem.storedName}:${currentItem.path}:${activePlaylist.startPageOverride ?: -1}",
                     preferences = preferences,
                     isTouch = !platformIsDesktop(),
                     isFullScreen = comicFullScreen,
@@ -1145,7 +1208,7 @@ fun ComicLibraryWorkspace(
                     onClose = {
                         if (comicFullScreen) comicFullScreen = false else activeComicPlaylist = null
                     },
-                    initialPage = currentItem.progress.currentPage,
+                    initialPage = activePlaylist.startPageOverride ?: currentItem.progress.currentPage,
                     initialBookmarks = currentItem.progress.bookmarks,
                     initialDirectionOverride = currentItem.progress.readingDirectionOverride,
                     initialOffsetOverride = currentItem.progress.doublePageOffsetOverride,
@@ -1186,8 +1249,8 @@ fun ComicLibraryWorkspace(
                     } else null,
                     previousIssueTitle = prevItem?.effectiveTitle,
                     nextIssueTitle = nextItem?.effectiveTitle,
-                    onOpenPreviousIssue = prevItem?.let { { activeComicPlaylist = playlist to (idx - 1) } },
-                    onOpenNextIssue = nextItem?.let { { activeComicPlaylist = playlist to (idx + 1) } },
+                    onOpenPreviousIssue = prevItem?.let { { activeComicPlaylist = ActiveComicLaunch(playlist, idx - 1) } },
+                    onOpenNextIssue = nextItem?.let { { activeComicPlaylist = ActiveComicLaunch(playlist, idx + 1) } },
                     metadataOverride = currentItem.effectiveMetadata,
                 )
             }
