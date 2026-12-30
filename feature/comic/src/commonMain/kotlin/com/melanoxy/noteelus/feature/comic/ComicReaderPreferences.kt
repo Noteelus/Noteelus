@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.feature.comic
 
 import com.melanoxy.noteelus.core.common.DeviceSettings
+import com.melanoxy.noteelus.data.lan.COMIC_LAN_DEFAULT_PORT
+import com.melanoxy.noteelus.data.lan.ComicLanEndpoint
+import com.melanoxy.noteelus.data.lan.generateComicLanAccessCode
 
 private const val KEY_LAYOUT_MODE = "comic.reader.layout_mode"
 private const val KEY_FIT_MODE = "comic.reader.fit_mode"
@@ -22,6 +25,12 @@ private const val KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES = "comic.library.semantic_
 private const val KEY_LIBRARY_SEMANTIC_AUTO_INDEX = "comic.library.semantic_auto_index"
 private const val KEY_LIBRARY_METADATA_CHECKED_SERIES = "comic.library.metadata_checked_series"
 private const val KEY_LIBRARY_METADATA_AUTO_ENRICH = "comic.library.metadata_auto_enrich"
+private const val KEY_LIBRARY_LAN_SERVER_ENABLED = "comic.library.lan.server_enabled"
+private const val KEY_LIBRARY_LAN_ACCESS_CODE = "comic.library.lan.access_code"
+private const val KEY_LIBRARY_LAN_CLIENT_HOST = "comic.library.lan.client_host"
+private const val KEY_LIBRARY_LAN_CLIENT_PORT = "comic.library.lan.client_port"
+private const val KEY_LIBRARY_LAN_CLIENT_CODE = "comic.library.lan.client_code"
+private const val KEY_LIBRARY_LAN_CLIENT_NAME = "comic.library.lan.client_name"
 private const val MAX_METADATA_CHECKED_SERIES = 10_000
 private const val MAX_CONTINUE_DISMISSED_ENTRIES = 200
 private const val MAX_CONTINUE_IGNORED_ENTRIES = 500
@@ -218,6 +227,50 @@ class ComicReaderPreferences(
 
     fun saveAutoMetadataEnrich(enabled: Boolean) =
         settings.setBoolean(KEY_LIBRARY_METADATA_AUTO_ENRICH, enabled)
+
+    fun loadLanServerEnabled(): Boolean =
+        settings.boolean(KEY_LIBRARY_LAN_SERVER_ENABLED) ?: false
+
+    fun saveLanServerEnabled(enabled: Boolean) =
+        settings.setBoolean(KEY_LIBRARY_LAN_SERVER_ENABLED, enabled)
+
+    fun loadOrCreateLanAccessCode(): String {
+        val existing = settings.string(KEY_LIBRARY_LAN_ACCESS_CODE)?.trim()
+        if (!existing.isNullOrEmpty() && existing.length == 6 && existing.all { it in '0'..'9' }) {
+            return existing
+        }
+        val created = generateComicLanAccessCode()
+        settings.setString(KEY_LIBRARY_LAN_ACCESS_CODE, created)
+        return created
+    }
+
+    fun saveLanAccessCode(code: String) {
+        settings.setString(KEY_LIBRARY_LAN_ACCESS_CODE, code.trim())
+    }
+
+    fun loadLanClientEndpoint(): ComicLanEndpoint? {
+        val host = settings.string(KEY_LIBRARY_LAN_CLIENT_HOST)?.trim().orEmpty()
+        val code = settings.string(KEY_LIBRARY_LAN_CLIENT_CODE)?.trim().orEmpty()
+        if (host.isEmpty() || code.isEmpty()) return null
+        val port = settings.int(KEY_LIBRARY_LAN_CLIENT_PORT)?.takeIf { it in 1..65535 } ?: COMIC_LAN_DEFAULT_PORT
+        val serverName = settings.string(KEY_LIBRARY_LAN_CLIENT_NAME)?.trim().orEmpty()
+        return ComicLanEndpoint(host = host, port = port, accessCode = code, serverName = serverName)
+    }
+
+    fun saveLanClientEndpoint(endpoint: ComicLanEndpoint?) {
+        settings.batch {
+            if (endpoint == null) {
+                setString(KEY_LIBRARY_LAN_CLIENT_HOST, "")
+                setString(KEY_LIBRARY_LAN_CLIENT_CODE, "")
+                setString(KEY_LIBRARY_LAN_CLIENT_NAME, "")
+            } else {
+                setString(KEY_LIBRARY_LAN_CLIENT_HOST, endpoint.host.trim())
+                setInt(KEY_LIBRARY_LAN_CLIENT_PORT, endpoint.port.coerceIn(1, 65535))
+                setString(KEY_LIBRARY_LAN_CLIENT_CODE, endpoint.accessCode.trim())
+                setString(KEY_LIBRARY_LAN_CLIENT_NAME, endpoint.serverName.trim())
+            }
+        }
+    }
 
     fun loadLocalExternalPage(key: String): Int =
         settings.int(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key))?.coerceAtLeast(0) ?: 0

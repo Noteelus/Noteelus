@@ -251,9 +251,7 @@ val repositoryModule = module {
             scope = appScope,
             vault = { koinScope.getOrNullIfOpen<ContainerVault>() },
             onPlainStateChanged = {
-                koinScope.getOrNullIfOpen<CoroutineScope>()?.launch(Dispatchers.Default) {
-                    koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.syncAllAccounts()
-                }
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleSync()
             },
         )
         // Load/evict encrypted container comic state sidecars automatically on vault unlock/lock
@@ -285,10 +283,27 @@ val repositoryModule = module {
                     ?.migrateKey(oldKey, newKey)
             },
             onCatalogChanged = {
-                koinScope.getOrNullIfOpen<CoroutineScope>()?.launch(Dispatchers.Default) {
-                    koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.syncAllAccounts()
-                }
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleSync()
             },
+            onLocalSourcesChanged = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()?.notifyLocalCatalogChanged()
+            },
+        )
+    }
+    single {
+        val koinScope = this
+        val lanTransport = koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.lan.LanTransport>()
+        com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager(
+            store = get(),
+            access = get(),
+            opener = get(),
+            storage = get(),
+            host = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableComicLanHost,
+            client = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableComicLanClient,
+            preferences = getOrNull<DeviceSettings>()?.let { com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it) },
+            scope = get(),
+            deviceNameProvider = { lanTransport?.localDeviceName?.takeIf { it.isNotBlank() } ?: "Noteelus" },
+            deviceIdProvider = { lanTransport?.localDeviceId?.takeIf { it.isNotBlank() } ?: "local" },
         )
     }
     single {
@@ -298,6 +313,7 @@ val repositoryModule = module {
             database = get(),
             repository = get(),
             catalogBridge = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>(),
+            scope = get(),
         )
     }
     single {

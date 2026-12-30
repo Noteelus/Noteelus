@@ -494,7 +494,7 @@ internal fun ComicSubfolderCollectorTile(
         hasRealPeekCover -> if (colors.isDark) Color(0xFF101216) else Color(0xFF272A32)
         else -> if (colors.isDark) Color(0xFF1B1E25) else Color(0xFFDFE3EB)
     }
-    val frontShape = remember { collectorTabFrontShape(tabFraction = 0.44f, dropPx = 22f, topLeftRadiusPx = 14f) }
+    val frontShape = remember { collectorTabFrontShape(tabFraction = 0.44f, dropPx = 18f, topLeftRadiusPx = 14f) }
 
     Column(
         modifier = Modifier
@@ -526,7 +526,7 @@ internal fun ComicSubfolderCollectorTile(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.56f)
+                    .fillMaxHeight(0.66f)
                     .padding(start = 6.dp, end = 6.dp, top = 5.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(cavityColor),
@@ -564,7 +564,7 @@ internal fun ComicSubfolderCollectorTile(
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth(0.80f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = 3.dp, y = peekLiftY + 8.dp),
+                                .offset(x = 3.dp, y = peekLiftY + 6.dp),
                         )
                     }
                     if (c0 != null) {
@@ -579,7 +579,7 @@ internal fun ComicSubfolderCollectorTile(
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth(0.84f)
                                 .aspectRatio(2f / 3f)
-                                .offset(x = (-6).dp, y = peekLiftY + 14.dp),
+                                .offset(x = (-6).dp, y = peekLiftY + 10.dp),
                         )
                     }
                 } else {
@@ -637,7 +637,7 @@ internal fun ComicSubfolderCollectorTile(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .fillMaxHeight(0.60f)
+                    .fillMaxHeight(0.48f)
                     .clip(frontShape)
                     .background(Brush.verticalGradient(listOf(frontTopColor, frontBottomColor))),
             ) {
@@ -659,7 +659,7 @@ internal fun ComicSubfolderCollectorTile(
                     val path = buildCollectorTabTopCurve(
                         width = size.width,
                         tabFraction = 0.44f,
-                        dropPx = 22f,
+                        dropPx = 18f,
                         leftRadius = 14f,
                     )
                     drawPath(
@@ -673,10 +673,10 @@ internal fun ComicSubfolderCollectorTile(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 15.dp, end = 12.dp, top = 26.dp, bottom = 14.dp),
+                        .padding(start = 15.dp, end = 12.dp, top = 22.dp, bottom = 11.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Box(
                             modifier = Modifier
                                 .width(24.dp)

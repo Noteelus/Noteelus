@@ -76,7 +76,10 @@ class SaveOnExit(
         KoinPlatform.getKoinOrNull()?.getOrNull<LanSpaceService>()?.let { it::flushForExit }
     },
     // Stop and release any active audio/video playback immediately when quitting
-    private val stopPlayback: () -> Unit = { stopDesktopPlayback() },
+    private val stopPlayback: () -> Unit = {
+        stopDesktopPlayback()
+        KoinPlatform.getKoinOrNull()?.getOrNull<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()?.shutdown()
+    },
 ) {
 
     internal var dialogDelayMillis: Long = EXIT_SYNC_DIALOG_DELAY_MILLIS

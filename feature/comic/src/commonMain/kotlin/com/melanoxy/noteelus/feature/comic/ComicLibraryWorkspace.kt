@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.core.common.FileType
 import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
+import com.melanoxy.noteelus.core.designsystem.theme.LocalAppLocale
 import com.melanoxy.noteelus.core.notee.NoteeApiFetcher
 import com.melanoxy.noteelus.core.notee.NoteeNoNetwork
 import com.melanoxy.noteelus.core.filekit.FilePicker
@@ -42,6 +43,7 @@ import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.NoteFiles
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticHit
+import com.melanoxy.noteelus.data.search.semantic.SemanticDriveSyncService
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +87,7 @@ internal class ComicLibrarySessionCache {
     var snapshotLibraryFiles: List<GalleryFile>? = null
     var snapshotPosterCount: Int = -1
     var snapshotStandaloneLabel: String? = null
+    var snapshotLanKeys: Set<String> = emptySet()
     var snapshot: LibraryWorkspaceSnapshot? = null
 
     var derivedItems: List<ComicLibraryItem>? = null
@@ -109,6 +112,7 @@ internal fun buildLibraryWorkspaceSnapshot(
     comicStates: Map<String, ComicReadingStateEntity>,
     comicPosterPaths: Map<String, String?>,
     standaloneOriginLabel: String,
+    lanAvailableKeys: Set<String> = emptySet(),
 ): LibraryWorkspaceSnapshot {
     val internalItems = libraryFiles.mapNotNull { file ->
         val fmt = ComicFormat.fromExtension(file.extension) ?: return@mapNotNull null
@@ -176,7 +180,7 @@ internal fun buildLibraryWorkspaceSnapshot(
             isExternal = true,
             externalSourceId = entry.sourceId,
             externalRelativePath = entry.relativePath,
-            isOfflineUnavailable = source?.isAccessible == false,
+            isOfflineUnavailable = source?.isAccessible == false && entry.key !in lanAvailableKeys,
         )
     }
 
@@ -216,6 +220,9 @@ fun ComicLibraryWorkspace(
     val vault = remember(koin) { koin.getOrNull<ContainerVault>() }
     val driveSync = remember(koin) { koin.getOrNull<DriveSync>() }
     val comicDriveSync = remember(koin) { koin.getOrNull<ComicDriveSyncService>() }
+    val semanticDriveSync = remember(koin) { koin.getOrNull<SemanticDriveSyncService>() }
+    val appLocaleTag = LocalAppLocale.current
+    val metadataLookupLang = remember(appLocaleTag) { resolveComicLookupLanguage(appLocaleTag) }
     val storage = remember(koin) { koin.getOrNull<FileStorageManager>() }
     val externalAccess = remember(koin) {
         koin.getOrNull<ComicExternalFolderAccess>() ?: UnsupportedComicExternalFolderAccess
@@ -240,6 +247,15 @@ fun ComicLibraryWorkspace(
                     },
                 )
             }
+    }
+    val comicLanManager = remember(koin) { koin.getOrNull<ComicLanLibraryManager>() }
+    val lanAvailableKeys by (externalStore?.lanAvailableKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
+    val lanServerState by (comicLanManager?.serverState ?: remember { MutableStateFlow(com.melanoxy.noteelus.data.lan.ComicLanServerState()) }).collectAsState()
+    val lanClientState by (comicLanManager?.clientState ?: remember { MutableStateFlow(ComicLanClientState.Disconnected) }).collectAsState()
+    val lanSavedEndpoint by (comicLanManager?.savedEndpoint ?: remember { MutableStateFlow(null) }).collectAsState()
+
+    LaunchedEffect(comicLanManager) {
+        comicLanManager?.autoConnectIfSaved()
     }
 
     val vaultState by (vault?.state ?: remember { MutableStateFlow(null) }).collectAsState()
@@ -314,7 +330,7 @@ fun ComicLibraryWorkspace(
     val standaloneOriginLabel = stringResource(Res.string.gallery_standalone_label)
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(externalStore, comicDriveSync) {
+    LaunchedEffect(externalStore, comicDriveSync, semanticDriveSync) {
         val store = externalStore ?: return@LaunchedEffect
         val shouldRefreshOnOpen = externalRefreshMode == ComicExternalRefreshMode.ON_OPEN ||
             externalRefreshMode == ComicExternalRefreshMode.ON_OPEN_AND_CLOSE
@@ -322,6 +338,11 @@ fun ComicLibraryWorkspace(
         if (comicDriveSync != null) {
             launch(IoDispatcher) {
                 runCatching { comicDriveSync.syncAllAccounts() }
+            }
+        }
+        if (semanticDriveSync != null) {
+            launch(IoDispatcher) {
+                runCatching { semanticDriveSync.syncAllAccounts() }
             }
         }
     }
@@ -389,6 +410,7 @@ fun ComicLibraryWorkspace(
         comicStates,
         standaloneOriginLabel,
         comicPosterPaths.size,
+        lanAvailableKeys,
     ) {
         if (externalEntries.size <= ASYNC_ITEMS_THRESHOLD) {
             buildLibraryWorkspaceSnapshot(
@@ -399,6 +421,7 @@ fun ComicLibraryWorkspace(
                 comicStates = comicStates,
                 comicPosterPaths = comicPosterPaths.toMap(),
                 standaloneOriginLabel = standaloneOriginLabel,
+                lanAvailableKeys = lanAvailableKeys,
             )
         } else {
             null
@@ -413,7 +436,8 @@ fun ComicLibraryWorkspace(
             cache.snapshotComicStates === comicStates &&
             cache.snapshotLibraryFiles === libraryFiles &&
             cache.snapshotPosterCount == comicPosterPaths.size &&
-            cache.snapshotStandaloneLabel == standaloneOriginLabel
+            cache.snapshotStandaloneLabel == standaloneOriginLabel &&
+            cache.snapshotLanKeys == lanAvailableKeys
         ) {
             snap
         } else {
@@ -434,6 +458,7 @@ fun ComicLibraryWorkspace(
         comicStates,
         standaloneOriginLabel,
         comicPosterPaths.size,
+        lanAvailableKeys,
     ) {
         if (!isExternalLoaded || isInitialLoading || !isComicStatesLoaded) return@LaunchedEffect
         if (externalEntries.size > ASYNC_ITEMS_THRESHOLD) {
@@ -446,7 +471,8 @@ fun ComicLibraryWorkspace(
                 cache.snapshotComicStates === comicStates &&
                 cache.snapshotLibraryFiles === libraryFiles &&
                 cache.snapshotPosterCount == comicPosterPaths.size &&
-                cache.snapshotStandaloneLabel == standaloneOriginLabel
+                cache.snapshotStandaloneLabel == standaloneOriginLabel &&
+                cache.snapshotLanKeys == lanAvailableKeys
             if (cachedMatch) {
                 asyncSnapshot = cache.snapshot!!
                 hasBuiltAsyncSnapshot = true
@@ -465,6 +491,7 @@ fun ComicLibraryWorkspace(
                     comicStates = comicStates,
                     comicPosterPaths = posterSnapshot,
                     standaloneOriginLabel = standaloneOriginLabel,
+                    lanAvailableKeys = lanAvailableKeys,
                 )
             }
             asyncSnapshot = nextSnapshot
@@ -476,6 +503,7 @@ fun ComicLibraryWorkspace(
                 cache.snapshotLibraryFiles = libraryFiles
                 cache.snapshotPosterCount = posterSnapshot.size
                 cache.snapshotStandaloneLabel = standaloneOriginLabel
+                cache.snapshotLanKeys = lanAvailableKeys
                 cache.snapshot = nextSnapshot
             }
             hasBuiltAsyncSnapshot = true
@@ -554,7 +582,10 @@ fun ComicLibraryWorkspace(
         loadCover = { item, widthPx ->
             if (item.isExternal) {
                 val entry = externalEntryByUniqueKey[item.uniqueKey]
-                if (entry != null && externalStore != null) {
+                val source = item.externalSourceId?.let { externalSourceById[it] }
+                if (comicLanManager != null && item.storedName in lanAvailableKeys && (source?.isAccessible != true || source.isLanRemote)) {
+                    comicLanManager.fetchAndCacheCover(item.storedName, widthPx)
+                } else if (entry != null && externalStore != null) {
                     externalStore.getOrCacheCoverPath(entry, widthPx)
                 }
                 null
@@ -618,7 +649,7 @@ fun ComicLibraryWorkspace(
             }
         },
         onLookupMetadata = { query, seriesHint, issueHint ->
-            metadataLookup.searchFrench(query, seriesHint, issueHint)
+            metadataLookup.search(query, seriesHint, issueHint, languageIso = metadataLookupLang)
         },
         onOpenOfflineItem = { sourcesDialogOpen = true },
         onToggleRead = { item, read ->
@@ -746,10 +777,11 @@ fun ComicLibraryWorkspace(
                                             if (nextIndex >= total || consecutiveOffline >= 3) null else targets[nextIndex++]
                                         } ?: break
                                         val lookupResult = try {
-                                            metadataLookup.searchFrenchWithStatus(
+                                            metadataLookup.searchWithStatus(
                                                 rawQuery = target.query,
                                                 seriesHint = target.seriesName,
                                                 issueHint = null,
+                                                languageIso = metadataLookupLang,
                                             )
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
@@ -984,6 +1016,37 @@ fun ComicLibraryWorkspace(
             },
             onStartSemanticIndex = startComicSemanticIndex,
             onStopSemanticIndex = stopComicSemanticIndex,
+            lanHostSupported = comicLanManager?.hostSupported == true,
+            lanClientSupported = comicLanManager?.clientSupported == true,
+            lanServerState = lanServerState,
+            lanClientState = lanClientState,
+            lanSavedEndpoint = lanSavedEndpoint,
+            onToggleLanServer = if (comicLanManager != null) {
+                { enabled ->
+                    scope.launch { comicLanManager.setServerEnabled(enabled) }
+                }
+            } else null,
+            onRegenerateLanCode = comicLanManager?.let { mgr -> { mgr.regenerateAccessCode(); Unit } },
+            onConnectLan = if (comicLanManager != null) {
+                { hostPort, code ->
+                    scope.launch { comicLanManager.connect(hostPort, code) }
+                }
+            } else null,
+            onReconnectLan = if (comicLanManager != null) {
+                {
+                    scope.launch { comicLanManager.reconnectSaved() }
+                }
+            } else null,
+            onRefreshLan = if (comicLanManager != null) {
+                {
+                    scope.launch { comicLanManager.refreshRemoteCatalog() }
+                }
+            } else null,
+            onDisconnectLan = if (comicLanManager != null) {
+                { forget ->
+                    scope.launch { comicLanManager.disconnect(forget) }
+                }
+            } else null,
             onDismiss = { sourcesDialogOpen = false },
         )
     }
@@ -1025,6 +1088,10 @@ fun ComicLibraryWorkspace(
                     format = currentItem.format,
                     openSession = { onProg ->
                         when {
+                            currentItem.isExternal && comicLanManager != null &&
+                                currentItem.storedName in lanAvailableKeys &&
+                                (externalSource?.isAccessible != true || externalSource.isLanRemote) ->
+                                comicLanManager.openRemoteSession(currentItem.storedName)
                             currentItem.isExternal && externalEntry != null && externalSource != null ->
                                 externalAccess.openComicSession(externalEntry.toFileEntry(), externalSource, comicOpener)
                             localStorage != null -> openDriveAwareComicSession(

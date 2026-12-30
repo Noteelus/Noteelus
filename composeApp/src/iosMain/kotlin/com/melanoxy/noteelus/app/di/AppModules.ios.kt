@@ -113,5 +113,7 @@ actual fun platformModule() = module {
     }
     single<LanTransport> { UnavailableLanTransport }
     single<LanWebShare> { LanWebShareServer() }
+    single<com.melanoxy.noteelus.data.lan.ComicLanHost> { com.melanoxy.noteelus.data.lan.ComicLanServer() }
+    single<com.melanoxy.noteelus.data.lan.ComicLanClient> { com.melanoxy.noteelus.data.lan.ComicLanHttpClient() }
     single<com.melanoxy.noteelus.data.lan.LanDirectDiskWriter> { com.melanoxy.noteelus.data.lan.IosLanDirectDiskWriter() }
 }

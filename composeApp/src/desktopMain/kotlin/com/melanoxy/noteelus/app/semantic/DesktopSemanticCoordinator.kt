@@ -551,6 +551,7 @@ class DesktopSemanticCoordinator(
                 var indexedText = 0
                 var indexedVisual = 0
                 var mutated = false
+                var newlyIndexedSinceSync = 0
                 val pendingUpserts = ArrayList<SemanticVectorEntity>(4)
 
                 try {
@@ -735,6 +736,11 @@ class DesktopSemanticCoordinator(
                                 vectorDao.upsertAll(pendingUpserts.toList())
                                 pendingUpserts.clear()
                                 vectorCache.invalidate()
+                                newlyIndexedSinceSync++
+                                if (newlyIndexedSinceSync >= 50) {
+                                    newlyIndexedSinceSync = 0
+                                    driveSyncService?.scheduleSync()
+                                }
                             }
                         }
                     }
@@ -788,6 +794,9 @@ class DesktopSemanticCoordinator(
                             vectorDao.upsertAll(pendingUpserts.toList())
                             pendingUpserts.clear()
                             vectorCache.invalidate()
+                        }
+                        if (mutated) {
+                            driveSyncService?.scheduleSync()
                         }
                     }
                     if (comicIndexJob === coroutineContext[Job]) {

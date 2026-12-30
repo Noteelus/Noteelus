@@ -1,0 +1,264 @@
+package com.melanoxy.noteelus.data.lan
+
+import com.melanoxy.noteelus.core.common.IoDispatcher
+import io.ktor.network.selector.SelectorManager
+import io.ktor.network.sockets.aSocket
+import io.ktor.network.sockets.openReadChannel
+import io.ktor.network.sockets.openWriteChannel
+import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+private const val MAX_PING_BYTES = 64 * 1024
+private const val MAX_OPEN_BYTES = 2 * 1024 * 1024
+private const val MAX_COVER_BYTES = 2 * 1024 * 1024
+private const val MAX_PAGE_BYTES = 16 * 1024 * 1024
+private const val MAX_CATALOG_BYTES = 32 * 1024 * 1024
+private const val MAX_RESPONSE_HEADER_BYTES = 16 * 1024
+private val HTTP_HEADER_END = "\r\n\r\n".encodeToByteArray()
+
+/**
+ * Minimal pure-KMP HTTP/1.1 client built directly on Ktor TCP sockets so Desktop, Android, and
+ * iOS share the exact same LAN comic streaming stack with zero extra dependencies.
+ */
+class ComicLanHttpClient : ComicLanClient {
+    override val isSupported: Boolean = true
+
+    override suspend fun ping(endpoint: ComicLanEndpoint): ComicLanPingResult {
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/ping",
+            timeout = 3.seconds,
+            maxBodyBytes = MAX_PING_BYTES,
+        ) ?: return ComicLanPingResult.Unreachable
+        return when (res.statusCode) {
+            200 -> runCatching {
+                ComicLanPingResult.Ok(
+                    comicLanJson.decodeFromString(ComicLanPingResponse.serializer(), res.body.decodeToString()),
+                )
+            }.getOrDefault(ComicLanPingResult.Unreachable)
+            401 -> ComicLanPingResult.WrongCode
+            429 -> ComicLanPingResult.RateLimited
+            else -> ComicLanPingResult.Unreachable
+        }
+    }
+
+    override suspend fun fetchCatalog(
+        endpoint: ComicLanEndpoint,
+        ifNoneMatch: String?,
+    ): ComicLanCatalogResult {
+        val extra = if (!ifNoneMatch.isNullOrBlank()) {
+            listOf("If-None-Match" to "\"${ifNoneMatch.trim('"')}\"")
+        } else emptyList()
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/catalog",
+            timeout = 25.seconds,
+            maxBodyBytes = MAX_CATALOG_BYTES,
+            extraHeaders = extra,
+        ) ?: return ComicLanCatalogResult.Unreachable
+        return when (res.statusCode) {
+            304 -> ComicLanCatalogResult.NotModified
+            401 -> ComicLanCatalogResult.WrongCode
+            200 -> runCatching {
+                ComicLanCatalogResult.Updated(
+                    comicLanJson.decodeFromString(ComicLanCatalogPayload.serializer(), res.body.decodeToString()),
+                )
+            }.getOrDefault(ComicLanCatalogResult.Unreachable)
+            else -> ComicLanCatalogResult.Unreachable
+        }
+    }
+
+    override suspend fun fetchCoverJpeg(
+        endpoint: ComicLanEndpoint,
+        comicKey: String,
+        maxWidthPx: Int,
+    ): ByteArray? {
+        if (!isValidComicLanKey(comicKey)) return null
+        val w = maxWidthPx.coerceIn(64, 1200)
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/cover/$comicKey?w=$w",
+            timeout = 15.seconds,
+            maxBodyBytes = MAX_COVER_BYTES,
+        ) ?: return null
+        return if (res.statusCode == 200 && res.body.isNotEmpty()) res.body else null
+    }
+
+    override suspend fun openComic(
+        endpoint: ComicLanEndpoint,
+        comicKey: String,
+    ): ComicLanOpenResponse? {
+        if (!isValidComicLanKey(comicKey)) return null
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/comic/$comicKey/open",
+            timeout = 20.seconds,
+            maxBodyBytes = MAX_OPEN_BYTES,
+        ) ?: return null
+        if (res.statusCode != 200) return null
+        return runCatching {
+            comicLanJson.decodeFromString(ComicLanOpenResponse.serializer(), res.body.decodeToString())
+        }.getOrNull()
+    }
+
+    override suspend fun fetchPageBytes(
+        endpoint: ComicLanEndpoint,
+        comicKey: String,
+        pageIndex: Int,
+        maxWidthPx: Int,
+    ): ByteArray? {
+        if (!isValidComicLanKey(comicKey) || pageIndex < 0) return null
+        val w = if (maxWidthPx <= 0) 0 else maxWidthPx.coerceIn(64, 2400)
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/comic/$comicKey/page/$pageIndex?w=$w",
+            timeout = 20.seconds,
+            maxBodyBytes = MAX_PAGE_BYTES,
+        ) ?: return null
+        return if (res.statusCode == 200 && res.body.isNotEmpty()) res.body else null
+    }
+
+    override suspend fun probePageDimensions(
+        endpoint: ComicLanEndpoint,
+        comicKey: String,
+        pageIndex: Int,
+    ): Pair<Int, Int>? {
+        if (!isValidComicLanKey(comicKey) || pageIndex < 0) return null
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/comic/$comicKey/dims/$pageIndex",
+            timeout = 15.seconds,
+            maxBodyBytes = MAX_PING_BYTES,
+        ) ?: return null
+        if (res.statusCode != 200) return null
+        return runCatching {
+            val dto = comicLanJson.decodeFromString(ComicLanDimsResponse.serializer(), res.body.decodeToString())
+            if (dto.width > 0 && dto.height > 0) dto.width to dto.height else null
+        }.getOrNull()
+    }
+
+    private data class RawHttpResponse(
+        val statusCode: Int,
+        val headers: Map<String, String>,
+        val body: ByteArray,
+    )
+
+    private suspend fun httpGet(
+        endpoint: ComicLanEndpoint,
+        path: String,
+        timeout: Duration,
+        maxBodyBytes: Int,
+        extraHeaders: List<Pair<String, String>> = emptyList(),
+    ): RawHttpResponse? = withContext(IoDispatcher) {
+        val selector = SelectorManager(IoDispatcher)
+        try {
+            withTimeout(timeout) {
+                val socket = aSocket(selector).tcp().connect(endpoint.host, endpoint.port)
+                try {
+                    val out = socket.openWriteChannel(autoFlush = false)
+                    val hostHeader = if (':' in endpoint.host) "[${endpoint.host}]:${endpoint.port}" else "${endpoint.host}:${endpoint.port}"
+                    val req = buildString(256) {
+                        append("GET ").append(path).append(" HTTP/1.1\r\n")
+                        append("Host: ").append(hostHeader).append("\r\n")
+                        append(COMIC_LAN_HEADER_CODE).append(": ").append(endpoint.accessCode).append("\r\n")
+                        for ((k, v) in extraHeaders) {
+                            append(k).append(": ").append(v).append("\r\n")
+                        }
+                        append("Connection: close\r\n\r\n")
+                    }
+                    out.writeFully(req.encodeToByteArray())
+                    out.flush()
+
+                    val input = socket.openReadChannel()
+                    val headBuf = ByteArray(MAX_RESPONSE_HEADER_BYTES)
+                    var headLen = 0
+                    var headerEnd = -1
+                    while (headerEnd < 0) {
+                        if (headLen >= headBuf.size) return@withTimeout null
+                        val n = input.readAvailable(headBuf, headLen, headBuf.size - headLen)
+                        if (n < 0) return@withTimeout null
+                        val from = (headLen - 3).coerceAtLeast(0)
+                        headLen += n
+                        headerEnd = (from..headLen - 4).firstOrNull { at ->
+                            HTTP_HEADER_END.indices.all { headBuf[at + it] == HTTP_HEADER_END[it] }
+                        } ?: -1
+                    }
+
+                    val headerLines = headBuf.decodeToString(0, headerEnd).split("\r\n")
+                    val statusLine = headerLines.firstOrNull() ?: return@withTimeout null
+                    val statusCode = statusLine.split(' ').getOrNull(1)?.toIntOrNull() ?: return@withTimeout null
+                    val headers = buildMap {
+                        for (line in headerLines.drop(1)) {
+                            val colon = line.indexOf(':')
+                            if (colon > 0) {
+                                put(line.substring(0, colon).trim().lowercase(), line.substring(colon + 1).trim())
+                            }
+                        }
+                    }
+
+                    val bodyStart = headerEnd + HTTP_HEADER_END.size
+                    val alreadyReadBody = (headLen - bodyStart).coerceAtLeast(0)
+                    val contentLength = headers["content-length"]?.toIntOrNull()
+                    if (contentLength != null && (contentLength < 0 || contentLength > maxBodyBytes)) {
+                        return@withTimeout null
+                    }
+                    if (statusCode == 304 || statusCode == 204 || contentLength == 0) {
+                        return@withTimeout RawHttpResponse(statusCode, headers, ByteArray(0))
+                    }
+
+                    val bodyBytes = if (contentLength != null) {
+                        val target = ByteArray(contentLength)
+                        val copyLen = minOf(alreadyReadBody, contentLength)
+                        if (copyLen > 0) {
+                            headBuf.copyInto(target, 0, bodyStart, bodyStart + copyLen)
+                        }
+                        var pos = copyLen
+                        while (pos < contentLength) {
+                            val n = input.readAvailable(target, pos, contentLength - pos)
+                            if (n < 0) return@withTimeout null
+                            pos += n
+                        }
+                        target
+                    } else {
+                        val chunks = ArrayList<ByteArray>()
+                        var total = 0
+                        if (alreadyReadBody > 0) {
+                            val first = headBuf.copyOfRange(bodyStart, headLen)
+                            chunks += first
+                            total += first.size
+                        }
+                        val tmp = ByteArray(32 * 1024)
+                        while (true) {
+                            val n = input.readAvailable(tmp, 0, tmp.size)
+                            if (n < 0) break
+                            if (total + n > maxBodyBytes) return@withTimeout null
+                            chunks += tmp.copyOf(n)
+                            total += n
+                        }
+                        val merged = ByteArray(total)
+                        var offset = 0
+                        for (c in chunks) {
+                            c.copyInto(merged, offset)
+                            offset += c.size
+                        }
+                        merged
+                    }
+                    RawHttpResponse(statusCode, headers, bodyBytes)
+                } finally {
+                    runCatching { socket.close() }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            null
+        } finally {
+            runCatching { selector.close() }
+        }
+    }
+}

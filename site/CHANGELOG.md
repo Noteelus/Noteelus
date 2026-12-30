@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.344] - 2026-12-30
+- **LAN Comic Library streaming**: host an external Comic Library over local Wi-Fi/LAN with a 6-digit access code so iPad, Android, and secondary desktop devices can browse covers and stream pages even when the hard drive is attached to another machine.
+- **Multi-language comic metadata lookup and batch enrichment**: automatically adapts metadata sources to the app language (BnF SRU, Apple Books, Google Books, MangaDex, localized Wikipedia, Open Library, Jikan), adds an auto-enrich toggle, cleans torrent/pack naming noise, normalizes macOS NFD titles, and protects user titles/series from bad overrides.
+- **Multimodal comic semantic search and full Drive sync**: indexes comic series and standalone albums by story/theme and artwork style (with optional interior pages), adds change-aware auto re-indexing, debounces comic Drive syncs, syncs semantic vectors incrementally and on cancel, and pulls reading progress, metadata, external catalog, and semantic vectors immediately on opening Library.
+- **Redesigned Continue Reading and Library polish**: infinite GPU-accelerated Material 3 Continue Reading carousel with persistent selection and collapsible hidden-items list, standalone album hero detail view, keyboard navigation in the desktop reader, comic search in Quick Open (`⌘P`), refined 3D collector folder tiles showing more cover artwork, duplicate detector, and preserving read status when returning to page 1.
+- **Synced manual Explorer order**: custom folder and note ordering in the Explorer now synchronizes across devices via Google Drive.
+
 ## [1.0.325] - 2026-12-30
 - Automatic Google Drive comic catalog sync: synced catalogs now run automatically on startup, app resume, periodic sync, and when opening the Comic Library, with isolated post-sync callbacks and error diagnostics so external libraries appear reliably across iPad, Android, Desktop, and Web.
 - Fixed offline comic cover hover rendering: replaced translucent cover alpha (which let drop shadows bleed through) with opaque desaturated covers, subtle offline elevation, and neutral muted hover borders across the Library and Series Detail views.

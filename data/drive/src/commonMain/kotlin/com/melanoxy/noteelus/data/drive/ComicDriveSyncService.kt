@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS_CATALOG
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.drive.DriveException
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.decodeDeflateWire
 import com.melanoxy.noteelus.core.platform.encodeDeflateWire
@@ -17,6 +18,10 @@ import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRep
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStatesPayload
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicStateDtos
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -42,8 +47,36 @@ class ComicDriveSyncService(
     private val database: NoteeDatabase,
     private val repository: ComicStateRepository,
     private val catalogBridge: ComicCatalogSyncBridge? = null,
+    private val scope: CoroutineScope? = null,
+    private val debounceMillis: Long = 2_500L,
 ) {
     private val mutex = Mutex()
+    private var scheduledJob: Job? = null
+
+    /**
+     * Schedules a debounced Drive sync when a coroutine [scope] is attached, coalescing burst
+     * writes (e.g. rapid page turns or batch metadata enrichment) into a single upload.
+     */
+    fun scheduleSync() {
+        val targetScope = scope ?: return
+        scheduledJob?.cancel()
+        scheduledJob = targetScope.launch {
+            delay(debounceMillis)
+            try {
+                syncAllAccounts()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                    AppDiagnostics.recordError(
+                        tag = "ComicDriveSync",
+                        event = "scheduled_sync_failed",
+                        throwable = e,
+                    )
+                }
+            }
+        }
+    }
 
     suspend fun syncAllAccounts(): ComicDriveSyncOutcome = mutex.withLock {
         val signedInPairs = buildList<Pair<String, DriveAuth>> {
@@ -118,8 +151,11 @@ class ComicDriveSyncService(
                 synced++
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // Non-fatal: comic reading progress sync never blocks notes sync
+                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                    AppDiagnostics.recordError(tag = "ComicDriveSync", event = "state_sync_failed", throwable = e)
+                }
             }
 
             if (catalogBridge != null) {

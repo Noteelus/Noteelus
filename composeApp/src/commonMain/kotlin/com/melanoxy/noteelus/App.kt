@@ -173,6 +173,10 @@ fun App(
         val lanSpaceService = currentKoinScope().getOrNull<com.melanoxy.noteelus.data.lan.LanSpaceService>()
         // Eagerly resolve so directIncomingHandler is registered before any ViewModel mounts.
         currentKoinScope().getOrNull<com.melanoxy.noteelus.data.lan.LanDirectTransferService>()
+        val comicLanManager = currentKoinScope().getOrNull<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()
+        LaunchedEffect(comicLanManager) {
+            comicLanManager?.startFromPreferences()
+        }
         // Absent from a test's graph that does not need it: the app is then never locked
         val lockScope = currentKoinScope()
         val appLock = lockScope.getOrNull<AppLock>()

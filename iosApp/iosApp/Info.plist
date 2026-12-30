@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.342</string>
+	<string>1.0.344</string>
 	<key>CFBundleVersion</key>
-	<string>343</string>
+	<string>345</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -347,6 +347,13 @@
 	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Noteelus saves the pictures and videos you share from a note to your photo library.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Noteelus uses the local network to connect to your comic library hosted on another device on the same Wi-Fi.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

@@ -246,6 +246,20 @@ actual fun platformModule() = module {
         )
     }
     single<LanWebShare> { LanWebShareServer() }
+    single<com.melanoxy.noteelus.data.lan.ComicLanHost> {
+        if (System.getProperty(LAN_SWITCH) == "off" || System.getProperty(DRIVE_SWITCH) == "off") {
+            com.melanoxy.noteelus.data.lan.UnavailableComicLanHost
+        } else {
+            com.melanoxy.noteelus.data.lan.ComicLanServer()
+        }
+    }
+    single<com.melanoxy.noteelus.data.lan.ComicLanClient> {
+        if (System.getProperty(LAN_SWITCH) == "off" || System.getProperty(DRIVE_SWITCH) == "off") {
+            com.melanoxy.noteelus.data.lan.UnavailableComicLanClient
+        } else {
+            com.melanoxy.noteelus.data.lan.ComicLanHttpClient()
+        }
+    }
     single<LanTransport> {
         if (System.getProperty(LAN_SWITCH) == "off" || System.getProperty(DRIVE_SWITCH) == "off") {
             UnavailableLanTransport

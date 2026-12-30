@@ -32,11 +32,125 @@ enum class ComicLookupProvider(val badgeLabel: String) {
     BNF("BnF"),
     APPLE_BOOKS("Apple Books"),
     MANGADEX("MangaDex"),
+    WIKIPEDIA("Wikipedia"),
     WIKIPEDIA_FR("Wikipédia FR"),
     WIKIPEDIA_EN("Wikipédia EN"),
     GOOGLE_BOOKS("Google Books"),
     JIKAN("MyAnimeList"),
     OPEN_LIBRARY("Open Library"),
+}
+
+private val ISO_LANG_REGEX = Regex("""^[a-z]{2}$""")
+
+/**
+ * Extracts a lowercase 2-letter ISO-639-1 language code from a BCP-47 locale tag
+ * (e.g. `"fr-FR"` -> `"fr"`, `"pt_BR"` -> `"pt"`), defaulting to `"en"`.
+ */
+fun resolveComicLookupLanguage(localeTag: String?): String {
+    val primary = localeTag
+        ?.trim()
+        ?.replace('_', '-')
+        ?.substringBefore('-')
+        ?.lowercase()
+        .orEmpty()
+    return if (ISO_LANG_REGEX.matches(primary)) primary else "en"
+}
+
+private data class ComicLookupLocaleConfig(
+    val langIso: String,
+    val useBnf: Boolean,
+    val appleCountry: String,
+    val wikiHost: String,
+    val wikiProvider: ComicLookupProvider,
+    val wikiSearchKeyword: String,
+    val mangaDexLangs: List<String>,
+    val googleLangRestrict: String?,
+)
+
+private fun localeConfigFor(langIso: String): ComicLookupLocaleConfig {
+    val normalized = resolveComicLookupLanguage(langIso)
+    return when (normalized) {
+        "fr" -> ComicLookupLocaleConfig(
+            langIso = "fr",
+            useBnf = true,
+            appleCountry = "fr",
+            wikiHost = "fr.wikipedia.org",
+            wikiProvider = ComicLookupProvider.WIKIPEDIA_FR,
+            wikiSearchKeyword = "bande dessinée",
+            mangaDexLangs = listOf("fr", "en"),
+            googleLangRestrict = null,
+        )
+        "en" -> ComicLookupLocaleConfig(
+            langIso = "en",
+            useBnf = false,
+            appleCountry = "us",
+            wikiHost = "en.wikipedia.org",
+            wikiProvider = ComicLookupProvider.WIKIPEDIA_EN,
+            wikiSearchKeyword = "comic",
+            mangaDexLangs = listOf("en"),
+            googleLangRestrict = "en",
+        )
+        "es" -> ComicLookupLocaleConfig(
+            langIso = "es",
+            useBnf = false,
+            appleCountry = "es",
+            wikiHost = "es.wikipedia.org",
+            wikiProvider = ComicLookupProvider.WIKIPEDIA,
+            wikiSearchKeyword = "cómic",
+            mangaDexLangs = listOf("es", "es-la", "en"),
+            googleLangRestrict = "es",
+        )
+        "pt" -> ComicLookupLocaleConfig(
+            langIso = "pt",
+            useBnf = false,
+            appleCountry = "br",
+            wikiHost = "pt.wikipedia.org",
+            wikiProvider = ComicLookupProvider.WIKIPEDIA,
+            wikiSearchKeyword = "quadrinhos",
+            mangaDexLangs = listOf("pt-br", "pt", "en"),
+            googleLangRestrict = "pt",
+        )
+        "ru" -> ComicLookupLocaleConfig(
+            langIso = "ru",
+            useBnf = false,
+            appleCountry = "ru",
+            wikiHost = "ru.wikipedia.org",
+            wikiProvider = ComicLookupProvider.WIKIPEDIA,
+            wikiSearchKeyword = "комикс",
+            mangaDexLangs = listOf("ru", "en"),
+            googleLangRestrict = "ru",
+        )
+        "tr" -> ComicLookupLocaleConfig(
+            langIso = "tr",
+            useBnf = false,
+            appleCountry = "tr",
+            wikiHost = "tr.wikipedia.org",
+            wikiProvider = ComicLookupProvider.WIKIPEDIA,
+            wikiSearchKeyword = "çizgi roman",
+            mangaDexLangs = listOf("tr", "en"),
+            googleLangRestrict = "tr",
+        )
+        "zh" -> ComicLookupLocaleConfig(
+            langIso = "zh",
+            useBnf = false,
+            appleCountry = "cn",
+            wikiHost = "zh.wikipedia.org",
+            wikiProvider = ComicLookupProvider.WIKIPEDIA,
+            wikiSearchKeyword = "漫画",
+            mangaDexLangs = listOf("zh", "zh-hk", "en"),
+            googleLangRestrict = "zh",
+        )
+        else -> ComicLookupLocaleConfig(
+            langIso = normalized,
+            useBnf = false,
+            appleCountry = normalized,
+            wikiHost = "$normalized.wikipedia.org",
+            wikiProvider = ComicLookupProvider.WIKIPEDIA,
+            wikiSearchKeyword = "comic",
+            mangaDexLangs = listOf(normalized, "en"),
+            googleLangRestrict = normalized,
+        )
+    }
 }
 
 data class ComicMetadataCandidate(
@@ -114,91 +228,167 @@ private data class ProviderResult(
 
 class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
 
-    suspend fun searchFrench(
+    suspend fun search(
         rawQuery: String,
         seriesHint: String? = null,
         issueHint: String? = null,
+        languageIso: String = "fr",
     ): List<ComicMetadataCandidate> =
-        searchFrenchWithStatus(rawQuery, seriesHint, issueHint).candidates
+        searchWithStatus(rawQuery, seriesHint, issueHint, languageIso).candidates
 
-    suspend fun searchFrenchWithStatus(
+    suspend fun searchWithStatus(
         rawQuery: String,
         seriesHint: String? = null,
         issueHint: String? = null,
+        languageIso: String = "fr",
     ): ComicMetadataLookupResult {
         val cleanedQuery = normalizeLookupQuery(rawQuery)
         if (cleanedQuery.isEmpty()) return ComicMetadataLookupResult(emptyList(), hadAnyOnlineResponse = true)
         val wikiQuery = normalizeLookupQuery(
             seriesHint?.takeIf { it.isNotBlank() } ?: cleanedQuery,
         )
-
-        val (bnfRes, mangaDexRes, wikiRes) = coroutineScope {
-            val bnfDeferred = async { searchBnf(cleanedQuery) }
-            val mangaDeferred = async { searchMangaDex(wikiQuery.ifEmpty { cleanedQuery }) }
-            val wikiDeferred = async { searchWikipediaFr(wikiQuery.ifEmpty { cleanedQuery }) }
-            Triple(bnfDeferred.await(), mangaDeferred.await(), wikiDeferred.await())
-        }
-        val bnfHits = bnfRes.candidates
-        val mangaDexHits = mangaDexRes.candidates
-        val wikiHits = wikiRes.candidates
-        var anyOnline = bnfRes.reachedServer || mangaDexRes.reachedServer || wikiRes.reachedServer
-
-        // Cross-enrich summary-less BnF entries from matching Wikipedia FR intros.
-        var enrichedBnf = crossEnrichSummaries(bnfHits, wikiHits)
+        val cfg = localeConfigFor(languageIso)
+        val searchQuery = wikiQuery.ifEmpty { cleanedQuery }
 
         val combined = ArrayList<ComicMetadataCandidate>(MAX_CANDIDATES)
-        combined += enrichedBnf
-        combined += mangaDexHits
-        combined += wikiHits
+        var anyOnline: Boolean
 
-        val needsFallback = combined.size < 3 || combined.none { !it.summary.isNullOrBlank() }
-        if (needsFallback) {
-            val fallbackQuery = wikiQuery.ifEmpty { cleanedQuery }
-            val needsMangaFallback = mangaDexHits.isEmpty()
-            val batch = coroutineScope {
-                val appleDeferred = async { searchAppleBooks(fallbackQuery) }
-                val gbDeferred = async { searchGoogleBooks(fallbackQuery) }
-                val wikiEnDeferred = async { searchWikipediaEn(fallbackQuery) }
-                val olDeferred = async { searchOpenLibrary(cleanedQuery) }
-                val jikanDeferred = if (needsMangaFallback) async { searchJikan(fallbackQuery) } else null
+        if (cfg.useBnf) {
+            val (bnfRes, mangaDexRes, wikiRes) = coroutineScope {
+                val bnfDeferred = async { searchBnf(cleanedQuery) }
+                val mangaDeferred = async { searchMangaDex(searchQuery, cfg.mangaDexLangs, cfg.langIso) }
+                val wikiDeferred = async { searchWikipedia(searchQuery, cfg) }
+                Triple(bnfDeferred.await(), mangaDeferred.await(), wikiDeferred.await())
+            }
+            val bnfHits = bnfRes.candidates
+            val mangaDexHits = mangaDexRes.candidates
+            val wikiHits = wikiRes.candidates
+            anyOnline = bnfRes.reachedServer || mangaDexRes.reachedServer || wikiRes.reachedServer
+
+            // Cross-enrich summary-less BnF entries from matching Wikipedia FR intros.
+            val enrichedBnf = crossEnrichSummaries(bnfHits, wikiHits)
+            combined += enrichedBnf
+            combined += mangaDexHits
+            combined += wikiHits
+
+            val needsFallback = combined.size < 3 || combined.none { !it.summary.isNullOrBlank() }
+            if (needsFallback) {
+                val needsMangaFallback = mangaDexHits.isEmpty()
+                val batch = coroutineScope {
+                    val appleDeferred = async { searchAppleBooks(searchQuery, cfg.appleCountry, cfg.langIso) }
+                    val gbDeferred = async { searchGoogleBooks(searchQuery, cfg.googleLangRestrict) }
+                    val wikiEnDeferred = async { searchWikipediaEn(searchQuery) }
+                    val olDeferred = async { searchOpenLibrary(cleanedQuery) }
+                    val jikanDeferred = if (needsMangaFallback) async { searchJikan(searchQuery) } else null
+                    val appleRes = appleDeferred.await()
+                    val gbRes = gbDeferred.await()
+                    val wikiEnRes = wikiEnDeferred.await()
+                    val olRes = olDeferred.await()
+                    val jikanRes = jikanDeferred?.await()
+                    anyOnline = anyOnline ||
+                        appleRes.reachedServer ||
+                        gbRes.reachedServer ||
+                        wikiEnRes.reachedServer ||
+                        olRes.reachedServer ||
+                        (jikanRes?.reachedServer == true)
+                    FallbackBatch(
+                        appleBooks = appleRes.candidates,
+                        googleBooks = gbRes.candidates,
+                        wikiEn = wikiEnRes.candidates,
+                        openLibrary = olRes.candidates,
+                        jikan = jikanRes?.candidates.orEmpty(),
+                    )
+                }
+                if (batch.wikiEn.isNotEmpty() || batch.appleBooks.isNotEmpty()) {
+                    val reEnrichedBnf = crossEnrichSummaries(
+                        crossEnrichSummaries(enrichedBnf, batch.appleBooks),
+                        batch.wikiEn,
+                    )
+                    val reEnrichedGb = crossEnrichSummaries(batch.googleBooks, batch.wikiEn)
+                    combined.clear()
+                    combined += reEnrichedBnf
+                    combined += batch.appleBooks
+                    combined += mangaDexHits
+                    combined += wikiHits
+                    combined += reEnrichedGb
+                    combined += batch.wikiEn
+                    combined += batch.jikan
+                    combined += batch.openLibrary
+                } else {
+                    combined += batch.googleBooks
+                    combined += batch.jikan
+                    combined += batch.openLibrary
+                }
+            }
+        } else {
+            val primaryBatch = coroutineScope {
+                val wikiDeferred = async { searchWikipedia(searchQuery, cfg) }
+                val appleDeferred = async { searchAppleBooks(searchQuery, cfg.appleCountry, cfg.langIso) }
+                val gbDeferred = async { searchGoogleBooks(searchQuery, cfg.googleLangRestrict) }
+                val mangaDeferred = async { searchMangaDex(searchQuery, cfg.mangaDexLangs, cfg.langIso) }
+                val wikiRes = wikiDeferred.await()
                 val appleRes = appleDeferred.await()
                 val gbRes = gbDeferred.await()
-                val wikiEnRes = wikiEnDeferred.await()
-                val olRes = olDeferred.await()
-                val jikanRes = jikanDeferred?.await()
-                anyOnline = anyOnline ||
-                    appleRes.reachedServer ||
-                    gbRes.reachedServer ||
-                    wikiEnRes.reachedServer ||
-                    olRes.reachedServer ||
-                    (jikanRes?.reachedServer == true)
-                FallbackBatch(
-                    appleBooks = appleRes.candidates,
-                    googleBooks = gbRes.candidates,
-                    wikiEn = wikiEnRes.candidates,
-                    openLibrary = olRes.candidates,
-                    jikan = jikanRes?.candidates.orEmpty(),
+                val mangaRes = mangaDeferred.await()
+                PrimaryNonFrBatch(
+                    wiki = wikiRes,
+                    appleBooks = appleRes,
+                    googleBooks = gbRes,
+                    mangaDex = mangaRes,
                 )
             }
-            if (batch.wikiEn.isNotEmpty() || batch.appleBooks.isNotEmpty()) {
-                val reEnrichedBnf = crossEnrichSummaries(
-                    crossEnrichSummaries(enrichedBnf, batch.appleBooks),
-                    batch.wikiEn,
-                )
-                val reEnrichedGb = crossEnrichSummaries(batch.googleBooks, batch.wikiEn)
-                combined.clear()
-                combined += reEnrichedBnf
-                combined += batch.appleBooks
-                combined += mangaDexHits
-                combined += wikiHits
-                combined += reEnrichedGb
-                combined += batch.wikiEn
-                combined += batch.jikan
-                combined += batch.openLibrary
-            } else {
-                combined += batch.googleBooks
-                combined += batch.jikan
-                combined += batch.openLibrary
+            val wikiHits = primaryBatch.wiki.candidates
+            val appleHits = crossEnrichSummaries(primaryBatch.appleBooks.candidates, wikiHits)
+            val gbHits = crossEnrichSummaries(primaryBatch.googleBooks.candidates, wikiHits)
+            val mangaDexHits = primaryBatch.mangaDex.candidates
+            anyOnline = primaryBatch.wiki.reachedServer ||
+                primaryBatch.appleBooks.reachedServer ||
+                primaryBatch.googleBooks.reachedServer ||
+                primaryBatch.mangaDex.reachedServer
+
+            combined += appleHits
+            combined += gbHits
+            combined += mangaDexHits
+            combined += wikiHits
+
+            val needsFallback = combined.size < 3 || combined.none { !it.summary.isNullOrBlank() }
+            if (needsFallback) {
+                val needsWikiEnFallback = cfg.langIso != "en"
+                val needsMangaFallback = mangaDexHits.isEmpty()
+                val batch = coroutineScope {
+                    val wikiEnDeferred = if (needsWikiEnFallback) async { searchWikipediaEn(searchQuery) } else null
+                    val olDeferred = async { searchOpenLibrary(cleanedQuery) }
+                    val jikanDeferred = if (needsMangaFallback) async { searchJikan(searchQuery) } else null
+                    val wikiEnRes = wikiEnDeferred?.await()
+                    val olRes = olDeferred.await()
+                    val jikanRes = jikanDeferred?.await()
+                    anyOnline = anyOnline ||
+                        (wikiEnRes?.reachedServer == true) ||
+                        olRes.reachedServer ||
+                        (jikanRes?.reachedServer == true)
+                    FallbackBatch(
+                        appleBooks = emptyList(),
+                        googleBooks = emptyList(),
+                        wikiEn = wikiEnRes?.candidates.orEmpty(),
+                        openLibrary = olRes.candidates,
+                        jikan = jikanRes?.candidates.orEmpty(),
+                    )
+                }
+                if (batch.wikiEn.isNotEmpty()) {
+                    val reEnrichedApple = crossEnrichSummaries(appleHits, batch.wikiEn)
+                    val reEnrichedGb = crossEnrichSummaries(gbHits, batch.wikiEn)
+                    combined.clear()
+                    combined += reEnrichedApple
+                    combined += reEnrichedGb
+                    combined += mangaDexHits
+                    combined += wikiHits
+                    combined += batch.wikiEn
+                    combined += batch.jikan
+                    combined += batch.openLibrary
+                } else {
+                    combined += batch.jikan
+                    combined += batch.openLibrary
+                }
             }
         }
 
@@ -221,6 +411,20 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
         }
         return ComicMetadataLookupResult(deduped.values.toList(), hadAnyOnlineResponse = anyOnline)
     }
+
+    suspend fun searchFrench(
+        rawQuery: String,
+        seriesHint: String? = null,
+        issueHint: String? = null,
+    ): List<ComicMetadataCandidate> =
+        search(rawQuery, seriesHint, issueHint, languageIso = "fr")
+
+    suspend fun searchFrenchWithStatus(
+        rawQuery: String,
+        seriesHint: String? = null,
+        issueHint: String? = null,
+    ): ComicMetadataLookupResult =
+        searchWithStatus(rawQuery, seriesHint, issueHint, languageIso = "fr")
 
     private suspend fun searchBnf(query: String): ProviderResult {
         val safeCql = query.replace("\"", " ").replace(MULTI_SPACE_REGEX, " ").trim()
@@ -247,73 +451,77 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
         )
     }
 
-    private suspend fun searchMangaDex(query: String): ProviderResult {
+    private suspend fun searchMangaDex(
+        query: String,
+        preferredLangs: List<String> = listOf("fr", "en"),
+        defaultLangIso: String = "fr",
+    ): ProviderResult {
         val out = fetchOutcome(
             name = "mangadex_search",
             host = "api.mangadex.org",
             url = "https://api.mangadex.org/manga?title=${urlEncode(query)}&limit=5&includes[]=author&includes[]=artist&order[relevance]=desc",
         )
-        return ProviderResult(out.text?.let(::parseMangaDexJson).orEmpty(), reachedServer = out.reachedServer)
+        return ProviderResult(
+            out.text?.let { parseMangaDexJson(it, preferredLangs, defaultLangIso) }.orEmpty(),
+            reachedServer = out.reachedServer,
+        )
     }
 
-    private suspend fun searchWikipediaFr(query: String): ProviderResult {
+    private suspend fun searchWikipedia(query: String, cfg: ComicLookupLocaleConfig): ProviderResult {
+        val keywords = wikiComicKeywordsFor(cfg.langIso)
         val primaryOut = fetchOutcome(
-            name = "wikipedia_fr_search",
-            host = "fr.wikipedia.org",
-            url = "https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode("$query bande dessinée")}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
+            name = "wikipedia_${cfg.langIso}_search",
+            host = cfg.wikiHost,
+            url = "https://${cfg.wikiHost}/w/api.php?action=query&generator=search&gsrsearch=${urlEncode("$query ${cfg.wikiSearchKeyword}")}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
             headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
         )
-        val parsed = primaryOut.text?.let { parseWikipediaFrJson(it, query) }.orEmpty()
+        val parsed = primaryOut.text?.let {
+            parseWikipediaLocalizedJson(it, query, cfg.wikiProvider, cfg.langIso, keywords)
+        }.orEmpty()
         if (parsed.isNotEmpty()) return ProviderResult(parsed, reachedServer = true)
 
         val fallbackOut = fetchOutcome(
-            name = "wikipedia_fr_fallback",
-            host = "fr.wikipedia.org",
-            url = "https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode(query)}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
+            name = "wikipedia_${cfg.langIso}_fallback",
+            host = cfg.wikiHost,
+            url = "https://${cfg.wikiHost}/w/api.php?action=query&generator=search&gsrsearch=${urlEncode(query)}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
             headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
         )
         return ProviderResult(
-            fallbackOut.text?.let { parseWikipediaFrJson(it, query) }.orEmpty(),
+            fallbackOut.text?.let {
+                parseWikipediaLocalizedJson(it, query, cfg.wikiProvider, cfg.langIso, keywords)
+            }.orEmpty(),
             reachedServer = primaryOut.reachedServer || fallbackOut.reachedServer,
         )
     }
 
-    private suspend fun searchWikipediaEn(query: String): ProviderResult {
-        val primaryOut = fetchOutcome(
-            name = "wikipedia_en_search",
-            host = "en.wikipedia.org",
-            url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode("$query comic")}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
-            headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
-        )
-        val parsed = primaryOut.text?.let { parseWikipediaEnJson(it, query) }.orEmpty()
-        if (parsed.isNotEmpty()) return ProviderResult(parsed, reachedServer = true)
+    private suspend fun searchWikipediaEn(query: String): ProviderResult =
+        searchWikipedia(query, localeConfigFor("en"))
 
-        val fallbackOut = fetchOutcome(
-            name = "wikipedia_en_fallback",
-            host = "en.wikipedia.org",
-            url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode(query)}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
-            headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
-        )
-        return ProviderResult(
-            fallbackOut.text?.let { parseWikipediaEnJson(it, query) }.orEmpty(),
-            reachedServer = primaryOut.reachedServer || fallbackOut.reachedServer,
-        )
-    }
-
-    private suspend fun searchAppleBooks(query: String): ProviderResult {
+    private suspend fun searchAppleBooks(
+        query: String,
+        country: String = "fr",
+        languageIso: String = "fr",
+    ): ProviderResult {
         val out = fetchOutcome(
             name = "apple_books_search",
             host = "itunes.apple.com",
-            url = "https://itunes.apple.com/search?media=ebook&country=fr&limit=5&term=${urlEncode(query)}",
+            url = "https://itunes.apple.com/search?media=ebook&country=${urlEncode(country)}&limit=5&term=${urlEncode(query)}",
         )
-        return ProviderResult(out.text?.let(::parseAppleBooksJson).orEmpty(), reachedServer = out.reachedServer)
+        return ProviderResult(
+            out.text?.let { parseAppleBooksJson(it, languageIso) }.orEmpty(),
+            reachedServer = out.reachedServer,
+        )
     }
 
-    private suspend fun searchGoogleBooks(query: String): ProviderResult {
+    private suspend fun searchGoogleBooks(
+        query: String,
+        langRestrict: String? = null,
+    ): ProviderResult {
+        val langParam = langRestrict?.takeIf { it.isNotBlank() }?.let { "&langRestrict=${urlEncode(it)}" }.orEmpty()
         val out = fetchOutcome(
             name = "google_books_search",
             host = "www.googleapis.com",
-            url = "https://www.googleapis.com/books/v1/volumes?q=${urlEncode(query)}&maxResults=5&printType=books",
+            url = "https://www.googleapis.com/books/v1/volumes?q=${urlEncode(query)}&maxResults=5&printType=books$langParam",
         )
         return ProviderResult(out.text?.let(::parseGoogleBooksJson).orEmpty(), reachedServer = out.reachedServer)
     }
@@ -356,6 +564,13 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
     }
 }
 
+private data class PrimaryNonFrBatch(
+    val wiki: ProviderResult,
+    val appleBooks: ProviderResult,
+    val googleBooks: ProviderResult,
+    val mangaDex: ProviderResult,
+)
+
 private data class FallbackBatch(
     val appleBooks: List<ComicMetadataCandidate>,
     val googleBooks: List<ComicMetadataCandidate>,
@@ -367,6 +582,9 @@ private data class FallbackBatch(
 private val COMIC_EVIDENCE_KEYWORDS = listOf(
     "bd", "bande dessin", "manga", "comic", "graphic novel", "roman graphique",
     "superhero", "super-héros", "fumetti", "manhwa", "webtoon", "strip",
+    "cómic", "historieta", "tebeo", "quadrinhos", "banda desenhada",
+    "комикс", "манга", "çizgi roman", "漫画", "漫畫",
+    "novela gráfica", "romance gráfico",
 )
 
 private val BNF_CATALOG_NOISE_REGEX = Regex(
@@ -380,7 +598,7 @@ private val DISQUALIFIED_SUBJECT_REGEX = Regex(
 )
 
 private val WIKI_DISAMBIG_REGEX = Regex(
-    """\((?:homonymie|disambiguation)\)|peut d[eé]signer|peut faire r[eé]f[eé]rence|may refer to""",
+    """\((?:homonymie|disambiguation|desambiguación|desambiguação|значения|anlam ayrımı|消歧义)\)|peut d[eé]signer|peut faire r[eé]f[eé]rence|may refer to|puede referirse|pode se referir|может означать|şunları ifade edebilir|可以指""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -390,7 +608,7 @@ private val WIKI_PUBLISHER_REGEX = Regex(
 )
 
 private val WIKI_BIO_REGEX = Regex(
-    """\b(?:n[eé]e?\s+(?:le\s+\d|en\s+1[789]\d\d)|est un(?:e)?\s+(?:sc[eé]nariste|dessinat(?:eur|rice)|aut(?:eur|rice|eure)|[eé]crivain(?:e)?|act(?:eur|rice)|chanteu(?:r|se)|r[eé]alisat(?:eur|rice)|peintre|musicien(?:ne)?|homme politique)|is an?\s+(?:american|french|british|japanese|italian|belgian|canadian|spanish|german|australian)\s+(?:author|writer|cartoonist|artist|actor|actress|singer|director|politician|comics?))\b""",
+    """\b(?:n[eé]e?\s+(?:le\s+\d|en\s+1[789]\d\d)|est un(?:e)?\s+(?:sc[eé]nariste|dessinat(?:eur|rice)|aut(?:eur|rice|eure)|[eé]crivain(?:e)?|act(?:eur|rice)|chanteu(?:r|se)|r[eé]alisat(?:eur|rice)|peintre|musicien(?:ne)?|homme politique)|is an?\s+(?:american|french|british|japanese|italian|belgian|canadian|spanish|german|australian)\s+(?:author|writer|cartoonist|artist|actor|actress|singer|director|politician|comics?\s+(?:book\s+)?(?:artist|writer|creator|author|illustrator|penciller|inker|colorist|cartoonist)))\b""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -671,10 +889,39 @@ internal fun parseBnfSruXml(xml: String): List<ComicMetadataCandidate> {
 }
 
 // ---------------------------------------------------------------------------
-// MangaDex JSON parser (prefers FR titles, descriptions, and tags)
+// MangaDex JSON parser (prefers configured languages, falling back to EN)
 // ---------------------------------------------------------------------------
 
-internal fun parseMangaDexJson(rawJson: String): List<ComicMetadataCandidate> {
+private fun firstLocalizedValue(obj: JsonObject?, langs: List<String>): Pair<String, String>? {
+    if (obj == null) return null
+    for (lang in langs) {
+        val value = obj[lang]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        if (value != null) return lang to value
+    }
+    return null
+}
+
+private fun firstLocalizedTitle(
+    titlesObj: JsonObject?,
+    altTitles: JsonArray?,
+    langs: List<String>,
+): Pair<String, String>? {
+    for (lang in langs) {
+        val main = titlesObj?.get(lang)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        if (main != null) return lang to main
+        val alt = altTitles?.firstNotNullOfOrNull { entry ->
+            (entry as? JsonObject)?.get(lang)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        }
+        if (alt != null) return lang to alt
+    }
+    return null
+}
+
+internal fun parseMangaDexJson(
+    rawJson: String,
+    preferredLangs: List<String> = listOf("fr", "en"),
+    defaultLangIso: String = "fr",
+): List<ComicMetadataCandidate> {
     val root = runCatching { lookupJson.parseToJsonElement(rawJson).jsonObject }.getOrNull()
         ?: return emptyList()
     val data = root["data"]?.let { it as? JsonArray } ?: return emptyList()
@@ -685,23 +932,25 @@ internal fun parseMangaDexJson(rawJson: String): List<ComicMetadataCandidate> {
         val attrs = obj["attributes"] as? JsonObject ?: continue
 
         val titlesObj = attrs["title"] as? JsonObject
-        val frTitle = titlesObj?.get("fr")?.jsonPrimitive?.contentOrNull
-            ?: (attrs["altTitles"] as? JsonArray)?.firstNotNullOfOrNull { alt ->
-                (alt as? JsonObject)?.get("fr")?.jsonPrimitive?.contentOrNull
-            }
+        val altTitles = attrs["altTitles"] as? JsonArray
+        val preferredTitle = firstLocalizedTitle(titlesObj, altTitles, preferredLangs)
         val title = cleanText(
-            frTitle
+            preferredTitle?.second
                 ?: titlesObj?.get("en")?.jsonPrimitive?.contentOrNull
                 ?: titlesObj?.values?.firstOrNull()?.jsonPrimitive?.contentOrNull,
         ) ?: continue
 
         val descObj = attrs["description"] as? JsonObject
-        val rawDesc = descObj?.get("fr")?.jsonPrimitive?.contentOrNull
-            ?: descObj?.get("en")?.jsonPrimitive?.contentOrNull
-        val summary = rawDesc?.let {
+        val localizedDesc = firstLocalizedValue(descObj, preferredLangs)
+            ?: descObj?.get("en")?.jsonPrimitive?.contentOrNull?.let { "en" to it }
+        val summary = localizedDesc?.second?.let {
             val noMd = it.replace(MARKDOWN_LINK_REGEX, "$1")
             cleanText(noMd, maxChars = MAX_SUMMARY_CHARS)
         }
+        val matchedLang = (localizedDesc?.first ?: preferredTitle?.first)
+            ?.substringBefore('-')
+            ?.lowercase()
+            ?.takeIf { ISO_LANG_REGEX.matches(it) }
 
         val year = attrs["year"]?.jsonPrimitive?.intOrNull
         val genres = (attrs["tags"] as? JsonArray).orEmpty()
@@ -709,11 +958,9 @@ internal fun parseMangaDexJson(rawJson: String): List<ComicMetadataCandidate> {
                 val nameObj = (tagEl as? JsonObject)?.get("attributes")
                     ?.let { (it as? JsonObject)?.get("name") as? JsonObject }
                     ?: return@mapNotNull null
-                cleanText(
-                    nameObj["fr"]?.jsonPrimitive?.contentOrNull
-                        ?: nameObj["en"]?.jsonPrimitive?.contentOrNull,
-                    maxChars = 40,
-                )
+                val localizedTag = firstLocalizedValue(nameObj, preferredLangs)?.second
+                    ?: nameObj["en"]?.jsonPrimitive?.contentOrNull
+                cleanText(localizedTag, maxChars = 40)
             }
             .distinct()
             .take(3)
@@ -744,35 +991,46 @@ internal fun parseMangaDexJson(rawJson: String): List<ComicMetadataCandidate> {
             genre = genres,
             summary = summary,
             isManga = true,
-            languageIso = "fr",
+            languageIso = matchedLang ?: defaultLangIso,
         )
     }
     return results
 }
 
 // ---------------------------------------------------------------------------
-// Wikipédia FR / EN JSON parsers
+// Localized Wikipédia JSON parsers
 // ---------------------------------------------------------------------------
 
+private fun wikiComicKeywordsFor(langIso: String): List<String> = when (langIso) {
+    "fr" -> listOf("bande dessinée", "manga", "comic", "manhwa", "album", "série", "scénaris", "dessin", "roman graphique")
+    "en" -> listOf("comic", "graphic novel", "manga", "manhwa", "bande dessinée", "illustrated", "written by", "drawn by", "superhero")
+    "es" -> listOf("cómic", "historieta", "tebeo", "manga", "manhwa", "novela gráfica", "guion", "dibujo", "comic")
+    "pt" -> listOf("quadrinhos", "banda desenhada", "manga", "mangá", "manhwa", "comic", "romance gráfico", "super-herói")
+    "ru" -> listOf("комикс", "манга", "манхва", "графический роман", "супергерой", "comic", "manga")
+    "tr" -> listOf("çizgi roman", "manga", "manhwa", "grafik roman", "süper kahraman", "comic")
+    "zh" -> listOf("漫画", "漫畫", "连环画", "連環畫", "图像小说", "圖像小說", "manga", "comic")
+    else -> listOf("comic", "graphic novel", "manga", "manhwa", "bande dessinée", "cómic", "quadrinhos", "комикс", "çizgi roman", "漫画")
+}
+
 internal fun parseWikipediaFrJson(rawJson: String, query: String): List<ComicMetadataCandidate> =
-    parseWikipediaJson(
+    parseWikipediaLocalizedJson(
         rawJson = rawJson,
         query = query,
         provider = ComicLookupProvider.WIKIPEDIA_FR,
         languageIso = "fr",
-        comicKeywords = listOf("bande dessinée", "manga", "comic", "manhwa", "album", "série", "scénaris", "dessin", "roman graphique"),
+        comicKeywords = wikiComicKeywordsFor("fr"),
     )
 
 internal fun parseWikipediaEnJson(rawJson: String, query: String): List<ComicMetadataCandidate> =
-    parseWikipediaJson(
+    parseWikipediaLocalizedJson(
         rawJson = rawJson,
         query = query,
         provider = ComicLookupProvider.WIKIPEDIA_EN,
         languageIso = "en",
-        comicKeywords = listOf("comic", "graphic novel", "manga", "manhwa", "bande dessinée", "illustrated", "written by", "drawn by", "superhero"),
+        comicKeywords = wikiComicKeywordsFor("en"),
     )
 
-private fun parseWikipediaJson(
+internal fun parseWikipediaLocalizedJson(
     rawJson: String,
     query: String,
     provider: ComicLookupProvider,
@@ -805,21 +1063,33 @@ private fun parseWikipediaJson(
                 series = title,
                 year = year,
                 summary = extract,
-                isManga = "manga" in extractLower,
+                isManga = "manga" in extractLower || "манга" in extractLower || "漫画" in extractLower || "漫畫" in extractLower,
                 languageIso = languageIso,
             )
         }
 }
 
 // ---------------------------------------------------------------------------
-// Apple Books FR JSON parser
+// Apple Books localized JSON parser
 // ---------------------------------------------------------------------------
 
-internal fun parseAppleBooksJson(rawJson: String): List<ComicMetadataCandidate> {
+private val GENERIC_BOOK_CATEGORIES = setOf(
+    "livres", "books", "libros", "livros", "книги", "kitaplar", "图书", "圖書",
+)
+
+internal fun parseAppleBooksJson(
+    rawJson: String,
+    languageIso: String = "fr",
+): List<ComicMetadataCandidate> {
     val root = runCatching { lookupJson.parseToJsonElement(rawJson).jsonObject }.getOrNull()
         ?: return emptyList()
     val items = root["results"] as? JsonArray ?: return emptyList()
-    val comicGenreKeywords = listOf("bd", "bande dessin", "manga", "comic", "graphic novel", "roman graphique")
+    val comicGenreKeywords = listOf(
+        "bd", "bande dessin", "manga", "comic", "graphic novel", "roman graphique",
+        "cómic", "historieta", "tebeo", "quadrinhos", "banda desenhada",
+        "комикс", "манга", "çizgi roman", "漫画", "漫畫",
+        "novela gráfica", "romance gráfico",
+    )
     return items.mapNotNull { el ->
         val obj = el as? JsonObject ?: return@mapNotNull null
         val rawGenres = (obj["genres"] as? JsonArray)
@@ -835,12 +1105,11 @@ internal fun parseAppleBooksJson(rawJson: String): List<ComicMetadataCandidate> 
         val writer = cleanText(obj["artistName"]?.jsonPrimitive?.contentOrNull, 120)
         val year = obj["releaseDate"]?.jsonPrimitive?.contentOrNull
             ?.let { YEAR_REGEX.find(it)?.value?.toIntOrNull() }
-        val specificGenres = rawGenres.filterNot { g ->
-            g.equals("Livres", ignoreCase = true) ||
-                g.equals("Books", ignoreCase = true) ||
-                g.equals("BD et mangas", ignoreCase = true)
+        val nonGenericGenres = rawGenres.filterNot { it.lowercase() in GENERIC_BOOK_CATEGORIES }
+        val specificGenres = nonGenericGenres.filterNot { g ->
+            g.equals("BD et mangas", ignoreCase = true)
         }
-        val genre = (specificGenres.ifEmpty { rawGenres.filterNot { it.equals("Livres", ignoreCase = true) || it.equals("Books", ignoreCase = true) } })
+        val genre = (specificGenres.ifEmpty { nonGenericGenres })
             .take(3)
             .joinToString(", ")
             .takeIf { it.isNotEmpty() }
@@ -854,8 +1123,8 @@ internal fun parseAppleBooksJson(rawJson: String): List<ComicMetadataCandidate> 
             year = year,
             genre = genre,
             summary = summary,
-            isManga = "manga" in combined,
-            languageIso = "fr",
+            isManga = "manga" in combined || "манга" in combined || "漫画" in combined || "漫畫" in combined,
+            languageIso = languageIso,
         )
     }
 }

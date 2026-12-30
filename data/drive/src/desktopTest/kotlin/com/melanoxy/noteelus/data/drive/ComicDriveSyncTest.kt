@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -237,5 +238,65 @@ class ComicDriveSyncTest {
         assertTrue(outBRemoved.localChanged)
         assertEquals(90_000L, bridgeB.appliedSources.first().deletedAtMillis)
         assertTrue(bridgeB.appliedSources.first().entries.isEmpty())
+    }
+
+    @Test
+    fun syncsFullMetadataAndIsReadAndCoalescesScheduledSyncs() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("reader@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+        dbB.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(10_000L))
+        val repoB = ComicStateRepository(dbB.comicReadingStateDao(), scopeB, clock = SteppingClock(20_000L))
+        val syncA = ComicDriveSyncService(auth, client, dbA, repoA, scope = scopeA, debounceMillis = 80L)
+        val syncB = ComicDriveSyncService(auth, client, dbB, repoB)
+
+        val key = "fp_111122223333444455556666"
+        repoA.updateProgress(key, currentPage = 47, pageCount = 48, isRead = true, bookmarks = listOf(12, 47))
+        repoA.updateMetadataOverrides(
+            storedName = key,
+            titleOverride = "Somewhere Within the Snow",
+            seriesOverride = "Blacksad",
+            issueNumberOverride = "1",
+            readingDirectionOverride = "LTR",
+            writerOverride = "Juan Díaz Canales",
+            pencillerOverride = "Juanjo Guarnido",
+            publisherOverride = "Dargaud",
+            yearOverride = 2000,
+            genreOverride = "Noir, Detective",
+            summaryOverride = "A noir investigation in 1950s New York.",
+            updateExtendedMetadata = true,
+        )
+
+        // Burst of scheduled syncs should coalesce and upload once after the debounce window
+        syncA.scheduleSync()
+        syncA.scheduleSync()
+        syncA.scheduleSync()
+        delay(350L)
+
+        val remoteFiles = client.listComicStateFiles(rootFolderId)
+        assertEquals(1, remoteFiles.size)
+
+        val outB = syncB.syncAllAccounts()
+        assertTrue(outB.localChanged)
+        val synced = dbB.comicReadingStateDao().getByStoredName(key)!!
+        assertTrue(synced.isRead)
+        assertEquals(47, synced.currentPage)
+        assertEquals(listOf(12, 47), decodeComicBookmarks(synced.bookmarksJson))
+        assertEquals("Juan Díaz Canales", synced.writerOverride)
+        assertEquals("Juanjo Guarnido", synced.pencillerOverride)
+        assertEquals("Dargaud", synced.publisherOverride)
+        assertEquals(2000, synced.yearOverride)
+        assertEquals("Noir, Detective", synced.genreOverride)
+        assertEquals("A noir investigation in 1950s New York.", synced.summaryOverride)
     }
 }

@@ -389,4 +389,97 @@ class ComicMetadataLookupServiceTest {
         assertEquals(null, bnf.publisher)
         assertEquals(2022, bnf.year)
     }
+
+    @Test
+    fun resolvesComicLookupLanguageFromLocaleTag() {
+        assertEquals("fr", resolveComicLookupLanguage("fr-FR"))
+        assertEquals("en", resolveComicLookupLanguage("en-US"))
+        assertEquals("es", resolveComicLookupLanguage("es-MX"))
+        assertEquals("pt", resolveComicLookupLanguage("pt_BR"))
+        assertEquals("zh", resolveComicLookupLanguage("zh-CN"))
+        assertEquals("en", resolveComicLookupLanguage(null))
+        assertEquals("en", resolveComicLookupLanguage("   "))
+    }
+
+    @Test
+    fun searchesEnglishSourcesWithoutBnf() = runTest {
+        val fetcher = FakeApiFetcher { req ->
+            when (req.host) {
+                "en.wikipedia.org" -> NoteeApiFetch.Answer(
+                    """
+                    {"query":{"pages":{"1":{"index":1,"title":"Watchmen","extract":"Watchmen is an American comic book maxiseries by Alan Moore and Dave Gibbons (1986)."}}}}
+                    """.trimIndent(),
+                )
+                "itunes.apple.com" -> NoteeApiFetch.Answer(
+                    """
+                    {"resultCount":1,"results":[{"trackName":"Watchmen","artistName":"Alan Moore","genres":["Comics & Graphic Novels","Books"],"releaseDate":"1987-01-01T00:00:00Z","description":"A graphic novel set in an alternate 1985."}]}
+                    """.trimIndent(),
+                )
+                "www.googleapis.com" -> NoteeApiFetch.Answer(
+                    """
+                    {"items":[{"volumeInfo":{"title":"Watchmen","authors":["Alan Moore"],"publisher":"DC Comics","publishedDate":"1987","categories":["Comics & Graphic Novels"],"description":"Graphic novel classic.","language":"en"}}]}
+                    """.trimIndent(),
+                )
+                "api.mangadex.org" -> NoteeApiFetch.Answer(
+                    """
+                    {"data":[{"attributes":{"title":{"en":"Watchmen Manga"},"altTitles":[{"fr":"Watchmen FR"}],"description":{"en":"English synopsis","fr":"Synopsis français"},"year":1987,"tags":[{"attributes":{"name":{"en":"Action","fr":"Action FR"}}}]},"relationships":[]}]}
+                    """.trimIndent(),
+                )
+                else -> NoteeApiFetch.NoAnswer
+            }
+        }
+
+        val results = ComicMetadataLookupService(fetcher).search("Watchmen", languageIso = "en")
+        assertTrue(fetcher.requests.none { it.host == "catalogue.bnf.fr" })
+        val appleReq = fetcher.requests.first { it.host == "itunes.apple.com" }
+        assertTrue("country=us" in appleReq.url)
+        val gbReq = fetcher.requests.first { it.host == "www.googleapis.com" }
+        assertTrue("langRestrict=en" in gbReq.url)
+        assertTrue(fetcher.requests.any { it.host == "en.wikipedia.org" })
+
+        val md = results.first { it.provider == ComicLookupProvider.MANGADEX }
+        assertEquals("Watchmen Manga", md.title)
+        assertEquals("English synopsis", md.summary)
+        assertEquals("en", md.languageIso)
+        assertTrue(results.any { it.provider == ComicLookupProvider.WIKIPEDIA_EN && it.languageIso == "en" })
+    }
+
+    @Test
+    fun searchesSpanishSourcesWithoutBnf() = runTest {
+        val fetcher = FakeApiFetcher { req ->
+            when (req.host) {
+                "es.wikipedia.org" -> NoteeApiFetch.Answer(
+                    """
+                    {"query":{"pages":{"1":{"index":1,"title":"Blacksad","extract":"Blacksad es una serie de historieta española creada en 2000 por Juan Díaz Canales."}}}}
+                    """.trimIndent(),
+                )
+                "itunes.apple.com" -> NoteeApiFetch.Answer(
+                    """
+                    {"resultCount":1,"results":[{"trackName":"Blacksad","artistName":"Juan Díaz Canales","genres":["Cómics y novelas gráficas","Libros"],"releaseDate":"2000-11-01T00:00:00Z","description":"Una serie de cómic noir."}]}
+                    """.trimIndent(),
+                )
+                "www.googleapis.com" -> NoteeApiFetch.Answer(
+                    """
+                    {"items":[{"volumeInfo":{"title":"Blacksad","authors":["Juan Díaz Canales"],"publisher":"Norma Editorial","publishedDate":"2000","categories":["Cómics"],"description":"Novela gráfica noir.","language":"es"}}]}
+                    """.trimIndent(),
+                )
+                "api.mangadex.org" -> NoteeApiFetch.Answer("""{"data":[]}""")
+                else -> NoteeApiFetch.NoAnswer
+            }
+        }
+
+        val results = ComicMetadataLookupService(fetcher).search("Blacksad", languageIso = "es")
+        assertTrue(fetcher.requests.none { it.host == "catalogue.bnf.fr" })
+        val appleReq = fetcher.requests.first { it.host == "itunes.apple.com" }
+        assertTrue("country=es" in appleReq.url)
+        val gbReq = fetcher.requests.first { it.host == "www.googleapis.com" }
+        assertTrue("langRestrict=es" in gbReq.url)
+        assertTrue(fetcher.requests.any { it.host == "es.wikipedia.org" })
+
+        val wiki = results.first { it.provider == ComicLookupProvider.WIKIPEDIA }
+        assertEquals("es", wiki.languageIso)
+        assertEquals("Blacksad", wiki.title)
+        val apple = results.first { it.provider == ComicLookupProvider.APPLE_BOOKS }
+        assertEquals("es", apple.languageIso)
+    }
 }

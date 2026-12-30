@@ -22,6 +22,10 @@ import com.melanoxy.noteelus.data.drive.CloudComicEntryDto
 import com.melanoxy.noteelus.data.drive.CloudComicMetadataDto
 import com.melanoxy.noteelus.data.drive.CloudComicSourceCatalogDto
 import com.melanoxy.noteelus.data.drive.ComicCatalogSyncBridge
+import com.melanoxy.noteelus.data.lan.ComicLanCatalogPayload
+import com.melanoxy.noteelus.data.lan.ComicLanEntryDto
+import com.melanoxy.noteelus.data.lan.ComicLanMetadataDto
+import com.melanoxy.noteelus.data.lan.ComicLanSourceDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -235,6 +239,7 @@ class ComicExternalLibraryStore(
     private val scope: CoroutineScope? = null,
     private val onMigrateComicKey: (suspend (oldKey: String, newKey: String) -> Unit)? = null,
     private val onCatalogChanged: (() -> Unit)? = null,
+    private val onLocalSourcesChanged: (() -> Unit)? = null,
 ) : ComicCatalogSyncBridge {
     private val mutex = Mutex()
     private val scanControlMutex = Mutex()
@@ -252,6 +257,8 @@ class ComicExternalLibraryStore(
     private var localEntries: List<ComicExternalIndexEntry> = emptyList()
     // Cloud-anchored catalog synced via Google Drive (`comics-catalog.json`)
     private var cloudCatalogSources: List<CloudComicSourceCatalogDto> = emptyList()
+    // Ephemeral LAN-served catalog from a connected peer host (e.g., Mac with external drive)
+    private var lanRemoteCatalog: ComicLanCatalogPayload? = null
     private var removedTombstones: Map<String, Long> = emptyMap()
     private var syncedCatalogHash: String? = null
     private var localCatalogDirty = false
@@ -261,6 +268,9 @@ class ComicExternalLibraryStore(
 
     private val _entries = MutableStateFlow<List<ComicExternalIndexEntry>>(emptyList())
     val entries: StateFlow<List<ComicExternalIndexEntry>> = _entries.asStateFlow()
+
+    private val _lanAvailableKeys = MutableStateFlow<Set<String>>(emptySet())
+    val lanAvailableKeys: StateFlow<Set<String>> = _lanAvailableKeys.asStateFlow()
 
     private val _coverPaths = MutableStateFlow<Map<String, String>>(emptyMap())
     val coverPaths: StateFlow<Map<String, String>> = _coverPaths.asStateFlow()
@@ -310,17 +320,75 @@ class ComicExternalLibraryStore(
                 localFpKeys += e.key
             }
         }
-        val combinedSources = ArrayList<ComicExternalSource>(localSources.size + cloudCatalogSources.size)
-        val combinedEntries = ArrayList<ComicExternalIndexEntry>(localEntries.size)
+        val combinedSources = ArrayList<ComicExternalSource>(
+            localSources.size + (lanRemoteCatalog?.sources?.size ?: 0) + cloudCatalogSources.size,
+        )
+        val combinedEntries = ArrayList<ComicExternalIndexEntry>(
+            localEntries.size + (lanRemoteCatalog?.entries?.size ?: 0),
+        )
         combinedSources.addAll(localSources)
         combinedEntries.addAll(localEntries)
 
+        val lanIds = HashSet<String>()
+        val lanFpKeys = HashSet<String>()
+        val remote = lanRemoteCatalog
+        if (remote != null && remote.sources.isNotEmpty() && remote.entries.isNotEmpty()) {
+            val entriesBySrc = remote.entries.groupBy { it.sourceId }
+            val activeLanKeys = HashSet<String>(remote.entries.size)
+            for (ls in remote.sources) {
+                val srcEntries = entriesBySrc[ls.id].orEmpty()
+                if (srcEntries.isEmpty()) continue
+                for (le in srcEntries) {
+                    activeLanKeys += le.key
+                }
+                if (ls.id in localIds) continue
+                val overlapsLocal = srcEntries.any {
+                    it.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) && it.key in localFpKeys
+                }
+                if (overlapsLocal) continue
+                lanIds += ls.id
+                combinedSources += ComicExternalSource(
+                    id = ls.id,
+                    displayName = ls.displayName,
+                    path = "",
+                    addedAtMillis = ls.updatedAtMillis,
+                    lastScannedAtMillis = ls.updatedAtMillis,
+                    itemCount = srcEntries.size,
+                    isAccessible = true,
+                    isCloudSynced = false,
+                    isLanRemote = true,
+                )
+                for (le in srcEntries) {
+                    if (le.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) lanFpKeys += le.key
+                    combinedEntries += ComicExternalIndexEntry(
+                        key = le.key,
+                        sourceId = ls.id,
+                        relativePath = le.relativePath,
+                        uriOrPath = "",
+                        fileName = le.fileName,
+                        formatName = le.formatName,
+                        sizeBytes = le.sizeBytes,
+                        lastModifiedMillis = le.lastModifiedMillis,
+                        pageCount = le.pageCount,
+                        metadata = le.metadata?.toExternalMetadataDto(),
+                        parentFolderName = parentFolderNameOfRelativePath(le.relativePath),
+                        infoFailed = false,
+                        coverFailed = false,
+                    )
+                }
+            }
+            _lanAvailableKeys.value = activeLanKeys
+        } else {
+            _lanAvailableKeys.value = emptySet()
+        }
+
         for (cloud in cloudCatalogSources) {
             if (cloud.deletedAtMillis != null || cloud.entries.isEmpty()) continue
-            if (cloud.sourceId in localIds) continue
+            if (cloud.sourceId in localIds || cloud.sourceId in lanIds) continue
             if (cloud.sourceId in removedTombstones) continue
             val overlapsLocal = cloud.entries.any {
-                it.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) && it.key in localFpKeys
+                it.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) &&
+                    (it.key in localFpKeys || it.key in lanFpKeys)
             }
             if (overlapsLocal) continue
             combinedSources += ComicExternalSource(
@@ -362,6 +430,79 @@ class ComicExternalLibraryStore(
         _sources.value = combinedSources
         _entries.value = combinedEntries
         _coverPaths.value = covers
+        onLocalSourcesChanged?.invoke()
+    }
+
+    suspend fun setLanRemoteCatalog(catalog: ComicLanCatalogPayload?) = mutex.withLock {
+        loadCachedLocked()
+        lanRemoteCatalog = catalog
+        publishCombinedStateLocked()
+    }
+
+    fun exportAccessibleLanCatalog(serverName: String, serverId: String): ComicLanCatalogPayload {
+        val accessibleSources = localSources.filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
+        if (accessibleSources.isEmpty()) {
+            return ComicLanCatalogPayload(serverName = serverName, serverId = serverId, etag = "empty")
+        }
+        val entriesBySrc = localEntries.groupBy { it.sourceId }
+        val sourcesDto = ArrayList<ComicLanSourceDto>(accessibleSources.size)
+        val entriesDto = ArrayList<ComicLanEntryDto>(localEntries.size)
+        var maxUpdated = 0L
+        for (src in accessibleSources) {
+            val sEntries = entriesBySrc[src.id].orEmpty()
+            if (sEntries.isEmpty()) continue
+            val ts = maxOf(src.lastScannedAtMillis, src.addedAtMillis)
+            if (ts > maxUpdated) maxUpdated = ts
+            sourcesDto += ComicLanSourceDto(
+                id = src.id,
+                displayName = src.displayName,
+                itemCount = sEntries.size,
+                updatedAtMillis = ts,
+            )
+            for (e in sEntries) {
+                entriesDto += ComicLanEntryDto(
+                    key = e.key,
+                    sourceId = src.id,
+                    relativePath = e.relativePath,
+                    fileName = e.fileName,
+                    formatName = e.formatName,
+                    sizeBytes = e.sizeBytes,
+                    lastModifiedMillis = e.lastModifiedMillis,
+                    pageCount = e.pageCount,
+                    metadata = e.metadata?.toLanMetadataDto(),
+                )
+            }
+        }
+        entriesDto.sortWith(compareBy<ComicLanEntryDto> { it.sourceId }.thenBy { it.relativePath }.thenBy { it.key })
+        val sig = buildString(entriesDto.size * 24 + 64) {
+            append(serverId).append('|').append(maxUpdated).append('|').append(entriesDto.size)
+            for (e in entriesDto) {
+                append('|').append(e.key).append(':').append(e.lastModifiedMillis).append(':').append(e.pageCount)
+            }
+        }
+        return ComicLanCatalogPayload(
+            serverName = serverName,
+            serverId = serverId,
+            etag = sha256Hex(sig).take(24),
+            updatedAtMillis = maxUpdated,
+            sources = sourcesDto,
+            entries = entriesDto,
+        )
+    }
+
+    fun findAccessibleLocalEntry(comicKey: String): Pair<ComicExternalIndexEntry, ComicExternalSource>? {
+        val accessibleById = localSources
+            .filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
+            .associateBy { it.id }
+        val entry = localEntries.firstOrNull { it.key == comicKey && it.sourceId in accessibleById }
+            ?: return null
+        val source = accessibleById[entry.sourceId] ?: return null
+        return entry to source
+    }
+
+    fun registerCachedCoverPath(comicKey: String, path: String) {
+        if (_coverPaths.value[comicKey] == path) return
+        _coverPaths.value = _coverPaths.value + (comicKey to path)
     }
 
     private fun canonicalCloudSourceIdForLocal(
@@ -1424,6 +1565,44 @@ class ComicExternalLibraryStore(
 }
 
 private fun ComicExternalMetadataDto.toCloudMetadataDto(): CloudComicMetadataDto = CloudComicMetadataDto(
+    title = title,
+    series = series,
+    number = number,
+    volume = volume,
+    count = count,
+    summary = summary,
+    writer = writer,
+    penciller = penciller,
+    inker = inker,
+    colorist = colorist,
+    publisher = publisher,
+    year = year,
+    genre = genre,
+    languageIso = languageIso,
+    manga = manga,
+    pageCount = pageCount,
+)
+
+private fun ComicExternalMetadataDto.toLanMetadataDto(): ComicLanMetadataDto = ComicLanMetadataDto(
+    title = title,
+    series = series,
+    number = number,
+    volume = volume,
+    count = count,
+    summary = summary,
+    writer = writer,
+    penciller = penciller,
+    inker = inker,
+    colorist = colorist,
+    publisher = publisher,
+    year = year,
+    genre = genre,
+    languageIso = languageIso,
+    manga = manga,
+    pageCount = pageCount,
+)
+
+private fun ComicLanMetadataDto.toExternalMetadataDto(): ComicExternalMetadataDto = ComicExternalMetadataDto(
     title = title,
     series = series,
     number = number,

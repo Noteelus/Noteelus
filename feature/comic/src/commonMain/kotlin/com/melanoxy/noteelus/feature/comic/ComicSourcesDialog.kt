@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,6 +61,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRi
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Link
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Refresh
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -110,6 +112,32 @@ import com.melanoxy.noteelus.data.search.semantic.ComicSemanticStats
 import com.melanoxy.noteelus.data.search.semantic.SemanticSettingsSnapshot
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_cloud_catalog_subtitle
+import com.melanoxy.noteelus.core.resources.comic_sources_lan_remote_subtitle
+import com.melanoxy.noteelus.core.resources.comic_lan_client_code_hint
+import com.melanoxy.noteelus.core.resources.comic_lan_client_connect
+import com.melanoxy.noteelus.core.resources.comic_lan_client_connected
+import com.melanoxy.noteelus.core.resources.comic_lan_client_connecting
+import com.melanoxy.noteelus.core.resources.comic_lan_client_disconnect
+import com.melanoxy.noteelus.core.resources.comic_lan_client_forget
+import com.melanoxy.noteelus.core.resources.comic_lan_client_host_hint
+import com.melanoxy.noteelus.core.resources.comic_lan_client_offline
+import com.melanoxy.noteelus.core.resources.comic_lan_client_reconnect
+import com.melanoxy.noteelus.core.resources.comic_lan_client_refresh
+import com.melanoxy.noteelus.core.resources.comic_lan_client_title
+import com.melanoxy.noteelus.core.resources.comic_lan_err_invalid_address
+import com.melanoxy.noteelus.core.resources.comic_lan_err_rate_limited
+import com.melanoxy.noteelus.core.resources.comic_lan_err_unreachable
+import com.melanoxy.noteelus.core.resources.comic_lan_err_wrong_code
+import com.melanoxy.noteelus.core.resources.comic_lan_host_address
+import com.melanoxy.noteelus.core.resources.comic_lan_host_code
+import com.melanoxy.noteelus.core.resources.comic_lan_host_regenerate_code
+import com.melanoxy.noteelus.core.resources.comic_lan_host_running
+import com.melanoxy.noteelus.core.resources.comic_lan_host_toggle
+import com.melanoxy.noteelus.core.resources.comic_lan_host_waiting_folder
+import com.melanoxy.noteelus.core.resources.comic_lan_section_hint
+import com.melanoxy.noteelus.core.resources.comic_lan_section_title
+import com.melanoxy.noteelus.data.lan.ComicLanEndpoint
+import com.melanoxy.noteelus.data.lan.ComicLanServerState
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
 import com.melanoxy.noteelus.core.resources.comic_sources_folders_section_hint
 import com.melanoxy.noteelus.core.resources.comic_sources_folders_section_title
@@ -172,6 +200,17 @@ internal fun ComicSourcesDialog(
     onToggleAutoSemanticIndex: ((Boolean) -> Unit)? = null,
     onStartSemanticIndex: (() -> Unit)? = null,
     onStopSemanticIndex: (() -> Unit)? = null,
+    lanHostSupported: Boolean = false,
+    lanClientSupported: Boolean = false,
+    lanServerState: ComicLanServerState = ComicLanServerState(),
+    lanClientState: ComicLanClientState = ComicLanClientState.Disconnected,
+    lanSavedEndpoint: ComicLanEndpoint? = null,
+    onToggleLanServer: ((Boolean) -> Unit)? = null,
+    onRegenerateLanCode: (() -> Unit)? = null,
+    onConnectLan: ((String, String) -> Unit)? = null,
+    onReconnectLan: (() -> Unit)? = null,
+    onRefreshLan: (() -> Unit)? = null,
+    onDisconnectLan: ((forget: Boolean) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -411,6 +450,298 @@ internal fun ComicSourcesDialog(
                                                 fontSize = 11.5.sp,
                                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                             ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1b. Local Network (LAN) Comic Library distribution (Host + Client)
+                if (lanHostSupported || lanClientSupported) {
+                    val lanShape = RoundedCornerShape(12.dp)
+                    var hostInput by remember(lanSavedEndpoint?.host, lanSavedEndpoint?.port) {
+                        mutableStateOf(
+                            lanSavedEndpoint?.let { "${it.host}:${it.port}" }.orEmpty(),
+                        )
+                    }
+                    var codeInput by remember(lanSavedEndpoint?.accessCode) {
+                        mutableStateOf(lanSavedEndpoint?.accessCode.orEmpty())
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(lanShape)
+                            .background(colors.insetBg)
+                            .border(
+                                1.dp,
+                                if (lanServerState.isRunning || lanClientState is ComicLanClientState.Connected) {
+                                    colors.accent.copy(alpha = 0.45f)
+                                } else {
+                                    colors.cardBorder
+                                },
+                                lanShape,
+                            )
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(Res.string.comic_lan_section_title),
+                                color = colors.text,
+                                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_lan_section_hint),
+                                color = colors.textMuted,
+                                style = NoteeStyle().copy(fontSize = 11.5.sp),
+                            )
+                        }
+
+                        if (lanHostSupported && onToggleLanServer != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .toggleable(
+                                        value = lanServerState.isRunning,
+                                        role = Role.Switch,
+                                        onValueChange = onToggleLanServer,
+                                    )
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_lan_host_toggle),
+                                    color = colors.text,
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                SettingsSwitch(checked = lanServerState.isRunning)
+                            }
+                            if (lanServerState.isRunning) {
+                                val hostBoxShape = RoundedCornerShape(8.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(hostBoxShape)
+                                        .background(colors.cardBg)
+                                        .border(1.dp, colors.cardBorder, hostBoxShape)
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = if (lanServerState.itemCount > 0) {
+                                            stringResource(
+                                                Res.string.comic_lan_host_running,
+                                                lanServerState.itemCount,
+                                                lanServerState.sourceCount,
+                                            )
+                                        } else {
+                                            stringResource(Res.string.comic_lan_host_waiting_folder)
+                                        },
+                                        color = colors.accent,
+                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                    )
+                                    val addr = "${lanServerState.host ?: "127.0.0.1"}:${lanServerState.port}"
+                                    Text(
+                                        text = stringResource(Res.string.comic_lan_host_address, addr),
+                                        color = colors.text,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontFeatureSettings = "tnum"),
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.comic_lan_host_code, lanServerState.accessCode),
+                                            color = colors.text,
+                                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                        )
+                                        if (onRegenerateLanCode != null) {
+                                            TextButton(onClick = onRegenerateLanCode) {
+                                                Text(
+                                                    text = stringResource(Res.string.comic_lan_host_regenerate_code),
+                                                    color = colors.accent,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (lanClientSupported && onConnectLan != null) {
+                            if (lanHostSupported && onToggleLanServer != null) {
+                                HorizontalDivider(color = colors.dividerSoft)
+                            }
+                            Text(
+                                text = stringResource(Res.string.comic_lan_client_title),
+                                color = colors.text,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            when (val st = lanClientState) {
+                                is ComicLanClientState.Connected -> {
+                                    val name = st.serverName.ifBlank { "${st.endpoint.host}:${st.endpoint.port}" }
+                                    Text(
+                                        text = stringResource(Res.string.comic_lan_client_connected, name, st.itemCount),
+                                        color = colors.accent,
+                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (onRefreshLan != null) {
+                                            OutlinedButton(
+                                                onClick = onRefreshLan,
+                                                shape = RoundedCornerShape(CornerShapeInSize),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(Res.string.comic_lan_client_refresh),
+                                                    color = colors.text,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                                )
+                                            }
+                                        }
+                                        if (onDisconnectLan != null) {
+                                            OutlinedButton(
+                                                onClick = { onDisconnectLan(true) },
+                                                shape = RoundedCornerShape(CornerShapeInSize),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(Res.string.comic_lan_client_disconnect),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                is ComicLanClientState.Connecting -> {
+                                    Text(
+                                        text = stringResource(Res.string.comic_lan_client_connecting),
+                                        color = colors.accent,
+                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                                    )
+                                    LinearProgressIndicator(
+                                        color = colors.accent,
+                                        trackColor = colors.cardBorder,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                                else -> {
+                                    val saved = lanSavedEndpoint
+                                    if (st is ComicLanClientState.Error && st.savedAvailable && saved != null) {
+                                        Text(
+                                            text = stringResource(
+                                                Res.string.comic_lan_client_offline,
+                                                saved.serverName.ifBlank { "${saved.host}:${saved.port}" },
+                                            ),
+                                            color = colors.textMuted,
+                                            style = NoteeStyle().copy(fontSize = 11.5.sp),
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (onReconnectLan != null) {
+                                                OutlinedButton(
+                                                    onClick = onReconnectLan,
+                                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(Res.string.comic_lan_client_reconnect),
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                                    )
+                                                }
+                                            }
+                                            if (onDisconnectLan != null) {
+                                                TextButton(onClick = { onDisconnectLan(true) }) {
+                                                    Text(
+                                                        text = stringResource(Res.string.comic_lan_client_forget),
+                                                        color = colors.textMuted,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        style = NoteeStyle().copy(fontSize = 12.sp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        OutlinedTextField(
+                                            value = hostInput,
+                                            onValueChange = { hostInput = it },
+                                            singleLine = true,
+                                            placeholder = {
+                                                Text(
+                                                    text = stringResource(Res.string.comic_lan_client_host_hint),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = NoteeStyle().copy(fontSize = 11.5.sp),
+                                                )
+                                            },
+                                            textStyle = NoteeStyle().copy(fontSize = 12.sp, color = colors.text, fontFeatureSettings = "tnum"),
+                                            modifier = Modifier.weight(1.5f),
+                                        )
+                                        OutlinedTextField(
+                                            value = codeInput,
+                                            onValueChange = { next ->
+                                                codeInput = next.filter { it in '0'..'9' }.take(6)
+                                            },
+                                            singleLine = true,
+                                            placeholder = {
+                                                Text(
+                                                    text = stringResource(Res.string.comic_lan_client_code_hint),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = NoteeStyle().copy(fontSize = 11.5.sp),
+                                                )
+                                            },
+                                            textStyle = NoteeStyle().copy(fontSize = 12.sp, color = colors.text, fontFeatureSettings = "tnum"),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    if (st is ComicLanClientState.Error) {
+                                        val errRes = when (st.reason) {
+                                            ComicLanConnectError.WRONG_CODE -> Res.string.comic_lan_err_wrong_code
+                                            ComicLanConnectError.RATE_LIMITED -> Res.string.comic_lan_err_rate_limited
+                                            ComicLanConnectError.INVALID_ADDRESS -> Res.string.comic_lan_err_invalid_address
+                                            ComicLanConnectError.UNREACHABLE -> Res.string.comic_lan_err_unreachable
+                                        }
+                                        Text(
+                                            text = stringResource(errRes),
+                                            color = colors.error,
+                                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                                        )
+                                    }
+                                    Button(
+                                        onClick = { onConnectLan(hostInput, codeInput) },
+                                        enabled = hostInput.isNotBlank() && codeInput.length == 6,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.accent,
+                                            contentColor = colors.onAccent,
+                                        ),
+                                        shape = RoundedCornerShape(CornerShapeInSize),
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.comic_lan_client_connect),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                         )
                                     }
                                 }
@@ -1083,7 +1414,9 @@ private fun ComicSourceRow(
     val colors = Notee.colors
     val shape = RoundedCornerShape(10.dp)
     val isCloud = source.isCloudSynced
-    val borderColor = if (isCloud || source.isAccessible) colors.cardBorder else colors.error.copy(alpha = 0.5f)
+    val isLan = source.isLanRemote
+    val isRemote = isCloud || isLan
+    val borderColor = if (isRemote || source.isAccessible) colors.cardBorder else colors.error.copy(alpha = 0.5f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1100,12 +1433,13 @@ private fun ComicSourceRow(
         ) {
             Icon(
                 imageVector = when {
+                    isLan -> ActionbarIconPack.Link
                     isCloud -> ActionbarIconPack.Cloud
                     source.isAccessible -> ActionbarIconPack.Folder
                     else -> ActionbarIconPack.AlertTriangle
                 },
                 contentDescription = null,
-                tint = if (isCloud || source.isAccessible) colors.accent else colors.error,
+                tint = if (isRemote || source.isAccessible) colors.accent else colors.error,
                 modifier = Modifier.size(18.dp),
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -1117,14 +1451,18 @@ private fun ComicSourceRow(
                     style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
                 )
                 Text(
-                    text = if (isCloud) stringResource(Res.string.comic_sources_cloud_catalog_subtitle) else displayPath,
+                    text = when {
+                        isLan -> stringResource(Res.string.comic_sources_lan_remote_subtitle)
+                        isCloud -> stringResource(Res.string.comic_sources_cloud_catalog_subtitle)
+                        else -> displayPath
+                    },
                     color = colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(fontSize = 11.sp),
                 )
             }
-            val isInitialScanning = !isCloud && source.itemCount == 0 && source.lastScannedAtMillis == 0L && !enabled
+            val isInitialScanning = !isRemote && source.itemCount == 0 && source.lastScannedAtMillis == 0L && !enabled
             Text(
                 text = if (isInitialScanning) "…" else stringResource(Res.string.comic_sources_item_count, source.itemCount),
                 color = colors.textMuted,
@@ -1132,7 +1470,7 @@ private fun ComicSourceRow(
                 softWrap = false,
                 style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
             )
-            if (!isCloud) {
+            if (!isRemote) {
                 NoteeIconButton(
                     icon = ActionbarIconPack.Refresh,
                     onClick = { if (enabled) onRescan() },
@@ -1142,17 +1480,19 @@ private fun ComicSourceRow(
                     tint = if (enabled) colors.icon else colors.textHint,
                 )
             }
-            NoteeIconButton(
-                icon = ActionbarIconPack.Trash,
-                onClick = onRemove,
-                tooltip = Res.string.comic_sources_remove,
-                size = 32.dp,
-                iconSize = 16.dp,
-                tint = colors.error,
-            )
+            if (!isLan) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.Trash,
+                    onClick = onRemove,
+                    tooltip = Res.string.comic_sources_remove,
+                    size = 32.dp,
+                    iconSize = 16.dp,
+                    tint = colors.error,
+                )
+            }
         }
 
-        if (!isCloud && !source.isAccessible) {
+        if (!isRemote && !source.isAccessible) {
             Text(
                 text = stringResource(Res.string.comic_sources_unavailable),
                 color = colors.error,
