@@ -135,8 +135,17 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
             combined += searchOpenLibrary(cleanedQuery)
         }
 
+        val normalizedIssue = issueHint?.trim()?.trimStart('#', '0')?.takeIf { it.isNotEmpty() }
+        val ranked = if (normalizedIssue != null) {
+            combined.sortedByDescending { cand ->
+                cand.issueNumber?.trim()?.trimStart('#', '0') == normalizedIssue
+            }
+        } else {
+            combined
+        }
+
         val deduped = LinkedHashMap<String, ComicMetadataCandidate>()
-        for (candidate in combined) {
+        for (candidate in ranked) {
             val key = "${candidate.provider.name}|${candidate.title.lowercase()}|${candidate.issueNumber.orEmpty()}"
             if (key !in deduped) {
                 deduped[key] = candidate

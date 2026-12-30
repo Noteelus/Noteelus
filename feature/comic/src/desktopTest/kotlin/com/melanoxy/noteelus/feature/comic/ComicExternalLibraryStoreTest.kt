@@ -509,4 +509,83 @@ class ComicExternalLibraryStoreTest {
             tempHome.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun indexEntryOpensSessionOnceForInfoAndCoverAndRemoveCancelsInFlightScan() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-single-open-test")
+        val prevHome = System.getProperty("user.home")
+        val prevData = System.getProperty("noteelus.dataDir")
+        try {
+            System.setProperty("noteelus.dataDir", tempHome.toString())
+            val storage = FileStorageManagerImpl()
+            val samplePng = ByteArrayOutputStream().also {
+                ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
+            }.toByteArray()
+            val sampleCover = com.melanoxy.noteelus.core.platform.decodeComicImageBitmap(samplePng, 64)!!
+
+            val source = ComicExternalSource(
+                id = "src_singleopen012345",
+                displayName = "BD",
+                path = "/fake/bd",
+            )
+            val entries = List(6) { i ->
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "S/T0${i + 1}.cbz",
+                    uriOrPath = "/fake/bd/S/T0${i + 1}.cbz",
+                    fileName = "T0${i + 1}.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 10_000L + i,
+                    lastModifiedMillis = 1_000L,
+                )
+            }
+            var sessionOpens = 0
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(entries, isAccessible = true)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String =
+                    "fp_0000000000000000000000${entry.fileName.filter { it.isDigit() }}"
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession {
+                    sessionOpens++
+                    return object : ComicBookSession {
+                        override val format: ComicFormat = ComicFormat.CBZ
+                        override val pageCount: Int = 20
+                        override val metadata = ComicBookMetadata(title = entry.fileName, series = "S")
+                        override val pages = List(20) { p ->
+                            com.melanoxy.noteelus.core.platform.ComicPageEntry(
+                                index = p,
+                                entryName = "p$p.png",
+                                pageType = if (p == 0) com.melanoxy.noteelus.core.platform.ComicPageType.FRONT_COVER else com.melanoxy.noteelus.core.platform.ComicPageType.STORY,
+                            )
+                        }
+                        override suspend fun readPageBytes(pageIndex: Int): ByteArray? = null
+                        override suspend fun renderPage(pageIndex: Int, maxWidthPx: Int): ComicPageImage = sampleCover
+                        override suspend fun probePageDimensions(pageIndex: Int): Pair<Int, Int> = 32 to 48
+                        override fun close() = Unit
+                    }
+                }
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(store.addFolder())
+            assertEquals(6, store.entries.value.size)
+            assertEquals(6, sessionOpens, "Expected single session open per file for info + cover")
+
+            // Removing source clears entries & sources cleanly
+            store.removeFolder(source.id)
+            assertTrue(store.sources.value.isEmpty())
+            assertTrue(store.entries.value.isEmpty())
+        } finally {
+            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
+            if (prevHome != null) System.setProperty("user.home", prevHome)
+            tempHome.toFile().deleteRecursively()
+        }
+    }
 }

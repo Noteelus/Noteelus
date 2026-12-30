@@ -12,6 +12,9 @@ private const val KEY_LOUPE_HEIGHT = "comic.reader.loupe_height"
 private const val KEY_BRIGHTNESS = "comic.reader.brightness"
 private const val KEY_CONTRAST = "comic.reader.contrast"
 private const val KEY_GAMMA = "comic.reader.gamma"
+private const val KEY_LIBRARY_VIEW_MODE = "comic.library.view_mode"
+private const val KEY_LIBRARY_DISPLAY_LAYOUT = "comic.library.display_layout"
+private const val KEY_LIBRARY_SORT_ORDER = "comic.library.sort_order"
 private const val KEY_LOCAL_PROGRESS_PREFIX = "comic.local.progress."
 private const val KEY_LOCAL_BOOKMARKS_PREFIX = "comic.local.bookmarks."
 
@@ -76,6 +79,30 @@ class ComicReaderPreferences(
             setFloat(KEY_GAMMA, adj.gamma.coerceIn(0.7f, 1.4f))
         }
     }
+
+    fun loadLibraryViewMode(): ComicLibraryViewMode =
+        settings.string(KEY_LIBRARY_VIEW_MODE)?.let { raw ->
+            ComicLibraryViewMode.entries.firstOrNull { it.name == raw }
+        } ?: ComicLibraryViewMode.SERIES
+
+    fun saveLibraryViewMode(mode: ComicLibraryViewMode) =
+        settings.setString(KEY_LIBRARY_VIEW_MODE, mode.name)
+
+    fun loadLibraryDisplayLayout(): ComicLibraryDisplayLayout =
+        settings.string(KEY_LIBRARY_DISPLAY_LAYOUT)?.let { raw ->
+            ComicLibraryDisplayLayout.entries.firstOrNull { it.name == raw }
+        } ?: ComicLibraryDisplayLayout.GRID
+
+    fun saveLibraryDisplayLayout(layout: ComicLibraryDisplayLayout) =
+        settings.setString(KEY_LIBRARY_DISPLAY_LAYOUT, layout.name)
+
+    fun loadLibrarySortOrder(): ComicLibrarySort =
+        settings.string(KEY_LIBRARY_SORT_ORDER)?.let { raw ->
+            ComicLibrarySort.entries.firstOrNull { it.name == raw }
+        } ?: ComicLibrarySort.RECENT
+
+    fun saveLibrarySortOrder(sort: ComicLibrarySort) =
+        settings.setString(KEY_LIBRARY_SORT_ORDER, sort.name)
 
     fun loadLocalExternalPage(key: String): Int =
         settings.int(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key))?.coerceAtLeast(0) ?: 0

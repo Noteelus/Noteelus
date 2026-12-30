@@ -2895,6 +2895,10 @@
     <string name="comic_sources_rescan_all">Переиндексировать</string>
     <string name="comic_sources_empty">Внешние папки еще не добавлены.</string>
     <string name="comic_sources_item_count">Комиксов: %1$d</string>
+    <string name="comic_badge_manga_rtl">Манга П→Л</string>
+    <string name="comic_badge_rtl_short">П→Л</string>
+    <string name="comic_badge_cloud">Облако</string>
+    <string name="comic_page_count_short">%1$d с.</string>
     <string name="comic_sources_unavailable">Папка недоступна или нет доступа</string>
     <string name="comic_sources_remove">Убрать</string>
     <string name="comic_sources_indexing">Индексация %1$d / %2$d…</string>

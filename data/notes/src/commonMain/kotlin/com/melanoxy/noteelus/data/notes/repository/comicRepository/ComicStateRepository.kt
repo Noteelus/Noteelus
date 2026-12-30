@@ -402,9 +402,11 @@ class ComicStateRepository(
         if (remote.isEmpty()) return false
         return mutex.withLock {
             val local = dao.getAll().map { it.toDto() }
+            val localByName = local.associateBy { it.storedName }
             val merged = mergeComicStateDtos(local, remote)
-            if (merged == local.sortedBy { it.storedName }) return@withLock false
-            dao.upsertAll(merged.map { it.toEntity() })
+            val toUpsert = merged.filter { dto -> localByName[dto.storedName] != dto }
+            if (toUpsert.isEmpty()) return@withLock false
+            dao.upsertAll(toUpsert.map { it.toEntity() })
             true
         }
     }

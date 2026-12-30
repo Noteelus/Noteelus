@@ -167,4 +167,38 @@ class ComicMetadataLookupServiceTest {
         val offlineService = ComicMetadataLookupService(FakeApiFetcher { NoteeApiFetch.NoNetwork })
         assertTrue(offlineService.searchFrench("Anything").isEmpty())
     }
+
+    @Test
+    fun prioritizesCandidateMatchingIssueHint() = runTest {
+        val bnfXml = """
+            <srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/" xmlns:mxc="info:lc/xmlns/marcxchange-v2">
+              <srw:records>
+                <srw:record><srw:recordData><mxc:record>
+                  <mxc:datafield tag="200">
+                    <mxc:subfield code="a">Thorgal</mxc:subfield>
+                    <mxc:subfield code="h">1</mxc:subfield>
+                    <mxc:subfield code="i">La magicienne trahie</mxc:subfield>
+                  </mxc:datafield>
+                </mxc:record></srw:recordData></srw:record>
+                <srw:record><srw:recordData><mxc:record>
+                  <mxc:datafield tag="200">
+                    <mxc:subfield code="a">Thorgal</mxc:subfield>
+                    <mxc:subfield code="h">03</mxc:subfield>
+                    <mxc:subfield code="i">Les trois vieillards du pays d'Aran</mxc:subfield>
+                  </mxc:datafield>
+                </mxc:record></srw:recordData></srw:record>
+              </srw:records>
+            </srw:searchRetrieveResponse>
+        """.trimIndent()
+
+        val fetcher = FakeApiFetcher { req ->
+            when (req.host) {
+                "catalogue.bnf.fr" -> NoteeApiFetch.Answer(bnfXml)
+                else -> NoteeApiFetch.Answer("""{"data":[],"query":{"pages":{}}}""")
+            }
+        }
+        val results = ComicMetadataLookupService(fetcher).searchFrench("Thorgal", seriesHint = "Thorgal", issueHint = "03")
+        assertEquals("03", results.first().issueNumber)
+        assertEquals("Les trois vieillards du pays d'Aran", results.first().title)
+    }
 }

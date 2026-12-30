@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +32,7 @@ class ComicPageCache(
     private val thumbCache = LinkedHashMap<Int, ComicPageImage>(64, 0.75f)
     private val inFlightFull = mutableMapOf<Int, Deferred<ComicPageImage?>>()
     private val inFlightThumb = mutableMapOf<Int, Deferred<ComicPageImage?>>()
+    private var prefetchJob: Job? = null
 
     suspend fun getFullPage(pageIndex: Int, maxWidthPx: Int = FULL_PAGE_DEFAULT_MAX_WIDTH_PX): ComicPageImage? {
         if (pageIndex !in 0 until session.pageCount) return null
@@ -108,7 +110,8 @@ class ComicPageCache(
      */
     fun prefetchAround(anchorPage: Int, maxWidthPx: Int = FULL_PAGE_DEFAULT_MAX_WIDTH_PX) {
         val offsets = intArrayOf(1, 2, -1, 3, -2)
-        scope.launch(Dispatchers.Default) {
+        prefetchJob?.cancel()
+        prefetchJob = scope.launch(Dispatchers.Default) {
             for (delta in offsets) {
                 val target = anchorPage + delta
                 if (target in 0 until session.pageCount) {
@@ -127,6 +130,8 @@ class ComicPageCache(
     }
 
     suspend fun clear() {
+        prefetchJob?.cancel()
+        prefetchJob = null
         mutex.withLock {
             inFlightFull.values.forEach { it.cancel() }
             inFlightThumb.values.forEach { it.cancel() }

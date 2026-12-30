@@ -191,17 +191,18 @@ fun ComicLibraryWorkspace(
     val deviceSettings = remember(koin) { koin.getOrNull<DeviceSettings>() }
     val preferences = remember(deviceSettings) { deviceSettings?.let(::ComicReaderPreferences) }
 
-    val externalStore = remember(storage, externalAccess, comicOpener, comicStateRepository) {
-        storage?.let {
-            ComicExternalLibraryStore(
-                storage = it,
-                access = externalAccess,
-                opener = comicOpener,
-                onMigrateComicKey = { oldKey, newKey ->
-                    comicStateRepository?.migrateKey(oldKey, newKey)
-                },
-            )
-        }
+    val externalStore = remember(koin, storage, externalAccess, comicOpener, comicStateRepository) {
+        koin.getOrNull<ComicExternalLibraryStore>()
+            ?: storage?.let {
+                ComicExternalLibraryStore(
+                    storage = it,
+                    access = externalAccess,
+                    opener = comicOpener,
+                    onMigrateComicKey = { oldKey, newKey ->
+                        comicStateRepository?.migrateKey(oldKey, newKey)
+                    },
+                )
+            }
     }
 
     val vaultState by (vault?.state ?: remember { MutableStateFlow(null) }).collectAsState()
@@ -225,8 +226,7 @@ fun ComicLibraryWorkspace(
 
     LaunchedEffect(externalStore) {
         val store = externalStore ?: return@LaunchedEffect
-        store.loadCached()
-        store.rescanAll()
+        store.ensureLoadedAndRefresh()
     }
 
     LaunchedEffect(noteFiles, reloadTick, vaultState) {
@@ -258,7 +258,7 @@ fun ComicLibraryWorkspace(
     }
 
     val galleryFileByStoredName = remember(libraryFiles) { libraryFiles.associateBy { it.storedName } }
-    val externalEntryByKey = remember(externalEntries) { externalEntries.associateBy { it.key } }
+    val externalEntryByUniqueKey = remember(externalEntries) { externalEntries.associateBy { it.uniqueKey } }
     val externalSourceById = remember(externalSources) { externalSources.associateBy { it.id } }
 
     val comicLibraryItems = remember(
@@ -339,7 +339,7 @@ fun ComicLibraryWorkspace(
         onSearchQueryChange = { searchQuery = it },
         loadCover = { item, widthPx ->
             if (item.isExternal) {
-                val entry = externalEntryByKey[item.storedName]
+                val entry = externalEntryByUniqueKey[item.uniqueKey]
                 if (entry != null && externalStore != null) {
                     externalStore.getOrCacheCoverPath(entry, widthPx)
                 }
@@ -359,7 +359,7 @@ fun ComicLibraryWorkspace(
             } else null
         },
         onOpenComic = { clicked, playlist ->
-            val idx = playlist.indexOfFirst { it.storedName == clicked.storedName }.coerceAtLeast(0)
+            val idx = playlist.indexOfFirst { it.uniqueKey == clicked.uniqueKey }.coerceAtLeast(0)
             comicFullScreen = false
             activeComicPlaylist = playlist to idx
         },
@@ -427,6 +427,7 @@ fun ComicLibraryWorkspace(
             { sourcesDialogOpen = true }
         } else null,
         indexingProgress = indexingProgress,
+        preferences = preferences,
         onOpenDrawer = onOpenDrawer,
         onClose = onClose,
         modifier = modifier,
@@ -439,16 +440,16 @@ fun ComicLibraryWorkspace(
             indexingProgress = indexingProgress,
             formatDisplayPath = externalStore::formatDisplayPath,
             onAddFolder = {
-                scope.launch { externalStore.addFolder() }
+                externalStore.launchAddFolder()
             },
             onRescanSource = { sourceId ->
-                scope.launch { externalStore.rescanSource(sourceId) }
+                externalStore.launchRescanSource(sourceId)
             },
             onRescanAll = {
-                scope.launch { externalStore.rescanAll() }
+                externalStore.launchRescanAll()
             },
             onRemoveSource = { sourceId ->
-                scope.launch { externalStore.removeFolder(sourceId) }
+                externalStore.launchRemoveFolder(sourceId)
             },
             onExportBackup = if (comicStateRepository != null && fileSaver != null) {
                 {
@@ -461,9 +462,11 @@ fun ComicLibraryWorkspace(
                     val picked = filePicker.pickFiles(listOf("json")).firstOrNull()
                     if (picked != null) {
                         val raw = picked.readBytes().decodeToString()
-                        comicStateRepository.importBackupJson(raw)
+                        val imported = comicStateRepository.importBackupJson(raw)
+                        if (imported == null) ComicBackupImportResult.Invalid
+                        else ComicBackupImportResult.Imported(imported)
                     } else {
-                        0
+                        ComicBackupImportResult.Cancelled
                     }
                 }
             } else null,
@@ -477,7 +480,7 @@ fun ComicLibraryWorkspace(
         val currentItem = playlist.getOrNull(idx)
         if (currentItem != null) {
             val galleryFile = galleryFileByStoredName[currentItem.storedName]
-            val externalEntry = externalEntryByKey[currentItem.storedName]
+            val externalEntry = externalEntryByUniqueKey[currentItem.uniqueKey]
             val externalSource = currentItem.externalSourceId?.let { externalSourceById[it] }
             val prevItem = playlist.getOrNull(idx - 1)
             val nextItem = playlist.getOrNull(idx + 1)

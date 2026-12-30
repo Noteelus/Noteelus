@@ -2833,6 +2833,10 @@
     <string name="comic_sources_rescan_all">Reindexar</string>
     <string name="comic_sources_empty">Aún no hay carpetas externas.</string>
     <string name="comic_sources_item_count">%1$d cómics</string>
+    <string name="comic_badge_manga_rtl">Manga D→I</string>
+    <string name="comic_badge_rtl_short">D→I</string>
+    <string name="comic_badge_cloud">Nube</string>
+    <string name="comic_page_count_short">%1$d p.</string>
     <string name="comic_sources_unavailable">Carpeta no disponible o permiso revocado</string>
     <string name="comic_sources_remove">Quitar</string>
     <string name="comic_sources_indexing">Indexando %1$d / %2$d…</string>

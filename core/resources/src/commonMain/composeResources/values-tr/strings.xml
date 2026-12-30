@@ -2833,6 +2833,10 @@
     <string name="comic_sources_rescan_all">Yeniden dizinle</string>
     <string name="comic_sources_empty">Henüz harici klasör eklenmedi.</string>
     <string name="comic_sources_item_count">%1$d çizgi roman</string>
+    <string name="comic_badge_manga_rtl">Manga Sağ→Sol</string>
+    <string name="comic_badge_rtl_short">Sağ→Sol</string>
+    <string name="comic_badge_cloud">Bulut</string>
+    <string name="comic_page_count_short">%1$d s.</string>
     <string name="comic_sources_unavailable">Klasör kullanılamıyor veya izin kaldırıldı</string>
     <string name="comic_sources_remove">Kaldır</string>
     <string name="comic_sources_indexing">Dizinleniyor %1$d / %2$d…</string>

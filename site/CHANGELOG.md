@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.319] - 2026-12-30
+- Library external folders: PDFs are now indexed automatically alongside `.cbz`, `.cbr`, `.cb7`, and `.cbt` files without needing a per-folder toggle, and rescans are now truly incremental (no progress bar or re-work on unchanged files, moved/renamed files reuse cached info and covers via `fp_` fingerprints, unreadable files are not retried until modified, and external cover pruning preserves internal comic covers).
+- Library performance and reliability (10,000+ comics): single-open archive indexing with bounded parallelism (4 concurrent workers), persistent app-scoped external library store so closing Library does not cancel ongoing scans, race-safe folder removal, unique UI keys for duplicate files and standalone series collisions, virtualized Series Detail view (`LazyColumn`), cached item metadata/search strings with debounced background filtering, single-pass filter counts, diff-only Drive merge upserts, and cancellable reader page prefetching.
+- Library UX and localization: persisted Series/Grid, Grid/List, and sort preferences per device, case-insensitive series grouping, issue-number ranking in French metadata lookup, distinct cancelled vs. invalid backup import feedback, and localized Manga/RTL, Cloud, and page-count badges across all 7 languages.
+
 ## [1.0.316] - 2026-12-28
 - Mobile Explorer Space swipe fix: moved pull-to-refresh inside each vertical list and only onto the active `HorizontalPager` page (plus deferred drift-snapping with `collectLatest`), restoring smooth left/right touch Space switching without interfering with Drive pull-to-sync.
 

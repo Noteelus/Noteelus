@@ -137,6 +137,43 @@ class ComicLibraryModelsTest {
         assertEquals(ComicIslandMode.Compact, state.mode)
     }
 
+    @Test
+    fun groupsSeriesCaseInsensitivelySeparatesStandaloneKeyAndCountsInOnePass() {
+        val a = comic("fp_dup", "Elfes - T01.cbz", currentPage = 10, pageCount = 50, isRead = false, lastReadAt = 100L).copy(
+            isExternal = true,
+            externalSourceId = "src_1",
+            externalRelativePath = "Elfes/T01.cbz",
+            progress = ComicCardProgress(currentPage = 10, pageCount = 50, isFavorite = true),
+        )
+        val b = comic("fp_dup", "elfes - T02.cbz", currentPage = 50, pageCount = 50, isRead = true, lastReadAt = 200L).copy(
+            isExternal = true,
+            externalSourceId = "src_1",
+            externalRelativePath = "elfes/T02.cbz",
+        )
+        val c = comic("solo.cbz", "Solo.cbz", currentPage = 0, pageCount = 40, isRead = false, lastReadAt = 0L)
+        val namedStandalone = comic("ns.cbz", "Sans serie.cbz", currentPage = 0, pageCount = 30, isRead = false, lastReadAt = 0L).copy(
+            noteTitleForGrouping = "Sans série",
+        )
+
+        // Duplicate fp_ files produce distinct UI uniqueKeys
+        assertTrue(a.uniqueKey != b.uniqueKey)
+
+        // Case-insensitive series grouping merges "Elfes" and "elfes"
+        val groups = groupComicsIntoSeries(listOf(a, b, c, namedStandalone), standaloneLabel = "Sans série")
+        val elfes = groups.first { it.seriesName.equals("Elfes", ignoreCase = true) }
+        assertEquals("Elfes", elfes.seriesName)
+        assertEquals(2, elfes.items.size)
+
+        // Named series colliding with standalone label gets distinct ComicSeriesGroup.uniqueKey
+        val namedGroup = groups.first { !it.isStandaloneBucket && it.seriesName == "Sans série" }
+        val standaloneGroup = groups.first { it.isStandaloneBucket }
+        assertTrue(namedGroup.uniqueKey != standaloneGroup.uniqueKey)
+
+        // Single-pass counts match
+        val counts = computeComicLibraryCounts(listOf(a, b, c, namedStandalone))
+        assertEquals(ComicLibraryCounts(all = 4, favorites = 1, reading = 1, unread = 2, read = 1), counts)
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

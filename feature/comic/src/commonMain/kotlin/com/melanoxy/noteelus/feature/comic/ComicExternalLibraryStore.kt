@@ -14,13 +14,21 @@ import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.core.platform.parentFolderNameOfRelativePath
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -31,6 +39,8 @@ internal const val COMIC_EXTERNAL_INDEX_FILE = "comic-external-index.json"
 private const val COVER_THUMB_WIDTH_PX = 320
 private const val COVER_THUMB_JPEG_QUALITY = 80
 private const val INDEX_SAVE_BATCH_SIZE = 50
+private const val INDEX_PARALLELISM = 4
+private const val DEFAULT_AUTO_REFRESH_INTERVAL_MS = 30_000L
 private val EXTERNAL_COVER_PREFIXES = setOf(CONTENT_FINGERPRINT_KEY_PREFIX, EXTERNAL_COMIC_KEY_PREFIX)
 
 private val externalJson = Json {
@@ -115,6 +125,9 @@ data class ComicExternalIndexEntry(
     val format: ComicFormat
         get() = runCatching { ComicFormat.valueOf(formatName) }.getOrDefault(ComicFormat.CBZ)
 
+    val uniqueKey: String
+        get() = "ext|$sourceId|$relativePath|$key"
+
     fun toFileEntry(): ComicExternalFileEntry = ComicExternalFileEntry(
         sourceId = sourceId,
         relativePath = relativePath,
@@ -149,9 +162,17 @@ class ComicExternalLibraryStore(
     private val access: ComicExternalFolderAccess,
     private val opener: ComicBookOpener,
     private val clock: Clock = Clock.System,
+    private val scope: CoroutineScope? = null,
     private val onMigrateComicKey: (suspend (oldKey: String, newKey: String) -> Unit)? = null,
 ) {
     private val mutex = Mutex()
+    private val scanControlMutex = Mutex()
+    private var loadedFromDisk = false
+    private var lastCompletedRescanMillis = 0L
+    private var activeScanJob: Job? = null
+    private var activeScanSourceId: String? = null
+    private val removingSourceIds = mutableSetOf<String>()
+
     private val _sources = MutableStateFlow<List<ComicExternalSource>>(emptyList())
     val sources: StateFlow<List<ComicExternalSource>> = _sources.asStateFlow()
 
@@ -168,7 +189,8 @@ class ComicExternalLibraryStore(
 
     fun formatDisplayPath(source: ComicExternalSource): String = access.formatDisplayPath(source)
 
-    suspend fun loadCached() = withContext(Dispatchers.Default) {
+    suspend fun loadCached(force: Boolean = false) = withContext(Dispatchers.Default) {
+        if (loadedFromDisk && !force) return@withContext
         val loadedSources = readSourcesFromDisk()
         val sourceIds = loadedSources.mapTo(HashSet(loadedSources.size)) { it.id }
         val loadedEntries = readIndexFromDisk().filter { entry -> entry.sourceId in sourceIds }
@@ -182,49 +204,137 @@ class ComicExternalLibraryStore(
         _sources.value = loadedSources
         _entries.value = loadedEntries
         _coverPaths.value = covers
+        loadedFromDisk = true
+    }
+
+    suspend fun ensureLoadedAndRefresh(minIntervalMillis: Long = DEFAULT_AUTO_REFRESH_INTERVAL_MS) {
+        loadCached()
+        val now = clock.now().toEpochMilliseconds()
+        val scanAlreadyRunning = scanControlMutex.withLock { activeScanJob?.isActive == true }
+        if (scanAlreadyRunning) return
+        if (lastCompletedRescanMillis > 0L && now - lastCompletedRescanMillis < minIntervalMillis) return
+        val appScope = scope
+        if (appScope != null) {
+            launchRescanAll()
+        } else {
+            rescanAll()
+        }
+    }
+
+    fun launchAddFolder() {
+        scope?.launch(Dispatchers.Default) { addFolder() }
+    }
+
+    fun launchRescanSource(sourceId: String) {
+        scope?.launch(Dispatchers.Default) { rescanSource(sourceId) }
+    }
+
+    fun launchRescanAll() {
+        val appScope = scope ?: return
+        appScope.launch(Dispatchers.Default) {
+            val running = scanControlMutex.withLock { activeScanJob?.isActive == true }
+            if (!running) rescanAll()
+        }
+    }
+
+    fun launchRemoveFolder(sourceId: String) {
+        scope?.launch(Dispatchers.Default) { removeFolder(sourceId) }
     }
 
     suspend fun addFolder(): ComicExternalSource? {
         if (!access.isSupported) return null
         val picked = access.pickFolder() ?: return null
-        val existing = _sources.value.firstOrNull { it.id == picked.id || it.path == picked.path }
-        val target = existing ?: picked
-        if (existing == null) {
-            val nextSources = _sources.value + picked
-            _sources.value = nextSources
-            writeSourcesToDisk(nextSources)
+        val target = mutex.withLock {
+            val existing = _sources.value.firstOrNull { it.id == picked.id || it.path == picked.path }
+            if (existing != null) {
+                existing
+            } else {
+                val nextSources = _sources.value + picked
+                _sources.value = nextSources
+                writeSourcesToDisk(nextSources)
+                picked
+            }
         }
         rescanSource(target.id)
         return _sources.value.firstOrNull { it.id == target.id } ?: target
     }
 
     suspend fun removeFolder(sourceId: String) {
-        val removed = _sources.value.firstOrNull { it.id == sourceId } ?: return
-        runCatching { access.releaseFolder(removed) }
-        val nextSources = _sources.value.filterNot { it.id == sourceId }
-        val nextEntries = _entries.value.filterNot { it.sourceId == sourceId }
-        _sources.value = nextSources
-        _entries.value = nextEntries
-        val keepKeys = nextEntries.mapTo(mutableSetOf()) { it.key }
-        _coverPaths.value = _coverPaths.value.filterKeys { it in keepKeys }
-        writeSourcesToDisk(nextSources)
-        writeIndexToDisk(nextEntries)
-        runCatching { storage.pruneComicCovers(keepKeys, onlyPrefixes = EXTERNAL_COVER_PREFIXES) }
-    }
-
-    suspend fun rescanAll() = mutex.withLock {
-        val snapshot = _sources.value
-        if (snapshot.isEmpty()) return@withLock
-        for (source in snapshot) {
-            rescanSourceLocked(source)
+        val jobToCancel = scanControlMutex.withLock {
+            removingSourceIds += sourceId
+            if (activeScanSourceId == sourceId || activeScanSourceId == null) activeScanJob else null
         }
-        pruneOrphanCovers()
+        jobToCancel?.cancel()
+        try {
+            mutex.withLock {
+                val removed = _sources.value.firstOrNull { it.id == sourceId } ?: return@withLock
+                runCatching { access.releaseFolder(removed) }
+                val nextSources = _sources.value.filterNot { it.id == sourceId }
+                val nextEntries = _entries.value.filterNot { it.sourceId == sourceId }
+                _sources.value = nextSources
+                _entries.value = nextEntries
+                val keepKeys = nextEntries.mapTo(mutableSetOf()) { it.key }
+                _coverPaths.value = _coverPaths.value.filterKeys { it in keepKeys }
+                writeSourcesToDisk(nextSources)
+                writeIndexToDisk(nextEntries)
+                runCatching { storage.pruneComicCovers(keepKeys, onlyPrefixes = EXTERNAL_COVER_PREFIXES) }
+            }
+        } finally {
+            scanControlMutex.withLock { removingSourceIds -= sourceId }
+        }
     }
 
-    suspend fun rescanSource(sourceId: String) = mutex.withLock {
-        val source = _sources.value.firstOrNull { it.id == sourceId } ?: return@withLock
-        rescanSourceLocked(source)
-        pruneOrphanCovers()
+    suspend fun rescanAll() = coroutineScope {
+        val selfJob = coroutineContext[Job]
+        mutex.withLock {
+            scanControlMutex.withLock {
+                activeScanJob = selfJob
+                activeScanSourceId = null
+            }
+            try {
+                val snapshot = _sources.value
+                if (snapshot.isEmpty()) return@withLock
+                for (source in snapshot) {
+                    val isRemoving = scanControlMutex.withLock { source.id in removingSourceIds }
+                    if (isRemoving) continue
+                    scanControlMutex.withLock { activeScanSourceId = source.id }
+                    rescanSourceLocked(source)
+                }
+                pruneOrphanCovers()
+                lastCompletedRescanMillis = clock.now().toEpochMilliseconds()
+            } finally {
+                scanControlMutex.withLock {
+                    if (activeScanJob === selfJob) {
+                        activeScanJob = null
+                        activeScanSourceId = null
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun rescanSource(sourceId: String) = coroutineScope {
+        val selfJob = coroutineContext[Job]
+        mutex.withLock {
+            val isRemoving = scanControlMutex.withLock { sourceId in removingSourceIds }
+            if (isRemoving) return@withLock
+            val source = _sources.value.firstOrNull { it.id == sourceId } ?: return@withLock
+            scanControlMutex.withLock {
+                activeScanJob = selfJob
+                activeScanSourceId = sourceId
+            }
+            try {
+                rescanSourceLocked(source)
+                pruneOrphanCovers()
+            } finally {
+                scanControlMutex.withLock {
+                    if (activeScanJob === selfJob) {
+                        activeScanJob = null
+                        activeScanSourceId = null
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun rescanSourceLocked(source: ComicExternalSource) = withContext(Dispatchers.Default) {
@@ -299,7 +409,10 @@ class ComicExternalLibraryStore(
         var dirtyEntriesProcessed = 0
         var anyMetadataOrPathChanged = false
 
+        suspend fun isSourceRemoved(): Boolean = scanControlMutex.withLock { source.id in removingSourceIds }
+
         suspend fun flushCheckpoint(count: Int, includeRemaining: Boolean) {
+            if (isSourceRemoved()) return
             if (newCoverPaths.isNotEmpty()) {
                 _coverPaths.value = _coverPaths.value + newCoverPaths
                 newCoverPaths.clear()
@@ -327,160 +440,194 @@ class ComicExternalLibraryStore(
         }
 
         // Phase 2: only process files that are new, changed, moved, legacy-keyed, or missing cache.
+        // Uses single-open indexEntry() and bounded parallelism (INDEX_PARALLELISM = 4).
         if (workIndices.isNotEmpty()) {
             val workTotal = workIndices.size
+            val stateMutex = Mutex()
+            val semaphore = Semaphore(INDEX_PARALLELISM)
+            var completedWork = 0
             _indexingProgress.value = 0 to workTotal
             try {
-                for ((workPos, idx) in workIndices.withIndex()) {
-                    val fileEntry = scan.entries[idx]
-                    val prevByPath = prevByRelPath[fileEntry.relativePath]
-                    val pathStatsUnchanged = prevByPath != null &&
-                        prevByPath.sizeBytes == fileEntry.sizeBytes &&
-                        prevByPath.lastModifiedMillis == fileEntry.lastModifiedMillis
+                coroutineScope {
+                    workIndices.map { idx ->
+                        async(Dispatchers.Default) {
+                            semaphore.withPermit {
+                                if (isSourceRemoved()) return@withPermit
+                                val fileEntry = scan.entries[idx]
+                                val prevByPath = prevByRelPath[fileEntry.relativePath]
+                                val pathStatsUnchanged = prevByPath != null &&
+                                    prevByPath.sizeBytes == fileEntry.sizeBytes &&
+                                    prevByPath.lastModifiedMillis == fileEntry.lastModifiedMillis
 
-                    val resolvedKey = if (pathStatsUnchanged && prevByPath.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) {
-                        prevByPath.key
-                    } else {
-                        try {
-                            access.computeFingerprint(fileEntry, source) ?: fileEntry.key
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Throwable) {
-                            fileEntry.key
-                        }
-                    }
+                                val resolvedKey = if (pathStatsUnchanged && prevByPath.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) {
+                                    prevByPath.key
+                                } else {
+                                    try {
+                                        access.computeFingerprint(fileEntry, source) ?: fileEntry.key
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Throwable) {
+                                        fileEntry.key
+                                    }
+                                }
 
-                    val prev = prevByPath ?: prevByKey[resolvedKey]
-                    val sameContent = prev != null &&
-                        prev.sizeBytes == fileEntry.sizeBytes &&
-                        if (prev === prevByPath) {
-                            prev.lastModifiedMillis == fileEntry.lastModifiedMillis
-                        } else {
-                            prev.key == resolvedKey && resolvedKey.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)
-                        }
+                                val prev = prevByPath ?: prevByKey[resolvedKey]
+                                val sameContent = prev != null &&
+                                    prev.sizeBytes == fileEntry.sizeBytes &&
+                                    if (prev === prevByPath) {
+                                        prev.lastModifiedMillis == fileEntry.lastModifiedMillis
+                                    } else {
+                                        prev.key == resolvedKey && resolvedKey.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)
+                                    }
 
-                    // Automatically migrate legacy `ext_...` entries (and their cached covers) to `fp_...`.
-                    val keyMigrated = prev != null && prev.key != resolvedKey
-                    if (keyMigrated) {
-                        val oldCoverExists = prev.key in existingCovers
-                        val newCoverExists = resolvedKey in existingCovers
-                        if (oldCoverExists && !newCoverExists) {
-                            val oldBytes = runCatching { storage.readFile(storage.comicCoverPathOf(prev.key)) }.getOrNull()
-                            if (oldBytes != null) {
-                                val copiedPath = runCatching { storage.saveComicCover(resolvedKey, oldBytes) }.getOrNull()
-                                if (copiedPath != null) {
-                                    existingCovers += resolvedKey
-                                    newCoverPaths[resolvedKey] = copiedPath
+                                // Automatically migrate legacy `ext_...` entries (and their cached covers) to `fp_...`.
+                                val keyMigrated = prev != null && prev.key != resolvedKey
+                                var migratedCoverPath: String? = null
+                                if (keyMigrated) {
+                                    val needsCopy = stateMutex.withLock {
+                                        prev.key in existingCovers && resolvedKey !in existingCovers
+                                    }
+                                    if (needsCopy) {
+                                        val oldBytes = runCatching { storage.readFile(storage.comicCoverPathOf(prev.key)) }.getOrNull()
+                                        if (oldBytes != null) {
+                                            migratedCoverPath = runCatching { storage.saveComicCover(resolvedKey, oldBytes) }.getOrNull()
+                                        }
+                                    }
+                                    runCatching { onMigrateComicKey?.invoke(prev.key, resolvedKey) }
+                                }
+
+                                val infoReady = sameContent && (prev.pageCount > 0 || prev.infoFailed)
+                                val coverExists = migratedCoverPath != null || stateMutex.withLock { resolvedKey in existingCovers }
+                                val coverReady = coverExists || (sameContent && prev.coverFailed)
+                                val parentFolder = parentFolderNameOfRelativePath(fileEntry.relativePath)
+
+                                val indexedEntry: ComicExternalIndexEntry
+                                val entryModified: Boolean
+                                var savedCoverPath: String? = migratedCoverPath
+
+                                if (infoReady && coverReady) {
+                                    val reused = prev.copy(
+                                        key = resolvedKey,
+                                        relativePath = fileEntry.relativePath,
+                                        uriOrPath = fileEntry.uriOrPath,
+                                        fileName = fileEntry.fileName,
+                                        formatName = fileEntry.format.name,
+                                        sizeBytes = fileEntry.sizeBytes,
+                                        lastModifiedMillis = fileEntry.lastModifiedMillis,
+                                        parentFolderName = parentFolder,
+                                    )
+                                    indexedEntry = reused
+                                    entryModified = reused != prev
+                                } else {
+                                    val metaResult = try {
+                                        access.indexEntry(
+                                            entry = fileEntry,
+                                            source = source,
+                                            opener = opener,
+                                            needInfo = !infoReady,
+                                            needCover = !coverReady,
+                                            coverMaxWidthPx = COVER_THUMB_WIDTH_PX,
+                                        )
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Throwable) {
+                                        null
+                                    }
+
+                                    var pageCount = if (sameContent) prev.pageCount else 0
+                                    var metaDto = if (sameContent) prev.metadata else null
+                                    var infoFailed = if (sameContent) prev.infoFailed else false
+                                    if (!infoReady) {
+                                        val info = metaResult?.info
+                                        if (info != null && info.pageCount > 0) {
+                                            pageCount = info.pageCount
+                                            metaDto = info.metadata?.toExternalDto()
+                                            infoFailed = false
+                                        } else {
+                                            if (info != null) {
+                                                pageCount = info.pageCount
+                                                metaDto = info.metadata?.toExternalDto()
+                                            }
+                                            infoFailed = true
+                                        }
+                                    }
+
+                                    var coverFailed = if (sameContent) prev.coverFailed else false
+                                    if (!coverReady) {
+                                        val coverImg = metaResult?.cover
+                                        val jpeg = coverImg?.let {
+                                            encodeComicBitmapToJpeg(it.picture, normalizedCrop = null, quality = COVER_THUMB_JPEG_QUALITY)
+                                        }
+                                        val storedPath = jpeg?.let { bytes ->
+                                            runCatching { storage.saveComicCover(resolvedKey, bytes) }.getOrNull()
+                                        }
+                                        if (storedPath != null) {
+                                            savedCoverPath = storedPath
+                                            coverFailed = false
+                                        } else {
+                                            coverFailed = true
+                                        }
+                                    }
+
+                                    indexedEntry = ComicExternalIndexEntry(
+                                        key = resolvedKey,
+                                        sourceId = source.id,
+                                        relativePath = fileEntry.relativePath,
+                                        uriOrPath = fileEntry.uriOrPath,
+                                        fileName = fileEntry.fileName,
+                                        formatName = fileEntry.format.name,
+                                        sizeBytes = fileEntry.sizeBytes,
+                                        lastModifiedMillis = fileEntry.lastModifiedMillis,
+                                        pageCount = pageCount,
+                                        metadata = metaDto,
+                                        parentFolderName = parentFolder,
+                                        infoFailed = infoFailed,
+                                        coverFailed = coverFailed,
+                                    )
+                                    entryModified = true
+                                }
+
+                                stateMutex.withLock {
+                                    if (savedCoverPath != null) {
+                                        existingCovers += resolvedKey
+                                        newCoverPaths[resolvedKey] = savedCoverPath
+                                    } else if (coverExists && resolvedKey !in currentCoverPaths) {
+                                        newCoverPaths[resolvedKey] = storage.comicCoverPathOf(resolvedKey)
+                                    }
+                                    if (entryModified) {
+                                        anyMetadataOrPathChanged = true
+                                        changedSinceLastWrite++
+                                        dirtyEntriesProcessed++
+                                    }
+                                    resolvedByIndex[idx] = indexedEntry
+                                    resolvedCount++
+                                    if (prev != null) {
+                                        remainingPrevByRelPath.remove(prev.relativePath)
+                                    }
+                                    completedWork++
+                                    _indexingProgress.value = completedWork to workTotal
+                                    if (changedSinceLastWrite >= INDEX_SAVE_BATCH_SIZE) {
+                                        flushCheckpoint(count = resolvedCount, includeRemaining = true)
+                                    }
                                 }
                             }
                         }
-                        runCatching { onMigrateComicKey?.invoke(prev.key, resolvedKey) }
-                    }
-
-                    val infoReady = sameContent && (prev.pageCount > 0 || prev.infoFailed)
-                    val coverExists = resolvedKey in existingCovers
-                    val coverReady = coverExists || (sameContent && prev.coverFailed)
-                    val parentFolder = parentFolderNameOfRelativePath(fileEntry.relativePath)
-
-                    val indexedEntry = if (infoReady && coverReady) {
-                        if (coverExists && resolvedKey !in currentCoverPaths) {
-                            newCoverPaths[resolvedKey] = storage.comicCoverPathOf(resolvedKey)
-                        }
-                        val reused = prev.copy(
-                            key = resolvedKey,
-                            relativePath = fileEntry.relativePath,
-                            uriOrPath = fileEntry.uriOrPath,
-                            fileName = fileEntry.fileName,
-                            formatName = fileEntry.format.name,
-                            sizeBytes = fileEntry.sizeBytes,
-                            lastModifiedMillis = fileEntry.lastModifiedMillis,
-                            parentFolderName = parentFolder,
-                        )
-                        if (reused != prev) {
-                            anyMetadataOrPathChanged = true
-                            changedSinceLastWrite++
-                            dirtyEntriesProcessed++
-                        }
-                        reused
-                    } else {
-                        var pageCount = if (sameContent) prev.pageCount else 0
-                        var metaDto = if (sameContent) prev.metadata else null
-                        var infoFailed = if (sameContent) prev.infoFailed else false
-                        if (!infoReady) {
-                            val info = try {
-                                access.infoOf(fileEntry, source, opener)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Throwable) {
-                                null
-                            }
-                            if (info != null && info.pageCount > 0) {
-                                pageCount = info.pageCount
-                                metaDto = info.metadata?.toExternalDto()
-                                infoFailed = false
-                            } else {
-                                if (info != null) {
-                                    pageCount = info.pageCount
-                                    metaDto = info.metadata?.toExternalDto()
-                                }
-                                infoFailed = true
-                            }
-                        }
-
-                        var coverFailed = if (sameContent) prev.coverFailed else false
-                        if (!coverReady) {
-                            val coverPath = cacheCoverInternal(resolvedKey, fileEntry, source)
-                            if (coverPath != null) {
-                                existingCovers += resolvedKey
-                                newCoverPaths[resolvedKey] = coverPath
-                                coverFailed = false
-                            } else {
-                                coverFailed = true
-                            }
-                        } else if (coverExists && resolvedKey !in currentCoverPaths) {
-                            newCoverPaths[resolvedKey] = storage.comicCoverPathOf(resolvedKey)
-                        }
-
-                        anyMetadataOrPathChanged = true
-                        changedSinceLastWrite++
-                        dirtyEntriesProcessed++
-                        ComicExternalIndexEntry(
-                            key = resolvedKey,
-                            sourceId = source.id,
-                            relativePath = fileEntry.relativePath,
-                            uriOrPath = fileEntry.uriOrPath,
-                            fileName = fileEntry.fileName,
-                            formatName = fileEntry.format.name,
-                            sizeBytes = fileEntry.sizeBytes,
-                            lastModifiedMillis = fileEntry.lastModifiedMillis,
-                            pageCount = pageCount,
-                            metadata = metaDto,
-                            parentFolderName = parentFolder,
-                            infoFailed = infoFailed,
-                            coverFailed = coverFailed,
-                        )
-                    }
-
-                    resolvedByIndex[idx] = indexedEntry
-                    resolvedCount++
-                    if (prev != null) {
-                        remainingPrevByRelPath.remove(prev.relativePath)
-                    }
-                    _indexingProgress.value = (workPos + 1) to workTotal
-
-                    if (changedSinceLastWrite >= INDEX_SAVE_BATCH_SIZE) {
-                        flushCheckpoint(count = resolvedCount, includeRemaining = true)
-                    }
+                    }.awaitAll()
                 }
             } finally {
                 _indexingProgress.value = null
-                if (changedSinceLastWrite > 0 && resolvedCount < total) {
+                val shouldFlush = stateMutex.withLock { changedSinceLastWrite > 0 && resolvedCount < total }
+                if (shouldFlush) {
                     withContext(NonCancellable) {
-                        flushCheckpoint(count = resolvedCount, includeRemaining = true)
+                        stateMutex.withLock {
+                            flushCheckpoint(count = resolvedCount, includeRemaining = true)
+                        }
                     }
                 }
             }
         }
+
+        if (isSourceRemoved()) return@withContext
 
         if (newCoverPaths.isNotEmpty()) {
             _coverPaths.value = _coverPaths.value + newCoverPaths

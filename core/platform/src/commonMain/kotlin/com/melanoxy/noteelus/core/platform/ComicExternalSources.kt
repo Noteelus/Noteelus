@@ -125,6 +125,11 @@ data class ComicExternalScanResult(
     val resolvedDisplayName: String? = null,
 )
 
+data class ComicExternalIndexedMeta(
+    val info: ComicBookInfo?,
+    val cover: ComicPageImage?,
+)
+
 /**
  * Platform bridge for user-selected external comic source folders (outside Noteelus's own storage):
  * - Desktop: real filesystem paths + `Files.walk`
@@ -182,6 +187,46 @@ interface ComicExternalFolderAccess {
         val coverIdx = session.pages.indexOfFirst { it.pageType == ComicPageType.FRONT_COVER }
             .takeIf { it >= 0 } ?: 0
         session.renderPage(coverIdx, maxWidthPx)
+    }
+
+    /**
+     * Extracts [ComicBookInfo] and/or renders the cover thumbnail in a single archive open when
+     * both are requested. Falls back to [infoOf]/[renderCover] when [openComicSession] returns null
+     * (for instance, in lightweight test fakes).
+     */
+    suspend fun indexEntry(
+        entry: ComicExternalFileEntry,
+        source: ComicExternalSource,
+        opener: ComicBookOpener,
+        needInfo: Boolean,
+        needCover: Boolean,
+        coverMaxWidthPx: Int,
+    ): ComicExternalIndexedMeta {
+        if (!needInfo && !needCover) return ComicExternalIndexedMeta(null, null)
+        if (needInfo && needCover) {
+            val session = runCatching { openComicSession(entry, source, opener) }.getOrNull()
+            if (session != null) {
+                return session.use { s ->
+                    val firstDim = if (s.pageCount > 0) s.probePageDimensions(0) else null
+                    val ratio = firstDim?.let { (w, h) -> if (w > 0 && h > 0) w / h.toFloat() else null }
+                    val info = ComicBookInfo(
+                        format = s.format,
+                        pageCount = s.pageCount,
+                        firstPageAspectRatio = ratio,
+                        metadata = s.metadata,
+                    )
+                    val cover = if (s.pageCount > 0) {
+                        val coverIdx = s.pages.indexOfFirst { it.pageType == ComicPageType.FRONT_COVER }
+                            .takeIf { it >= 0 } ?: 0
+                        s.renderPage(coverIdx, coverMaxWidthPx)
+                    } else null
+                    ComicExternalIndexedMeta(info = info, cover = cover)
+                }
+            }
+        }
+        val info = if (needInfo) infoOf(entry, source, opener) else null
+        val cover = if (needCover) renderCover(entry, source, opener, coverMaxWidthPx) else null
+        return ComicExternalIndexedMeta(info = info, cover = cover)
     }
 
     suspend fun releaseFolder(source: ComicExternalSource) {}

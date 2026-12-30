@@ -58,27 +58,41 @@ data class ComicLibraryItem(
     val externalRelativePath: String? = null,
     val isOfflineUnavailable: Boolean = false,
 ) {
-    private val inferred: Pair<String?, String?>
-        get() = inferComicSeriesAndIssue(displayCaption ?: fileName)
+    /**
+     * Stable UI identity unique per physical file instance so duplicate files sharing the same
+     * content fingerprint (`fp_...`) never collide in Compose lazy grids/lists.
+     */
+    val uniqueKey: String = if (isExternal) {
+        "ext|${externalSourceId.orEmpty()}|${externalRelativePath ?: path}|$storedName"
+    } else {
+        "int|$storedName"
+    }
+
+    private val inferred: Pair<String?, String?> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        inferComicSeriesAndIssue(displayCaption ?: fileName)
+    }
 
     val isFavorite: Boolean get() = progress.isFavorite
 
-    val effectiveTitle: String
-        get() = progress.titleOverride?.takeIf { it.isNotBlank() }
+    val effectiveTitle: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        progress.titleOverride?.takeIf { it.isNotBlank() }
             ?: comicInfo?.title?.takeIf { it.isNotBlank() }
             ?: displayCaption?.takeIf { it.isNotBlank() }
             ?: fileName.substringBeforeLast('.')
+    }
 
-    val effectiveSeries: String?
-        get() = progress.seriesOverride?.takeIf { it.isNotBlank() }
+    val effectiveSeries: String? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        progress.seriesOverride?.takeIf { it.isNotBlank() }
             ?: comicInfo?.series?.takeIf { it.isNotBlank() }
             ?: inferred.first
             ?: noteTitleForGrouping?.takeIf { it.isNotBlank() }
+    }
 
-    val effectiveIssueNumber: String?
-        get() = progress.issueNumberOverride?.takeIf { it.isNotBlank() }
+    val effectiveIssueNumber: String? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        progress.issueNumberOverride?.takeIf { it.isNotBlank() }
             ?: comicInfo?.number?.takeIf { it.isNotBlank() }
             ?: inferred.second
+    }
 
     val effectiveManga: Boolean
         get() = when (progress.readingDirectionOverride) {
@@ -87,20 +101,21 @@ data class ComicLibraryItem(
             null -> comicInfo?.manga?.isRightToLeft == true
         }
 
-    val effectiveMetadata: ComicBookMetadata?
-        get() {
-            val base = comicInfo
-            val hasOverride = progress.titleOverride != null ||
-                progress.seriesOverride != null ||
-                progress.issueNumberOverride != null ||
-                progress.summaryOverride != null ||
-                progress.writerOverride != null ||
-                progress.pencillerOverride != null ||
-                progress.publisherOverride != null ||
-                progress.yearOverride != null ||
-                progress.genreOverride != null
-            if (base == null && !hasOverride) return null
-            return ComicBookMetadata(
+    val effectiveMetadata: ComicBookMetadata? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val base = comicInfo
+        val hasOverride = progress.titleOverride != null ||
+            progress.seriesOverride != null ||
+            progress.issueNumberOverride != null ||
+            progress.summaryOverride != null ||
+            progress.writerOverride != null ||
+            progress.pencillerOverride != null ||
+            progress.publisherOverride != null ||
+            progress.yearOverride != null ||
+            progress.genreOverride != null
+        if (base == null && !hasOverride) {
+            null
+        } else {
+            ComicBookMetadata(
                 title = progress.titleOverride?.takeIf { it.isNotBlank() } ?: base?.title ?: effectiveTitle,
                 series = progress.seriesOverride?.takeIf { it.isNotBlank() } ?: base?.series,
                 number = progress.issueNumberOverride?.takeIf { it.isNotBlank() } ?: base?.number,
@@ -120,6 +135,21 @@ data class ComicLibraryItem(
                 pageMetadata = base?.pageMetadata.orEmpty(),
             )
         }
+    }
+
+    val searchIndexText: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val meta = effectiveMetadata
+        buildString(128) {
+            append(effectiveTitle.lowercase())
+            effectiveSeries?.let { append('\u0000'); append(it.lowercase()) }
+            meta?.authorsLine?.let { append('\u0000'); append(it.lowercase()) }
+            meta?.publisher?.let { append('\u0000'); append(it.lowercase()) }
+            meta?.genre?.let { append('\u0000'); append(it.lowercase()) }
+            meta?.summary?.let { append('\u0000'); append(it.lowercase()) }
+            append('\u0000'); append(originLabel.lowercase())
+            append('\u0000'); append(fileName.lowercase())
+        }
+    }
 
     val readStatus: ComicReadStatus
         get() = when {
@@ -129,12 +159,44 @@ data class ComicLibraryItem(
         }
 }
 
+data class ComicLibraryCounts(
+    val all: Int = 0,
+    val favorites: Int = 0,
+    val reading: Int = 0,
+    val unread: Int = 0,
+    val read: Int = 0,
+)
+
+fun computeComicLibraryCounts(items: List<ComicLibraryItem>): ComicLibraryCounts {
+    var fav = 0
+    var reading = 0
+    var unread = 0
+    var read = 0
+    for (item in items) {
+        if (item.isFavorite) fav++
+        when (item.readStatus) {
+            ComicReadStatus.READING -> reading++
+            ComicReadStatus.UNREAD -> unread++
+            ComicReadStatus.READ -> read++
+        }
+    }
+    return ComicLibraryCounts(
+        all = items.size,
+        favorites = fav,
+        reading = reading,
+        unread = unread,
+        read = read,
+    )
+}
+
 @Immutable
 data class ComicSeriesGroup(
     val seriesName: String,
     val isStandaloneBucket: Boolean,
     val items: List<ComicLibraryItem>,
 ) {
+    val uniqueKey: String
+        get() = "${if (isStandaloneBucket) "standalone" else "series"}|$seriesName"
     val readCount: Int get() = items.count { it.readStatus == ComicReadStatus.READ }
     val readingCount: Int get() = items.count { it.readStatus == ComicReadStatus.READING }
     val leadItem: ComicLibraryItem get() = items.first()
@@ -233,15 +295,7 @@ fun filterComicLibrary(
         }
         if (!matchesFilter) return@filter false
         if (q.isEmpty()) return@filter true
-        val meta = item.effectiveMetadata
-        item.effectiveTitle.lowercase().contains(q) ||
-            item.effectiveSeries?.lowercase()?.contains(q) == true ||
-            meta?.authorsLine?.lowercase()?.contains(q) == true ||
-            meta?.publisher?.lowercase()?.contains(q) == true ||
-            meta?.genre?.lowercase()?.contains(q) == true ||
-            meta?.summary?.lowercase()?.contains(q) == true ||
-            item.originLabel.lowercase().contains(q) ||
-            item.fileName.lowercase().contains(q)
+        item.searchIndexText.contains(q)
     }
 }
 
@@ -266,22 +320,24 @@ fun groupComicsIntoSeries(
     standaloneLabel: String,
 ): List<ComicSeriesGroup> {
     if (items.isEmpty()) return emptyList()
-    val bySeries = linkedMapOf<String, MutableList<ComicLibraryItem>>()
+    val bySeries = linkedMapOf<String, Pair<String, MutableList<ComicLibraryItem>>>()
     val standalone = mutableListOf<ComicLibraryItem>()
 
     for (item in items) {
         val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
         if (series != null) {
-            bySeries.getOrPut(series) { mutableListOf() }.add(item)
+            val normalizedKey = series.lowercase()
+            bySeries.getOrPut(normalizedKey) { series to mutableListOf() }.second.add(item)
         } else {
             standalone += item
         }
     }
 
     val groups = mutableListOf<ComicSeriesGroup>()
-    for ((seriesName, list) in bySeries) {
+    for ((_, pair) in bySeries) {
+        val (displaySeriesName, list) = pair
         groups += ComicSeriesGroup(
-            seriesName = seriesName,
+            seriesName = displaySeriesName,
             isStandaloneBucket = false,
             items = list.sortedWith(ComicIssueComparator),
         )

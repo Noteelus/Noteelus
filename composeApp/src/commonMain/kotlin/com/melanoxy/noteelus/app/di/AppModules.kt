@@ -274,6 +274,19 @@ val repositoryModule = module {
         repo
     }
     single {
+        val koinScope = this
+        com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore(
+            storage = get(),
+            access = get(),
+            opener = get(),
+            scope = get(),
+            onMigrateComicKey = { oldKey, newKey ->
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository>()
+                    ?.migrateKey(oldKey, newKey)
+            },
+        )
+    }
+    single {
         com.melanoxy.noteelus.data.drive.ComicDriveSyncService(
             auth = get(),
             drive = get(),

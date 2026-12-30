@@ -2831,6 +2831,10 @@
     <string name="comic_sources_rescan_all">Réindexer</string>
     <string name="comic_sources_empty">Aucun dossier externe ajouté.</string>
     <string name="comic_sources_item_count">%1$d BD</string>
+    <string name="comic_badge_manga_rtl">Manga D→G</string>
+    <string name="comic_badge_rtl_short">D→G</string>
+    <string name="comic_badge_cloud">Cloud</string>
+    <string name="comic_page_count_short">%1$d p.</string>
     <string name="comic_sources_unavailable">Dossier inaccessible ou permission retirée</string>
     <string name="comic_sources_remove">Retirer</string>
     <string name="comic_sources_indexing">Indexation %1$d / %2$d…</string>

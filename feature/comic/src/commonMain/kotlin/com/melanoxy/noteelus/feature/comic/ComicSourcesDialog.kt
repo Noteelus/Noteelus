@@ -71,6 +71,12 @@ import com.melanoxy.noteelus.core.resources.comic_sources_unavailable
 import com.melanoxy.noteelus.core.resources.comic_sources_unsupported
 import org.jetbrains.compose.resources.stringResource
 
+internal sealed interface ComicBackupImportResult {
+    data object Cancelled : ComicBackupImportResult
+    data object Invalid : ComicBackupImportResult
+    data class Imported(val count: Int) : ComicBackupImportResult
+}
+
 @Composable
 internal fun ComicSourcesDialog(
     sources: List<ComicExternalSource>,
@@ -82,7 +88,7 @@ internal fun ComicSourcesDialog(
     onRescanAll: () -> Unit,
     onRemoveSource: (sourceId: String) -> Unit,
     onExportBackup: (suspend () -> Boolean)? = null,
-    onImportBackup: (suspend () -> Int?)? = null,
+    onImportBackup: (suspend () -> ComicBackupImportResult)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -261,14 +267,14 @@ internal fun ComicSourcesDialog(
                                     backupStatusText = null
                                     backupImportedCount = null
                                     scope.launch {
-                                        val count = runCatching { onImportBackup() }.getOrNull()
-                                        when {
-                                            count == null -> {
+                                        when (val result = runCatching { onImportBackup() }.getOrElse { ComicBackupImportResult.Invalid }) {
+                                            ComicBackupImportResult.Cancelled -> Unit
+                                            ComicBackupImportResult.Invalid -> {
                                                 backupStatusText = importInvalidMsg
                                                 backupStatusIsError = true
                                             }
-                                            else -> {
-                                                backupImportedCount = count
+                                            is ComicBackupImportResult.Imported -> {
+                                                backupImportedCount = result.count
                                                 backupStatusIsError = false
                                             }
                                         }
