@@ -510,10 +510,11 @@ internal fun ContinueReadingCarousel(
                     val heroAccentBorder = colors.accent.copy(alpha = if (colors.isDark) 0.42f else 0.36f)
 
                     for (slot in visibleSlots) {
-                        key(slot) {
-                            val cx = centerXMap[slot] ?: return@key
-                            val rawW = rawWidths[slot] ?: return@key
-                            val openness = opennessMap[slot] ?: 0f
+                        val cx = centerXMap[slot]
+                        val rawW = rawWidths[slot]
+                        if (cx != null && rawW != null) {
+                            key(slot) {
+                                val openness = opennessMap[slot] ?: 0f
                             val sc = scaleMap[slot] ?: 1f
                             val baseAlpha = alphaMap[slot] ?: 0f
                             val absOff = abs(slot - pos)
@@ -750,6 +751,7 @@ internal fun ContinueReadingCarousel(
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }
