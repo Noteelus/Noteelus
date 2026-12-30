@@ -626,6 +626,69 @@ class ComicLibraryModelsTest {
         assertEquals(setOf("d1", "d6", "d7", "n1", "n2", "n3"), seriesItems.map { it.storedName }.toSet())
     }
 
+    @Test
+    fun resolvesIgnoredContinueEntriesForSeriesItemsAndMissingKeys() {
+        val nains1 = comic("n1", "Nains T01.cbz", 55, 56, true, 100L).copy(
+            isExternal = true,
+            externalSourceId = "src1",
+            externalRelativePath = "Nains/Nains T01.cbz",
+            coverPosterPath = "/tmp/n1.jpg",
+        )
+        val nains2 = comic("n2", "Nains T02.cbz", 10, 56, false, 200L).copy(
+            isExternal = true,
+            externalSourceId = "src1",
+            externalRelativePath = "Nains/Nains T02.cbz",
+        )
+        val solo = comic("solo1", "Blacksad One Shot.cbz", 12, 48, false, 300L).copy(
+            isExternal = true,
+            externalSourceId = "src1",
+            externalRelativePath = "Blacksad One Shot.cbz",
+            coverPosterPath = "/tmp/solo.jpg",
+        )
+
+        val resolved = resolveIgnoredContinueEntries(
+            ignoredKeys = setOf("series:src1|nains", "item:solo1", "series:src1|deleted_series"),
+            items = listOf(nains1, nains2, solo),
+        )
+        assertEquals(3, resolved.size)
+        val soloRow = resolved.first { it.ignoreKey == "item:solo1" }
+        assertEquals("Blacksad One Shot", soloRow.title)
+        assertEquals("/tmp/solo.jpg", soloRow.coverPosterPath)
+        assertFalse(soloRow.isMissing)
+
+        val seriesRow = resolved.first { it.ignoreKey == "series:src1|nains" }
+        assertEquals("Nains", seriesRow.title)
+        assertEquals("1 / 2", seriesRow.subtitle)
+        assertEquals("/tmp/n1.jpg", seriesRow.coverPosterPath)
+        assertFalse(seriesRow.isMissing)
+
+        val missingRow = resolved.first { it.ignoreKey == "series:src1|deleted_series" }
+        assertTrue(missingRow.isMissing)
+    }
+
+    @Test
+    fun buildsIndividualSemanticInputsForStandaloneAlbums() {
+        val soloA = comic("sa", "Reborn (Mark Millar).cbr", 0, 120, false, 0L)
+        val soloB = comic("sb", "Shibumi.cbz", 0, 80, false, 0L)
+        val s1 = comic("s1", "Elfes T01.cbz", 0, 56, false, 0L)
+        val s2 = comic("s2", "Elfes T02.cbz", 0, 56, false, 0L)
+
+        val inputs = buildComicSemanticSeriesInputs(
+            items = listOf(soloA, soloB, s1, s2),
+            standaloneLabel = "Albums seuls",
+            includeInteriorPages = false,
+            comicOpener = com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener,
+            externalAccess = com.melanoxy.noteelus.core.platform.UnsupportedComicExternalFolderAccess,
+            externalEntryByUniqueKey = emptyMap(),
+            externalSourceById = emptyMap(),
+        )
+        val keys = inputs.map { it.seriesKey }.toSet()
+        assertEquals(
+            setOf("series|Elfes", "album|${soloA.uniqueKey}", "album|${soloB.uniqueKey}"),
+            keys,
+        )
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

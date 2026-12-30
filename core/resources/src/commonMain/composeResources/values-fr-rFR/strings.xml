@@ -2820,6 +2820,7 @@
     <string name="comic_library_full_collection_heading">Toute la bibliothèque</string>
     <string name="comic_continue_ignored_count">%1$d masqué(s) dans « En cours »</string>
     <string name="comic_continue_restore_ignored">Réafficher</string>
+    <string name="comic_continue_ignored_restore_all">Tout réafficher</string>
     <string name="comic_continue_prev_a11y">Précédent</string>
     <string name="comic_continue_next_a11y">Suivant</string>
     <string name="comic_library_filter_all">Tous</string>

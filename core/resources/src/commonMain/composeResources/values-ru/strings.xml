@@ -2884,6 +2884,7 @@
     <string name="comic_library_full_collection_heading">Вся библиотека</string>
     <string name="comic_continue_ignored_count">Скрыто в «Продолжить»: %1$d</string>
     <string name="comic_continue_restore_ignored">Показать снова</string>
+    <string name="comic_continue_ignored_restore_all">Показать все</string>
     <string name="comic_continue_prev_a11y">Назад</string>
     <string name="comic_continue_next_a11y">Вперёд</string>
     <string name="comic_library_filter_all">Все</string>

@@ -101,9 +101,24 @@ fun buildComicSemanticSeriesInputs(
 ): List<ComicSemanticSeriesInput> {
     if (items.isEmpty()) return emptyList()
     val groups = groupComicsIntoSeries(items, standaloneLabel)
-    val inputs = ArrayList<ComicSemanticSeriesInput>(groups.size)
-
+    val expandedUnits = ArrayList<Pair<String, ComicSeriesGroup>>(groups.size)
     for (group in groups) {
+        if (group.isStandaloneBucket) {
+            for (item in group.items) {
+                val itemTitle = cleanComicDisplayTitle(item.effectiveTitle)
+                expandedUnits += "album|${item.uniqueKey}" to ComicSeriesGroup(
+                    seriesName = itemTitle,
+                    isStandaloneBucket = false,
+                    items = listOf(item),
+                )
+            }
+        } else {
+            expandedUnits += group.uniqueKey to group
+        }
+    }
+    val inputs = ArrayList<ComicSemanticSeriesInput>(expandedUnits.size)
+
+    for ((semanticKey, group) in expandedUnits) {
         val lead = group.leadItem
         val meta = group.mergedMetadata
         val cleanTitle = cleanComicDisplayTitle(group.seriesName)
@@ -191,7 +206,7 @@ fun buildComicSemanticSeriesInputs(
         }
 
         inputs += ComicSemanticSeriesInput(
-            seriesKey = group.uniqueKey,
+            seriesKey = semanticKey,
             seriesName = cleanTitle,
             textDocument = textDoc,
             textHash = textHash,

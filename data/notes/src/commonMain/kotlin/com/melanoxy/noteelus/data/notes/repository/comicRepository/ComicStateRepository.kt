@@ -224,7 +224,7 @@ class ComicStateRepository(
             (prev ?: ComicReadingStateEntity(storedName = storedName)).copy(
                 currentPage = currentPage.coerceAtLeast(0),
                 pageCount = maxOf(pageCount, prev?.pageCount ?: 0),
-                isRead = isRead || (prev?.isRead == true && currentPage >= maxOf(0, pageCount - 1)),
+                isRead = isRead || (prev?.isRead == true),
                 lastReadAt = now,
                 bookmarksJson = encodeComicBookmarks(bookmarks),
                 readingDirectionOverride = directionOverride ?: prev?.readingDirectionOverride,

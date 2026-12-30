@@ -1098,6 +1098,125 @@ fun buildContinueReadingCarousel(
     return (readingEntries + nextEntries).take(limit)
 }
 
+@Immutable
+data class IgnoredContinueDisplayEntry(
+    val ignoreKey: String,
+    val title: String,
+    val subtitle: String? = null,
+    val coverPosterPath: String? = null,
+    val isMissing: Boolean = false,
+)
+
+/**
+ * Resolves persisted `KEY_LIBRARY_CONTINUE_IGNORED` keys (`"series:<bucketKey>"` or `"item:<storedName>"`)
+ * into user-facing display rows with title, optional subtitle, and cover thumbnail.
+ */
+fun resolveIgnoredContinueEntries(
+    ignoredKeys: Set<String>,
+    items: List<ComicLibraryItem>,
+): List<IgnoredContinueDisplayEntry> {
+    if (ignoredKeys.isEmpty()) return emptyList()
+
+    data class BucketInfo(
+        val rawName: String,
+        val items: MutableList<ComicLibraryItem> = ArrayList(),
+    )
+
+    val bucketsByKey = HashMap<String, BucketInfo>()
+    val itemsByStoredName = HashMap<String, ComicLibraryItem>(items.size)
+    for (item in items) {
+        itemsByStoredName.putIfAbsent(item.storedName, item)
+        val bKey = continueBucketKeyOf(item)
+        if (bKey != null) {
+            val rawName = if (item.isExternal) {
+                val rel = item.externalRelativePath?.replace('\\', '/').orEmpty()
+                rel.substringBeforeLast('/').substringAfterLast('/')
+            } else {
+                item.effectiveSeries?.trim().orEmpty()
+            }
+            bucketsByKey.getOrPut(bKey) { BucketInfo(rawName) }.items += item
+        }
+    }
+
+    val resolved = ArrayList<IgnoredContinueDisplayEntry>(ignoredKeys.size)
+    for (key in ignoredKeys) {
+        when {
+            key.startsWith("series:") -> {
+                val bKey = key.removePrefix("series:")
+                val bucket = bucketsByKey[bKey]
+                if (bucket != null && bucket.items.isNotEmpty()) {
+                    val sorted = bucket.items.sortedWith(ComicIssueComparator)
+                    val cover = sorted.firstOrNull { !it.coverPosterPath.isNullOrBlank() }?.coverPosterPath
+                    val rawSeries = bucket.rawName.ifBlank { sorted.first().effectiveSeries.orEmpty() }
+                    val displayTitle = cleanContinueSeriesTitle(rawSeries)
+                        .ifBlank { cleanComicDisplayTitle(sorted.first().effectiveTitle) }
+                    val subtitle = if (sorted.size >= 2) {
+                        val readCount = sorted.count { it.progress.isRead }
+                        "$readCount / ${sorted.size}"
+                    } else {
+                        sorted.first().originLabel.takeIf { it.isNotBlank() }
+                    }
+                    resolved += IgnoredContinueDisplayEntry(
+                        ignoreKey = key,
+                        title = displayTitle,
+                        subtitle = subtitle,
+                        coverPosterPath = cover,
+                        isMissing = false,
+                    )
+                } else {
+                    val folderFallback = bKey.substringAfter('|', bKey).substringAfterLast('/')
+                    resolved += IgnoredContinueDisplayEntry(
+                        ignoreKey = key,
+                        title = cleanContinueSeriesTitle(folderFallback).ifBlank { folderFallback },
+                        subtitle = null,
+                        coverPosterPath = null,
+                        isMissing = true,
+                    )
+                }
+            }
+            key.startsWith("item:") -> {
+                val storedName = key.removePrefix("item:")
+                val item = itemsByStoredName[storedName]
+                if (item != null) {
+                    val displayTitle = cleanComicDisplayTitle(item.effectiveTitle)
+                    val subtitle = item.effectiveSeries?.let(::cleanContinueSeriesTitle)?.takeIf {
+                        it.isNotBlank() && !it.equals(displayTitle, ignoreCase = true)
+                    } ?: item.originLabel.takeIf { it.isNotBlank() }
+                    resolved += IgnoredContinueDisplayEntry(
+                        ignoreKey = key,
+                        title = displayTitle,
+                        subtitle = subtitle,
+                        coverPosterPath = item.coverPosterPath,
+                        isMissing = false,
+                    )
+                } else {
+                    resolved += IgnoredContinueDisplayEntry(
+                        ignoreKey = key,
+                        title = storedName,
+                        subtitle = null,
+                        coverPosterPath = null,
+                        isMissing = true,
+                    )
+                }
+            }
+            else -> {
+                resolved += IgnoredContinueDisplayEntry(
+                    ignoreKey = key,
+                    title = key,
+                    subtitle = null,
+                    coverPosterPath = null,
+                    isMissing = true,
+                )
+            }
+        }
+    }
+    resolved.sortWith { a, b ->
+        if (a.isMissing != b.isMissing) return@sortWith if (a.isMissing) 1 else -1
+        ComicEntryNaturalComparator.compare(a.title, b.title)
+    }
+    return resolved
+}
+
 private val ComicIssueComparator: Comparator<ComicLibraryItem> = Comparator { a, b ->
     val na = a.effectiveIssueNumber?.toDoubleOrNull()?.takeIf { it.isFinite() }
     val nb = b.effectiveIssueNumber?.toDoubleOrNull()?.takeIf { it.isFinite() }

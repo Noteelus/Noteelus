@@ -211,7 +211,25 @@ private fun computeDerivedLibraryState(
     } else null
 
     if (query.isNotBlank() && semanticHitsBySeriesKey.isNotEmpty()) {
-        val allGroupByKey = allSeriesGroups.associateBy { it.uniqueKey }
+        val allGroupByKey = buildMap<String, ComicSeriesGroup>(allSeriesGroups.size * 2) {
+            for (sg in allSeriesGroups) {
+                put(sg.uniqueKey, sg)
+                if (sg.isStandaloneBucket) {
+                    for (it in sg.items) {
+                        put(
+                            "album|${it.uniqueKey}",
+                            ComicSeriesGroup(
+                                seriesName = cleanComicDisplayTitle(it.effectiveTitle),
+                                isStandaloneBucket = false,
+                                items = listOf(it),
+                            ),
+                        )
+                    }
+                } else if (sg.items.size == 1) {
+                    put("album|${sg.leadItem.uniqueKey}", sg)
+                }
+            }
+        }
         val lexicalUniqueKeys = searchResult.items.mapTo(HashSet(searchResult.items.size)) { it.uniqueKey }
         val semanticAdded = ArrayList<ComicLibraryItem>()
         val sortedHits = semanticHitsBySeriesKey.values.sortedByDescending { it.score }
@@ -443,6 +461,8 @@ private fun ComicLibraryScreenImpl(
     }
     var expandedSeriesKey by remember { mutableStateOf<String?>(null) }
     var expandedFolderSeriesKey by remember { mutableStateOf<String?>(null) }
+    var expandedAlbumKey by remember { mutableStateOf<String?>(null) }
+    var expandedAlbumPlaylist by remember { mutableStateOf<List<ComicLibraryItem>>(emptyList()) }
     var currentFolderPath by remember { mutableStateOf<List<String>>(emptyList()) }
     var editingItem by remember { mutableStateOf<ComicLibraryItem?>(null) }
     val islandState = remember { ComicLibraryFloatingIslandState() }
@@ -455,8 +475,8 @@ private fun ComicLibraryScreenImpl(
         else if (getPlatform().platformOs == PlatformOs.MAC) "⌘F" else "Ctrl+F"
     }
 
-    LaunchedEffect(expandedSeriesKey) {
-        if (expandedSeriesKey != null) islandState.collapse()
+    LaunchedEffect(expandedSeriesKey, expandedAlbumKey) {
+        if (expandedSeriesKey != null || expandedAlbumKey != null) islandState.collapse()
     }
 
     val nestedScrollConnection = remember(gridState, islandState) {
@@ -747,8 +767,24 @@ private fun ComicLibraryScreenImpl(
         }
     }
     val isFolderBrowseMode = viewMode == ComicLibraryViewMode.SERIES && searchQuery.isBlank()
-    val activeSeriesGroup = remember(derived.allSeriesGroups, seriesGroups, browseEntries, expandedSeriesKey, expandedFolderSeriesKey) {
-        expandedFolderSeriesKey?.let { key ->
+    val expandedAlbumItem = remember(expandedAlbumKey, items) {
+        expandedAlbumKey?.let { key -> items.firstOrNull { it.uniqueKey == key } }
+    }
+    val activeSeriesGroup = remember(
+        expandedAlbumItem,
+        derived.allSeriesGroups,
+        seriesGroups,
+        browseEntries,
+        expandedSeriesKey,
+        expandedFolderSeriesKey,
+    ) {
+        expandedAlbumItem?.let { album ->
+            ComicSeriesGroup(
+                seriesName = cleanComicDisplayTitle(album.effectiveTitle),
+                isStandaloneBucket = false,
+                items = listOf(album),
+            )
+        } ?: expandedFolderSeriesKey?.let { key ->
             browseEntries.firstOrNull { it.uniqueKey == key }?.let { entry ->
                 (entry as? ComicBrowseEntry.Series)?.group
             }
@@ -756,6 +792,18 @@ private fun ComicLibraryScreenImpl(
             seriesGroups.firstOrNull { it.uniqueKey == key }
                 ?: derived.allSeriesGroups.firstOrNull { it.uniqueKey == key }
         }
+    }
+    val activeSemanticKey = when {
+        expandedAlbumItem != null -> "album|${expandedAlbumItem.uniqueKey}"
+        activeSeriesGroup != null && activeSeriesGroup.items.size == 1 ->
+            "album|${activeSeriesGroup.leadItem.uniqueKey}"
+        else -> activeSeriesGroup?.uniqueKey
+    }
+    val openAlbumDetail: (ComicLibraryItem, List<ComicLibraryItem>) -> Unit = { album, playlist ->
+        expandedSeriesKey = null
+        expandedFolderSeriesKey = null
+        expandedAlbumKey = album.uniqueKey
+        expandedAlbumPlaylist = playlist.ifEmpty { listOf(album) }
     }
 
     if (currentFolderPath.isNotEmpty() && activeSeriesGroup == null && isFolderBrowseMode) {
@@ -772,6 +820,8 @@ private fun ComicLibraryScreenImpl(
         currentFolderPath = nextPath
         expandedFolderSeriesKey = null
         expandedSeriesKey = null
+        expandedAlbumKey = null
+        expandedAlbumPlaylist = emptyList()
         scope.launch { gridState.scrollToItem(0) }
     }
 
@@ -780,6 +830,8 @@ private fun ComicLibraryScreenImpl(
         preferences?.saveLibraryViewMode(next)
         if (next == ComicLibraryViewMode.GRID) {
             expandedFolderSeriesKey = null
+            expandedAlbumKey = null
+            expandedAlbumPlaylist = emptyList()
         }
     }
 
@@ -810,6 +862,8 @@ private fun ComicLibraryScreenImpl(
         LaunchedEffect(searchFocusSignal) {
             if (searchFocusSignal > 0) {
                 expandedSeriesKey = null
+                expandedAlbumKey = null
+                expandedAlbumPlaylist = emptyList()
                 if (useMobileIsland) {
                     islandState.openSearch()
                 } else {
@@ -820,6 +874,11 @@ private fun ComicLibraryScreenImpl(
         }
 
         if (activeSeriesGroup != null) {
+            val detailPlaylist = if (expandedAlbumItem != null && expandedAlbumPlaylist.isNotEmpty()) {
+                expandedAlbumPlaylist
+            } else {
+                activeSeriesGroup.items
+            }
             ComicSeriesDetailView(
                 group = activeSeriesGroup,
                 isCompact = isCompact,
@@ -827,19 +886,31 @@ private fun ComicLibraryScreenImpl(
                 onBack = {
                     expandedSeriesKey = null
                     expandedFolderSeriesKey = null
+                    expandedAlbumKey = null
+                    expandedAlbumPlaylist = emptyList()
                 },
-                onOpenComic = { comic -> handleOpenComic(comic, activeSeriesGroup.items) },
+                onOpenComic = { comic -> handleOpenComic(comic, detailPlaylist) },
                 onToggleFavorite = onToggleFavorite,
+                onToggleRead = onToggleRead,
+                semanticTargetKey = activeSemanticKey,
                 onEditComic = { editingItem = it },
                 allSeriesGroups = derived.allSeriesGroups,
                 onSearchTag = { tag ->
                     expandedSeriesKey = null
                     expandedFolderSeriesKey = null
+                    expandedAlbumKey = null
+                    expandedAlbumPlaylist = emptyList()
                     onSearchQueryChange(tag)
                 },
                 onOpenSeries = { target ->
                     expandedFolderSeriesKey = null
-                    expandedSeriesKey = target.uniqueKey
+                    if (target.items.size == 1) {
+                        openAlbumDetail(target.leadItem, listOf(target.leadItem))
+                    } else {
+                        expandedAlbumKey = null
+                        expandedAlbumPlaylist = emptyList()
+                        expandedSeriesKey = target.uniqueKey
+                    }
                 },
             )
         } else {
@@ -1669,7 +1740,7 @@ private fun ComicLibraryScreenImpl(
                                                 loadCover = loadCover,
                                                 onClick = {
                                                     val siblings = browseEntries.filterIsInstance<ComicBrowseEntry.Album>().map { it.item }
-                                                    handleOpenComic(entry.item, siblings)
+                                                    openAlbumDetail(entry.item, siblings)
                                                 },
                                                 onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
                                                 onEdit = { editingItem = entry.item },
@@ -1684,7 +1755,7 @@ private fun ComicLibraryScreenImpl(
                                                 item = single,
                                                 seriesGroup = null,
                                                 loadCover = loadCover,
-                                                onClick = { handleOpenComic(single, listOf(single)) },
+                                                onClick = { openAlbumDetail(single, listOf(single)) },
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
                                                 onEdit = { editingItem = single },
                                             )
@@ -1705,7 +1776,11 @@ private fun ComicLibraryScreenImpl(
                                             item = comic,
                                             seriesGroup = null,
                                             loadCover = loadCover,
-                                            onClick = { handleOpenComic(comic, orderedPlaylistForComic(comic, items)) },
+                                            onClick = {
+                                                val playlist = orderedPlaylistForComic(comic, items)
+                                                if (playlist.size <= 1) openAlbumDetail(comic, playlist)
+                                                else handleOpenComic(comic, playlist)
+                                            },
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
                                             onEdit = { editingItem = comic },
                                         )
@@ -1733,7 +1808,7 @@ private fun ComicLibraryScreenImpl(
                                                 loadCover = loadCover,
                                                 onOpen = {
                                                     val siblings = browseEntries.filterIsInstance<ComicBrowseEntry.Album>().map { it.item }
-                                                    handleOpenComic(entry.item, siblings)
+                                                    openAlbumDetail(entry.item, siblings)
                                                 },
                                                 onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
                                                 onEdit = { editingItem = entry.item },
@@ -1749,7 +1824,7 @@ private fun ComicLibraryScreenImpl(
                                                 item = single,
                                                 compact = isPhoneGrid,
                                                 loadCover = loadCover,
-                                                onOpen = { handleOpenComic(single, listOf(single)) },
+                                                onOpen = { openAlbumDetail(single, listOf(single)) },
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
                                                 onEdit = { editingItem = single },
                                                 showSubfolderContext = searchQuery.isNotBlank(),
@@ -1772,7 +1847,11 @@ private fun ComicLibraryScreenImpl(
                                             item = comic,
                                             compact = isPhoneGrid,
                                             loadCover = loadCover,
-                                            onOpen = { handleOpenComic(comic, orderedPlaylistForComic(comic, items)) },
+                                            onOpen = {
+                                                val playlist = orderedPlaylistForComic(comic, items)
+                                                if (playlist.size <= 1) openAlbumDetail(comic, playlist)
+                                                else handleOpenComic(comic, playlist)
+                                            },
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
                                             onEdit = { editingItem = comic },
                                             showSubfolderContext = searchQuery.isNotBlank(),

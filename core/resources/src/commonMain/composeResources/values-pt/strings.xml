@@ -2822,6 +2822,7 @@
     <string name="comic_library_full_collection_heading">Toda a biblioteca</string>
     <string name="comic_continue_ignored_count">%1$d oculto(s) em Continuar a ler</string>
     <string name="comic_continue_restore_ignored">Mostrar novamente</string>
+    <string name="comic_continue_ignored_restore_all">Mostrar todos</string>
     <string name="comic_continue_prev_a11y">Anterior</string>
     <string name="comic_continue_next_a11y">Seguinte</string>
     <string name="comic_library_filter_all">Todos</string>

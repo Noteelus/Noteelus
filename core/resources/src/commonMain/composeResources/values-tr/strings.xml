@@ -2822,6 +2822,7 @@
     <string name="comic_library_full_collection_heading">Tüm kütüphane</string>
     <string name="comic_continue_ignored_count">Okumaya devam et listesinden %1$d gizli</string>
     <string name="comic_continue_restore_ignored">Tekrar göster</string>
+    <string name="comic_continue_ignored_restore_all">Tümünü göster</string>
     <string name="comic_continue_prev_a11y">Önceki</string>
     <string name="comic_continue_next_a11y">Sonraki</string>
     <string name="comic_library_filter_all">Tümü</string>

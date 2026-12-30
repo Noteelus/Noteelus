@@ -166,7 +166,7 @@ internal fun buildLibraryWorkspaceSnapshot(
             isSealed = false,
             sealedContainerUuid = null,
             originLabel = source?.displayName ?: entry.parentFolderName.orEmpty(),
-            noteTitleForGrouping = entry.parentFolderName ?: source?.displayName,
+            noteTitleForGrouping = entry.parentFolderName,
             noteId = null,
             coverPosterPath = externalCoverPaths[entry.key],
             progress = progress,
@@ -947,7 +947,14 @@ fun ComicLibraryWorkspace(
             onOpenDuplicates = if (externalStore != null) {
                 { duplicatesDialogOpen = true }
             } else null,
-            ignoredContinueCount = ignoredContinue.size,
+            ignoredContinueEntries = remember(ignoredContinue, comicLibraryItems) {
+                resolveIgnoredContinueEntries(ignoredContinue, comicLibraryItems)
+            },
+            onUnignoreContinue = { key ->
+                val next = ignoredContinue - key
+                ignoredContinue = next
+                preferences?.saveContinueIgnored(next)
+            },
             onRestoreIgnoredContinue = {
                 ignoredContinue = emptySet()
                 preferences?.saveContinueIgnored(emptySet())

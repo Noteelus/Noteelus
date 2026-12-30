@@ -2825,6 +2825,7 @@
     <string name="comic_library_full_collection_heading">Full library</string>
     <string name="comic_continue_ignored_count">%1$d hidden from Continue reading</string>
     <string name="comic_continue_restore_ignored">Show again</string>
+    <string name="comic_continue_ignored_restore_all">Restore all</string>
     <string name="comic_continue_prev_a11y">Previous</string>
     <string name="comic_continue_next_a11y">Next</string>
     <string name="comic_library_filter_all">All</string>

@@ -89,6 +89,8 @@ import com.melanoxy.noteelus.core.resources.comic_library_back_to_library
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_add
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_remove
+import com.melanoxy.noteelus.core.resources.comic_library_mark_read
+import com.melanoxy.noteelus.core.resources.comic_library_mark_unread
 import com.melanoxy.noteelus.core.resources.comic_library_offline_badge
 import com.melanoxy.noteelus.core.resources.comic_library_series_continue
 import com.melanoxy.noteelus.core.resources.comic_library_series_issues
@@ -135,6 +137,8 @@ internal fun ComicSeriesDetailView(
     onOpenComic: (ComicLibraryItem) -> Unit,
     onToggleFavorite: (ComicLibraryItem, Boolean) -> Unit,
     onEditComic: (ComicLibraryItem) -> Unit,
+    onToggleRead: ((ComicLibraryItem, Boolean) -> Unit)? = null,
+    semanticTargetKey: String? = null,
     allSeriesGroups: List<ComicSeriesGroup> = emptyList(),
     onSearchTag: ((String) -> Unit)? = null,
     onOpenSeries: ((ComicSeriesGroup) -> Unit)? = null,
@@ -149,6 +153,8 @@ internal fun ComicSeriesDetailView(
     val lead = group.leadItem
     val meta = group.mergedMetadata
     val nextItem = group.nextToReadItem
+    val isSingleAlbum = group.items.size == 1
+    val activeSemanticKey = semanticTargetKey ?: group.uniqueKey
     val isSeriesComplete = group.items.isNotEmpty() && group.readCount == group.items.size
     val padX = if (isCompact) 14.dp else 28.dp
     val padPx = with(density) { padX.roundToPx() }
@@ -157,19 +163,51 @@ internal fun ComicSeriesDetailView(
         { issueNum -> volumeNumberTemplate.replace("%VOL%", issueNum) }
     }
 
-    var seriesLayout by remember(group.uniqueKey) { mutableStateOf(ComicLibraryDisplayLayout.GRID) }
+    var seriesLayout by remember(activeSemanticKey) { mutableStateOf(ComicLibraryDisplayLayout.GRID) }
 
     val comicStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
-    val seriesByKey = remember(allSeriesGroups) { allSeriesGroups.associateBy { it.uniqueKey } }
-    val sameAuthors = remember(group.uniqueKey, allSeriesGroups) {
-        findSameAuthorsSeries(group, allSeriesGroups, limit = 12)
+    val searchableGroups = remember(allSeriesGroups, activeSemanticKey, isSingleAlbum, lead.uniqueKey) {
+        buildList {
+            for (sg in allSeriesGroups) {
+                if (sg.isStandaloneBucket) {
+                    for (item in sg.items) {
+                        val key = "album|${item.uniqueKey}"
+                        if (key == activeSemanticKey || (isSingleAlbum && item.uniqueKey == lead.uniqueKey)) continue
+                        add(
+                            ComicSeriesGroup(
+                                seriesName = cleanComicDisplayTitle(item.effectiveTitle),
+                                isStandaloneBucket = false,
+                                items = listOf(item),
+                            ),
+                        )
+                    }
+                } else {
+                    if (sg.uniqueKey == activeSemanticKey) continue
+                    if (isSingleAlbum && sg.items.size == 1 && sg.leadItem.uniqueKey == lead.uniqueKey) continue
+                    add(sg)
+                }
+            }
+        }
     }
-    var similarStory by remember(group.uniqueKey) { mutableStateOf<List<Pair<ComicSeriesGroup, Float>>>(emptyList()) }
-    var similarVisual by remember(group.uniqueKey) { mutableStateOf<List<Pair<ComicSeriesGroup, Float>>>(emptyList()) }
-    LaunchedEffect(group.uniqueKey, comicStats.textSeriesCount, seriesByKey) {
+    val seriesByKey = remember(searchableGroups) {
+        buildMap(searchableGroups.size * 2) {
+            for (sg in searchableGroups) {
+                put(sg.uniqueKey, sg)
+                if (sg.items.size == 1) {
+                    put("album|${sg.leadItem.uniqueKey}", sg)
+                }
+            }
+        }
+    }
+    val sameAuthors = remember(activeSemanticKey, group, searchableGroups) {
+        findSameAuthorsSeries(group, searchableGroups, limit = 12)
+    }
+    var similarStory by remember(activeSemanticKey) { mutableStateOf<List<Pair<ComicSeriesGroup, Float>>>(emptyList()) }
+    var similarVisual by remember(activeSemanticKey) { mutableStateOf<List<Pair<ComicSeriesGroup, Float>>>(emptyList()) }
+    LaunchedEffect(activeSemanticKey, comicStats.textSeriesCount, seriesByKey) {
         similarStory = if (comicStats.textSeriesCount > 0 && seriesByKey.isNotEmpty()) {
             SemanticSearchBridge.findSimilarComicSeries(
-                targetSeriesKey = group.uniqueKey,
+                targetSeriesKey = activeSemanticKey,
                 mode = ComicSemanticMode.STORY,
                 limit = 12,
             ).mapNotNull { res: ComicSimilarSeriesResult ->
@@ -179,10 +217,10 @@ internal fun ComicSeriesDetailView(
             emptyList()
         }
     }
-    LaunchedEffect(group.uniqueKey, comicStats.visualSeriesCount, seriesByKey) {
+    LaunchedEffect(activeSemanticKey, comicStats.visualSeriesCount, seriesByKey) {
         similarVisual = if (comicStats.visualSeriesCount > 0 && seriesByKey.isNotEmpty()) {
             SemanticSearchBridge.findSimilarComicSeries(
-                targetSeriesKey = group.uniqueKey,
+                targetSeriesKey = activeSemanticKey,
                 mode = ComicSemanticMode.VISUAL,
                 limit = 12,
             ).mapNotNull { res: ComicSimilarSeriesResult ->
@@ -192,7 +230,7 @@ internal fun ComicSeriesDetailView(
             emptyList()
         }
     }
-    var selectedSimilarTab by remember(group.uniqueKey) { mutableStateOf<SimilarShelfTab?>(null) }
+    var selectedSimilarTab by remember(activeSemanticKey) { mutableStateOf<SimilarShelfTab?>(null) }
     val activeSimilarTab = selectedSimilarTab ?: when {
         similarStory.isNotEmpty() -> SimilarShelfTab.STORY
         similarVisual.isNotEmpty() -> SimilarShelfTab.VISUAL
@@ -200,6 +238,16 @@ internal fun ComicSeriesDetailView(
     }
 
     val ctaLabel = when {
+        isSingleAlbum -> {
+            if (lead.progress.currentPage > 0 && lead.progress.pageCount > 0 && !lead.progress.isRead) {
+                stringResource(
+                    Res.string.comic_library_series_continue,
+                    "${(lead.progress.currentPage + 1).coerceAtMost(lead.progress.pageCount)}/${lead.progress.pageCount}",
+                )
+            } else {
+                stringResource(Res.string.comic_library_series_start)
+            }
+        }
         nextItem.readStatus == ComicReadStatus.READING -> {
             val issueLabel = nextItem.effectiveIssueNumber?.let { "#$it" }
                 ?: if (nextItem.progress.pageCount > 0) {
@@ -392,10 +440,12 @@ internal fun ComicSeriesDetailView(
                                             )
                                         }
                                     }
-                                    SeriesHeroBadge(
-                                        text = stringResource(Res.string.comic_library_series_issues, group.items.size),
-                                        textColor = colors.text,
-                                    )
+                                    if (!isSingleAlbum) {
+                                        SeriesHeroBadge(
+                                            text = stringResource(Res.string.comic_library_series_issues, group.items.size),
+                                            textColor = colors.text,
+                                        )
+                                    }
                                     if (group.totalPageCount > 0) {
                                         SeriesHeroBadge(
                                             text = stringResource(
@@ -424,7 +474,7 @@ internal fun ComicSeriesDetailView(
                                 }
 
                                 Text(
-                                    text = cleanComicDisplayTitle(group.seriesName),
+                                    text = if (isSingleAlbum) cleanComicDisplayTitle(lead.effectiveTitle) else cleanComicDisplayTitle(group.seriesName),
                                     color = colors.text,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -485,7 +535,7 @@ internal fun ComicSeriesDetailView(
                                     Text(
                                         text = summary,
                                         color = colors.text.copy(alpha = 0.80f),
-                                        maxLines = 3,
+                                        maxLines = if (isSingleAlbum) 8 else 3,
                                         overflow = TextOverflow.Ellipsis,
                                         style = NoteeStyle().copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                                         modifier = Modifier.widthIn(max = 620.dp),
@@ -522,15 +572,48 @@ internal fun ComicSeriesDetailView(
                                                 style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                                             )
                                         }
-                                        SeriesProgressPill(
-                                            readCount = group.readCount,
-                                            totalCount = group.items.size,
-                                            progressFraction = group.progressFraction,
-                                            isComplete = isSeriesComplete,
-                                            backgroundColor = innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f),
-                                            progressTrackColor = progressTrackBg,
-                                            readGreen = readGreen,
-                                        )
+                                        if (isSingleAlbum) {
+                                            SingleAlbumProgressPill(
+                                                item = lead,
+                                                backgroundColor = innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f),
+                                                progressTrackColor = progressTrackBg,
+                                                readGreen = readGreen,
+                                                onToggleRead = onToggleRead?.let { fn -> { fn(lead, !lead.progress.isRead) } },
+                                            )
+                                            val favDesc = stringResource(
+                                                if (lead.isFavorite) Res.string.comic_library_favorite_remove
+                                                else Res.string.comic_library_favorite_add,
+                                            )
+                                            val favShape = RoundedCornerShape(10.dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .clip(favShape)
+                                                    .background(innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f))
+                                                    .border(1.dp, colors.cardBorder, favShape)
+                                                    .pointerHoverIcon(PointerIcon.Hand)
+                                                    .semantics { contentDescription = favDesc }
+                                                    .clickable(role = Role.Button) { onToggleFavorite(lead, !lead.isFavorite) },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (lead.isFavorite) ComicStarFilledIcon else ComicStarIcon,
+                                                    contentDescription = null,
+                                                    tint = if (lead.isFavorite) favGold else colors.icon,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        } else {
+                                            SeriesProgressPill(
+                                                readCount = group.readCount,
+                                                totalCount = group.items.size,
+                                                progressFraction = group.progressFraction,
+                                                isComplete = isSeriesComplete,
+                                                backgroundColor = innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f),
+                                                progressTrackColor = progressTrackBg,
+                                                readGreen = readGreen,
+                                            )
+                                        }
                                         val infoShape = RoundedCornerShape(10.dp)
                                         Row(
                                             modifier = Modifier
@@ -593,16 +676,50 @@ internal fun ComicSeriesDetailView(
                                         style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                                     )
                                 }
-                                SeriesProgressPill(
-                                    readCount = group.readCount,
-                                    totalCount = group.items.size,
-                                    progressFraction = group.progressFraction,
-                                    isComplete = isSeriesComplete,
-                                    backgroundColor = innerCardBg.copy(alpha = 0.92f),
-                                    progressTrackColor = progressTrackBg,
-                                    readGreen = readGreen,
-                                    showBar = false,
-                                )
+                                if (isSingleAlbum) {
+                                    SingleAlbumProgressPill(
+                                        item = lead,
+                                        backgroundColor = innerCardBg.copy(alpha = 0.92f),
+                                        progressTrackColor = progressTrackBg,
+                                        readGreen = readGreen,
+                                        showBar = false,
+                                        onToggleRead = onToggleRead?.let { fn -> { fn(lead, !lead.progress.isRead) } },
+                                    )
+                                    val favDesc = stringResource(
+                                        if (lead.isFavorite) Res.string.comic_library_favorite_remove
+                                        else Res.string.comic_library_favorite_add,
+                                    )
+                                    val favShape = RoundedCornerShape(10.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(favShape)
+                                            .background(innerCardBg.copy(alpha = 0.92f))
+                                            .border(1.dp, colors.cardBorder, favShape)
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .semantics { contentDescription = favDesc }
+                                            .clickable(role = Role.Button) { onToggleFavorite(lead, !lead.isFavorite) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = if (lead.isFavorite) ComicStarFilledIcon else ComicStarIcon,
+                                            contentDescription = null,
+                                            tint = if (lead.isFavorite) favGold else colors.icon,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                } else {
+                                    SeriesProgressPill(
+                                        readCount = group.readCount,
+                                        totalCount = group.items.size,
+                                        progressFraction = group.progressFraction,
+                                        isComplete = isSeriesComplete,
+                                        backgroundColor = innerCardBg.copy(alpha = 0.92f),
+                                        progressTrackColor = progressTrackBg,
+                                        readGreen = readGreen,
+                                        showBar = false,
+                                    )
+                                }
                                 val compactInfoDesc = stringResource(Res.string.comic_library_edit_metadata)
                                 val infoShape = RoundedCornerShape(10.dp)
                                 Box(
@@ -657,7 +774,7 @@ internal fun ComicSeriesDetailView(
                         Text(
                             text = compactSummary,
                             color = colors.text,
-                            maxLines = 6,
+                            maxLines = if (isSingleAlbum) 10 else 6,
                             overflow = TextOverflow.Ellipsis,
                             style = NoteeStyle().copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                         )
@@ -665,100 +782,102 @@ internal fun ComicSeriesDetailView(
                 }
             }
 
-            // Volumes header with Grille | Liste segmented switcher
-            item(
-                key = "series_volumes_header",
-                span = { GridItemSpan(maxLineSpan) },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            if (!isSingleAlbum) {
+                // Volumes header with Grille | Liste segmented switcher
+                item(
+                    key = "series_volumes_header",
+                    span = { GridItemSpan(maxLineSpan) },
                 ) {
-                    Text(
-                        text = stringResource(Res.string.comic_library_series_volumes_heading, group.items.size).uppercase(),
-                        color = colors.textMuted,
-                        style = NoteeStyle().copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.7.sp,
-                        ),
-                    )
-                    val switchShape = RoundedCornerShape(8.dp)
-                    val gridLabel = stringResource(Res.string.comic_library_view_grid)
-                    val listLabel = stringResource(Res.string.comic_library_view_list)
                     Row(
                         modifier = Modifier
-                            .clip(switchShape)
-                            .background(colors.insetBg)
-                            .border(1.dp, colors.cardBorder, switchShape)
-                            .padding(3.dp),
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        SeriesLayoutSegment(
-                            active = seriesLayout == ComicLibraryDisplayLayout.GRID,
-                            label = gridLabel,
-                            showLabel = !isCompact,
-                            icon = ComicPageGridIcon,
-                            activeBg = segActiveBg,
-                            onClick = { seriesLayout = ComicLibraryDisplayLayout.GRID },
+                        Text(
+                            text = stringResource(Res.string.comic_library_series_volumes_heading, group.items.size).uppercase(),
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.7.sp,
+                            ),
                         )
-                        SeriesLayoutSegment(
-                            active = seriesLayout == ComicLibraryDisplayLayout.LIST,
-                            label = listLabel,
-                            showLabel = !isCompact,
-                            icon = ComicListViewIcon,
-                            activeBg = segActiveBg,
-                            onClick = { seriesLayout = ComicLibraryDisplayLayout.LIST },
-                        )
+                        val switchShape = RoundedCornerShape(8.dp)
+                        val gridLabel = stringResource(Res.string.comic_library_view_grid)
+                        val listLabel = stringResource(Res.string.comic_library_view_list)
+                        Row(
+                            modifier = Modifier
+                                .clip(switchShape)
+                                .background(colors.insetBg)
+                                .border(1.dp, colors.cardBorder, switchShape)
+                                .padding(3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            SeriesLayoutSegment(
+                                active = seriesLayout == ComicLibraryDisplayLayout.GRID,
+                                label = gridLabel,
+                                showLabel = !isCompact,
+                                icon = ComicPageGridIcon,
+                                activeBg = segActiveBg,
+                                onClick = { seriesLayout = ComicLibraryDisplayLayout.GRID },
+                            )
+                            SeriesLayoutSegment(
+                                active = seriesLayout == ComicLibraryDisplayLayout.LIST,
+                                label = listLabel,
+                                showLabel = !isCompact,
+                                icon = ComicListViewIcon,
+                                activeBg = segActiveBg,
+                                onClick = { seriesLayout = ComicLibraryDisplayLayout.LIST },
+                            )
+                        }
                     }
                 }
-            }
 
-            // Virtualized ordered volume items (Grid covers by default, or compact List cards)
-            items(
-                items = group.items,
-                key = { issue -> issue.uniqueKey },
-            ) { issue ->
-                if (seriesLayout == ComicLibraryDisplayLayout.GRID) {
-                    val caption = remember(
-                        issue.uniqueKey,
-                        issue.effectiveTitle,
-                        issue.effectiveIssueNumber,
-                        issue.effectiveMetadata?.year,
-                        group.seriesName,
-                        volumeFallback,
-                    ) {
-                        buildSeriesVolumeCaption(issue, group.seriesName, volumeFallback)
+                // Virtualized ordered volume items (Grid covers by default, or compact List cards)
+                items(
+                    items = group.items,
+                    key = { issue -> issue.uniqueKey },
+                ) { issue ->
+                    if (seriesLayout == ComicLibraryDisplayLayout.GRID) {
+                        val caption = remember(
+                            issue.uniqueKey,
+                            issue.effectiveTitle,
+                            issue.effectiveIssueNumber,
+                            issue.effectiveMetadata?.year,
+                            group.seriesName,
+                            volumeFallback,
+                        ) {
+                            buildSeriesVolumeCaption(issue, group.seriesName, volumeFallback)
+                        }
+                        ComicSeriesVolumeTile(
+                            issue = issue,
+                            caption = caption,
+                            isActiveReading = issue.uniqueKey == nextItem.uniqueKey &&
+                                issue.readStatus == ComicReadStatus.READING,
+                            isCompact = isCompact,
+                            readGreen = readGreen,
+                            favGold = favGold,
+                            loadCover = loadCover,
+                            onOpen = { onOpenComic(issue) },
+                            onToggleFavorite = { onToggleFavorite(issue, !issue.isFavorite) },
+                            onEdit = { onEditComic(issue) },
+                        )
+                    } else {
+                        ComicSeriesVolumeListCard(
+                            issue = issue,
+                            innerCardBg = innerCardBg,
+                            progressTrackBg = progressTrackBg,
+                            readGreen = readGreen,
+                            favGold = favGold,
+                            loadCover = loadCover,
+                            onOpen = { onOpenComic(issue) },
+                            onToggleFavorite = { onToggleFavorite(issue, !issue.isFavorite) },
+                            onEdit = { onEditComic(issue) },
+                        )
                     }
-                    ComicSeriesVolumeTile(
-                        issue = issue,
-                        caption = caption,
-                        isActiveReading = issue.uniqueKey == nextItem.uniqueKey &&
-                            issue.readStatus == ComicReadStatus.READING,
-                        isCompact = isCompact,
-                        readGreen = readGreen,
-                        favGold = favGold,
-                        loadCover = loadCover,
-                        onOpen = { onOpenComic(issue) },
-                        onToggleFavorite = { onToggleFavorite(issue, !issue.isFavorite) },
-                        onEdit = { onEditComic(issue) },
-                    )
-                } else {
-                    ComicSeriesVolumeListCard(
-                        issue = issue,
-                        innerCardBg = innerCardBg,
-                        progressTrackBg = progressTrackBg,
-                        readGreen = readGreen,
-                        favGold = favGold,
-                        loadCover = loadCover,
-                        onOpen = { onOpenComic(issue) },
-                        onToggleFavorite = { onToggleFavorite(issue, !issue.isFavorite) },
-                        onEdit = { onEditComic(issue) },
-                    )
                 }
             }
 
@@ -1059,6 +1178,87 @@ private fun SeriesProgressPill(
         Text(
             text = stringResource(Res.string.comic_library_series_progress, readCount, totalCount),
             color = if (isComplete) readGreen else colors.text,
+            maxLines = 1,
+            softWrap = false,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+        )
+    }
+}
+
+@Composable
+private fun SingleAlbumProgressPill(
+    item: ComicLibraryItem,
+    backgroundColor: Color,
+    progressTrackColor: Color,
+    readGreen: Color,
+    showBar: Boolean = true,
+    onToggleRead: (() -> Unit)? = null,
+) {
+    val colors = Notee.colors
+    val pillShape = RoundedCornerShape(10.dp)
+    val isRead = item.progress.isRead
+    val isReading = !isRead && item.progress.currentPage > 0 && item.progress.pageCount > 0
+    val labelText = when {
+        isRead -> stringResource(Res.string.comic_read_badge)
+        isReading -> stringResource(
+            Res.string.comic_progress_page,
+            (item.progress.currentPage + 1).coerceAtMost(item.progress.pageCount),
+            item.progress.pageCount,
+        )
+        else -> stringResource(Res.string.comic_library_mark_read)
+    }
+    val actionDesc = stringResource(
+        if (isRead) Res.string.comic_library_mark_unread else Res.string.comic_library_mark_read,
+    )
+    Row(
+        modifier = Modifier
+            .height(40.dp)
+            .clip(pillShape)
+            .background(backgroundColor)
+            .border(1.dp, if (isRead) readGreen.copy(alpha = 0.45f) else colors.cardBorder, pillShape)
+            .then(
+                if (onToggleRead != null) {
+                    Modifier
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics { contentDescription = actionDesc }
+                        .clickable(role = Role.Button, onClick = onToggleRead)
+                } else Modifier,
+            )
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (isRead) {
+            Icon(
+                imageVector = ComicCheckIcon,
+                contentDescription = null,
+                tint = readGreen,
+                modifier = Modifier.size(14.dp),
+            )
+        } else if (isReading && showBar) {
+            Box(
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(progressTrackColor),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(item.progress.progressFraction.coerceIn(0f, 1f))
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(colors.accent),
+                )
+            }
+        }
+        Text(
+            text = labelText,
+            color = if (isRead) readGreen else colors.text,
             maxLines = 1,
             softWrap = false,
             style = NoteeStyle().copy(

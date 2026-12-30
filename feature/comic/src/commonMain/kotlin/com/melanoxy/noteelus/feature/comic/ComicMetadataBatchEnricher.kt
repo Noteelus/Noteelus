@@ -314,9 +314,9 @@ internal fun mergeEnrichedMetadata(
     val existing = leadItem.effectiveMetadata
     val p = leadItem.progress
     return ComicMetadataEditPayload(
-        title = p.titleOverride ?: existing?.title?.takeIf { it.isNotBlank() } ?: candidate.title.takeIf { it.isNotBlank() },
-        series = p.seriesOverride ?: existing?.series?.takeIf { it.isNotBlank() } ?: candidate.series?.takeIf { it.isNotBlank() },
-        issueNumber = p.issueNumberOverride ?: existing?.number?.takeIf { it.isNotBlank() } ?: candidate.issueNumber?.takeIf { it.isNotBlank() },
+        title = p.titleOverride,
+        series = p.seriesOverride,
+        issueNumber = p.issueNumberOverride,
         isManga = p.readingDirectionOverride == ComicReadingDirection.RTL || leadItem.effectiveManga || candidate.isManga,
         isFavorite = leadItem.isFavorite,
         writer = p.writerOverride?.takeIf { it.isNotBlank() }

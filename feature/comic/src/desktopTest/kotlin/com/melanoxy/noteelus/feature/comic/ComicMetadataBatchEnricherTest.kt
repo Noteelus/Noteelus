@@ -137,6 +137,23 @@ class ComicMetadataBatchEnricherTest {
         assertEquals("Paquet", merged.publisher)
         assertEquals("Aviation", merged.genre)
         assertEquals("Résumé trouvé en ligne.", merged.summary)
+        // Null title/series/issue overrides must stay null so auto-enrichment never hijacks display titles.
+        assertNull(merged.title)
+        assertNull(merged.issueNumber)
+        val bareItem = comic(storedName = "bare-1", fileName = "Balthazar Picsou - L'Encyclopédie.cbz")
+        val bareMerged = mergeEnrichedMetadata(
+            bareItem,
+            ComicMetadataCandidate(
+                provider = ComicLookupProvider.MANGADEX,
+                title = "BDSM Boys",
+                series = "BDSM Boys",
+                issueNumber = "99",
+                summary = "Bogus summary",
+            ),
+        )
+        assertNull(bareMerged.title)
+        assertNull(bareMerged.series)
+        assertNull(bareMerged.issueNumber)
     }
 
     @Test
