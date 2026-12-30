@@ -98,7 +98,15 @@ internal fun ComicDuplicatesDialog(
             summary.groups.forEach { put(it.id, it.recommendedKeepIndex) }
         }
     }
-    val excludedGroupIds = remember(summary) { mutableStateMapOf<String, Boolean>() }
+    val excludedGroupIds = remember(summary) {
+        mutableStateMapOf<String, Boolean>().apply {
+            summary.groups.forEach { group ->
+                if (group.kind == ComicDuplicateKind.SIMILAR) {
+                    put(group.id, true)
+                }
+            }
+        }
+    }
     var confirmingDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var lastDeletedCount by remember { mutableStateOf<Int?>(null) }
@@ -356,15 +364,29 @@ internal fun ComicDuplicatesDialog(
                                                     shape = CircleShape,
                                                 ),
                                         )
-                                        Text(
-                                            text = entry.relativePath,
-                                            color = if (isKeeper) colors.text else colors.textMuted,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textDecoration = if (!isKeeper && included && canDelete) TextDecoration.LineThrough else TextDecoration.None,
-                                            style = NoteeStyle().copy(fontSize = 11.5.sp),
-                                            modifier = Modifier.weight(1f),
-                                        )
+                                        val parentDir = entry.relativePath.replace('\\', '/').trimStart('/').substringBeforeLast('/', missingDelimiterValue = "")
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = entry.fileName,
+                                                color = if (isKeeper) colors.text else colors.textMuted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textDecoration = if (!isKeeper && included && canDelete) TextDecoration.LineThrough else TextDecoration.None,
+                                                style = NoteeStyle().copy(
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (isKeeper) FontWeight.SemiBold else FontWeight.Medium,
+                                                ),
+                                            )
+                                            if (parentDir.isNotEmpty()) {
+                                                Text(
+                                                    text = parentDir,
+                                                    color = colors.textMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = NoteeStyle().copy(fontSize = 10.sp),
+                                                )
+                                            }
+                                        }
                                         Text(
                                             text = entry.formatName.uppercase(),
                                             color = colors.textMuted,

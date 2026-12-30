@@ -79,6 +79,43 @@ class ComicDuplicateDetectorTest {
     }
 
     @Test
+    fun avoidsFalsePositivesOnMultiNumberSeriesYearsHsAuthorsAndGenericNames() {
+        val entries = listOf(
+            // Spider-Man V2 T001..T003 in same folder must NEVER collide on "V2"
+            entry(key = "fp_sm_001", relPath = "Spider-Man/Spider-man V2.Marvel France.(2000-2012)/Spider-man V2 - T001 - [Sebmov].cbr", format = "CBR", pageCount = 100),
+            entry(key = "fp_sm_002", relPath = "Spider-Man/Spider-man V2.Marvel France.(2000-2012)/Spider-man V2 - T002 - [Sebmov].cbr", format = "CBR", pageCount = 100),
+            entry(key = "fp_sm_003", relPath = "Spider-Man/Spider-man V2.Marvel France.(2000-2012)/Spider-man V2 - T003.cbr", format = "CBR", pageCount = 98),
+            // Integrales by year must NEVER collide
+            entry(key = "fp_smi_62", relPath = "Spider-Man/Comics FR - Spider-Man - Integrale - 1962-1963.cbr", format = "CBR", pageCount = 195),
+            entry(key = "fp_smi_64", relPath = "Spider-Man/Comics FR - Spider-Man - Integrale - 1964.cbr", format = "CBR", pageCount = 338),
+            entry(key = "fp_smi_65", relPath = "Spider-Man/Comics FR - Spider-Man - Integrale - 1965.cbr", format = "CBR", pageCount = 290),
+            // X-Men HS vs regular with macOS NFD accents and different years must NEVER collide
+            entry(key = "fp_xm_hs", relPath = "X-Men V1/X-Men V1 (HS) 11 - De\u0301cembre 2002.pdf", format = "PDF", pageCount = 98),
+            entry(key = "fp_xm_reg", relPath = "X-Men V1/X-Men V1 011 - De\u0301cembre 1997.pdf", format = "PDF", pageCount = 100),
+            // Hellblazer different author runs must NEVER collide
+            entry(key = "fp_hb_1", relPath = "Hellblazer/Garth Ennis/Hellblazer (Garth Ennis Présente) - 02.cbr", format = "CBR", pageCount = 464),
+            entry(key = "fp_hb_2", relPath = "Hellblazer/Jamie Delano/Hellblazer (Jamie Delano Présente) - 02.cbr", format = "CBR", pageCount = 448),
+            // Generic filenames in different series folders must NEVER collide
+            entry(key = "fp_int_1", relPath = "Aldebaran/Cycle 1 - Aldébaran/INT - L'inte\u0301grale.cbz", format = "CBZ", pageCount = 257),
+            entry(key = "fp_int_2", relPath = "Aldebaran/Cycle 2 - Bételgeuse/INT - L'inte\u0301grale.cbz", format = "CBZ", pageCount = 253),
+            entry(key = "fp_ep_1", relPath = "Survivants/T01 - Episode 1.cbz", format = "CBZ", pageCount = 52),
+            entry(key = "fp_ep_2", relPath = "Terres Lointaines/T01 - Episode 1.pdf", format = "PDF", pageCount = 51),
+            // Real Format/HD duplicate MUST still be detected
+            entry(key = "fp_cm_pdf", relPath = "CARMEN+TRAVIS/Carmen Mc Callum/T09 - Vendetta.pdf", format = "PDF", sizeBytes = 27_000_000L, pageCount = 48),
+            entry(key = "fp_cm_cbz", relPath = "CARMEN+TRAVIS/Carmen Mc Callum T01-T19/09 Vendetta.cbz", format = "CBZ", sizeBytes = 20_000_000L, pageCount = 48),
+        )
+
+        val summary = detectComicDuplicates(entries)
+        assertEquals(0, summary.exactGroupCount)
+        assertEquals(1, summary.similarGroupCount)
+        assertEquals(
+            setOf("fp_cm_pdf", "fp_cm_cbz"),
+            summary.groups.single().entries.map { it.key }.toSet(),
+        )
+        assertEquals("CBZ", summary.groups.single().entries[summary.groups.single().recommendedKeepIndex].formatName)
+    }
+
+    @Test
     fun formatComicBytesFormatsReadableUnits() {
         assertEquals("0 B", formatComicBytes(0L))
         assertEquals("512 B", formatComicBytes(512L))

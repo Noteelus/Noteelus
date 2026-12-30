@@ -45,10 +45,16 @@ data class ComicDuplicateScanSummary(
 private val BRACKETED_TAG_REGEX = Regex("""\[[^\]]*]|\([^)]*\)""")
 private val NON_ALNUM_REGEX = Regex("""[^a-z0-9]+""")
 private val COPY_FILE_REGEX = Regex("""(\s*\(\d+\)|_1)\.[^./]+$""")
+private val COPY_OR_HD_REGEX = Regex("""(\(\d+\)|_1|\[hd]|\[hq]|\[lq]|\[sd]|\bhd\b|\bhq\b)""", RegexOption.IGNORE_CASE)
 private val COPY_FOLDER_REGEX = Regex("""(-1$|PDF-1$|wawacity)""", RegexOption.IGNORE_CASE)
-private val VOLUME_TOKEN_REGEX = Regex(
-    """(?:^|[\s._#-])(?:t(?:ome)?|vol(?:ume)?|v)?\s*#?(\d+(?:\.\d+)?)(?=$|[\s._-])|(?:^|[\s._-])(hs\d*)(?=$|[\s._-])""",
-    RegexOption.IGNORE_CASE,
+private val NOISE_WORDS_REGEX = Regex("""\b(integrale|complet|complete|reedition|digital|hybrid|comic|comics|cbz|cbr|pdf|fr|french|hd|hq|lq|sd|oneshot|one\s*shot)\b""")
+private val HS_MARKER_REGEX = Regex("""(?:^|[\s._(\[-])(t?hs\d*|hors[\s._-]*serie)(?=$|[\s._)\]-])""", RegexOption.IGNORE_CASE)
+private val NUM_TOKEN_REGEX = Regex("""\b(?:t(?:ome)?|vol(?:ume)?|v|n)?\.?\s*(\d+(?:\.\d+)?)\b""", RegexOption.IGNORE_CASE)
+private val DIGIT_REGEX = Regex("""\d""")
+private val GENERIC_WORDS = setOf(
+    "episode", "tome", "tomes", "vol", "volume", "chapitre", "chapter",
+    "livre", "book", "part", "partie", "issue", "numero", "album",
+    "hs", "int", "integrale", "l", "d", "a", "le", "la", "les", "de", "du", "des",
 )
 private val DISTINCT_EDITION_MARKERS = listOf(
     "n&b",
@@ -73,6 +79,7 @@ private fun isComicArchiveFormat(formatName: String): Boolean =
 private fun stripAccentsSimple(input: String): String {
     val out = StringBuilder(input.length)
     for (ch in input) {
+        if (ch in '\u0300'..'\u036F') continue
         val mapped = when (ch.lowercaseChar()) {
             'à', 'á', 'â', 'ã', 'ä', 'å' -> 'a'
             'ç' -> 'c'
@@ -103,9 +110,9 @@ private fun stemOf(fileName: String): String {
 }
 
 private fun hasDistinctEditionMarker(entry: ComicExternalIndexEntry): Boolean {
-    val hay = "${entry.relativePath} ${entry.fileName}".lowercase()
+    val hay = stripAccentsSimple("${entry.relativePath} ${entry.fileName}")
     return DISTINCT_EDITION_MARKERS.any { marker -> hay.contains(marker) } ||
-        Regex("""\b(nb|vo|eng)\b""", RegexOption.IGNORE_CASE).containsMatchIn(entry.fileName)
+        Regex("""\b(nb|vo|eng)\b""", RegexOption.IGNORE_CASE).containsMatchIn(stripAccentsSimple(entry.fileName))
 }
 
 private fun exactKeeperScore(entry: ComicExternalIndexEntry, readingStateKeys: Set<String>): Pair<Int, Int> {
@@ -144,61 +151,71 @@ private fun similarKeeperScore(
 
 private fun normalizedSimilarKey(entry: ComicExternalIndexEntry): String? {
     if (hasDistinctEditionMarker(entry)) return null
-    val rawStem = stripAccentsSimple(stemOf(entry.fileName))
-    val stripped = BRACKETED_TAG_REGEX.replace(rawStem, " ")
-        .replace(Regex("""\b(integrale|complet|complete|reedition|digital|hybrid|comic|cbz|cbr|pdf|fr|french|hd)\b"""), " ")
-    val cleaned = NON_ALNUM_REGEX.replace(stripped, " ").trim()
+    val folded = stripAccentsSimple(stemOf(entry.fileName))
+    val isHs = HS_MARKER_REGEX.containsMatchIn(folded)
+
+    // Preserve bracketed groups that carry digits, HS markers, or distinct author-run labels
+    // (e.g. `(1964)`, `(HS)`, `(T01)`, `(Garth Ennis Présente)`).
+    val noTags = BRACKETED_TAG_REGEX.replace(folded) { m ->
+        val inner = m.value
+        if (DIGIT_REGEX.containsMatchIn(inner) ||
+            HS_MARKER_REGEX.containsMatchIn(inner) ||
+            inner.contains("presente") ||
+            inner.contains("presents")
+        ) {
+            " ${inner.substring(1, inner.length - 1)} "
+        } else {
+            " "
+        }
+    }
+    val noNoise = NOISE_WORDS_REGEX.replace(noTags, " ")
+    val cleaned = NON_ALNUM_REGEX.replace(noNoise, " ").trim()
     if (cleaned.length < 3) return null
 
-    // Extract explicit volume/issue token so T01 and T02 never collide.
-    val matches = VOLUME_TOKEN_REGEX.findAll(cleaned).toList()
-    val volToken = matches.firstOrNull { m ->
-        val num = m.groupValues[1]
-        val hs = m.groupValues[2]
-        hs.isNotEmpty() || (num.isNotEmpty() && !(num.length == 4 && (num.startsWith("19") || num.startsWith("20"))))
-    }?.let { m ->
-        val hs = m.groupValues[2]
-        if (hs.isNotEmpty()) hs.lowercase() else "n${m.groupValues[1].trimStart('0').ifEmpty { "0" }}"
-    } ?: "one"
+    // Keep ALL numeric tokens in order so V2 T001 vs V2 T002 and 1962-1963 vs 1964 never collide.
+    val nums = NUM_TOKEN_REGEX.findAll(cleaned).map { m ->
+        val rawNum = m.groupValues[1]
+        if ('.' in rawNum) {
+            val parts = rawNum.split('.', limit = 2)
+            "${parts[0].trimStart('0').ifEmpty { "0" }}.${parts[1]}"
+        } else {
+            rawNum.trimStart('0').ifEmpty { "0" }
+        }
+    }.toList()
 
-    // Remove the volume token and trailing digits to get the clean series/title stem
-    val titleStem = cleaned
-        .replace(Regex("""\b(?:t|tome|vol|volume|v)?\s*\d+(?:\.\d+)?\b"""), " ")
-        .replace(Regex("""\bhs\d*\b"""), " ")
-        .replace(NON_ALNUM_REGEX, " ")
-        .trim()
-
-    val effectiveTitle = if (titleStem.length >= 3) {
-        titleStem
-    } else {
-        // Fallback for generic filenames like "T01 - Sueurs Froides.pdf" using parent folder name
+    var words = NON_ALNUM_REGEX.replace(NUM_TOKEN_REGEX.replace(cleaned, " "), " ").trim()
+    val hasDistinctiveWord = words.split(' ').any { it.isNotEmpty() && it !in GENERIC_WORDS }
+    if (words.length < 3 || !hasDistinctiveWord) {
         val parentName = parentOf(entry.relativePath).substringAfterLast('/')
         val parentClean = NON_ALNUM_REGEX.replace(
             BRACKETED_TAG_REGEX.replace(stripAccentsSimple(parentName), " "),
             " ",
         ).trim()
-        if (parentClean.length >= 3) parentClean else return null
+        if (parentClean.length < 3) return null
+        words = "$parentClean $words".trim()
     }
-    return "$effectiveTitle::$volToken"
+    val hsTag = if (isHs) "hs" else "reg"
+    val numSig = if (nums.isNotEmpty()) nums.joinToString(",") else "none"
+    return "$words::$hsTag::$numSig"
 }
 
 private fun hasCompatiblePageCount(a: ComicExternalIndexEntry, b: ComicExternalIndexEntry): Boolean {
     if (a.pageCount <= 0 || b.pageCount <= 0) return false
     val hi = max(a.pageCount, b.pageCount)
-    val tolerance = max(4, (hi * 0.15).toInt())
+    val tolerance = max(2, (hi * 0.06).toInt())
     return abs(a.pageCount - b.pageCount) <= tolerance
 }
 
 private fun qualifiesAsSimilarPair(a: ComicExternalIndexEntry, b: ComicExternalIndexEntry): Boolean {
     if (!hasCompatiblePageCount(a, b)) return false
     val diffFormat = !a.formatName.equals(b.formatName, ignoreCase = true)
-    val aSize = (a.sizeBytes ?: 0L).coerceAtLeast(0L)
-    val bSize = (b.sizeBytes ?: 0L).coerceAtLeast(0L)
-    val minSize = minOf(aSize, bSize).coerceAtLeast(1L)
-    val maxSize = maxOf(aSize, bSize)
-    val sizeDiffRatio = (maxSize - minSize).toDouble() / minSize.toDouble()
     val diffParent = parentOf(a.relativePath) != parentOf(b.relativePath)
-    return diffFormat || sizeDiffRatio >= 0.20 || diffParent
+    if (!diffFormat && !diffParent) {
+        val fa = stripAccentsSimple(a.fileName)
+        val fb = stripAccentsSimple(b.fileName)
+        return COPY_OR_HD_REGEX.containsMatchIn(fa) || COPY_OR_HD_REGEX.containsMatchIn(fb)
+    }
+    return true
 }
 
 /**
