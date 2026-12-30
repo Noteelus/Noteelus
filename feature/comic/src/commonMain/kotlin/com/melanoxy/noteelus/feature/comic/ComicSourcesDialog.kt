@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.comic
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +55,8 @@ import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitch
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronDown
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
@@ -791,6 +794,7 @@ internal fun ComicSourcesDialog(
 
                 // 4. Ignored continue-reading entries
                 if (ignoredContinueEntries.isNotEmpty() && (onRestoreIgnoredContinue != null || onUnignoreContinue != null)) {
+                    var ignoredExpanded by remember { mutableStateOf(false) }
                     val ignShape = RoundedCornerShape(12.dp)
                     Column(
                         modifier = Modifier
@@ -806,16 +810,32 @@ internal fun ComicSourcesDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(
-                                text = stringResource(Res.string.comic_continue_ignored_count, ignoredContinueEntries.size),
-                                color = colors.text,
-                                style = NoteeStyle().copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button) { ignoredExpanded = !ignoredExpanded }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (ignoredExpanded) ActionbarIconPack.ChevronDown else ActionbarIconPack.ChevronRight,
+                                    contentDescription = null,
+                                    tint = colors.textMuted,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.comic_continue_ignored_count, ignoredContinueEntries.size),
+                                    color = colors.text,
+                                    style = NoteeStyle().copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                )
+                            }
                             if (onRestoreIgnoredContinue != null && ignoredContinueEntries.size > 1) {
                                 TextButton(
                                     onClick = onRestoreIgnoredContinue,
@@ -843,81 +863,85 @@ internal fun ComicSourcesDialog(
                                 }
                             }
                         }
-                        HorizontalDivider(color = colors.dividerSoft)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (entry in ignoredContinueEntries) {
-                                val rowShape = RoundedCornerShape(8.dp)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(rowShape)
-                                        .background(colors.cardBg)
-                                        .border(1.dp, colors.cardBorder, rowShape)
-                                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    val thumbShape = RoundedCornerShape(4.dp)
-                                    Box(
-                                        modifier = Modifier
-                                            .width(28.dp)
-                                            .aspectRatio(2f / 3f)
-                                            .clip(thumbShape)
-                                            .background(colors.insetBg)
-                                            .border(0.75.dp, colors.cardBorder, thumbShape),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (!entry.coverPosterPath.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = entry.coverPosterPath,
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
-                                            )
-                                        } else {
-                                            Text(
-                                                text = entry.title.take(1).uppercase(),
-                                                color = colors.textMuted,
-                                                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                                            )
-                                        }
-                                    }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(1.dp),
-                                    ) {
-                                        Text(
-                                            text = entry.title,
-                                            color = if (entry.isMissing) colors.textMuted else colors.text,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
-                                        )
-                                        val sub = entry.subtitle
-                                        if (!sub.isNullOrBlank()) {
-                                            Text(
-                                                text = sub,
-                                                color = colors.textMuted,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                style = NoteeStyle().copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
-                                            )
-                                        }
-                                    }
-                                    if (onUnignoreContinue != null) {
-                                        OutlinedButton(
-                                            onClick = { onUnignoreContinue(entry.ignoreKey) },
-                                            shape = RoundedCornerShape(CornerShapeInSize),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
-                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                            modifier = Modifier.height(30.dp),
+                        AnimatedVisibility(visible = ignoredExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                HorizontalDivider(color = colors.dividerSoft)
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    for (entry in ignoredContinueEntries) {
+                                        val rowShape = RoundedCornerShape(8.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(rowShape)
+                                                .background(colors.cardBg)
+                                                .border(1.dp, colors.cardBorder, rowShape)
+                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         ) {
-                                            Text(
-                                                text = stringResource(Res.string.comic_continue_restore_ignored),
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
-                                            )
+                                            val thumbShape = RoundedCornerShape(4.dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(28.dp)
+                                                    .aspectRatio(2f / 3f)
+                                                    .clip(thumbShape)
+                                                    .background(colors.insetBg)
+                                                    .border(0.75.dp, colors.cardBorder, thumbShape),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (!entry.coverPosterPath.isNullOrBlank()) {
+                                                    AsyncImage(
+                                                        model = entry.coverPosterPath,
+                                                        contentDescription = null,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = entry.title.take(1).uppercase(),
+                                                        color = colors.textMuted,
+                                                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                                    )
+                                                }
+                                            }
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                                            ) {
+                                                Text(
+                                                    text = entry.title,
+                                                    color = if (entry.isMissing) colors.textMuted else colors.text,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                                                )
+                                                val sub = entry.subtitle
+                                                if (!sub.isNullOrBlank()) {
+                                                    Text(
+                                                        text = sub,
+                                                        color = colors.textMuted,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        style = NoteeStyle().copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+                                                    )
+                                                }
+                                            }
+                                            if (onUnignoreContinue != null) {
+                                                OutlinedButton(
+                                                    onClick = { onUnignoreContinue(entry.ignoreKey) },
+                                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(30.dp),
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(Res.string.comic_continue_restore_ignored),
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }

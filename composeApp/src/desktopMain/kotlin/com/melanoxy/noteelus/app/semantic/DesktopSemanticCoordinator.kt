@@ -68,6 +68,7 @@ import com.melanoxy.noteelus.app.di.getOrNullIfOpen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -536,93 +537,104 @@ class DesktopSemanticCoordinator(
             return
         }
 
-        comicIndexMutex.withLock {
-            var processed = 0
-            var total = inputs.size
-            var indexedText = 0
-            var indexedVisual = 0
-            var mutated = false
+        if (silentIfUpToDate && comicIndexJob?.isActive == true) {
+            return
+        }
+        if (!silentIfUpToDate) {
+            comicIndexJob?.cancel()
+        }
 
-            try {
-                val shortCircuitDone = withContext(Dispatchers.IO) {
-                    coroutineScope {
-                        comicIndexJob = coroutineContext[Job]
-                        val existingByKey = vectorDao.getAllPlainForSpaceIncludingDeleted(SEMANTIC_COMIC_SPACE_UUID)
-                            .associateBy { it.itemKey }
-                        val now = System.currentTimeMillis()
+        val currentJob = this@DesktopSemanticCoordinator.scope.launch(Dispatchers.IO) {
+            comicIndexMutex.withLock {
+                var processed = 0
+                var total = inputs.size
+                var indexedText = 0
+                var indexedVisual = 0
+                var mutated = false
+                val pendingUpserts = ArrayList<SemanticVectorEntity>(4)
 
-                        // Tombstone stale comic series keys removed from the library or belonging to another model version.
-                        val activeKeys = HashSet<String>(inputs.size * 2)
-                        for (input in inputs) {
-                            activeKeys += ComicSemanticEngine.itemKeyText(input.seriesKey)
-                            if (visionReady && !input.coverPath.isNullOrBlank()) {
-                                activeKeys += ComicSemanticEngine.itemKeyVisual(input.seriesKey)
-                            }
-                        }
-                        val staleKeys = existingByKey.values.mapNotNull { row ->
-                            if (row.deletedAt != null) return@mapNotNull null
-                            if (row.itemKey !in activeKeys || row.modelVersion != modelVersion) row.itemKey else null
-                        }
-                        if (staleKeys.isNotEmpty()) {
-                            vectorDao.markDeletedByItemKeys(staleKeys, now)
-                            vectorCache.invalidate()
-                            mutated = true
-                        }
+                try {
+                    val existingByKey = vectorDao.getAllPlainForSpaceIncludingDeleted(SEMANTIC_COMIC_SPACE_UUID)
+                        .associateBy { it.itemKey }
+                    val now = System.currentTimeMillis()
 
-                        data class DirtyComicInput(
-                            val input: ComicSemanticSeriesInput,
-                            val needsText: Boolean,
-                            val needsVisual: Boolean,
-                            val expectedTextHash: String,
-                            val expectedVisualHash: String?,
+                    // Tombstone stale comic series keys removed from the library or belonging to another model version.
+                    val activeKeys = HashSet<String>(inputs.size * 2)
+                    for (input in inputs) {
+                        activeKeys += ComicSemanticEngine.itemKeyText(input.seriesKey)
+                        if (visionReady && !input.coverPath.isNullOrBlank()) {
+                            activeKeys += ComicSemanticEngine.itemKeyVisual(input.seriesKey)
+                        }
+                    }
+                    val staleKeys = existingByKey.values.mapNotNull { row ->
+                        if (row.deletedAt != null) return@mapNotNull null
+                        if (row.itemKey !in activeKeys || row.modelVersion != modelVersion) row.itemKey else null
+                    }
+                    if (staleKeys.isNotEmpty()) {
+                        vectorDao.markDeletedByItemKeys(staleKeys, now)
+                        vectorCache.invalidate()
+                        mutated = true
+                    }
+
+                    data class DirtyComicInput(
+                        val input: ComicSemanticSeriesInput,
+                        val needsText: Boolean,
+                        val needsVisual: Boolean,
+                        val expectedTextHash: String,
+                        val expectedVisualHash: String?,
+                    )
+                    val modeTag = if (includeInteriorPages) "p3" else "p1"
+                    val dirtyInputs = ArrayList<DirtyComicInput>()
+                    for (input in inputs) {
+                        val textKey = ComicSemanticEngine.itemKeyText(input.seriesKey)
+                        val expectedTextHash = "$modelVersion|ct1|${input.textHash}"
+                        val existingText = existingByKey[textKey]
+                        val textFresh = existingText != null &&
+                            existingText.deletedAt == null &&
+                            existingText.modelVersion == modelVersion &&
+                            existingText.contentHash == expectedTextHash
+                        val needsText = !textFresh && input.textDocument.isNotBlank()
+
+                        val coverPath = input.coverPath
+                        val expectedVisualHash = if (visionReady && !coverPath.isNullOrBlank()) {
+                            "$modelVersion|cv1|$modeTag|${input.visualHash ?: coverPath}"
+                        } else null
+                        val needsVisual = if (expectedVisualHash != null) {
+                            val visualKey = ComicSemanticEngine.itemKeyVisual(input.seriesKey)
+                            val existingVisual = existingByKey[visualKey]
+                            val visualFresh = existingVisual != null &&
+                                existingVisual.deletedAt == null &&
+                                existingVisual.modelVersion == modelVersion &&
+                                existingVisual.contentHash == expectedVisualHash
+                            !visualFresh
+                        } else false
+
+                        if (needsText || needsVisual) {
+                            dirtyInputs += DirtyComicInput(
+                                input = input,
+                                needsText = needsText,
+                                needsVisual = needsVisual,
+                                expectedTextHash = expectedTextHash,
+                                expectedVisualHash = expectedVisualHash,
+                            )
+                        }
+                    }
+
+                    val shortCircuitDone = dirtyInputs.isEmpty()
+                    if (!shortCircuitDone) {
+                        val totalAll = inputs.size
+                        val alreadyDone = (totalAll - dirtyInputs.size).coerceAtLeast(0)
+                        total = totalAll
+                        processed = alreadyDone
+                        val initial = ComicSemanticIndexProgress(
+                            processed = alreadyDone,
+                            total = totalAll,
+                            isRunning = true,
+                            isFinished = false,
                         )
-                        val modeTag = if (includeInteriorPages) "p3" else "p1"
-                        val dirtyInputs = ArrayList<DirtyComicInput>()
-                        for (input in inputs) {
-                            val textKey = ComicSemanticEngine.itemKeyText(input.seriesKey)
-                            val expectedTextHash = "$modelVersion|ct1|${input.textHash}"
-                            val existingText = existingByKey[textKey]
-                            val textFresh = existingText != null &&
-                                existingText.deletedAt == null &&
-                                existingText.modelVersion == modelVersion &&
-                                existingText.contentHash == expectedTextHash
-                            val needsText = !textFresh && input.textDocument.isNotBlank()
-
-                            val coverPath = input.coverPath
-                            val expectedVisualHash = if (visionReady && !coverPath.isNullOrBlank()) {
-                                "$modelVersion|cv1|$modeTag|${input.visualHash ?: coverPath}"
-                            } else null
-                            val needsVisual = if (expectedVisualHash != null) {
-                                val visualKey = ComicSemanticEngine.itemKeyVisual(input.seriesKey)
-                                val existingVisual = existingByKey[visualKey]
-                                val visualFresh = existingVisual != null &&
-                                    existingVisual.deletedAt == null &&
-                                    existingVisual.modelVersion == modelVersion &&
-                                    existingVisual.contentHash == expectedVisualHash
-                                !visualFresh
-                            } else false
-
-                            if (needsText || needsVisual) {
-                                dirtyInputs += DirtyComicInput(
-                                    input = input,
-                                    needsText = needsText,
-                                    needsVisual = needsVisual,
-                                    expectedTextHash = expectedTextHash,
-                                    expectedVisualHash = expectedVisualHash,
-                                )
-                            }
-                        }
-
-                        if (dirtyInputs.isEmpty()) {
-                            return@coroutineScope true
-                        }
-
-                        total = dirtyInputs.size
-                        val initial = ComicSemanticIndexProgress(processed = 0, total = total, isRunning = true, isFinished = false)
                         _comicIndexProgress.value = initial
                         SemanticSearchBridge.updateComicProgress(initial)
 
-                        val pendingUpserts = ArrayList<SemanticVectorEntity>(24)
                         for (dirty in dirtyInputs) {
                             coroutineContext.ensureActive()
                             val input = dirty.input
@@ -719,68 +731,73 @@ class DesktopSemanticCoordinator(
                                 }
                             }
 
-                            if (pendingUpserts.size >= 16) {
+                            if (pendingUpserts.isNotEmpty()) {
                                 vectorDao.upsertAll(pendingUpserts.toList())
                                 pendingUpserts.clear()
                                 vectorCache.invalidate()
                             }
                         }
+                    }
 
+                    if (mutated) {
+                        driveSyncService?.scheduleSync()
+                    }
+                    if (shortCircuitDone) {
+                        if (!silentIfUpToDate) {
+                            val finished = ComicSemanticIndexProgress(
+                                processed = inputs.size,
+                                total = inputs.size,
+                                indexedText = 0,
+                                indexedVisual = 0,
+                                isRunning = false,
+                                isFinished = true,
+                                currentLabel = null,
+                            )
+                            _comicIndexProgress.value = finished
+                            SemanticSearchBridge.updateComicProgress(finished)
+                        }
+                        return@withLock
+                    }
+                    val finished = ComicSemanticIndexProgress(
+                        processed = processed,
+                        total = total,
+                        indexedText = indexedText,
+                        indexedVisual = indexedVisual,
+                        isRunning = false,
+                        isFinished = true,
+                        currentLabel = null,
+                    )
+                    _comicIndexProgress.value = finished
+                    SemanticSearchBridge.updateComicProgress(finished)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    val stopped = ComicSemanticIndexProgress(
+                        processed = processed,
+                        total = total,
+                        indexedText = indexedText,
+                        indexedVisual = indexedVisual,
+                        isRunning = false,
+                        isFinished = false,
+                        currentLabel = null,
+                    )
+                    _comicIndexProgress.value = stopped
+                    SemanticSearchBridge.updateComicProgress(stopped)
+                    throw cancelled
+                } finally {
+                    withContext(NonCancellable) {
                         if (pendingUpserts.isNotEmpty()) {
                             vectorDao.upsertAll(pendingUpserts.toList())
                             pendingUpserts.clear()
                             vectorCache.invalidate()
                         }
-                        false
+                    }
+                    if (comicIndexJob === coroutineContext[Job]) {
+                        comicIndexJob = null
                     }
                 }
-                if (mutated) {
-                    driveSyncService?.scheduleSync()
-                }
-                if (shortCircuitDone) {
-                    if (!silentIfUpToDate) {
-                        val finished = ComicSemanticIndexProgress(
-                            processed = inputs.size,
-                            total = inputs.size,
-                            indexedText = 0,
-                            indexedVisual = 0,
-                            isRunning = false,
-                            isFinished = true,
-                            currentLabel = null,
-                        )
-                        _comicIndexProgress.value = finished
-                        SemanticSearchBridge.updateComicProgress(finished)
-                    }
-                    return
-                }
-                val finished = ComicSemanticIndexProgress(
-                    processed = processed,
-                    total = total,
-                    indexedText = indexedText,
-                    indexedVisual = indexedVisual,
-                    isRunning = false,
-                    isFinished = true,
-                    currentLabel = null,
-                )
-                _comicIndexProgress.value = finished
-                SemanticSearchBridge.updateComicProgress(finished)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                val stopped = ComicSemanticIndexProgress(
-                    processed = processed,
-                    total = total,
-                    indexedText = indexedText,
-                    indexedVisual = indexedVisual,
-                    isRunning = false,
-                    isFinished = false,
-                    currentLabel = null,
-                )
-                _comicIndexProgress.value = stopped
-                SemanticSearchBridge.updateComicProgress(stopped)
-                throw cancelled
-            } finally {
-                comicIndexJob = null
             }
         }
+        comicIndexJob = currentJob
+        currentJob.join()
     }
 
     override suspend fun searchComicSeries(

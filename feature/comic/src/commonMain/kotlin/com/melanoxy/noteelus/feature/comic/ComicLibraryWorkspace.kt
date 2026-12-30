@@ -283,7 +283,6 @@ fun ComicLibraryWorkspace(
     DisposableEffect(Unit) {
         onDispose {
             metadataBatchJob?.cancel()
-            semanticIndexJob?.cancel()
         }
     }
     var externalRefreshMode by remember(preferences) {
@@ -684,7 +683,7 @@ fun ComicLibraryWorkspace(
     }
 
     val launchComicSemanticIndex: (Boolean) -> Unit = { silentIfUpToDate ->
-        if (semanticSettings.isDesktopEngineSupported) {
+        if (semanticSettings.isDesktopEngineSupported && !(silentIfUpToDate && comicSemanticProgress.isRunning)) {
             semanticIndexJob?.cancel()
             val itemsSnapshot = comicLibraryItems
             val entriesMap = externalEntryByUniqueKey

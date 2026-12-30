@@ -1125,7 +1125,7 @@ fun resolveIgnoredContinueEntries(
     val bucketsByKey = HashMap<String, BucketInfo>()
     val itemsByStoredName = HashMap<String, ComicLibraryItem>(items.size)
     for (item in items) {
-        itemsByStoredName.putIfAbsent(item.storedName, item)
+        if (item.storedName !in itemsByStoredName) itemsByStoredName[item.storedName] = item
         val bKey = continueBucketKeyOf(item)
         if (bKey != null) {
             val rawName = if (item.isExternal) {
