@@ -1,9 +1,13 @@
 package com.melanoxy.noteelus.core.platform
 
+import com.melanoxy.noteelus.core.common.randomUUID
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.filekit.core.FileKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okio.buffer
+import okio.sink
+import okio.source
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -119,6 +123,67 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
             return if (rest.isEmpty()) "~" else "~$rest"
         }
         return source.path
+    }
+
+    override suspend fun readPortableIndexBytes(source: ComicExternalSource): ByteArray? = withContext(Dispatchers.IO) {
+        val rootPath = runCatching { Paths.get(source.path).toRealPath() }.getOrNull() ?: return@withContext null
+        val indexPath = rootPath.resolve(PORTABLE_COMIC_CACHE_DIR).resolve(PORTABLE_COMIC_INDEX_FILE)
+        if (!indexPath.isRegularFile() || !Files.isReadable(indexPath)) return@withContext null
+        val size = runCatching { Files.size(indexPath) }.getOrNull() ?: return@withContext null
+        if (size <= 0L || size > MAX_PORTABLE_INDEX_BYTES) return@withContext null
+        runCatching { Files.readAllBytes(indexPath) }.getOrNull()
+    }
+
+    override suspend fun writePortableIndexBytes(source: ComicExternalSource, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        if (bytes.size.toLong() > MAX_PORTABLE_INDEX_BYTES) return@withContext false
+        val rootPath = runCatching { Paths.get(source.path).toRealPath() }.getOrNull() ?: return@withContext false
+        val cacheDir = rootPath.resolve(PORTABLE_COMIC_CACHE_DIR)
+        val partPath = cacheDir.resolve("$PORTABLE_COMIC_INDEX_FILE.$randomUUID.part")
+        val targetPath = cacheDir.resolve(PORTABLE_COMIC_INDEX_FILE)
+        runCatching {
+            Files.createDirectories(cacheDir)
+            Files.write(partPath, bytes)
+            moveIntoPlace(partPath, targetPath)
+            true
+        }.onFailure {
+            runCatching { Files.deleteIfExists(partPath) }
+        }.getOrDefault(false)
+    }
+
+    override suspend fun streamPortableCovers(
+        source: ComicExternalSource,
+        shouldDecode: (key: String) -> Boolean,
+        onCover: suspend (key: String, jpegBytes: ByteArray) -> Unit,
+    ): Int = withContext(Dispatchers.IO) {
+        val rootPath = runCatching { Paths.get(source.path).toRealPath() }.getOrNull() ?: return@withContext 0
+        val coversPath = rootPath.resolve(PORTABLE_COMIC_CACHE_DIR).resolve(PORTABLE_COMIC_COVERS_FILE)
+        if (!coversPath.isRegularFile() || !Files.isReadable(coversPath)) return@withContext 0
+        runCatching {
+            Files.newInputStream(coversPath).source().buffer().use { buffered ->
+                readPortableCoversStream(buffered, shouldDecode, onCover)
+            }
+        }.getOrDefault(0)
+    }
+
+    override suspend fun writePortableCovers(
+        source: ComicExternalSource,
+        keys: List<String>,
+        readCoverBytes: suspend (key: String) -> ByteArray?,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val rootPath = runCatching { Paths.get(source.path).toRealPath() }.getOrNull() ?: return@withContext false
+        val cacheDir = rootPath.resolve(PORTABLE_COMIC_CACHE_DIR)
+        val partPath = cacheDir.resolve("$PORTABLE_COMIC_COVERS_FILE.$randomUUID.part")
+        val targetPath = cacheDir.resolve(PORTABLE_COMIC_COVERS_FILE)
+        runCatching {
+            Files.createDirectories(cacheDir)
+            Files.newOutputStream(partPath).sink().buffer().use { buffered ->
+                writePortableCoversStream(buffered, keys, readCoverBytes)
+            }
+            moveIntoPlace(partPath, targetPath)
+            true
+        }.onFailure {
+            runCatching { Files.deleteIfExists(partPath) }
+        }.getOrDefault(false)
     }
 }
 

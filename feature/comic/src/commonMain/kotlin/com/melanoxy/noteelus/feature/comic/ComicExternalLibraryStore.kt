@@ -1,8 +1,10 @@
 package com.melanoxy.noteelus.feature.comic
 
+import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.CONTENT_FINGERPRINT_KEY_PREFIX
 import com.melanoxy.noteelus.core.platform.EXTERNAL_COMIC_KEY_PREFIX
+import com.melanoxy.noteelus.core.platform.MAX_PORTABLE_INDEX_BYTES
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
 import com.melanoxy.noteelus.core.platform.ComicExternalFileEntry
@@ -12,6 +14,7 @@ import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.ComicMangaMode
 import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
+import com.melanoxy.noteelus.core.platform.isValidPortableComicKey
 import com.melanoxy.noteelus.core.platform.parentFolderNameOfRelativePath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +35,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.abs
 import kotlin.time.Clock
 
 internal const val COMIC_EXTERNAL_SOURCES_FILE = "comic-external-sources.json"
@@ -40,7 +44,8 @@ private const val COVER_THUMB_WIDTH_PX = 320
 private const val COVER_THUMB_JPEG_QUALITY = 80
 private const val INDEX_SAVE_BATCH_SIZE = 50
 private const val INDEX_PARALLELISM = 4
-private const val DEFAULT_AUTO_REFRESH_INTERVAL_MS = 30_000L
+private const val DEFAULT_AUTO_REFRESH_INTERVAL_MS = 5 * 60_000L
+private const val PORTABLE_MTIME_TOLERANCE_MS = 2_500L
 private val EXTERNAL_COVER_PREFIXES = setOf(CONTENT_FINGERPRINT_KEY_PREFIX, EXTERNAL_COMIC_KEY_PREFIX)
 
 private val externalJson = Json {
@@ -152,6 +157,56 @@ private data class ComicExternalIndexPayload(
 )
 
 /**
+ * Strictly device-independent portable index entry written into `.noteelus-comics/index.json`
+ * inside an external comic folder. Contains zero local paths or device source IDs.
+ */
+@Serializable
+private data class PortableComicIndexEntry(
+    val key: String,
+    val relativePath: String,
+    val fileName: String,
+    val formatName: String,
+    val sizeBytes: Long? = null,
+    val lastModifiedMillis: Long = 0L,
+    val pageCount: Int = 0,
+    val metadata: ComicExternalMetadataDto? = null,
+    val infoFailed: Boolean = false,
+    val coverFailed: Boolean = false,
+)
+
+@Serializable
+private data class PortableComicIndexPayload(
+    val schemaVersion: Int = 1,
+    val coverKeysHash: String = "",
+    val entries: List<PortableComicIndexEntry> = emptyList(),
+)
+
+private fun portableEntriesEquivalent(
+    existing: List<PortableComicIndexEntry>,
+    current: List<PortableComicIndexEntry>,
+): Boolean {
+    if (existing.size != current.size) return false
+    for (i in existing.indices) {
+        val a = existing[i]
+        val b = current[i]
+        if (a.key != b.key ||
+            a.relativePath != b.relativePath ||
+            a.fileName != b.fileName ||
+            a.formatName != b.formatName ||
+            a.sizeBytes != b.sizeBytes ||
+            abs(a.lastModifiedMillis - b.lastModifiedMillis) > PORTABLE_MTIME_TOLERANCE_MS ||
+            a.pageCount != b.pageCount ||
+            a.metadata != b.metadata ||
+            a.infoFailed != b.infoFailed ||
+            a.coverFailed != b.coverFailed
+        ) {
+            return false
+        }
+    }
+    return true
+}
+
+/**
  * Manages user-selected external comic source folders strictly on this device:
  * - Persists folder paths / Android SAF tree URIs / iOS security-scoped bookmarks in app storage.
  * - Persists the scanned index (file metadata, `ComicInfo.xml`, page counts) for instant startup.
@@ -189,7 +244,11 @@ class ComicExternalLibraryStore(
 
     fun formatDisplayPath(source: ComicExternalSource): String = access.formatDisplayPath(source)
 
-    suspend fun loadCached(force: Boolean = false) = withContext(Dispatchers.Default) {
+    suspend fun loadCached(force: Boolean = false) = mutex.withLock {
+        loadCachedLocked(force)
+    }
+
+    private suspend fun loadCachedLocked(force: Boolean = false) = withContext(Dispatchers.Default) {
         if (loadedFromDisk && !force) return@withContext
         val loadedSources = readSourcesFromDisk()
         val sourceIds = loadedSources.mapTo(HashSet(loadedSources.size)) { it.id }
@@ -245,6 +304,7 @@ class ComicExternalLibraryStore(
         if (!access.isSupported) return null
         val picked = access.pickFolder() ?: return null
         val target = mutex.withLock {
+            loadCachedLocked()
             val existing = _sources.value.firstOrNull { it.id == picked.id || it.path == picked.path }
             if (existing != null) {
                 existing
@@ -267,6 +327,7 @@ class ComicExternalLibraryStore(
         jobToCancel?.cancel()
         try {
             mutex.withLock {
+                loadCachedLocked()
                 val removed = _sources.value.firstOrNull { it.id == sourceId } ?: return@withLock
                 runCatching { access.releaseFolder(removed) }
                 val nextSources = _sources.value.filterNot { it.id == sourceId }
@@ -292,6 +353,7 @@ class ComicExternalLibraryStore(
                 activeScanSourceId = null
             }
             try {
+                loadCachedLocked()
                 val snapshot = _sources.value
                 if (snapshot.isEmpty()) return@withLock
                 for (source in snapshot) {
@@ -316,6 +378,7 @@ class ComicExternalLibraryStore(
     suspend fun rescanSource(sourceId: String) = coroutineScope {
         val selfJob = coroutineContext[Job]
         mutex.withLock {
+            loadCachedLocked()
             val isRemoving = scanControlMutex.withLock { sourceId in removingSourceIds }
             if (isRemoving) return@withLock
             val source = _sources.value.firstOrNull { it.id == sourceId } ?: return@withLock
@@ -368,6 +431,22 @@ class ComicExternalLibraryStore(
         val currentCoverPaths = _coverPaths.value
         val newCoverPaths = HashMap<String, String>()
 
+        // Load portable sidecar index (`.noteelus-comics/index.json`) once if present on the drive.
+        val portablePayload = runCatching {
+            val bytes = access.readPortableIndexBytes(source) ?: return@runCatching null
+            if (bytes.size.toLong() > MAX_PORTABLE_INDEX_BYTES) return@runCatching null
+            externalJson.decodeFromString<PortableComicIndexPayload>(bytes.decodeToString())
+        }.getOrNull()
+        val portableByRelPath = HashMap<String, PortableComicIndexEntry>()
+        val portableByKey = HashMap<String, PortableComicIndexEntry>()
+        if (portablePayload != null) {
+            for (pe in portablePayload.entries) {
+                if (!isValidPortableComicKey(pe.key)) continue
+                portableByRelPath[pe.relativePath] = pe
+                portableByKey[pe.key] = pe
+            }
+        }
+
         val allEntries = _entries.value
         val sourceEntries = allEntries.filter { it.sourceId == source.id }
         val otherEntries = allEntries.filterNot { it.sourceId == source.id }
@@ -383,8 +462,10 @@ class ComicExternalLibraryStore(
         val total = scan.entries.size
         val resolvedByIndex = arrayOfNulls<ComicExternalIndexEntry>(total)
         val workIndices = ArrayList<Int>()
+        val portableSeeded = ArrayList<Pair<Int, ComicExternalIndexEntry>>()
+        val neededPortableCoverKeys = HashSet<String>()
 
-        // Phase 1: fast in-memory diff against cached index + single directory listing of covers.
+        // Phase 1: fast in-memory diff against local index, then portable sidecar index.
         for (idx in 0 until total) {
             val fileEntry = scan.entries[idx]
             val prev = prevByRelPath[fileEntry.relativePath]
@@ -399,15 +480,85 @@ class ComicExternalLibraryStore(
                 if (prev.key in existingCovers && prev.key !in currentCoverPaths) {
                     newCoverPaths[prev.key] = storage.comicCoverPathOf(prev.key)
                 }
+                continue
+            }
+
+            if (prev == null) {
+                val portable = portableByRelPath[fileEntry.relativePath]
+                val portableMatches = portable != null &&
+                    portable.sizeBytes == fileEntry.sizeBytes &&
+                    abs(portable.lastModifiedMillis - fileEntry.lastModifiedMillis) <= PORTABLE_MTIME_TOLERANCE_MS &&
+                    (portable.pageCount > 0 || portable.infoFailed)
+                if (portableMatches) {
+                    val seeded = ComicExternalIndexEntry(
+                        key = portable.key,
+                        sourceId = source.id,
+                        relativePath = fileEntry.relativePath,
+                        uriOrPath = fileEntry.uriOrPath,
+                        fileName = fileEntry.fileName,
+                        formatName = fileEntry.format.name,
+                        sizeBytes = fileEntry.sizeBytes,
+                        lastModifiedMillis = fileEntry.lastModifiedMillis,
+                        pageCount = portable.pageCount,
+                        metadata = portable.metadata,
+                        parentFolderName = parentFolderNameOfRelativePath(fileEntry.relativePath),
+                        infoFailed = portable.infoFailed,
+                        coverFailed = portable.coverFailed,
+                    )
+                    portableSeeded += idx to seeded
+                    if (portable.key !in existingCovers && !portable.coverFailed) {
+                        neededPortableCoverKeys += portable.key
+                    }
+                    continue
+                }
+            }
+            workIndices += idx
+        }
+
+        // Stream any needed covers directly from `.noteelus-comics/covers.ncov` in a single sequential pass.
+        if (neededPortableCoverKeys.isNotEmpty()) {
+            val coverTotal = neededPortableCoverKeys.size
+            var importedCovers = 0
+            _indexingProgress.value = 0 to coverTotal
+            try {
+                runCatching {
+                    access.streamPortableCovers(
+                        source = source,
+                        shouldDecode = { key -> key in neededPortableCoverKeys && key !in existingCovers },
+                        onCover = { key, jpegBytes ->
+                            val savedPath = runCatching { storage.saveComicCover(key, jpegBytes) }.getOrNull()
+                            if (savedPath != null) {
+                                existingCovers += key
+                                newCoverPaths[key] = savedPath
+                                importedCovers++
+                                _indexingProgress.value = importedCovers to coverTotal
+                            }
+                        },
+                    )
+                }
+            } finally {
+                _indexingProgress.value = null
+            }
+        }
+
+        var resolvedCount = total - workIndices.size - portableSeeded.size
+        var changedSinceLastWrite = 0
+        var dirtyEntriesProcessed = 0
+        var anyMetadataOrPathChanged = false
+
+        for ((idx, seeded) in portableSeeded) {
+            val hasSeededCover = seeded.key in existingCovers || seeded.coverFailed
+            if (hasSeededCover) {
+                resolvedByIndex[idx] = seeded
+                resolvedCount++
+                anyMetadataOrPathChanged = true
+                if (seeded.key in existingCovers && seeded.key !in currentCoverPaths && seeded.key !in newCoverPaths) {
+                    newCoverPaths[seeded.key] = storage.comicCoverPathOf(seeded.key)
+                }
             } else {
                 workIndices += idx
             }
         }
-
-        var resolvedCount = total - workIndices.size
-        var changedSinceLastWrite = 0
-        var dirtyEntriesProcessed = 0
-        var anyMetadataOrPathChanged = false
 
         suspend fun isSourceRemoved(): Boolean = scanControlMutex.withLock { source.id in removingSourceIds }
 
@@ -496,9 +647,17 @@ class ComicExternalLibraryStore(
                                     runCatching { onMigrateComicKey?.invoke(prev.key, resolvedKey) }
                                 }
 
-                                val infoReady = sameContent && (prev.pageCount > 0 || prev.infoFailed)
+                                val portableMatch = if (prev == null) {
+                                    portableByKey[resolvedKey]?.takeIf { it.sizeBytes == fileEntry.sizeBytes }
+                                } else {
+                                    null
+                                }
+                                val infoReady = (sameContent && (prev.pageCount > 0 || prev.infoFailed)) ||
+                                    (portableMatch != null && (portableMatch.pageCount > 0 || portableMatch.infoFailed))
                                 val coverExists = migratedCoverPath != null || stateMutex.withLock { resolvedKey in existingCovers }
-                                val coverReady = coverExists || (sameContent && prev.coverFailed)
+                                val coverReady = coverExists ||
+                                    (sameContent && prev.coverFailed) ||
+                                    (portableMatch != null && portableMatch.coverFailed)
                                 val parentFolder = parentFolderNameOfRelativePath(fileEntry.relativePath)
 
                                 val indexedEntry: ComicExternalIndexEntry
@@ -506,18 +665,37 @@ class ComicExternalLibraryStore(
                                 var savedCoverPath: String? = migratedCoverPath
 
                                 if (infoReady && coverReady) {
-                                    val reused = prev.copy(
-                                        key = resolvedKey,
-                                        relativePath = fileEntry.relativePath,
-                                        uriOrPath = fileEntry.uriOrPath,
-                                        fileName = fileEntry.fileName,
-                                        formatName = fileEntry.format.name,
-                                        sizeBytes = fileEntry.sizeBytes,
-                                        lastModifiedMillis = fileEntry.lastModifiedMillis,
-                                        parentFolderName = parentFolder,
-                                    )
+                                    val reused = if (prev != null) {
+                                        prev.copy(
+                                            key = resolvedKey,
+                                            relativePath = fileEntry.relativePath,
+                                            uriOrPath = fileEntry.uriOrPath,
+                                            fileName = fileEntry.fileName,
+                                            formatName = fileEntry.format.name,
+                                            sizeBytes = fileEntry.sizeBytes,
+                                            lastModifiedMillis = fileEntry.lastModifiedMillis,
+                                            parentFolderName = parentFolder,
+                                        )
+                                    } else {
+                                        val pm = portableMatch!!
+                                        ComicExternalIndexEntry(
+                                            key = resolvedKey,
+                                            sourceId = source.id,
+                                            relativePath = fileEntry.relativePath,
+                                            uriOrPath = fileEntry.uriOrPath,
+                                            fileName = fileEntry.fileName,
+                                            formatName = fileEntry.format.name,
+                                            sizeBytes = fileEntry.sizeBytes,
+                                            lastModifiedMillis = fileEntry.lastModifiedMillis,
+                                            pageCount = pm.pageCount,
+                                            metadata = pm.metadata,
+                                            parentFolderName = parentFolder,
+                                            infoFailed = pm.infoFailed,
+                                            coverFailed = pm.coverFailed,
+                                        )
+                                    }
                                     indexedEntry = reused
-                                    entryModified = reused != prev
+                                    entryModified = prev == null || reused != prev
                                 } else {
                                     val metaResult = try {
                                         access.indexEntry(
@@ -534,9 +712,21 @@ class ComicExternalLibraryStore(
                                         null
                                     }
 
-                                    var pageCount = if (sameContent) prev.pageCount else 0
-                                    var metaDto = if (sameContent) prev.metadata else null
-                                    var infoFailed = if (sameContent) prev.infoFailed else false
+                                    var pageCount = when {
+                                        sameContent -> prev.pageCount
+                                        portableMatch != null -> portableMatch.pageCount
+                                        else -> 0
+                                    }
+                                    var metaDto = when {
+                                        sameContent -> prev.metadata
+                                        portableMatch != null -> portableMatch.metadata
+                                        else -> null
+                                    }
+                                    var infoFailed = when {
+                                        sameContent -> prev.infoFailed
+                                        portableMatch != null -> portableMatch.infoFailed
+                                        else -> false
+                                    }
                                     if (!infoReady) {
                                         val info = metaResult?.info
                                         if (info != null && info.pageCount > 0) {
@@ -552,7 +742,11 @@ class ComicExternalLibraryStore(
                                         }
                                     }
 
-                                    var coverFailed = if (sameContent) prev.coverFailed else false
+                                    var coverFailed = when {
+                                        sameContent -> prev.coverFailed
+                                        portableMatch != null -> portableMatch.coverFailed
+                                        else -> false
+                                    }
                                     if (!coverReady) {
                                         val coverImg = metaResult?.cover
                                         val jpeg = coverImg?.let {
@@ -661,6 +855,63 @@ class ComicExternalLibraryStore(
             )
             _sources.value = _sources.value.map { if (it.id == source.id) updatedSource else it }
             writeSourcesToDisk(_sources.value)
+        }
+
+        // Best-effort export of portable sidecar cache (`.noteelus-comics/`) so other devices
+        // connecting this same drive import entries and cover thumbnails in seconds.
+        if (!isSourceRemoved() && finalForSource.isNotEmpty()) {
+            val currentPortableEntries = finalForSource.mapNotNull { entry ->
+                if (!isValidPortableComicKey(entry.key)) return@mapNotNull null
+                PortableComicIndexEntry(
+                    key = entry.key,
+                    relativePath = entry.relativePath,
+                    fileName = entry.fileName,
+                    formatName = entry.formatName,
+                    sizeBytes = entry.sizeBytes,
+                    lastModifiedMillis = entry.lastModifiedMillis,
+                    pageCount = entry.pageCount,
+                    metadata = entry.metadata,
+                    infoFailed = entry.infoFailed,
+                    coverFailed = entry.coverFailed,
+                )
+            }
+            if (currentPortableEntries.isNotEmpty()) {
+                val currentCoverKeys = currentPortableEntries.asSequence()
+                    .map { it.key }
+                    .filter { it in existingCovers }
+                    .distinct()
+                    .sorted()
+                    .toList()
+                val currentCoverKeysHash = sha256Hex(currentCoverKeys.joinToString("\n"))
+                val coversNeedWrite = portablePayload == null || portablePayload.coverKeysHash != currentCoverKeysHash
+                var effectiveCoverKeysHash = portablePayload?.coverKeysHash.orEmpty()
+                if (coversNeedWrite) {
+                    val wroteCovers = runCatching {
+                        access.writePortableCovers(source, currentCoverKeys) { key ->
+                            runCatching { storage.readFile(storage.comicCoverPathOf(key)) }.getOrNull()
+                        }
+                    }.getOrDefault(false)
+                    if (wroteCovers) {
+                        effectiveCoverKeysHash = currentCoverKeysHash
+                    }
+                } else {
+                    effectiveCoverKeysHash = currentCoverKeysHash
+                }
+                val indexNeedsWrite = portablePayload == null ||
+                    portablePayload.coverKeysHash != effectiveCoverKeysHash ||
+                    !portableEntriesEquivalent(portablePayload.entries, currentPortableEntries)
+                if (indexNeedsWrite) {
+                    val payloadBytes = externalJson.encodeToString(
+                        PortableComicIndexPayload.serializer(),
+                        PortableComicIndexPayload(
+                            schemaVersion = 1,
+                            coverKeysHash = effectiveCoverKeysHash,
+                            entries = currentPortableEntries,
+                        ),
+                    ).encodeToByteArray()
+                    runCatching { access.writePortableIndexBytes(source, payloadBytes) }
+                }
+            }
         }
     }
 

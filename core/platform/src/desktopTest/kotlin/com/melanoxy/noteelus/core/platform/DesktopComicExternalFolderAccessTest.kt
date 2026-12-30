@@ -92,6 +92,69 @@ class DesktopComicExternalFolderAccessTest {
         }
     }
 
+    @Test
+    fun roundTripsPortableCacheValidatesKeysHandlesTruncationAndIsSkippedByScan() = runTest {
+        val root = Files.createTempDirectory("noteelus-portable-cache-test")
+        try {
+            val access = DesktopComicExternalFolderAccess()
+            val source = ComicExternalSource(
+                id = externalComicSourceId(root.toString()),
+                displayName = "BD",
+                path = root.toString(),
+            )
+            Files.write(root.resolve("Album.cbz"), buildTestCbz("S", "1"))
+
+            // Key validation rejects traversal, uppercase, wrong prefix, wrong length
+            val keyA = "fp_0123456789abcdef01234567"
+            val keyB = "fp_fedcba9876543210fedcba98"
+            val badKey = "fp_../evil"
+            assertTrue(isValidPortableComicKey(keyA))
+            assertTrue(isValidPortableComicKey(keyB))
+            assertFalse(isValidPortableComicKey(badKey))
+            assertFalse(isValidPortableComicKey("fp_0123456789ABCDEF01234567"))
+            assertFalse(isValidPortableComicKey("ext_0123456789abcdef01234567"))
+
+            val indexBytes = """{"schemaVersion":1,"entries":[]}""".encodeToByteArray()
+            assertTrue(access.writePortableIndexBytes(source, indexBytes))
+            assertEquals(indexBytes.decodeToString(), access.readPortableIndexBytes(source)?.decodeToString())
+
+            val jpegA = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x01, 0x02, 0x03)
+            val jpegB = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x04, 0x05, 0x06, 0x07)
+            val map = mapOf(keyA to jpegA, keyB to jpegB, badKey to jpegA)
+            assertTrue(access.writePortableCovers(source, listOf(keyA, badKey, keyB, keyA)) { map[it] })
+
+            // Selective streaming via shouldDecode skips keyA and returns only keyB
+            val received = mutableMapOf<String, ByteArray>()
+            val count = access.streamPortableCovers(
+                source = source,
+                shouldDecode = { it == keyB },
+                onCover = { k, bytes -> received[k] = bytes },
+            )
+            assertEquals(1, count)
+            assertEquals(setOf(keyB), received.keys)
+            assertTrue(jpegB.contentEquals(received[keyB]))
+
+            // Truncated tail after valid first record still imports keyA cleanly
+            val coversPath = root.resolve(PORTABLE_COMIC_CACHE_DIR).resolve(PORTABLE_COMIC_COVERS_FILE)
+            val fullBytes = Files.readAllBytes(coversPath)
+            Files.write(coversPath, fullBytes.copyOf(fullBytes.size - 3))
+            val afterTrunc = mutableMapOf<String, ByteArray>()
+            val truncCount = access.streamPortableCovers(
+                source = source,
+                shouldDecode = { true },
+                onCover = { k, bytes -> afterTrunc[k] = bytes },
+            )
+            assertEquals(1, truncCount)
+            assertEquals(setOf(keyA), afterTrunc.keys)
+
+            // Hidden `.noteelus-comics/` cache folder is ignored by comic folder scans
+            val scanned = access.scanFolder(source)
+            assertEquals(listOf("Album.cbz"), scanned.entries.map { it.relativePath })
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
     private fun buildTestCbz(series: String, number: String): ByteArray {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zos ->

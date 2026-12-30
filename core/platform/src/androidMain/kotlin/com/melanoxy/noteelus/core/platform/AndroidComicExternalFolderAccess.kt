@@ -15,6 +15,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okio.buffer
+import okio.sink
+import okio.source
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -44,8 +47,15 @@ class AndroidComicExternalFolderAccess(
         runCatching {
             context.contentResolver.takePersistableUriPermission(
                 treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
+        }.onFailure {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
         }
         val uriString = treeUri.toString()
         val displayName = withContext(Dispatchers.IO) {
@@ -232,6 +242,111 @@ class AndroidComicExternalFolderAccess(
         }.getOrNull()
         if (queried != null) return queried
         return docId.substringAfterLast(':').substringAfterLast('/').takeIf { it.isNotBlank() }
+    }
+
+    private fun findSafChild(treeUri: Uri, parentDocId: String, targetName: String): Pair<String, Long?>? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_SIZE,
+        )
+        return runCatching {
+            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { c ->
+                val idIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val sizeIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                if (idIdx < 0 || nameIdx < 0) return@use null
+                while (c.moveToNext()) {
+                    val name = c.getString(nameIdx) ?: continue
+                    if (name == targetName) {
+                        val id = c.getString(idIdx) ?: continue
+                        val size = if (sizeIdx >= 0 && !c.isNull(sizeIdx)) c.getLong(sizeIdx) else null
+                        return@use id to size
+                    }
+                }
+                null
+            }
+        }.getOrNull()
+    }
+
+    private fun ensureSafChild(treeUri: Uri, parentDocId: String, targetName: String, mimeType: String): String? {
+        findSafChild(treeUri, parentDocId, targetName)?.first?.let { return it }
+        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId)
+        val createdUri = runCatching {
+            DocumentsContract.createDocument(context.contentResolver, parentUri, mimeType, targetName)
+        }.getOrNull() ?: return null
+        return runCatching { DocumentsContract.getDocumentId(createdUri) }.getOrNull()
+    }
+
+    override suspend fun readPortableIndexBytes(source: ComicExternalSource): ByteArray? = withContext(Dispatchers.IO) {
+        val treeUri = runCatching { Uri.parse(source.path) }.getOrNull() ?: return@withContext null
+        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return@withContext null
+        val cacheDirId = findSafChild(treeUri, rootDocId, PORTABLE_COMIC_CACHE_DIR)?.first ?: return@withContext null
+        val (indexDocId, size) = findSafChild(treeUri, cacheDirId, PORTABLE_COMIC_INDEX_FILE) ?: return@withContext null
+        if (size != null && (size <= 0L || size > MAX_PORTABLE_INDEX_BYTES)) return@withContext null
+        val indexUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, indexDocId)
+        runCatching {
+            context.contentResolver.openInputStream(indexUri)?.source()?.buffer()?.use { buffered ->
+                val bytes = buffered.readByteArray()
+                if (bytes.isEmpty() || bytes.size.toLong() > MAX_PORTABLE_INDEX_BYTES) null else bytes
+            }
+        }.getOrNull()
+    }
+
+    override suspend fun writePortableIndexBytes(source: ComicExternalSource, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        if (bytes.size.toLong() > MAX_PORTABLE_INDEX_BYTES) return@withContext false
+        val treeUri = runCatching { Uri.parse(source.path) }.getOrNull() ?: return@withContext false
+        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return@withContext false
+        val cacheDirId = ensureSafChild(treeUri, rootDocId, PORTABLE_COMIC_CACHE_DIR, DocumentsContract.Document.MIME_TYPE_DIR)
+            ?: return@withContext false
+        val indexDocId = ensureSafChild(treeUri, cacheDirId, PORTABLE_COMIC_INDEX_FILE, "application/json")
+            ?: return@withContext false
+        val indexUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, indexDocId)
+        runCatching {
+            context.contentResolver.openOutputStream(indexUri, "wt")?.sink()?.buffer()?.use { buffered ->
+                buffered.write(bytes)
+                buffered.flush()
+                true
+            } ?: false
+        }.getOrDefault(false)
+    }
+
+    override suspend fun streamPortableCovers(
+        source: ComicExternalSource,
+        shouldDecode: (key: String) -> Boolean,
+        onCover: suspend (key: String, jpegBytes: ByteArray) -> Unit,
+    ): Int = withContext(Dispatchers.IO) {
+        val treeUri = runCatching { Uri.parse(source.path) }.getOrNull() ?: return@withContext 0
+        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return@withContext 0
+        val cacheDirId = findSafChild(treeUri, rootDocId, PORTABLE_COMIC_CACHE_DIR)?.first ?: return@withContext 0
+        val coversDocId = findSafChild(treeUri, cacheDirId, PORTABLE_COMIC_COVERS_FILE)?.first ?: return@withContext 0
+        val coversUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, coversDocId)
+        runCatching {
+            context.contentResolver.openInputStream(coversUri)?.source()?.buffer()?.use { buffered ->
+                readPortableCoversStream(buffered, shouldDecode, onCover)
+            } ?: 0
+        }.getOrDefault(0)
+    }
+
+    override suspend fun writePortableCovers(
+        source: ComicExternalSource,
+        keys: List<String>,
+        readCoverBytes: suspend (key: String) -> ByteArray?,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val treeUri = runCatching { Uri.parse(source.path) }.getOrNull() ?: return@withContext false
+        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return@withContext false
+        val cacheDirId = ensureSafChild(treeUri, rootDocId, PORTABLE_COMIC_CACHE_DIR, DocumentsContract.Document.MIME_TYPE_DIR)
+            ?: return@withContext false
+        val coversDocId = ensureSafChild(treeUri, cacheDirId, PORTABLE_COMIC_COVERS_FILE, "application/octet-stream")
+            ?: return@withContext false
+        val coversUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, coversDocId)
+        runCatching {
+            context.contentResolver.openOutputStream(coversUri, "wt")?.sink()?.buffer()?.use { buffered ->
+                writePortableCoversStream(buffered, keys, readCoverBytes)
+                true
+            } ?: false
+        }.getOrDefault(false)
     }
 }
 

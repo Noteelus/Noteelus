@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.core.platform
 
+import com.melanoxy.noteelus.core.common.randomUUID
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.filekit.core.FileKit
 import kotlinx.cinterop.BetaInteropApi
@@ -10,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.FileHandle
 import okio.Path.Companion.toPath
+import okio.buffer
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSDirectoryEnumerationSkipsHiddenFiles
@@ -183,6 +185,104 @@ class IosComicExternalFolderAccess : ComicExternalFolderAccess {
             }
         }
         return if (source.path.isNotBlank()) NSURL.fileURLWithPath(source.path, isDirectory = true) else null
+    }
+
+    override suspend fun readPortableIndexBytes(source: ComicExternalSource): ByteArray? = withContext(Dispatchers.Default) {
+        val url = resolveUrl(source) ?: return@withContext null
+        val accessed = url.startAccessingSecurityScopedResource()
+        try {
+            val rootPath = url.path?.trimEnd('/') ?: return@withContext null
+            val indexPath = "$rootPath/$PORTABLE_COMIC_CACHE_DIR/$PORTABLE_COMIC_INDEX_FILE".toPath()
+            val meta = runCatching { platformFileSystem.metadataOrNull(indexPath) }.getOrNull() ?: return@withContext null
+            val size = meta.size ?: return@withContext null
+            if (!meta.isRegularFile || size <= 0L || size > MAX_PORTABLE_INDEX_BYTES) return@withContext null
+            runCatching { platformFileSystem.read(indexPath) { readByteArray() } }.getOrNull()
+        } finally {
+            if (accessed) url.stopAccessingSecurityScopedResource()
+        }
+    }
+
+    override suspend fun writePortableIndexBytes(source: ComicExternalSource, bytes: ByteArray): Boolean = withContext(Dispatchers.Default) {
+        if (bytes.size.toLong() > MAX_PORTABLE_INDEX_BYTES) return@withContext false
+        val url = resolveUrl(source) ?: return@withContext false
+        val accessed = url.startAccessingSecurityScopedResource()
+        try {
+            val rootPath = url.path?.trimEnd('/') ?: return@withContext false
+            val cacheDir = "$rootPath/$PORTABLE_COMIC_CACHE_DIR".toPath()
+            val partPath = "$rootPath/$PORTABLE_COMIC_CACHE_DIR/$PORTABLE_COMIC_INDEX_FILE.$randomUUID.part".toPath()
+            val targetPath = "$rootPath/$PORTABLE_COMIC_CACHE_DIR/$PORTABLE_COMIC_INDEX_FILE".toPath()
+            runCatching {
+                platformFileSystem.createDirectories(cacheDir)
+                platformFileSystem.write(partPath) { write(bytes) }
+                try {
+                    platformFileSystem.atomicMove(partPath, targetPath)
+                } catch (_: Exception) {
+                    platformFileSystem.delete(targetPath, mustExist = false)
+                    platformFileSystem.copy(partPath, targetPath)
+                    platformFileSystem.delete(partPath, mustExist = false)
+                }
+                true
+            }.onFailure {
+                runCatching { platformFileSystem.delete(partPath, mustExist = false) }
+            }.getOrDefault(false)
+        } finally {
+            if (accessed) url.stopAccessingSecurityScopedResource()
+        }
+    }
+
+    override suspend fun streamPortableCovers(
+        source: ComicExternalSource,
+        shouldDecode: (key: String) -> Boolean,
+        onCover: suspend (key: String, jpegBytes: ByteArray) -> Unit,
+    ): Int = withContext(Dispatchers.Default) {
+        val url = resolveUrl(source) ?: return@withContext 0
+        val accessed = url.startAccessingSecurityScopedResource()
+        try {
+            val rootPath = url.path?.trimEnd('/') ?: return@withContext 0
+            val coversPath = "$rootPath/$PORTABLE_COMIC_CACHE_DIR/$PORTABLE_COMIC_COVERS_FILE".toPath()
+            val meta = runCatching { platformFileSystem.metadataOrNull(coversPath) }.getOrNull() ?: return@withContext 0
+            if (!meta.isRegularFile) return@withContext 0
+            runCatching {
+                platformFileSystem.source(coversPath).buffer().use { buffered ->
+                    readPortableCoversStream(buffered, shouldDecode, onCover)
+                }
+            }.getOrDefault(0)
+        } finally {
+            if (accessed) url.stopAccessingSecurityScopedResource()
+        }
+    }
+
+    override suspend fun writePortableCovers(
+        source: ComicExternalSource,
+        keys: List<String>,
+        readCoverBytes: suspend (key: String) -> ByteArray?,
+    ): Boolean = withContext(Dispatchers.Default) {
+        val url = resolveUrl(source) ?: return@withContext false
+        val accessed = url.startAccessingSecurityScopedResource()
+        try {
+            val rootPath = url.path?.trimEnd('/') ?: return@withContext false
+            val cacheDir = "$rootPath/$PORTABLE_COMIC_CACHE_DIR".toPath()
+            val partPath = "$rootPath/$PORTABLE_COMIC_CACHE_DIR/$PORTABLE_COMIC_COVERS_FILE.$randomUUID.part".toPath()
+            val targetPath = "$rootPath/$PORTABLE_COMIC_CACHE_DIR/$PORTABLE_COMIC_COVERS_FILE".toPath()
+            runCatching {
+                platformFileSystem.createDirectories(cacheDir)
+                platformFileSystem.sink(partPath).buffer().use { buffered ->
+                    writePortableCoversStream(buffered, keys, readCoverBytes)
+                }
+                try {
+                    platformFileSystem.atomicMove(partPath, targetPath)
+                } catch (_: Exception) {
+                    platformFileSystem.delete(targetPath, mustExist = false)
+                    platformFileSystem.copy(partPath, targetPath)
+                    platformFileSystem.delete(partPath, mustExist = false)
+                }
+                true
+            }.onFailure {
+                runCatching { platformFileSystem.delete(partPath, mustExist = false) }
+            }.getOrDefault(false)
+        } finally {
+            if (accessed) url.stopAccessingSecurityScopedResource()
+        }
     }
 
     private fun NSData.toByteArray(): ByteArray {

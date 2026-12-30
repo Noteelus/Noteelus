@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.comic
 
+import com.melanoxy.noteelus.core.common.appDataDirectoryOverride
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.platform.ComicBookInfo
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
@@ -33,10 +34,9 @@ class ComicExternalLibraryStoreTest {
     @Test
     fun persistsSourcesIndexAndCoversIncrementallyAndPrunesOnRemove() = runTest {
         val tempHome = Files.createTempDirectory("noteelus-ext-store-test")
-        val prevHome = System.getProperty("user.home")
-        val prevData = System.getProperty("noteelus.dataDir")
+        val prevOverride = appDataDirectoryOverride
         try {
-            System.setProperty("noteelus.dataDir", tempHome.toString())
+            appDataDirectoryOverride = tempHome.toFile()
             val storage = FileStorageManagerImpl()
             val samplePng = ByteArrayOutputStream().also {
                 ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
@@ -135,8 +135,7 @@ class ComicExternalLibraryStoreTest {
             assertTrue(store2.entries.value.isEmpty())
             assertFalse(storage.comicCoverExists(expectedKey))
         } finally {
-            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
-            if (prevHome != null) System.setProperty("user.home", prevHome)
+            appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
         }
     }
@@ -144,10 +143,9 @@ class ComicExternalLibraryStoreTest {
     @Test
     fun migratesLegacyExtKeyToFingerprintAndRetainsOfflineEntries() = runTest {
         val tempHome = Files.createTempDirectory("noteelus-ext-migrate-test")
-        val prevHome = System.getProperty("user.home")
-        val prevData = System.getProperty("noteelus.dataDir")
+        val prevOverride = appDataDirectoryOverride
         try {
-            System.setProperty("noteelus.dataDir", tempHome.toString())
+            appDataDirectoryOverride = tempHome.toFile()
             val storage = FileStorageManagerImpl()
             val samplePng = ByteArrayOutputStream().also {
                 ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
@@ -227,8 +225,7 @@ class ComicExternalLibraryStoreTest {
             assertEquals(fpKey, store.entries.value.single().key)
             assertTrue(storage.comicCoverExists(fpKey))
         } finally {
-            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
-            if (prevHome != null) System.setProperty("user.home", prevHome)
+            appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
         }
     }
@@ -236,10 +233,9 @@ class ComicExternalLibraryStoreTest {
     @Test
     fun loadsLegacySourcesJsonContainingIncludePdfsField() = runTest {
         val tempHome = Files.createTempDirectory("noteelus-ext-legacy-json-test")
-        val prevHome = System.getProperty("user.home")
-        val prevData = System.getProperty("noteelus.dataDir")
+        val prevOverride = appDataDirectoryOverride
         try {
-            System.setProperty("noteelus.dataDir", tempHome.toString())
+            appDataDirectoryOverride = tempHome.toFile()
             val storage = FileStorageManagerImpl()
             val legacyJson = """
                 {
@@ -277,8 +273,7 @@ class ComicExternalLibraryStoreTest {
             assertEquals("BD", store.sources.value.single().displayName)
             assertEquals("/Volumes/BD/BD", store.sources.value.single().path)
         } finally {
-            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
-            if (prevHome != null) System.setProperty("user.home", prevHome)
+            appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
         }
     }
@@ -286,10 +281,9 @@ class ComicExternalLibraryStoreTest {
     @Test
     fun incrementalRescanReportsOnlyWorkItemsSkipsUnchangedAndReusesMovedFingerprints() = runTest {
         val tempHome = Files.createTempDirectory("noteelus-ext-inc-test")
-        val prevHome = System.getProperty("user.home")
-        val prevData = System.getProperty("noteelus.dataDir")
+        val prevOverride = appDataDirectoryOverride
         try {
-            System.setProperty("noteelus.dataDir", tempHome.toString())
+            appDataDirectoryOverride = tempHome.toFile()
             val storage = FileStorageManagerImpl()
             val samplePng = ByteArrayOutputStream().also {
                 ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
@@ -412,8 +406,7 @@ class ComicExternalLibraryStoreTest {
             assertEquals("Deplace/T01.cbz", moved.relativePath)
             assertEquals("Deplace", moved.parentFolderName)
         } finally {
-            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
-            if (prevHome != null) System.setProperty("user.home", prevHome)
+            appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
         }
     }
@@ -421,10 +414,9 @@ class ComicExternalLibraryStoreTest {
     @Test
     fun failedInfoAndCoverAreNotRetriedUntilFileChangesAndPrunePreservesInternalCovers() = runTest {
         val tempHome = Files.createTempDirectory("noteelus-ext-fail-test")
-        val prevHome = System.getProperty("user.home")
-        val prevData = System.getProperty("noteelus.dataDir")
+        val prevOverride = appDataDirectoryOverride
         try {
-            System.setProperty("noteelus.dataDir", tempHome.toString())
+            appDataDirectoryOverride = tempHome.toFile()
             val storage = FileStorageManagerImpl()
             val internalCoverKey = "internal-uuid.cbz"
             storage.saveComicCover(internalCoverKey, byteArrayOf(1, 2, 3))
@@ -504,8 +496,7 @@ class ComicExternalLibraryStoreTest {
             assertEquals(2, coverCalls)
             assertTrue(storage.comicCoverExists(internalCoverKey))
         } finally {
-            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
-            if (prevHome != null) System.setProperty("user.home", prevHome)
+            appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
         }
     }
@@ -513,10 +504,9 @@ class ComicExternalLibraryStoreTest {
     @Test
     fun indexEntryOpensSessionOnceForInfoAndCoverAndRemoveCancelsInFlightScan() = runTest {
         val tempHome = Files.createTempDirectory("noteelus-ext-single-open-test")
-        val prevHome = System.getProperty("user.home")
-        val prevData = System.getProperty("noteelus.dataDir")
+        val prevOverride = appDataDirectoryOverride
         try {
-            System.setProperty("noteelus.dataDir", tempHome.toString())
+            appDataDirectoryOverride = tempHome.toFile()
             val storage = FileStorageManagerImpl()
             val samplePng = ByteArrayOutputStream().also {
                 ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
@@ -539,7 +529,7 @@ class ComicExternalLibraryStoreTest {
                     lastModifiedMillis = 1_000L,
                 )
             }
-            var sessionOpens = 0
+            val sessionOpens = java.util.concurrent.atomic.AtomicInteger(0)
             val fakeAccess = object : ComicExternalFolderAccess {
                 override val isSupported: Boolean = true
                 override suspend fun pickFolder(): ComicExternalSource = source
@@ -553,7 +543,7 @@ class ComicExternalLibraryStoreTest {
                     source: ComicExternalSource,
                     opener: ComicBookOpener,
                 ): ComicBookSession {
-                    sessionOpens++
+                    sessionOpens.incrementAndGet()
                     return object : ComicBookSession {
                         override val format: ComicFormat = ComicFormat.CBZ
                         override val pageCount: Int = 20
@@ -576,16 +566,175 @@ class ComicExternalLibraryStoreTest {
             val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
             assertNotNull(store.addFolder())
             assertEquals(6, store.entries.value.size)
-            assertEquals(6, sessionOpens, "Expected single session open per file for info + cover")
+            assertEquals(6, sessionOpens.get(), "Expected single session open per file for info + cover")
 
             // Removing source clears entries & sources cleanly
             store.removeFolder(source.id)
             assertTrue(store.sources.value.isEmpty())
             assertTrue(store.entries.value.isEmpty())
         } finally {
-            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
-            if (prevHome != null) System.setProperty("user.home", prevHome)
+            appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun portableCacheTransfersBetweenDevicesHandlesUpgradeReadOnlyAndAutoLoadsBeforeRescan() = runTest {
+        val deviceAHome = Files.createTempDirectory("noteelus-ext-device-a")
+        val deviceBHome = Files.createTempDirectory("noteelus-ext-device-b")
+        val driveRoot = Files.createTempDirectory("noteelus-ext-shared-drive")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            val samplePng = ByteArrayOutputStream().also {
+                ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
+            }.toByteArray()
+            val sampleCover = com.melanoxy.noteelus.core.platform.decodeComicImageBitmap(samplePng, 64)!!
+
+            // Shared in-memory portable cache backing the external drive
+            var portableIndexBytes: ByteArray? = null
+            val portableCovers = mutableMapOf<String, ByteArray>()
+            var readOnlyDrive = false
+
+            val source = ComicExternalSource(
+                id = "src_shared0123456789",
+                displayName = "DD Externe",
+                path = driveRoot.toString(),
+            )
+            val keyA = "fp_1234567890abcdef12345678"
+            var mtimeOffsetMs = 0L
+            var infoCalls = 0
+            var coverCalls = 0
+            var fpCalls = 0
+            var sessionCalls = 0
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(
+                        listOf(
+                            ComicExternalFileEntry(
+                                sourceId = source.id,
+                                relativePath = "Astérix/T01.cbz",
+                                uriOrPath = "$driveRoot/Astérix/T01.cbz",
+                                fileName = "T01.cbz",
+                                format = ComicFormat.CBZ,
+                                sizeBytes = 42_000L,
+                                lastModifiedMillis = 10_000L + mtimeOffsetMs,
+                            ),
+                        ),
+                        isAccessible = true,
+                    )
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String {
+                    fpCalls++
+                    return keyA
+                }
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? {
+                    sessionCalls++
+                    return null
+                }
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo {
+                    infoCalls++
+                    return ComicBookInfo(entry.format, 48, 0.7f, ComicBookMetadata(title = "Astérix le Gaulois", series = "Astérix"))
+                }
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage {
+                    coverCalls++
+                    return sampleCover
+                }
+                override suspend fun readPortableIndexBytes(source: ComicExternalSource): ByteArray? = portableIndexBytes
+                override suspend fun writePortableIndexBytes(source: ComicExternalSource, bytes: ByteArray): Boolean {
+                    if (readOnlyDrive) return false
+                    portableIndexBytes = bytes
+                    return true
+                }
+                override suspend fun streamPortableCovers(
+                    source: ComicExternalSource,
+                    shouldDecode: (key: String) -> Boolean,
+                    onCover: suspend (key: String, jpegBytes: ByteArray) -> Unit,
+                ): Int {
+                    var imported = 0
+                    for ((k, bytes) in portableCovers) {
+                        if (shouldDecode(k)) {
+                            onCover(k, bytes)
+                            imported++
+                        }
+                    }
+                    return imported
+                }
+                override suspend fun writePortableCovers(
+                    source: ComicExternalSource,
+                    keys: List<String>,
+                    readCoverBytes: suspend (key: String) -> ByteArray?,
+                ): Boolean {
+                    if (readOnlyDrive) return false
+                    portableCovers.clear()
+                    for (k in keys) {
+                        val b = readCoverBytes(k) ?: continue
+                        portableCovers[k] = b
+                    }
+                    return true
+                }
+            }
+
+            // Device A (already indexed locally, no portable cache on drive yet — e.g. upgraded Mac)
+            appDataDirectoryOverride = deviceAHome.toFile()
+            val storageA = FileStorageManagerImpl()
+            val storeA = ComicExternalLibraryStore(storageA, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(storeA.addFolder())
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+            assertEquals(1, fpCalls)
+            assertNotNull(portableIndexBytes)
+            assertTrue(keyA in portableCovers)
+
+            // Simulate upgrading an already-indexed Mac: clear portable cache, call rescanAll() on fresh store
+            // WITHOUT calling loadCached() first -> must auto-load local cache & export portable cache with 0 re-indexing!
+            portableIndexBytes = null
+            portableCovers.clear()
+            val storeAReloaded = ComicExternalLibraryStore(storageA, fakeAccess, UnsupportedComicBookOpener)
+            storeAReloaded.rescanAll()
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+            assertEquals(1, fpCalls)
+            assertNotNull(portableIndexBytes)
+            assertTrue(keyA in portableCovers)
+
+            // Device B (fresh iPad dataDir) connects the drive with +1000ms exFAT timestamp drift:
+            // imports metadata + cover from portable cache with ZERO infoOf/renderCover/computeFingerprint/openComicSession calls!
+            appDataDirectoryOverride = deviceBHome.toFile()
+            mtimeOffsetMs = 1_000L
+            readOnlyDrive = true // also confirms read-only drive does not fail the scan
+            val sessionsBeforeB = sessionCalls
+            val storageB = FileStorageManagerImpl()
+            val storeB = ComicExternalLibraryStore(storageB, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(storeB.addFolder())
+            assertEquals(1, infoCalls)
+            assertEquals(1, coverCalls)
+            assertEquals(1, fpCalls)
+            assertEquals(sessionsBeforeB, sessionCalls)
+            assertEquals(1, storeB.entries.value.size)
+            assertEquals(keyA, storeB.entries.value.single().key)
+            assertEquals(48, storeB.entries.value.single().pageCount)
+            assertTrue(storageB.comicCoverExists(keyA))
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            deviceAHome.toFile().deleteRecursively()
+            deviceBHome.toFile().deleteRecursively()
+            driveRoot.toFile().deleteRecursively()
         }
     }
 }

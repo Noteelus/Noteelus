@@ -232,6 +232,22 @@ interface ComicExternalFolderAccess {
     suspend fun releaseFolder(source: ComicExternalSource) {}
 
     fun formatDisplayPath(source: ComicExternalSource): String = source.path
+
+    suspend fun readPortableIndexBytes(source: ComicExternalSource): ByteArray? = null
+
+    suspend fun writePortableIndexBytes(source: ComicExternalSource, bytes: ByteArray): Boolean = false
+
+    suspend fun streamPortableCovers(
+        source: ComicExternalSource,
+        shouldDecode: (key: String) -> Boolean,
+        onCover: suspend (key: String, jpegBytes: ByteArray) -> Unit,
+    ): Int = 0
+
+    suspend fun writePortableCovers(
+        source: ComicExternalSource,
+        keys: List<String>,
+        readCoverBytes: suspend (key: String) -> ByteArray?,
+    ): Boolean = false
 }
 
 object UnsupportedComicExternalFolderAccess : ComicExternalFolderAccess {
