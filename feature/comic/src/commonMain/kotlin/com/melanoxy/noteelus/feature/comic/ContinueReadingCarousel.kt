@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -50,25 +49,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -163,7 +165,6 @@ private class CarouselGeometry(
 }
 
 private val CarouselCardCornerRadius = 15.dp
-private val CarouselCardShape = RoundedCornerShape(CarouselCardCornerRadius)
 
 @Immutable
 internal data class ContinueUndoBanner(
@@ -675,6 +676,7 @@ private fun HeroEditorialPanel(
     onOpen: () -> Unit,
     onMarkRead: () -> Unit,
     onShowRemoveOptions: () -> Unit,
+    interactive: Boolean = true,
 ) {
     val colors = Notee.colors
     val isReading = entry.kind == ComicContinueKind.READING
@@ -730,7 +732,7 @@ private fun HeroEditorialPanel(
                         .clip(RoundedCornerShape(6.dp))
                         .background(colors.insetBg.copy(alpha = if (colors.isDark) 0.7f else 0.9f))
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(role = Role.Button, onClick = onShowRemoveOptions)
+                        .clickable(enabled = interactive, role = Role.Button, onClick = onShowRemoveOptions)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
@@ -831,7 +833,7 @@ private fun HeroEditorialPanel(
                         .clip(RoundedCornerShape(9.dp))
                         .background(colors.accent)
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(role = Role.Button, onClick = onOpen),
+                        .clickable(enabled = interactive, role = Role.Button, onClick = onOpen),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -854,7 +856,7 @@ private fun HeroEditorialPanel(
                         .clip(RoundedCornerShape(9.dp))
                         .background(readGreenBg)
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(role = Role.Button, onClick = onMarkRead)
+                        .clickable(enabled = interactive, role = Role.Button, onClick = onMarkRead)
                         .padding(horizontal = if (isCompact) 10.dp else 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1041,50 +1043,81 @@ private fun CarouselSlotCard(
     val item = entry.item
     val pageCurrent = (item.progress.currentPage + 1).coerceAtMost(item.progress.pageCount.coerceAtLeast(1))
     val cardHeightPx = geometry.cardHeightPx
+    val boxWidthDp = if (composeDetails) coverWidth + detailsWidth else coverWidth
+    val boxWidthPx = if (composeDetails) geometry.heroWidthPx else geometry.coverWidthPx
+    val clipShapePath = remember { Path() }
 
-    // Zero hover scale jitter: only border color & subtle alpha lift animate on hover.
+    // 100% zero-measure GPU-only card: fixed layout size, left-pivot scale/translate,
+    // reusable clipPath + lightweight 2-layer shadow (drawn only while unfolded) + crisp border.
     Box(
         modifier = Modifier
             .zIndex(if (isActiveHero) 10f else (9f - abs(slot - slotA)).coerceAtLeast(0f))
-            .layout { measurable, _ ->
-                val d = abs(slot - scrollPosProvider())
-                val rawW = geometry.rawWidth(d).roundToInt().coerceAtLeast(1)
-                val rawH = cardHeightPx.roundToInt().coerceAtLeast(1)
-                val placeable = measurable.measure(Constraints.fixed(rawW, rawH))
-                layout(rawW, rawH) {
-                    placeable.place(0, 0)
-                }
-            }
+            .width(boxWidthDp)
+            .height(cardHeight)
             .graphicsLayer {
                 val signedOffset = slot - scrollPosProvider()
                 val d = abs(signedOffset)
                 val sc = geometry.scale(d)
+                val rawW = geometry.rawWidth(d)
+                val visW = rawW * sc
                 val baseAlpha = geometry.alpha(d)
                 val currentLift = if (isActiveHero) liftPxProvider() else 0f
                 val liftRotation = if (isActiveHero) (currentLift / (cardHeightPx * 0.18f)).coerceIn(-3.5f, 0f) else 0f
                 val liftFade = if (isActiveHero) (1f + currentLift / (liftOutPx * 2.2f)).coerceIn(0.45f, 1f) else 1f
-                translationX = geometry.centerX(signedOffset)
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                translationX = geometry.centerX(signedOffset) - visW / 2f + boxWidthPx / 2f
                 translationY = currentLift
                 scaleX = sc
                 scaleY = sc
                 rotationZ = liftRotation
                 alpha = ((baseAlpha + hoverBoostAlpha) * liftFade).coerceIn(0f, 1f)
             }
-            .softCardShadow(
-                cornerRadius = CarouselCardCornerRadius,
-                isDark = isDark,
-                hoverFraction = if (isActiveHero) 0.35f else 0f,
-                alphaScale = if (isActiveHero) 0.9f else 0.45f,
-            )
-            .clip(CarouselCardShape)
-            .background(heroBg)
-            .border(1.dp, borderColor, CarouselCardShape)
-            .hoverable(interaction)
-            .pointerInput(entry.id, slot) {
-                detectVerticalDragGestures(
-                    onVerticalDrag = { _, dragAmount -> onVerticalLiftDrag(dragAmount) },
-                    onDragEnd = { onVerticalLiftEnd() },
-                    onDragCancel = { onVerticalLiftCancel() },
+            .drawWithContent {
+                val d = abs(slot - scrollPosProvider())
+                val rawW = geometry.rawWidth(d).coerceAtMost(size.width)
+                val openness = geometry.openness(d)
+                val h = size.height
+                val r = CarouselCardCornerRadius.toPx()
+
+                // Lightweight 2-layer shadow drawn only for unfolding/hero card (keeps iPad 120fps smooth).
+                if (openness > 0.08f) {
+                    val ambSpread = 5.dp.toPx()
+                    val ambDy = 5.dp.toPx()
+                    drawRoundRect(
+                        color = Color.Black.copy(alpha = (if (isDark) 0.16f else 0.045f) * openness),
+                        topLeft = Offset(-ambSpread, ambDy - ambSpread * 0.4f),
+                        size = Size(rawW + ambSpread * 2f, h + ambSpread * 1.4f),
+                        cornerRadius = CornerRadius(r + ambSpread * 0.6f, r + ambSpread * 0.6f),
+                    )
+                    val cntSpread = 1.dp.toPx()
+                    val cntDy = 2.dp.toPx()
+                    drawRoundRect(
+                        color = Color.Black.copy(alpha = (if (isDark) 0.24f else 0.07f) * openness),
+                        topLeft = Offset(-cntSpread, cntDy - cntSpread * 0.4f),
+                        size = Size(rawW + cntSpread * 2f, h + cntSpread * 1.4f),
+                        cornerRadius = CornerRadius(r + cntSpread * 0.6f, r + cntSpread * 0.6f),
+                    )
+                }
+
+                clipShapePath.reset()
+                clipShapePath.addRoundRect(RoundRect(0f, 0f, rawW, h, CornerRadius(r, r)))
+                clipPath(clipShapePath) {
+                    drawRect(color = heroBg, size = Size(rawW, h))
+                    this@drawWithContent.drawContent()
+                }
+                val liveBorder = if (hovered && !isActiveHero) {
+                    borderColor
+                } else {
+                    lerp(borderColor, heroAccentBorder, openness)
+                }
+                val strokePx = 1.dp.toPx()
+                val halfStroke = strokePx / 2f
+                drawRoundRect(
+                    color = liveBorder,
+                    topLeft = Offset(halfStroke, halfStroke),
+                    size = Size((rawW - strokePx).coerceAtLeast(1f), (h - strokePx).coerceAtLeast(1f)),
+                    cornerRadius = CornerRadius((r - halfStroke).coerceAtLeast(0f), (r - halfStroke).coerceAtLeast(0f)),
+                    style = Stroke(width = strokePx),
                 )
             },
     ) {
@@ -1094,6 +1127,14 @@ private fun CarouselSlotCard(
                 modifier = Modifier
                     .width(coverWidth)
                     .height(cardHeight)
+                    .hoverable(interaction)
+                    .pointerInput(entry.id, slot) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { _, dragAmount -> onVerticalLiftDrag(dragAmount) },
+                            onDragEnd = { onVerticalLiftEnd() },
+                            onDragCancel = { onVerticalLiftCancel() },
+                        )
+                    }
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(
                         interactionSource = interaction,
@@ -1174,48 +1215,54 @@ private fun CarouselSlotCard(
             if (composeDetails) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clipToBounds(),
+                        .width(detailsWidth)
+                        .height(cardHeight)
+                        .then(
+                            if (isActiveHero) {
+                                Modifier.pointerInput(entry.id, slot) {
+                                    detectVerticalDragGestures(
+                                        onVerticalDrag = { _, dragAmount -> onVerticalLiftDrag(dragAmount) },
+                                        onDragEnd = { onVerticalLiftEnd() },
+                                        onDragCancel = { onVerticalLiftCancel() },
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .graphicsLayer {
+                            val openness = geometry.openness(abs(slot - scrollPosProvider()))
+                            alpha = ((openness - 0.16f) / 0.64f).coerceIn(0f, 1f)
+                        }
+                        .padding(
+                            horizontal = if (isCompact) 13.dp else 18.dp,
+                            vertical = if (isCompact) 12.dp else 16.dp,
+                        ),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .requiredWidth(detailsWidth)
-                            .fillMaxHeight()
-                            .align(Alignment.CenterStart)
-                            .graphicsLayer {
-                                val openness = geometry.openness(abs(slot - scrollPosProvider()))
-                                alpha = ((openness - 0.16f) / 0.64f).coerceIn(0f, 1f)
-                            }
-                            .padding(
-                                horizontal = if (isCompact) 13.dp else 18.dp,
-                                vertical = if (isCompact) 12.dp else 16.dp,
-                            ),
+                    HeroEditorialPanel(
+                        entry = entry,
+                        isCompact = isCompact,
+                        progressTrackBg = progressTrackBg,
+                        readGreen = readGreen,
+                        readGreenBg = readGreenBg,
+                        onOpen = onOpen,
+                        onMarkRead = onMarkRead,
+                        onShowRemoveOptions = onShowRemoveOptions,
+                        interactive = isActiveHero,
+                    )
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showRemoveOptions,
+                        enter = fadeIn(tween(150)),
+                        exit = fadeOut(tween(120)),
+                        modifier = Modifier.fillMaxSize().background(heroBg),
                     ) {
-                        HeroEditorialPanel(
+                        HeroRemoveOptionsPanel(
                             entry = entry,
                             isCompact = isCompact,
-                            progressTrackBg = progressTrackBg,
-                            readGreen = readGreen,
-                            readGreenBg = readGreenBg,
-                            onOpen = onOpen,
-                            onMarkRead = onMarkRead,
-                            onShowRemoveOptions = onShowRemoveOptions,
+                            onPutBack = onPutBack,
+                            onIgnore = onIgnore,
+                            onBack = onBackFromRemove,
                         )
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = showRemoveOptions,
-                            enter = fadeIn(tween(150)),
-                            exit = fadeOut(tween(120)),
-                            modifier = Modifier.fillMaxSize().background(heroBg),
-                        ) {
-                            HeroRemoveOptionsPanel(
-                                entry = entry,
-                                isCompact = isCompact,
-                                onPutBack = onPutBack,
-                                onIgnore = onIgnore,
-                                onBack = onBackFromRemove,
-                            )
-                        }
                     }
                 }
             }
