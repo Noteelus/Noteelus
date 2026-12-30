@@ -2423,6 +2423,10 @@
     <string name="notes_map_inspector_media">Индексированный файл</string>
     <string name="notes_map_inspector_document">Индексированный документ</string>
     <string name="top_bar_search_page_badge">с.%1$d</string>
+    <string name="top_bar_search_comics_section">Комиксы</string>
+    <string name="top_bar_search_count_comic_one">1 комикс</string>
+    <string name="top_bar_search_count_comic_many">%1$d комиксов</string>
+    <string name="top_bar_search_comic_offline">Офлайн</string>
     <string name="gallery_similar_to_chip">Похожие на %1$s</string>
     <string name="gallery_filter_button">Фильтр</string>
     <string name="gallery_filter_see_similar">Показать похожие</string>

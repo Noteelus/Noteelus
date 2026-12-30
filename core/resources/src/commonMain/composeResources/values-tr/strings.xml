@@ -2363,6 +2363,10 @@
     <string name="notes_map_inspector_media">Dizinlenen medya</string>
     <string name="notes_map_inspector_document">Dizinlenen belge</string>
     <string name="top_bar_search_page_badge">s.%1$d</string>
+    <string name="top_bar_search_comics_section">Çizgi romanlar</string>
+    <string name="top_bar_search_count_comic_one">1 çizgi roman</string>
+    <string name="top_bar_search_count_comic_many">%1$d çizgi roman</string>
+    <string name="top_bar_search_comic_offline">Çevrimdışı</string>
     <string name="gallery_similar_to_chip">%1$s ile benzer</string>
     <string name="gallery_filter_button">Filtrele</string>
     <string name="gallery_filter_see_similar">Benzerleri göster</string>

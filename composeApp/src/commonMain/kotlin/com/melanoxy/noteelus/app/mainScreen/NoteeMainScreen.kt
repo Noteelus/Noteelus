@@ -141,7 +141,11 @@ import com.melanoxy.noteelus.feature.agenda.AgendaReminderInAppBanner
 import com.melanoxy.noteelus.feature.agenda.AgendaScreen
 import com.melanoxy.noteelus.feature.agenda.AgendaSideNotePanel
 import com.melanoxy.noteelus.feature.agenda.buildAgendaNoteTabItems
+import com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore
 import com.melanoxy.noteelus.feature.comic.ComicLibraryWorkspace
+import com.melanoxy.noteelus.feature.comic.searchComicsForQuickPalette
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
+import com.melanoxy.noteelus.feature.shell.actionBar.QuickPaletteComicHit
 import com.melanoxy.noteelus.feature.keychain.KeychainScreen
 import com.melanoxy.noteelus.feature.notesmap.NotesMapScreen
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeFullWindow
@@ -865,6 +869,9 @@ fun NoteeMainScreen(
     } else null
 
     var comicLibrarySearchFocusSignal by remember { mutableIntStateOf(0) }
+    var pendingOpenComic by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val comicExternalLibraryStore = currentKoinScope().getOrNull<ComicExternalLibraryStore>()
+    val comicStateRepository = currentKoinScope().getOrNull<ComicStateRepository>()
     val comicLibrarySinglePane: (@Composable () -> Unit)? = if (isComicLibraryOpen) {
         {
             NavigationBackHandler(
@@ -877,6 +884,9 @@ fun NoteeMainScreen(
                 onOpenDrawer = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
                 onClose = sharedComponentViewModel::closeComicLibrary,
                 searchFocusSignal = comicLibrarySearchFocusSignal,
+                pendingOpenComicUniqueKey = pendingOpenComic?.first,
+                pendingOpenComicSignal = pendingOpenComic?.second ?: 0,
+                onConsumePendingOpenComic = { pendingOpenComic = null },
                 fullWindow = { onDismiss, fullScreen, keepOn, content ->
                     NoteeFullWindow(
                         onClose = onDismiss,
@@ -910,6 +920,32 @@ fun NoteeMainScreen(
             matchLength = occ.matchLengthInNote,
         )
     }
+    val latestSearchComics by rememberUpdatedState<suspend (String, Int) -> List<QuickPaletteComicHit>> { rawQuery, limit ->
+        searchComicsForQuickPalette(
+            externalStore = comicExternalLibraryStore,
+            comicStates = comicStateRepository?.states?.value.orEmpty(),
+            query = rawQuery,
+            limit = limit,
+        ).map { hit ->
+            QuickPaletteComicHit(
+                uniqueKey = hit.uniqueKey,
+                title = hit.title,
+                subtitle = hit.subtitle,
+                formatLabel = hit.formatLabel,
+                coverPath = hit.coverPath,
+                pageBadge = hit.pageBadge,
+                isRead = hit.isRead,
+                isOffline = hit.isOffline,
+            )
+        }
+    }
+    val latestOnOpenComicHit by rememberUpdatedState<(QuickPaletteComicHit) -> Unit> { hit ->
+        sharedComponentViewModel.closeAgenda()
+        sharedComponentViewModel.closeNotesMap()
+        val nextSeq = (pendingOpenComic?.second ?: 0) + 1
+        pendingOpenComic = hit.uniqueKey to nextSeq
+        sharedComponentViewModel.openComicLibrary()
+    }
     if (topBarSlot != null) {
         val showInTitleBar = platformIsDesktop() && !isFullScreen && !isMinimal && keychainSinglePane == null
         val latestActionBarUiState by rememberUpdatedState(actionBarUiState)
@@ -928,6 +964,8 @@ fun NoteeMainScreen(
                         onPaletteOpenChange = latestOnPaletteOpenChange,
                         inTitleBar = true,
                         onOpenDeepSearchResult = latestOnOpenDeepSearchResult,
+                        searchComics = latestSearchComics,
+                        onOpenComicHit = latestOnOpenComicHit,
                     )
                 }
             } else {
@@ -1030,6 +1068,8 @@ fun NoteeMainScreen(
                         onPaletteOpenChange = { isQuickPaletteOpen = it },
                         onSearchBarBoundsChanged = { searchBarRootBounds = it },
                         onOpenDeepSearchResult = latestOnOpenDeepSearchResult,
+                        searchComics = latestSearchComics,
+                        onOpenComicHit = latestOnOpenComicHit,
                     )
                 }
             } else null,

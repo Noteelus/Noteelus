@@ -2361,6 +2361,10 @@
     <string name="notes_map_inspector_media">Média indexé</string>
     <string name="notes_map_inspector_document">Document indexé</string>
     <string name="top_bar_search_page_badge">p.%1$d</string>
+    <string name="top_bar_search_comics_section">BD</string>
+    <string name="top_bar_search_count_comic_one">1 BD</string>
+    <string name="top_bar_search_count_comic_many">%1$d BD</string>
+    <string name="top_bar_search_comic_offline">Hors ligne</string>
     <string name="gallery_similar_to_chip">Similaires à %1$s</string>
     <string name="gallery_filter_button">Filtrer</string>
     <string name="gallery_filter_see_similar">Voir les similaires</string>

@@ -17,6 +17,7 @@ kotlin {
             implementation(projects.data.drive)
             implementation(projects.data.lan)
             implementation(projects.data.search)
+            implementation(libs.coil.compose)
             // Back closes a phone's drawer
             implementation(libs.navigationevent.compose)
         }

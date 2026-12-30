@@ -183,6 +183,9 @@ fun ComicLibraryWorkspace(
     onOpenDrawer: (() -> Unit)?,
     onClose: () -> Unit,
     searchFocusSignal: Int = 0,
+    pendingOpenComicUniqueKey: String? = null,
+    pendingOpenComicSignal: Int = 0,
+    onConsumePendingOpenComic: (() -> Unit)? = null,
     fullWindow: @Composable (
         onClose: () -> Unit,
         isFullScreen: Boolean,
@@ -441,6 +444,37 @@ fun ComicLibraryWorkspace(
         emptyList()
     }
     val externalEntryByUniqueKey = workspaceSnapshot.externalEntryByUniqueKey
+
+    LaunchedEffect(pendingOpenComicUniqueKey, pendingOpenComicSignal, workspaceIsLoading, comicLibraryItems) {
+        val targetKey = pendingOpenComicUniqueKey ?: return@LaunchedEffect
+        if (workspaceIsLoading) return@LaunchedEffect
+        val target = comicLibraryItems.firstOrNull { it.uniqueKey == targetKey }
+        if (target != null) {
+            if (target.isOfflineUnavailable) {
+                searchQuery = cleanComicDisplayTitle(target.effectiveTitle)
+                sourcesDialogOpen = true
+            } else {
+                val targetFolder = target.externalRelativePath?.substringBeforeLast('/', missingDelimiterValue = "")
+                val siblings = when {
+                    target.isExternal && target.externalSourceId != null -> comicLibraryItems
+                        .filter {
+                            it.isExternal &&
+                                it.externalSourceId == target.externalSourceId &&
+                                it.externalRelativePath?.substringBeforeLast('/', missingDelimiterValue = "") == targetFolder
+                        }
+                        .sortedWith { a, b ->
+                            com.melanoxy.noteelus.core.platform.ComicEntryNaturalComparator.compare(a.fileName, b.fileName)
+                        }
+                    else -> listOf(target)
+                }
+                val playlist = siblings.ifEmpty { listOf(target) }
+                val idx = playlist.indexOfFirst { it.uniqueKey == target.uniqueKey }.coerceAtLeast(0)
+                comicFullScreen = false
+                activeComicPlaylist = playlist to idx
+            }
+        }
+        onConsumePendingOpenComic?.invoke()
+    }
 
     val readingStateKeys = remember(comicStates) { comicStates.keys }
     var duplicateSummary by remember { mutableStateOf(ComicDuplicateScanSummary()) }

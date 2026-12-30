@@ -391,7 +391,7 @@ fun ComicReaderOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    NoteeHashLoader(size = 48.dp, isDark = true)
+                    NoteeHashLoader(size = 72.dp, isDark = true)
                     val dlProgress = controller.downloadProgress
                     if (dlProgress != null) {
                         Text(

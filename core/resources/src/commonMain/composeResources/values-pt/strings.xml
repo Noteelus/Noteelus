@@ -2363,6 +2363,10 @@
     <string name="notes_map_inspector_media">Mídia indexada</string>
     <string name="notes_map_inspector_document">Documento indexado</string>
     <string name="top_bar_search_page_badge">p.%1$d</string>
+    <string name="top_bar_search_comics_section">Quadrinhos</string>
+    <string name="top_bar_search_count_comic_one">1 quadrinho</string>
+    <string name="top_bar_search_count_comic_many">%1$d quadrinhos</string>
+    <string name="top_bar_search_comic_offline">Offline</string>
     <string name="gallery_similar_to_chip">Semelhantes a %1$s</string>
     <string name="gallery_filter_button">Filtrar</string>
     <string name="gallery_filter_see_similar">Ver semelhantes</string>

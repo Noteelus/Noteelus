@@ -1165,7 +1165,7 @@ private fun ComicLibraryScreenImpl(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            NoteeHashLoader(size = 48.dp)
+                            NoteeHashLoader(size = 84.dp)
                         }
                     }
                     LibraryBodyPhase.EMPTY -> {

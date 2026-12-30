@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -66,8 +67,10 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -146,6 +149,11 @@ import com.melanoxy.noteelus.core.resources.top_bar_search_actions_label
 import com.melanoxy.noteelus.core.resources.top_bar_search_active_badge
 import com.melanoxy.noteelus.core.resources.top_bar_search_count_file_many
 import com.melanoxy.noteelus.core.resources.top_bar_search_count_file_one
+import com.melanoxy.noteelus.core.resources.top_bar_search_count_comic_many
+import com.melanoxy.noteelus.core.resources.top_bar_search_count_comic_one
+import com.melanoxy.noteelus.core.resources.top_bar_search_comics_section
+import com.melanoxy.noteelus.core.resources.top_bar_search_comic_offline
+import com.melanoxy.noteelus.core.resources.comic_read_badge
 import com.melanoxy.noteelus.core.resources.top_bar_search_count_note_many
 import com.melanoxy.noteelus.core.resources.top_bar_search_count_note_one
 import com.melanoxy.noteelus.core.resources.top_bar_search_count_occ_many
@@ -162,6 +170,18 @@ import com.melanoxy.noteelus.core.resources.top_bar_search_scope_active
 import com.melanoxy.noteelus.core.resources.top_bar_search_scope_active_named
 import com.melanoxy.noteelus.core.resources.top_bar_search_scope_all
 import org.jetbrains.compose.resources.stringResource
+
+@Immutable
+data class QuickPaletteComicHit(
+    val uniqueKey: String,
+    val title: String,
+    val subtitle: String,
+    val formatLabel: String,
+    val coverPath: String? = null,
+    val pageBadge: String? = null,
+    val isRead: Boolean = false,
+    val isOffline: Boolean = false,
+)
 
 @Stable
 class DesktopTopBarSlot {
@@ -243,6 +263,8 @@ fun DesktopPureTopBar(
     inTitleBar: Boolean = false,
     onSearchBarBoundsChanged: ((Rect) -> Unit)? = null,
     onOpenDeepSearchResult: ((DeepSearchOccurrence, String) -> Unit)? = null,
+    searchComics: (suspend (query: String, limit: Int) -> List<QuickPaletteComicHit>)? = null,
+    onOpenComicHit: ((QuickPaletteComicHit) -> Unit)? = null,
 ) {
     val shortcutHint = commandKeysName('P')
     val barHeight = if (inTitleBar) 24.dp else 28.dp
@@ -353,6 +375,20 @@ fun DesktopPureTopBar(
         deepResults.groups.flatMap { it.occurrences }
     }
 
+    var comicHits by remember { mutableStateOf<List<QuickPaletteComicHit>>(emptyList()) }
+    var settledComicQuery by remember { mutableStateOf("") }
+    LaunchedEffect(isPaletteOpen, query, searchComics) {
+        if (!isPaletteOpen || query.trim().isEmpty() || searchComics == null) {
+            comicHits = emptyList()
+            settledComicQuery = query
+            return@LaunchedEffect
+        }
+        delay(40L)
+        val hits = runCatching { searchComics(query, 8) }.getOrDefault(emptyList())
+        comicHits = hits
+        settledComicQuery = query
+    }
+
     LaunchedEffect(isPaletteOpen) {
         query = ""
         scope = DeepSearchScope.ALL_SPACES
@@ -393,6 +429,11 @@ fun DesktopPureTopBar(
         closePalette()
     }
 
+    fun openComicHit(hit: QuickPaletteComicHit) {
+        onOpenComicHit?.invoke(hit)
+        closePalette()
+    }
+
     val searchShape = RoundedCornerShape(8.dp)
     val omnibarLabel = stringResource(Res.string.top_bar_search_a11y)
     val interactionSource = remember { MutableInteractionSource() }
@@ -425,8 +466,8 @@ fun DesktopPureTopBar(
     val leadingIconTint = if (isPaletteOpen) Notee.colors.accent else Notee.colors.textMuted.copy(alpha = 0.85f)
 
     val hasQuery = query.trim().isNotEmpty()
-    val isQuerySettled = deepResults.query == query
-    val activeListSize = if (hasQuery) flatOccurrences.size else recentNotes.size
+    val isQuerySettled = deepResults.query == query && (searchComics == null || settledComicQuery == query)
+    val activeListSize = if (hasQuery) flatOccurrences.size + comicHits.size else recentNotes.size
 
     val density = LocalDensity.current
     val windowWidthPx = LocalWindowInfo.current.containerSize.width
@@ -547,8 +588,13 @@ fun DesktopPureTopBar(
                                         }
                                         event.key == Key.Enter || event.key == Key.NumPadEnter -> {
                                             if (hasQuery) {
-                                                val target = flatOccurrences.getOrNull(selectedIndex) ?: flatOccurrences.firstOrNull()
-                                                if (target != null) openOccurrence(target)
+                                                if (selectedIndex < flatOccurrences.size) {
+                                                    val target = flatOccurrences.getOrNull(selectedIndex)
+                                                    if (target != null) openOccurrence(target)
+                                                } else {
+                                                    val comicTarget = comicHits.getOrNull(selectedIndex - flatOccurrences.size)
+                                                    if (comicTarget != null) openComicHit(comicTarget)
+                                                }
                                             } else {
                                                 val target = recentNotes.getOrNull(selectedIndex) ?: recentNotes.firstOrNull()
                                                 if (target != null) openRecentNote(target)
@@ -618,10 +664,12 @@ fun DesktopPureTopBar(
                     recentNotes = recentNotes,
                     deepResults = deepResults,
                     flatOccurrences = flatOccurrences,
+                    comicHits = comicHits,
                     selectedIndex = selectedIndex.coerceIn(0, (activeListSize - 1).coerceAtLeast(0)),
                     onHoverIndex = { selectedIndex = it },
                     onSelectRecentNote = ::openRecentNote,
                     onSelectOccurrence = ::openOccurrence,
+                    onSelectComicHit = ::openComicHit,
                     onDismiss = ::closePalette,
                     onAction = { action ->
                         actionBarUiState.onActionClick(action)
@@ -650,10 +698,12 @@ private fun QuickCommandPaletteMenu(
     recentNotes: List<QuickSearchNoteItem>,
     deepResults: DeepSearchResults,
     flatOccurrences: List<DeepSearchOccurrence>,
+    comicHits: List<QuickPaletteComicHit>,
     selectedIndex: Int,
     onHoverIndex: (Int) -> Unit,
     onSelectRecentNote: (QuickSearchNoteItem) -> Unit,
     onSelectOccurrence: (DeepSearchOccurrence) -> Unit,
+    onSelectComicHit: (QuickPaletteComicHit) -> Unit,
     onDismiss: () -> Unit,
     onAction: (ActionBarAction) -> Unit,
     onToggleFindInNote: () -> Unit,
@@ -696,9 +746,11 @@ private fun QuickCommandPaletteMenu(
                     defaultAccent = defaultAccent,
                     deepResults = deepResults,
                     flatOccurrences = flatOccurrences,
+                    comicHits = comicHits,
                     selectedIndex = selectedIndex,
                     onHoverIndex = onHoverIndex,
                     onSelectOccurrence = onSelectOccurrence,
+                    onSelectComicHit = onSelectComicHit,
                     onAction = onAction,
                     onToggleFindInNote = onToggleFindInNote,
                 )
@@ -875,22 +927,28 @@ private fun ExpandedDeepSearchContent(
     defaultAccent: AccentColor,
     deepResults: DeepSearchResults,
     flatOccurrences: List<DeepSearchOccurrence>,
+    comicHits: List<QuickPaletteComicHit>,
     selectedIndex: Int,
     onHoverIndex: (Int) -> Unit,
     onSelectOccurrence: (DeepSearchOccurrence) -> Unit,
+    onSelectComicHit: (QuickPaletteComicHit) -> Unit,
     onAction: (ActionBarAction) -> Unit,
     onToggleFindInNote: () -> Unit,
 ) {
-    val selectedOccurrence = flatOccurrences.getOrNull(selectedIndex) ?: flatOccurrences.firstOrNull()
+    val selectedOccurrence = flatOccurrences.getOrNull(selectedIndex)
+    val selectedComicHit = if (selectedIndex >= flatOccurrences.size) {
+        comicHits.getOrNull(selectedIndex - flatOccurrences.size)
+    } else null
+    val totalItemCount = flatOccurrences.size + comicHits.size
     val listScrollState = rememberScrollState()
     val rowBounds = remember { mutableStateMapOf<Int, Pair<Int, Int>>() }
     var listViewportHeight by remember { mutableStateOf(0) }
 
-    LaunchedEffect(deepResults.query, deepResults.groups.size) {
+    LaunchedEffect(deepResults.query, deepResults.groups.size, comicHits.size) {
         rowBounds.clear()
     }
 
-    LaunchedEffect(selectedIndex, flatOccurrences.size, listViewportHeight) {
+    LaunchedEffect(selectedIndex, totalItemCount, listViewportHeight) {
         val bounds = rowBounds[selectedIndex] ?: return@LaunchedEffect
         val (rowTop, rowHeight) = bounds
         val rowBottom = rowTop + rowHeight
@@ -911,12 +969,13 @@ private fun ExpandedDeepSearchContent(
             onScopeChange = onScopeChange,
             activeSpaceName = activeSpaceName,
             deepResults = deepResults,
+            comicHitCount = comicHits.size,
         )
 
         HorizontalDivider(color = Notee.colors.cardBorder)
 
         // 2. Space-grouped occurrence list (plain Column + verticalScroll avoids SubcomposeLayout intrinsic crash)
-        if (flatOccurrences.isEmpty()) {
+        if (flatOccurrences.isEmpty() && comicHits.isEmpty()) {
             if (isQuerySettled) {
                 Box(
                     modifier = Modifier
@@ -937,7 +996,7 @@ private fun ExpandedDeepSearchContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 236.dp)
+                    .heightIn(max = 264.dp)
                     .onGloballyPositioned { listViewportHeight = it.size.height }
                     .verticalScroll(listScrollState)
                     .padding(vertical = 4.dp),
@@ -960,18 +1019,41 @@ private fun ExpandedDeepSearchContent(
                         )
                     }
                 }
+                if (comicHits.isNotEmpty()) {
+                    ComicQuickSearchSectionHeader(count = comicHits.size)
+                    for (hit in comicHits) {
+                        val flatIndex = runningIndex++
+                        ComicQuickSearchRow(
+                            hit = hit,
+                            query = query,
+                            isSelected = flatIndex == selectedIndex,
+                            onBoundsKnown = { top, height -> rowBounds[flatIndex] = top to height },
+                            onHover = { onHoverIndex(flatIndex) },
+                            onClick = { onSelectComicHit(hit) },
+                        )
+                    }
+                }
             }
         }
 
         // 3. Live context preview pane
-        if (selectedOccurrence != null) {
-            HorizontalDivider(color = Notee.colors.cardBorder)
-            DeepSearchPreviewPane(
-                occurrence = selectedOccurrence,
-                query = deepResults.query.ifBlank { query },
-                defaultAccent = defaultAccent,
-                onOpen = { onSelectOccurrence(selectedOccurrence) },
-            )
+        when {
+            selectedOccurrence != null -> {
+                HorizontalDivider(color = Notee.colors.cardBorder)
+                DeepSearchPreviewPane(
+                    occurrence = selectedOccurrence,
+                    query = deepResults.query.ifBlank { query },
+                    defaultAccent = defaultAccent,
+                    onOpen = { onSelectOccurrence(selectedOccurrence) },
+                )
+            }
+            selectedComicHit != null -> {
+                HorizontalDivider(color = Notee.colors.cardBorder)
+                ComicQuickSearchPreviewPane(
+                    hit = selectedComicHit,
+                    onOpen = { onSelectComicHit(selectedComicHit) },
+                )
+            }
         }
 
         // 4. Compact horizontal Quick Actions + locked containers notice
@@ -1047,6 +1129,7 @@ private fun DeepSearchScopeBar(
     onScopeChange: (DeepSearchScope) -> Unit,
     activeSpaceName: String,
     deepResults: DeepSearchResults,
+    comicHitCount: Int = 0,
 ) {
     val pillContainerBg = if (Notee.colors.isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
     val activeLabel = if (activeSpaceName.isNotBlank() && activeSpaceName.length <= 16) {
@@ -1070,10 +1153,16 @@ private fun DeepSearchScopeBar(
         deepResults.totalFiles > 1 -> stringResource(Res.string.top_bar_search_count_file_many, deepResults.totalFiles)
         else -> null
     }
+    val comicText = when {
+        comicHitCount == 1 -> stringResource(Res.string.top_bar_search_count_comic_one)
+        comicHitCount > 1 -> stringResource(Res.string.top_bar_search_count_comic_many, comicHitCount)
+        else -> null
+    }
     val statsSummary = buildString {
         append(occText)
         if (deepResults.totalNotes > 0) append(" · ").append(noteText)
         if (fileText != null) append(" · ").append(fileText)
+        if (comicText != null) append(" · ").append(comicText)
     }
 
     Row(
@@ -1590,6 +1679,318 @@ private fun QuickActionRow(
                 text = shortcut,
                 color = Notee.colors.textMuted,
                 fontSize = 11.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComicQuickSearchSectionHeader(count: Int) {
+    val badgeBg = if (Notee.colors.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = ComicLibraryEntrySign,
+            contentDescription = null,
+            modifier = Modifier.size(12.dp),
+            tint = Notee.colors.accent,
+        )
+        Text(
+            text = stringResource(Res.string.top_bar_search_comics_section),
+            color = Notee.colors.text,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        Box(
+            modifier = Modifier
+                .background(badgeBg, RoundedCornerShape(4.dp))
+                .padding(horizontal = 5.dp, vertical = 1.dp),
+        ) {
+            Text(
+                text = count.toString(),
+                color = Notee.colors.textMuted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComicQuickSearchRow(
+    hit: QuickPaletteComicHit,
+    query: String,
+    isSelected: Boolean,
+    onBoundsKnown: (top: Int, height: Int) -> Unit,
+    onHover: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val rowInteraction = remember { MutableInteractionSource() }
+    val isHovered by rowInteraction.collectIsHoveredAsState()
+    LaunchedEffect(isHovered) {
+        if (isHovered) onHover()
+    }
+
+    val highlightColor = Notee.colors.accent
+    val highlightBg = Notee.colors.accent.copy(alpha = 0.16f)
+    val annotatedTitle = remember(hit.title, query, highlightColor, highlightBg) {
+        buildDeepSearchHighlightedText(hit.title, query, highlightColor, highlightBg)
+    }
+    val badgeBg = if (Notee.colors.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
+    val readGreen = if (Notee.colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
+    val coverBg = if (Notee.colors.isDark) Color.White.copy(alpha = 0.06f) else Notee.colors.insetBg
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                onBoundsKnown(coords.positionInParent().y.toInt(), coords.size.height)
+            }
+            .padding(horizontal = 6.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .then(
+                if (isSelected) Modifier.background(Notee.colors.accent.copy(alpha = 0.12f))
+                else Modifier
+            )
+            .hoverable(rowInteraction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(24.dp)
+                .height(34.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(coverBg)
+                .border(0.5.dp, Notee.colors.cardBorder, RoundedCornerShape(4.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!hit.coverPath.isNullOrBlank()) {
+                AsyncImage(
+                    model = hit.coverPath,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = ComicLibraryEntrySign,
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                    tint = Notee.colors.textMuted,
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = annotatedTitle,
+                color = Notee.colors.text,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (hit.subtitle.isNotBlank()) {
+                Text(
+                    text = hit.subtitle,
+                    color = Notee.colors.textMuted,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (!hit.pageBadge.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .background(Notee.colors.accent.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                ) {
+                    Text(
+                        text = hit.pageBadge,
+                        color = Notee.colors.accent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+            if (hit.isRead) {
+                Box(
+                    modifier = Modifier
+                        .background(readGreen.copy(alpha = if (Notee.colors.isDark) 0.18f else 0.13f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.comic_read_badge),
+                        color = readGreen,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            if (hit.isOffline) {
+                Box(
+                    modifier = Modifier
+                        .background(Notee.colors.error.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.top_bar_search_comic_offline),
+                        color = Notee.colors.error,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .background(badgeBg, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = hit.formatLabel,
+                    color = Notee.colors.textMuted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComicQuickSearchPreviewPane(
+    hit: QuickPaletteComicHit,
+    onOpen: () -> Unit,
+) {
+    val previewBg = if (Notee.colors.isDark) Color.Black.copy(alpha = 0.20f) else Color(0xFFF7F8FA)
+    val keycapBg = if (Notee.colors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.055f)
+    val coverBg = if (Notee.colors.isDark) Color.White.copy(alpha = 0.06f) else Notee.colors.insetBg
+    val readGreen = if (Notee.colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(previewBg)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(54.dp)
+                .height(76.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(coverBg)
+                .border(1.dp, Notee.colors.cardBorder, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!hit.coverPath.isNullOrBlank()) {
+                AsyncImage(
+                    model = hit.coverPath,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(76.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = ComicLibraryEntrySign,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = Notee.colors.textMuted,
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = hit.title,
+                color = Notee.colors.text,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (hit.subtitle.isNotBlank()) {
+                Text(
+                    text = hit.subtitle,
+                    color = Notee.colors.textMuted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = hit.formatLabel,
+                    color = Notee.colors.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                if (!hit.pageBadge.isNullOrBlank()) {
+                    Text(
+                        text = "· ${hit.pageBadge}",
+                        color = Notee.colors.accent,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                } else if (hit.isRead) {
+                    Text(
+                        text = "· ${stringResource(Res.string.comic_read_badge)}",
+                        color = readGreen,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (hit.isOffline) {
+                    Text(
+                        text = "· ${stringResource(Res.string.top_bar_search_comic_offline)}",
+                        color = Notee.colors.error,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(keycapBg, RoundedCornerShape(5.dp))
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(onClick = onOpen)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.top_bar_search_open_hint),
+                color = Notee.colors.textMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
             )
         }
     }

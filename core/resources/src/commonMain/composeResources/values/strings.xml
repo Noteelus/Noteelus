@@ -2366,6 +2366,10 @@
     <string name="notes_map_inspector_media">Indexed media</string>
     <string name="notes_map_inspector_document">Indexed document</string>
     <string name="top_bar_search_page_badge">p.%1$d</string>
+    <string name="top_bar_search_comics_section">Comics</string>
+    <string name="top_bar_search_count_comic_one">1 comic</string>
+    <string name="top_bar_search_count_comic_many">%1$d comics</string>
+    <string name="top_bar_search_comic_offline">Offline</string>
     <string name="gallery_similar_to_chip">Similar to %1$s</string>
     <string name="gallery_filter_button">Filter</string>
     <string name="gallery_filter_see_similar">Show similar files</string>
