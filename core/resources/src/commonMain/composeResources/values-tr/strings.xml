@@ -2832,7 +2832,6 @@
     <string name="comic_sources_add_folder">Klasör ekle</string>
     <string name="comic_sources_rescan_all">Yeniden dizinle</string>
     <string name="comic_sources_empty">Henüz harici klasör eklenmedi.</string>
-    <string name="comic_sources_include_pdfs">PDF dosyalarını dahil et</string>
     <string name="comic_sources_item_count">%1$d çizgi roman</string>
     <string name="comic_sources_unavailable">Klasör kullanılamıyor veya izin kaldırıldı</string>
     <string name="comic_sources_remove">Kaldır</string>

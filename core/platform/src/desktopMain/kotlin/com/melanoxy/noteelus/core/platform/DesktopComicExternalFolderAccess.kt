@@ -39,7 +39,6 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
 
     override suspend fun scanFolder(
         source: ComicExternalSource,
-        includePdfs: Boolean,
     ): ComicExternalScanResult = withContext(Dispatchers.IO) {
         val rootPath: Path = runCatching { Paths.get(source.path).toRealPath() }.getOrNull()
             ?: return@withContext ComicExternalScanResult(emptyList(), isAccessible = false)
@@ -57,7 +56,6 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
                     if (runCatching { candidate.isHidden() }.getOrDefault(false)) continue
                     if (!candidate.isRegularFile()) continue
                     val format = ComicFormat.fromFileName(candidate.name) ?: continue
-                    if (format == ComicFormat.PDF && !includePdfs) continue
                     val attrs = runCatching { Files.readAttributes(candidate, java.nio.file.attribute.BasicFileAttributes::class.java) }.getOrNull()
                     val relStr = rel.toString().replace('\\', '/')
                     entries += ComicExternalFileEntry(

@@ -193,16 +193,6 @@ class ComicExternalLibraryStore(
         return _sources.value.firstOrNull { it.id == target.id } ?: target
     }
 
-    suspend fun setIncludePdfs(sourceId: String, includePdfs: Boolean) {
-        val current = _sources.value.firstOrNull { it.id == sourceId } ?: return
-        if (current.includePdfs == includePdfs) return
-        val updated = current.copy(includePdfs = includePdfs)
-        val nextSources = _sources.value.map { if (it.id == sourceId) updated else it }
-        _sources.value = nextSources
-        writeSourcesToDisk(nextSources)
-        rescanSource(sourceId)
-    }
-
     suspend fun removeFolder(sourceId: String) {
         val removed = _sources.value.firstOrNull { it.id == sourceId } ?: return
         runCatching { access.releaseFolder(removed) }
@@ -234,7 +224,7 @@ class ComicExternalLibraryStore(
 
     private suspend fun rescanSourceLocked(source: ComicExternalSource) {
         val scan = try {
-            access.scanFolder(source, includePdfs = source.includePdfs)
+            access.scanFolder(source)
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {

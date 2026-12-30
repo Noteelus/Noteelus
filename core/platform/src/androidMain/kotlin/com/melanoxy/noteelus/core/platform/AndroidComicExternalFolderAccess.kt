@@ -61,7 +61,6 @@ class AndroidComicExternalFolderAccess(
 
     override suspend fun scanFolder(
         source: ComicExternalSource,
-        includePdfs: Boolean,
     ): ComicExternalScanResult = withContext(Dispatchers.IO) {
         val treeUri = runCatching { Uri.parse(source.path) }.getOrNull()
             ?: return@withContext ComicExternalScanResult(emptyList(), isAccessible = false)
@@ -76,7 +75,6 @@ class AndroidComicExternalFolderAccess(
                 parentDocId = rootDocId,
                 relativePrefix = "",
                 depth = 0,
-                includePdfs = includePdfs,
                 out = entries,
             )
         }.getOrDefault(false)
@@ -98,7 +96,6 @@ class AndroidComicExternalFolderAccess(
         parentDocId: String,
         relativePrefix: String,
         depth: Int,
-        includePdfs: Boolean,
         out: MutableList<ComicExternalFileEntry>,
     ): Boolean {
         if (depth > MAX_SAF_SCAN_DEPTH) return true
@@ -130,7 +127,6 @@ class AndroidComicExternalFolderAccess(
                     subDirs += docId to relPath
                 } else {
                     val format = ComicFormat.fromFileName(name) ?: continue
-                    if (format == ComicFormat.PDF && !includePdfs) continue
                     val size = if (sizeIdx >= 0 && !c.isNull(sizeIdx)) c.getLong(sizeIdx).takeIf { it >= 0L } else null
                     val mod = if (modIdx >= 0 && !c.isNull(modIdx)) c.getLong(modIdx) else 0L
                     val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
@@ -147,7 +143,7 @@ class AndroidComicExternalFolderAccess(
             }
         }
         for ((childDocId, childRelPrefix) in subDirs) {
-            scanDirectory(sourceId, treeUri, childDocId, childRelPrefix, depth + 1, includePdfs, out)
+            scanDirectory(sourceId, treeUri, childDocId, childRelPrefix, depth + 1, out)
         }
         return true
     }

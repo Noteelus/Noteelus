@@ -2801,7 +2801,6 @@
     <string name="comic_sources_add_folder">添加文件夹</string>
     <string name="comic_sources_rescan_all">重新索引</string>
     <string name="comic_sources_empty">尚未添加外部文件夹。</string>
-    <string name="comic_sources_include_pdfs">包含 PDF 文件</string>
     <string name="comic_sources_item_count">%1$d 部漫画</string>
     <string name="comic_sources_unavailable">文件夹不可用或权限已撤销</string>
     <string name="comic_sources_remove">移除</string>

@@ -10,7 +10,7 @@ Noteelus admite archivos `.cbz`, `.cbr`, `.cb7`, `.cbt` y `.pdf`.
 
 - **Importar cómics**: pulsa **Importar cómics** para añadir archivos directamente a tu Espacio activo.
 - **Adjuntos de notas**: cualquier cómic o PDF marcado como cómic que adjuntes a una nota aparece automáticamente en la Biblioteca.
-- **Carpetas externas**: abre **Orígenes** para vincular carpetas locales de tu dispositivo sin copiar los archivos a tus notas. Activa **Incluir PDF** por carpeta y vuelve a escanear cuando añadas nuevos números.
+- **Carpetas externas**: abre **Orígenes** para vincular carpetas locales de tu dispositivo sin copiar los archivos a tus notas. Los cómics y PDF de las carpetas vinculadas se indexan automáticamente; vuelve a escanear cuando añadas nuevos números.
 
 ## Organizar tu colección
 

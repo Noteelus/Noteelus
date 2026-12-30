@@ -100,7 +100,6 @@ data class ComicExternalSource(
     val displayName: String,
     val path: String,
     val bookmarkBase64: String? = null,
-    val includePdfs: Boolean = false,
     val addedAtMillis: Long = 0L,
     val lastScannedAtMillis: Long = 0L,
     val itemCount: Int = 0,
@@ -140,7 +139,6 @@ interface ComicExternalFolderAccess {
 
     suspend fun scanFolder(
         source: ComicExternalSource,
-        includePdfs: Boolean = source.includePdfs,
     ): ComicExternalScanResult
 
     suspend fun openRandomAccess(
@@ -194,7 +192,7 @@ interface ComicExternalFolderAccess {
 object UnsupportedComicExternalFolderAccess : ComicExternalFolderAccess {
     override val isSupported: Boolean = false
     override suspend fun pickFolder(): ComicExternalSource? = null
-    override suspend fun scanFolder(source: ComicExternalSource, includePdfs: Boolean): ComicExternalScanResult =
+    override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
         ComicExternalScanResult(emptyList(), isAccessible = false)
     override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
     override suspend fun openComicSession(

@@ -2832,7 +2832,6 @@
     <string name="comic_sources_add_folder">Añadir carpeta</string>
     <string name="comic_sources_rescan_all">Reindexar</string>
     <string name="comic_sources_empty">Aún no hay carpetas externas.</string>
-    <string name="comic_sources_include_pdfs">Incluir archivos PDF</string>
     <string name="comic_sources_item_count">%1$d cómics</string>
     <string name="comic_sources_unavailable">Carpeta no disponible o permiso revocado</string>
     <string name="comic_sources_remove">Quitar</string>

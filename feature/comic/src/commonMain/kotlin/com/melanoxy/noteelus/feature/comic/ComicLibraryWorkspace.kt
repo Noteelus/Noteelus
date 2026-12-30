@@ -441,9 +441,6 @@ fun ComicLibraryWorkspace(
             onAddFolder = {
                 scope.launch { externalStore.addFolder() }
             },
-            onToggleIncludePdfs = { sourceId, include ->
-                scope.launch { externalStore.setIncludePdfs(sourceId, include) }
-            },
             onRescanSource = { sourceId ->
                 scope.launch { externalStore.rescanSource(sourceId) }
             },

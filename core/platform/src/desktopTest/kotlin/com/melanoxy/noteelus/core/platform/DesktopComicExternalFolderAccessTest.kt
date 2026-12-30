@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 class DesktopComicExternalFolderAccessTest {
 
     @Test
-    fun scansNestedComicsSkipsHiddenFilesAndHonorsPdfToggle() = runTest {
+    fun scansNestedComicsAndPdfsAndSkipsHiddenFiles() = runTest {
         val root = Files.createTempDirectory("noteelus-ext-comics-test")
         try {
             val seriesDir = Files.createDirectories(root.resolve("Pepper & Carrot"))
@@ -36,23 +36,16 @@ class DesktopComicExternalFolderAccessTest {
                 path = root.toString(),
             )
 
-            val withoutPdf = access.scanFolder(source, includePdfs = false)
-            assertTrue(withoutPdf.isAccessible)
-            assertEquals(
-                listOf("Pepper & Carrot/Tome 1.cbz", "Pepper & Carrot/Tome 2.cbz"),
-                withoutPdf.entries.map { it.relativePath },
-            )
-            assertEquals("Pepper & Carrot", withoutPdf.entries.first().parentFolderName)
-
-            val withPdf = access.scanFolder(source, includePdfs = true)
-            assertTrue(withPdf.isAccessible)
+            val scanned = access.scanFolder(source)
+            assertTrue(scanned.isAccessible)
             assertEquals(
                 listOf("Pepper & Carrot/Tome 1.cbz", "Pepper & Carrot/Tome 2.cbz", "standalone.pdf"),
-                withPdf.entries.map { it.relativePath },
+                scanned.entries.map { it.relativePath },
             )
+            assertEquals("Pepper & Carrot", scanned.entries.first().parentFolderName)
 
             val opener = DefaultComicBookOpener()
-            val firstEntry = withoutPdf.entries.first()
+            val firstEntry = scanned.entries.first()
             val info = access.infoOf(firstEntry, source, opener)
             assertNotNull(info)
             assertEquals(2, info.pageCount)
@@ -63,12 +56,12 @@ class DesktopComicExternalFolderAccessTest {
             assertTrue(cover.width > 0 && cover.height > 0)
 
             val missingSource = source.copy(path = root.resolve("does-not-exist").toString())
-            val missingScan = access.scanFolder(missingSource, includePdfs = false)
+            val missingScan = access.scanFolder(missingSource)
             assertFalse(missingScan.isAccessible)
             assertTrue(missingScan.entries.isEmpty())
 
             assertTrue(firstEntry.key.startsWith(EXTERNAL_COMIC_KEY_PREFIX))
-            assertNotEquals(firstEntry.key, withoutPdf.entries[1].key)
+            assertNotEquals(firstEntry.key, scanned.entries[1].key)
             assertEquals(firstEntry.key, externalComicKey(source.id, "Pepper & Carrot/Tome 1.cbz"))
 
             // Volume-independent content fingerprint stays identical when copied/renamed across folders
@@ -85,11 +78,11 @@ class DesktopComicExternalFolderAccessTest {
                     displayName = "Autre disque",
                     path = otherRoot.toString(),
                 )
-                val movedEntry = access.scanFolder(otherSource, includePdfs = false).entries.single()
+                val movedEntry = access.scanFolder(otherSource).entries.single()
                 assertNotEquals(firstEntry.key, movedEntry.key)
                 assertEquals(origFp, access.computeFingerprint(movedEntry, otherSource))
 
-                val differentFp = access.computeFingerprint(withoutPdf.entries[1], source)
+                val differentFp = access.computeFingerprint(scanned.entries[1], source)
                 assertNotEquals(origFp, differentFp)
             } finally {
                 otherRoot.toFile().deleteRecursively()

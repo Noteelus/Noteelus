@@ -2835,7 +2835,6 @@
     <string name="comic_sources_add_folder">Add folder</string>
     <string name="comic_sources_rescan_all">Rescan</string>
     <string name="comic_sources_empty">No external folders added yet.</string>
-    <string name="comic_sources_include_pdfs">Include PDF files</string>
     <string name="comic_sources_item_count">%1$d comics</string>
     <string name="comic_sources_unavailable">Folder unavailable or permission revoked</string>
     <string name="comic_sources_remove">Remove</string>

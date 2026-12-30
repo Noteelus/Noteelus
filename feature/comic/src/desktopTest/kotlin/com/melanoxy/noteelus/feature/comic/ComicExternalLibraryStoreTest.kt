@@ -63,7 +63,7 @@ class ComicExternalLibraryStoreTest {
             val fakeAccess = object : ComicExternalFolderAccess {
                 override val isSupported: Boolean = true
                 override suspend fun pickFolder(): ComicExternalSource = source
-                override suspend fun scanFolder(source: ComicExternalSource, includePdfs: Boolean): ComicExternalScanResult =
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
                     ComicExternalScanResult(currentEntries, isAccessible = true)
                 override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
                 override suspend fun openComicSession(
@@ -173,7 +173,7 @@ class ComicExternalLibraryStoreTest {
             val fakeAccess = object : ComicExternalFolderAccess {
                 override val isSupported: Boolean = true
                 override suspend fun pickFolder(): ComicExternalSource = source
-                override suspend fun scanFolder(source: ComicExternalSource, includePdfs: Boolean): ComicExternalScanResult =
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
                     if (accessible) ComicExternalScanResult(listOf(fileEntry), isAccessible = true)
                     else ComicExternalScanResult(emptyList(), isAccessible = false)
                 override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
@@ -223,6 +223,56 @@ class ComicExternalLibraryStoreTest {
             assertEquals(1, store.entries.value.size)
             assertEquals(fpKey, store.entries.value.single().key)
             assertTrue(storage.comicCoverExists(fpKey))
+        } finally {
+            if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
+            if (prevHome != null) System.setProperty("user.home", prevHome)
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun loadsLegacySourcesJsonContainingIncludePdfsField() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-legacy-json-test")
+        val prevHome = System.getProperty("user.home")
+        val prevData = System.getProperty("noteelus.dataDir")
+        try {
+            System.setProperty("noteelus.dataDir", tempHome.toString())
+            val storage = FileStorageManagerImpl()
+            val legacyJson = """
+                {
+                  "schemaVersion": 1,
+                  "sources": [
+                    {
+                      "id": "src_0123456789abcdef",
+                      "displayName": "BD",
+                      "path": "/Volumes/BD/BD",
+                      "includePdfs": false,
+                      "itemCount": 12,
+                      "isAccessible": true
+                    }
+                  ]
+                }
+            """.trimIndent()
+            storage.saveFileNamed(COMIC_EXTERNAL_SOURCES_FILE, legacyJson.encodeToByteArray())
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? = null
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(emptyList(), isAccessible = true)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store.loadCached()
+            assertEquals(1, store.sources.value.size)
+            assertEquals("BD", store.sources.value.single().displayName)
+            assertEquals("/Volumes/BD/BD", store.sources.value.single().path)
         } finally {
             if (prevData != null) System.setProperty("noteelus.dataDir", prevData) else System.clearProperty("noteelus.dataDir")
             if (prevHome != null) System.setProperty("user.home", prevHome)

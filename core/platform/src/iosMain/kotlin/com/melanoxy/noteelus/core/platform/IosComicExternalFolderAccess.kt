@@ -59,7 +59,6 @@ class IosComicExternalFolderAccess : ComicExternalFolderAccess {
 
     override suspend fun scanFolder(
         source: ComicExternalSource,
-        includePdfs: Boolean,
     ): ComicExternalScanResult = withContext(Dispatchers.Default) {
         val url = resolveUrl(source)
             ?: return@withContext ComicExternalScanResult(emptyList(), isAccessible = false)
@@ -77,7 +76,6 @@ class IosComicExternalFolderAccess : ComicExternalFolderAccess {
                 rootPath = rootPath,
                 currentPath = rootPath,
                 depth = 0,
-                includePdfs = includePdfs,
                 out = entries,
             )
             entries.sortWith { a, b -> ComicEntryNaturalComparator.compare(a.relativePath, b.relativePath) }
@@ -97,7 +95,6 @@ class IosComicExternalFolderAccess : ComicExternalFolderAccess {
         rootPath: String,
         currentPath: String,
         depth: Int,
-        includePdfs: Boolean,
         out: MutableList<ComicExternalFileEntry>,
     ) {
         if (depth > MAX_IOS_EXTERNAL_SCAN_DEPTH) return
@@ -117,10 +114,9 @@ class IosComicExternalFolderAccess : ComicExternalFolderAccess {
             val attrs = fm.attributesOfItemAtPath(childPath, error = null)
             val isDir = attrs?.get("NSFileType") == "NSFileTypeDirectory"
             if (isDir) {
-                walkIosDir(fm, sourceId, rootPath, childPath, depth + 1, includePdfs, out)
+                walkIosDir(fm, sourceId, rootPath, childPath, depth + 1, out)
             } else {
                 val format = ComicFormat.fromFileName(name) ?: continue
-                if (format == ComicFormat.PDF && !includePdfs) continue
                 val rel = childPath.removePrefix(rootPath).trimStart('/')
                 val size = (attrs?.get(NSFileSize) as? NSNumber)?.longValue
                 val modMillis = ((attrs?.get(NSFileModificationDate) as? NSDate)?.timeIntervalSince1970?.times(1000.0))?.toLong() ?: 0L

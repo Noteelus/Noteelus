@@ -2894,7 +2894,6 @@
     <string name="comic_sources_add_folder">Добавить папку</string>
     <string name="comic_sources_rescan_all">Переиндексировать</string>
     <string name="comic_sources_empty">Внешние папки еще не добавлены.</string>
-    <string name="comic_sources_include_pdfs">Включать PDF</string>
     <string name="comic_sources_item_count">Комиксов: %1$d</string>
     <string name="comic_sources_unavailable">Папка недоступна или нет доступа</string>
     <string name="comic_sources_remove">Убрать</string>

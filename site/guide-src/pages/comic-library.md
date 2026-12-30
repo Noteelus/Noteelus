@@ -10,7 +10,7 @@ Noteelus reads `.cbz`, `.cbr`, `.cb7`, `.cbt`, and `.pdf` files.
 
 - **Import comics**: Click **Import comics** to add files straight into your active Space.
 - **Note attachments**: Any comic or PDF marked as a comic attached to a note automatically appears in the Library.
-- **External folders**: Open **Sources** to link local folders on your device without copying files into your notes. Toggle **Include PDFs** per folder and rescan whenever you add new issues.
+- **External folders**: Open **Sources** to link local folders on your device without copying files into your notes. Comics and PDFs inside linked folders are indexed automatically; rescan whenever you add new issues.
 
 ## Organizing Your Collection
 

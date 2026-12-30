@@ -10,7 +10,7 @@ Noteelus `.cbz`, `.cbr`, `.cb7`, `.cbt` ve `.pdf` dosyalarını açar.
 
 - **Çizgi roman içe aktar**: Dosyaları doğrudan etkin Alanınıza eklemek için **Çizgi roman içe aktar** seçeneğine tıklayın.
 - **Not ekleri**: Bir nota eklenen herhangi bir çizgi roman veya çizgi roman olarak işaretlenen PDF otomatik olarak Kütüphane'de görünür.
-- **Harici klasörler**: Dosyaları notlarınıza kopyalamadan cihazınızdaki yerel klasörleri bağlamak için **Kaynaklar**'ı açın. Klasör başına **PDF'leri dahil et** seçeneğini açabilir ve yeni sayılar ekledikçe yeniden tarayabilirsiniz.
+- **Harici klasörler**: Dosyaları notlarınıza kopyalamadan cihazınızdaki yerel klasörleri bağlamak için **Kaynaklar**'ı açın. Bağlı klasörlerdeki çizgi romanlar ve PDF'ler otomatik olarak dizine eklenir; yeni sayılar ekledikçe yeniden tarayın.
 
 ## Koleksiyonunuzu Düzenleme
 

@@ -2830,7 +2830,6 @@
     <string name="comic_sources_add_folder">Ajouter un dossier</string>
     <string name="comic_sources_rescan_all">Réindexer</string>
     <string name="comic_sources_empty">Aucun dossier externe ajouté.</string>
-    <string name="comic_sources_include_pdfs">Inclure les PDF</string>
     <string name="comic_sources_item_count">%1$d BD</string>
     <string name="comic_sources_unavailable">Dossier inaccessible ou permission retirée</string>
     <string name="comic_sources_remove">Retirer</string>

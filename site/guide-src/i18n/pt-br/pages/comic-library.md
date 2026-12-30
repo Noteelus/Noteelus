@@ -10,7 +10,7 @@ O Noteelus lê arquivos `.cbz`, `.cbr`, `.cb7`, `.cbt` e `.pdf`.
 
 - **Importar quadrinhos**: clique em **Importar quadrinhos** para adicionar arquivos diretamente ao seu Espaço ativo.
 - **Anexos de notas**: qualquer quadrinho ou PDF marcado como quadrinho anexado a uma nota aparece automaticamente na Biblioteca.
-- **Pastas externas**: abra **Fontes** para vincular pastas locais do seu dispositivo sem copiar os arquivos para as notas. Ative **Incluir PDFs** por pasta e reescaneie quando adicionar novas edições.
+- **Pastas externas**: abra **Fontes** para vincular pastas locais do seu dispositivo sem copiar os arquivos para as notas. Quadrinhos e PDFs nas pastas vinculadas são indexados automaticamente; reescaneie quando adicionar novas edições.
 
 ## Organizando sua coleção
 

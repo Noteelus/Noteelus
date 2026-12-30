@@ -10,7 +10,7 @@ Noteelus lit les fichiers `.cbz`, `.cbr`, `.cb7`, `.cbt` et `.pdf`.
 
 - **Importer des BD** : cliquez sur **Importer des BD** pour ajouter des fichiers directement dans votre Espace actif.
 - **Pièces jointes de notes** : toute BD ou tout PDF marqué comme BD joint à une note apparaît automatiquement dans la Bibliothèque.
-- **Dossiers externes** : ouvrez **Sources** pour relier des dossiers locaux de votre appareil sans copier les fichiers dans vos notes. Activez **Inclure les PDF** par dossier et relancez l'analyse lorsque vous ajoutez des numéros.
+- **Dossiers externes** : ouvrez **Sources** pour relier des dossiers locaux de votre appareil sans copier les fichiers dans vos notes. Les BD et les PDF présents dans ces dossiers sont indexés automatiquement ; relancez l'analyse lorsque vous ajoutez des numéros.
 
 ## Organiser sa collection
 

@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,9 +33,6 @@ import androidx.compose.ui.Alignment
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,7 +61,6 @@ import com.melanoxy.noteelus.core.resources.comic_backup_section_title
 import com.melanoxy.noteelus.core.resources.comic_library_done
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_empty
-import com.melanoxy.noteelus.core.resources.comic_sources_include_pdfs
 import com.melanoxy.noteelus.core.resources.comic_sources_indexing
 import com.melanoxy.noteelus.core.resources.comic_sources_item_count
 import com.melanoxy.noteelus.core.resources.comic_sources_remove
@@ -85,7 +78,6 @@ internal fun ComicSourcesDialog(
     indexingProgress: Pair<Int, Int>?,
     formatDisplayPath: (ComicExternalSource) -> String,
     onAddFolder: () -> Unit,
-    onToggleIncludePdfs: (sourceId: String, include: Boolean) -> Unit,
     onRescanSource: (sourceId: String) -> Unit,
     onRescanAll: () -> Unit,
     onRemoveSource: (sourceId: String) -> Unit,
@@ -202,7 +194,6 @@ internal fun ComicSourcesDialog(
                                 source = source,
                                 displayPath = formatDisplayPath(source),
                                 enabled = !isIndexing,
-                                onToggleIncludePdfs = { include -> onToggleIncludePdfs(source.id, include) },
                                 onRescan = { onRescanSource(source.id) },
                                 onRemove = { onRemoveSource(source.id) },
                             )
@@ -377,7 +368,6 @@ private fun ComicSourceRow(
     source: ComicExternalSource,
     displayPath: String,
     enabled: Boolean,
-    onToggleIncludePdfs: (Boolean) -> Unit,
     onRescan: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -389,7 +379,7 @@ private fun ComicSourceRow(
             .clip(shape)
             .background(colors.insetBg)
             .border(1.dp, if (source.isAccessible) colors.cardBorder else colors.error.copy(alpha = 0.5f), shape)
-            .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 6.dp),
+            .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
@@ -419,6 +409,13 @@ private fun ComicSourceRow(
                     style = NoteeStyle().copy(fontSize = 11.sp),
                 )
             }
+            Text(
+                text = stringResource(Res.string.comic_sources_item_count, source.itemCount),
+                color = colors.textMuted,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+            )
             NoteeIconButton(
                 icon = ActionbarIconPack.Refresh,
                 onClick = { if (enabled) onRescan() },
@@ -443,41 +440,6 @@ private fun ComicSourceRow(
                 color = colors.error,
                 style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                 modifier = Modifier.padding(start = 26.dp),
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(enabled = enabled, role = Role.Checkbox) { onToggleIncludePdfs(!source.includePdfs) }
-                    .padding(end = 6.dp),
-            ) {
-                Checkbox(
-                    checked = source.includePdfs,
-                    onCheckedChange = if (enabled) onToggleIncludePdfs else null,
-                    colors = CheckboxDefaults.colors(checkedColor = colors.accent),
-                    modifier = Modifier.size(28.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = stringResource(Res.string.comic_sources_include_pdfs),
-                    color = colors.textMuted,
-                    style = NoteeStyle().copy(fontSize = 11.5.sp),
-                )
-            }
-            Text(
-                text = stringResource(Res.string.comic_sources_item_count, source.itemCount),
-                color = colors.textMuted,
-                maxLines = 1,
-                softWrap = false,
-                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
             )
         }
     }
