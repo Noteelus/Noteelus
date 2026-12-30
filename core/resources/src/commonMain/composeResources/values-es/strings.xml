@@ -2801,6 +2801,9 @@
     <string name="comic_library_filter_unread">No leídos</string>
     <string name="comic_library_filter_read">Leídos</string>
     <string name="comic_library_view_series">Series</string>
+    <string name="comic_library_view_folders">Carpetas</string>
+    <string name="comic_library_folder_eyebrow">COLECCIÓN</string>
+    <string name="comic_library_subfolders_count">%1$d subcarpetas · %2$d cómics</string>
     <string name="comic_library_view_grid">Cuadrícula</string>
     <string name="comic_library_all_series">Todas las series</string>
     <string name="comic_library_standalone_series">Sueltos</string>

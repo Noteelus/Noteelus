@@ -2801,6 +2801,9 @@
     <string name="comic_library_filter_unread">Não lidos</string>
     <string name="comic_library_filter_read">Lidos</string>
     <string name="comic_library_view_series">Séries</string>
+    <string name="comic_library_view_folders">Pastas</string>
+    <string name="comic_library_folder_eyebrow">COLEÇÃO</string>
+    <string name="comic_library_subfolders_count">%1$d subpastas · %2$d HQs</string>
     <string name="comic_library_view_grid">Grelha</string>
     <string name="comic_library_all_series">Todas as séries</string>
     <string name="comic_library_standalone_series">Avulsos</string>

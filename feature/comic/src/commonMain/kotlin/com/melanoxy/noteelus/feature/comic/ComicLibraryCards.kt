@@ -1,35 +1,50 @@
 package com.melanoxy.noteelus.feature.comic
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
@@ -45,6 +60,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
@@ -56,73 +72,136 @@ import com.melanoxy.noteelus.core.resources.comic_badge_rtl_short
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_add
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_remove
+import com.melanoxy.noteelus.core.resources.comic_library_folder_eyebrow
 import com.melanoxy.noteelus.core.resources.comic_library_offline_badge
 import com.melanoxy.noteelus.core.resources.comic_library_series_issues
+import com.melanoxy.noteelus.core.resources.comic_library_subfolders_count
 import com.melanoxy.noteelus.core.resources.comic_library_volumes_short
 import com.melanoxy.noteelus.core.resources.comic_progress_page
 import com.melanoxy.noteelus.core.resources.comic_read_badge
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Sculpted folder-tab S-curve path matching the user's requested décroché along the top edge of
+ * the collector subfolder front plate: raised on the left (~44%), curving smoothly down to the
+ * right shoulder (~56%).
+ */
+private fun buildCollectorTabTopCurve(
+    width: Float,
+    tabFraction: Float,
+    dropPx: Float,
+    leftRadius: Float,
+): Path = Path().apply {
+    val tabEnd = (width * tabFraction).coerceAtLeast(leftRadius + 8f)
+    val slope = (dropPx * 1.15f).coerceAtMost((width - tabEnd) * 0.45f)
+    moveTo(0f, leftRadius)
+    quadraticTo(0f, 0f, leftRadius, 0f)
+    lineTo(tabEnd - leftRadius * 0.4f, 0f)
+    quadraticTo(tabEnd + slope * 0.2f, 0f, tabEnd + slope * 0.45f, dropPx * 0.5f)
+    quadraticTo(tabEnd + slope * 0.72f, dropPx, tabEnd + slope, dropPx)
+    lineTo(width, dropPx)
+}
+
+private fun collectorTabFrontShape(
+    tabFraction: Float = 0.44f,
+    dropPx: Float = 24f,
+    topLeftRadiusPx: Float = 16f,
+) = GenericShape { size, _ ->
+    val w = size.width
+    val h = size.height
+    val r = topLeftRadiusPx.coerceAtMost(minOf(w, h) * 0.12f)
+    val tabEnd = (w * tabFraction).coerceAtLeast(r + 8f)
+    val slope = (dropPx * 1.15f).coerceAtMost((w - tabEnd) * 0.45f)
+    moveTo(0f, r)
+    quadraticTo(0f, 0f, r, 0f)
+    lineTo(tabEnd - r * 0.4f, 0f)
+    quadraticTo(tabEnd + slope * 0.2f, 0f, tabEnd + slope * 0.45f, dropPx * 0.5f)
+    quadraticTo(tabEnd + slope * 0.72f, dropPx, tabEnd + slope, dropPx)
+    lineTo(w, dropPx)
+    lineTo(w, h)
+    lineTo(0f, h)
+    close()
+}
+
 @Composable
 internal fun ComicEditorialListCard(
     item: ComicLibraryItem,
     seriesGroup: ComicSeriesGroup?,
+    folderNode: ComicFolderNode? = null,
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onClick: () -> Unit,
     onToggleFavorite: (() -> Unit)?,
     onEdit: (() -> Unit)?,
 ) {
     val colors = Notee.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
     val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
     val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val favGold = Color(0xFFF59E0B)
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
-    val isSeries = seriesGroup != null && seriesGroup.items.size > 1
-    val meta = seriesGroup?.mergedMetadata ?: item.effectiveMetadata
-    val displayTitle = cleanComicDisplayTitle(seriesGroup?.seriesName ?: item.effectiveTitle)
-    val isFav = seriesGroup?.isFavorite ?: item.isFavorite
-    val isOffline = seriesGroup?.isOfflineUnavailable ?: item.isOfflineUnavailable
-    val isManga = seriesGroup?.effectiveManga ?: item.effectiveManga
-    val progFraction = seriesGroup?.progressFraction ?: item.progress.progressFraction
-    val isComplete = if (seriesGroup != null) seriesGroup.readCount == seriesGroup.items.size else item.progress.isRead
-    val shape = RoundedCornerShape(12.dp)
+    val isFolder = folderNode != null
+    val isSeries = !isFolder && seriesGroup != null && seriesGroup.items.size > 1
+    val meta = if (isFolder) null else (seriesGroup?.mergedMetadata ?: item.effectiveMetadata)
+    val displayTitle = when {
+        folderNode != null -> folderNode.name
+        else -> cleanComicDisplayTitle(seriesGroup?.seriesName ?: item.effectiveTitle)
+    }
+    val isFav = folderNode?.isFavorite ?: seriesGroup?.isFavorite ?: item.isFavorite
+    val isOffline = folderNode?.isOfflineUnavailable ?: seriesGroup?.isOfflineUnavailable ?: item.isOfflineUnavailable
+    val isManga = !isFolder && (seriesGroup?.effectiveManga ?: item.effectiveManga)
+    val progFraction = folderNode?.progressFraction ?: seriesGroup?.progressFraction ?: item.progress.progressFraction
+    val isComplete = when {
+        folderNode != null -> folderNode.items.isNotEmpty() && folderNode.readCount == folderNode.items.size
+        seriesGroup != null -> seriesGroup.readCount == seriesGroup.items.size
+        else -> item.progress.isRead
+    }
+    val shape = RoundedCornerShape(10.dp)
+    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.55f) else colors.cardBorder
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(innerCardBg)
-            .border(1.dp, colors.cardBorder, shape)
+            .border(1.dp, borderColor, shape)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(modifier = Modifier.width(62.dp).aspectRatio(2f / 3f)) {
+        Box(modifier = Modifier.width(58.dp).aspectRatio(2f / 3f)) {
             ComicCoverArtBox(
                 item = item,
                 loadCover = loadCover,
                 widthPx = 180,
                 showFallbackTitle = false,
-                cornerRadius = 8.dp,
+                cornerRadius = 5.dp,
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (isOffline) 0.55f else 1f),
             )
-            if (isSeries) {
+            if (isFolder) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.TopStart)
                         .padding(3.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color.Black.copy(alpha = 0.78f))
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                        .size(20.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color.Black.copy(alpha = 0.72f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "${seriesGroup.items.size}",
-                        color = Color.White,
-                        style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                    Icon(
+                        imageVector = ActionbarIconPack.Folder,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
                     )
                 }
             }
@@ -130,7 +209,7 @@ internal fun ComicEditorialListCard(
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -151,8 +230,8 @@ internal fun ComicEditorialListCard(
                     )
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(7.dp))
                             .pointerHoverIcon(PointerIcon.Hand)
                             .semantics { contentDescription = favDesc }
                             .clickable(role = Role.Button, onClick = onToggleFavorite),
@@ -162,7 +241,7 @@ internal fun ComicEditorialListCard(
                             imageVector = if (isFav) ComicStarFilledIcon else ComicStarIcon,
                             contentDescription = null,
                             tint = if (isFav) favGold else colors.textMuted,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                     }
                 } else if (isFav) {
@@ -177,8 +256,8 @@ internal fun ComicEditorialListCard(
                     val editDesc = stringResource(Res.string.comic_library_edit_metadata)
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(7.dp))
                             .pointerHoverIcon(PointerIcon.Hand)
                             .semantics { contentDescription = editDesc }
                             .clickable(role = Role.Button, onClick = onEdit),
@@ -194,14 +273,18 @@ internal fun ComicEditorialListCard(
                 }
             }
 
-            val subtitle = buildList {
-                meta?.authorsLine?.takeIf(String::isNotBlank)?.let(::add)
-                val pub = meta?.publisher?.takeIf(String::isNotBlank)
-                val yr = meta?.year?.toString()
-                if (pub != null && yr != null) add("$pub ($yr)")
-                else if (pub != null) add(pub)
-                else if (yr != null) add(yr)
-            }.joinToString(" · ").ifEmpty { item.originLabel }
+            val subtitle = if (folderNode != null) {
+                stringResource(Res.string.comic_library_subfolders_count, folderNode.directSubfolderCount, folderNode.items.size)
+            } else {
+                buildList {
+                    meta?.authorsLine?.takeIf(String::isNotBlank)?.let(::add)
+                    val pub = meta?.publisher?.takeIf(String::isNotBlank)
+                    val yr = meta?.year?.toString()
+                    if (pub != null && yr != null) add("$pub ($yr)")
+                    else if (pub != null) add(pub)
+                    else if (yr != null) add(yr)
+                }.joinToString(" · ").ifEmpty { item.originLabel }
+            }
 
             Text(
                 text = subtitle,
@@ -211,38 +294,45 @@ internal fun ComicEditorialListCard(
                 style = NoteeStyle().copy(fontSize = 11.5.sp),
             )
 
-            // Compact editorial badge row
             Row(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
-                SmallMetaPill(
-                    text = if (item.format == ComicFormat.PDF) "PDF" else item.format.badgeLabel,
-                    bg = colors.insetBg,
-                    fg = colors.textMuted,
-                )
-                val firstGenre = meta?.genre?.substringBefore(',')?.trim()?.takeIf(String::isNotEmpty)
-                if (firstGenre != null) {
+                if (isFolder) {
                     SmallMetaPill(
-                        text = firstGenre,
+                        text = stringResource(Res.string.comic_library_folder_eyebrow),
                         bg = colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.11f),
                         fg = colors.accent,
                     )
-                }
-                if (isManga) {
+                } else {
                     SmallMetaPill(
-                        text = stringResource(Res.string.comic_badge_rtl_short),
-                        bg = Color(0xD9DC2626),
-                        fg = Color.White,
-                    )
-                }
-                if (isSeries) {
-                    SmallMetaPill(
-                        text = stringResource(Res.string.comic_library_series_issues, seriesGroup.items.size),
+                        text = if (item.format == ComicFormat.PDF) "PDF" else item.format.badgeLabel,
                         bg = colors.insetBg,
                         fg = colors.textMuted,
                     )
+                    val firstGenre = meta?.genre?.substringBefore(',')?.trim()?.takeIf(String::isNotEmpty)
+                    if (firstGenre != null) {
+                        SmallMetaPill(
+                            text = firstGenre,
+                            bg = colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.11f),
+                            fg = colors.accent,
+                        )
+                    }
+                    if (isManga) {
+                        SmallMetaPill(
+                            text = stringResource(Res.string.comic_badge_rtl_short),
+                            bg = Color(0xD9DC2626),
+                            fg = Color.White,
+                        )
+                    }
+                    if (isSeries) {
+                        SmallMetaPill(
+                            text = stringResource(Res.string.comic_library_series_issues, seriesGroup.items.size),
+                            bg = colors.insetBg,
+                            fg = colors.textMuted,
+                        )
+                    }
                 }
                 if (isOffline) {
                     SmallMetaPill(
@@ -253,7 +343,6 @@ internal fun ComicEditorialListCard(
                 }
             }
 
-            // Progress bar row
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -262,7 +351,7 @@ internal fun ComicEditorialListCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(4.dp)
+                        .height(3.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(progressTrackBg),
                 ) {
@@ -274,8 +363,8 @@ internal fun ComicEditorialListCard(
                     )
                 }
                 val readout = when {
-                    seriesGroup != null && seriesGroup.items.size > 1 ->
-                        "${seriesGroup.readCount}/${seriesGroup.items.size}"
+                    folderNode != null -> "${folderNode.readCount}/${folderNode.items.size}"
+                    seriesGroup != null && seriesGroup.items.size > 1 -> "${seriesGroup.readCount}/${seriesGroup.items.size}"
                     item.progress.isRead -> stringResource(Res.string.comic_read_badge)
                     item.progress.currentPage > 0 && item.progress.pageCount > 0 ->
                         "${(item.progress.currentPage + 1).coerceAtMost(item.progress.pageCount)}/${item.progress.pageCount}"
@@ -322,17 +411,26 @@ internal fun ContinueReadingCard(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
     val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
     val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
+    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.55f) else colors.cardBorder.copy(alpha = 0.75f)
     Box(
         modifier = Modifier
             .width(if (isCompact) 292.dp else 320.dp)
+            .shadow(if (isHovered) 8.dp else 2.dp, shape)
             .clip(shape)
             .background(innerCardBg)
-            .border(1.dp, colors.cardBorder.copy(alpha = 0.6f), shape)
+            .border(1.dp, borderColor, shape)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
     ) {
         if (item.coverPosterPath != null) {
             AsyncImage(
@@ -355,7 +453,7 @@ internal fun ContinueReadingCard(
                 loadCover = loadCover,
                 widthPx = 180,
                 showFallbackTitle = false,
-                cornerRadius = 8.dp,
+                cornerRadius = 5.dp,
                 modifier = Modifier.width(56.dp).aspectRatio(2f / 3f),
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -381,7 +479,7 @@ internal fun ContinueReadingCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(4.dp)
+                        .height(3.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(progressTrackBg),
                 ) {
@@ -412,6 +510,222 @@ internal fun ContinueReadingCard(
     }
 }
 
+/**
+ * Option 2 **Coffret Collector 3D** with the sculpted macOS folder-tab décroché along the top of
+ * the lower matte front plate. Visually distinct from a 3D Series stack so subfolders read
+ * immediately as containers in the folder hierarchy.
+ */
+@Composable
+internal fun ComicSubfolderCollectorTile(
+    node: ComicFolderNode,
+    compact: Boolean,
+    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+    onClick: () -> Unit,
+) {
+    val colors = Notee.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
+    val peekLiftY by animateDpAsState(if (isHovered) (-4).dp else 0.dp, animationSpec = tween(160))
+    val elevation by animateDpAsState(if (isHovered) 14.dp else 4.dp, animationSpec = tween(160))
+
+    val outerShape = RoundedCornerShape(8.dp)
+    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.65f) else colors.cardBorder
+    val cavityColor = if (colors.isDark) Color(0xFF101216) else Color(0xFF272A32)
+    val wallColor = if (colors.isDark) Color(0xFF2E3139) else Color(0xFFECEEF2)
+    val frontTopColor = if (colors.isDark) Color(0xFF31343D) else Color(0xFFFFFFFF)
+    val frontBottomColor = if (colors.isDark) Color(0xFF24272F) else Color(0xFFECEFF4)
+    val specularColor = Color.White.copy(alpha = if (colors.isDark) 0.16f else 0.85f)
+    val peekCovers = node.leadItems
+    val frontShape = remember { collectorTabFrontShape(tabFraction = 0.44f, dropPx = 22f, topLeftRadiusPx = 14f) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (compact) 0.dp else 12.dp)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .offset(y = liftY)
+                .shadow(elevation, outerShape)
+                .clip(outerShape)
+                .background(wallColor)
+                .alpha(if (node.isOfflineUnavailable) 0.62f else 1f),
+        ) {
+            // Recessed dark cavity holding up to 3 staggered real covers
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.56f)
+                    .padding(start = 6.dp, end = 6.dp, top = 5.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(cavityColor),
+            ) {
+                val c0 = peekCovers.getOrNull(0)
+                val c1 = peekCovers.getOrNull(1)
+                val c2 = peekCovers.getOrNull(2)
+                if (c2 != null) {
+                    ComicCoverArtBox(
+                        item = c2,
+                        loadCover = loadCover,
+                        widthPx = 220,
+                        showFallbackTitle = false,
+                        cornerRadius = 4.dp,
+                        dimOverlayAlpha = 0.30f,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(0.76f)
+                            .aspectRatio(2f / 3f)
+                            .offset(x = 12.dp, y = peekLiftY + 2.dp),
+                    )
+                }
+                if (c1 != null) {
+                    ComicCoverArtBox(
+                        item = c1,
+                        loadCover = loadCover,
+                        widthPx = 220,
+                        showFallbackTitle = false,
+                        cornerRadius = 4.dp,
+                        dimOverlayAlpha = 0.14f,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(0.80f)
+                            .aspectRatio(2f / 3f)
+                            .offset(x = 3.dp, y = peekLiftY + 8.dp),
+                    )
+                }
+                if (c0 != null) {
+                    ComicCoverArtBox(
+                        item = c0,
+                        loadCover = loadCover,
+                        widthPx = 240,
+                        showFallbackTitle = false,
+                        cornerRadius = 4.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(0.84f)
+                            .aspectRatio(2f / 3f)
+                            .offset(x = (-6).dp, y = peekLiftY + 14.dp),
+                    )
+                }
+            }
+
+            // Sculpted matte collector front plate with folder-tab décroché
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.60f)
+                    .clip(frontShape)
+                    .background(Brush.verticalGradient(listOf(frontTopColor, frontBottomColor))),
+            ) {
+                // Vertical accent spine stripe on left edge
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .width(3.5.dp)
+                        .background(colors.accent.copy(alpha = if (colors.isDark) 0.85f else 0.90f)),
+                )
+
+                // Top specular highlight hugging the sculpted S-curve
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val path = buildCollectorTabTopCurve(
+                        width = size.width,
+                        tabFraction = 0.44f,
+                        dropPx = 22f,
+                        leftRadius = 14f,
+                    )
+                    drawPath(
+                        path = path,
+                        color = specularColor,
+                        style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+
+                // Soft engraved typography inside the collector front plate
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 15.dp, end = 12.dp, top = 26.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .width(24.dp)
+                                .height(1.5.dp)
+                                .background(colors.dividerSoft),
+                        )
+                        Text(
+                            text = stringResource(Res.string.comic_library_folder_eyebrow),
+                            color = colors.accent,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
+                        )
+                        Text(
+                            text = node.name,
+                            color = colors.text,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold, lineHeight = if (compact) 17.sp else 19.sp),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.comic_library_subfolders_count, node.directSubfolderCount, node.items.size),
+                            color = colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (node.isOfflineUnavailable) {
+                            Icon(
+                                imageVector = ActionbarIconPack.AlertTriangle,
+                                contentDescription = null,
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Clean outer rim stroke
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(if (isHovered) 1.5.dp else 1.dp, borderColor, outerShape),
+            )
+        }
+
+        // Preserve identical grid row height alongside Series & Album titles
+        Spacer(modifier = Modifier.height(if (compact) 30.dp else 34.dp))
+    }
+}
+
+/**
+ * Validated **3D physical series stack** using real covers of Tome 2 & Tome 3 peeking cleanly
+ * behind Tome 1 with inter-card shadows. Zero empty gray rectangles and zero black circle badge
+ * obstructing cover logos.
+ */
 @Composable
 internal fun ComicSeriesStackTile(
     group: ComicSeriesGroup,
@@ -420,56 +734,99 @@ internal fun ComicSeriesStackTile(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
-    val lead = group.leadItem
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
+    val midOffsetY by animateDpAsState(if (isHovered) (-7.5).dp else (-5.5).dp, animationSpec = tween(160))
+    val backOffsetY by animateDpAsState(if (isHovered) (-14).dp else (-11).dp, animationSpec = tween(180))
+    val elevation by animateDpAsState(if (isHovered) 14.dp else 5.dp, animationSpec = tween(160))
+
     val favGold = Color(0xFFF59E0B)
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
-    val isComplete = group.readCount == group.items.size
+    val isComplete = group.items.isNotEmpty() && group.readCount == group.items.size
     val metaYear = group.mergedMetadata?.year
+    val stackCovers = remember(group.items) { leadCoversForStack(group.items) }
+    val lead = stackCovers.first()
+    val mid = stackCovers.getOrNull(1)
+    val back = stackCovers.getOrNull(2)
+    val coverShape = RoundedCornerShape(6.dp)
+    val frontBorderColor = if (isHovered) colors.accent.copy(alpha = 0.65f) else colors.cardBorder.copy(alpha = 0.72f)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(top = if (compact) 10.dp else 12.dp)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Aligned clean depth stack (no crooked rotation)
-        Box(modifier = Modifier.fillMaxWidth().padding(top = 7.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .alpha(if (group.isOfflineUnavailable) 0.55f else 1f),
+        ) {
+            // Back volume (Tome 3)
+            if (back != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
+                        .offset(y = backOffsetY)
+                        .shadow(3.dp, coverShape),
+                ) {
+                    ComicCoverArtBox(
+                        item = back,
+                        loadCover = loadCover,
+                        widthPx = 220,
+                        showFallbackTitle = false,
+                        cornerRadius = 6.dp,
+                        dimOverlayAlpha = if (colors.isDark) 0.34f else 0.22f,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            // Middle volume (Tome 2)
+            if (mid != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp)
+                        .offset(y = midOffsetY)
+                        .shadow(4.dp, coverShape),
+                ) {
+                    ComicCoverArtBox(
+                        item = mid,
+                        loadCover = loadCover,
+                        widthPx = 240,
+                        showFallbackTitle = false,
+                        cornerRadius = 6.dp,
+                        dimOverlayAlpha = if (colors.isDark) 0.16f else 0.10f,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            // Front volume (Tome 1)
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f / 3f)
-                    .padding(horizontal = 10.dp)
-                    .align(Alignment.TopCenter)
-                    .alpha(0.55f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (colors.isDark) Color(0xFF282D3B) else Color(0xFFD9DEE8))
-                    .border(1.dp, colors.cardBorder.copy(alpha = 0.65f), RoundedCornerShape(10.dp)),
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 3.5.dp, start = 5.dp, end = 5.dp)
-                    .aspectRatio(2f / 3f)
-                    .alpha(0.80f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (colors.isDark) Color(0xFF323746) else Color(0xFFE5E9F1))
-                    .border(1.dp, colors.cardBorder.copy(alpha = 0.65f), RoundedCornerShape(10.dp)),
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 7.dp)
-                    .aspectRatio(2f / 3f),
+                    .fillMaxSize()
+                    .offset(y = liftY)
+                    .shadow(elevation, coverShape)
+                    .clip(coverShape),
             ) {
                 ComicCoverArtBox(
                     item = lead,
                     loadCover = loadCover,
                     widthPx = 300,
-                    cornerRadius = 12.dp,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .alpha(if (group.isOfflineUnavailable) 0.55f else 1f),
+                    cornerRadius = 6.dp,
+                    modifier = Modifier.fillMaxSize(),
                 )
                 if (group.isFavorite) {
                     Box(
@@ -489,39 +846,27 @@ internal fun ComicSeriesStackTile(
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (isComplete) readGreen else Color.Black.copy(alpha = 0.78f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "${group.items.size}",
-                        color = Color.White,
-                        style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                    )
-                }
                 if (group.progressFraction > 0f) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(horizontal = 6.dp, vertical = 6.dp)
                             .fillMaxWidth()
                             .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Color.Black.copy(alpha = 0.50f)),
+                            .background(Color.Black.copy(alpha = 0.42f)),
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(group.progressFraction)
-                                .clip(RoundedCornerShape(2.dp))
                                 .background(if (isComplete) readGreen else colors.accent),
                         )
                     }
                 }
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .border(if (isHovered) 1.5.dp else 1.dp, frontBorderColor, coverShape),
+                )
             }
         }
 
@@ -529,16 +874,15 @@ internal fun ComicSeriesStackTile(
             Text(
                 text = cleanComicDisplayTitle(group.seriesName),
                 color = colors.text,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = NoteeStyle().copy(
-                    fontSize = if (compact) 12.sp else 12.5.sp,
+                    fontSize = if (compact) 12.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    lineHeight = if (compact) 15.5.sp else 16.sp,
                 ),
             )
             val volLabel = stringResource(Res.string.comic_library_volumes_short, group.items.size)
-            val sub = if (metaYear != null) "$metaYear · $volLabel" else "${group.readCount}/${group.items.size} · $volLabel"
+            val sub = if (metaYear != null) "$metaYear · $volLabel" else "$volLabel · ${group.readCount}/${group.items.size}"
             Text(
                 text = sub,
                 color = if (isComplete) readGreen else colors.textMuted,
@@ -559,25 +903,40 @@ internal fun ComicCoverTile(
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
     onEdit: () -> Unit,
+    showSubfolderContext: Boolean = false,
 ) {
     val colors = Notee.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
+    val elevation by animateDpAsState(if (isHovered) 14.dp else 4.dp, animationSpec = tween(160))
+
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
     val editDesc = stringResource(Res.string.comic_library_edit_metadata)
     val favDesc = stringResource(
         if (item.isFavorite) Res.string.comic_library_favorite_remove else Res.string.comic_library_favorite_add,
     )
+    val coverShape = RoundedCornerShape(6.dp)
+    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.65f) else colors.cardBorder.copy(alpha = 0.72f)
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 7.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (compact) 10.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
+                .offset(y = liftY)
+                .shadow(elevation, coverShape)
+                .clip(coverShape)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
                     role = Role.Button,
                     onClick = onOpen,
                     onLongClick = onEdit,
@@ -587,7 +946,7 @@ internal fun ComicCoverTile(
                 item = item,
                 loadCover = loadCover,
                 widthPx = 300,
-                cornerRadius = 12.dp,
+                cornerRadius = 6.dp,
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (item.isOfflineUnavailable) 0.55f else 1f),
@@ -616,9 +975,28 @@ internal fun ComicCoverTile(
                 }
             }
 
-            // Top-right single minimal status pill
+            // Discreet hover-only ••• menu button on Desktop; read checkmark or cloud icon when idle
             val topRightModifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
             when {
+                !compact && isHovered -> {
+                    Box(
+                        modifier = topRightModifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.62f))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics { contentDescription = editDesc }
+                            .clickable(role = Role.Button, onClick = onEdit),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.Dots,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
                 item.progress.isRead -> {
                     Box(
                         modifier = topRightModifier
@@ -632,20 +1010,6 @@ internal fun ComicCoverTile(
                             contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(12.dp),
-                        )
-                    }
-                }
-                item.progress.currentPage > 0 && item.progress.pageCount > 0 -> {
-                    Box(
-                        modifier = topRightModifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color.Black.copy(alpha = 0.76f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = "${(item.progress.currentPage + 1).coerceAtMost(item.progress.pageCount)}/${item.progress.pageCount}",
-                            color = Color.White,
-                            style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                         )
                     }
                 }
@@ -694,27 +1058,30 @@ internal fun ComicCoverTile(
                 }
             }
 
-            // Bottom progress strip
+            // Razor-thin progress bar flush along the bottom edge
             val frac = item.progress.progressFraction
             if (frac > 0f) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 6.dp, vertical = 6.dp)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color.Black.copy(alpha = 0.50f)),
+                        .background(Color.Black.copy(alpha = 0.42f)),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(frac)
-                            .clip(RoundedCornerShape(2.dp))
                             .background(if (item.progress.isRead) readGreen else colors.accent),
                     )
                 }
             }
+
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(if (isHovered) 1.5.dp else 1.dp, borderColor, coverShape),
+            )
         }
 
         Row(
@@ -724,22 +1091,28 @@ internal fun ComicCoverTile(
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 val issuePrefix = item.effectiveIssueNumber?.let { "#$it · " }.orEmpty()
                 Text(
                     text = "$issuePrefix${cleanComicDisplayTitle(item.effectiveTitle)}",
                     color = colors.text,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(
-                        fontSize = if (compact) 12.sp else 12.5.sp,
+                        fontSize = if (compact) 12.sp else 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        lineHeight = if (compact) 15.5.sp else 16.sp,
                     ),
                 )
                 val metaYear = item.effectiveMetadata?.year
+                val subfolderHint = if (showSubfolderContext) {
+                    item.externalRelativePath?.substringBeforeLast('/', missingDelimiterValue = "")
+                        ?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
                 val statusSub = when {
+                    subfolderHint != null -> subfolderHint
                     metaYear != null -> "$metaYear · ${item.format.badgeLabel}"
                     item.progress.isRead -> stringResource(Res.string.comic_read_badge)
                     item.progress.currentPage > 0 && item.progress.pageCount > 0 ->
@@ -752,27 +1125,29 @@ internal fun ComicCoverTile(
                 }
                 Text(
                     text = statusSub,
-                    color = if (item.progress.isRead && metaYear == null) readGreen else colors.textMuted,
+                    color = if (subfolderHint == null && item.progress.isRead && metaYear == null) readGreen else colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(fontSize = 11.sp),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .semantics { contentDescription = editDesc }
-                    .clickable(role = Role.Button, onClick = onEdit),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = ActionbarIconPack.Dots,
-                    contentDescription = null,
-                    tint = colors.textMuted.copy(alpha = 0.75f),
-                    modifier = Modifier.size(15.dp),
-                )
+            if (compact) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics { contentDescription = editDesc }
+                        .clickable(role = Role.Button, onClick = onEdit),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Dots,
+                        contentDescription = null,
+                        tint = colors.textMuted.copy(alpha = 0.75f),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
         }
     }

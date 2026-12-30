@@ -2770,6 +2770,9 @@
     <string name="comic_library_filter_unread">未读</string>
     <string name="comic_library_filter_read">已读</string>
     <string name="comic_library_view_series">系列</string>
+    <string name="comic_library_view_folders">文件夹</string>
+    <string name="comic_library_folder_eyebrow">合集</string>
+    <string name="comic_library_subfolders_count">%1$d 个子文件夹 · %2$d 本</string>
     <string name="comic_library_view_grid">网格</string>
     <string name="comic_library_all_series">全部系列</string>
     <string name="comic_library_standalone_series">单行本</string>

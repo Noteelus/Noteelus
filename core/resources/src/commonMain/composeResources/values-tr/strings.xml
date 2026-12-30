@@ -2801,6 +2801,9 @@
     <string name="comic_library_filter_unread">Okunmamış</string>
     <string name="comic_library_filter_read">Bitirilenler</string>
     <string name="comic_library_view_series">Seriler</string>
+    <string name="comic_library_view_folders">Klasörler</string>
+    <string name="comic_library_folder_eyebrow">KOLEKSİYON</string>
+    <string name="comic_library_subfolders_count">%1$d alt klasör · %2$d çizgi roman</string>
     <string name="comic_library_view_grid">Izgara</string>
     <string name="comic_library_all_series">Tüm seriler</string>
     <string name="comic_library_standalone_series">Tekil</string>

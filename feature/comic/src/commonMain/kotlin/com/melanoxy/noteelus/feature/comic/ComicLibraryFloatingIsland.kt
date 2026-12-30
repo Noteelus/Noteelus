@@ -82,7 +82,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_sort_title
 import com.melanoxy.noteelus.core.resources.comic_library_sort_updated
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
-import com.melanoxy.noteelus.core.resources.comic_library_view_series
+import com.melanoxy.noteelus.core.resources.comic_library_view_folders
 import com.melanoxy.noteelus.core.resources.comic_sources_button
 import com.melanoxy.noteelus.core.resources.drawer_button_close
 import com.melanoxy.noteelus.core.resources.top_bar_quick_actions
@@ -538,7 +538,7 @@ private fun ComicActionsIslandContent(
                 tag = "comic_island_chip_series",
                 icon = ComicSeriesStackIcon,
                 iconTint = if (seriesActive) colors.accent else colors.text,
-                label = stringResource(Res.string.comic_library_view_series),
+                label = stringResource(Res.string.comic_library_view_folders),
                 highlighted = seriesActive,
                 enabled = isInteractive,
                 onClick = onToggleViewMode,

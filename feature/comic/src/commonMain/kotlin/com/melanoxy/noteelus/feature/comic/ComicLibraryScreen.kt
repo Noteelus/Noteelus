@@ -71,11 +71,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.core.common.PlatformOs
+import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.database.model.AccentColor
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Plus
@@ -108,9 +115,9 @@ import com.melanoxy.noteelus.core.resources.comic_library_sort_recent
 import com.melanoxy.noteelus.core.resources.comic_library_sort_title
 import com.melanoxy.noteelus.core.resources.comic_library_sort_updated
 import com.melanoxy.noteelus.core.resources.comic_library_standalone_series
+import com.melanoxy.noteelus.core.resources.comic_library_view_folders
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
-import com.melanoxy.noteelus.core.resources.comic_library_view_series
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_button
 import com.melanoxy.noteelus.core.resources.comic_sources_indexing
@@ -118,8 +125,10 @@ import com.melanoxy.noteelus.core.resources.comic_sources_item_count
 import com.melanoxy.noteelus.feature.shell.actionBar.ComicLibraryEntrySign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import androidx.compose.runtime.rememberCoroutineScope
 import org.jetbrains.compose.resources.stringResource
 
 private const val ASYNC_DERIVE_THRESHOLD = 300
@@ -131,6 +140,7 @@ private data class DerivedLibraryState(
     val filtered: List<ComicLibraryItem> = emptyList(),
     val sortedItems: List<ComicLibraryItem> = emptyList(),
     val seriesGroups: List<ComicSeriesGroup> = emptyList(),
+    val browseEntries: List<ComicBrowseEntry> = emptyList(),
 )
 
 private fun computeDerivedLibraryState(
@@ -138,6 +148,7 @@ private fun computeDerivedLibraryState(
     filter: ComicLibraryFilter,
     query: String,
     sortOrder: ComicLibrarySort,
+    currentFolderPath: List<String>,
     standaloneLabel: String,
 ): DerivedLibraryState {
     val counts = computeComicLibraryCounts(items)
@@ -149,12 +160,18 @@ private fun computeDerivedLibraryState(
         sortOrder,
         searchResult.scoresByUniqueKey,
     )
+    val browseEntries = if (query.isBlank()) {
+        buildComicFolderView(searchResult.items, currentFolderPath, sortOrder)
+    } else {
+        emptyList()
+    }
     return DerivedLibraryState(
         counts = counts,
         continueReading = continueReading,
         filtered = searchResult.items,
         sortedItems = sortedItems,
         seriesGroups = seriesGroups,
+        browseEntries = browseEntries,
     )
 }
 
@@ -203,11 +220,18 @@ fun ComicLibraryScreen(
         mutableStateOf(preferences?.loadLibrarySortOrder() ?: ComicLibrarySort.RECENT)
     }
     var expandedSeriesKey by remember { mutableStateOf<String?>(null) }
+    var expandedFolderSeriesKey by remember { mutableStateOf<String?>(null) }
+    var currentFolderPath by remember { mutableStateOf<List<String>>(emptyList()) }
     var editingItem by remember { mutableStateOf<ComicLibraryItem?>(null) }
     val islandState = remember { ComicLibraryFloatingIslandState() }
     val gridState = rememberLazyGridState()
     val searchFocusRequester = remember { FocusRequester() }
     val latestSearchQuery by rememberUpdatedState(searchQuery)
+    val scope = rememberCoroutineScope()
+    val shortcutHint = remember {
+        if (!platformIsDesktop()) null
+        else if (getPlatform().platformOs == PlatformOs.MAC) "⌘F" else "Ctrl+F"
+    }
 
     LaunchedEffect(expandedSeriesKey) {
         if (expandedSeriesKey != null) islandState.collapse()
@@ -279,18 +303,18 @@ fun ComicLibraryScreen(
         }
     }
 
-    val syncDerived = remember(items, filter, searchQuery, sortOrder, standaloneLabel) {
+    val syncDerived = remember(items, filter, searchQuery, sortOrder, currentFolderPath, standaloneLabel) {
         if (items.size <= ASYNC_DERIVE_THRESHOLD) {
-            computeDerivedLibraryState(items, filter, searchQuery, sortOrder, standaloneLabel)
+            computeDerivedLibraryState(items, filter, searchQuery, sortOrder, currentFolderPath, standaloneLabel)
         } else {
             null
         }
     }
     var asyncDerived by remember { mutableStateOf(DerivedLibraryState()) }
-    LaunchedEffect(items, filter, debouncedQuery, sortOrder, standaloneLabel) {
+    LaunchedEffect(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel) {
         if (items.size > ASYNC_DERIVE_THRESHOLD) {
             asyncDerived = withContext(Dispatchers.Default) {
-                computeDerivedLibraryState(items, filter, debouncedQuery, sortOrder, standaloneLabel)
+                computeDerivedLibraryState(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel)
             }
         }
     }
@@ -301,8 +325,41 @@ fun ComicLibraryScreen(
     val filtered = derived.filtered
     val sortedItems = derived.sortedItems
     val seriesGroups = derived.seriesGroups
-    val activeSeriesGroup = remember(seriesGroups, expandedSeriesKey) {
-        expandedSeriesKey?.let { key -> seriesGroups.firstOrNull { it.uniqueKey == key } }
+    val browseEntries = derived.browseEntries
+    val isFolderBrowseMode = viewMode == ComicLibraryViewMode.SERIES && searchQuery.isBlank()
+    val activeSeriesGroup = remember(seriesGroups, browseEntries, expandedSeriesKey, expandedFolderSeriesKey) {
+        expandedFolderSeriesKey?.let { key ->
+            browseEntries.firstOrNull { it.uniqueKey == key }?.let { entry ->
+                (entry as? ComicBrowseEntry.Series)?.group
+            }
+        } ?: expandedSeriesKey?.let { key ->
+            seriesGroups.firstOrNull { it.uniqueKey == key }
+        }
+    }
+
+    if (currentFolderPath.isNotEmpty() && activeSeriesGroup == null && isFolderBrowseMode) {
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            onBackCompleted = {
+                currentFolderPath = currentFolderPath.dropLast(1)
+                scope.launch { gridState.scrollToItem(0) }
+            },
+        )
+    }
+
+    val navigateToFolder: (List<String>) -> Unit = { nextPath ->
+        currentFolderPath = nextPath
+        expandedFolderSeriesKey = null
+        expandedSeriesKey = null
+        scope.launch { gridState.scrollToItem(0) }
+    }
+
+    val setViewModeAndPersist: (ComicLibraryViewMode) -> Unit = { next ->
+        viewMode = next
+        preferences?.saveLibraryViewMode(next)
+        if (next == ComicLibraryViewMode.GRID) {
+            expandedFolderSeriesKey = null
+        }
     }
 
     val handleOpenComic: (ComicLibraryItem, List<ComicLibraryItem>) -> Unit = { comic, playlist ->
@@ -346,7 +403,10 @@ fun ComicLibraryScreen(
                 group = activeSeriesGroup,
                 isCompact = isCompact,
                 loadCover = loadCover,
-                onBack = { expandedSeriesKey = null },
+                onBack = {
+                    expandedSeriesKey = null
+                    expandedFolderSeriesKey = null
+                },
                 onOpenComic = { comic -> handleOpenComic(comic, activeSeriesGroup.items) },
                 onToggleFavorite = onToggleFavorite,
                 onEditComic = { editingItem = it },
@@ -528,8 +588,59 @@ fun ComicLibraryScreen(
                             onQueryChange = onSearchQueryChange,
                             focusRequester = searchFocusRequester,
                             matchCount = if (searchQuery.isNotBlank()) filtered.size else null,
+                            shortcutHint = shortcutHint,
                             modifier = Modifier.weight(1f).widthIn(min = 200.dp, max = 560.dp),
                         )
+
+                        // Clean segmented view toggle: Dossiers | Tous
+                        val segBg = colors.insetBg
+                        val segActiveBg = if (colors.isDark) colors.menuBg else colors.cardBg
+                        val segShape = RoundedCornerShape(8.dp)
+                        Row(
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(segShape)
+                                .background(segBg)
+                                .border(1.dp, colors.cardBorder, segShape)
+                                .padding(3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val foldersSelected = viewMode == ComicLibraryViewMode.SERIES
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (foldersSelected) segActiveBg else Color.Transparent)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button) { setViewModeAndPersist(ComicLibraryViewMode.SERIES) }
+                                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_library_view_folders),
+                                    color = if (foldersSelected) colors.text else colors.textMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = if (foldersSelected) FontWeight.SemiBold else FontWeight.Medium),
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (!foldersSelected) segActiveBg else Color.Transparent)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button) { setViewModeAndPersist(ComicLibraryViewMode.GRID) }
+                                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_library_filter_all),
+                                    color = if (!foldersSelected) colors.text else colors.textMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = if (!foldersSelected) FontWeight.SemiBold else FontWeight.Medium),
+                                )
+                            }
+                        }
 
                         val sortLabel = stringResource(
                             when (sortOrder) {
@@ -539,15 +650,17 @@ fun ComicLibraryScreen(
                                 ComicLibrarySort.PROGRESS -> Res.string.comic_library_sort_progress
                             },
                         )
+                        val ctrlShape = RoundedCornerShape(8.dp)
                         Row(
                             modifier = Modifier
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(subtlePillBg)
+                                .height(34.dp)
+                                .clip(ctrlShape)
+                                .background(colors.cardBg)
+                                .border(1.dp, colors.cardBorder, ctrlShape)
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .semantics { contentDescription = sortLabel }
                                 .clickable(role = Role.Button, onClick = cycleSort)
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
@@ -555,33 +668,33 @@ fun ComicLibraryScreen(
                                 imageVector = ComicSortIcon,
                                 contentDescription = null,
                                 tint = colors.icon,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = sortLabel,
                                 color = colors.text,
                                 maxLines = 1,
                                 softWrap = false,
-                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                             )
                         }
 
                         Row(
                             modifier = Modifier
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(subtlePillBg)
+                                .height(34.dp)
+                                .clip(ctrlShape)
+                                .background(colors.insetBg)
+                                .border(1.dp, colors.cardBorder, ctrlShape)
                                 .padding(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val gridLabel = stringResource(Res.string.comic_library_view_grid)
                             val listLabel = stringResource(Res.string.comic_library_view_list)
-                            val activeToggleBg = if (colors.isDark) colors.menuBg else colors.cardBg
                             Box(
                                 modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(if (displayLayout == ComicLibraryDisplayLayout.GRID) activeToggleBg else Color.Transparent)
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (displayLayout == ComicLibraryDisplayLayout.GRID) segActiveBg else Color.Transparent)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .semantics { contentDescription = gridLabel }
                                     .clickable(role = Role.Button) { setDisplayLayoutAndPersist(ComicLibraryDisplayLayout.GRID) },
@@ -591,14 +704,14 @@ fun ComicLibraryScreen(
                                     imageVector = ComicPageGridIcon,
                                     contentDescription = null,
                                     tint = if (displayLayout == ComicLibraryDisplayLayout.GRID) colors.text else colors.textMuted,
-                                    modifier = Modifier.size(15.dp),
+                                    modifier = Modifier.size(14.dp),
                                 )
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(if (displayLayout == ComicLibraryDisplayLayout.LIST) activeToggleBg else Color.Transparent)
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (displayLayout == ComicLibraryDisplayLayout.LIST) segActiveBg else Color.Transparent)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .semantics { contentDescription = listLabel }
                                     .clickable(role = Role.Button) { setDisplayLayoutAndPersist(ComicLibraryDisplayLayout.LIST) },
@@ -608,22 +721,23 @@ fun ComicLibraryScreen(
                                     imageVector = ComicListViewIcon,
                                     contentDescription = null,
                                     tint = if (displayLayout == ComicLibraryDisplayLayout.LIST) colors.text else colors.textMuted,
-                                    modifier = Modifier.size(15.dp),
+                                    modifier = Modifier.size(14.dp),
                                 )
                             }
                         }
 
                         if (onManageSources != null) {
-                            Row(
+                            val sourcesLabel = stringResource(Res.string.comic_sources_button)
+                            Box(
                                 modifier = Modifier
-                                    .height(36.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(subtlePillBg)
+                                    .size(34.dp)
+                                    .clip(ctrlShape)
+                                    .background(colors.cardBg)
+                                    .border(1.dp, colors.cardBorder, ctrlShape)
                                     .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(role = Role.Button, onClick = onManageSources)
-                                    .padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    .semantics { contentDescription = sourcesLabel }
+                                    .clickable(role = Role.Button, onClick = onManageSources),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = ActionbarIconPack.Folder,
@@ -631,25 +745,18 @@ fun ComicLibraryScreen(
                                     tint = colors.icon,
                                     modifier = Modifier.size(15.dp),
                                 )
-                                Text(
-                                    text = stringResource(Res.string.comic_sources_button),
-                                    color = colors.text,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
-                                )
                             }
                         }
 
                         if (onImportComics != null) {
                             Row(
                                 modifier = Modifier
-                                    .height(36.dp)
-                                    .clip(RoundedCornerShape(999.dp))
+                                    .height(34.dp)
+                                    .clip(ctrlShape)
                                     .background(colors.accent)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .clickable(role = Role.Button, onClick = onImportComics)
-                                    .padding(horizontal = 14.dp),
+                                    .padding(horizontal = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
@@ -657,14 +764,14 @@ fun ComicLibraryScreen(
                                     imageVector = ActionbarIconPack.Plus,
                                     contentDescription = null,
                                     tint = colors.onAccent,
-                                    modifier = Modifier.size(15.dp),
+                                    modifier = Modifier.size(14.dp),
                                 )
                                 Text(
                                     text = stringResource(Res.string.comic_library_import),
                                     color = colors.onAccent,
                                     maxLines = 1,
                                     softWrap = false,
-                                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                 )
                             }
                         }
@@ -674,12 +781,19 @@ fun ComicLibraryScreen(
                                 icon = NoteeIconPack.X,
                                 onClick = onClose,
                                 tooltip = Res.string.comic_library_close_a11y,
-                                size = 34.dp,
-                                iconSize = 18.dp,
+                                size = 32.dp,
+                                iconSize = 17.dp,
                                 tint = colors.icon,
                             )
                         }
                     }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = sidePadding)
+                            .height(1.dp)
+                            .background(colors.dividerSoft),
+                    )
                 }
 
                 if (indexingProgress != null) {
@@ -707,65 +821,68 @@ fun ComicLibraryScreen(
                     }
                 }
 
-                // Breathable borderless pill filter strip (empty filters stay hidden)
+                // Sub-bar: clickable folder breadcrumb (when inside subfolder) + restrained filter tabs
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = sidePadding, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = sidePadding, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    LibraryFilterChip(
-                        label = stringResource(Res.string.comic_library_filter_all),
-                        active = filter == ComicLibraryFilter.ALL,
-                        accent = colors.accent,
-                        onClick = { filter = ComicLibraryFilter.ALL },
-                    )
-                    if (counts.favorites > 0 || filter == ComicLibraryFilter.FAVORITES) {
-                        LibraryFilterChip(
-                            label = stringResource(Res.string.comic_library_filter_favorites, counts.favorites),
-                            active = filter == ComicLibraryFilter.FAVORITES,
-                            accent = favGold,
-                            onClick = { filter = ComicLibraryFilter.FAVORITES },
+                    if (isFolderBrowseMode && currentFolderPath.isNotEmpty()) {
+                        ComicFolderBreadcrumb(
+                            path = currentFolderPath,
+                            onNavigate = navigateToFolder,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
-                    if (counts.reading > 0 || filter == ComicLibraryFilter.READING) {
+
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         LibraryFilterChip(
-                            label = "${stringResource(Res.string.comic_library_filter_reading)} · ${counts.reading}",
-                            active = filter == ComicLibraryFilter.READING,
+                            label = stringResource(Res.string.comic_library_filter_all),
+                            active = filter == ComicLibraryFilter.ALL,
                             accent = colors.accent,
-                            onClick = { filter = ComicLibraryFilter.READING },
+                            onClick = { filter = ComicLibraryFilter.ALL },
                         )
+                        if (counts.reading > 0 || filter == ComicLibraryFilter.READING) {
+                            LibraryFilterChip(
+                                label = "${stringResource(Res.string.comic_library_filter_reading)} · ${counts.reading}",
+                                active = filter == ComicLibraryFilter.READING,
+                                accent = colors.accent,
+                                onClick = { filter = ComicLibraryFilter.READING },
+                            )
+                        }
+                        if (counts.favorites > 0 || filter == ComicLibraryFilter.FAVORITES) {
+                            LibraryFilterChip(
+                                label = stringResource(Res.string.comic_library_filter_favorites, counts.favorites),
+                                active = filter == ComicLibraryFilter.FAVORITES,
+                                accent = favGold,
+                                onClick = { filter = ComicLibraryFilter.FAVORITES },
+                            )
+                        }
+                        if (counts.unread > 0 || filter == ComicLibraryFilter.UNREAD) {
+                            LibraryFilterChip(
+                                label = "${stringResource(Res.string.comic_library_filter_unread)} · ${counts.unread}",
+                                active = filter == ComicLibraryFilter.UNREAD,
+                                accent = colors.accent,
+                                onClick = { filter = ComicLibraryFilter.UNREAD },
+                            )
+                        }
+                        if (counts.read > 0 || filter == ComicLibraryFilter.READ) {
+                            LibraryFilterChip(
+                                label = "${stringResource(Res.string.comic_library_filter_read)} · ${counts.read}",
+                                active = filter == ComicLibraryFilter.READ,
+                                accent = readGreen,
+                                onClick = { filter = ComicLibraryFilter.READ },
+                            )
+                        }
                     }
-                    if (counts.unread > 0 || filter == ComicLibraryFilter.UNREAD) {
-                        LibraryFilterChip(
-                            label = "${stringResource(Res.string.comic_library_filter_unread)} · ${counts.unread}",
-                            active = filter == ComicLibraryFilter.UNREAD,
-                            accent = colors.accent,
-                            onClick = { filter = ComicLibraryFilter.UNREAD },
-                        )
-                    }
-                    if (counts.read > 0 || filter == ComicLibraryFilter.READ) {
-                        LibraryFilterChip(
-                            label = "${stringResource(Res.string.comic_library_filter_read)} · ${counts.read}",
-                            active = filter == ComicLibraryFilter.READ,
-                            accent = readGreen,
-                            onClick = { filter = ComicLibraryFilter.READ },
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(16.dp)
-                            .background(colors.dividerSoft),
-                    )
-                    LibraryFilterChip(
-                        label = stringResource(Res.string.comic_library_view_series),
-                        active = viewMode == ComicLibraryViewMode.SERIES,
-                        accent = colors.accent,
-                        onClick = toggleViewMode,
-                    )
                 }
 
                 when {
@@ -902,7 +1019,7 @@ fun ComicLibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(hGap),
                             verticalArrangement = Arrangement.spacedBy(vGap),
                         ) {
-                            if (continueReading.isNotEmpty() && filter == ComicLibraryFilter.ALL && searchQuery.isBlank()) {
+                            if (continueReading.isNotEmpty() && filter == ComicLibraryFilter.ALL && searchQuery.isBlank() && currentFolderPath.isEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "continue_reading_shelf") {
                                     Column(
                                         modifier = Modifier.padding(bottom = 8.dp),
@@ -931,7 +1048,40 @@ fun ComicLibraryScreen(
                             }
 
                             if (displayLayout == ComicLibraryDisplayLayout.LIST) {
-                                if (viewMode == ComicLibraryViewMode.SERIES) {
+                                if (isFolderBrowseMode) {
+                                    items(browseEntries, key = { "blist_${it.uniqueKey}" }) { entry ->
+                                        when (entry) {
+                                            is ComicBrowseEntry.Subfolder -> ComicEditorialListCard(
+                                                item = entry.node.leadItems.first(),
+                                                seriesGroup = null,
+                                                folderNode = entry.node,
+                                                loadCover = loadCover,
+                                                onClick = { navigateToFolder(entry.node.path) },
+                                                onToggleFavorite = null,
+                                                onEdit = null,
+                                            )
+                                            is ComicBrowseEntry.Series -> ComicEditorialListCard(
+                                                item = entry.group.leadItem,
+                                                seriesGroup = entry.group,
+                                                loadCover = loadCover,
+                                                onClick = { expandedFolderSeriesKey = entry.uniqueKey },
+                                                onToggleFavorite = null,
+                                                onEdit = null,
+                                            )
+                                            is ComicBrowseEntry.Album -> ComicEditorialListCard(
+                                                item = entry.item,
+                                                seriesGroup = null,
+                                                loadCover = loadCover,
+                                                onClick = {
+                                                    val siblings = browseEntries.filterIsInstance<ComicBrowseEntry.Album>().map { it.item }
+                                                    handleOpenComic(entry.item, siblings)
+                                                },
+                                                onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
+                                                onEdit = { editingItem = entry.item },
+                                            )
+                                        }
+                                    }
+                                } else if (viewMode == ComicLibraryViewMode.SERIES) {
                                     items(seriesGroups, key = { "list_${it.uniqueKey}" }) { group ->
                                         if (group.items.size == 1 && !group.isStandaloneBucket) {
                                             val single = group.items.first()
@@ -967,7 +1117,35 @@ fun ComicLibraryScreen(
                                     }
                                 }
                             } else {
-                                if (viewMode == ComicLibraryViewMode.SERIES) {
+                                if (isFolderBrowseMode) {
+                                    items(browseEntries, key = { "bgrid_${it.uniqueKey}" }) { entry ->
+                                        when (entry) {
+                                            is ComicBrowseEntry.Subfolder -> ComicSubfolderCollectorTile(
+                                                node = entry.node,
+                                                compact = isPhoneGrid,
+                                                loadCover = loadCover,
+                                                onClick = { navigateToFolder(entry.node.path) },
+                                            )
+                                            is ComicBrowseEntry.Series -> ComicSeriesStackTile(
+                                                group = entry.group,
+                                                compact = isPhoneGrid,
+                                                loadCover = loadCover,
+                                                onClick = { expandedFolderSeriesKey = entry.uniqueKey },
+                                            )
+                                            is ComicBrowseEntry.Album -> ComicCoverTile(
+                                                item = entry.item,
+                                                compact = isPhoneGrid,
+                                                loadCover = loadCover,
+                                                onOpen = {
+                                                    val siblings = browseEntries.filterIsInstance<ComicBrowseEntry.Album>().map { it.item }
+                                                    handleOpenComic(entry.item, siblings)
+                                                },
+                                                onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
+                                                onEdit = { editingItem = entry.item },
+                                            )
+                                        }
+                                    }
+                                } else if (viewMode == ComicLibraryViewMode.SERIES) {
                                     items(seriesGroups, key = { "grid_${it.uniqueKey}" }) { group ->
                                         if (group.items.size == 1 && !group.isStandaloneBucket) {
                                             val single = group.items.first()
@@ -978,6 +1156,7 @@ fun ComicLibraryScreen(
                                                 onOpen = { handleOpenComic(single, listOf(single)) },
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
                                                 onEdit = { editingItem = single },
+                                                showSubfolderContext = searchQuery.isNotBlank(),
                                             )
                                         } else {
                                             ComicSeriesStackTile(
@@ -997,6 +1176,7 @@ fun ComicLibraryScreen(
                                             onOpen = { handleOpenComic(comic, orderedPlaylistForComic(comic, items)) },
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
                                             onEdit = { editingItem = comic },
+                                            showSubfolderContext = searchQuery.isNotBlank(),
                                         )
                                     }
                                 }
@@ -1058,35 +1238,107 @@ fun ComicLibraryScreen(
 }
 
 @Composable
+private fun ComicFolderBreadcrumb(
+    path: List<String>,
+    onNavigate: (List<String>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Notee.colors
+    val rootLabel = stringResource(Res.string.action_item_comic_library)
+    Row(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(role = Role.Button) { onNavigate(emptyList()) }
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = ActionbarIconPack.ChevronLeft,
+                contentDescription = null,
+                tint = colors.textMuted,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = rootLabel,
+                color = colors.textMuted,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+            )
+        }
+        for (i in path.indices) {
+            val isLast = i == path.lastIndex
+            Icon(
+                imageVector = ActionbarIconPack.ChevronRight,
+                contentDescription = null,
+                tint = colors.textHint,
+                modifier = Modifier.size(13.dp),
+            )
+            val target = path.take(i + 1)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .then(
+                        if (!isLast) {
+                            Modifier
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button) { onNavigate(target) }
+                        } else Modifier,
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = path[i],
+                    color = if (isLast) colors.text else colors.textMuted,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ComicLibrarySearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     focusRequester: FocusRequester = remember { FocusRequester() },
     matchCount: Int? = null,
+    shortcutHint: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
-    val subtlePillBg = if (colors.isDark) Color.White.copy(alpha = 0.09f) else colors.insetBg
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(8.dp)
     val hint = stringResource(Res.string.comic_library_search_hint)
     val clearDesc = stringResource(Res.string.a11y_gallery_clear_search)
-    val borderColor = if (isFocused) colors.accent.copy(alpha = 0.55f) else Color.Transparent
+    val borderColor = if (isFocused) colors.accent.copy(alpha = 0.65f) else colors.cardBorder
     Row(
         modifier = modifier
-            .height(36.dp)
+            .height(34.dp)
             .clip(shape)
-            .background(subtlePillBg)
+            .background(colors.cardBg)
             .border(1.dp, borderColor, shape)
-            .padding(start = 12.dp, end = 6.dp),
+            .padding(start = 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = NoteeIconPack.Search,
             contentDescription = null,
-            tint = if (isFocused) colors.accent else colors.textMuted,
-            modifier = Modifier.size(15.dp),
+            tint = if (isFocused) colors.accent else colors.textHint,
+            modifier = Modifier.size(14.dp),
         )
         Box(
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
@@ -1098,14 +1350,14 @@ private fun ComicLibrarySearchField(
                     color = colors.textHint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = 13.sp),
+                    style = NoteeStyle().copy(fontSize = 12.5.sp),
                 )
             }
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = NoteeStyle().copy(fontSize = 13.sp, color = colors.text),
+                textStyle = NoteeStyle().copy(fontSize = 12.5.sp, color = colors.text),
                 cursorBrush = SolidColor(colors.accent),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1133,18 +1385,33 @@ private fun ComicLibrarySearchField(
                 maxLines = 1,
                 softWrap = false,
                 style = NoteeStyle().copy(
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     fontFeatureSettings = "tnum",
                 ),
                 modifier = Modifier.padding(end = 4.dp),
             )
+        } else if (query.isEmpty() && shortcutHint != null && !isFocused) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(colors.insetBg)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = shortcutHint,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                )
+            }
         }
         if (query.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .size(24.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(5.dp))
                     .pointerHoverIcon(PointerIcon.Hand)
                     .semantics { contentDescription = clearDesc }
                     .clickable(role = Role.Button) { onQueryChange("") },
@@ -1154,7 +1421,7 @@ private fun ComicLibrarySearchField(
                     imageVector = NoteeIconPack.X,
                     contentDescription = null,
                     tint = colors.icon,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(13.dp),
                 )
             }
         }
@@ -1169,31 +1436,22 @@ private fun LibraryFilterChip(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
-    val subtlePillBg = if (colors.isDark) Color.White.copy(alpha = 0.09f) else colors.insetBg
-    val shape = RoundedCornerShape(999.dp)
-    val bg = if (active) accent.copy(alpha = if (colors.isDark) 0.24f else 0.14f) else subtlePillBg
-    val borderColor = if (active) {
-        accent.copy(alpha = if (colors.isDark) 0.45f else 0.30f)
-    } else if (colors.isDark) {
-        Color.White.copy(alpha = 0.08f)
-    } else {
-        colors.cardBorder.copy(alpha = 0.7f)
-    }
+    val shape = RoundedCornerShape(6.dp)
+    val bg = if (active) accent.copy(alpha = if (colors.isDark) 0.20f else 0.13f) else Color.Transparent
     Box(
         modifier = Modifier
             .clip(shape)
             .background(bg)
-            .border(1.dp, borderColor, shape)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         Text(
             text = label,
-            color = if (active) accent else colors.text.copy(alpha = 0.80f),
+            color = if (active) accent else colors.textMuted,
             maxLines = 1,
             softWrap = false,
-            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium),
+            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium),
         )
     }
 }

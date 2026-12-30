@@ -183,6 +183,31 @@ val ComicSeriesStackIcon: ImageVector by lazy {
     }
 }
 
+val ComicOpenBookIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicOpenBook") {
+        // Left page
+        moveTo(12f, 7f)
+        curveTo(10.6f, 5.6f, 9.3f, 5.2f, 8f, 5.2f)
+        lineTo(3.5f, 5.2f)
+        quadTo(2.5f, 5.2f, 2.5f, 6.2f)
+        lineTo(2.5f, 17.4f)
+        quadTo(2.5f, 18.4f, 3.5f, 18.4f)
+        lineTo(8f, 18.4f)
+        curveTo(9.5f, 18.4f, 10.8f, 18.9f, 12f, 19.8f)
+        // Right page
+        moveTo(12f, 7f)
+        curveTo(13.4f, 5.6f, 14.7f, 5.2f, 16f, 5.2f)
+        lineTo(20.5f, 5.2f)
+        quadTo(21.5f, 5.2f, 21.5f, 6.2f)
+        lineTo(21.5f, 17.4f)
+        quadTo(21.5f, 18.4f, 20.5f, 18.4f)
+        lineTo(16f, 18.4f)
+        curveTo(14.5f, 18.4f, 13.2f, 18.9f, 12f, 19.8f)
+        // Center spine
+        moveTo(12f, 7f); lineTo(12f, 19.8f)
+    }
+}
+
 val ComicFitPageIcon: ImageVector by lazy {
     comicStrokeIcon("ComicFitPage") {
         // Outer frame

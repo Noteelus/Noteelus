@@ -2804,6 +2804,9 @@
     <string name="comic_library_filter_unread">Unread</string>
     <string name="comic_library_filter_read">Read</string>
     <string name="comic_library_view_series">Series</string>
+    <string name="comic_library_view_folders">Folders</string>
+    <string name="comic_library_folder_eyebrow">COLLECTION</string>
+    <string name="comic_library_subfolders_count">%1$d subfolders · %2$d comics</string>
     <string name="comic_library_view_grid">Grid</string>
     <string name="comic_library_all_series">All series</string>
     <string name="comic_library_standalone_series">Standalone</string>

@@ -230,6 +230,76 @@ class ComicLibraryModelsTest {
         assertEquals(listOf("Beta", "Gamma", "Alpha"), sortComicSeriesGroups(groups, ComicLibrarySort.UPDATED).map { it.seriesName })
     }
 
+    @Test
+    fun buildsHierarchicalSubfolderTreeWithoutFlattening() {
+        fun extComic(key: String, relPath: String, updated: Long = 0L) = comic(
+            storedName = key,
+            fileName = relPath.substringAfterLast('/'),
+            currentPage = 0,
+            pageCount = 48,
+            isRead = false,
+            lastReadAt = 0L,
+        ).copy(
+            isExternal = true,
+            externalSourceId = "src_1",
+            externalRelativePath = relPath,
+            updatedAtMillis = updated,
+        )
+
+        val items = listOf(
+            extComic("root.cbz", "OneShotRoot.cbz", updated = 50L),
+            extComic("b1.cbz", "Batman/Batman - T01.cbz", updated = 10L),
+            extComic("b2.cbz", "Batman/Batman - T02.cbz", updated = 20L),
+            extComic("solo.cbz", "SingleFolder/Solo.cbz", updated = 30L),
+            extComic("a1.cbz", "ALIENS/OneShot.cbz", updated = 40L),
+            extComic("a2.cbz", "ALIENS/Bonus/ScanTrad/Overkill/T01.cbz", updated = 60L),
+            extComic("a3.cbz", "ALIENS/Bonus/ScanTrad/Overkill/T02.cbz", updated = 70L),
+            extComic("a4.cbz", "ALIENS/Bonus/Artbooks/Art01.cbz", updated = 80L),
+        )
+
+        // Root level distinguishes Subfolder (ALIENS), Series (Batman, 2 comics), and Albums (OneShotRoot, Solo)
+        val root = buildComicFolderView(items, emptyList(), ComicLibrarySort.TITLE_AZ)
+        assertEquals(4, root.size)
+        val aliens = root[0] as ComicBrowseEntry.Subfolder
+        assertEquals("ALIENS", aliens.node.name)
+        assertEquals(1, aliens.node.directSubfolderCount)
+        assertEquals(4, aliens.node.items.size)
+        assertTrue(root[1] is ComicBrowseEntry.Series)
+        assertEquals("Batman", root[1].sortTitle)
+        assertTrue(root[2] is ComicBrowseEntry.Album)
+        assertEquals("OneShotRoot", root[2].sortTitle)
+        assertTrue(root[3] is ComicBrowseEntry.Album)
+        assertEquals("Solo", root[3].sortTitle)
+
+        // Drilling into ALIENS shows BOTH subfolder Bonus AND direct album OneShot.cbz
+        val inAliens = buildComicFolderView(items, listOf("ALIENS"), ComicLibrarySort.TITLE_AZ)
+        assertEquals(2, inAliens.size)
+        val bonus = inAliens[0] as ComicBrowseEntry.Subfolder
+        assertEquals("Bonus", bonus.node.name)
+        assertEquals(2, bonus.node.directSubfolderCount)
+        assertTrue(inAliens[1] is ComicBrowseEntry.Album)
+        assertEquals("OneShot", inAliens[1].sortTitle)
+
+        // Drilling into ALIENS/Bonus shows Subfolder ScanTrad + Album Artbooks (1 file)
+        val inBonus = buildComicFolderView(items, listOf("ALIENS", "Bonus"), ComicLibrarySort.TITLE_AZ)
+        assertEquals(2, inBonus.size)
+        assertTrue(inBonus[0] is ComicBrowseEntry.Subfolder)
+        assertEquals("ScanTrad", inBonus[0].sortTitle)
+        assertTrue(inBonus[1] is ComicBrowseEntry.Album)
+        assertEquals("Art01", inBonus[1].sortTitle)
+
+        // Leaf folder with 2 comics becomes a 3D Series stack
+        val inScanTrad = buildComicFolderView(items, listOf("ALIENS", "Bonus", "ScanTrad"), ComicLibrarySort.TITLE_AZ)
+        assertEquals(1, inScanTrad.size)
+        val overkill = inScanTrad[0] as ComicBrowseEntry.Series
+        assertEquals("Overkill", overkill.group.seriesName)
+        assertEquals(2, overkill.group.items.size)
+
+        // UPDATED sort orders root entries by latest update descending
+        val rootUpdated = buildComicFolderView(items, emptyList(), ComicLibrarySort.UPDATED)
+        assertEquals("ALIENS", rootUpdated.first().sortTitle)
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

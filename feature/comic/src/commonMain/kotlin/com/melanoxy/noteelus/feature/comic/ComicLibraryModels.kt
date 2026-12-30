@@ -854,3 +854,232 @@ fun orderedPlaylistForComic(
     }
     return listOf(current)
 }
+
+@Immutable
+data class ComicFolderNode(
+    val path: List<String>,
+    val name: String,
+    val directSubfolderCount: Int,
+    val items: List<ComicLibraryItem>,
+) {
+    val uniqueKey: String get() = "folder|${path.joinToString("/")}"
+    val isContainerFolder: Boolean get() = directSubfolderCount > 0
+    val leadItems: List<ComicLibraryItem> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val withCovers = items.filter { it.coverPosterPath != null }
+        val withoutCovers = items.filter { it.coverPosterPath == null }
+        (withCovers + withoutCovers).take(3)
+    }
+    val readCount: Int get() = items.count { it.readStatus == ComicReadStatus.READ }
+    val isFavorite: Boolean get() = items.any { it.isFavorite }
+    val isOfflineUnavailable: Boolean get() = items.all { it.isOfflineUnavailable }
+    val lastReadAt: Long get() = items.maxOfOrNull { it.lastReadAt } ?: 0L
+    val latestUpdatedAtMillis: Long get() = items.maxOfOrNull { it.updatedAtMillis } ?: 0L
+    val progressFraction: Float
+        get() = if (items.isEmpty()) 0f
+        else (items.sumOf { it.progress.progressFraction.toDouble() } / items.size).toFloat().coerceIn(0f, 1f)
+}
+
+@Immutable
+sealed interface ComicBrowseEntry {
+    val uniqueKey: String
+    val sortTitle: String
+    val lastReadAt: Long
+    val latestUpdatedAtMillis: Long
+    val progressFraction: Float
+    val isFavorite: Boolean
+
+    @Immutable
+    data class Subfolder(val node: ComicFolderNode) : ComicBrowseEntry {
+        override val uniqueKey: String get() = node.uniqueKey
+        override val sortTitle: String get() = node.name
+        override val lastReadAt: Long get() = node.lastReadAt
+        override val latestUpdatedAtMillis: Long get() = node.latestUpdatedAtMillis
+        override val progressFraction: Float get() = node.progressFraction
+        override val isFavorite: Boolean get() = node.isFavorite
+    }
+
+    @Immutable
+    data class Series(val group: ComicSeriesGroup, val folderPath: List<String>? = null) : ComicBrowseEntry {
+        override val uniqueKey: String get() = folderPath?.let { "series_folder|${it.joinToString("/")}" } ?: group.uniqueKey
+        override val sortTitle: String get() = group.seriesName
+        override val lastReadAt: Long get() = group.lastReadAt
+        override val latestUpdatedAtMillis: Long get() = group.latestUpdatedAtMillis
+        override val progressFraction: Float get() = group.progressFraction
+        override val isFavorite: Boolean get() = group.isFavorite
+    }
+
+    @Immutable
+    data class Album(val item: ComicLibraryItem) : ComicBrowseEntry {
+        override val uniqueKey: String get() = item.uniqueKey
+        override val sortTitle: String get() = item.effectiveTitle
+        override val lastReadAt: Long get() = item.lastReadAt
+        override val latestUpdatedAtMillis: Long get() = item.updatedAtMillis
+        override val progressFraction: Float get() = item.progress.progressFraction
+        override val isFavorite: Boolean get() = item.isFavorite
+    }
+}
+
+/**
+ * Picks up to 3 covers for a 3D series stack, always keeping the lead (front) album at index 0
+ * and preferring items that already have cached cover thumbnails for indices 1 and 2.
+ */
+fun leadCoversForStack(items: List<ComicLibraryItem>): List<ComicLibraryItem> {
+    if (items.size <= 1) return items
+    val lead = items.first()
+    val rest = items.drop(1)
+    val withCovers = rest.filter { it.coverPosterPath != null }
+    val withoutCovers = rest.filter { it.coverPosterPath == null }
+    return buildList(3) {
+        add(lead)
+        for (candidate in withCovers) {
+            if (size >= 3) break
+            add(candidate)
+        }
+        for (candidate in withoutCovers) {
+            if (size >= 3) break
+            add(candidate)
+        }
+    }
+}
+
+/**
+ * Builds the hierarchical folder view at [currentPath] without flattening nested subfolders:
+ * - Folders with at least one nested subfolder become [ComicBrowseEntry.Subfolder] (Collector boxset).
+ * - Leaf folders with >= 2 comics (or internal series with >= 2 comics) become [ComicBrowseEntry.Series] (3D stack).
+ * - Single isolated comics (or 1-comic leaf folders) become [ComicBrowseEntry.Album].
+ */
+fun buildComicFolderView(
+    items: List<ComicLibraryItem>,
+    currentPath: List<String>,
+    sort: ComicLibrarySort,
+): List<ComicBrowseEntry> {
+    if (items.isEmpty()) return emptyList()
+
+    val hasMultipleExternalSources = items.asSequence()
+        .filter { it.isExternal }
+        .mapNotNull { it.externalSourceId }
+        .distinct()
+        .take(2)
+        .count() > 1
+
+    val internalSeriesCounts = HashMap<String, Pair<String, Int>>()
+    for (item in items) {
+        if (item.isExternal) continue
+        val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+        val key = series.lowercase()
+        val prev = internalSeriesCounts[key]
+        internalSeriesCounts[key] = if (prev == null) series to 1 else prev.first to (prev.second + 1)
+    }
+
+    data class FolderBucket(
+        val displayName: String,
+        val directSubfolderKeys: HashSet<String> = HashSet(),
+        val items: MutableList<ComicLibraryItem> = ArrayList(),
+    )
+
+    val directAlbums = ArrayList<ComicBrowseEntry.Album>()
+    val childBuckets = LinkedHashMap<String, FolderBucket>()
+    val depth = currentPath.size
+
+    for (item in items) {
+        val segments: List<String> = if (item.isExternal) {
+            val rawRel = item.externalRelativePath.orEmpty()
+            val parts = rawRel.split('/', '\\').filter { it.isNotBlank() }
+            val folderParts = if (parts.size > 1) parts.dropLast(1) else emptyList()
+            if (hasMultipleExternalSources && item.originLabel.isNotBlank()) {
+                listOf(item.originLabel) + folderParts
+            } else {
+                folderParts
+            }
+        } else {
+            val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
+            val info = series?.let { internalSeriesCounts[it.lowercase()] }
+            if (info != null && info.second >= 2) listOf(info.first) else emptyList()
+        }
+
+        if (segments.size < depth) continue
+        var prefixMatches = true
+        for (i in 0 until depth) {
+            if (!segments[i].equals(currentPath[i], ignoreCase = true)) {
+                prefixMatches = false
+                break
+            }
+        }
+        if (!prefixMatches) continue
+
+        if (segments.size == depth) {
+            directAlbums += ComicBrowseEntry.Album(item)
+        } else {
+            val childName = segments[depth]
+            val childKey = childName.lowercase()
+            val bucket = childBuckets.getOrPut(childKey) { FolderBucket(displayName = childName) }
+            bucket.items += item
+            if (segments.size > depth + 1) {
+                bucket.directSubfolderKeys += segments[depth + 1].lowercase()
+            }
+        }
+    }
+
+    val entries = ArrayList<ComicBrowseEntry>(childBuckets.size + directAlbums.size)
+    for ((_, bucket) in childBuckets) {
+        val sortedItems = bucket.items.sortedWith(ComicIssueComparator)
+        when {
+            bucket.directSubfolderKeys.isNotEmpty() -> {
+                entries += ComicBrowseEntry.Subfolder(
+                    ComicFolderNode(
+                        path = currentPath + bucket.displayName,
+                        name = bucket.displayName,
+                        directSubfolderCount = bucket.directSubfolderKeys.size,
+                        items = sortedItems,
+                    ),
+                )
+            }
+            sortedItems.size >= 2 -> {
+                entries += ComicBrowseEntry.Series(
+                    group = ComicSeriesGroup(
+                        seriesName = bucket.displayName,
+                        isStandaloneBucket = false,
+                        items = sortedItems,
+                    ),
+                    folderPath = currentPath + bucket.displayName,
+                )
+            }
+            sortedItems.size == 1 -> {
+                entries += ComicBrowseEntry.Album(sortedItems.first())
+            }
+        }
+    }
+    entries.addAll(directAlbums)
+
+    if (entries.size <= 1) return entries
+    return entries.sortedWith { a, b ->
+        val aIsFolder = a is ComicBrowseEntry.Subfolder
+        val bIsFolder = b is ComicBrowseEntry.Subfolder
+        when (sort) {
+            ComicLibrarySort.RECENT -> {
+                val cmpRecent = b.lastReadAt.compareTo(a.lastReadAt)
+                if (cmpRecent != 0) cmpRecent
+                else {
+                    val cmpFav = b.isFavorite.compareTo(a.isFavorite)
+                    if (cmpFav != 0) cmpFav
+                    else if (aIsFolder != bIsFolder) if (aIsFolder) -1 else 1
+                    else ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+                }
+            }
+            ComicLibrarySort.UPDATED -> {
+                val cmpUpdated = b.latestUpdatedAtMillis.compareTo(a.latestUpdatedAtMillis)
+                if (cmpUpdated != 0) cmpUpdated
+                else ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+            }
+            ComicLibrarySort.TITLE_AZ -> {
+                if (aIsFolder != bIsFolder) if (aIsFolder) -1 else 1
+                else ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+            }
+            ComicLibrarySort.PROGRESS -> {
+                val cmpProg = b.progressFraction.compareTo(a.progressFraction)
+                if (cmpProg != 0) cmpProg
+                else ComicEntryNaturalComparator.compare(a.sortTitle, b.sortTitle)
+            }
+        }
+    }
+}

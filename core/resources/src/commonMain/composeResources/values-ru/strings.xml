@@ -2863,6 +2863,9 @@
     <string name="comic_library_filter_unread">Непрочитанные</string>
     <string name="comic_library_filter_read">Прочитанные</string>
     <string name="comic_library_view_series">Серии</string>
+    <string name="comic_library_view_folders">Папки</string>
+    <string name="comic_library_folder_eyebrow">КОЛЛЕКЦИЯ</string>
+    <string name="comic_library_subfolders_count">%1$d подпапок · %2$d комиксов</string>
     <string name="comic_library_view_grid">Сетка</string>
     <string name="comic_library_all_series">Все серии</string>
     <string name="comic_library_standalone_series">Отдельные</string>
