@@ -2,7 +2,7 @@
 
 Guarda, organiza y lee cómics, manga y álbumes ilustrados en Noteelus. Abre **Biblioteca** desde la barra de herramientas o el menú lateral para ver tu colección a pantalla completa en el panel principal, sin conexión, sincronizada por Google Drive o en streaming por Wi-Fi local.
 
-::media{light="/assets/guide/guide-library.jpg?v=4" dark="/assets/guide/guide-library-dark.jpg?v=4" alt="Biblioteca de cómics de Noteelus con el carrusel infinito Seguir leyendo, estuches 3D de carpetas, pilas 3D de series y filtros de estado" caption="La Biblioteca de cómics a panel completo con carrusel Seguir leyendo, estuches 3D de carpetas, pilas 3D de series y filtros de estado."}
+::media{light="/assets/guide/guide-library.jpg?v=5" dark="/assets/guide/guide-library-dark.jpg?v=5" alt="Biblioteca de cómics de Noteelus con el carrusel infinito Seguir leyendo, estuches 3D de carpetas, pilas 3D de series y filtros de estado" caption="La Biblioteca de cómics a panel completo con carrusel Seguir leyendo, estuches 3D de carpetas, pilas 3D de series y filtros de estado."}
 
 ## Formatos, importación y carpetas externas
 

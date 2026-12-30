@@ -2,7 +2,7 @@
 
 Çizgi romanlarınızı, mangalarınızı ve resimli albümlerinizi Noteelus içinde saklayın, düzenleyin ve okuyun. Koleksiyonunuzu tam panelde çevrimdışı, Google Drive ile eşzamanlı veya yerel Wi-Fi üzerinden akış olarak görmek için araç çubuğundan ya da yan menüden **Kütüphane**'yi açın.
 
-::media{light="/assets/guide/guide-library.jpg?v=4" dark="/assets/guide/guide-library-dark.jpg?v=4" alt="Sonsuz Okumaya Devam Et karuseli, 3B klasör kutuları, 3B seri yığınları ve durum filtreleri ile Noteelus Çizgi Roman Kütüphanesi" caption="Okumaya Devam Et karuseli, 3B klasör kutuları, 3B seri yığınları ve durum filtreleriyle tam panel Çizgi Roman Kütüphanesi."}
+::media{light="/assets/guide/guide-library.jpg?v=5" dark="/assets/guide/guide-library-dark.jpg?v=5" alt="Sonsuz Okumaya Devam Et karuseli, 3B klasör kutuları, 3B seri yığınları ve durum filtreleri ile Noteelus Çizgi Roman Kütüphanesi" caption="Okumaya Devam Et karuseli, 3B klasör kutuları, 3B seri yığınları ve durum filtreleriyle tam panel Çizgi Roman Kütüphanesi."}
 
 ## Formatlar, İçe Aktarma ve Harici Klasörler
 

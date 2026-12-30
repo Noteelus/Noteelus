@@ -2,7 +2,7 @@
 
 Rangez, organisez et lisez vos bandes dessinées, mangas et albums illustrés dans Noteelus. Ouvrez la **Bibliothèque** depuis la barre d'outils ou le menu latéral pour parcourir votre collection en plein panneau, hors ligne, synchronisée via Google Drive ou diffusée en Wi-Fi local.
 
-::media{light="/assets/guide/guide-library.jpg?v=4" dark="/assets/guide/guide-library-dark.jpg?v=4" alt="Bibliothèque BD Noteelus affichant le carrousel infini Continuer la lecture, les coffrets 3D de dossiers, les piles 3D de séries et les filtres de statut" caption="La Bibliothèque BD plein panneau dans Noteelus avec le carrousel Continuer la lecture, les coffrets 3D de dossiers, les piles 3D de séries et les filtres de statut."}
+::media{light="/assets/guide/guide-library.jpg?v=5" dark="/assets/guide/guide-library-dark.jpg?v=5" alt="Bibliothèque BD Noteelus affichant le carrousel infini Continuer la lecture, les coffrets 3D de dossiers, les piles 3D de séries et les filtres de statut" caption="La Bibliothèque BD plein panneau dans Noteelus avec le carrousel Continuer la lecture, les coffrets 3D de dossiers, les piles 3D de séries et les filtres de statut."}
 
 ## Formats, import et dossiers externes
 

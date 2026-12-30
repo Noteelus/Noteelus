@@ -8,6 +8,20 @@
   <updated>2026-12-30T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.346</id>
+    <title>Noteelus v1.0.346</title>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.346"/>
+    <summary type="text">- Automatic LAN Comic Library discovery: Noteelus now discovers shared Comic Libraries automatically on your local Wi-Fi (matching LAN Spaces) with one-tap selection and a 6-digit access code; manual IP entry remains available as a collapsed fallback. - Synced hidden Continue Reading items: excluding or restoring entries in the Continue Reading carousel now syncs across all signed-in devices via Google Drive (comics-state.json) with cross-source matching. - Refined collector folder tiles and series detection: peek covers inside 3D subfolder collector tiles rise cleanly above the top rim with a</summary>
+  </entry>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.344</id>
+    <title>Noteelus v1.0.344</title>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.344"/>
+    <summary type="text">- LAN Comic Library streaming: host an external Comic Library over local Wi-Fi/LAN with a 6-digit access code so iPad, Android, and secondary desktop devices can browse covers and stream pages even when the hard drive is attached to another machine. - Multi-language comic metadata lookup and batch enrichment: automatically adapts metadata sources to the app language (BnF SRU, Apple Books, Google Books, MangaDex, localized Wikipedia, Open Library, Jikan), adds an auto-enrich toggle, cleans torrent/pack naming noise, normalizes macOS NFD titles, and protects user titles/series from bad overrides</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.325</id>
     <title>Noteelus v1.0.325</title>
     <updated>2026-12-30T00:00:00Z</updated>
@@ -167,19 +181,5 @@
     <updated>2026-12-25T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.301"/>
     <summary type="text">- Library external folders and content fingerprinting: link external folders (local folders on Desktop, persistent SAF folders on Android, security-scoped folders on iOS) with incremental indexing, persistent cover caching, offline volume retention, and fast content fingerprints (fp_) that preserve reading progress, favorites, bookmarks, and metadata across drive moves, folder renames, and Drive/LAN sync. - Library favorites, rich metadata, and backup: add a Favorites filter and toggle, editable writer, artist, publisher, year, genre, and summary fields, French metadata auto-fill via BnF SRU, </summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.300</id>
-    <title>Noteelus v1.0.300</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.300"/>
-    <summary type="text">- Library: Library now has its own dedicated bookshelf icon in the left rail, mobile/tablet drawer, and quick actions (Shift+Cmd+D on Mac and iPad, Ctrl+Shift+D elsewhere) with standalone search, direct comic/PDF import, scrollable reading-status filters, Series and Grid views, a Continue Reading shelf, and metadata editing with a direct link to the source note. Media returns to its original layout while continuing to open comic attachments directly. - Comic reader: horizontal swipes turn pages across all fit modes (respecting Manga right-to-left order), single tap cleanly shows or hides the H</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.299</id>
-    <title>Noteelus v1.0.299</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.299"/>
-    <summary type="text">- Comic book reader: open .cbz, .cbr (RAR4 and RAR5), .cb7, and .cbt archives directly in Noteelus on Mac, Windows, Linux, Android, iOS, and Noteelus Anywhere, plus an alternative Read as comic mode on any PDF attachment (classic PDF viewing stays the default). - Comic reader controls: single page, smart double-page spreads (cover alone, automatic wide spread detection, manual page pairing shift), Western LTR and Manga RTL (auto-detected from ComicInfo.xml), continuous vertical Webtoon strip, Fit Page / Width / Height / 100%, magnifying loupe (Z), hover scrubber and filmstrip drawer, all-pages</summary>
   </entry>
 </feed>
