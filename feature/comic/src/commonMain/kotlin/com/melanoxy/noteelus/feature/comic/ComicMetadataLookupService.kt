@@ -32,6 +32,9 @@ enum class ComicLookupProvider(val badgeLabel: String) {
     BNF("BnF"),
     MANGADEX("MangaDex"),
     WIKIPEDIA_FR("Wikipédia FR"),
+    WIKIPEDIA_EN("Wikipédia EN"),
+    GOOGLE_BOOKS("Google Books"),
+    JIKAN("MyAnimeList"),
     OPEN_LIBRARY("Open Library"),
 }
 
@@ -85,7 +88,11 @@ fun buildComicLookupQuery(item: ComicLibraryItem): String {
  * 1. **BnF SRU** (`catalogue.bnf.fr`, UNIMARC XML) — authoritative French BD/manga catalog
  * 2. **MangaDex** (`api.mangadex.org`) — French manga titles, synopses, authors/artists, tags
  * 3. **Wikipédia FR** (`fr.wikipedia.org`) — French intro synopses (also enriches BnF hits)
- * 4. **Open Library** (`openlibrary.org`) — fallback when fewer than 3 hits are found
+ * Fallback sources (queried in parallel when fewer than 3 hits or no synopsis found):
+ * 4. **Google Books** (`www.googleapis.com`) — broad comic/BD/manga summaries, authors & publishers
+ * 5. **Wikipédia EN** (`en.wikipedia.org`) — English comic/manga intro synopses
+ * 6. **Jikan / MyAnimeList** (`api.jikan.moe`) — manga/manhwa metadata when no MangaDex hit exists
+ * 7. **Open Library** (`openlibrary.org`) — book & graphic novel fallback
  *
  * All remote payloads are treated strictly as untrusted data and sanitized before returning.
  */
@@ -110,29 +117,45 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
         }
 
         // Cross-enrich summary-less BnF entries from matching Wikipedia FR intros.
-        val enrichedBnf = bnfHits.map { bnf ->
-            if (!bnf.summary.isNullOrBlank()) return@map bnf
-            val matchingWiki = wikiHits.firstOrNull { wiki ->
-                val bnfSeries = bnf.series?.lowercase().orEmpty()
-                val bnfTitle = bnf.title.lowercase()
-                val wikiTitle = wiki.title.lowercase()
-                (bnfSeries.length >= 3 && (wikiTitle == bnfSeries || wikiTitle.startsWith(bnfSeries) || wikiTitle.contains(bnfSeries))) ||
-                    (bnfTitle.length >= 3 && (wikiTitle == bnfTitle || wikiTitle.contains(bnfTitle)))
-            }
-            if (matchingWiki?.summary != null) {
-                bnf.copy(summary = matchingWiki.summary)
-            } else {
-                bnf
-            }
-        }
+        var enrichedBnf = crossEnrichSummaries(bnfHits, wikiHits)
 
         val combined = ArrayList<ComicMetadataCandidate>(MAX_CANDIDATES)
         combined += enrichedBnf
         combined += mangaDexHits
         combined += wikiHits
 
-        if (combined.size < 3) {
-            combined += searchOpenLibrary(cleanedQuery)
+        val needsFallback = combined.size < 3 || combined.none { !it.summary.isNullOrBlank() }
+        if (needsFallback) {
+            val fallbackQuery = wikiQuery.ifEmpty { cleanedQuery }
+            val needsMangaFallback = mangaDexHits.isEmpty()
+            val (googleBooksHits, wikiEnHits, openLibraryHits, jikanHits) = coroutineScope {
+                val gbDeferred = async { searchGoogleBooks(fallbackQuery) }
+                val wikiEnDeferred = async { searchWikipediaEn(fallbackQuery) }
+                val olDeferred = async { searchOpenLibrary(cleanedQuery) }
+                val jikanDeferred = if (needsMangaFallback) async { searchJikan(fallbackQuery) } else null
+                FallbackBatch(
+                    googleBooks = gbDeferred.await(),
+                    wikiEn = wikiEnDeferred.await(),
+                    openLibrary = olDeferred.await(),
+                    jikan = jikanDeferred?.await().orEmpty(),
+                )
+            }
+            if (wikiEnHits.isNotEmpty()) {
+                val reEnrichedBnf = crossEnrichSummaries(enrichedBnf, wikiEnHits)
+                val reEnrichedGb = crossEnrichSummaries(googleBooksHits, wikiEnHits)
+                combined.clear()
+                combined += reEnrichedBnf
+                combined += mangaDexHits
+                combined += wikiHits
+                combined += reEnrichedGb
+                combined += wikiEnHits
+                combined += jikanHits
+                combined += openLibraryHits
+            } else {
+                combined += googleBooksHits
+                combined += jikanHits
+                combined += openLibraryHits
+            }
         }
 
         val normalizedIssue = issueHint?.trim()?.trimStart('#', '0')?.takeIf { it.isNotEmpty() }
@@ -205,6 +228,43 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
         return parseWikipediaFrJson(fallbackRaw, query)
     }
 
+    private suspend fun searchWikipediaEn(query: String): List<ComicMetadataCandidate> {
+        val raw = fetchText(
+            name = "wikipedia_en_search",
+            host = "en.wikipedia.org",
+            url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode("$query comic")}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
+            headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
+        ) ?: return emptyList()
+        val parsed = parseWikipediaEnJson(raw, query)
+        if (parsed.isNotEmpty()) return parsed
+
+        val fallbackRaw = fetchText(
+            name = "wikipedia_en_fallback",
+            host = "en.wikipedia.org",
+            url = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${urlEncode(query)}&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json",
+            headers = listOf("User-Agent" to WIKIPEDIA_USER_AGENT),
+        ) ?: return emptyList()
+        return parseWikipediaEnJson(fallbackRaw, query)
+    }
+
+    private suspend fun searchGoogleBooks(query: String): List<ComicMetadataCandidate> {
+        val raw = fetchText(
+            name = "google_books_search",
+            host = "www.googleapis.com",
+            url = "https://www.googleapis.com/books/v1/volumes?q=${urlEncode(query)}&maxResults=5&printType=books",
+        ) ?: return emptyList()
+        return parseGoogleBooksJson(raw)
+    }
+
+    private suspend fun searchJikan(query: String): List<ComicMetadataCandidate> {
+        val raw = fetchText(
+            name = "jikan_manga_search",
+            host = "api.jikan.moe",
+            url = "https://api.jikan.moe/v4/manga?q=${urlEncode(query)}&limit=5&sfw=true",
+        ) ?: return emptyList()
+        return parseJikanJson(raw)
+    }
+
     private suspend fun searchOpenLibrary(query: String): List<ComicMetadataCandidate> {
         val raw = fetchText(
             name = "openlibrary_search",
@@ -233,9 +293,37 @@ class ComicMetadataLookupService(private val fetcher: NoteeApiFetcher) {
     }
 }
 
+private data class FallbackBatch(
+    val googleBooks: List<ComicMetadataCandidate>,
+    val wikiEn: List<ComicMetadataCandidate>,
+    val openLibrary: List<ComicMetadataCandidate>,
+    val jikan: List<ComicMetadataCandidate>,
+)
+
+private fun crossEnrichSummaries(
+    targets: List<ComicMetadataCandidate>,
+    wikiHits: List<ComicMetadataCandidate>,
+): List<ComicMetadataCandidate> {
+    if (targets.isEmpty() || wikiHits.isEmpty()) return targets
+    return targets.map { entry ->
+        if (!entry.summary.isNullOrBlank()) return@map entry
+        val matchingWiki = wikiHits.firstOrNull { wiki ->
+            val entrySeries = entry.series?.lowercase().orEmpty()
+            val entryTitle = entry.title.lowercase()
+            val wikiTitle = wiki.title.lowercase()
+            (entrySeries.length >= 3 && (wikiTitle == entrySeries || wikiTitle.startsWith(entrySeries) || wikiTitle.contains(entrySeries))) ||
+                (entryTitle.length >= 3 && (wikiTitle == entryTitle || wikiTitle.contains(entryTitle)))
+        }
+        if (matchingWiki?.summary != null) {
+            entry.copy(summary = matchingWiki.summary)
+        } else {
+            entry
+        }
+    }
+}
+
 private fun normalizeLookupQuery(raw: String): String =
-    raw.replace(EXT_SUFFIX_REGEX, "")
-        .replace('_', ' ')
+    cleanSeriesNameForLookup(raw)
         .replace(Regex("""[()\[\]{}]"""), " ")
         .replace(MULTI_SPACE_REGEX, " ")
         .trim()
@@ -508,15 +596,38 @@ internal fun parseMangaDexJson(rawJson: String): List<ComicMetadataCandidate> {
 }
 
 // ---------------------------------------------------------------------------
-// Wikipédia FR JSON parser
+// Wikipédia FR / EN JSON parsers
 // ---------------------------------------------------------------------------
 
-internal fun parseWikipediaFrJson(rawJson: String, query: String): List<ComicMetadataCandidate> {
+internal fun parseWikipediaFrJson(rawJson: String, query: String): List<ComicMetadataCandidate> =
+    parseWikipediaJson(
+        rawJson = rawJson,
+        query = query,
+        provider = ComicLookupProvider.WIKIPEDIA_FR,
+        languageIso = "fr",
+        comicKeywords = listOf("bande dessinée", "manga", "comic", "manhwa", "album", "série", "scénaris", "dessin", "roman graphique"),
+    )
+
+internal fun parseWikipediaEnJson(rawJson: String, query: String): List<ComicMetadataCandidate> =
+    parseWikipediaJson(
+        rawJson = rawJson,
+        query = query,
+        provider = ComicLookupProvider.WIKIPEDIA_EN,
+        languageIso = "en",
+        comicKeywords = listOf("comic", "graphic novel", "manga", "manhwa", "bande dessinée", "illustrated", "written by", "drawn by", "superhero"),
+    )
+
+private fun parseWikipediaJson(
+    rawJson: String,
+    query: String,
+    provider: ComicLookupProvider,
+    languageIso: String,
+    comicKeywords: List<String>,
+): List<ComicMetadataCandidate> {
     val root = runCatching { lookupJson.parseToJsonElement(rawJson).jsonObject }.getOrNull()
         ?: return emptyList()
     val pagesObj = (root["query"] as? JsonObject)?.get("pages") as? JsonObject ?: return emptyList()
     val queryLower = query.lowercase()
-    val comicKeywords = listOf("bande dessinée", "manga", "comic", "manhwa", "album", "série", "scénaris", "dessin", "roman graphique")
 
     return pagesObj.values
         .mapNotNull { it as? JsonObject }
@@ -533,15 +644,108 @@ internal fun parseWikipediaFrJson(rawJson: String, query: String): List<ComicMet
             if (!isRelevant) return@mapNotNull null
             val year = YEAR_REGEX.find(extract)?.value?.toIntOrNull()
             ComicMetadataCandidate(
-                provider = ComicLookupProvider.WIKIPEDIA_FR,
+                provider = provider,
                 title = title,
                 series = title,
                 year = year,
                 summary = extract,
                 isManga = "manga" in extractLower,
-                languageIso = "fr",
+                languageIso = languageIso,
             )
         }
+}
+
+// ---------------------------------------------------------------------------
+// Google Books JSON parser
+// ---------------------------------------------------------------------------
+
+internal fun parseGoogleBooksJson(rawJson: String): List<ComicMetadataCandidate> {
+    val root = runCatching { lookupJson.parseToJsonElement(rawJson).jsonObject }.getOrNull()
+        ?: return emptyList()
+    val items = root["items"] as? JsonArray ?: return emptyList()
+    return items.mapNotNull { itemEl ->
+        val vol = (itemEl as? JsonObject)?.get("volumeInfo") as? JsonObject ?: return@mapNotNull null
+        val title = cleanText(vol["title"]?.jsonPrimitive?.contentOrNull) ?: return@mapNotNull null
+        val writer = (vol["authors"] as? JsonArray)
+            ?.mapNotNull { cleanText(it.jsonPrimitive.contentOrNull, 100) }
+            ?.distinct()
+            ?.take(2)
+            ?.joinToString(", ")
+            ?.takeIf { it.isNotEmpty() }
+        val publisher = cleanText(vol["publisher"]?.jsonPrimitive?.contentOrNull, 100)
+        val year = vol["publishedDate"]?.jsonPrimitive?.contentOrNull
+            ?.let { YEAR_REGEX.find(it)?.value?.toIntOrNull() }
+        val genre = (vol["categories"] as? JsonArray)
+            ?.mapNotNull { cleanText(it.jsonPrimitive.contentOrNull, 40) }
+            ?.distinct()
+            ?.take(3)
+            ?.joinToString(", ")
+            ?.takeIf { it.isNotEmpty() }
+        val summary = cleanText(vol["description"]?.jsonPrimitive?.contentOrNull, maxChars = MAX_SUMMARY_CHARS)
+        val lang = cleanText(vol["language"]?.jsonPrimitive?.contentOrNull, 8)?.lowercase()
+        val combined = listOfNotNull(genre, title, summary).joinToString(" ").lowercase()
+        ComicMetadataCandidate(
+            provider = ComicLookupProvider.GOOGLE_BOOKS,
+            title = title,
+            writer = writer,
+            publisher = publisher,
+            year = year,
+            genre = genre,
+            summary = summary,
+            isManga = "manga" in combined,
+            languageIso = lang,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Jikan (MyAnimeList) JSON parser
+// ---------------------------------------------------------------------------
+
+internal fun parseJikanJson(rawJson: String): List<ComicMetadataCandidate> {
+    val root = runCatching { lookupJson.parseToJsonElement(rawJson).jsonObject }.getOrNull()
+        ?: return emptyList()
+    val data = root["data"] as? JsonArray ?: return emptyList()
+    return data.mapNotNull { itemEl ->
+        val obj = itemEl as? JsonObject ?: return@mapNotNull null
+        val title = cleanText(
+            obj["title_english"]?.jsonPrimitive?.contentOrNull
+                ?: obj["title"]?.jsonPrimitive?.contentOrNull,
+        ) ?: return@mapNotNull null
+        val authors = (obj["authors"] as? JsonArray)
+            ?.mapNotNull { authorEl ->
+                cleanText((authorEl as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull, 100)
+            }
+            ?.distinct()
+            .orEmpty()
+        val writer = authors.firstOrNull()
+        val penciller = authors.getOrNull(1)
+        val year = (obj["published"] as? JsonObject)
+            ?.get("prop")?.let { it as? JsonObject }
+            ?.get("from")?.let { it as? JsonObject }
+            ?.get("year")?.jsonPrimitive?.intOrNull
+        val genre = (obj["genres"] as? JsonArray)
+            ?.mapNotNull { g ->
+                cleanText((g as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull, 40)
+            }
+            ?.distinct()
+            ?.take(3)
+            ?.joinToString(", ")
+            ?.takeIf { it.isNotEmpty() }
+        val summary = cleanText(obj["synopsis"]?.jsonPrimitive?.contentOrNull, maxChars = MAX_SUMMARY_CHARS)
+        ComicMetadataCandidate(
+            provider = ComicLookupProvider.JIKAN,
+            title = title,
+            series = title,
+            writer = writer,
+            penciller = penciller,
+            year = year,
+            genre = genre,
+            summary = summary,
+            isManga = true,
+            languageIso = "en",
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------

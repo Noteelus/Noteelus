@@ -201,4 +201,88 @@ class ComicMetadataLookupServiceTest {
         assertEquals("03", results.first().issueNumber)
         assertEquals("Les trois vieillards du pays d'Aran", results.first().title)
     }
+
+    @Test
+    fun parsesGoogleBooksWikipediaEnAndJikanFallbacks() = runTest {
+        val gbJson = """
+            {
+              "items": [
+                {
+                  "volumeInfo": {
+                    "title": "Saga",
+                    "authors": ["Brian K. Vaughan", "Fiona Staples"],
+                    "publisher": "Image Comics",
+                    "publishedDate": "2012-10-10",
+                    "categories": ["Comics & Graphic Novels"],
+                    "description": "An epic space opera comic series.",
+                    "language": "en"
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val wikiEnJson = """
+            {
+              "query": {
+                "pages": {
+                  "42": {
+                    "index": 1,
+                    "title": "Saga (comics)",
+                    "extract": "Saga is an epic space opera comic book series created by writer Brian K. Vaughan and artist Fiona Staples, published in 2012."
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val jikanJson = """
+            {
+              "data": [
+                {
+                  "title": "Berserk",
+                  "title_english": "Berserk",
+                  "synopsis": "Guts, a former mercenary now known as the Black Swordsman, is out for revenge.",
+                  "authors": [{"name": "Miura, Kentarou"}],
+                  "genres": [{"name": "Action"}, {"name": "Fantasy"}],
+                  "published": {"prop": {"from": {"year": 1989}}}
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val gb = parseGoogleBooksJson(gbJson).single()
+        assertEquals(ComicLookupProvider.GOOGLE_BOOKS, gb.provider)
+        assertEquals("Saga", gb.title)
+        assertEquals("Brian K. Vaughan, Fiona Staples", gb.writer)
+        assertEquals("Image Comics", gb.publisher)
+        assertEquals(2012, gb.year)
+        assertEquals("An epic space opera comic series.", gb.summary)
+
+        val wikiEn = parseWikipediaEnJson(wikiEnJson, "Saga").single()
+        assertEquals(ComicLookupProvider.WIKIPEDIA_EN, wikiEn.provider)
+        assertEquals("en", wikiEn.languageIso)
+        assertEquals(2012, wikiEn.year)
+        assertTrue(wikiEn.summary?.contains("epic space opera comic book series") == true)
+
+        val jikan = parseJikanJson(jikanJson).single()
+        assertEquals(ComicLookupProvider.JIKAN, jikan.provider)
+        assertEquals("Berserk", jikan.title)
+        assertEquals("Miura, Kentarou", jikan.writer)
+        assertEquals("Action, Fantasy", jikan.genre)
+        assertEquals(1989, jikan.year)
+        assertTrue(jikan.isManga)
+
+        // End-to-end fallback triggered when French sources are empty.
+        val fetcher = FakeApiFetcher { req ->
+            when (req.host) {
+                "www.googleapis.com" -> NoteeApiFetch.Answer(gbJson)
+                "en.wikipedia.org" -> NoteeApiFetch.Answer(wikiEnJson)
+                "api.jikan.moe" -> NoteeApiFetch.Answer(jikanJson)
+                else -> NoteeApiFetch.Answer("""{"data":[],"query":{"pages":{}}}""")
+            }
+        }
+        val results = ComicMetadataLookupService(fetcher).searchFrench("Saga (T01-T09)")
+        assertTrue(results.any { it.provider == ComicLookupProvider.GOOGLE_BOOKS })
+        assertTrue(results.any { it.provider == ComicLookupProvider.WIKIPEDIA_EN })
+        assertTrue(results.any { it.provider == ComicLookupProvider.JIKAN })
+    }
 }

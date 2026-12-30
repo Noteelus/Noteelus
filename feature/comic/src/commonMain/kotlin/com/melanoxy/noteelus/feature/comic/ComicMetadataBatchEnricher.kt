@@ -19,13 +19,95 @@ internal data class ComicMetadataEnrichTarget(
     val leadItem: ComicLibraryItem,
 )
 
-internal fun comicMetadataCheckedKey(seriesName: String): String =
-    normalizeComicSearchText(cleanComicDisplayTitle(seriesName))
+private val LOOKUP_LEADING_NOISE_REGEX = Regex(
+    """^(?:\([^)]{1,16}\)\s*|\[[^\]]{1,24}]\s*|BD\s*[-–—]\s*|\d{1,2}\s*[-–—]\s+)""",
+    RegexOption.IGNORE_CASE,
+)
+private val LOOKUP_EXT_REGEX = Regex("""\.(cbz|cbr|cb7|cbt|pdf)$""", RegexOption.IGNORE_CASE)
+private val LOOKUP_SPACED_LETTERS_REGEX = Regex("""\b(?:[A-Za-z]\s+){3,}[A-Za-z]\b""")
+private val LOOKUP_BRACKET_BLOCK_REGEX = Regex("""\([^)]*\)|\[[^\]]*]|\{[^}]*}|\[[^}]*}""")
+private val LOOKUP_NOISE_TOKEN_IN_BRACKETS = Regex(
+    """\b(?:t\d+|tomes?|int[ée]grale|int|hs|hors[- ]s[ée]rie|comics?|bd|bdx|fr|vf|vostfr|eng|en|cbz|cbr|cb7|cbt|pdf|hd|uhd|pack|complet|dvd|collectif|partiel|panini|delcourt|urban|soleil|dargaud|dupuis|glenat|gl[ée]nat|kana|pika|ankama|humano[iï]des|r[ée]fl[ée]xions|marvel|dc|renaissance|ygg|ebdz|doom|slg)\b|\d{4}\s*(?:[-–—àa]\s*\d{4})?|#\d+|\d+\s*(?:tomes?|t|dvd|hs)\b|\b\d{1,3}\s*[-–—àa]\s*\d{1,3}\b""",
+    RegexOption.IGNORE_CASE,
+)
+private val LOOKUP_TRAILING_RANGE_REGEX = Regex(
+    """(?:\s*[-–—:,·]\s*|\s+)(?:(?:bd\s+)?(?:int[ée]grale|int|pack(?:\s+complet)?|one[- ]shot|hors[- ]s[ée]rie|hs|tomes?|tom|comics?|t|v\d+)\b.*|(?:t\.?\s*)?\d{1,3}\s*(?:[-–—àa]|et)\s*(?:t\.?\s*)?\d{1,3}\b.*|\d{1,3}\s*(?:tomes?|t|hs)\b.*|\+\s*.*|#\d+.*|(?:(?:\b(?:fr|vf|eng|cbz|cbr|cb7|cbt|pdf|hd|complet|collectif|panini|delcourt|urban\s*comics|soleil|les\s+humano[iï]des\s+associ[ée]s|r[ée]fl[ée]xions|lu\s+partiel)\b|&)\s*)+)$""",
+    RegexOption.IGNORE_CASE,
+)
+private val LOOKUP_MULTI_SPACE_REGEX = Regex("""\s+""")
+private val LOOKUP_DOT_SEP_REGEX = Regex("""\.+""")
+private val LOOKUP_ARTICLE_SUFFIX_REGEX = Regex("""^(.*?)\s*\(\s*(le|la|les|l'|une|un|the)\s*\)$""", RegexOption.IGNORE_CASE)
 
 /**
- * Selects one representative item per series that is missing either a synopsis or authors and
- * has not already been checked in [alreadyCheckedKeys], prioritizing favorite and recently read
- * series first.
+ * Aggressively strips torrent/pack/format/publisher/author-tag noise from a folder or series name
+ * so online metadata lookups and title matching succeed cleanly (e.g., `"Quetzalcoatl (T01-T07)"`
+ * -> `"Quetzalcoatl"`, `"(BDX) Blanche Neige Intégrale 3 Tomes (Triff-Celestini) FR"` -> `"Blanche Neige"`).
+ */
+internal fun cleanSeriesNameForLookup(raw: String): String {
+    var s = raw.trim()
+    if (s.isEmpty()) return ""
+    // Keep only the first segment if a Unicode fraction slash duplicated path text was embedded.
+    if ('⁄' in s) s = s.substringBefore('⁄').trim()
+    s = s.replace(LOOKUP_EXT_REGEX, "")
+        .replace('_', ' ')
+        .trim()
+    // Preserve trailing French/English article like "Amis de Spirou (Les)" -> "Les Amis de Spirou".
+    LOOKUP_ARTICLE_SUFFIX_REGEX.matchEntire(s)?.let { m ->
+        val base = m.groupValues[1].trim()
+        val art = m.groupValues[2].trim()
+        if (base.isNotEmpty()) {
+            s = if (art.endsWith("'")) "$art$base" else "$art $base"
+        }
+    }
+    // Collapse dot-separated names like "Aspen.[INTEGRALE].FR".
+    if (s.count { it == '.' } >= 2 && ' ' !in s) {
+        s = s.replace(LOOKUP_DOT_SEP_REGEX, " ")
+    }
+    // Remove leading noise tags like "(BDX) ", "BD- ", "1 - ".
+    repeat(3) {
+        val next = s.replace(LOOKUP_LEADING_NOISE_REGEX, "").trim()
+        if (next == s) return@repeat
+        s = next
+    }
+    // Collapse spaced-out uppercase titles like "B A T M A N & D R A C U L A".
+    s = LOOKUP_SPACED_LETTERS_REGEX.replace(s) { m -> m.value.replace(" ", "") }
+    // Drop bracketed segments that look like tags/ranges/years/publishers/authors.
+    // Keep short subtitle-like parentheticals only if they don't match noise and aren't trailing author tags.
+    s = LOOKUP_BRACKET_BLOCK_REGEX.replace(s) { m ->
+        val inner = m.value.drop(1).dropLast(1).trim()
+        val isAuthorLike = '-' in inner || ',' in inner || inner.split(' ').size in 1..3 && m.range.last >= s.length - 40
+        if (inner.isEmpty() ||
+            LOOKUP_NOISE_TOKEN_IN_BRACKETS.containsMatchIn(inner) ||
+            (m.value.startsWith('(') && isAuthorLike && !inner.equals("US", ignoreCase = true)) ||
+            m.value.startsWith('[') ||
+            m.value.startsWith('{')
+        ) {
+            " "
+        } else {
+            m.value
+        }
+    }
+    // Iteratively strip trailing noise segments separated by dash/space.
+    repeat(4) {
+        val trimmed = s.replace(LOOKUP_MULTI_SPACE_REGEX, " ").trim().trim('-', '–', '—', ':', ',', '·', '.', '/', '&')
+        val next = trimmed.replace(LOOKUP_TRAILING_RANGE_REGEX, "").trim().trim('-', '–', '—', ':', ',', '·', '.', '/', '&')
+        if (next == trimmed || next.length < 2) {
+            s = trimmed
+            return@repeat
+        }
+        s = next
+    }
+    val finalCleaned = s.replace(LOOKUP_MULTI_SPACE_REGEX, " ").trim().trim('-', '–', '—', ':', ',', '·', '.', '/', '&')
+    return finalCleaned.ifBlank { cleanComicDisplayTitle(raw) }
+}
+
+internal fun comicMetadataCheckedKey(seriesName: String): String =
+    normalizeComicSearchText(cleanSeriesNameForLookup(seriesName))
+
+/**
+ * Selects one representative item per series that lacks both a synopsis and complete
+ * author+publisher metadata, and has not already been checked in [alreadyCheckedKeys],
+ * prioritizing favorite and recently read series first.
  */
 internal fun selectSeriesNeedingMetadata(
     items: List<ComicLibraryItem>,
@@ -43,12 +125,13 @@ internal fun selectSeriesNeedingMetadata(
     val targets = ArrayList<RankedTarget>()
     for (group in groups) {
         val merged = group.mergedMetadata
-        val needsEnrich = merged?.summary.isNullOrBlank() || merged?.authorsLine.isNullOrBlank()
-        if (!needsEnrich) continue
+        val isAlreadyCovered = !merged?.summary.isNullOrBlank() ||
+            (!merged?.authorsLine.isNullOrBlank() && !merged.publisher.isNullOrBlank())
+        if (isAlreadyCovered) continue
         val checkedKey = comicMetadataCheckedKey(group.seriesName)
         if (checkedKey.isNotEmpty() && checkedKey in alreadyCheckedKeys) continue
         val lead = group.items.firstOrNull() ?: continue
-        val query = cleanComicDisplayTitle(group.seriesName).ifBlank { buildComicLookupQuery(lead) }
+        val query = cleanSeriesNameForLookup(group.seriesName).ifBlank { buildComicLookupQuery(lead) }
         if (query.isBlank()) continue
         targets += RankedTarget(
             isFavorite = group.isFavorite,
@@ -80,7 +163,7 @@ internal fun pickBestAutoMetadataCandidate(
     candidates: List<ComicMetadataCandidate>,
 ): ComicMetadataCandidate? {
     if (candidates.isEmpty()) return null
-    val normSeries = normalizeComicSearchText(cleanComicDisplayTitle(seriesName))
+    val normSeries = normalizeComicSearchText(cleanSeriesNameForLookup(seriesName))
     if (normSeries.isEmpty()) return null
     val queryTokens = normSeries.split(' ').filter { it.length >= 2 }
     if (queryTokens.isEmpty()) return null

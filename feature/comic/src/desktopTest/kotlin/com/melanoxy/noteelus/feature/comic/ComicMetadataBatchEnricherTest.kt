@@ -136,4 +136,38 @@ class ComicMetadataBatchEnricherTest {
         assertEquals("Aviation", merged.genre)
         assertEquals("Résumé trouvé en ligne.", merged.summary)
     }
+
+    @Test
+    fun cleansNoisyPackSeriesNamesAndMatchesCleanCandidate() {
+        assertEquals("Quetzalcoatl", cleanSeriesNameForLookup("Quetzalcoatl (T01-T07)"))
+        assertEquals("Blanche Neige", cleanSeriesNameForLookup("(BDX) Blanche Neige Intégrale 3 Tomes (Triff-Celestini) FR"))
+        assertEquals("TOUNGA", cleanSeriesNameForLookup("TOUNGA - 17 Tomes"))
+        assertEquals("Wolverine", cleanSeriesNameForLookup("Wolverine (#209 + 1HS)"))
+        assertEquals("Nancy in Hell", cleanSeriesNameForLookup("Nancy in Hell - Tomes 1 et 2 - ... [CBZ CBR PDF]"))
+        assertEquals("Les Amis de Spirou", cleanSeriesNameForLookup("Amis de Spirou (Les)"))
+        assertEquals("Aspen", cleanSeriesNameForLookup("Aspen.[INTEGRALE].FR"))
+        assertEquals("BATMAN & DRACULA", cleanSeriesNameForLookup("B A T M A N & D R A C U L A (Comics) - Intégrale - 3 Tomes - [1600}"))
+        assertEquals("Aryanne", cleanSeriesNameForLookup("Aryanne (INT-T01-T09) FR CBZ & PDF⁄Aryanne (INT-T01-T09)"))
+
+        val matched = pickBestAutoMetadataCandidate(
+            "Quetzalcoatl (T01-T07)",
+            listOf(
+                ComicMetadataCandidate(
+                    provider = ComicLookupProvider.WIKIPEDIA_FR,
+                    title = "Quetzalcoatl",
+                    series = "Quetzalcoatl",
+                    summary = "Série historique de Jean-Yves Mitton.",
+                ),
+            ),
+        )
+        assertNotNull(matched)
+        assertEquals("Quetzalcoatl", matched.title)
+
+        // Series with both author and publisher are treated as already covered.
+        val items = listOf(
+            comic("covered-1", "Covered T01.cbz", series = "Covered", writer = "Author", publisher = "Dargaud"),
+            comic("missing-pub", "MissingPub T01.cbz", series = "MissingPub", writer = "Author"),
+        )
+        assertEquals(listOf("MissingPub"), selectSeriesNeedingMetadata(items, "Standalone").map { it.seriesName })
+    }
 }

@@ -766,6 +766,9 @@ private fun ComicLookupCandidateCard(
         ComicLookupProvider.BNF -> Color(0xFF1E40AF)
         ComicLookupProvider.MANGADEX -> Color(0xFFC2410C)
         ComicLookupProvider.WIKIPEDIA_FR -> Color(0xFF374151)
+        ComicLookupProvider.WIKIPEDIA_EN -> Color(0xFF4B5563)
+        ComicLookupProvider.GOOGLE_BOOKS -> Color(0xFF0F766E)
+        ComicLookupProvider.JIKAN -> Color(0xFF7C3AED)
         ComicLookupProvider.OPEN_LIBRARY -> Color(0xFF065F46)
     }
     Column(
