@@ -14,6 +14,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.cValue
+import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperatingSystemVersion
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIApplication
@@ -28,6 +29,16 @@ import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
 import platform.UIKit.UIWindowScene
 import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
 
+private var fullScreenSystemBarHideCount = 0
+
+private fun postSystemBarsHiddenNotification(hidden: Boolean) {
+    NSNotificationCenter.defaultCenter.postNotificationName(
+        aName = "NoteelusSystemBarsHiddenChanged",
+        `object` = null,
+        userInfo = mapOf("hidden" to hidden),
+    )
+}
+
 // A layer of the screen itself, over everything it shows
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
 @Composable
@@ -40,10 +51,23 @@ actual fun NoteeFullWindow(
 ) {
     var savedOrientationMask by remember { mutableStateOf<UIInterfaceOrientationMask?>(null) }
     var orientationApplied by remember { mutableStateOf(false) }
+    var hidingSystemBars by remember { mutableStateOf(false) }
     val latestIsFullScreen by rememberUpdatedState(isFullScreen)
 
     LaunchedEffect(keepScreenOn) {
         UIApplication.sharedApplication.idleTimerDisabled = keepScreenOn
+    }
+
+    LaunchedEffect(isFullScreen) {
+        if (isFullScreen && !hidingSystemBars) {
+            hidingSystemBars = true
+            fullScreenSystemBarHideCount++
+            postSystemBarsHiddenNotification(true)
+        } else if (!isFullScreen && hidingSystemBars) {
+            hidingSystemBars = false
+            fullScreenSystemBarHideCount = (fullScreenSystemBarHideCount - 1).coerceAtLeast(0)
+            postSystemBarsHiddenNotification(fullScreenSystemBarHideCount > 0)
+        }
     }
 
     LaunchedEffect(isFullScreen, preferredOrientation) {
@@ -72,6 +96,11 @@ actual fun NoteeFullWindow(
 
     DisposableEffect(Unit) {
         onDispose {
+            if (hidingSystemBars) {
+                hidingSystemBars = false
+                fullScreenSystemBarHideCount = (fullScreenSystemBarHideCount - 1).coerceAtLeast(0)
+                postSystemBarsHiddenNotification(fullScreenSystemBarHideCount > 0)
+            }
             if (latestIsFullScreen) {
                 noteeFullScreenOrientationProbe?.invoke(false, MediaFullScreenOrientation.Unspecified)
             }
