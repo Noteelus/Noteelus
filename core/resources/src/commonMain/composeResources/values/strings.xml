@@ -2886,6 +2886,8 @@
     <string name="comic_library_series_continue">Continue (%1$s)</string>
     <string name="comic_library_series_start">Start reading</string>
     <string name="comic_library_series_volumes_heading">Volumes (%1$d)</string>
+    <string name="comic_library_series_total_pages">%1$s pages</string>
+    <string name="comic_library_volume_number">Volume %1$s</string>
     <string name="comic_library_summary_heading">Summary</string>
     <string name="comic_library_back_to_library">Library</string>
     <string name="comic_library_volumes_short">%1$d vol.</string>

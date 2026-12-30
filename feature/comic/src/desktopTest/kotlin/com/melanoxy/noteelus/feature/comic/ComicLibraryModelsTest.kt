@@ -300,6 +300,31 @@ class ComicLibraryModelsTest {
         assertEquals("ALIENS", rootUpdated.first().sortTitle)
     }
 
+    @Test
+    fun extractsYearSpanAndBuildsDeduplicatedVolumeCaptions() {
+        val t1 = comic("t1.cbz", "008 Apprenti espion T01 (Matsuena) (2021).cbz", currentPage = 209, pageCount = 209, isRead = true, lastReadAt = 10L)
+        val t11 = comic("t11.cbz", "008 Apprenti espion - T11.cbz", currentPage = 0, pageCount = 200, isRead = false, lastReadAt = 0L)
+        val t9 = comic("t9.cbz", "008 Apprenti espion T09 (Matsuena) (2023).cbz", currentPage = 0, pageCount = 200, isRead = false, lastReadAt = 0L)
+        val b2 = comic("b2.cbr", "Blacksad - T02 - Arctic-Nation.cbr", currentPage = 0, pageCount = 56, isRead = false, lastReadAt = 0L)
+        val e1 = comic("e1.cbz", "Elfes - T01 - Le Crystal des Elfes bleus.cbz", currentPage = 0, pageCount = 56, isRead = false, lastReadAt = 0L)
+
+        val fallback: (String) -> String = { "Tome $it" }
+
+        assertEquals(ComicVolumeCaption("Tome 1", 2021), buildSeriesVolumeCaption(t1, "008 Apprenti espion", fallback))
+        assertEquals(ComicVolumeCaption("Tome 11", null), buildSeriesVolumeCaption(t11, "008 Apprenti espion", fallback))
+        assertEquals(ComicVolumeCaption("Arctic-Nation", null), buildSeriesVolumeCaption(b2, "Blacksad", fallback))
+        assertEquals(ComicVolumeCaption("Le Crystal des Elfes bleus", null), buildSeriesVolumeCaption(e1, "Elfes", fallback))
+
+        val group = ComicSeriesGroup(
+            seriesName = "008 Apprenti espion",
+            isStandaloneBucket = false,
+            items = listOf(t1, t9, t11),
+        )
+        assertEquals(609, group.totalPageCount)
+        assertEquals("2021–2023", group.yearSpanLabel)
+        assertEquals("2\u202F251", formatGroupedInt(2251))
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

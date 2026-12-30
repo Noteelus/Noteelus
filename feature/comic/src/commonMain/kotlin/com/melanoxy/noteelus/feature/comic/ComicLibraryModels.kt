@@ -268,6 +268,17 @@ data class ComicSeriesGroup(
     val effectiveManga: Boolean get() = items.any { it.effectiveManga }
     val lastReadAt: Long get() = items.maxOfOrNull { it.lastReadAt } ?: 0L
     val latestUpdatedAtMillis: Long get() = items.maxOfOrNull { it.updatedAtMillis } ?: 0L
+    val totalPageCount: Int get() = items.sumOf { it.progress.pageCount.coerceAtLeast(0) }
+    val yearSpanLabel: String?
+        get() {
+            val years = items.mapNotNull {
+                it.effectiveMetadata?.year ?: extractYearFromComicTitle(it.effectiveTitle)
+            }
+            if (years.isEmpty()) return null
+            val min = years.min()
+            val max = years.max()
+            return if (min == max) "$min" else "$min–$max"
+        }
     val progressFraction: Float
         get() = when {
             items.isEmpty() -> 0f
@@ -308,15 +319,115 @@ private val SERIES_PATTERNS = listOf(
 private val TRAILING_FORMAT_PAREN_REGEX =
     Regex("""\s*\(\s*(?:cbz|cbr|cb7|cbt|pdf)(?:\s+[a-z0-9._-]+)?\s*\)\s*$""", RegexOption.IGNORE_CASE)
 
+private val PAREN_YEAR_REGEX = Regex("""\((\d{4})\)""")
+private val LEADING_ISSUE_MARKER_REGEX =
+    Regex("""^(?:tome|t\.?|vol\.?|volume|v\.?|ch\.?|chapitre|#|n°|no\.?)\s*0*\d+(?:\.\d+)?(?=\s|[-–—·•_:./|]|$)""", RegexOption.IGNORE_CASE)
+private val TRAILING_PAREN_META_REGEX = Regex("""\s*\([^()]{1,40}\)\s*$""")
+private val CAPTION_TRIM_CHARS = charArrayOf(' ', '-', '–', '—', '·', '•', '_', '.', ':', '/', '|')
+
 /**
  * Strips redundant trailing format tags like `(CBZ)` / `(CBT TAR...)` and dangling separators when
  * rendering inferred or fallback comic titles. Explicit manual overrides are never passed here.
  */
 fun cleanComicDisplayTitle(raw: String): String =
-    raw.trim(' ', '-', '–', '—', '·', '•', '_', '.', ':', '/', '|')
+    raw.trim(*CAPTION_TRIM_CHARS)
         .replace(TRAILING_FORMAT_PAREN_REGEX, "")
-        .trim(' ', '-', '–', '—', '·', '•', '_', '.', ':', '/', '|')
+        .trim(*CAPTION_TRIM_CHARS)
         .ifBlank { raw.trim() }
+
+/**
+ * Extracts a parenthesized 4-digit publication year (e.g. `(2021)`) from a comic title/filename.
+ */
+fun extractYearFromComicTitle(raw: String): Int? =
+    PAREN_YEAR_REGEX.findAll(raw)
+        .mapNotNull { it.groupValues[1].toIntOrNull() }
+        .filter { it in 1900..2099 }
+        .lastOrNull()
+
+/**
+ * Formats an integer >= 1000 with narrow non-breaking spaces (e.g. `2251` -> `"2\u202F251"`).
+ */
+fun formatGroupedInt(value: Int): String {
+    val negative = value < 0
+    val digits = if (negative) value.toLong().let { (-it).toString() } else value.toString()
+    if (digits.length <= 3) return if (negative) "-$digits" else digits
+    val sb = StringBuilder(digits.length + digits.length / 3 + if (negative) 1 else 0)
+    if (negative) sb.append('-')
+    val firstGroup = digits.length % 3
+    var i = 0
+    if (firstGroup > 0) {
+        sb.append(digits, 0, firstGroup)
+        i = firstGroup
+    }
+    while (i < digits.length) {
+        if (i > 0) sb.append('\u202F')
+        sb.append(digits, i, i + 3)
+        i += 3
+    }
+    return sb.toString()
+}
+
+data class ComicVolumeCaption(
+    val primaryTitle: String,
+    val year: Int?,
+)
+
+/**
+ * Builds a concise, de-duplicated caption for a volume tile inside a series detail view.
+ * Strips the repeated series name, leading issue token, and trailing parenthetical metadata tags
+ * while preserving meaningful subtitles (e.g. `"Arctic-Nation"`, `"Le Crystal des Elfes bleus"`).
+ */
+fun buildSeriesVolumeCaption(
+    item: ComicLibraryItem,
+    seriesName: String,
+    volumeFallback: (String) -> String,
+): ComicVolumeCaption {
+    val year = item.effectiveMetadata?.year ?: extractYearFromComicTitle(item.effectiveTitle)
+    val issueNumber = item.effectiveIssueNumber
+    val overrideTitle = item.progress.titleOverride?.trim()?.takeIf(String::isNotEmpty)
+    if (overrideTitle != null) {
+        val primary = if (issueNumber != null && overrideTitle.equals(seriesName.trim(), ignoreCase = true)) {
+            volumeFallback(issueNumber)
+        } else {
+            overrideTitle
+        }
+        return ComicVolumeCaption(primaryTitle = primary, year = year)
+    }
+
+    val cleanedFull = cleanComicDisplayTitle(item.effectiveTitle)
+    var candidate = cleanedFull
+    val cleanSeries = seriesName.trim(*CAPTION_TRIM_CHARS)
+    if (cleanSeries.isNotEmpty() && candidate.startsWith(cleanSeries, ignoreCase = true)) {
+        val after = candidate.substring(cleanSeries.length)
+        if (after.isEmpty() || after.first() in CAPTION_TRIM_CHARS) {
+            candidate = after.trim(*CAPTION_TRIM_CHARS)
+        }
+    }
+
+    val markerMatch = LEADING_ISSUE_MARKER_REGEX.find(candidate)
+    if (markerMatch != null) {
+        candidate = candidate.substring(markerMatch.range.last + 1).trim(*CAPTION_TRIM_CHARS)
+    } else if (!issueNumber.isNullOrBlank()) {
+        val bareIssueRegex = Regex("""^0*${Regex.escape(issueNumber)}(?=\s|[-–—·•_:./|]|$)""")
+        val bareMatch = bareIssueRegex.find(candidate)
+        if (bareMatch != null) {
+            candidate = candidate.substring(bareMatch.range.last + 1).trim(*CAPTION_TRIM_CHARS)
+        }
+    }
+
+    while (true) {
+        val stripped = candidate.replace(TRAILING_PAREN_META_REGEX, "").trim(*CAPTION_TRIM_CHARS)
+        if (stripped == candidate) break
+        candidate = stripped
+    }
+
+    val primary = when {
+        candidate.length >= 2 -> candidate
+        !issueNumber.isNullOrBlank() -> volumeFallback(issueNumber)
+        else -> cleanedFull
+    }
+    return ComicVolumeCaption(primaryTitle = primary, year = year)
+}
 
 /**
  * Best-effort series name + issue number extraction from common French/English BD/Manga filenames
@@ -874,6 +985,17 @@ data class ComicFolderNode(
     val isOfflineUnavailable: Boolean get() = items.all { it.isOfflineUnavailable }
     val lastReadAt: Long get() = items.maxOfOrNull { it.lastReadAt } ?: 0L
     val latestUpdatedAtMillis: Long get() = items.maxOfOrNull { it.updatedAtMillis } ?: 0L
+    val totalPageCount: Int get() = items.sumOf { it.progress.pageCount.coerceAtLeast(0) }
+    val yearSpanLabel: String?
+        get() {
+            val years = items.mapNotNull {
+                it.effectiveMetadata?.year ?: extractYearFromComicTitle(it.effectiveTitle)
+            }
+            if (years.isEmpty()) return null
+            val min = years.min()
+            val max = years.max()
+            return if (min == max) "$min" else "$min–$max"
+        }
     val progressFraction: Float
         get() = if (items.isEmpty()) 0f
         else (items.sumOf { it.progress.progressFraction.toDouble() } / items.size).toFloat().coerceIn(0f, 1f)

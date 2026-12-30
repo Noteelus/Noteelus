@@ -2881,6 +2881,8 @@
     <string name="comic_library_series_continue">Continuer (%1$s)</string>
     <string name="comic_library_series_start">Commencer la lecture</string>
     <string name="comic_library_series_volumes_heading">Tomes (%1$d)</string>
+    <string name="comic_library_series_total_pages">%1$s pages</string>
+    <string name="comic_library_volume_number">Tome %1$s</string>
     <string name="comic_library_summary_heading">Résumé</string>
     <string name="comic_library_back_to_library">Bibliothèque</string>
     <string name="comic_library_volumes_short">%1$d t.</string>
