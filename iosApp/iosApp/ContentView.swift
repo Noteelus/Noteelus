@@ -2,7 +2,7 @@ import UIKit
 import SwiftUI
 import ComposeApp
 
-private final class StatusBarControllingViewController: UIViewController {
+final class StatusBarControllingViewController: UIViewController {
     private let embedded = MainViewControllerKt.MainViewController()
     private var isStatusBarHiddenFlag = false
 
