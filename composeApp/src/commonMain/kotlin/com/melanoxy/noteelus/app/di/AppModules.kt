@@ -322,11 +322,20 @@ val repositoryModule = module {
             storage = get(),
             vault = get(),
             onAfterSync = {
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator>()?.syncDriveOnly()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.search.semantic.SemanticDriveSyncService>()?.syncAllAccounts()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.syncAllAccounts()
+                suspend fun runIsolated(block: suspend () -> Unit) {
+                    try {
+                        block()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Isolated so sibling post-sync services still run
+                    }
+                }
+                runIsolated { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests() }
+                runIsolated { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaSyncCoordinator>()?.syncDriveOnly() }
+                runIsolated { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.agenda.AgendaReminderService>()?.notifyDataChanged() }
+                runIsolated { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.search.semantic.SemanticDriveSyncService>()?.syncAllAccounts() }
+                runIsolated { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.syncAllAccounts() }
             },
             backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
             isFileActivelyPlaying = { name -> koinScope.getOrNullIfOpen<NoteeManager>()?.isPlaybackActiveFor(name) == true },

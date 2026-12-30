@@ -263,6 +263,16 @@ class DriveBackgroundSyncTest {
     }
 
     @Test
+    fun syncOnResumeInvokesOnAfterSyncWhenSynced() = runBlocking {
+        val drive = FakeDrive()
+        var afterSyncCalls = 0
+        val (sync, _, _) = createSync(drive, onAfterSync = { afterSyncCalls++ })
+
+        sync.syncOnResume()
+        assertEquals(1, afterSyncCalls)
+    }
+
+    @Test
     fun concurrentBackgroundFlushesDoNotLivelockInFinishFilesPasses() = runBlocking {
         val drive = FakeDrive()
         val storage = InMemoryFileStorageManager()

@@ -1,3 +1,8 @@
 package com.melanoxy.noteelus.core.common
 
-actual fun getAppVersion(): String = "1.0.324"
+import platform.Foundation.NSBundle
+
+actual fun getAppVersion(): String =
+    (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String)
+        ?.takeIf { it.isNotBlank() }
+        ?: "0.0.0"

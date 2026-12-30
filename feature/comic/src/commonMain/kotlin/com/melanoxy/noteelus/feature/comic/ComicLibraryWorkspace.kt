@@ -33,6 +33,7 @@ import com.melanoxy.noteelus.core.platform.UnsupportedComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.gallery_standalone_label
+import com.melanoxy.noteelus.data.drive.ComicDriveSyncService
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.openDriveAwareComicSession
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
@@ -167,6 +168,7 @@ fun ComicLibraryWorkspace(
     val comicStateRepository = remember(koin) { koin.getOrNull<ComicStateRepository>() }
     val vault = remember(koin) { koin.getOrNull<ContainerVault>() }
     val driveSync = remember(koin) { koin.getOrNull<DriveSync>() }
+    val comicDriveSync = remember(koin) { koin.getOrNull<ComicDriveSyncService>() }
     val storage = remember(koin) { koin.getOrNull<FileStorageManager>() }
     val externalAccess = remember(koin) {
         koin.getOrNull<ComicExternalFolderAccess>() ?: UnsupportedComicExternalFolderAccess
@@ -216,11 +218,16 @@ fun ComicLibraryWorkspace(
     val standaloneOriginLabel = stringResource(Res.string.gallery_standalone_label)
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(externalStore) {
+    LaunchedEffect(externalStore, comicDriveSync) {
         val store = externalStore ?: return@LaunchedEffect
         val shouldRefreshOnOpen = externalRefreshMode == ComicExternalRefreshMode.ON_OPEN ||
             externalRefreshMode == ComicExternalRefreshMode.ON_OPEN_AND_CLOSE
         store.ensureLoadedAndRefresh(autoRefresh = shouldRefreshOnOpen)
+        if (comicDriveSync != null) {
+            launch(IoDispatcher) {
+                runCatching { comicDriveSync.syncAllAccounts() }
+            }
+        }
     }
 
     DisposableEffect(externalStore) {
@@ -330,7 +337,7 @@ fun ComicLibraryWorkspace(
 
     ComicLibraryScreen(
         items = comicLibraryItems,
-        isLoading = isInitialLoading,
+        isLoading = isInitialLoading || (externalEntries.size > ASYNC_ITEMS_THRESHOLD && asyncSnapshot.items.isEmpty()),
         searchQuery = searchQuery,
         onSearchQueryChange = { searchQuery = it },
         loadCover = { item, widthPx ->

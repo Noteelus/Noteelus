@@ -3,15 +3,16 @@
 # /Applications or the Mac app.
 #
 #   tools/ios/build-ipa.sh sim [simulator name]   Debug build, installed and launched in the Simulator
-#   tools/ios/build-ipa.sh device                 installed on the connected iPad or iPhone, signed with
-#                                                 the free Personal Team (DEVICE=<name or id> picks one)
+#   tools/ios/build-ipa.sh device [--fast]      installed on the connected iPad or iPhone, signed with
+#                                                 the free Personal Team (DEVICE=<name or id> picks one;
+#                                                 --fast builds incremental Debug for rapid iteration)
 #   tools/ios/build-ipa.sh ipa                    unsigned .ipa in dist/, for SideStore or AltStore
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 usage() {
     echo "Usage: tools/ios/build-ipa.sh sim [simulator name]"
-    echo "       tools/ios/build-ipa.sh device      (DEVICE=<name or id> when several are connected)"
+    echo "       tools/ios/build-ipa.sh device [--fast]  (DEVICE=<name or id> when several are connected)"
     echo "       tools/ios/build-ipa.sh ipa"
 }
 
@@ -22,12 +23,21 @@ die() {
 
 mode="${1:-}"
 sim_name=""
+device_config="Release"
 case "$mode" in
     sim)
         [ "$#" -le 2 ] || { usage; echo "Quote a simulator name that has spaces."; exit 1; }
         sim_name="${2:-}"
         ;;
-    device|ipa) [ "$#" -eq 1 ] || { usage; exit 1; } ;;
+    device)
+        if [ "$#" -eq 2 ] && [ "$2" = "--fast" ]; then
+            device_config="Debug"
+        elif [ "$#" -ne 1 ]; then
+            usage
+            exit 1
+        fi
+        ;;
+    ipa) [ "$#" -eq 1 ] || { usage; exit 1; } ;;
     *) usage; exit 1 ;;
 esac
 
@@ -196,13 +206,13 @@ build_device() {
     local app bundle_id
     read_team_id
     find_device
-    app="$derived/Build/Products/Release-iphoneos/Noteelus.app"
+    app="$derived/Build/Products/${device_config}-iphoneos/Noteelus.app"
     rm -rf "$app"
-    echo "Building for \"$device_name\" (the first build takes a long time)"
+    echo "Building ($device_config) for \"$device_name\" (the first build takes a long time)"
     # Xcode's log repeats the team id: it is masked. pipefail keeps xcodebuild's failure
-    if ! run_xcodebuild -configuration Release -destination "platform=iOS,id=$device_udid" \
+    if ! run_xcodebuild -configuration "$device_config" -destination "platform=iOS,id=$device_udid" \
         -derivedDataPath "$derived" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
-        build 2>&1 | sed -l "s/$team/<team id>/g"; then
+        DEBUG_INFORMATION_FORMAT=dwarf build 2>&1 | sed -l "s/$team/<team id>/g"; then
         first_time_help
         die "The build failed. docs/IOS_INSTALL.md lists the usual signing errors."
     fi

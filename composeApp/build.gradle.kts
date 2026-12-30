@@ -131,6 +131,7 @@ kotlin {
         }
     }
 
+    val iosBackendThreads = providers.gradleProperty("noteelus.iosBackendThreads").orElse("4").get()
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -138,6 +139,10 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
+            freeCompilerArgs += listOf(
+                "-Xbackend-threads=$iosBackendThreads",
+                "-Xadd-light-debug=disable",
+            )
         }
     }
 

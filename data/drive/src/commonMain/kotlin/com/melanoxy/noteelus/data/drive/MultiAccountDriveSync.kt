@@ -187,6 +187,7 @@ class MultiAccountDriveSync(
         isFileActivelyPlaying = isFileActivelyPlaying,
         versionHistory = versionHistory,
         forceOnlineOnlyMedia = forceOnlineOnlyMedia,
+        onAutoSyncComplete = onAfterSync,
     )
 
     val primaryState: StateFlow<DriveSyncState> = primary.state
@@ -386,6 +387,7 @@ class MultiAccountDriveSync(
                         isFileActivelyPlaying = isFileActivelyPlaying,
                         versionHistory = versionHistory,
                         forceOnlineOnlyMedia = forceOnlineOnlyMedia,
+                        onAutoSyncComplete = onAfterSync,
                     )
                     val worker = Worker(sec.email, key, childAuth, workerScope, service)
                     workersMap[key] = worker
@@ -422,6 +424,9 @@ class MultiAccountDriveSync(
             workers.forEach { worker -> launch { worker.service.syncOnResume() } }
         }
         stateMutable.value = currentAggregateState(workers)
+        if (stateMutable.value is DriveSyncState.Synced) {
+            runCatching { onAfterSync?.invoke() }
+        }
         val stillPending = primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
         if (!stillPending) {
             backgroundSync.cancelPendingSync()

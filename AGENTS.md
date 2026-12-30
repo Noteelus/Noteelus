@@ -12,7 +12,7 @@
   2. `versionCode` and `versionName` in `androidApp/build.gradle.kts`
   3. `getAppVersion()` in `core/common/src/desktopMain/.../AppVersion.desktop.kt`
   4. `getAppVersion()` in `core/common/src/androidMain/.../AppVersion.android.kt`
-  5. `getAppVersion()` in `core/common/src/iosMain/.../AppVersion.ios.kt`
+  5. `getAppVersion()` in `core/common/src/iosMain/.../AppVersion.ios.kt` (reads `CFBundleShortVersionString` from `Info.plist` at runtime, so bumping `Info.plist` updates iOS automatically without invalidating `:core:common`)
   6. `getAppVersion()` in `core/common/src/wasmJsMain/.../AppVersion.wasmJs.kt`
   7. `CFBundleShortVersionString` and `CFBundleVersion` in `iosApp/iosApp/Info.plist`
 - **Single `.app` on macOS (no Spotlight duplicates):**

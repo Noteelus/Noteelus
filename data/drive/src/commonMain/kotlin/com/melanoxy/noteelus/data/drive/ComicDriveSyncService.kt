@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS_CATALOG
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveClient
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.decodeDeflateWire
 import com.melanoxy.noteelus.core.platform.encodeDeflateWire
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
@@ -60,9 +61,12 @@ class ComicDriveSyncService(
         val driveDao = database.driveDao()
 
         for ((accountKey, accountAuth) in signedInPairs) {
-            val rootFolderId = driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
-                ?: driveDao.accountRoot("")?.rootFolderId?.takeIf { it.isNotBlank() }
-                ?: continue
+            val rootFolderId = if (accountAuth === auth) {
+                driveDao.accountRoot("")?.rootFolderId?.takeIf { it.isNotBlank() }
+                    ?: driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
+            } else {
+                driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
+            } ?: continue
             val accountDrive = if (accountAuth === auth) drive else drive.withAuth(accountAuth)
             try {
                 val localItems = repository.exportPlainDtos()
@@ -125,8 +129,9 @@ class ComicDriveSyncService(
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (e: Exception) {
                     // Non-fatal: comic catalog anchoring never blocks notes or progress sync
+                    AppDiagnostics.recordError(tag = "ComicDriveSync", event = "catalog_sync_failed", throwable = e)
                 }
             }
         }

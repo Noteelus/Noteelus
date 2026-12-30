@@ -90,6 +90,7 @@ class DriveSyncService(
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
     private val versionHistory: NoteVersionHistoryStore? = storage?.let { NoteVersionHistoryStore(it) },
     private val forceOnlineOnlyMedia: Boolean = false,
+    private val onAutoSyncComplete: (suspend () -> Unit)? = null,
 ) : DriveSync {
 
     private enum class UnlockFilesWork { None, Background, Urgent }
@@ -449,7 +450,14 @@ class DriveSyncService(
                     }
                 }
             }
-            launch { auth.account.collect { syncNow() } }
+            launch {
+                auth.account.collect {
+                    syncNow()
+                    if (stateFlow.value is DriveSyncState.Synced) {
+                        runCatching { onAutoSyncComplete?.invoke() }
+                    }
+                }
+            }
             launch { accountDao.changes().drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } }
             // A sealed row's dates stay 0: the vault counts what it seals and writes
             vault?.let { vault -> launch { vault.sealedChanges.drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } } }
@@ -498,6 +506,9 @@ class DriveSyncService(
                     if (latest == null || clock.now() - latest >= every) {
                         syncNow()
                         lastPeriodicAttemptAt = clock.now()
+                        if (stateFlow.value is DriveSyncState.Synced) {
+                            runCatching { onAutoSyncComplete?.invoke() }
+                        }
                     }
                 }
             }
