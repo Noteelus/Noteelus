@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.322] - 2026-12-30
+- Visual-first Comic Series Detail view: full-bleed blurred hero banner with a proportional Continue button and inline progress pill, adaptive 3D cover grid by default with a `Grid | List` switcher, de-duplicated volume captions, and hover quick actions (favorite and edit metadata).
+- SideStore wireless iOS/iPadOS source: published `https://noteelus.github.io/ios/source.json` alongside an unsigned `.ipa` release asset for cable-free updates and renewals via SideStore or AltStore.
+
 ## [1.0.321] - 2026-12-30
 - Redesigned Comic Library UI: replaced flattened series tiles with a hierarchical folder browser (`Folders | All` toggle and clickable breadcrumbs) preserving full nested subfolder depth. Subfolders now appear as 3D collector boxsets with a sculpted folder-tab cutout and cover preview, multi-volume series render as 3D physical stacks of real covers, missing thumbnails use a clean flat matte placeholder with a larger open-book icon, and hover feedback uses a subtle 3D lift instead of rectangular Material ripples.
 - Configurable external folder auto-refresh: replaced the fixed 5-minute cooldown with a per-device refresh mode (`Manual`, `On open`, `On close`, or `Open & close`) in the External Folders dialog.
