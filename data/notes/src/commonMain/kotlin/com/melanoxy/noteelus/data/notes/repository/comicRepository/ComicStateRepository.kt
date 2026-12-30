@@ -247,7 +247,7 @@ class ComicStateRepository(
                 isRead = isRead,
                 currentPage = if (isRead && effectivePages > 0) effectivePages - 1 else if (!isRead) 0 else base.currentPage,
                 pageCount = effectivePages,
-                lastReadAt = if (isRead) now else base.lastReadAt,
+                lastReadAt = if (isRead) now else 0L,
                 updatedAt = now,
                 deletedAt = null,
             )

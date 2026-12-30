@@ -106,6 +106,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_search_hint
 import com.melanoxy.noteelus.core.resources.comic_library_sort_progress
 import com.melanoxy.noteelus.core.resources.comic_library_sort_recent
 import com.melanoxy.noteelus.core.resources.comic_library_sort_title
+import com.melanoxy.noteelus.core.resources.comic_library_sort_updated
 import com.melanoxy.noteelus.core.resources.comic_library_standalone_series
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
@@ -238,7 +239,8 @@ fun ComicLibraryScreen(
     }
     val cycleSort: () -> Unit = {
         val next = when (sortOrder) {
-            ComicLibrarySort.RECENT -> ComicLibrarySort.TITLE_AZ
+            ComicLibrarySort.RECENT -> ComicLibrarySort.UPDATED
+            ComicLibrarySort.UPDATED -> ComicLibrarySort.TITLE_AZ
             ComicLibrarySort.TITLE_AZ -> ComicLibrarySort.PROGRESS
             ComicLibrarySort.PROGRESS -> ComicLibrarySort.RECENT
         }
@@ -532,6 +534,7 @@ fun ComicLibraryScreen(
                         val sortLabel = stringResource(
                             when (sortOrder) {
                                 ComicLibrarySort.RECENT -> Res.string.comic_library_sort_recent
+                                ComicLibrarySort.UPDATED -> Res.string.comic_library_sort_updated
                                 ComicLibrarySort.TITLE_AZ -> Res.string.comic_library_sort_title
                                 ComicLibrarySort.PROGRESS -> Res.string.comic_library_sort_progress
                             },

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -45,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +71,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -78,7 +80,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
@@ -95,6 +96,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ExternalLink
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Minimize
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Refresh
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
@@ -122,6 +124,7 @@ import com.melanoxy.noteelus.core.resources.comic_fit_width
 import com.melanoxy.noteelus.core.resources.comic_goto_page
 import com.melanoxy.noteelus.core.resources.comic_grid_toggle
 import com.melanoxy.noteelus.core.resources.comic_info_title
+import com.melanoxy.noteelus.core.resources.comic_library_mark_unread
 import com.melanoxy.noteelus.core.resources.comic_loupe_toggle
 import com.melanoxy.noteelus.core.resources.comic_mode_double
 import com.melanoxy.noteelus.core.resources.comic_mode_single
@@ -170,6 +173,7 @@ fun ComicReaderOverlay(
         offsetOverride: Int?,
     ) -> Unit = { _, _, _, _, _, _ -> },
     onOpenExternal: (() -> Unit)? = null,
+    onResetProgress: (() -> Unit)? = null,
     onInsertImageIntoNote: ((ImageBitmap, normalizedCrop: Rect?) -> Unit)? = null,
     onCopyPageImage: ((ImageBitmap) -> Unit)? = null,
     onSavePageImage: ((ImageBitmap, suggestedName: String) -> Unit)? = null,
@@ -469,6 +473,7 @@ fun ComicReaderOverlay(
                 canAnyNoteAction = canAnyNoteAction,
                 onToggleFullScreen = onToggleFullScreen,
                 onOpenExternal = onOpenExternal,
+                onResetProgress = onResetProgress,
                 previousIssueTitle = previousIssueTitle,
                 nextIssueTitle = nextIssueTitle,
                 onOpenPreviousIssue = onOpenPreviousIssue,
@@ -838,6 +843,7 @@ private fun ComicTopHudBar(
     canAnyNoteAction: Boolean,
     onToggleFullScreen: (() -> Unit)?,
     onOpenExternal: (() -> Unit)?,
+    onResetProgress: (() -> Unit)?,
     previousIssueTitle: String?,
     nextIssueTitle: String?,
     onOpenPreviousIssue: (() -> Unit)?,
@@ -858,6 +864,7 @@ private fun ComicTopHudBar(
         val prevVolumeLabel = stringResource(Res.string.comic_prev_volume)
         val nextVolumeLabel = stringResource(Res.string.comic_next_volume)
         val openExternalLabel = stringResource(Res.string.comic_open_external)
+        val resetProgressLabel = stringResource(Res.string.comic_library_mark_unread)
         val fullScreenLabel = stringResource(
             if (isFullScreen) Res.string.composition_large_exit_fullscreen else Res.string.composition_large_fullscreen,
         )
@@ -991,6 +998,15 @@ private fun ComicTopHudBar(
                                             label = nextVolumeLabel,
                                             icon = ActionbarIconPack.ChevronRight,
                                             onClick = { onActivity(); onOpenNextIssue() },
+                                        ),
+                                    )
+                                }
+                                if (onResetProgress != null) {
+                                    add(
+                                        NoteeMenuEntry.Action(
+                                            label = resetProgressLabel,
+                                            icon = ActionbarIconPack.Refresh,
+                                            onClick = { onActivity(); onResetProgress() },
                                         ),
                                     )
                                 }
@@ -1232,6 +1248,16 @@ private fun ComicTopHudBar(
                     buttonSize = 32.dp,
                     onClick = { onActivity(); controller.togglePopover(ComicReaderPopover.COMIC_INFO) },
                 )
+                if (onResetProgress != null && controller.currentPageIndex > 0) {
+                    HudIconButton(
+                        icon = ActionbarIconPack.Refresh,
+                        label = Res.string.comic_library_mark_unread,
+                        active = false,
+                        isLightBackdrop = isLightBackdrop,
+                        buttonSize = 32.dp,
+                        onClick = { onActivity(); onResetProgress() },
+                    )
+                }
                 if (onOpenExternal != null) {
                     HudIconButton(
                         icon = ActionbarIconPack.ExternalLink,
@@ -1279,52 +1305,7 @@ private fun ComicBottomHudBar(
     val inactiveTrack = if (isLightBackdrop) Color.Black.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.22f)
     val gotoDesc = stringResource(Res.string.comic_goto_page)
 
-    @Composable
-    fun scrubberPreviewOverlay() {
-        if (scrubberDraggingIndex != null) {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val frac = if (total > 1) scrubberDraggingIndex.toFloat() / (total - 1).toFloat() else 0f
-                val density = LocalDensity.current
-                val bubbleW = with(density) { 82.dp.toPx() }
-                val barW = with(density) { maxWidth.toPx() }
-                val xPx = (frac * (barW - bubbleW)).coerceIn(0f, (barW - bubbleW).coerceAtLeast(0f))
-                Column(
-                    modifier = Modifier
-                        .offset { IntOffset(xPx.roundToInt(), with(density) { (-122).dp.roundToPx() }) }
-                        .width(82.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xF2181A22))
-                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                        .padding(5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 70.dp, height = 94.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF232630)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val img = scrubberPreview
-                        if (img != null) {
-                            Image(
-                                bitmap = img.picture,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                    Text(
-                        text = "${scrubberDraggingIndex + 1} / $total",
-                        color = Color.White,
-                        style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                    )
-                }
-            }
-        }
-    }
+    var scrubberBarWidthPx by remember { mutableIntStateOf(0) }
 
     if (isCompact) {
         Column(
@@ -1340,8 +1321,11 @@ private fun ComicBottomHudBar(
             }
 
             // Island 1: Full-width Page Scrubber Island
-            Box(modifier = Modifier.fillMaxWidth()) {
-                scrubberPreviewOverlay()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { scrubberBarWidthPx = it.width },
+            ) {
                 ComicFloatingIsland(
                     isLightBackdrop = isLightBackdrop,
                     shape = RoundedCornerShape(16.dp),
@@ -1404,6 +1388,14 @@ private fun ComicBottomHudBar(
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
+                }
+                if (scrubberDraggingIndex != null) {
+                    ScrubberPreviewBubble(
+                        scrubberDraggingIndex = scrubberDraggingIndex,
+                        total = total,
+                        scrubberPreview = scrubberPreview,
+                        barWidthPx = scrubberBarWidthPx,
+                    )
                 }
             }
 
@@ -1494,8 +1486,12 @@ private fun ComicBottomHudBar(
                 modifier = Modifier.widthIn(max = 820.dp),
             )
         }
-        Box(modifier = Modifier.widthIn(max = 660.dp).fillMaxWidth()) {
-            scrubberPreviewOverlay()
+        Box(
+            modifier = Modifier
+                .widthIn(max = 660.dp)
+                .fillMaxWidth()
+                .onSizeChanged { scrubberBarWidthPx = it.width },
+        ) {
             ComicFloatingIsland(
                 isLightBackdrop = isLightBackdrop,
                 shape = RoundedCornerShape(16.dp),
@@ -1566,7 +1562,67 @@ private fun ComicBottomHudBar(
                     )
                 }
             }
+            if (scrubberDraggingIndex != null) {
+                ScrubberPreviewBubble(
+                    scrubberDraggingIndex = scrubberDraggingIndex,
+                    total = total,
+                    scrubberPreview = scrubberPreview,
+                    barWidthPx = scrubberBarWidthPx,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun ScrubberPreviewBubble(
+    scrubberDraggingIndex: Int,
+    total: Int,
+    scrubberPreview: ComicPageImage?,
+    barWidthPx: Int,
+) {
+    val frac = if (total > 1) scrubberDraggingIndex.toFloat() / (total - 1).toFloat() else 0f
+    Column(
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val xPx = (frac * (barWidthPx - placeable.width).coerceAtLeast(0)).roundToInt()
+                val gapPx = 10.dp.roundToPx()
+                // Report zero layout size so showing/hiding the bubble never shifts the scrubber bar.
+                layout(0, 0) {
+                    placeable.placeRelative(x = xPx, y = -placeable.height - gapPx)
+                }
+            }
+            .width(82.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xF2181A22))
+            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+            .padding(5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 70.dp, height = 94.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color(0xFF232630)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val img = scrubberPreview
+            if (img != null) {
+                Image(
+                    bitmap = img.picture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Text(
+            text = "${scrubberDraggingIndex + 1} / $total",
+            color = Color.White,
+            style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+        )
     }
 }
 

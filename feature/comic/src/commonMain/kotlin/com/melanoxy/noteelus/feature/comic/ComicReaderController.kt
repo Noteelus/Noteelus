@@ -284,6 +284,7 @@ class ComicReaderController(
             goToSpread(next, scrollToBottom = false)
             return true
         }
+        emitProgress()
         return false
     }
 
@@ -323,6 +324,7 @@ class ComicReaderController(
         preferences?.saveLayoutMode(mode)
         resetViewTransform()
         loadVisiblePages()
+        emitProgress()
     }
 
     fun toggleDoublePage() {
@@ -463,7 +465,11 @@ class ComicReaderController(
     private fun emitProgress() {
         val total = pageCount
         if (total <= 0) return
-        val maxVisible = currentSpread?.lastPageIndex ?: currentPageIndex
+        val maxVisible = if (layoutMode == ComicLayoutMode.WEBTOON) {
+            currentPageIndex
+        } else {
+            currentSpread?.lastPageIndex ?: currentPageIndex
+        }
         val isRead = maxVisible >= total - 1
         onProgressChanged(
             currentPageIndex,

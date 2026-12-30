@@ -2876,6 +2876,7 @@
     <string name="comic_library_sort_recent">Recentes</string>
     <string name="comic_library_sort_title">A–Z</string>
     <string name="comic_library_sort_progress">Progresso</string>
+    <string name="comic_library_sort_updated">Adicionados</string>
     <string name="comic_library_series_continue">Continuar (%1$s)</string>
     <string name="comic_library_series_start">Começar leitura</string>
     <string name="comic_library_series_volumes_heading">Volumes (%1$d)</string>

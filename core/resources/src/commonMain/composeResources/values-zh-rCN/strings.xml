@@ -2845,6 +2845,7 @@
     <string name="comic_library_sort_recent">最近</string>
     <string name="comic_library_sort_title">A–Z</string>
     <string name="comic_library_sort_progress">进度</string>
+    <string name="comic_library_sort_updated">最近添加</string>
     <string name="comic_library_series_continue">继续阅读 (%1$s)</string>
     <string name="comic_library_series_start">开始阅读</string>
     <string name="comic_library_series_volumes_heading">卷 (%1$d)</string>

@@ -87,6 +87,7 @@ private fun buildLibraryWorkspaceSnapshot(
             coverPosterPath = comicPosterPaths[file.storedName],
             progress = comicCardProgressOf(saved),
             lastReadAt = saved?.lastReadAt ?: 0L,
+            updatedAtMillis = file.addedAtMillis,
         )
     }
 
@@ -119,6 +120,7 @@ private fun buildLibraryWorkspaceSnapshot(
             coverPosterPath = externalCoverPaths[entry.key],
             progress = progress,
             lastReadAt = saved?.lastReadAt ?: 0L,
+            updatedAtMillis = entry.lastModifiedMillis,
             comicInfo = meta,
             isExternal = true,
             externalSourceId = entry.sourceId,
@@ -546,6 +548,20 @@ fun ComicLibraryWorkspace(
                             scope.launch {
                                 runCatching { fileOpener.open(currentItem.path) }
                             }
+                        }
+                    } else null,
+                    onResetProgress = if (comicStateRepository != null) {
+                        {
+                            scope.launch {
+                                comicStateRepository.markRead(
+                                    storedName = currentItem.storedName,
+                                    isRead = false,
+                                    pageCount = currentItem.progress.pageCount,
+                                    sealedContainerUuid = currentItem.sealedContainerUuid,
+                                )
+                            }
+                            comicFullScreen = false
+                            activeComicPlaylist = null
                         }
                     } else null,
                     previousIssueTitle = prevItem?.effectiveTitle,

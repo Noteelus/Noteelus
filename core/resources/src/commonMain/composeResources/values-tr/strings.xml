@@ -2876,6 +2876,7 @@
     <string name="comic_library_sort_recent">Son okunan</string>
     <string name="comic_library_sort_title">A–Z</string>
     <string name="comic_library_sort_progress">İlerleme</string>
+    <string name="comic_library_sort_updated">Son eklenenler</string>
     <string name="comic_library_series_continue">Devam et (%1$s)</string>
     <string name="comic_library_series_start">Okumaya başla</string>
     <string name="comic_library_series_volumes_heading">Ciltler (%1$d)</string>

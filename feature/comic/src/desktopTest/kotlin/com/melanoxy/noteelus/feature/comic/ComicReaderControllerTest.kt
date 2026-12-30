@@ -116,6 +116,46 @@ class ComicReaderControllerTest {
     }
 
     @Test
+    fun reachingEndAutoMarksReadInSingleDoubleAndWebtoonModes() = runTest {
+        val prefs = ComicReaderPreferences(InMemoryDeviceSettings())
+        var lastRead = false
+        val controller = ComicReaderController(
+            scope = this,
+            preferences = prefs,
+            onProgressChanged = { _, _, isRead, _, _, _ -> lastRead = isRead },
+        )
+        // 5 pages: cover [0], spreads [1,2], [3,4]
+        controller.attachSession(FakeComicSession(pageCount = 5, manga = ComicMangaMode.NO))
+        testScheduler.advanceUntilIdle()
+
+        // Single mode via stepForward to final page
+        controller.setLayout(ComicLayoutMode.SINGLE)
+        controller.goToPage(3)
+        assertFalse(lastRead)
+        assertTrue(controller.stepForward())
+        assertTrue(lastRead)
+        // Advancing past end still keeps isRead = true
+        assertFalse(controller.stepForward())
+        assertTrue(lastRead)
+
+        // Switching to DOUBLE_SMART on penultimate page (spread [3,4]) immediately marks read
+        controller.goToPage(3)
+        assertFalse(lastRead)
+        controller.setLayout(ComicLayoutMode.DOUBLE_SMART)
+        assertTrue(lastRead)
+
+        // Webtoon mode marks read when last page becomes visible
+        controller.setLayout(ComicLayoutMode.WEBTOON)
+        controller.goToPage(0)
+        assertFalse(lastRead)
+        controller.onWebtoonPageVisible(4)
+        assertTrue(lastRead)
+
+        controller.close()
+        testScheduler.advanceUntilIdle()
+    }
+
+    @Test
     fun decideComicSwipeDirectionHandlesDistanceFlickVerticalAndJitter() {
         val threshold = 48f
         val flickDelta = 12f

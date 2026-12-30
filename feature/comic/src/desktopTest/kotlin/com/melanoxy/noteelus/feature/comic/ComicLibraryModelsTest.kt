@@ -217,6 +217,19 @@ class ComicLibraryModelsTest {
         assertEquals("Arctica", rankedGroups.first().seriesName)
     }
 
+    @Test
+    fun sortsItemsAndSeriesByRecentlyAddedOrUpdated() {
+        val oldReadRecently = comic("a.cbz", "Alpha - T01.cbz", 10, 40, false, lastReadAt = 900L).copy(updatedAtMillis = 100L)
+        val newest = comic("b.cbz", "Beta - T01.cbz", 0, 40, false, lastReadAt = 0L).copy(updatedAtMillis = 500L)
+        val mid = comic("g.cbz", "Gamma - T01.cbz", 0, 40, false, lastReadAt = 50L).copy(updatedAtMillis = 300L)
+        val items = listOf(oldReadRecently, newest, mid)
+
+        assertEquals(listOf("b.cbz", "g.cbz", "a.cbz"), sortComicItems(items, ComicLibrarySort.UPDATED).map { it.storedName })
+
+        val groups = groupComicsIntoSeries(items, standaloneLabel = "Albums seuls")
+        assertEquals(listOf("Beta", "Gamma", "Alpha"), sortComicSeriesGroups(groups, ComicLibrarySort.UPDATED).map { it.seriesName })
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

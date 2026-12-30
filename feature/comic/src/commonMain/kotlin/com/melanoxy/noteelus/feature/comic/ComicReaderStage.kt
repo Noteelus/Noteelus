@@ -604,8 +604,12 @@ private fun ComicWebtoonStage(
     val cache = controller.pageCache ?: return
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = controller.currentPageIndex)
 
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex }
+    LaunchedEffect(listState, session.pageCount) {
+        snapshotFlow {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+            val reachedEnd = !listState.canScrollForward && lastVisible != null && lastVisible >= session.pageCount - 1
+            if (reachedEnd) session.pageCount - 1 else listState.firstVisibleItemIndex
+        }
             .distinctUntilChanged()
             .collect { idx ->
                 controller.onWebtoonPageVisible(idx)

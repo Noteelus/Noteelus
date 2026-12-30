@@ -2938,6 +2938,7 @@
     <string name="comic_library_sort_recent">Недавние</string>
     <string name="comic_library_sort_title">А–Я</string>
     <string name="comic_library_sort_progress">Прогресс</string>
+    <string name="comic_library_sort_updated">Недавно добавленные</string>
     <string name="comic_library_series_continue">Продолжить (%1$s)</string>
     <string name="comic_library_series_start">Начать чтение</string>
     <string name="comic_library_series_volumes_heading">Тома (%1$d)</string>

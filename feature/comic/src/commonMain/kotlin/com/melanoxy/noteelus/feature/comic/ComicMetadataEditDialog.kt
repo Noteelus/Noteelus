@@ -386,13 +386,26 @@ internal fun ComicMetadataEditDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = { onToggleRead(!item.progress.isRead) }) {
-                        Text(
-                            text = stringResource(
-                                if (item.progress.isRead) Res.string.comic_library_mark_unread else Res.string.comic_library_mark_read,
-                            ),
-                            color = colors.accent,
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (item.progress.isRead || item.progress.currentPage > 0) {
+                            TextButton(onClick = { onToggleRead(false) }) {
+                                Text(
+                                    text = stringResource(Res.string.comic_library_mark_unread),
+                                    color = if (item.progress.isRead) colors.accent else colors.textMuted,
+                                )
+                            }
+                        }
+                        if (!item.progress.isRead) {
+                            TextButton(onClick = { onToggleRead(true) }) {
+                                Text(
+                                    text = stringResource(Res.string.comic_library_mark_read),
+                                    color = colors.accent,
+                                )
+                            }
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onOpenNote != null) {

@@ -79,6 +79,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_search_hint
 import com.melanoxy.noteelus.core.resources.comic_library_sort_progress
 import com.melanoxy.noteelus.core.resources.comic_library_sort_recent
 import com.melanoxy.noteelus.core.resources.comic_library_sort_title
+import com.melanoxy.noteelus.core.resources.comic_library_sort_updated
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
 import com.melanoxy.noteelus.core.resources.comic_library_view_series
@@ -477,6 +478,7 @@ private fun ComicActionsIslandContent(
     val sortLabel = stringResource(
         when (sortOrder) {
             ComicLibrarySort.RECENT -> Res.string.comic_library_sort_recent
+            ComicLibrarySort.UPDATED -> Res.string.comic_library_sort_updated
             ComicLibrarySort.TITLE_AZ -> Res.string.comic_library_sort_title
             ComicLibrarySort.PROGRESS -> Res.string.comic_library_sort_progress
         },

@@ -25,6 +25,7 @@ enum class ComicLibraryDisplayLayout {
 
 enum class ComicLibrarySort {
     RECENT,
+    UPDATED,
     TITLE_AZ,
     PROGRESS,
 }
@@ -52,6 +53,7 @@ data class ComicLibraryItem(
     val coverPosterPath: String?,
     val progress: ComicCardProgress,
     val lastReadAt: Long = 0L,
+    val updatedAtMillis: Long = 0L,
     val comicInfo: ComicBookMetadata? = null,
     val isExternal: Boolean = false,
     val externalSourceId: String? = null,
@@ -265,6 +267,7 @@ data class ComicSeriesGroup(
     val isExternal: Boolean get() = items.any { it.isExternal }
     val effectiveManga: Boolean get() = items.any { it.effectiveManga }
     val lastReadAt: Long get() = items.maxOfOrNull { it.lastReadAt } ?: 0L
+    val latestUpdatedAtMillis: Long get() = items.maxOfOrNull { it.updatedAtMillis } ?: 0L
     val progressFraction: Float
         get() = when {
             items.isEmpty() -> 0f
@@ -759,6 +762,12 @@ private fun compareComicSeriesGroups(
             else ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
         }
     }
+    ComicLibrarySort.UPDATED -> {
+        val cmpUpdated = b.latestUpdatedAtMillis.compareTo(a.latestUpdatedAtMillis)
+        if (cmpUpdated != 0) cmpUpdated
+        else if (a.isStandaloneBucket != b.isStandaloneBucket) if (a.isStandaloneBucket) 1 else -1
+        else ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
+    }
     ComicLibrarySort.TITLE_AZ -> {
         if (a.isStandaloneBucket != b.isStandaloneBucket) if (a.isStandaloneBucket) 1 else -1
         else ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
@@ -808,6 +817,11 @@ private fun compareComicItems(
             if (cmpFav != 0) cmpFav
             else ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
         }
+    }
+    ComicLibrarySort.UPDATED -> {
+        val cmpUpdated = b.updatedAtMillis.compareTo(a.updatedAtMillis)
+        if (cmpUpdated != 0) cmpUpdated
+        else ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
     }
     ComicLibrarySort.TITLE_AZ -> ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
     ComicLibrarySort.PROGRESS -> {
