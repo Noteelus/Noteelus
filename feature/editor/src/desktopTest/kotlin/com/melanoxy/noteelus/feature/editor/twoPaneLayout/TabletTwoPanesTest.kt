@@ -272,13 +272,15 @@ class TabletTwoPanesTest {
         tablet.assertShows(TabletView.Both)
         assertEquals(TabletView.Both, settings.view(isLandscape = true))
 
-        // From the note alone, it goes back to the note alone, in its card beside the tab
+        // From the note alone, it goes back to the note alone, with symmetric margin and the
+        // show-both action in the top-right header dots instead of a left-edge tab
         tablet.scene.clickTag(TabletDotNoteAloneTag)
         tablet.scene.clickTag(TabletDotFullScreenTag)
         tablet.scene.clickTag(TabletDotFullScreenTag)
         tablet.assertShows(TabletView.Rendered)
-        assertEquals(20f, note().left, 0.5f)
-        assertTrue(tablet.scene.isShown(TabletHandleShowBothTag))
+        assertEquals(TabletPaneMargin.value, note().left, 0.5f)
+        val showBothBounds = checkNotNull(tablet.scene.fullBoundsOf(tagged(TabletHandleShowBothTag)))
+        assertTrue(showBothBounds.center.x > WIDE - 160f && showBothBounds.center.y < 60f, "show-both dot at $showBothBounds")
     }
 
     // Turned while the note is edge to edge, the window keeps it so, and leaving the full screen
