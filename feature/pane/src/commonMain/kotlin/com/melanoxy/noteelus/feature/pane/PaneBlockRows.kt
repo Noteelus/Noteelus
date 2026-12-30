@@ -392,11 +392,11 @@ internal fun PaneHandle(
     }
 }
 
-// Six dots, with a light background while lit
+// Six dots in the accent color, with a soft tint while lit
 @Composable
 internal fun PaneHandleDots(isLit: Boolean, modifier: Modifier = Modifier) {
-    val background by animateColorAsState(if (isLit) Notee.colors.insetBg else Color.Transparent)
-    val dots by animateColorAsState(if (isLit) Notee.colors.textMuted else Notee.colors.textHint)
+    val background by animateColorAsState(if (isLit) Notee.colors.accent.copy(alpha = 0.14f) else Color.Transparent)
+    val dots = Notee.colors.accent
     // Smaller than a block's, so that the handles of lines one under the other stay apart
     Box(
         modifier = modifier.size(width = 10.dp, height = 16.dp).clip(RoundedCornerShape(CornerShapeMinSize)).background(background),
@@ -411,10 +411,10 @@ internal fun PaneHandleDots(isLit: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-// The grip of the whole block: a thin bar along its rows, thicker and darker while lit
+// The grip of the whole block: a thin bar along its rows in the accent color, thicker and brighter while lit
 @Composable
 private fun BoxScope.PaneGripBar(isLit: Boolean) {
-    val color by animateColorAsState(if (isLit) Notee.colors.textMuted else Notee.colors.textHint.copy(alpha = 0.8f))
+    val color by animateColorAsState(if (isLit) Notee.colors.accent else Notee.colors.accent.copy(alpha = 0.55f))
     Box(
         Modifier
             .align(Alignment.Center)

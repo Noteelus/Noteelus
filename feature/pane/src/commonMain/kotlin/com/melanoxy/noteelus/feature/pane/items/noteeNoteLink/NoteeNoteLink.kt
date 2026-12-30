@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +34,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.ToolbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.core.designsystem.icons.toolbariconpack.NoteLink
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.MediumPadding
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -59,8 +65,9 @@ data class NoteeNoteLinkUiState(
 
 data class NoteeNoteLinkWarning(val text: StringResource, val args: List<String> = emptyList())
 
-// A chip « ↗ Budget 2027 », set in the pane like a file chip. A tap opens the other note; in the
-// Corbeille or away from this device, the chip is greyed and says so
+// A note-shortcut chip, set in the pane like a file chip, with the note-link icon (or lock when
+// locked). A tap opens the other note; in the Corbeille or away from this device, the chip is
+// greyed and says so
 @Composable
 fun NoteeNoteLink(
     modifier: Modifier = Modifier,
@@ -100,12 +107,11 @@ fun NoteeNoteLink(
                 .padding(horizontal = MediumPadding + 2.dp, vertical = MediumPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "↗",
-                style = NoteeStyle().copy(
-                    color = if (isAway) Notee.colors.textFaded else Notee.colors.accent,
-                    fontWeight = FontWeight.Bold
-                )
+            Icon(
+                imageVector = if (uiState.state == NoteeNoteLinkState.Locked) ActionbarIconPack.Lock else ToolbarIconPack.NoteLink,
+                contentDescription = null,
+                tint = if (isAway) Notee.colors.textFaded else Notee.colors.accent,
+                modifier = Modifier.size(16.dp),
             )
             Text(
                 modifier = Modifier.padding(start = MediumPadding).weight(1f, fill = false),

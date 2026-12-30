@@ -1103,11 +1103,11 @@ private fun BoxScope.PaneBlockHandles(
     ) { isLit -> PaneBlockDots(isLit) }
 }
 
-// The six dots of a block's one handle, on a light background while lit
+// The six dots of a block's one handle, in the accent color with a soft tint while lit
 @Composable
 private fun BoxScope.PaneBlockDots(isLit: Boolean) {
-    val background by animateColorAsState(if (isLit) Notee.colors.insetBg else Color.Transparent)
-    val dots by animateColorAsState(if (isLit) Notee.colors.textMuted else Notee.colors.textHint)
+    val background by animateColorAsState(if (isLit) Notee.colors.accent.copy(alpha = 0.14f) else Color.Transparent)
+    val dots = Notee.colors.accent
     Box(Modifier.matchParentSize().clip(RoundedCornerShape(CornerShapeMinSize)).background(background), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(width = 8.dp, height = 12.dp)) {
             val radius = 1.25.dp.toPx()
