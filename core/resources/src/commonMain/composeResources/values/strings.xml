@@ -2869,6 +2869,7 @@
     <string name="comic_metadata_batch_missing">%1$d series missing summary or authors (BnF, Wikipédia FR, MangaDex, Open Library)</string>
     <string name="comic_metadata_batch_complete">All series already have metadata.</string>
     <string name="comic_metadata_batch_reset">Retry all</string>
+    <string name="comic_metadata_batch_auto_toggle">Automatically enrich on open</string>
     <string name="comic_semantic_section_title">Comic semantic search</string>
     <string name="comic_semantic_section_hint">Indexes story, themes, and art style locally to find similar comics.</string>
     <string name="comic_semantic_status_counts">%1$d text · %2$d visual series indexed</string>

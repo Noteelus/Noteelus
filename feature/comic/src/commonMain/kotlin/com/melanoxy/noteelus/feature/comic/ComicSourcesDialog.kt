@@ -75,6 +75,7 @@ import com.melanoxy.noteelus.core.resources.comic_duplicates_review
 import com.melanoxy.noteelus.core.resources.comic_duplicates_section_title
 import com.melanoxy.noteelus.core.resources.comic_duplicates_summary
 import com.melanoxy.noteelus.core.resources.comic_library_done
+import com.melanoxy.noteelus.core.resources.comic_metadata_batch_auto_toggle
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_complete
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_done
 import com.melanoxy.noteelus.core.resources.comic_metadata_batch_missing
@@ -147,6 +148,8 @@ internal fun ComicSourcesDialog(
     missingMetadataSeriesCount: Int = 0,
     checkedMetadataSeriesCount: Int = 0,
     metadataBatchProgress: ComicMetadataBatchProgress? = null,
+    autoMetadataEnrich: Boolean = false,
+    onToggleAutoMetadataEnrich: ((Boolean) -> Unit)? = null,
     onStartMetadataEnrich: (() -> Unit)? = null,
     onStopMetadataEnrich: (() -> Unit)? = null,
     onResetCheckedMetadata: (() -> Unit)? = null,
@@ -513,6 +516,31 @@ internal fun ComicSourcesDialog(
                                         style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                                     )
                                 }
+                            }
+                        }
+                        if (onToggleAutoMetadataEnrich != null) {
+                            HorizontalDivider(color = colors.dividerSoft)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .toggleable(
+                                        value = autoMetadataEnrich,
+                                        role = Role.Switch,
+                                        onValueChange = onToggleAutoMetadataEnrich,
+                                    )
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_metadata_batch_auto_toggle),
+                                    color = colors.text,
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                SettingsSwitch(checked = autoMetadataEnrich)
                             }
                         }
                     }

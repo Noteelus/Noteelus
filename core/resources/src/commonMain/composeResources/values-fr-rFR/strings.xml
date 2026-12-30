@@ -2864,6 +2864,7 @@
     <string name="comic_metadata_batch_missing">%1$d séries sans résumé ni auteurs (BnF, Wikipédia FR, MangaDex, Open Library)</string>
     <string name="comic_metadata_batch_complete">Toutes les séries ont déjà des métadonnées.</string>
     <string name="comic_metadata_batch_reset">Tout réessayer</string>
+    <string name="comic_metadata_batch_auto_toggle">Compléter automatiquement à l’ouverture</string>
     <string name="comic_semantic_section_title">Recherche sémantique BD</string>
     <string name="comic_semantic_section_hint">Indexe l’histoire, les thèmes et le style de dessin en local pour trouver des BD proches.</string>
     <string name="comic_semantic_status_counts">%1$d séries (texte) · %2$d visuels indexés</string>

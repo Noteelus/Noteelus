@@ -20,6 +20,7 @@ private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismi
 private const val KEY_LIBRARY_CONTINUE_IGNORED = "comic.library.continue_ignored"
 private const val KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES = "comic.library.semantic_interior_pages"
 private const val KEY_LIBRARY_METADATA_CHECKED_SERIES = "comic.library.metadata_checked_series"
+private const val KEY_LIBRARY_METADATA_AUTO_ENRICH = "comic.library.metadata_auto_enrich"
 private const val MAX_METADATA_CHECKED_SERIES = 10_000
 private const val MAX_CONTINUE_DISMISSED_ENTRIES = 200
 private const val MAX_CONTINUE_IGNORED_ENTRIES = 500
@@ -204,6 +205,12 @@ class ComicReaderPreferences(
             .joinToString("\n")
         settings.setString(KEY_LIBRARY_METADATA_CHECKED_SERIES, bounded)
     }
+
+    fun loadAutoMetadataEnrich(): Boolean =
+        settings.boolean(KEY_LIBRARY_METADATA_AUTO_ENRICH) ?: false
+
+    fun saveAutoMetadataEnrich(enabled: Boolean) =
+        settings.setBoolean(KEY_LIBRARY_METADATA_AUTO_ENRICH, enabled)
 
     fun loadLocalExternalPage(key: String): Int =
         settings.int(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key))?.coerceAtLeast(0) ?: 0

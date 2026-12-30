@@ -272,6 +272,9 @@ fun ComicLibraryWorkspace(
     var checkedMetadataSeries by remember(preferences) {
         mutableStateOf(preferences?.loadMetadataCheckedSeries().orEmpty())
     }
+    var autoMetadataEnrich by remember(preferences) {
+        mutableStateOf(preferences?.loadAutoMetadataEnrich() ?: false)
+    }
     DisposableEffect(Unit) {
         onDispose {
             metadataBatchJob?.cancel()
@@ -831,6 +834,15 @@ fun ComicLibraryWorkspace(
         metadataBatchProgress = metadataBatchProgress?.copy(isRunning = false)
     }
 
+    LaunchedEffect(autoMetadataEnrich, workspaceIsLoading, indexingProgress == null, externalEntries.size) {
+        if (!autoMetadataEnrich || workspaceIsLoading || indexingProgress != null) return@LaunchedEffect
+        if (comicLibraryItems.isEmpty() || metadataBatchProgress?.isRunning == true) return@LaunchedEffect
+        val pending = selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)
+        if (pending.isNotEmpty()) {
+            startMetadataEnrich?.invoke()
+        }
+    }
+
     if (sourcesDialogOpen) {
         ComicSourcesDialog(
             sources = externalSources,
@@ -885,6 +897,11 @@ fun ComicLibraryWorkspace(
             missingMetadataSeriesCount = missingMetadataTargets.size,
             checkedMetadataSeriesCount = checkedMetadataSeries.size,
             metadataBatchProgress = metadataBatchProgress,
+            autoMetadataEnrich = autoMetadataEnrich,
+            onToggleAutoMetadataEnrich = { next ->
+                autoMetadataEnrich = next
+                preferences?.saveAutoMetadataEnrich(next)
+            },
             onStartMetadataEnrich = startMetadataEnrich,
             onStopMetadataEnrich = stopMetadataEnrich,
             onResetCheckedMetadata = resetCheckedMetadataSeries,

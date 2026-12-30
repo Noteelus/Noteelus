@@ -27,11 +27,11 @@ private val LOOKUP_EXT_REGEX = Regex("""\.(cbz|cbr|cb7|cbt|pdf)$""", RegexOption
 private val LOOKUP_SPACED_LETTERS_REGEX = Regex("""\b(?:[A-Za-z]\s+){3,}[A-Za-z]\b""")
 private val LOOKUP_BRACKET_BLOCK_REGEX = Regex("""\([^)]*\)|\[[^\]]*]|\{[^}]*}|\[[^}]*}""")
 private val LOOKUP_NOISE_TOKEN_IN_BRACKETS = Regex(
-    """\b(?:t\d+|tomes?|int[ée]grale|int|hs|hors[- ]s[ée]rie|comics?|bd|bdx|fr|vf|vostfr|eng|en|cbz|cbr|cb7|cbt|pdf|hd|uhd|pack|complet|dvd|collectif|partiel|panini|delcourt|urban|soleil|dargaud|dupuis|glenat|gl[ée]nat|kana|pika|ankama|humano[iï]des|r[ée]fl[ée]xions|marvel|dc|renaissance|ygg|ebdz|doom|slg)\b|\d{4}\s*(?:[-–—àa]\s*\d{4})?|#\d+|\d+\s*(?:tomes?|t|dvd|hs)\b|\b\d{1,3}\s*[-–—àa]\s*\d{1,3}\b""",
+    """\b(?:t\d+|tomes?|int[ée]grale|int|hs|hors[- ]s[ée]rie|comics?|bd|bdx|fr|vf|vostfr|eng|en|cbz|cbr|cb7|cbt|pdf|hd|uhd|pack|complet|dvd|collectif|partiel|manque|panini|delcourt|urban|soleil|dargaud|dupuis|glenat|gl[ée]nat|kana|pika|ankama|humano[iï]des|r[ée]fl[ée]xions|marvel|dc|renaissance|ygg|ebdz|doom|slg)\b|\d{4}\s*(?:[-–—àa]\s*\d{4})?|#\d+|\d+\s*(?:tomes?|t|dvd|hs)\b|\b\d{1,3}\s*[-–—àa]\s*\d{1,3}\b""",
     RegexOption.IGNORE_CASE,
 )
 private val LOOKUP_TRAILING_RANGE_REGEX = Regex(
-    """(?:\s*[-–—:,·]\s*|\s+)(?:(?:bd\s+)?(?:l['’]\s*)?(?:int[ée]grales?|int|version\s+int[ée]grale|pack(?:\s+complet)?|one[- ]shot|hors[- ]s[ée]rie|hs|tomes?|tom|volumes?|vol\.?|part\s+\d+|comics?|t|v\d+|black\s+label|edition\s+original|2[èe]me\s+edition|\d+(?:[èe]me|er|e)\s+[ée]dition)\b.*|(?:t\.?\s*)?\d{1,3}\s*(?:[-–—àa]|et)\s*(?:t\.?\s*)?\d{1,3}\b.*|\d{1,3}\s*(?:tomes?|t|hs)\b.*|\d{3,4}x\d{3,4}\b.*|\+\s*.*|#\d+.*|(?:(?:\b(?:fr|vf|vo|eng|cbz|cbr|cb7|cbt|pdf|hd|bd|lu|complet|collectif|panini|delcourt|urban\s*comics|soleil|gl[ée]nat|dargaud|dupuis|les\s+humano[iï]des\s+associ[ée]s|r[ée]fl[ée]xions|lu\s+partiel)\b|&)\s*)+)$""",
+    """(?:\s*[-–—:,·]\s*|\s+)(?:(?:bd\s+)?(?:l['’]\s*)?(?:int[ée]grales?|int|version\s+int[ée]grale|pack(?:\s+complet)?|one[- ]shot|hors[- ]s[ée]rie|hs|tomes?|tom|volumes?|vol\.?|part\s+\d+|comics?|t|v\d+|black\s+label|edition\s+original|2[èe]me\s+edition|\d+(?:[èe]me|er|e)\s+[ée]dition|num[ée]ros?[- ]bdfr|origins)\b.*|(?:t\.?\s*)?\d{1,3}\s*(?:[-–—àa]|et)\s*(?:t\.?\s*)?\d{1,3}\b.*|\d{1,3}\s*(?:tomes?|t|hs|num[ée]ros?)\b.*|\d{3,4}x\d{3,4}\b.*|\+\s*.*|#\d+.*|(?:(?:\b(?:fr|vf|vo|eng|cbz|cbr|cb7|cbt|pdf|hd|bd|lu|complet|collectif|panini|delcourt|urban\s*comics|soleil|gl[ée]nat|dargaud|dupuis|les\s+humano[iï]des\s+associ[ée]s|r[ée]fl[ée]xions|lu\s+partiel)\b|&)\s*)+)$""",
     RegexOption.IGNORE_CASE,
 )
 private val LOOKUP_MULTI_SPACE_REGEX = Regex("""\s+""")
@@ -164,14 +164,30 @@ internal fun selectSeriesNeedingMetadata(
         val target: ComicMetadataEnrichTarget,
     )
 
+    val coveredCleanedKeys = HashSet<String>()
+    for (group in groups) {
+        val merged = group.mergedMetadata
+        val isAlreadyCovered = !merged?.summary.isNullOrBlank() ||
+            (!merged?.authorsLine.isNullOrBlank() && !merged.publisher.isNullOrBlank())
+        if (isAlreadyCovered) {
+            val key = comicMetadataCheckedKey(group.seriesName)
+            if (key.isNotEmpty()) coveredCleanedKeys += key
+        }
+    }
+
     val targets = ArrayList<RankedTarget>()
+    val seenTargetKeys = HashSet<String>()
     for (group in groups) {
         val merged = group.mergedMetadata
         val isAlreadyCovered = !merged?.summary.isNullOrBlank() ||
             (!merged?.authorsLine.isNullOrBlank() && !merged.publisher.isNullOrBlank())
         if (isAlreadyCovered) continue
         val checkedKey = comicMetadataCheckedKey(group.seriesName)
-        if (checkedKey.isNotEmpty() && checkedKey in alreadyCheckedKeys) continue
+        if (checkedKey.isNotEmpty()) {
+            if (checkedKey in coveredCleanedKeys) continue
+            if (checkedKey in alreadyCheckedKeys) continue
+            if (!seenTargetKeys.add(checkedKey)) continue
+        }
         val lead = group.items.firstOrNull() ?: continue
         val query = cleanSeriesNameForLookup(group.seriesName).ifBlank { buildComicLookupQuery(lead) }
         if (query.isBlank()) continue

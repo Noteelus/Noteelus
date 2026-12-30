@@ -174,5 +174,17 @@ class ComicMetadataBatchEnricherTest {
             comic("missing-pub", "MissingPub T01.cbz", series = "MissingPub", writer = "Author"),
         )
         assertEquals(listOf("MissingPub"), selectSeriesNeedingMetadata(items, "Standalone").map { it.seriesName })
+
+        // Cross-group deduplication and already-covered cleaned-key skip.
+        assertEquals("Hulk", cleanSeriesNameForLookup("Hulk V6"))
+        val variantItems = listOf(
+            comic("sp-cov", "Spirou T01.cbz", series = "SPIROU ET FANTASIO", summary = "Classique franco-belge."),
+            comic("sp-int", "Spirou Int T01.cbz", series = "Spirou et Fantasio (Intégrale Dupuis)"),
+            comic("g1", "Gaston T01.cbz", series = "Gaston (2018)"),
+            comic("g2", "Gaston R T01.cbz", series = "Gaston (Rombaldi)"),
+        )
+        val dedupedTargets = selectSeriesNeedingMetadata(variantItems, "Standalone")
+        assertEquals(1, dedupedTargets.size)
+        assertEquals("Gaston", dedupedTargets.single().query)
     }
 }
