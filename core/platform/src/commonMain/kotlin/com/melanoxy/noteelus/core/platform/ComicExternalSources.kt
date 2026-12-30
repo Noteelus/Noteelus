@@ -249,6 +249,13 @@ interface ComicExternalFolderAccess {
         keys: List<String>,
         readCoverBytes: suspend (key: String) -> ByteArray?,
     ): Boolean = false
+
+    val canDeleteFiles: Boolean get() = false
+
+    suspend fun deleteFile(
+        entry: ComicExternalFileEntry,
+        source: ComicExternalSource,
+    ): Boolean = false
 }
 
 object UnsupportedComicExternalFolderAccess : ComicExternalFolderAccess {

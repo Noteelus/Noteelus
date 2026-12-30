@@ -273,6 +273,8 @@ class ComicExternalLibraryStore(
 
     val isSupported: Boolean get() = access.isSupported
 
+    val canDeleteExternalFiles: Boolean get() = access.canDeleteFiles
+
     fun formatDisplayPath(source: ComicExternalSource): String = access.formatDisplayPath(source)
 
     suspend fun loadCached(force: Boolean = false) = mutex.withLock {
@@ -498,6 +500,45 @@ class ComicExternalLibraryStore(
 
     fun launchRemoveFolder(sourceId: String) {
         scope?.launch(IoDispatcher) { removeFolder(sourceId) }
+    }
+
+    suspend fun deleteDuplicateEntries(targets: List<ComicExternalIndexEntry>): Int {
+        if (targets.isEmpty() || !access.canDeleteFiles) return 0
+        var deletedCount = 0
+        var catalogChanged = false
+        mutex.withLock {
+            loadCachedLocked()
+            val sourcesById = localSources.associateBy { it.id }
+            val deletedIds = HashSet<Pair<String, String>>()
+            for (target in targets) {
+                if (target.uriOrPath.isBlank()) continue
+                val source = sourcesById[target.sourceId] ?: continue
+                if (!source.isAccessible) continue
+                val ok = runCatching { access.deleteFile(target.toFileEntry(), source) }.getOrDefault(false)
+                if (ok) {
+                    deletedIds += target.sourceId to target.relativePath
+                }
+            }
+            if (deletedIds.isNotEmpty()) {
+                val nextEntries = localEntries.filterNot { (it.sourceId to it.relativePath) in deletedIds }
+                val countsBySource = nextEntries.groupingBy { it.sourceId }.eachCount()
+                val nextSources = localSources.map { src ->
+                    val nextCount = countsBySource[src.id] ?: 0
+                    if (nextCount != src.itemCount) src.copy(itemCount = nextCount) else src
+                }
+                localEntries = nextEntries
+                localSources = nextSources
+                localCatalogDirty = true
+                syncedCatalogHash = null
+                writeSourcesToDisk(nextSources)
+                writeIndexToDisk(nextEntries)
+                publishCombinedStateLocked()
+                deletedCount = deletedIds.size
+                catalogChanged = true
+            }
+        }
+        if (catalogChanged) onCatalogChanged?.invoke()
+        return deletedCount
     }
 
     suspend fun addFolder(): ComicExternalSource? {

@@ -2887,4 +2887,21 @@
     <string name="comic_library_summary_heading">Résumé</string>
     <string name="comic_library_back_to_library">Bibliothèque</string>
     <string name="comic_library_volumes_short">%1$d t.</string>
+    <string name="comic_duplicates_section_title">Doublons</string>
+    <string name="comic_duplicates_none">Aucun doublon détecté</string>
+    <string name="comic_duplicates_summary">%1$d groupes · %2$s récupérables</string>
+    <string name="comic_duplicates_review">Examiner</string>
+    <string name="comic_duplicates_dialog_title">Doublons détectés</string>
+    <string name="comic_duplicates_dialog_subtitle">Choisissez la copie à conserver. Les fichiers supprimés sont déplacés dans la Corbeille.</string>
+    <string name="comic_duplicates_filter_all">Tous (%1$d)</string>
+    <string name="comic_duplicates_filter_exact">Exacts (%1$d)</string>
+    <string name="comic_duplicates_filter_similar">Format / HD (%1$d)</string>
+    <string name="comic_duplicates_badge_exact">Exact</string>
+    <string name="comic_duplicates_badge_similar">Format / HD</string>
+    <string name="comic_duplicates_keep">Garder</string>
+    <string name="comic_duplicates_delete_action">Supprimer %1$d (%2$s)</string>
+    <string name="comic_duplicates_confirm_action">Confirmer la suppression</string>
+    <string name="comic_duplicates_cancel">Annuler</string>
+    <string name="comic_duplicates_deleted_ok">%1$d doublons supprimés.</string>
+    <string name="comic_duplicates_readonly_hint">La suppression de fichiers est disponible sur ordinateur. Consultez les chemins ci-dessous pour nettoyer manuellement.</string>
 </resources>

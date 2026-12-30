@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,6 +64,10 @@ import com.melanoxy.noteelus.core.resources.comic_backup_import_invalid
 import com.melanoxy.noteelus.core.resources.comic_backup_import_ok
 import com.melanoxy.noteelus.core.resources.comic_backup_section_hint
 import com.melanoxy.noteelus.core.resources.comic_backup_section_title
+import com.melanoxy.noteelus.core.resources.comic_duplicates_none
+import com.melanoxy.noteelus.core.resources.comic_duplicates_review
+import com.melanoxy.noteelus.core.resources.comic_duplicates_section_title
+import com.melanoxy.noteelus.core.resources.comic_duplicates_summary
 import com.melanoxy.noteelus.core.resources.comic_library_done
 import com.melanoxy.noteelus.core.resources.comic_sources_add_folder
 import com.melanoxy.noteelus.core.resources.comic_sources_cloud_catalog_subtitle
@@ -103,6 +108,8 @@ internal fun ComicSourcesDialog(
     onRemoveSource: (sourceId: String) -> Unit,
     onExportBackup: (suspend () -> Boolean)? = null,
     onImportBackup: (suspend () -> ComicBackupImportResult)? = null,
+    duplicateSummary: ComicDuplicateScanSummary = ComicDuplicateScanSummary(),
+    onOpenDuplicates: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -280,6 +287,59 @@ internal fun ComicSourcesDialog(
                                     ),
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            if (onOpenDuplicates != null) {
+                val dupShape = RoundedCornerShape(10.dp)
+                val hasDups = duplicateSummary.groups.isNotEmpty()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(dupShape)
+                        .background(colors.insetBg)
+                        .border(1.dp, if (hasDups) colors.accent.copy(alpha = 0.40f) else colors.cardBorder, dupShape)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.comic_duplicates_section_title),
+                            color = colors.text,
+                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                        )
+                        Text(
+                            text = if (hasDups) {
+                                stringResource(
+                                    Res.string.comic_duplicates_summary,
+                                    duplicateSummary.groups.size,
+                                    formatComicBytes(duplicateSummary.totalReclaimableBytes),
+                                )
+                            } else {
+                                stringResource(Res.string.comic_duplicates_none)
+                            },
+                            color = if (hasDups) colors.accent else colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
+                        )
+                    }
+                    if (hasDups) {
+                        OutlinedButton(
+                            onClick = onOpenDuplicates,
+                            shape = RoundedCornerShape(CornerShapeInSize),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_duplicates_review),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                            )
                         }
                     }
                 }

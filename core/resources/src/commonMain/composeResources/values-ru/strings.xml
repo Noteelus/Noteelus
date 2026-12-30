@@ -2951,4 +2951,21 @@
     <string name="comic_library_summary_heading">Описание</string>
     <string name="comic_library_back_to_library">Библиотека</string>
     <string name="comic_library_volumes_short">%1$d т.</string>
+    <string name="comic_duplicates_section_title">Дубликаты</string>
+    <string name="comic_duplicates_none">Дубликаты не найдены</string>
+    <string name="comic_duplicates_summary">%1$d групп · %2$s можно освободить</string>
+    <string name="comic_duplicates_review">Просмотреть</string>
+    <string name="comic_duplicates_dialog_title">Дубликаты комиксов</string>
+    <string name="comic_duplicates_dialog_subtitle">Выберите копию для сохранения. Удалённые файлы перемещаются в Корзину.</string>
+    <string name="comic_duplicates_filter_all">Все (%1$d)</string>
+    <string name="comic_duplicates_filter_exact">Точные (%1$d)</string>
+    <string name="comic_duplicates_filter_similar">Формат / HD (%1$d)</string>
+    <string name="comic_duplicates_badge_exact">Точный</string>
+    <string name="comic_duplicates_badge_similar">Формат / HD</string>
+    <string name="comic_duplicates_keep">Оставить</string>
+    <string name="comic_duplicates_delete_action">Удалить %1$d (%2$s)</string>
+    <string name="comic_duplicates_confirm_action">Подтвердить удаление</string>
+    <string name="comic_duplicates_cancel">Отмена</string>
+    <string name="comic_duplicates_deleted_ok">Удалено дубликатов: %1$d.</string>
+    <string name="comic_duplicates_readonly_hint">Удаление файлов доступно только на компьютере. Проверьте пути ниже для ручной очистки.</string>
 </resources>

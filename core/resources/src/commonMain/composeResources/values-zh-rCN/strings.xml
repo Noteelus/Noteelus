@@ -2858,4 +2858,21 @@
     <string name="comic_library_summary_heading">简介</string>
     <string name="comic_library_back_to_library">漫画库</string>
     <string name="comic_library_volumes_short">%1$d 卷</string>
+    <string name="comic_duplicates_section_title">重复项</string>
+    <string name="comic_duplicates_none">未检测到重复项</string>
+    <string name="comic_duplicates_summary">%1$d 组 · 可释放 %2$s</string>
+    <string name="comic_duplicates_review">查看</string>
+    <string name="comic_duplicates_dialog_title">重复漫画</string>
+    <string name="comic_duplicates_dialog_subtitle">选择要保留的副本。支持时，删除的文件会移至废纸篓。</string>
+    <string name="comic_duplicates_filter_all">全部 (%1$d)</string>
+    <string name="comic_duplicates_filter_exact">完全相同 (%1$d)</string>
+    <string name="comic_duplicates_filter_similar">格式 / HD (%1$d)</string>
+    <string name="comic_duplicates_badge_exact">完全相同</string>
+    <string name="comic_duplicates_badge_similar">格式 / HD</string>
+    <string name="comic_duplicates_keep">保留</string>
+    <string name="comic_duplicates_delete_action">删除 %1$d 项 (%2$s)</string>
+    <string name="comic_duplicates_confirm_action">确认删除</string>
+    <string name="comic_duplicates_cancel">取消</string>
+    <string name="comic_duplicates_deleted_ok">已移除 %1$d 个重复文件。</string>
+    <string name="comic_duplicates_readonly_hint">仅桌面端支持删除文件。请查看下方路径手动清理。</string>
 </resources>

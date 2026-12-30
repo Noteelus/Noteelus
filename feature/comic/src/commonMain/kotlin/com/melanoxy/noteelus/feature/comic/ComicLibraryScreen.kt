@@ -209,6 +209,7 @@ fun ComicLibraryScreen(
     onOpenNote: ((Long) -> Unit)? = null,
     onImportComics: (() -> Unit)? = null,
     onManageSources: (() -> Unit)? = null,
+    duplicateCount: Int = 0,
     indexingProgress: Pair<Int, Int>? = null,
     preferences: ComicReaderPreferences? = null,
     searchFocusSignal: Int = 0,
@@ -535,6 +536,16 @@ fun ComicLibraryScreen(
                                         tint = colors.icon,
                                         modifier = Modifier.size(16.dp),
                                     )
+                                    if (duplicateCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(6.dp)
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.accent),
+                                        )
+                                    }
                                 }
                             }
                             if (onClose != null) {
@@ -760,6 +771,16 @@ fun ComicLibraryScreen(
                                     tint = colors.icon,
                                     modifier = Modifier.size(15.dp),
                                 )
+                                if (duplicateCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(5.dp)
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.accent),
+                                    )
+                                }
                             }
                         }
 

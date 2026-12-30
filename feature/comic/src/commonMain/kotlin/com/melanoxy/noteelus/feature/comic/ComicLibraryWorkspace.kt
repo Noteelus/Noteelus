@@ -210,6 +210,7 @@ fun ComicLibraryWorkspace(
     var activeComicPlaylist by remember { mutableStateOf<Pair<List<ComicLibraryItem>, Int>?>(null) }
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
+    var duplicatesDialogOpen by remember { mutableStateOf(false) }
     var externalRefreshMode by remember(preferences) {
         mutableStateOf(preferences?.loadExternalRefreshMode() ?: ComicExternalRefreshMode.ON_OPEN)
     }
@@ -341,6 +342,19 @@ fun ComicLibraryWorkspace(
     val comicLibraryItems = if (isExternalLoaded) workspaceSnapshot.items else emptyList()
     val externalEntryByUniqueKey = workspaceSnapshot.externalEntryByUniqueKey
 
+    val readingStateKeys = remember(comicStates) { comicStates.keys }
+    var duplicateSummary by remember { mutableStateOf(ComicDuplicateScanSummary()) }
+    LaunchedEffect(externalEntries, readingStateKeys, isExternalLoaded) {
+        if (!isExternalLoaded) return@LaunchedEffect
+        if (externalEntries.size <= ASYNC_ITEMS_THRESHOLD) {
+            duplicateSummary = detectComicDuplicates(externalEntries, readingStateKeys)
+        } else {
+            duplicateSummary = withContext(Dispatchers.Default) {
+                detectComicDuplicates(externalEntries, readingStateKeys)
+            }
+        }
+    }
+
     ComicLibraryScreen(
         items = comicLibraryItems,
         isLoading = workspaceIsLoading,
@@ -438,6 +452,7 @@ fun ComicLibraryWorkspace(
         onManageSources = if (externalStore != null && externalStore.isSupported) {
             { sourcesDialogOpen = true }
         } else null,
+        duplicateCount = duplicateSummary.groups.size,
         indexingProgress = indexingProgress,
         preferences = preferences,
         searchFocusSignal = searchFocusSignal,
@@ -488,7 +503,19 @@ fun ComicLibraryWorkspace(
                     }
                 }
             } else null,
+            duplicateSummary = duplicateSummary,
+            onOpenDuplicates = { duplicatesDialogOpen = true },
             onDismiss = { sourcesDialogOpen = false },
+        )
+    }
+
+    if (duplicatesDialogOpen && externalStore != null) {
+        ComicDuplicatesDialog(
+            summary = duplicateSummary,
+            coverPaths = externalCoverPaths,
+            canDelete = externalStore.canDeleteExternalFiles,
+            onDeleteEntries = { targets -> externalStore.deleteDuplicateEntries(targets) },
+            onDismiss = { duplicatesDialogOpen = false },
         )
     }
 

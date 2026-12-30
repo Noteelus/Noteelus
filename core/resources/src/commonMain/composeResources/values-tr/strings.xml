@@ -2889,4 +2889,21 @@
     <string name="comic_library_summary_heading">Özet</string>
     <string name="comic_library_back_to_library">Kütüphane</string>
     <string name="comic_library_volumes_short">%1$d c.</string>
+    <string name="comic_duplicates_section_title">Kopyalar</string>
+    <string name="comic_duplicates_none">Kopya bulunamadı</string>
+    <string name="comic_duplicates_summary">%1$d grup · %2$s geri kazanılabilir</string>
+    <string name="comic_duplicates_review">İncele</string>
+    <string name="comic_duplicates_dialog_title">Kopya çizgi romanlar</string>
+    <string name="comic_duplicates_dialog_subtitle">Saklanacak kopyayı seçin. Silinen dosyalar desteklendiğinde Çöp Kutusu'na taşınır.</string>
+    <string name="comic_duplicates_filter_all">Tümü (%1$d)</string>
+    <string name="comic_duplicates_filter_exact">Birebir (%1$d)</string>
+    <string name="comic_duplicates_filter_similar">Biçim / HD (%1$d)</string>
+    <string name="comic_duplicates_badge_exact">Birebir</string>
+    <string name="comic_duplicates_badge_similar">Biçim / HD</string>
+    <string name="comic_duplicates_keep">Sakla</string>
+    <string name="comic_duplicates_delete_action">%1$d dosyayı sil (%2$s)</string>
+    <string name="comic_duplicates_confirm_action">Silmeyi onayla</string>
+    <string name="comic_duplicates_cancel">İptal</string>
+    <string name="comic_duplicates_deleted_ok">%1$d kopya dosya kaldırıldı.</string>
+    <string name="comic_duplicates_readonly_hint">Dosya silme yalnızca masaüstünde kullanılabilir. Elle temizlemek için aşağıdaki yolları kontrol edin.</string>
 </resources>

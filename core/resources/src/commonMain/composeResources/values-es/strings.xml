@@ -2889,4 +2889,21 @@
     <string name="comic_library_summary_heading">Resumen</string>
     <string name="comic_library_back_to_library">Biblioteca</string>
     <string name="comic_library_volumes_short">%1$d t.</string>
+    <string name="comic_duplicates_section_title">Duplicados</string>
+    <string name="comic_duplicates_none">No se detectaron duplicados</string>
+    <string name="comic_duplicates_summary">%1$d grupos · %2$s recuperables</string>
+    <string name="comic_duplicates_review">Revisar</string>
+    <string name="comic_duplicates_dialog_title">Cómics duplicados</string>
+    <string name="comic_duplicates_dialog_subtitle">Elige qué copia conservar. Los archivos eliminados se mueven a la Papelera.</string>
+    <string name="comic_duplicates_filter_all">Todos (%1$d)</string>
+    <string name="comic_duplicates_filter_exact">Exactos (%1$d)</string>
+    <string name="comic_duplicates_filter_similar">Formato / HD (%1$d)</string>
+    <string name="comic_duplicates_badge_exact">Exacto</string>
+    <string name="comic_duplicates_badge_similar">Formato / HD</string>
+    <string name="comic_duplicates_keep">Conservar</string>
+    <string name="comic_duplicates_delete_action">Eliminar %1$d (%2$s)</string>
+    <string name="comic_duplicates_confirm_action">Confirmar eliminación</string>
+    <string name="comic_duplicates_cancel">Cancelar</string>
+    <string name="comic_duplicates_deleted_ok">%1$d archivos duplicados eliminados.</string>
+    <string name="comic_duplicates_readonly_hint">La eliminación de archivos solo está disponible en escritorio. Revisa las rutas para limpiarlos manualmente.</string>
 </resources>

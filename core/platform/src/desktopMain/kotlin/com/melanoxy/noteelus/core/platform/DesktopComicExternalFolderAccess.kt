@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import okio.buffer
 import okio.sink
 import okio.source
+import java.awt.Desktop
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -184,6 +185,52 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
         }.onFailure {
             runCatching { Files.deleteIfExists(partPath) }
         }.getOrDefault(false)
+    }
+
+    override val canDeleteFiles: Boolean = true
+
+    override suspend fun deleteFile(
+        entry: ComicExternalFileEntry,
+        source: ComicExternalSource,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val rootPath = runCatching { Paths.get(source.path).toRealPath() }.getOrNull() ?: return@withContext false
+        val targetPath = runCatching { Paths.get(entry.uriOrPath).toRealPath() }.getOrNull() ?: return@withContext false
+        if (!targetPath.startsWith(rootPath) || targetPath == rootPath || !targetPath.isRegularFile()) {
+            return@withContext false
+        }
+        val movedToTrash = runCatching {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.MOVE_TO_TRASH)) {
+                Desktop.getDesktop().moveToTrash(targetPath.toFile())
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+        if (!movedToTrash && Files.exists(targetPath)) {
+            runCatching { Files.deleteIfExists(targetPath) }.getOrDefault(false)
+        }
+        if (Files.exists(targetPath)) return@withContext false
+        pruneEmptyAncestors(targetPath.parent, rootPath)
+        true
+    }
+
+    private fun pruneEmptyAncestors(startDir: Path?, rootPath: Path) {
+        var cur = startDir
+        while (cur != null && cur != rootPath && cur.startsWith(rootPath)) {
+            val children = runCatching {
+                Files.list(cur).use { stream -> stream.toList() }
+            }.getOrNull() ?: break
+            if (children.all { it.name == ".DS_Store" && it.isRegularFile() }) {
+                runCatching {
+                    for (child in children) {
+                        Files.deleteIfExists(child)
+                    }
+                    Files.deleteIfExists(cur)
+                }.onFailure { break }
+                cur = cur.parent
+            } else {
+                break
+            }
+        }
     }
 }
 

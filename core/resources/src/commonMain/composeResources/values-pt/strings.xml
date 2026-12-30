@@ -2889,4 +2889,21 @@
     <string name="comic_library_summary_heading">Resumo</string>
     <string name="comic_library_back_to_library">Biblioteca</string>
     <string name="comic_library_volumes_short">%1$d v.</string>
+    <string name="comic_duplicates_section_title">Duplicados</string>
+    <string name="comic_duplicates_none">Nenhum duplicado encontrado</string>
+    <string name="comic_duplicates_summary">%1$d grupos · %2$s recuperáveis</string>
+    <string name="comic_duplicates_review">Revisar</string>
+    <string name="comic_duplicates_dialog_title">Quadrinhos duplicados</string>
+    <string name="comic_duplicates_dialog_subtitle">Escolha qual cópia manter. Arquivos excluídos vão para a Lixeira quando suportado.</string>
+    <string name="comic_duplicates_filter_all">Todos (%1$d)</string>
+    <string name="comic_duplicates_filter_exact">Exatos (%1$d)</string>
+    <string name="comic_duplicates_filter_similar">Formato / HD (%1$d)</string>
+    <string name="comic_duplicates_badge_exact">Exato</string>
+    <string name="comic_duplicates_badge_similar">Formato / HD</string>
+    <string name="comic_duplicates_keep">Manter</string>
+    <string name="comic_duplicates_delete_action">Excluir %1$d (%2$s)</string>
+    <string name="comic_duplicates_confirm_action">Confirmar exclusão</string>
+    <string name="comic_duplicates_cancel">Cancelar</string>
+    <string name="comic_duplicates_deleted_ok">%1$d arquivos duplicados removidos.</string>
+    <string name="comic_duplicates_readonly_hint">A exclusão de arquivos está disponível apenas no computador. Confira os caminhos abaixo para limpar manualmente.</string>
 </resources>

@@ -155,6 +155,59 @@ class DesktopComicExternalFolderAccessTest {
         }
     }
 
+    @Test
+    fun deletesFileInsideSourceRootPrunesEmptyFoldersAndRejectsOutsidePaths() = runTest {
+        val root = Files.createTempDirectory("noteelus-ext-delete-root")
+        val outside = Files.createTempDirectory("noteelus-ext-delete-outside")
+        try {
+            val nestedDir = Files.createDirectories(root.resolve("Series/Sub"))
+            val target = nestedDir.resolve("Dup.cbz")
+            val secretOutside = outside.resolve("Outside.cbz")
+            Files.write(target, buildTestCbz("S", "1"))
+            Files.write(secretOutside, buildTestCbz("O", "1"))
+
+            val access = DesktopComicExternalFolderAccess()
+            val source = ComicExternalSource(
+                id = externalComicSourceId(root.toString()),
+                displayName = "BD",
+                path = root.toString(),
+            )
+            assertTrue(access.canDeleteFiles)
+
+            // Rejects path outside source root
+            val outsideEntry = ComicExternalFileEntry(
+                sourceId = source.id,
+                relativePath = "../Outside.cbz",
+                uriOrPath = secretOutside.toString(),
+                fileName = "Outside.cbz",
+                format = ComicFormat.CBZ,
+                sizeBytes = Files.size(secretOutside),
+                lastModifiedMillis = 0L,
+            )
+            assertFalse(access.deleteFile(outsideEntry, source))
+            assertTrue(Files.exists(secretOutside))
+
+            // Deletes valid file and prunes empty nested subfolders up to root
+            val validEntry = ComicExternalFileEntry(
+                sourceId = source.id,
+                relativePath = "Series/Sub/Dup.cbz",
+                uriOrPath = target.toString(),
+                fileName = "Dup.cbz",
+                format = ComicFormat.CBZ,
+                sizeBytes = Files.size(target),
+                lastModifiedMillis = 0L,
+            )
+            assertTrue(access.deleteFile(validEntry, source))
+            assertFalse(Files.exists(target))
+            assertFalse(Files.exists(nestedDir))
+            assertFalse(Files.exists(root.resolve("Series")))
+            assertTrue(Files.exists(root))
+        } finally {
+            root.toFile().deleteRecursively()
+            outside.toFile().deleteRecursively()
+        }
+    }
+
     private fun buildTestCbz(series: String, number: String): ByteArray {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zos ->
