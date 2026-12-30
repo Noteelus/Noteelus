@@ -137,6 +137,65 @@ data class ComicLibraryItem(
         }
     }
 
+    val normalizedSeries: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        normalizeComicSearchText(effectiveSeries.orEmpty())
+    }
+
+    val normalizedTitle: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        normalizeComicSearchText(effectiveTitle)
+    }
+
+    val normalizedIssueNumber: String? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        effectiveIssueNumber?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+            if (isAllAsciiDigits(raw)) {
+                raw.trimStart('0').ifEmpty { "0" }
+            } else {
+                normalizeComicSearchText(raw).takeIf { it.isNotEmpty() }
+            }
+        }
+    }
+
+    val searchNormalizedText: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val meta = effectiveMetadata
+        buildString(160) {
+            fun appendNormalized(raw: String?) {
+                val n = raw?.let(::normalizeComicSearchText)?.takeIf { it.isNotEmpty() } ?: return
+                if (isNotEmpty()) append(' ')
+                append(n)
+            }
+            appendNormalized(effectiveTitle)
+            appendNormalized(effectiveSeries)
+            appendNormalized(meta?.authorsLine)
+            appendNormalized(meta?.publisher)
+            appendNormalized(meta?.year?.toString())
+            appendNormalized(meta?.genre)
+            appendNormalized(meta?.summary)
+            appendNormalized(originLabel)
+            appendNormalized(externalRelativePath)
+            appendNormalized(fileName)
+        }
+    }
+
+    val searchPrimaryTokens: List<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val meta = effectiveMetadata
+        val parentRel = externalRelativePath?.substringBeforeLast('/', missingDelimiterValue = "")
+        val seen = LinkedHashSet<String>()
+        fun addTokens(normalized: String) {
+            if (normalized.isEmpty()) return
+            for (token in tokenizeComicSearchText(normalized)) {
+                seen += token
+            }
+        }
+        addTokens(normalizedSeries)
+        addTokens(normalizedTitle)
+        meta?.authorsLine?.let { addTokens(normalizeComicSearchText(it)) }
+        addTokens(normalizeComicSearchText(originLabel))
+        if (!parentRel.isNullOrEmpty()) {
+            addTokens(normalizeComicSearchText(parentRel))
+        }
+        seen.toList()
+    }
+
     val searchIndexText: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val meta = effectiveMetadata
         buildString(128) {
@@ -279,25 +338,340 @@ fun inferComicSeriesAndIssue(rawName: String): Pair<String?, String?> {
     return null to null
 }
 
-fun filterComicLibrary(
+private fun isAllAsciiDigits(s: String): Boolean {
+    if (s.isEmpty()) return false
+    for (c in s) {
+        if (c !in '0'..'9') return false
+    }
+    return true
+}
+
+/**
+ * Pure-Kotlin accent-folding and separator normalization for fast cross-platform comic search.
+ */
+fun normalizeComicSearchText(raw: String): String {
+    if (raw.isEmpty()) return ""
+    val out = StringBuilder(raw.length)
+    var lastWasSpace = true
+    for (ch in raw) {
+        val lower = ch.lowercaseChar()
+        when (lower) {
+            'à', 'á', 'â', 'ã', 'ä', 'å' -> { out.append('a'); lastWasSpace = false }
+            'æ' -> { out.append("ae"); lastWasSpace = false }
+            'ç', 'č', 'ć' -> { out.append('c'); lastWasSpace = false }
+            'đ' -> { out.append('d'); lastWasSpace = false }
+            'è', 'é', 'ê', 'ë' -> { out.append('e'); lastWasSpace = false }
+            'ì', 'í', 'î', 'ï' -> { out.append('i'); lastWasSpace = false }
+            'ł' -> { out.append('l'); lastWasSpace = false }
+            'ñ' -> { out.append('n'); lastWasSpace = false }
+            'ò', 'ó', 'ô', 'õ', 'ö', 'ø' -> { out.append('o'); lastWasSpace = false }
+            'œ' -> { out.append("oe"); lastWasSpace = false }
+            'ř' -> { out.append('r'); lastWasSpace = false }
+            'š' -> { out.append('s'); lastWasSpace = false }
+            'ß' -> { out.append("ss"); lastWasSpace = false }
+            'ù', 'ú', 'û', 'ü' -> { out.append('u'); lastWasSpace = false }
+            'ý', 'ÿ' -> { out.append('y'); lastWasSpace = false }
+            'ž' -> { out.append('z'); lastWasSpace = false }
+            '-', '_', '.', '/', '\\', ':', '\'', '’', '(', ')', '[', ']', '·', '•',
+            ',', '!', '?', '&', '—', '–', '|', ' ', '\t', '\n', '\r',
+            -> {
+                if (!lastWasSpace) {
+                    out.append(' ')
+                    lastWasSpace = true
+                }
+            }
+            else -> {
+                if (lower.isWhitespace()) {
+                    if (!lastWasSpace) {
+                        out.append(' ')
+                        lastWasSpace = true
+                    }
+                } else {
+                    out.append(lower)
+                    lastWasSpace = false
+                }
+            }
+        }
+    }
+    if (out.isNotEmpty() && out[out.length - 1] == ' ') {
+        out.setLength(out.length - 1)
+    }
+    return out.toString()
+}
+
+internal fun tokenizeComicSearchText(normalized: String): List<String> {
+    if (normalized.isEmpty()) return emptyList()
+    val tokens = ArrayList<String>()
+    var start = 0
+    val len = normalized.length
+    while (start < len) {
+        val space = normalized.indexOf(' ', start)
+        val end = if (space == -1) len else space
+        if (end > start) {
+            tokens += normalized.substring(start, end)
+        }
+        start = end + 1
+    }
+    return tokens
+}
+
+/**
+ * Optimal string alignment (bounded Damerau-Levenshtein) returning `maxDist + 1` early whenever
+ * the edit distance is guaranteed to exceed [maxDist].
+ */
+internal fun boundedDamerauLevenshtein(a: String, b: String, maxDist: Int): Int {
+    val la = a.length
+    val lb = b.length
+    if (a == b) return 0
+    if (kotlin.math.abs(la - lb) > maxDist) return maxDist + 1
+    if (la == 0) return if (lb <= maxDist) lb else maxDist + 1
+    if (lb == 0) return if (la <= maxDist) la else maxDist + 1
+
+    val inf = maxDist + 1
+    var prevPrev = IntArray(lb + 1) { inf }
+    var prev = IntArray(lb + 1) { it }
+    var curr = IntArray(lb + 1)
+
+    for (i in 1..la) {
+        curr[0] = i
+        var rowMin = curr[0]
+        val ca = a[i - 1]
+        for (j in 1..lb) {
+            val cb = b[j - 1]
+            val cost = if (ca == cb) 0 else 1
+            var best = minOf(
+                prev[j] + 1,
+                curr[j - 1] + 1,
+                prev[j - 1] + cost,
+            )
+            if (i > 1 && j > 1 && ca == b[j - 2] && a[i - 2] == cb) {
+                best = minOf(best, prevPrev[j - 2] + 1)
+            }
+            curr[j] = if (best > maxDist) inf else best
+            if (curr[j] < rowMin) rowMin = curr[j]
+        }
+        if (rowMin > maxDist) return inf
+        val tmp = prevPrev
+        prevPrev = prev
+        prev = curr
+        curr = tmp
+    }
+    return prev[lb]
+}
+
+private fun hasExactWord(haystack: String, word: String): Boolean {
+    if (haystack.isEmpty() || word.isEmpty()) return false
+    var from = 0
+    val wLen = word.length
+    val hLen = haystack.length
+    while (from <= hLen - wLen) {
+        val idx = haystack.indexOf(word, from)
+        if (idx < 0) return false
+        val startOk = idx == 0 || haystack[idx - 1] == ' '
+        val endIdx = idx + wLen
+        val endOk = endIdx == hLen || haystack[endIdx] == ' '
+        if (startOk && endOk) return true
+        from = idx + 1
+    }
+    return false
+}
+
+private fun hasWordPrefix(haystack: String, prefix: String): Boolean {
+    if (haystack.isEmpty() || prefix.isEmpty()) return false
+    var from = 0
+    val pLen = prefix.length
+    val hLen = haystack.length
+    while (from <= hLen - pLen) {
+        val idx = haystack.indexOf(prefix, from)
+        if (idx < 0) return false
+        if (idx == 0 || haystack[idx - 1] == ' ') return true
+        from = idx + 1
+    }
+    return false
+}
+
+private fun hasNumericIssueWord(haystack: String, strippedNumber: String): Boolean {
+    if (haystack.isEmpty()) return false
+    var start = 0
+    val len = haystack.length
+    while (start < len) {
+        val space = haystack.indexOf(' ', start)
+        val end = if (space == -1) len else space
+        if (end > start) {
+            var pos = start
+            val first = haystack[pos]
+            if (first == 't' || first == 'v') {
+                if (end - pos > 1 && haystack[pos + 1] in '0'..'9') {
+                    pos++
+                }
+            }
+            if (haystack[pos] in '0'..'9') {
+                var allDigits = true
+                for (k in pos until end) {
+                    if (haystack[k] !in '0'..'9') {
+                        allDigits = false
+                        break
+                    }
+                }
+                if (allDigits) {
+                    var nz = pos
+                    while (nz < end - 1 && haystack[nz] == '0') nz++
+                    val wordLen = end - nz
+                    if (wordLen == strippedNumber.length) {
+                        var eq = true
+                        for (k in 0 until wordLen) {
+                            if (haystack[nz + k] != strippedNumber[k]) {
+                                eq = false
+                                break
+                            }
+                        }
+                        if (eq) return true
+                    }
+                }
+            }
+        }
+        start = end + 1
+    }
+    return false
+}
+
+data class ComicLibrarySearchResult(
+    val items: List<ComicLibraryItem>,
+    val scoresByUniqueKey: Map<String, Int>,
+)
+
+fun scoreComicSearchMatch(
+    item: ComicLibraryItem,
+    normalizedQuery: String,
+    queryTokens: List<String>,
+): Int {
+    if (queryTokens.isEmpty()) return 0
+    val series = item.normalizedSeries
+    val title = item.normalizedTitle
+    val haystack = item.searchNormalizedText
+
+    var score = 0
+    for (qt in queryTokens) {
+        var tokenScore = 0
+
+        if (hasExactWord(series, qt)) {
+            tokenScore = maxOf(tokenScore, 120)
+        } else if (hasWordPrefix(series, qt)) {
+            tokenScore = maxOf(tokenScore, 90)
+        }
+
+        if (hasExactWord(title, qt)) {
+            tokenScore = maxOf(tokenScore, 95)
+        } else if (hasWordPrefix(title, qt)) {
+            tokenScore = maxOf(tokenScore, 70)
+        }
+
+        if (isAllAsciiDigits(qt)) {
+            val stripped = qt.trimStart('0').ifEmpty { "0" }
+            if (item.normalizedIssueNumber == stripped || hasNumericIssueWord(haystack, stripped)) {
+                tokenScore = maxOf(tokenScore, 100)
+            }
+        }
+
+        if (haystack.contains(qt)) {
+            tokenScore = maxOf(tokenScore, 40)
+        }
+
+        if (tokenScore == 0 && qt.length >= 4) {
+            val maxDist = if (qt.length >= 7) 2 else 1
+            var bestDist = maxDist + 1
+            val q0 = qt[0]
+            val q1 = qt[1]
+            for (t in item.searchPrimaryTokens) {
+                if (t.length < 3) continue
+                val t0 = t[0]
+                val t1 = t[1]
+                if (t0 != q0 && t0 != q1 && t1 != q0) continue
+                val dist = if (kotlin.math.abs(t.length - qt.length) <= maxDist) {
+                    boundedDamerauLevenshtein(qt, t, maxDist)
+                } else if (t.length > qt.length + maxDist) {
+                    boundedDamerauLevenshtein(qt, t.substring(0, qt.length), maxDist)
+                } else {
+                    maxDist + 1
+                }
+                if (dist < bestDist) {
+                    bestDist = dist
+                    if (bestDist == 1) break
+                }
+            }
+            if (bestDist <= maxDist) {
+                tokenScore = if (bestDist == 1) 25 else 12
+            }
+        }
+
+        if (tokenScore == 0) return 0
+        score += tokenScore
+    }
+
+    if (series == normalizedQuery) {
+        score += 1000
+    } else if (series.startsWith(normalizedQuery)) {
+        score += 600
+    } else if (series.contains(normalizedQuery)) {
+        score += 300
+    }
+
+    if (title == normalizedQuery) {
+        score += 550
+    } else if (title.startsWith(normalizedQuery)) {
+        score += 450
+    } else if (title.contains(normalizedQuery)) {
+        score += 220
+    }
+
+    return score
+}
+
+fun searchComicLibrary(
     items: List<ComicLibraryItem>,
     filter: ComicLibraryFilter,
     query: String,
-): List<ComicLibraryItem> {
-    val q = query.trim().lowercase()
-    return items.filter { item ->
-        val matchesFilter = when (filter) {
+): ComicLibrarySearchResult {
+    val filteredByStatus = items.filter { item ->
+        when (filter) {
             ComicLibraryFilter.ALL -> true
             ComicLibraryFilter.FAVORITES -> item.isFavorite
             ComicLibraryFilter.READING -> item.readStatus == ComicReadStatus.READING
             ComicLibraryFilter.UNREAD -> item.readStatus == ComicReadStatus.UNREAD
             ComicLibraryFilter.READ -> item.readStatus == ComicReadStatus.READ
         }
-        if (!matchesFilter) return@filter false
-        if (q.isEmpty()) return@filter true
-        item.searchIndexText.contains(q)
     }
+    val normalizedQuery = normalizeComicSearchText(query)
+    if (normalizedQuery.isEmpty()) {
+        return ComicLibrarySearchResult(filteredByStatus, emptyMap())
+    }
+    val queryTokens = tokenizeComicSearchText(normalizedQuery)
+    val scored = ArrayList<Triple<Int, Int, ComicLibraryItem>>()
+    for (idx in filteredByStatus.indices) {
+        val item = filteredByStatus[idx]
+        val score = scoreComicSearchMatch(item, normalizedQuery, queryTokens)
+        if (score > 0) {
+            scored += Triple(score, idx, item)
+        }
+    }
+    if (scored.isEmpty()) {
+        return ComicLibrarySearchResult(emptyList(), emptyMap())
+    }
+    scored.sortWith(compareByDescending<Triple<Int, Int, ComicLibraryItem>> { it.first }.thenBy { it.second })
+    val resultItems = ArrayList<ComicLibraryItem>(scored.size)
+    val scores = HashMap<String, Int>(scored.size * 2)
+    for ((score, _, item) in scored) {
+        resultItems += item
+        scores[item.uniqueKey] = score
+    }
+    return ComicLibrarySearchResult(resultItems, scores)
 }
+
+fun filterComicLibrary(
+    items: List<ComicLibraryItem>,
+    filter: ComicLibraryFilter,
+    query: String,
+): List<ComicLibraryItem> = searchComicLibrary(items, filter, query).items
 
 fun continueReadingComics(items: List<ComicLibraryItem>, limit: Int = 6): List<ComicLibraryItem> =
     items.filter { it.readStatus == ComicReadStatus.READING }
@@ -353,29 +727,93 @@ fun groupComicsIntoSeries(
     return groups
 }
 
+fun sortComicSeriesGroupsByRelevance(
+    groups: List<ComicSeriesGroup>,
+    sort: ComicLibrarySort,
+    scoresByUniqueKey: Map<String, Int>,
+): List<ComicSeriesGroup> {
+    if (scoresByUniqueKey.isEmpty() || groups.size <= 1) {
+        return sortComicSeriesGroups(groups, sort)
+    }
+    return groups.sortedWith { a, b ->
+        val sa = a.items.maxOfOrNull { scoresByUniqueKey[it.uniqueKey] ?: 0 } ?: 0
+        val sb = b.items.maxOfOrNull { scoresByUniqueKey[it.uniqueKey] ?: 0 } ?: 0
+        val cmpScore = sb.compareTo(sa)
+        if (cmpScore != 0) return@sortedWith cmpScore
+        compareComicSeriesGroups(a, b, sort)
+    }
+}
+
+private fun compareComicSeriesGroups(
+    a: ComicSeriesGroup,
+    b: ComicSeriesGroup,
+    sort: ComicLibrarySort,
+): Int = when (sort) {
+    ComicLibrarySort.RECENT -> {
+        val cmpRecent = b.lastReadAt.compareTo(a.lastReadAt)
+        if (cmpRecent != 0) cmpRecent
+        else {
+            val cmpFav = b.isFavorite.compareTo(a.isFavorite)
+            if (cmpFav != 0) cmpFav
+            else if (a.isStandaloneBucket != b.isStandaloneBucket) if (a.isStandaloneBucket) 1 else -1
+            else ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
+        }
+    }
+    ComicLibrarySort.TITLE_AZ -> {
+        if (a.isStandaloneBucket != b.isStandaloneBucket) if (a.isStandaloneBucket) 1 else -1
+        else ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
+    }
+    ComicLibrarySort.PROGRESS -> {
+        val cmpProg = b.progressFraction.compareTo(a.progressFraction)
+        if (cmpProg != 0) cmpProg
+        else ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
+    }
+}
+
 fun sortComicSeriesGroups(
     groups: List<ComicSeriesGroup>,
     sort: ComicLibrarySort,
 ): List<ComicSeriesGroup> {
     if (groups.size <= 1) return groups
-    return when (sort) {
-        ComicLibrarySort.RECENT -> groups.sortedWith { a, b ->
-            val cmpRecent = b.lastReadAt.compareTo(a.lastReadAt)
-            if (cmpRecent != 0) return@sortedWith cmpRecent
+    return groups.sortedWith { a, b -> compareComicSeriesGroups(a, b, sort) }
+}
+
+fun sortComicItemsByRelevance(
+    items: List<ComicLibraryItem>,
+    sort: ComicLibrarySort,
+    scoresByUniqueKey: Map<String, Int>,
+): List<ComicLibraryItem> {
+    if (scoresByUniqueKey.isEmpty() || items.size <= 1) {
+        return sortComicItems(items, sort)
+    }
+    return items.sortedWith { a, b ->
+        val sa = scoresByUniqueKey[a.uniqueKey] ?: 0
+        val sb = scoresByUniqueKey[b.uniqueKey] ?: 0
+        val cmpScore = sb.compareTo(sa)
+        if (cmpScore != 0) return@sortedWith cmpScore
+        compareComicItems(a, b, sort)
+    }
+}
+
+private fun compareComicItems(
+    a: ComicLibraryItem,
+    b: ComicLibraryItem,
+    sort: ComicLibrarySort,
+): Int = when (sort) {
+    ComicLibrarySort.RECENT -> {
+        val cmpRecent = b.lastReadAt.compareTo(a.lastReadAt)
+        if (cmpRecent != 0) cmpRecent
+        else {
             val cmpFav = b.isFavorite.compareTo(a.isFavorite)
-            if (cmpFav != 0) return@sortedWith cmpFav
-            if (a.isStandaloneBucket != b.isStandaloneBucket) return@sortedWith if (a.isStandaloneBucket) 1 else -1
-            ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
+            if (cmpFav != 0) cmpFav
+            else ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
         }
-        ComicLibrarySort.TITLE_AZ -> groups.sortedWith { a, b ->
-            if (a.isStandaloneBucket != b.isStandaloneBucket) return@sortedWith if (a.isStandaloneBucket) 1 else -1
-            ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
-        }
-        ComicLibrarySort.PROGRESS -> groups.sortedWith { a, b ->
-            val cmpProg = b.progressFraction.compareTo(a.progressFraction)
-            if (cmpProg != 0) return@sortedWith cmpProg
-            ComicEntryNaturalComparator.compare(a.seriesName, b.seriesName)
-        }
+    }
+    ComicLibrarySort.TITLE_AZ -> ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
+    ComicLibrarySort.PROGRESS -> {
+        val cmpProg = b.progress.progressFraction.compareTo(a.progress.progressFraction)
+        if (cmpProg != 0) cmpProg
+        else ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
     }
 }
 
@@ -384,23 +822,7 @@ fun sortComicItems(
     sort: ComicLibrarySort,
 ): List<ComicLibraryItem> {
     if (items.size <= 1) return items
-    return when (sort) {
-        ComicLibrarySort.RECENT -> items.sortedWith { a, b ->
-            val cmpRecent = b.lastReadAt.compareTo(a.lastReadAt)
-            if (cmpRecent != 0) return@sortedWith cmpRecent
-            val cmpFav = b.isFavorite.compareTo(a.isFavorite)
-            if (cmpFav != 0) return@sortedWith cmpFav
-            ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
-        }
-        ComicLibrarySort.TITLE_AZ -> items.sortedWith { a, b ->
-            ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
-        }
-        ComicLibrarySort.PROGRESS -> items.sortedWith { a, b ->
-            val cmpProg = b.progress.progressFraction.compareTo(a.progress.progressFraction)
-            if (cmpProg != 0) return@sortedWith cmpProg
-            ComicEntryNaturalComparator.compare(a.effectiveTitle, b.effectiveTitle)
-        }
-    }
+    return items.sortedWith { a, b -> compareComicItems(a, b, sort) }
 }
 
 /**

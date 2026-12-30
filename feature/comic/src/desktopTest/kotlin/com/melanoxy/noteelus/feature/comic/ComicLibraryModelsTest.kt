@@ -174,6 +174,49 @@ class ComicLibraryModelsTest {
         assertEquals(ComicLibraryCounts(all = 4, favorites = 1, reading = 1, unread = 2, read = 1), counts)
     }
 
+    @Test
+    fun searchesAccentInsensitivelyMultiWordFuzzyAndRanksByRelevance() {
+        val exactSeries = comic("arctica.cbz", "Arctica - T01 - Terres gelées.cbz", 0, 48, false, 10L)
+        val prefixSeries = comic("arctique.cbz", "Arctique Nord - T01.cbz", 0, 48, false, 10L)
+        val summaryMention = comic("other.cbz", "Chroniques d'ailleurs.cbz", 0, 48, false, 100L).copy(
+            progress = ComicCardProgress(summaryOverride = "Une aventure en Arctica lointaine et sur la Planète Des Cyborgs."),
+        )
+        val heroic = comic("heroic.cbz", "Héroïc Fantasy - T01.cbz", 0, 48, false, 10L)
+        val blacksad2 = comic("b2.cbr", "Blacksad - T02 - Arctic-Nation.cbr", 0, 56, false, 10L)
+        val blacksad1 = comic("b1.cbr", "Blacksad - T01 - Quelque part entre les ombres.cbr", 0, 56, false, 10L)
+        val appEspion = comic("008.cbz", "008 Apprenti espion T01 (Matsuena) (2021).cbz", 0, 190, false, 10L)
+        val all = listOf(summaryMention, prefixSeries, exactSeries, heroic, blacksad1, blacksad2, appEspion)
+
+        // Accent-insensitive matching
+        assertEquals(listOf("other.cbz"), filterComicLibrary(all, ComicLibraryFilter.ALL, "planete").map { it.storedName })
+        assertEquals(listOf("heroic.cbz"), filterComicLibrary(all, ComicLibraryFilter.ALL, "heroic").map { it.storedName })
+
+        // Out-of-order multi-word + numeric issue matching
+        assertEquals(listOf("b2.cbr"), filterComicLibrary(all, ComicLibraryFilter.ALL, "blacksad 2").map { it.storedName })
+        assertEquals(listOf("008.cbz"), filterComicLibrary(all, ComicLibraryFilter.ALL, "2021 matsuena").map { it.storedName })
+
+        // Typo-tolerant fuzzy matching (missing letter & adjacent transposition)
+        assertEquals(setOf("b1.cbr", "b2.cbr"), filterComicLibrary(all, ComicLibraryFilter.ALL, "blaksad").map { it.storedName }.toSet())
+        assertEquals(setOf("b1.cbr", "b2.cbr"), filterComicLibrary(all, ComicLibraryFilter.ALL, "blakcsad").map { it.storedName }.toSet())
+        assertTrue("arctica.cbz" in filterComicLibrary(all, ComicLibraryFilter.ALL, "arctcia").map { it.storedName })
+        assertTrue(filterComicLibrary(all, ComicLibraryFilter.ALL, "zzzznonexistent").isEmpty())
+
+        // Relevance ranking: exact series > summary mention > fuzzy match ("arctic" ~ "arctica")
+        val res = searchComicLibrary(all, ComicLibraryFilter.ALL, "arctica")
+        val rankedItems = sortComicItemsByRelevance(res.items, ComicLibrarySort.RECENT, res.scoresByUniqueKey)
+        assertEquals(listOf("arctica.cbz", "other.cbz", "b2.cbr"), rankedItems.map { it.storedName })
+
+        val prefixRes = searchComicLibrary(all, ComicLibraryFilter.ALL, "arcti")
+        val rankedPrefix = sortComicItemsByRelevance(prefixRes.items, ComicLibrarySort.RECENT, prefixRes.scoresByUniqueKey)
+        assertEquals("arctica.cbz", rankedPrefix.first().storedName)
+        assertEquals("other.cbz", rankedPrefix.last().storedName)
+
+        // Group relevance ranking also promotes exact series over summary match
+        val groups = groupComicsIntoSeries(res.items, standaloneLabel = "Albums seuls")
+        val rankedGroups = sortComicSeriesGroupsByRelevance(groups, ComicLibrarySort.RECENT, res.scoresByUniqueKey)
+        assertEquals("Arctica", rankedGroups.first().seriesName)
+    }
+
     private fun comic(
         storedName: String,
         fileName: String,

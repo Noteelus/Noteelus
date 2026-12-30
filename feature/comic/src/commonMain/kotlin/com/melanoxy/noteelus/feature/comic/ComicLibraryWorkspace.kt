@@ -142,6 +142,7 @@ fun ComicLibraryWorkspace(
     onImportComics: suspend () -> Int,
     onOpenDrawer: (() -> Unit)?,
     onClose: () -> Unit,
+    searchFocusSignal: Int = 0,
     fullWindow: @Composable (
         onClose: () -> Unit,
         isFullScreen: Boolean,
@@ -400,6 +401,7 @@ fun ComicLibraryWorkspace(
         } else null,
         indexingProgress = indexingProgress,
         preferences = preferences,
+        searchFocusSignal = searchFocusSignal,
         onOpenDrawer = onOpenDrawer,
         onClose = onClose,
         modifier = modifier,

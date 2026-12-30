@@ -46,14 +46,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -109,6 +118,7 @@ import com.melanoxy.noteelus.feature.shell.actionBar.ComicLibraryEntrySign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.jetbrains.compose.resources.stringResource
 
 private const val ASYNC_DERIVE_THRESHOLD = 300
@@ -131,13 +141,17 @@ private fun computeDerivedLibraryState(
 ): DerivedLibraryState {
     val counts = computeComicLibraryCounts(items)
     val continueReading = continueReadingComics(items)
-    val filtered = filterComicLibrary(items, filter, query)
-    val sortedItems = sortComicItems(filtered, sortOrder)
-    val seriesGroups = sortComicSeriesGroups(groupComicsIntoSeries(filtered, standaloneLabel), sortOrder)
+    val searchResult = searchComicLibrary(items, filter, query)
+    val sortedItems = sortComicItemsByRelevance(searchResult.items, sortOrder, searchResult.scoresByUniqueKey)
+    val seriesGroups = sortComicSeriesGroupsByRelevance(
+        groupComicsIntoSeries(searchResult.items, standaloneLabel),
+        sortOrder,
+        searchResult.scoresByUniqueKey,
+    )
     return DerivedLibraryState(
         counts = counts,
         continueReading = continueReading,
-        filtered = filtered,
+        filtered = searchResult.items,
         sortedItems = sortedItems,
         seriesGroups = seriesGroups,
     )
@@ -170,6 +184,7 @@ fun ComicLibraryScreen(
     onManageSources: (() -> Unit)? = null,
     indexingProgress: Pair<Int, Int>? = null,
     preferences: ComicReaderPreferences? = null,
+    searchFocusSignal: Int = 0,
     onOpenDrawer: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     isTouch: Boolean = remember { !platformIsDesktop() },
@@ -190,6 +205,7 @@ fun ComicLibraryScreen(
     var editingItem by remember { mutableStateOf<ComicLibraryItem?>(null) }
     val islandState = remember { ComicLibraryFloatingIslandState() }
     val gridState = rememberLazyGridState()
+    val searchFocusRequester = remember { FocusRequester() }
     val latestSearchQuery by rememberUpdatedState(searchQuery)
 
     LaunchedEffect(expandedSeriesKey) {
@@ -310,6 +326,18 @@ fun ComicLibraryScreen(
         val isPhoneGrid = maxWidth < 540.dp
         val isWideList = maxWidth >= 860.dp
         val sidePadding = if (isCompact) 16.dp else 24.dp
+
+        LaunchedEffect(searchFocusSignal) {
+            if (searchFocusSignal > 0) {
+                expandedSeriesKey = null
+                if (useMobileIsland) {
+                    islandState.openSearch()
+                } else {
+                    yield()
+                    runCatching { searchFocusRequester.requestFocus() }
+                }
+            }
+        }
 
         if (activeSeriesGroup != null) {
             ComicSeriesDetailView(
@@ -496,7 +524,9 @@ fun ComicLibraryScreen(
                         ComicLibrarySearchField(
                             query = searchQuery,
                             onQueryChange = onSearchQueryChange,
-                            modifier = Modifier.weight(1f).widthIn(max = 360.dp),
+                            focusRequester = searchFocusRequester,
+                            matchCount = if (searchQuery.isNotBlank()) filtered.size else null,
+                            modifier = Modifier.weight(1f).widthIn(min = 200.dp, max = 560.dp),
                         )
 
                         val sortLabel = stringResource(
@@ -1028,25 +1058,31 @@ fun ComicLibraryScreen(
 private fun ComicLibrarySearchField(
     query: String,
     onQueryChange: (String) -> Unit,
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    matchCount: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
+    val focusManager = LocalFocusManager.current
+    var isFocused by remember { mutableStateOf(false) }
     val subtlePillBg = if (colors.isDark) Color.White.copy(alpha = 0.09f) else colors.insetBg
     val shape = RoundedCornerShape(999.dp)
     val hint = stringResource(Res.string.comic_library_search_hint)
     val clearDesc = stringResource(Res.string.a11y_gallery_clear_search)
+    val borderColor = if (isFocused) colors.accent.copy(alpha = 0.55f) else Color.Transparent
     Row(
         modifier = modifier
             .height(36.dp)
             .clip(shape)
             .background(subtlePillBg)
+            .border(1.dp, borderColor, shape)
             .padding(start = 12.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = NoteeIconPack.Search,
             contentDescription = null,
-            tint = colors.textMuted,
+            tint = if (isFocused) colors.accent else colors.textMuted,
             modifier = Modifier.size(15.dp),
         )
         Box(
@@ -1068,7 +1104,37 @@ private fun ComicLibrarySearchField(
                 singleLine = true,
                 textStyle = NoteeStyle().copy(fontSize = 13.sp, color = colors.text),
                 cursorBrush = SolidColor(colors.accent),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                            if (query.isNotEmpty()) {
+                                onQueryChange("")
+                            } else {
+                                focusManager.clearFocus()
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .semantics { contentDescription = hint },
+            )
+        }
+        if (matchCount != null) {
+            Text(
+                text = "$matchCount",
+                color = colors.textMuted,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
+                modifier = Modifier.padding(end = 4.dp),
             )
         }
         if (query.isNotEmpty()) {

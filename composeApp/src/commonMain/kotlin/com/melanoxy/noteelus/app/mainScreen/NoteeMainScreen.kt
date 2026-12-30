@@ -31,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -863,6 +864,7 @@ fun NoteeMainScreen(
         }
     } else null
 
+    var comicLibrarySearchFocusSignal by remember { mutableIntStateOf(0) }
     val comicLibrarySinglePane: (@Composable () -> Unit)? = if (isComicLibraryOpen) {
         {
             NavigationBackHandler(
@@ -874,6 +876,7 @@ fun NoteeMainScreen(
                 onImportComics = editorViewModel::importStandaloneComics,
                 onOpenDrawer = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
                 onClose = sharedComponentViewModel::closeComicLibrary,
+                searchFocusSignal = comicLibrarySearchFocusSignal,
                 fullWindow = { onDismiss, fullScreen, keepOn, content ->
                     NoteeFullWindow(
                         onClose = onDismiss,
@@ -964,6 +967,10 @@ fun NoteeMainScreen(
                     val isCmdMod = if (isMacDesktop) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed && !event.isMetaPressed
                     if (platformIsDesktop() && !isFullScreen && isCmdMod && !event.isShiftPressed && !event.isAltPressed && event.key == Key.P) {
                         isQuickPaletteOpen = !isQuickPaletteOpen
+                        return@onPreviewKeyEvent true
+                    }
+                    if (platformIsDesktop() && isComicLibraryOpen && isCmdMod && !event.isShiftPressed && !event.isAltPressed && event.key == Key.F) {
+                        comicLibrarySearchFocusSignal += 1
                         return@onPreviewKeyEvent true
                     }
                     if (event.toShortcut() == KeyShortcut.AGENDA) {

@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.320] - 2026-12-30
+- Full-pane Comic Library: the Library now fills the main workspace pane (matching the Semantic Map and Agenda) with adaptive multi-column List layout, unified navigation/back handling, and cleaner transitions when opening notes or whiteboards.
+- Portable `.noteelus-comics/` sidecar cache: external comic folders now export and reuse a device-independent index (`index.json`) and streaming cover pack (`covers.ncov`) across Desktop, iPadOS/iOS, and Android, paired with mutex-locked startup loading and a 5-minute auto-refresh cooldown so reconnecting a drive never triggers redundant rescans.
+- Background-first indexing and smoother UI: moved scanning, archive reading, JSON persistence, and cover decoding onto `IoDispatcher` with bounded 2-worker concurrency, throttled progress and checkpoint writes, detached background portable cache export, and off-main library item assembly for large collections.
+- Upgraded Comic Library search: added pure-Kotlin accent-insensitive matching, out-of-order multi-word and numeric issue matching, typo-tolerant fuzzy matching (bounded Damerau-Levenshtein), relevance ranking, live match count, wider full-pane search field, and `⌘F`/`Ctrl+F` focus with `Esc` to clear.
+
 ## [1.0.319] - 2026-12-30
 - Library external folders: PDFs are now indexed automatically alongside `.cbz`, `.cbr`, `.cb7`, and `.cbt` files without needing a per-folder toggle, and rescans are now truly incremental (no progress bar or re-work on unchanged files, moved/renamed files reuse cached info and covers via `fp_` fingerprints, unreadable files are not retried until modified, and external cover pruning preserves internal comic covers).
 - Library performance and reliability (10,000+ comics): single-open archive indexing with bounded parallelism (4 concurrent workers), persistent app-scoped external library store so closing Library does not cancel ongoing scans, race-safe folder removal, unique UI keys for duplicate files and standalone series collisions, virtualized Series Detail view (`LazyColumn`), cached item metadata/search strings with debounced background filtering, single-pass filter counts, diff-only Drive merge upserts, and cancellable reader page prefetching.
