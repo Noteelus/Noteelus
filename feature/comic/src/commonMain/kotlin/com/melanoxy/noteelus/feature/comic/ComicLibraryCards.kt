@@ -36,8 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -47,7 +45,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
@@ -404,113 +400,6 @@ internal fun SmallMetaPill(text: String, bg: Color, fg: Color) {
             softWrap = false,
             style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
         )
-    }
-}
-
-@Composable
-internal fun ContinueReadingCard(
-    item: ComicLibraryItem,
-    isCompact: Boolean,
-    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
-    onClick: () -> Unit,
-) {
-    val colors = Notee.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
-    val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
-    val shape = RoundedCornerShape(12.dp)
-    val borderColor = if (isHovered) colors.accent.copy(alpha = 0.55f) else colors.cardBorder.copy(alpha = 0.75f)
-    Box(
-        modifier = Modifier
-            .width(if (isCompact) 292.dp else 320.dp)
-            .shadow(if (isHovered) 8.dp else 2.dp, shape)
-            .clip(shape)
-            .background(innerCardBg)
-            .border(1.dp, borderColor, shape)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-    ) {
-        if (item.coverPosterPath != null) {
-            AsyncImage(
-                model = item.coverPosterPath,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .blur(22.dp)
-                    .alpha(if (colors.isDark) 0.14f else 0.10f),
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ComicCoverArtBox(
-                item = item,
-                loadCover = loadCover,
-                widthPx = 180,
-                showFallbackTitle = false,
-                cornerRadius = 5.dp,
-                modifier = Modifier.width(56.dp).aspectRatio(2f / 3f),
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    text = cleanComicDisplayTitle(item.effectiveTitle),
-                    color = colors.text,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp),
-                )
-                if (item.progress.pageCount > 0) {
-                    Text(
-                        text = stringResource(
-                            Res.string.comic_progress_page,
-                            (item.progress.currentPage + 1).coerceAtMost(item.progress.pageCount),
-                            item.progress.pageCount,
-                        ),
-                        color = colors.textMuted,
-                        maxLines = 1,
-                        style = NoteeStyle().copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(progressTrackBg),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(item.progress.progressFraction)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(colors.accent),
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = ComicPlayIcon,
-                    contentDescription = null,
-                    tint = colors.onAccent,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
-        }
     }
 }
 

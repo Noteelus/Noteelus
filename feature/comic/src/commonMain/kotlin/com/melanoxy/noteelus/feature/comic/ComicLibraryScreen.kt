@@ -20,13 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,7 +98,6 @@ import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.a11y_gallery_clear_search
 import com.melanoxy.noteelus.core.resources.action_item_comic_library
 import com.melanoxy.noteelus.core.resources.comic_library_close_a11y
-import com.melanoxy.noteelus.core.resources.comic_library_continue_reading
 import com.melanoxy.noteelus.core.resources.comic_library_empty_subtitle
 import com.melanoxy.noteelus.core.resources.comic_library_empty_title
 import com.melanoxy.noteelus.core.resources.comic_library_filter_all
@@ -145,7 +142,7 @@ private enum class LibraryBodyPhase {
 
 internal data class DerivedLibraryState(
     val counts: ComicLibraryCounts = ComicLibraryCounts(),
-    val continueReading: List<ComicLibraryItem> = emptyList(),
+    val continueEntries: List<ComicContinueEntry> = emptyList(),
     val filtered: List<ComicLibraryItem> = emptyList(),
     val sortedItems: List<ComicLibraryItem> = emptyList(),
     val seriesGroups: List<ComicSeriesGroup> = emptyList(),
@@ -159,9 +156,10 @@ private fun computeDerivedLibraryState(
     sortOrder: ComicLibrarySort,
     currentFolderPath: List<String>,
     standaloneLabel: String,
+    dismissedContinue: Map<String, Long> = emptyMap(),
 ): DerivedLibraryState {
     val counts = computeComicLibraryCounts(items)
-    val continueReading = continueReadingComics(items)
+    val continueEntries = buildContinueReadingCarousel(items, dismissedContinue)
     val searchResult = searchComicLibrary(items, filter, query)
     val sortedItems = sortComicItemsByRelevance(searchResult.items, sortOrder, searchResult.scoresByUniqueKey)
     val seriesGroups = sortComicSeriesGroupsByRelevance(
@@ -176,7 +174,7 @@ private fun computeDerivedLibraryState(
     }
     return DerivedLibraryState(
         counts = counts,
-        continueReading = continueReading,
+        continueEntries = continueEntries,
         filtered = searchResult.items,
         sortedItems = sortedItems,
         seriesGroups = seriesGroups,
@@ -407,6 +405,9 @@ private fun ComicLibraryScreenImpl(
     }
 
     val standaloneLabel = stringResource(Res.string.comic_library_standalone_series)
+    var dismissedContinue by remember(preferences) {
+        mutableStateOf(preferences?.loadContinueDismissed().orEmpty())
+    }
 
     // Synchronous derivation for small libraries (instant UI/tests); debounced off-main for large collections.
     var debouncedQuery by remember { mutableStateOf(searchQuery) }
@@ -419,9 +420,17 @@ private fun ComicLibraryScreenImpl(
         }
     }
 
-    val syncDerived = remember(items, filter, searchQuery, sortOrder, currentFolderPath, standaloneLabel) {
+    val syncDerived = remember(items, filter, searchQuery, sortOrder, currentFolderPath, standaloneLabel, dismissedContinue) {
         if (items.size <= ASYNC_DERIVE_THRESHOLD) {
-            computeDerivedLibraryState(items, filter, searchQuery, sortOrder, currentFolderPath, standaloneLabel)
+            computeDerivedLibraryState(
+                items = items,
+                filter = filter,
+                query = searchQuery,
+                sortOrder = sortOrder,
+                currentFolderPath = currentFolderPath,
+                standaloneLabel = standaloneLabel,
+                dismissedContinue = dismissedContinue,
+            )
         } else {
             null
         }
@@ -435,7 +444,8 @@ private fun ComicLibraryScreenImpl(
             cache.derivedQuery == debouncedQuery &&
             cache.derivedSortOrder == sortOrder &&
             cache.derivedFolderPath == currentFolderPath &&
-            cache.derivedStandaloneLabel == standaloneLabel
+            cache.derivedStandaloneLabel == standaloneLabel &&
+            cache.derivedDismissedContinue == dismissedContinue
         ) {
             state
         } else {
@@ -444,7 +454,7 @@ private fun ComicLibraryScreenImpl(
     }
     var asyncDerived by remember { mutableStateOf(initialCachedDerived ?: DerivedLibraryState()) }
     var asyncDerivedReady by remember { mutableStateOf(initialCachedDerived != null) }
-    LaunchedEffect(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel) {
+    LaunchedEffect(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel, dismissedContinue) {
         if (items.size > ASYNC_DERIVE_THRESHOLD) {
             val cache = sessionCache
             val cachedMatch = cache != null &&
@@ -454,14 +464,23 @@ private fun ComicLibraryScreenImpl(
                 cache.derivedQuery == debouncedQuery &&
                 cache.derivedSortOrder == sortOrder &&
                 cache.derivedFolderPath == currentFolderPath &&
-                cache.derivedStandaloneLabel == standaloneLabel
+                cache.derivedStandaloneLabel == standaloneLabel &&
+                cache.derivedDismissedContinue == dismissedContinue
             if (cachedMatch) {
                 asyncDerived = cache.derivedState!!
                 asyncDerivedReady = true
                 return@LaunchedEffect
             }
             val nextDerived = withContext(Dispatchers.Default) {
-                computeDerivedLibraryState(items, filter, debouncedQuery, sortOrder, currentFolderPath, standaloneLabel)
+                computeDerivedLibraryState(
+                    items = items,
+                    filter = filter,
+                    query = debouncedQuery,
+                    sortOrder = sortOrder,
+                    currentFolderPath = currentFolderPath,
+                    standaloneLabel = standaloneLabel,
+                    dismissedContinue = dismissedContinue,
+                )
             }
             asyncDerived = nextDerived
             if (cache != null) {
@@ -471,6 +490,7 @@ private fun ComicLibraryScreenImpl(
                 cache.derivedSortOrder = sortOrder
                 cache.derivedFolderPath = currentFolderPath
                 cache.derivedStandaloneLabel = standaloneLabel
+                cache.derivedDismissedContinue = dismissedContinue
                 cache.derivedState = nextDerived
             }
             asyncDerivedReady = true
@@ -483,7 +503,7 @@ private fun ComicLibraryScreenImpl(
     val isBootstrapping = isLoading || isDerivingInitial
     val derived = syncDerived ?: asyncDerived
     val counts = derived.counts
-    val continueReading = derived.continueReading
+    val continueEntries = derived.continueEntries
     val filtered = derived.filtered
     val sortedItems = derived.sortedItems
     val seriesGroups = derived.seriesGroups
@@ -1245,31 +1265,27 @@ private fun ComicLibraryScreenImpl(
                             horizontalArrangement = Arrangement.spacedBy(hGap),
                             verticalArrangement = Arrangement.spacedBy(vGap),
                         ) {
-                            if (continueReading.isNotEmpty() && filter == ComicLibraryFilter.ALL && searchQuery.isBlank() && currentFolderPath.isEmpty()) {
+                            if (continueEntries.isNotEmpty() && filter == ComicLibraryFilter.ALL && searchQuery.isBlank() && currentFolderPath.isEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "continue_reading_shelf") {
-                                    Column(
-                                        modifier = Modifier.padding(bottom = 8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Text(
-                                            text = stringResource(Res.string.comic_library_continue_reading).uppercase(),
-                                            color = colors.textMuted,
-                                            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
-                                        )
-                                        LazyRow(
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            contentPadding = PaddingValues(bottom = 4.dp),
-                                        ) {
-                                            items(continueReading, key = { "cont_${it.uniqueKey}" }) { comic ->
-                                                ContinueReadingCard(
-                                                    item = comic,
-                                                    isCompact = isCompact,
-                                                    loadCover = loadCover,
-                                                    onClick = { handleOpenComic(comic, orderedPlaylistForComic(comic, items)) },
-                                                )
-                                            }
-                                        }
-                                    }
+                                    ContinueReadingCarousel(
+                                        entries = continueEntries,
+                                        isCompact = isCompact,
+                                        loadCover = loadCover,
+                                        onOpen = { entry -> handleOpenComic(entry.item, entry.playlist) },
+                                        onMarkRead = { entry -> onToggleRead(entry.item, true) },
+                                        onDismiss = { entry ->
+                                            val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                                            val next = dismissedContinue + (entry.id to now)
+                                            dismissedContinue = next
+                                            preferences?.saveContinueDismissed(next)
+                                        },
+                                        onClearAll = {
+                                            val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                                            val next = dismissedContinue + continueEntries.associate { it.id to now }
+                                            dismissedContinue = next
+                                            preferences?.saveContinueDismissed(next)
+                                        },
+                                    )
                                 }
                             }
 

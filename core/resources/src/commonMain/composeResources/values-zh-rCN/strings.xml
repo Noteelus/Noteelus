@@ -2765,6 +2765,17 @@
     <string name="comic_end_of_issue">本卷已结束</string>
     <string name="gallery_tag_comics">漫画</string>
     <string name="comic_library_continue_reading">继续阅读</string>
+    <string name="comic_continue_badge_reading">正在阅读</string>
+    <string name="comic_continue_badge_next">下一卷</string>
+    <string name="comic_continue_pages_left">剩余 %1$d 页</string>
+    <string name="comic_continue_series_progress">已读 %1$d / %2$d</string>
+    <string name="comic_continue_resume">继续</string>
+    <string name="comic_continue_read_next">阅读</string>
+    <string name="comic_continue_mark_read">标为已读</string>
+    <string name="comic_continue_dismiss">移除</string>
+    <string name="comic_continue_clear_all">全部清除</string>
+    <string name="comic_continue_prev_a11y">上一个</string>
+    <string name="comic_continue_next_a11y">下一个</string>
     <string name="comic_library_filter_all">全部</string>
     <string name="comic_library_filter_reading">阅读中</string>
     <string name="comic_library_filter_unread">未读</string>

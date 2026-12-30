@@ -2796,6 +2796,17 @@
     <string name="comic_end_of_issue">Sayının sonu</string>
     <string name="gallery_tag_comics">Çizgi Roman</string>
     <string name="comic_library_continue_reading">Okumaya devam et</string>
+    <string name="comic_continue_badge_reading">Okunuyor</string>
+    <string name="comic_continue_badge_next">Sonraki cilt</string>
+    <string name="comic_continue_pages_left">%1$d s. kaldı</string>
+    <string name="comic_continue_series_progress">%1$d / %2$d okundu</string>
+    <string name="comic_continue_resume">Devam et</string>
+    <string name="comic_continue_read_next">Oku</string>
+    <string name="comic_continue_mark_read">Okundu işaretle</string>
+    <string name="comic_continue_dismiss">Kaldır</string>
+    <string name="comic_continue_clear_all">Tümünü temizle</string>
+    <string name="comic_continue_prev_a11y">Önceki</string>
+    <string name="comic_continue_next_a11y">Sonraki</string>
     <string name="comic_library_filter_all">Tümü</string>
     <string name="comic_library_filter_reading">Okunanlar</string>
     <string name="comic_library_filter_unread">Okunmamış</string>

@@ -792,6 +792,219 @@ fun continueReadingComics(items: List<ComicLibraryItem>, limit: Int = 6): List<C
         .sortedByDescending { it.lastReadAt }
         .take(limit)
 
+enum class ComicContinueKind {
+    READING,
+    NEXT_IN_SERIES,
+}
+
+@Immutable
+data class ComicContinueEntry(
+    val id: String,
+    val item: ComicLibraryItem,
+    val kind: ComicContinueKind,
+    val seriesTitle: String?,
+    val tomeBadge: String?,
+    val seriesReadCount: Int = 0,
+    val seriesTotalCount: Int = 0,
+    val lastReadAt: Long = 0L,
+    val playlist: List<ComicLibraryItem> = listOf(item),
+)
+
+private val continueTrailingBracketRegex = Regex("""\s*(\([^)]*\)|\[[^\]]*\])\s*$""")
+private val continueTrailingRangeRegex = Regex(
+    """\s*[-–—:._]?\s*(?:T\.?\s*\d{1,3}\s*(?:[-–—àa+]\s*T?\.?\s*\d{1,3})+(?:\s*\+\s*\d+\s*HS)?|Tomes?\s*\d{1,3}\s*[-–—àa]\s*\d{1,3}|Vol(?:ume)?s?\.?\s*\d{1,3}\s*[-–—àa]\s*\d{1,3}|\d{2,3}\s*[-–—]\s*\d{2,3})\s*$""",
+    RegexOption.IGNORE_CASE,
+)
+private val continueTrailingNoiseRegex = Regex(
+    """\s*[-–—:._]?\s*(?:collection|int[eé]grale|[eé]dition\s+de\s+luxe|luxe|re[eé]dition\s+\d{4}|fr|vf|vo|en|eng|jap|french|english)\s*$""",
+    RegexOption.IGNORE_CASE,
+)
+private val continueTomeBadgeRegex = Regex(
+    """\b(T\.?\s*\d{1,3}|T?HS|INT(?:[EÉ]GRALE)?)\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+/**
+ * Turns noisy comic folder names (e.g. `"Djinn - Collection (Dufaux-Miralles) FR"` or
+ * `"Elfes T01-T35"`) into clean editorial series titles (`"Djinn"`, `"Elfes"`).
+ */
+fun cleanContinueSeriesTitle(raw: String): String {
+    var cur = raw.trim()
+    if (cur.isEmpty()) return raw.trim()
+    repeat(6) {
+        val next = cur
+            .replace(continueTrailingBracketRegex, "")
+            .replace(continueTrailingNoiseRegex, "")
+            .replace(continueTrailingRangeRegex, "")
+            .replace(continueTrailingNoiseRegex, "")
+            .trim(' ', '-', '–', '—', ':', '.', '_')
+        if (next == cur) return@repeat
+        cur = next
+    }
+    return cur.ifEmpty { raw.trim() }
+}
+
+fun extractShortTomeBadge(item: ComicLibraryItem): String? {
+    val numRaw = item.effectiveIssueNumber?.trim()?.takeIf { it.isNotEmpty() }
+    if (numRaw != null) {
+        val digits = numRaw.toIntOrNull()
+        if (digits != null && digits >= 0) {
+            return "T${digits.toString().padStart(2, '0')}"
+        }
+        if (numRaw.equals("HS", ignoreCase = true) || numRaw.equals("THS", ignoreCase = true)) {
+            return "HS"
+        }
+        if (numRaw.length <= 5) return numRaw.uppercase()
+    }
+    val match = continueTomeBadgeRegex.find(item.fileName)?.groupValues?.getOrNull(1) ?: return null
+    val upper = match.uppercase().replace(".", "").replace(" ", "")
+    return when {
+        upper.startsWith("INT") -> "INT"
+        upper == "HS" || upper == "THS" -> "HS"
+        upper.startsWith("T") -> {
+            val n = upper.removePrefix("T").toIntOrNull()
+            if (n != null) "T${n.toString().padStart(2, '0')}" else upper
+        }
+        else -> upper
+    }
+}
+
+/**
+ * Builds the Continue Reading accordion carousel combining:
+ * 1. Actively started comics (`READING`), prioritized by most recent [ComicLibraryItem.lastReadAt].
+ * 2. Next unread issue of partially read multi-issue series (`NEXT_IN_SERIES`), auto-advancing
+ *    when the current issue is marked read.
+ *
+ * Entries present in [dismissedAtByKey] stay hidden until a strictly newer `lastReadAt` occurs.
+ */
+fun buildContinueReadingCarousel(
+    items: List<ComicLibraryItem>,
+    dismissedAtByKey: Map<String, Long> = emptyMap(),
+    limit: Int = 12,
+): List<ComicContinueEntry> {
+    if (items.isEmpty() || limit <= 0) return emptyList()
+
+    data class Bucket(
+        val key: String,
+        val rawName: String,
+        val items: MutableList<ComicLibraryItem> = ArrayList(),
+    )
+
+    val bucketsByKey = LinkedHashMap<String, Bucket>()
+    val bucketKeyByUniqueKey = HashMap<String, String>(items.size)
+
+    for (item in items) {
+        val bucketPair: Pair<String, String>? = if (item.isExternal) {
+            val rel = item.externalRelativePath?.replace('\\', '/').orEmpty()
+            val slash = rel.lastIndexOf('/')
+            if (slash > 0) {
+                val parentDir = rel.substring(0, slash)
+                val display = parentDir.substringAfterLast('/')
+                "${item.externalSourceId.orEmpty()}|${parentDir.lowercase()}" to display
+            } else {
+                null
+            }
+        } else {
+            val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
+            if (series != null) "int|${series.lowercase()}" to series else null
+        }
+        if (bucketPair != null) {
+            val (bKey, rawName) = bucketPair
+            val bucket = bucketsByKey.getOrPut(bKey) { Bucket(bKey, rawName) }
+            bucket.items += item
+            bucketKeyByUniqueKey[item.uniqueKey] = bKey
+        }
+    }
+
+    val sortedBuckets = HashMap<String, List<ComicLibraryItem>>(bucketsByKey.size)
+    for ((bKey, bucket) in bucketsByKey) {
+        sortedBuckets[bKey] = bucket.items.sortedWith(ComicIssueComparator)
+    }
+
+    val readingEntries = ArrayList<ComicContinueEntry>()
+    val coveredBucketKeys = HashSet<String>()
+    val seenReadingStoredNames = HashSet<String>()
+
+    for (item in items) {
+        if (item.readStatus != ComicReadStatus.READING) continue
+        if (!seenReadingStoredNames.add(item.storedName)) continue
+        val bKey = bucketKeyByUniqueKey[item.uniqueKey]
+        val bucketItems = bKey?.let { sortedBuckets[it] }
+        val isMulti = bucketItems != null && bucketItems.size >= 2
+        if (bKey != null && isMulti) {
+            coveredBucketKeys += bKey
+        }
+        val id = "item:${item.storedName}"
+        val dismissedAt = dismissedAtByKey[id]
+        if (dismissedAt != null && dismissedAt >= item.lastReadAt) continue
+
+        val rawSeries = if (bKey != null && isMulti) {
+            bucketsByKey[bKey]?.rawName
+        } else {
+            item.effectiveSeries
+        }
+        val readCount = if (isMulti) bucketItems.count { it.progress.isRead } else 0
+        val totalCount = if (isMulti) bucketItems.size else 1
+        readingEntries += ComicContinueEntry(
+            id = id,
+            item = item,
+            kind = ComicContinueKind.READING,
+            seriesTitle = rawSeries?.let(::cleanContinueSeriesTitle)?.takeIf { it.isNotBlank() },
+            tomeBadge = extractShortTomeBadge(item),
+            seriesReadCount = readCount,
+            seriesTotalCount = totalCount,
+            lastReadAt = item.lastReadAt,
+            playlist = if (isMulti) bucketItems else listOf(item),
+        )
+    }
+
+    readingEntries.sortWith(
+        compareByDescending<ComicContinueEntry> { it.lastReadAt }
+            .thenBy(ComicEntryNaturalComparator) { it.item.effectiveTitle },
+    )
+
+    val nextEntries = ArrayList<ComicContinueEntry>()
+    for ((bKey, sorted) in sortedBuckets) {
+        if (sorted.size < 2 || bKey in coveredBucketKeys) continue
+        val readCount = sorted.count { it.progress.isRead }
+        if (readCount !in 1 until sorted.size) continue
+
+        val bucketLastReadAt = sorted.maxOf { it.lastReadAt }
+        val id = "series:$bKey"
+        val dismissedAt = dismissedAtByKey[id]
+        if (dismissedAt != null && dismissedAt >= bucketLastReadAt) continue
+
+        val lastReadIdx = sorted.indexOfLast { it.progress.isRead }
+        val nextUnread = (lastReadIdx + 1 until sorted.size)
+            .firstOrNull { !sorted[it].progress.isRead }
+            ?.let { sorted[it] }
+            ?: sorted.firstOrNull { !it.progress.isRead }
+            ?: continue
+
+        val cleanedSeries = cleanContinueSeriesTitle(bucketsByKey[bKey]?.rawName.orEmpty())
+            .takeIf { it.isNotBlank() }
+        nextEntries += ComicContinueEntry(
+            id = id,
+            item = nextUnread,
+            kind = ComicContinueKind.NEXT_IN_SERIES,
+            seriesTitle = cleanedSeries,
+            tomeBadge = extractShortTomeBadge(nextUnread),
+            seriesReadCount = readCount,
+            seriesTotalCount = sorted.size,
+            lastReadAt = bucketLastReadAt,
+            playlist = sorted,
+        )
+    }
+
+    nextEntries.sortWith(
+        compareByDescending<ComicContinueEntry> { it.lastReadAt }
+            .thenByDescending { it.seriesReadCount }
+            .thenBy(ComicEntryNaturalComparator) { it.seriesTitle ?: it.item.effectiveTitle },
+    )
+
+    return (readingEntries + nextEntries).take(limit)
+}
+
 private val ComicIssueComparator: Comparator<ComicLibraryItem> = Comparator { a, b ->
     val na = a.effectiveIssueNumber?.toDoubleOrNull()
     val nb = b.effectiveIssueNumber?.toDoubleOrNull()

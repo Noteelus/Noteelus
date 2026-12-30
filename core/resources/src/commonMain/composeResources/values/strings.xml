@@ -2799,6 +2799,17 @@
     <string name="comic_end_of_issue">End of issue</string>
     <string name="gallery_tag_comics">Comics</string>
     <string name="comic_library_continue_reading">Continue reading</string>
+    <string name="comic_continue_badge_reading">In progress</string>
+    <string name="comic_continue_badge_next">Next issue</string>
+    <string name="comic_continue_pages_left">%1$d left</string>
+    <string name="comic_continue_series_progress">%1$d / %2$d read</string>
+    <string name="comic_continue_resume">Resume</string>
+    <string name="comic_continue_read_next">Read</string>
+    <string name="comic_continue_mark_read">Mark as read</string>
+    <string name="comic_continue_dismiss">Remove from list</string>
+    <string name="comic_continue_clear_all">Clear all</string>
+    <string name="comic_continue_prev_a11y">Previous</string>
+    <string name="comic_continue_next_a11y">Next</string>
     <string name="comic_library_filter_all">All</string>
     <string name="comic_library_filter_reading">Reading</string>
     <string name="comic_library_filter_unread">Unread</string>

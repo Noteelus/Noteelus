@@ -81,6 +81,7 @@ internal class ComicLibrarySessionCache {
     var derivedSortOrder: ComicLibrarySort? = null
     var derivedFolderPath: List<String>? = null
     var derivedStandaloneLabel: String? = null
+    var derivedDismissedContinue: Map<String, Long>? = null
     var derivedState: DerivedLibraryState? = null
 }
 

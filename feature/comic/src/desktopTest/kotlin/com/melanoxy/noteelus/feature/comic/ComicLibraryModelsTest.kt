@@ -399,6 +399,90 @@ class ComicLibraryModelsTest {
         )
     }
 
+    @Test
+    fun cleansContinueSeriesTitlesAndBuildsCarouselWithAutoAdvanceAndDismiss() {
+        assertEquals("Djinn", cleanContinueSeriesTitle("Djinn - Collection (Dufaux-Miralles) FR"))
+        assertEquals("Elfes", cleanContinueSeriesTitle("Elfes T01-T35"))
+        assertEquals("City Hunter", cleanContinueSeriesTitle("City Hunter - Édition de luxe (01-32) (Hojo) (2005)"))
+        assertEquals("Torpedo", cleanContinueSeriesTitle("Torpedo (T01-T15+01HS)"))
+
+        val djinn1 = externalComic("dj1", "Djinn - Collection (Dufaux-Miralles) FR/Djinn T01.cbz", page = 53, total = 54, isRead = true, lastReadAt = 100L)
+        val djinn6 = externalComic("dj6", "Djinn - Collection (Dufaux-Miralles) FR/Djinn T06 Reedition 2021.cbz", page = 46, total = 54, isRead = false, lastReadAt = 500L)
+        val djinn7 = externalComic("dj7", "Djinn - Collection (Dufaux-Miralles) FR/Djinn T07.cbz", page = 0, total = 54, isRead = false, lastReadAt = 0L)
+        val mages1 = externalComic("mg1", "Mages T01-T13/Mages T01.cbz", page = 50, total = 50, isRead = true, lastReadAt = 200L)
+        val mages2 = externalComic("mg2", "Mages T01-T13/Mages T02.cbz", page = 50, total = 50, isRead = true, lastReadAt = 300L)
+        val mages3 = externalComic("mg3", "Mages T01-T13/Mages T03 Altherat.cbz", page = 0, total = 50, isRead = false, lastReadAt = 0L)
+        val unreadSeries1 = externalComic("us1", "Thorgal T01-T10/Thorgal T01.cbz", page = 0, total = 48, isRead = false, lastReadAt = 0L)
+        val unreadSeries2 = externalComic("us2", "Thorgal T01-T10/Thorgal T02.cbz", page = 0, total = 48, isRead = false, lastReadAt = 0L)
+
+        val initial = buildContinueReadingCarousel(
+            listOf(djinn1, djinn6, djinn7, mages1, mages2, mages3, unreadSeries1, unreadSeries2),
+        )
+        assertEquals(2, initial.size)
+        // READING entry comes first and suppresses duplicate NEXT_IN_SERIES for the same series
+        assertEquals(ComicContinueKind.READING, initial[0].kind)
+        assertEquals("dj6", initial[0].item.storedName)
+        assertEquals("Djinn", initial[0].seriesTitle)
+        assertEquals("T06", initial[0].tomeBadge)
+        assertEquals(1, initial[0].seriesReadCount)
+        assertEquals(3, initial[0].seriesTotalCount)
+
+        // Partially read series emits next unread issue
+        assertEquals(ComicContinueKind.NEXT_IN_SERIES, initial[1].kind)
+        assertEquals("mg3", initial[1].item.storedName)
+        assertEquals("Mages", initial[1].seriesTitle)
+        assertEquals("T03", initial[1].tomeBadge)
+        assertEquals(2, initial[1].seriesReadCount)
+        assertEquals(3, initial[1].seriesTotalCount)
+
+        // Marking Djinn T06 read advances Djinn automatically to T07 (2/3 read)
+        val djinn6Read = djinn6.copy(
+            progress = djinn6.progress.copy(currentPage = 53, isRead = true),
+            lastReadAt = 800L,
+        )
+        val advanced = buildContinueReadingCarousel(
+            listOf(djinn1, djinn6Read, djinn7, mages1, mages2, mages3),
+        )
+        assertEquals(listOf("dj7", "mg3"), advanced.map { it.item.storedName })
+        assertEquals(ComicContinueKind.NEXT_IN_SERIES, advanced[0].kind)
+        assertEquals(2, advanced[0].seriesReadCount)
+
+        // Dismiss hides an item until a strictly newer lastReadAt occurs
+        val dismissed = mapOf(initial[0].id to 500L, initial[1].id to 300L)
+        assertTrue(buildContinueReadingCarousel(listOf(djinn1, djinn6, djinn7, mages1, mages2, mages3), dismissed).isEmpty())
+
+        val djinn6Reopened = djinn6.copy(lastReadAt = 900L)
+        val restored = buildContinueReadingCarousel(listOf(djinn1, djinn6Reopened, djinn7, mages1, mages2, mages3), dismissed)
+        assertEquals(listOf("dj6"), restored.map { it.item.storedName })
+    }
+
+    private fun externalComic(
+        storedName: String,
+        relativePath: String,
+        page: Int,
+        total: Int,
+        isRead: Boolean,
+        lastReadAt: Long,
+    ) = ComicLibraryItem(
+        storedName = storedName,
+        path = "/Volumes/BD/BD/$relativePath",
+        fileName = relativePath.substringAfterLast('/'),
+        displayCaption = null,
+        format = ComicFormat.CBZ,
+        sizeBytes = 1024L,
+        isOnlineOnly = false,
+        isSealed = false,
+        sealedContainerUuid = null,
+        originLabel = "BD",
+        noteTitleForGrouping = null,
+        coverPosterPath = null,
+        progress = ComicCardProgress(currentPage = page, pageCount = total, isRead = isRead),
+        lastReadAt = lastReadAt,
+        isExternal = true,
+        externalSourceId = "src_test",
+        externalRelativePath = relativePath,
+    )
+
     private fun comic(
         storedName: String,
         fileName: String,

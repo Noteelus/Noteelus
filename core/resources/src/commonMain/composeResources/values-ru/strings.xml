@@ -2858,6 +2858,17 @@
     <string name="comic_end_of_issue">Конец тома</string>
     <string name="gallery_tag_comics">Комиксы</string>
     <string name="comic_library_continue_reading">Продолжить чтение</string>
+    <string name="comic_continue_badge_reading">Читаю</string>
+    <string name="comic_continue_badge_next">Следующий том</string>
+    <string name="comic_continue_pages_left">осталось %1$d с.</string>
+    <string name="comic_continue_series_progress">Прочитано %1$d / %2$d</string>
+    <string name="comic_continue_resume">Продолжить</string>
+    <string name="comic_continue_read_next">Читать</string>
+    <string name="comic_continue_mark_read">Отметить прочитанным</string>
+    <string name="comic_continue_dismiss">Убрать</string>
+    <string name="comic_continue_clear_all">Очистить все</string>
+    <string name="comic_continue_prev_a11y">Назад</string>
+    <string name="comic_continue_next_a11y">Вперёд</string>
     <string name="comic_library_filter_all">Все</string>
     <string name="comic_library_filter_reading">Читаю</string>
     <string name="comic_library_filter_unread">Непрочитанные</string>

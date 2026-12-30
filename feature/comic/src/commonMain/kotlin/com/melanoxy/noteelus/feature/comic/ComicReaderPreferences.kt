@@ -16,6 +16,8 @@ private const val KEY_LIBRARY_VIEW_MODE = "comic.library.view_mode"
 private const val KEY_LIBRARY_DISPLAY_LAYOUT = "comic.library.display_layout"
 private const val KEY_LIBRARY_SORT_ORDER = "comic.library.sort_order"
 private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_refresh_mode"
+private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismissed"
+private const val MAX_CONTINUE_DISMISSED_ENTRIES = 200
 private const val KEY_LOCAL_PROGRESS_PREFIX = "comic.local.progress."
 
 enum class ComicExternalRefreshMode {
@@ -119,6 +121,32 @@ class ComicReaderPreferences(
 
     fun saveExternalRefreshMode(mode: ComicExternalRefreshMode) =
         settings.setString(KEY_LIBRARY_EXTERNAL_REFRESH_MODE, mode.name)
+
+    fun loadContinueDismissed(): Map<String, Long> {
+        val raw = settings.string(KEY_LIBRARY_CONTINUE_DISMISSED) ?: return emptyMap()
+        if (raw.isBlank()) return emptyMap()
+        val result = LinkedHashMap<String, Long>()
+        for (line in raw.lineSequence()) {
+            val tab = line.lastIndexOf('\t')
+            if (tab <= 0) continue
+            val id = line.substring(0, tab)
+            val ts = line.substring(tab + 1).toLongOrNull() ?: continue
+            result[id] = ts
+        }
+        return result
+    }
+
+    fun saveContinueDismissed(map: Map<String, Long>) {
+        if (map.isEmpty()) {
+            settings.setString(KEY_LIBRARY_CONTINUE_DISMISSED, "")
+            return
+        }
+        val bounded = map.entries
+            .sortedByDescending { it.value }
+            .take(MAX_CONTINUE_DISMISSED_ENTRIES)
+            .joinToString("\n") { (id, ts) -> "${id.replace('\t', ' ').replace('\n', ' ')}\t$ts" }
+        settings.setString(KEY_LIBRARY_CONTINUE_DISMISSED, bounded)
+    }
 
     fun loadLocalExternalPage(key: String): Int =
         settings.int(KEY_LOCAL_PROGRESS_PREFIX + hashKey(key))?.coerceAtLeast(0) ?: 0

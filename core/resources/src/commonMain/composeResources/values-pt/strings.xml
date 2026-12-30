@@ -2796,6 +2796,17 @@
     <string name="comic_end_of_issue">Fim do volume</string>
     <string name="gallery_tag_comics">BD</string>
     <string name="comic_library_continue_reading">Continuar a ler</string>
+    <string name="comic_continue_badge_reading">A ler</string>
+    <string name="comic_continue_badge_next">Volume seguinte</string>
+    <string name="comic_continue_pages_left">faltam %1$d p.</string>
+    <string name="comic_continue_series_progress">%1$d / %2$d lidos</string>
+    <string name="comic_continue_resume">Retomar</string>
+    <string name="comic_continue_read_next">Ler</string>
+    <string name="comic_continue_mark_read">Marcar lido</string>
+    <string name="comic_continue_dismiss">Remover</string>
+    <string name="comic_continue_clear_all">Limpar tudo</string>
+    <string name="comic_continue_prev_a11y">Anterior</string>
+    <string name="comic_continue_next_a11y">Seguinte</string>
     <string name="comic_library_filter_all">Todos</string>
     <string name="comic_library_filter_reading">A ler</string>
     <string name="comic_library_filter_unread">Não lidos</string>
