@@ -831,11 +831,16 @@ private fun ComicLibraryScreenImpl(
                 ?: derived.allSeriesGroups.firstOrNull { it.uniqueKey == key }
         }
     }
-    val activeSemanticKey = when {
-        expandedAlbumItem != null -> "album|${expandedAlbumItem.uniqueKey}"
-        activeSeriesGroup != null && activeSeriesGroup.items.size == 1 ->
-            "album|${activeSeriesGroup.leadItem.uniqueKey}"
-        else -> activeSeriesGroup?.uniqueKey
+    val activeSemanticKey = remember(activeSeriesGroup, derived.allSeriesGroups, expandedAlbumItem) {
+        when {
+            expandedAlbumItem != null -> "album|${expandedAlbumItem.uniqueKey}"
+            activeSeriesGroup != null -> resolveCanonicalSemanticSeriesKey(
+                group = activeSeriesGroup,
+                allSeriesGroups = derived.allSeriesGroups,
+                expandedAlbumItem = null,
+            )
+            else -> null
+        }
     }
     val openAlbumDetail: (ComicLibraryItem, List<ComicLibraryItem>) -> Unit = { album, playlist ->
         expandedSeriesKey = null

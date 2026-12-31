@@ -1740,3 +1740,51 @@ fun buildComicFolderView(
         }
     }
 }
+
+/**
+ * Resolves the canonical key under which a comic series or album is indexed in `semantic_vector`.
+ * Series opened from **Dossiers** mode carry a folder-derived `uniqueKey` (e.g.
+ * `series|Le Trône de fer (Albums T01-T06)`) that does not exist in `semantic_vector`; this maps
+ * it back to the best-matching canonical entry from [allSeriesGroups].
+ */
+fun resolveCanonicalSemanticSeriesKey(
+    group: ComicSeriesGroup,
+    allSeriesGroups: List<ComicSeriesGroup>,
+    expandedAlbumItem: ComicLibraryItem? = null,
+): String {
+    if (expandedAlbumItem != null) return "album|${expandedAlbumItem.uniqueKey}"
+    if (group.items.size == 1) return "album|${group.leadItem.uniqueKey}"
+    if (allSeriesGroups.any { !it.isStandaloneBucket && it.uniqueKey == group.uniqueKey }) {
+        return group.uniqueKey
+    }
+    val groupItemKeys = group.items.mapTo(HashSet(group.items.size)) { it.uniqueKey }
+    val leadKey = group.leadItem.uniqueKey
+    var bestGroup: ComicSeriesGroup? = null
+    var bestOverlap = 0
+    var bestContainsLead = false
+    for (candidate in allSeriesGroups) {
+        if (candidate.isStandaloneBucket) continue
+        val overlap = candidate.items.count { it.uniqueKey in groupItemKeys }
+        if (overlap == 0) continue
+        val containsLead = candidate.items.any { it.uniqueKey == leadKey }
+        val isBetter = when {
+            overlap != bestOverlap -> overlap > bestOverlap
+            containsLead != bestContainsLead -> containsLead
+            bestGroup == null -> true
+            candidate.items.size != bestGroup.items.size -> candidate.items.size > bestGroup.items.size
+            else -> candidate.uniqueKey < bestGroup.uniqueKey
+        }
+        if (isBetter) {
+            bestGroup = candidate
+            bestOverlap = overlap
+            bestContainsLead = containsLead
+        }
+    }
+    if (bestGroup != null) {
+        return if (bestGroup.items.size == 1) "album|${bestGroup.leadItem.uniqueKey}" else bestGroup.uniqueKey
+    }
+    val inStandalone = allSeriesGroups.any { sg ->
+        sg.isStandaloneBucket && sg.items.any { it.uniqueKey == leadKey }
+    }
+    return if (inStandalone) "album|$leadKey" else group.uniqueKey
+}

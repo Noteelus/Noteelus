@@ -183,13 +183,14 @@ internal fun ComicSeriesDetailView(
     var browsedVolumeKey by remember(group.uniqueKey) { mutableStateOf(nextItem.uniqueKey) }
 
     val comicStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
-    val searchableGroups = remember(allSeriesGroups, activeSemanticKey, isSingleAlbum, lead.uniqueKey) {
+    val searchableGroups = remember(allSeriesGroups, activeSemanticKey, isSingleAlbum, lead.uniqueKey, group) {
+        val currentItemKeys = group.items.mapTo(HashSet(group.items.size)) { it.uniqueKey }
         buildList {
             for (sg in allSeriesGroups) {
                 if (sg.isStandaloneBucket) {
                     for (item in sg.items) {
                         val key = "album|${item.uniqueKey}"
-                        if (key == activeSemanticKey || (isSingleAlbum && item.uniqueKey == lead.uniqueKey)) continue
+                        if (key == activeSemanticKey || item.uniqueKey in currentItemKeys || (isSingleAlbum && item.uniqueKey == lead.uniqueKey)) continue
                         add(
                             ComicSeriesGroup(
                                 seriesName = cleanComicDisplayTitle(item.effectiveTitle),
@@ -200,6 +201,7 @@ internal fun ComicSeriesDetailView(
                     }
                 } else {
                     if (sg.uniqueKey == activeSemanticKey) continue
+                    if (sg.items.isNotEmpty() && sg.items.all { it.uniqueKey in currentItemKeys }) continue
                     if (isSingleAlbum && sg.items.size == 1 && sg.leadItem.uniqueKey == lead.uniqueKey) continue
                     add(sg)
                 }

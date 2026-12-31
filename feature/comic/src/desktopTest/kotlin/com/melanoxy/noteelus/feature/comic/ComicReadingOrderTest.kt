@@ -315,4 +315,35 @@ class ComicReadingOrderTest {
             ),
         )
     }
+
+    @Test
+    fun resolveCanonicalSemanticSeriesKeyMapsFolderGroupToLargestOverlappingIndexedSeries() {
+        val t1 = fakeExternalItem(id = "got1", relativePath = "Game of Thrones/Le Trône de fer (Albums T01-T06)/T01.cbz", series = "A Game of Thrones - Le Trône de fer")
+        val t2 = fakeExternalItem(id = "got2", relativePath = "Game of Thrones/Le Trône de fer (Albums T01-T06)/T02.cbz", series = "A Game of Thrones - Le Trône de fer")
+        val t3 = fakeExternalItem(id = "got3", relativePath = "Game of Thrones/Le Trône de fer (Albums T01-T06)/T03.cbz", series = "A Game of Thrones - Le Trône de fer")
+        val t4 = fakeExternalItem(id = "got4", relativePath = "Game of Thrones/Le Trône de fer (Albums T01-T06)/T04.cbz", series = "A Game of Thrones - Le Trône de fer")
+        val t5 = fakeExternalItem(id = "got5", relativePath = "Game of Thrones/Le Trône de fer (Albums T01-T06)/T05.cbz", series = "A Game of Thrones Le Trone de fer")
+        val t6 = fakeExternalItem(id = "got6", relativePath = "Game of Thrones/Le Trône de fer (Albums T01-T06)/T06.cbz", series = "A Game of Thrones Le Trone de fer")
+
+        val folderGroup = ComicSeriesGroup(
+            seriesName = "Le Trône de fer (Albums T01-T06)",
+            isStandaloneBucket = false,
+            items = listOf(t1, t2, t3, t4, t5, t6),
+        )
+        val canonicalMain = ComicSeriesGroup(
+            seriesName = "A Game of Thrones - Le Trône de fer",
+            isStandaloneBucket = false,
+            items = listOf(t1, t2, t3, t4),
+        )
+        val canonicalAlt = ComicSeriesGroup(
+            seriesName = "A Game of Thrones Le Trone de fer",
+            isStandaloneBucket = false,
+            items = listOf(t5, t6),
+        )
+
+        assertEquals(
+            "series|A Game of Thrones - Le Trône de fer",
+            resolveCanonicalSemanticSeriesKey(folderGroup, listOf(canonicalAlt, canonicalMain)),
+        )
+    }
 }
