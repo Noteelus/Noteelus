@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://noteelus.github.io/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <priority>1.0</priority>
   </url>
   <url>
@@ -73,6 +73,26 @@
   <url>
     <loc>https://noteelus.github.io/fr/carnet-de-voyage-hors-ligne/</loc>
     <lastmod>2026-12-26</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/compare/screenshot-scroll-ocr-recorder-app/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/compare/comic-book-manga-reader-app/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/fr/capture-ecran-defilante-ocr-video/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/fr/lecteur-bibliotheque-bd-manga/</loc>
+    <lastmod>2026-12-31</lastmod>
     <priority>0.85</priority>
   </url>
   <url>

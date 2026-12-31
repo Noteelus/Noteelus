@@ -38,6 +38,10 @@ Noteelus combines plain-text writing with live math tables and charts, offline 2
 - [Alternative gratuite à Notion (FR)](https://noteelus.github.io/fr/alternative-notion/)
 - [Application de notes hors-ligne (FR)](https://noteelus.github.io/fr/application-notes-hors-ligne/)
 - [Carnet de voyage hors-ligne (FR)](https://noteelus.github.io/fr/carnet-de-voyage-hors-ligne/)
+- [Screenshot annotation, scrolling capture, OCR & video recorder](https://noteelus.github.io/compare/screenshot-scroll-ocr-recorder-app/)
+- [Offline comic book & manga reader (CBZ, CBR, CB7, CBT, PDF)](https://noteelus.github.io/compare/comic-book-manga-reader-app/)
+- [Capture d'écran défilante, OCR, vidéo et annotations (FR)](https://noteelus.github.io/fr/capture-ecran-defilante-ocr-video/)
+- [Lecteur et bibliothèque BD et manga hors-ligne (FR)](https://noteelus.github.io/fr/lecteur-bibliotheque-bd-manga/)
 
 ## Guide Highlights
 
