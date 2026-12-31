@@ -1713,6 +1713,21 @@ class ComicExternalLibraryStore(
         savedPaths.size
     }
 
+    override suspend fun knownLiveCatalogCoverKeys(): Set<String>? = mutex.withLock {
+        loadCachedLocked()
+        if (localSources.isEmpty() && cloudCatalogSources.isEmpty() && lanRemoteCatalog == null) {
+            return@withLock null
+        }
+        val keys = HashSet<String>(localEntries.size + 64)
+        for (entry in localEntries) keys += entry.key
+        for (cloud in cloudCatalogSources) {
+            if (cloud.deletedAtMillis != null) continue
+            for (ce in cloud.entries) keys += ce.key
+        }
+        lanRemoteCatalog?.entries?.forEach { keys += it.key }
+        keys
+    }
+
     private suspend fun pruneOrphanCovers() {
         val keepKeys = _entries.value.mapTo(mutableSetOf()) { it.key }
         _coverPaths.update { it.filterKeys { k -> k in keepKeys } }

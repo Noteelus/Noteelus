@@ -191,4 +191,11 @@ interface ComicCoverSyncBridge {
     suspend fun existingLocalCoverKeys(): Set<String>
     /** Saves a batch of downloaded covers (never overwriting existing files) and updates coverPaths once. */
     suspend fun saveCloudCoversBatch(covers: Map<String, ByteArray>): Int
+    /**
+     * Complete set of comic keys currently known to exist across all active catalogs (accessible
+     * and unplugged local sources, LAN, and synced Drive cloud catalog), or `null` when catalog
+     * awareness is unavailable (so all remote pack keys remain downloadable and no Drive packs
+     * are garbage-collected).
+     */
+    suspend fun knownLiveCatalogCoverKeys(): Set<String>? = null
 }

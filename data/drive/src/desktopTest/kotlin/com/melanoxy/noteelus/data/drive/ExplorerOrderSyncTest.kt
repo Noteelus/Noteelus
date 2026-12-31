@@ -430,4 +430,41 @@ class ExplorerOrderSyncTest {
         assertFalse(vaultUuid in updatedJson, "keptOutOfDrive container uuid must be excluded from explorer-order.json")
         assertFalse(orderPass.hasChangesToPush(keptOutContainers = setOf(vaultUuid)))
     }
+
+    @Test
+    fun deduplicatesDuplicateExplorerOrderFilesKeepingNewestOrder() = runBlocking<Unit> {
+        val c1 = a.container("Alpha", ContainerColor.Blue)
+        val c2 = a.container("Beta", ContainerColor.Green)
+        val c3 = a.container("Gamma", ContainerColor.Grey)
+        a.synced()
+        b.synced()
+
+        // Canonical oldest file holds [Alpha, Beta, Gamma]
+        val canonical = orderFiles().single()
+        val u1 = a.containerNamed("Alpha").uuid
+        val u2 = a.containerNamed("Beta").uuid
+        val u3 = a.containerNamed("Gamma").uuid
+
+        // Inject a newer duplicate explorer-order.json holding [Gamma, Alpha, Beta]
+        val client = DriveClient(driveHttpClient(drive.engine()), FakeDriveAuth())
+        val newerJson = """{"version":1,"spaces":[],"containers":{"root":["$u3","$u1","$u2"]},"rootFolders":{},"containerFolders":{},"folderNotes":{},"containerNotes":{}}"""
+        val dup = client.createFile(
+            name = DRIVE_EXPLORER_ORDER_FILE_NAME,
+            parentId = drive.root()!!.id,
+            appProperties = mapOf(DRIVE_KIND to DRIVE_KIND_EXPLORER_ORDER),
+            content = newerJson,
+            mimeType = "application/json",
+        )
+        drive.files[dup.id]!!.modifiedTime = canonical.modifiedTime + 5.minutes
+        assertEquals(2, orderFiles().size)
+
+        // Device B syncs: must adopt the newer duplicate's order into the canonical file and trash the duplicate
+        b.synced()
+        assertEquals(listOf("Gamma", "Alpha", "Beta"), b.containerNames())
+        assertEquals(1, orderFiles().size)
+        assertEquals(canonical.id, orderFiles().single().id)
+        assertTrue(drive.isTrashed(drive.files[dup.id]!!), "Duplicate explorer-order.json must be trashed")
+        assertEquals(canonical.id, b.dao.explorerOrderSync()?.fileId)
+        assertTrue(orderFiles().single().content.contains("""["$u3","$u1","$u2"]"""))
+    }
 }

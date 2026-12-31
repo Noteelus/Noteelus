@@ -325,6 +325,8 @@ class ComicDriveSyncService(
     ): Boolean {
         val existingLocalKeys = bridge.existingLocalCoverKeys().toMutableSet()
         val localUploadKeys = bridge.listLocalCoverKeysPrioritized(existingLocalKeys)
+        val knownLiveKeys = bridge.knownLiveCatalogCoverKeys()
+        fun isWantedKey(key: String): Boolean = knownLiveKeys == null || key in knownLiveKeys
         var coversFolder = accountDrive.findComicCoversFolder(rootFolderId)
         if (coversFolder == null && localUploadKeys.isEmpty()) {
             return false
@@ -337,8 +339,9 @@ class ComicDriveSyncService(
         var canonicalManifestFile = manifestFiles.firstOrNull()
         val remoteHash = canonicalManifestFile?.appProperties?.get(DRIVE_COMIC_COVER_MANIFEST_HASH)
         val uploadKeysFingerprint = fingerprintOrderedKeys(localUploadKeys)
+        val knownLiveFingerprint = knownLiveKeys?.let(::fingerprintKeySet) ?: "null"
         if (manifestFiles.size == 1 && remoteHash != null) {
-            val sig = "$remoteHash|$uploadKeysFingerprint|${fingerprintKeySet(existingLocalKeys)}"
+            val sig = "$remoteHash|$uploadKeysFingerprint|${fingerprintKeySet(existingLocalKeys)}|$knownLiveFingerprint"
             if (lastCleanCoverSignatureByAccount[accountKey] == sig) {
                 return false
             }
@@ -356,10 +359,11 @@ class ComicDriveSyncService(
 
         var localChanged = false
         var hadError = false
-        val remoteKeys = mergedPacks.flatMapTo(HashSet()) { it.keys }
 
-        // 1. Download phase (priority packs first, skipping packs with zero missing keys; depth-1 prefetch)
-        val packsToDownload = mergedPacks.filter { pack -> pack.keys.any { it !in existingLocalKeys } }
+        // 1. Download phase (priority packs first, skipping packs with zero wanted missing keys; depth-1 prefetch)
+        val packsToDownload = mergedPacks.filter { pack ->
+            pack.keys.any { it !in existingLocalKeys && isWantedKey(it) }
+        }
         if (packsToDownload.isNotEmpty()) {
             coroutineScope {
                 suspend fun startDownload(pack: ComicCoverPackRefDto): Deferred<Result<ByteArray>> =
@@ -379,7 +383,7 @@ class ComicDriveSyncService(
                         val currentDeferred = nextPrefetch ?: startDownload(packsToDownload[idx])
                         nextPrefetch = if (idx + 1 < packsToDownload.size) {
                             val upcoming = packsToDownload[idx + 1]
-                            if (upcoming.keys.any { it !in existingLocalKeys }) {
+                            if (upcoming.keys.any { it !in existingLocalKeys && isWantedKey(it) }) {
                                 startDownload(upcoming)
                             } else null
                         } else null
@@ -400,7 +404,7 @@ class ComicDriveSyncService(
                         }
                         val missing = LinkedHashMap<String, ByteArray>()
                         for ((k, v) in decoded) {
-                            if (k !in existingLocalKeys) {
+                            if (k !in existingLocalKeys && isWantedKey(k)) {
                                 missing[k] = v
                             }
                         }
@@ -416,10 +420,75 @@ class ComicDriveSyncService(
             }
         }
 
-        // 2. Upload phase (append-only incremental packs, parallel downscale/read + pipelined upload)
-        val toUpload = localUploadKeys.filter { it !in remoteKeys }
-        val mutablePacks = mergedPacks.toMutableList()
+        // 2. Crash-safe GC & Compaction + Upload phase
+        val canGc = !hadError && knownLiveKeys != null && (localUploadKeys.isNotEmpty() || knownLiveKeys.isEmpty())
+        val deadPacksToDrop = ArrayList<ComicCoverPackRefDto>()
+        val mixedPacksToCompact = ArrayList<ComicCoverPackRefDto>()
+        if (canGc) {
+            val localUploadKeySet = localUploadKeys.toHashSet()
+            for (pack in mergedPacks) {
+                var liveCount = 0
+                var allLiveLocal = true
+                for (k in pack.keys) {
+                    if (k in knownLiveKeys) {
+                        liveCount++
+                        if (k !in localUploadKeySet) {
+                            allLiveLocal = false
+                        }
+                    }
+                }
+                val deadCount = pack.keys.size - liveCount
+                when {
+                    liveCount == 0 && pack.keys.isNotEmpty() -> deadPacksToDrop += pack
+                    liveCount > 0 && deadCount > 0 && deadCount * 2 >= pack.keys.size && allLiveLocal ->
+                        mixedPacksToCompact += pack
+                }
+            }
+        }
+        val deadPackIds = deadPacksToDrop.mapTo(HashSet()) { it.packId }
+        val mixedPackIds = mixedPacksToCompact.mapTo(HashSet()) { it.packId }
+        // Keep mixedPacksToCompact in mutablePacks until their surviving live keys are safely uploaded.
+        val mutablePacks = mergedPacks.filterNot { it.packId in deadPackIds }.toMutableList()
+        val survivingRemoteKeys = mutablePacks
+            .asSequence()
+            .filter { it.packId !in mixedPackIds }
+            .flatMapTo(HashSet()) { it.keys }
+        val toUpload = localUploadKeys.filter { it !in survivingRemoteKeys }
         var currentManifestHash = remoteHash
+        var manifestWritten = false
+
+        suspend fun writeManifest(packs: List<ComicCoverPackRefDto>) {
+            val manifestJson = comicSyncJson.encodeToString(
+                ComicCoverManifestPayload.serializer(),
+                ComicCoverManifestPayload(packs = packs),
+            )
+            val hash = sha256Hex(manifestJson)
+            val wire = encodeDeflateWire(manifestJson)
+            val props = mapOf(
+                DRIVE_KIND to DRIVE_KIND_COMIC_COVER_MANIFEST,
+                DRIVE_COMIC_COVER_MANIFEST_HASH to hash,
+            )
+            val existingManifest = canonicalManifestFile
+            if (existingManifest == null) {
+                canonicalManifestFile = accountDrive.createFile(
+                    name = DRIVE_COMIC_COVER_MANIFEST_NAME,
+                    parentId = coversFolder.id,
+                    appProperties = props,
+                    content = wire,
+                    mimeType = "application/json",
+                )
+            } else {
+                accountDrive.update(
+                    fileId = existingManifest.id,
+                    appProperties = props,
+                    content = wire,
+                    mimeType = "application/json",
+                )
+            }
+            currentManifestHash = hash
+            manifestWritten = true
+        }
+
         if (toUpload.isNotEmpty()) {
             data class PreparedCoverPack(
                 val packId: String,
@@ -506,35 +575,7 @@ class ComicDriveSyncService(
                             byteSize = pack.packBytes.size.toLong(),
                             keys = pack.keys,
                         )
-                        remoteKeys.addAll(pack.keys)
-                        val manifestJson = comicSyncJson.encodeToString(
-                            ComicCoverManifestPayload.serializer(),
-                            ComicCoverManifestPayload(packs = mutablePacks),
-                        )
-                        val hash = sha256Hex(manifestJson)
-                        val wire = encodeDeflateWire(manifestJson)
-                        val props = mapOf(
-                            DRIVE_KIND to DRIVE_KIND_COMIC_COVER_MANIFEST,
-                            DRIVE_COMIC_COVER_MANIFEST_HASH to hash,
-                        )
-                        val existingManifest = canonicalManifestFile
-                        if (existingManifest == null) {
-                            canonicalManifestFile = accountDrive.createFile(
-                                name = DRIVE_COMIC_COVER_MANIFEST_NAME,
-                                parentId = coversFolder.id,
-                                appProperties = props,
-                                content = wire,
-                                mimeType = "application/json",
-                            )
-                        } else {
-                            accountDrive.update(
-                                fileId = existingManifest.id,
-                                appProperties = props,
-                                content = wire,
-                                mimeType = "application/json",
-                            )
-                        }
-                        currentManifestHash = hash
+                        writeManifest(mutablePacks)
                     }
                     producer.join()
                 } catch (t: Throwable) {
@@ -543,32 +584,54 @@ class ComicDriveSyncService(
                     throw t
                 }
             }
-        } else if (manifestFiles.size > 1 && mutablePacks.isNotEmpty()) {
-            val manifestJson = comicSyncJson.encodeToString(
-                ComicCoverManifestPayload.serializer(),
-                ComicCoverManifestPayload(packs = mutablePacks),
-            )
-            val hash = sha256Hex(manifestJson)
-            val wire = encodeDeflateWire(manifestJson)
-            val props = mapOf(
-                DRIVE_KIND to DRIVE_KIND_COMIC_COVER_MANIFEST,
-                DRIVE_COMIC_COVER_MANIFEST_HASH to hash,
-            )
+        }
+
+        // Remove compacted mixed packs only after every surviving live key is present in fresh packs.
+        val compactedPackIds = HashSet<String>()
+        if (mixedPacksToCompact.isNotEmpty() && knownLiveKeys != null) {
+            val freshKeys = mutablePacks
+                .asSequence()
+                .filter { it.packId !in mixedPackIds }
+                .flatMapTo(HashSet()) { it.keys }
+            for (mp in mixedPacksToCompact) {
+                if (mp.keys.all { it !in knownLiveKeys || it in freshKeys }) {
+                    compactedPackIds += mp.packId
+                }
+            }
+        }
+        if (compactedPackIds.isNotEmpty()) {
+            mutablePacks.removeAll { it.packId in compactedPackIds }
+        }
+        if (compactedPackIds.isNotEmpty() || (!manifestWritten && (deadPacksToDrop.isNotEmpty() || manifestFiles.size > 1))) {
             val existingManifest = canonicalManifestFile
             if (existingManifest != null) {
-                accountDrive.update(
-                    fileId = existingManifest.id,
-                    appProperties = props,
-                    content = wire,
-                    mimeType = "application/json",
-                )
-                currentManifestHash = hash
+                writeManifest(mutablePacks)
+            }
+        }
+
+        // Best-effort trash of unreferenced dead/compacted packs and duplicate manifests AFTER manifest write.
+        if (manifestWritten && !hadError) {
+            val survivingFileIds = mutablePacks.mapTo(HashSet()) { it.fileId }
+            for (pack in deadPacksToDrop) {
+                if (pack.fileId !in survivingFileIds) {
+                    runCatching { accountDrive.trash(pack.fileId) }
+                }
+            }
+            for (pack in mixedPacksToCompact) {
+                if (pack.packId in compactedPackIds && pack.fileId !in survivingFileIds) {
+                    runCatching { accountDrive.trash(pack.fileId) }
+                }
+            }
+            if (manifestFiles.size > 1) {
+                for (dup in manifestFiles.drop(1)) {
+                    runCatching { accountDrive.trash(dup.id) }
+                }
             }
         }
 
         if (!hadError && currentManifestHash != null) {
             lastCleanCoverSignatureByAccount[accountKey] =
-                "$currentManifestHash|$uploadKeysFingerprint|${fingerprintKeySet(existingLocalKeys)}"
+                "$currentManifestHash|$uploadKeysFingerprint|${fingerprintKeySet(existingLocalKeys)}|$knownLiveFingerprint"
         }
         return localChanged
     }

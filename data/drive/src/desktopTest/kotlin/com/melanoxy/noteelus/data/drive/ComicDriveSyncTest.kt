@@ -586,4 +586,181 @@ class ComicDriveSyncTest {
         assertTrue(c5.contentEquals(bridgeB.local["fp_cover5"]))
         assertTrue(sentinel.contentEquals(bridgeB.local["fp_cover1"]), "Existing cover must not be overwritten")
     }
+
+    @Test
+    fun filtersDeadCoverDownloadsCompactsMixedPacksAndMergesDuplicateManifests() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("gc@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "gc@example.com", rootFolderId = rootFolderId))
+        dbB.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "gc@example.com", rootFolderId = rootFolderId))
+
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(10_000L))
+        val repoB = ComicStateRepository(dbB.comicReadingStateDao(), scopeB, clock = SteppingClock(20_000L))
+
+        class CatalogAwareCoverBridge(
+            val local: LinkedHashMap<String, ByteArray> = linkedMapOf(),
+            var liveKeys: Set<String> = emptySet(),
+        ) : ComicCoverSyncBridge {
+            override suspend fun listLocalCoverKeysPrioritized(): List<String> =
+                synchronized(local) { local.keys.filter { it in liveKeys } }
+
+            override suspend fun readCoverBytesForCloudPack(comicKey: String): ByteArray? =
+                synchronized(local) { local[comicKey] }
+
+            override suspend fun existingLocalCoverKeys(): Set<String> =
+                synchronized(local) { local.keys.toSet() }
+
+            override suspend fun saveCloudCoversBatch(covers: Map<String, ByteArray>): Int {
+                return synchronized(local) {
+                    var added = 0
+                    for ((k, v) in covers) {
+                        if (k !in local) {
+                            local[k] = v
+                            added++
+                        }
+                    }
+                    added
+                }
+            }
+
+            override suspend fun knownLiveCatalogCoverKeys(): Set<String> = liveKeys
+        }
+
+        val coversFolder = client.findOrCreateComicCoversFolder(rootFolderId)
+        val deadBytes = ByteArray(80) { 9 }
+        val live1Bytes = ByteArray(80) { 1 }
+        val live2Bytes = ByteArray(80) { 2 }
+        val live3Bytes = ByteArray(80) { 3 }
+
+        // Pack 1: 100% dead (dead1, dead2)
+        val deadPackBytes = encodeComicCoverPack(listOf("fp_dead1" to deadBytes, "fp_dead2" to deadBytes))
+        val deadPackFile = client.uploadFile(
+            name = "pack-dead0001.nccp",
+            parentId = coversFolder.id,
+            appProperties = mapOf(
+                com.melanoxy.noteelus.core.drive.DRIVE_KIND to com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_PACK,
+                com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_PACK_ID to "dead0001",
+            ),
+            bytes = deadPackBytes,
+            mimeType = com.melanoxy.noteelus.core.drive.SEALED_MIME_TYPE,
+        )
+        // Pack 2: 75% dead mixed (dead3, dead4, dead5, live1)
+        val mixedPackBytes = encodeComicCoverPack(
+            listOf(
+                "fp_dead3" to deadBytes,
+                "fp_dead4" to deadBytes,
+                "fp_dead5" to deadBytes,
+                "fp_live1" to live1Bytes,
+            ),
+        )
+        val mixedPackFile = client.uploadFile(
+            name = "pack-mixed001.nccp",
+            parentId = coversFolder.id,
+            appProperties = mapOf(
+                com.melanoxy.noteelus.core.drive.DRIVE_KIND to com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_PACK,
+                com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_PACK_ID to "mixed001",
+            ),
+            bytes = mixedPackBytes,
+            mimeType = com.melanoxy.noteelus.core.drive.SEALED_MIME_TYPE,
+        )
+        // Pack 3: 100% live clean (live2, live3)
+        val cleanPackBytes = encodeComicCoverPack(listOf("fp_live2" to live2Bytes, "fp_live3" to live3Bytes))
+        val cleanPackFile = client.uploadFile(
+            name = "pack-clean001.nccp",
+            parentId = coversFolder.id,
+            appProperties = mapOf(
+                com.melanoxy.noteelus.core.drive.DRIVE_KIND to com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_PACK,
+                com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_PACK_ID to "clean001",
+            ),
+            bytes = cleanPackBytes,
+            mimeType = com.melanoxy.noteelus.core.drive.SEALED_MIME_TYPE,
+        )
+
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val manifest1Payload = json.encodeToString(
+            ComicCoverManifestPayload.serializer(),
+            ComicCoverManifestPayload(
+                packs = listOf(
+                    ComicCoverPackRefDto("dead0001", deadPackFile.id, deadPackBytes.size.toLong(), listOf("fp_dead1", "fp_dead2")),
+                    ComicCoverPackRefDto("mixed001", mixedPackFile.id, mixedPackBytes.size.toLong(), listOf("fp_dead3", "fp_dead4", "fp_dead5", "fp_live1")),
+                ),
+            ),
+        )
+        val manifest2Payload = json.encodeToString(
+            ComicCoverManifestPayload.serializer(),
+            ComicCoverManifestPayload(
+                packs = listOf(
+                    ComicCoverPackRefDto("clean001", cleanPackFile.id, cleanPackBytes.size.toLong(), listOf("fp_live2", "fp_live3")),
+                ),
+            ),
+        )
+        val manifest1 = client.createFile(
+            name = com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_MANIFEST_NAME,
+            parentId = coversFolder.id,
+            appProperties = mapOf(
+                com.melanoxy.noteelus.core.drive.DRIVE_KIND to com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_MANIFEST,
+            ),
+            content = com.melanoxy.noteelus.core.platform.encodeDeflateWire(manifest1Payload),
+            mimeType = "application/json",
+        )
+        val manifest2 = client.createFile(
+            name = com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_MANIFEST_NAME,
+            parentId = coversFolder.id,
+            appProperties = mapOf(
+                com.melanoxy.noteelus.core.drive.DRIVE_KIND to com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_MANIFEST,
+            ),
+            content = com.melanoxy.noteelus.core.platform.encodeDeflateWire(manifest2Payload),
+            mimeType = "application/json",
+        )
+
+        val liveSet = setOf("fp_live1", "fp_live2", "fp_live3")
+        // 1. Device B (no local covers yet) downloads ONLY live keys, never dead keys.
+        val bridgeB = CatalogAwareCoverBridge(liveKeys = liveSet)
+        val syncB = ComicDriveSyncService(auth, client, dbB, repoB, coverBridge = bridgeB, maxPackBytes = 10_000, enableCoverSync = true)
+        assertTrue(syncB.syncCoversNow())
+        assertEquals(liveSet, bridgeB.local.keys)
+
+        // 2. Device A (has all live covers) merges duplicate manifests, drops dead pack,
+        //    compacts 75%-dead mixed pack into a fresh clean pack, and trashes old dead/mixed/dup files.
+        val bridgeA = CatalogAwareCoverBridge(
+            local = linkedMapOf("fp_live1" to live1Bytes, "fp_live2" to live2Bytes, "fp_live3" to live3Bytes),
+            liveKeys = liveSet,
+        )
+        val syncA = ComicDriveSyncService(auth, client, dbA, repoA, coverBridge = bridgeA, maxPackBytes = 10_000, enableCoverSync = true)
+        syncA.syncCoversNow()
+
+        val activeManifests = fakeDrive.files.values.filter {
+            it.appProperties[com.melanoxy.noteelus.core.drive.DRIVE_KIND] == com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_MANIFEST &&
+                !fakeDrive.isTrashed(it)
+        }
+        assertEquals(1, activeManifests.size)
+        assertTrue(fakeDrive.isTrashed(fakeDrive.files[manifest2.id]!!) || fakeDrive.isTrashed(fakeDrive.files[manifest1.id]!!))
+        assertTrue(fakeDrive.isTrashed(fakeDrive.files[deadPackFile.id]!!), "100% dead pack must be trashed")
+        assertTrue(fakeDrive.isTrashed(fakeDrive.files[mixedPackFile.id]!!), "75% dead mixed pack must be compacted and trashed")
+        assertTrue(!fakeDrive.isTrashed(fakeDrive.files[cleanPackFile.id]!!), "100% live clean pack must stay untouched")
+
+        val decodedManifestJson = com.melanoxy.noteelus.core.platform.decodeDeflateWire(activeManifests.single().content)!!
+        val finalManifest = json.decodeFromString<ComicCoverManifestPayload>(decodedManifestJson)
+        val allManifestKeys = finalManifest.packs.flatMapTo(HashSet()) { it.keys }
+        assertEquals(liveSet, allManifestKeys)
+        assertEquals(2, finalManifest.packs.size) // clean001 + new compacted pack containing fp_live1
+
+        // 3. A fresh device C still receives all 3 live covers and zero dead covers.
+        val dbC = inMemoryNoteeDatabase().also { dbs += it }
+        dbC.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "gc@example.com", rootFolderId = rootFolderId))
+        val scopeC = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val repoC = ComicStateRepository(dbC.comicReadingStateDao(), scopeC, clock = SteppingClock(30_000L))
+        val bridgeC = CatalogAwareCoverBridge(liveKeys = liveSet)
+        val syncC = ComicDriveSyncService(auth, client, dbC, repoC, coverBridge = bridgeC, maxPackBytes = 10_000, enableCoverSync = true)
+        assertTrue(syncC.syncCoversNow())
+        assertEquals(liveSet, bridgeC.local.keys)
+        assertTrue(live1Bytes.contentEquals(bridgeC.local["fp_live1"]))
+    }
 }

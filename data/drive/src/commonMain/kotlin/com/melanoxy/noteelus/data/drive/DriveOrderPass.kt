@@ -169,9 +169,9 @@ internal class DriveOrderPass(
         return file
     }
 
-    private fun pickOldestRootFile(files: List<DriveFile>, rootId: String): DriveFile? =
+    private fun sortedRootOrderFiles(files: List<DriveFile>, rootId: String): List<DriveFile> =
         files.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_EXPLORER_ORDER && rootId in it.parents && !it.trashed }
-            .minWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+            .sortedWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
 
     private suspend fun readLocalGroups(spacesMode: Boolean, keptOutContainers: Set<String>): LocalGroups {
         val orderComparator = compareBy<OrderItem>({ it.position }, { it.id })
@@ -279,7 +279,9 @@ internal class DriveOrderPass(
         val localGroups = readLocalGroups(spaceContext.active, keptOutContainers)
         val localPayload = localGroups.toPayload()
         val localJson = encodeOrder(localPayload)
-        val remoteFile = pickOldestRootFile(files, rootId)
+        val allRootFiles = sortedRootOrderFiles(files, rootId)
+        val remoteFile = allRootFiles.firstOrNull()
+        val duplicateFiles = if (allRootFiles.size > 1) allRootFiles.drop(1) else emptyList()
         val syncRow = dao.explorerOrderSync()
 
         // Fast paths
@@ -308,7 +310,7 @@ internal class DriveOrderPass(
             return
         }
 
-        if (syncRow != null && syncRow.fileId == remoteFile.id && syncRow.revision == remoteFile.revision) {
+        if (duplicateFiles.isEmpty() && syncRow != null && syncRow.fileId == remoteFile.id && syncRow.revision == remoteFile.revision) {
             if (syncRow.snapshotJson == localJson) return
             if (drive.changedSinceTheListing(remoteFile)) return
             val updated = cacheRemote(
@@ -329,8 +331,15 @@ internal class DriveOrderPass(
             return
         }
 
-        // Download & 3-way merge path
-        val remotePayload = decodeOrder(drive.download(remoteFile.id))
+        // Download & 3-way merge path (when duplicates exist, prefer the newest-modified copy so no reorder is lost)
+        val mergeSource = if (duplicateFiles.isNotEmpty()) {
+            allRootFiles.maxWithOrNull(compareBy<DriveFile> { it.modifiedTime }.thenBy { it.createdTime }.thenBy { it.id })
+                ?: remoteFile
+        } else {
+            remoteFile
+        }
+        val remotePayload = decodeOrder(drive.download(mergeSource.id))
+            ?: if (mergeSource.id != remoteFile.id) decodeOrder(drive.download(remoteFile.id)) else null
         val basePayload = decodeOrder(syncRow?.snapshotJson)
 
         val mergedSpaces = mergeOrderList(
@@ -366,7 +375,8 @@ internal class DriveOrderPass(
         val mergedJson = encodeOrder(mergedPayload)
         val remoteCanonicalJson = remotePayload?.let(::encodeOrder)
 
-        if (mergedJson != remoteCanonicalJson) {
+        val mustUpdateCanonical = mergedJson != remoteCanonicalJson || mergeSource.id != remoteFile.id
+        if (mustUpdateCanonical) {
             if (drive.changedSinceTheListing(remoteFile)) return
             val updated = cacheRemote(
                 drive.update(
@@ -392,6 +402,11 @@ internal class DriveOrderPass(
                     snapshotJson = mergedJson,
                 )
             )
+        }
+
+        // Best-effort trash of duplicate explorer-order.json files once the canonical file is up to date.
+        for (dup in duplicateFiles) {
+            runCatching { cacheRemote(drive.trash(dup.id)) }
         }
     }
 
