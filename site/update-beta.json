@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "1.0.363",
-  "channel": "beta",
+  "channel": "stable",
   "publishedAt": "2026-12-31",
   "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.363",
   "summary": "- **Google Drive Comic Cover sync fix & live status**: cached local comic covers now sync to Drive (`Noteelus/ComicCovers`) even when the external drive is unplugged, prioritizing ongoing and recent readings in a fast initial 2 MiB pack, with HTTP error logging and a dedicated **Thumbnails** progress and manual sync section in **Sources \u2192 Google Drive backing**. - **Transparent Drive comic backing queue & dismissed-item exclusion**: comics dismissed from *Continue reading* are excluded from automatic Drive backing (and removed from Drive if previously backed, while manual requests still take precedence). **Sources \u2192 Google Drive backing** now lists every backed, uploading, queued, waiting-for-disk, or failed volume with live status and one-click cancellation for manual requests.",

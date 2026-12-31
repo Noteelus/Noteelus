@@ -15,6 +15,16 @@
       "iconURL": "https://noteelus.github.io/assets/icon-256.png",
       "versions": [
         {
+          "version": "1.0.363",
+          "buildVersion": "364",
+          "date": "2026-12-31",
+          "localizedDescription": "• Google Drive Comic Cover sync fix & live status: cached local comic covers now sync to Drive (Noteelus/ComicCovers) even when the external drive is unplugged, prioritizing ongoing and recent readings in a fast initial 2 MiB pack, with HTTP error logging and a dedicated Thumbnails progress and manual sync section in Sources → Google Drive backing.\n• Transparent Drive comic backing queue & dismissed-item exclusion: comics dismissed from *Continue reading* are excluded from automatic Drive backing (and removed from Drive if previously backed, while manual requests still take precedence). Sources → Google Drive backing now lists every backed, uploading, queued, waiting-for-disk, or failed volume with live status and one-click cancellation for manual requests.",
+          "downloadURL": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.363/Noteelus-1.0.363-ios-unsigned.ipa",
+          "size": 45896172,
+          "sha256": "426ef051868c8d324ca292a692c0da8688401583a40e4082e9bf74bd7c62c087",
+          "minOSVersion": "15.3"
+        },
+        {
           "version": "1.0.357",
           "buildVersion": "358",
           "date": "2026-12-31",
@@ -52,16 +62,6 @@
           "downloadURL": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.344/Noteelus-1.0.344-ios-unsigned.ipa",
           "size": 44891320,
           "sha256": "3b9dc0abdd8ef880a046f8a567205bf4bac9bef1bf22bfa2bcc623a5d87ecf7a",
-          "minOSVersion": "15.3"
-        },
-        {
-          "version": "1.0.322",
-          "buildVersion": "323",
-          "date": "2026-12-30",
-          "localizedDescription": "• Visual-first Comic Series Detail view: full-bleed blurred hero banner with a proportional Continue button and inline progress pill, adaptive 3D cover grid by default with a Grid | List switcher, de-duplicated volume captions, and hover quick actions (favorite and edit metadata).\n• SideStore wireless iOS/iPadOS source: published https://noteelus.github.io/ios/source.json alongside an unsigned .ipa release asset for cable-free updates and renewals via SideStore or AltStore.",
-          "downloadURL": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.322/Noteelus-1.0.322-ios-unsigned.ipa",
-          "size": 43347197,
-          "sha256": "342240cd5305fa3e0aed85b57e63cf452aba618828c71867bd0051dac591e21b",
           "minOSVersion": "15.3"
         }
       ],
