@@ -739,6 +739,27 @@ private fun ComicLibraryScreenImpl(
     val isBootstrapping = isLoading || isDerivingInitial
     val derived = syncDerived ?: asyncDerived
 
+    // Keep the results grid pinned to the top while typing/clearing search or when async/semantic re-ranking lands
+    var lastSearchQueryForScroll by remember { mutableStateOf(searchQuery) }
+    LaunchedEffect(searchQuery) {
+        if (searchQuery != lastSearchQueryForScroll) {
+            lastSearchQueryForScroll = searchQuery
+            gridState.scrollToItem(0)
+        }
+    }
+    var lastSearchDerivedSig by remember {
+        mutableStateOf(listOf<Any?>(debouncedQuery, semanticMode, semanticHitsBySeriesKey, likeMatchLabel))
+    }
+    LaunchedEffect(derived, debouncedQuery, semanticMode, semanticHitsBySeriesKey, likeMatchLabel) {
+        val sig = listOf<Any?>(debouncedQuery, semanticMode, semanticHitsBySeriesKey, likeMatchLabel)
+        if (sig != lastSearchDerivedSig) {
+            lastSearchDerivedSig = sig
+            if (searchQuery.isNotBlank() || likeMatchLabel != null) {
+                gridState.scrollToItem(0)
+            }
+        }
+    }
+
     // Natural-language "comme <série>" (works 100% offline on Desktop + iPad) and hybrid semantic search
     LaunchedEffect(debouncedQuery, semanticMode, derived.allSeriesGroups, comicSemanticStats) {
         val q = debouncedQuery.trim()
