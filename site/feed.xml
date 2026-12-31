@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-30T00:00:00Z</updated>
+  <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.348</id>
+    <title>Noteelus v1.0.348</title>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.348"/>
+    <summary type="text">- Comic Reading Orders: adaptive single-series and multi-series reading orders (Overview with Covers / 100% View toggle, cover-bleed series banners, vertical active reading frontier, scrubber bar, synchronized visual reading strip), 3-tab Creation Studio (From library, Organize &amp; missing issues, Import Markdown tables from Noteelus notes), and Google Drive sync (comics-state.json). - Comic Browse Mode (Mosaic): 24-page asymmetric 4×6 editorial mosaic integrated directly under the Series/Album hero banner with calm single-row complete-page accordion hover, Spoiler-safe (35%) toggle, and full-sc</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.347</id>
     <title>Noteelus v1.0.347</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-25T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.303"/>
     <summary type="text">- Rendered note editing: copying a full heading or quote and pasting it now keeps its heading level or quote formatting across all platforms, including Android&#x27;s floating Cut/Copy/Paste toolbar and Gboard clipboard paste. - Android and touch: long-pressing inside an active text or table cell field now belongs solely to the system text selection handles and toolbar without conflicting with Noteelus&#x27;s block menu or drag gesture.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.302</id>
-    <title>Noteelus v1.0.302</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.302"/>
-    <summary type="text">- Android: fixed a crash when tapping or selecting text inline inside a rendered note caused by Compose requiring its native AndroidClipboard instance.</summary>
   </entry>
 </feed>
