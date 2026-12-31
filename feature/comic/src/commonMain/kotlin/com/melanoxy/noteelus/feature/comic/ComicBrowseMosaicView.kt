@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,12 +43,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -55,12 +58,16 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.abs
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -182,10 +189,20 @@ fun computeAccordionRowWidths(
     return out
 }
 
+@Immutable
 private data class BrowseMosaicPage(
     val pageIndex: Int,
     val bitmap: ImageBitmap,
     val naturalAspect: Float,
+)
+
+private fun lerpFloat(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+private class AccordionRowAnimState(
+    var fromH: Float,
+    var toH: Float,
+    var fromWidths: FloatArray,
+    var toWidths: FloatArray,
 )
 
 @Composable
@@ -222,11 +239,11 @@ internal fun ComicBrowseMosaicView(
         }
         val current = activeTile
         val delayMs = when {
-            current == null -> 90L
-            current.first == target.first -> 25L
-            else -> 70L
+            current == null -> 20L
+            current.first == target.first -> 0L
+            else -> 35L
         }
-        delay(delayMs)
+        if (delayMs > 0L) delay(delayMs)
         activeTile = target
     }
 
@@ -254,7 +271,7 @@ internal fun ComicBrowseMosaicView(
         for (pageIdx in indices) {
             launch(IoDispatcher) {
                 sem.withPermit {
-                    val img = runCatching { opened.renderPage(pageIdx, maxWidthPx = 680) }.getOrNull()
+                    val img = runCatching { opened.renderPage(pageIdx, maxWidthPx = 420) }.getOrNull()
                     if (img != null) {
                         val aspect = if (img.height > 0) img.width.toFloat() / img.height.toFloat() else 0.72f
                         decodedPages[pageIdx] = BrowseMosaicPage(
@@ -399,7 +416,9 @@ internal fun ComicBrowseMosaicView(
                             awaitPointerEventScope {
                                 while (true) {
                                     val event = awaitPointerEvent()
-                                    if (event.type == PointerEventType.Exit) {
+                                    if (event.type == PointerEventType.Exit &&
+                                        event.changes.any { it.type == PointerType.Mouse }
+                                    ) {
                                         pendingHover = null
                                         if (!isTouch) activeTile = null
                                     }
@@ -430,23 +449,18 @@ internal fun ComicBrowseMosaicView(
                             val rowWeights = remember(rowPages.size, rowIdx, columnsPerRow) {
                                 FloatArray(rowPages.size) { c -> baseWeights[c % baseWeights.size] }
                             }
-                            val activeAspect = activeCol
-                                ?.let { rowPages.getOrNull(it) }
-                                ?.let { decodedPages[it]?.naturalAspect }
-                                ?: 0.72f
 
                             BrowseAccordionRow(
                                 rowIdx = rowIdx,
                                 rowPages = rowPages,
                                 restWeights = rowWeights,
                                 activeCol = activeCol,
-                                activeNaturalAspect = activeAspect,
                                 restRowHPx = restRowHPx,
                                 expandedRowHPx = expandedRowHPx,
                                 totalRowWidthPx = totalRowWidthPx,
                                 gapPx = gapPx,
                                 minSiblingWidthPx = minSiblingPx,
-                                decodedPages = decodedPages,
+                                pageForIndex = { pageIdx -> decodedPages[pageIdx] },
                                 spoilerSafe = spoilerSafe,
                                 spoilerCutoffPage = spoilerCutoffPage,
                                 peekedPages = peekedPages,
@@ -493,13 +507,12 @@ private fun BrowseAccordionRow(
     rowPages: List<Int>,
     restWeights: FloatArray,
     activeCol: Int?,
-    activeNaturalAspect: Float,
     restRowHPx: Float,
     expandedRowHPx: Float,
     totalRowWidthPx: Float,
     gapPx: Float,
     minSiblingWidthPx: Float,
-    decodedPages: Map<Int, BrowseMosaicPage>,
+    pageForIndex: (Int) -> BrowseMosaicPage?,
     spoilerSafe: Boolean,
     spoilerCutoffPage: Int,
     peekedPages: Set<Int>,
@@ -508,31 +521,61 @@ private fun BrowseAccordionRow(
 ) {
     val n = rowPages.size
     if (n == 0) return
-    val initialSum = remember(restWeights) { restWeights.sum().coerceAtLeast(0.001f) }
-    val heightAnim = remember(rowIdx, restRowHPx) { Animatable(restRowHPx) }
-    val widthAnims = remember(n, rowIdx) {
-        List(n) { i -> Animatable(restWeights[i] / initialSum) }
+    val activeAspect = activeCol
+        ?.let { rowPages.getOrNull(it) }
+        ?.let { pageForIndex(it)?.naturalAspect }
+        ?: 0.72f
+    val progressAnim = remember(rowIdx) { Animatable(1f) }
+    val animState = remember(n, rowIdx) {
+        val initialWidths = computeAccordionRowWidths(
+            restWeights = restWeights,
+            hoveredCol = null,
+            hoveredNaturalAspect = 0.72f,
+            rowTargetHeightPx = restRowHPx,
+            totalRowWidthPx = totalRowWidthPx,
+            gapPx = gapPx,
+            minSiblingWidthPx = minSiblingWidthPx,
+        )
+        AccordionRowAnimState(
+            fromH = restRowHPx,
+            toH = restRowHPx,
+            fromWidths = initialWidths.copyOf(),
+            toWidths = initialWidths.copyOf(),
+        )
     }
     val rowSpring = remember {
-        spring<Float>(dampingRatio = 0.88f, stiffness = 240f)
+        spring<Float>(dampingRatio = 0.94f, stiffness = 560f)
     }
 
-    LaunchedEffect(activeCol, activeNaturalAspect, restRowHPx, expandedRowHPx, totalRowWidthPx) {
+    LaunchedEffect(activeCol, activeAspect, restRowHPx, expandedRowHPx, totalRowWidthPx) {
+        val curT = progressAnim.value.coerceIn(0f, 1f)
+        val curH = lerpFloat(animState.fromH, animState.toH, curT)
+        for (i in 0 until n) {
+            animState.fromWidths[i] = lerpFloat(animState.fromWidths[i], animState.toWidths[i], curT)
+        }
+        animState.fromH = curH
+
         val targetH = if (activeCol != null) expandedRowHPx else restRowHPx
         val targetWidths = computeAccordionRowWidths(
             restWeights = restWeights,
             hoveredCol = activeCol,
-            hoveredNaturalAspect = activeNaturalAspect,
+            hoveredNaturalAspect = activeAspect,
             rowTargetHeightPx = targetH,
             totalRowWidthPx = totalRowWidthPx,
             gapPx = gapPx,
             minSiblingWidthPx = minSiblingWidthPx,
         )
-        val sumW = targetWidths.sum().coerceAtLeast(1f)
-        launch { heightAnim.animateTo(targetH, rowSpring) }
+        animState.toH = targetH
+        var changed = abs(animState.fromH - targetH) >= 0.5f
         for (i in 0 until n) {
-            val targetFrac = targetWidths[i] / sumW
-            launch { widthAnims[i].animateTo(targetFrac, rowSpring) }
+            animState.toWidths[i] = targetWidths[i]
+            if (abs(animState.fromWidths[i] - targetWidths[i]) >= 0.5f) changed = true
+        }
+        if (!changed) {
+            progressAnim.snapTo(1f)
+        } else {
+            progressAnim.snapTo(0f)
+            progressAnim.animateTo(1f, rowSpring)
         }
     }
 
@@ -543,7 +586,7 @@ private fun BrowseAccordionRow(
                 val isMasked = spoilerSafe && pageIdx >= spoilerCutoffPage && pageIdx !in peekedPages
                 BrowseMosaicTile(
                     pageIndex = pageIdx,
-                    decoded = decodedPages[pageIdx],
+                    decoded = pageForIndex(pageIdx),
                     isExpanded = isExpanded,
                     isMasked = isMasked,
                     onClick = { onClickTile(colIdx, pageIdx) },
@@ -551,7 +594,9 @@ private fun BrowseAccordionRow(
                         awaitPointerEventScope {
                             while (true) {
                                 val ev = awaitPointerEvent()
-                                if (ev.type == PointerEventType.Enter) {
+                                if (ev.type == PointerEventType.Enter &&
+                                    ev.changes.any { it.type == PointerType.Mouse }
+                                ) {
                                     onHoverTile(colIdx)
                                 }
                             }
@@ -562,20 +607,20 @@ private fun BrowseAccordionRow(
         },
         modifier = Modifier.fillMaxWidth(),
     ) { measurables, constraints ->
-        val rowH = heightAnim.value.roundToInt().coerceAtLeast(1)
+        val t = progressAnim.value
+        val rowH = lerpFloat(animState.fromH, animState.toH, t).roundToInt().coerceAtLeast(1)
         val maxW = constraints.maxWidth
         val gapInt = gapPx.roundToInt().coerceAtLeast(0)
         val usableW = (maxW - (n - 1) * gapInt).coerceAtLeast(n)
-        var fracSum = 0f
-        for (i in 0 until n) fracSum += widthAnims[i].value.coerceAtLeast(0.001f)
-        val safeSum = fracSum.coerceAtLeast(0.001f)
 
         var usedW = 0
         val placeables = measurables.mapIndexed { idx, measurable ->
             val tileW = if (idx == n - 1) {
                 (usableW - usedW).coerceAtLeast(1)
             } else {
-                val w = (usableW * (widthAnims[idx].value.coerceAtLeast(0.001f) / safeSum)).roundToInt().coerceAtLeast(1)
+                val w = lerpFloat(animState.fromWidths[idx], animState.toWidths[idx], t)
+                    .roundToInt()
+                    .coerceAtLeast(1)
                 usedW += w
                 w
             }
@@ -609,38 +654,52 @@ private fun BrowseMosaicTile(
         colors.cardBorder.copy(alpha = 0.45f)
     }
     val borderW = if (isExpanded) 1.dp else 0.75.dp
+    val tileBg = if (colors.isDark) Color(0xFF161618) else colors.insetBg
 
     Box(
         modifier = modifier
-            .then(
-                if (isExpanded) {
-                    Modifier.softCardShadow(
-                        cornerRadius = 6.dp,
-                        isDark = colors.isDark,
-                        hoverFraction = 1f,
-                        alphaScale = 0.85f,
-                    )
+            .graphicsLayer {
+                clip = true
+                this.shape = shape
+            }
+            .background(tileBg)
+            .drawBehind {
+                val bmp = decoded?.bitmap ?: return@drawBehind
+                val dstW = size.width.roundToInt()
+                val dstH = size.height.roundToInt()
+                if (dstW <= 0 || dstH <= 0 || bmp.width <= 0 || bmp.height <= 0) return@drawBehind
+                val bmpAspect = bmp.width.toFloat() / bmp.height.toFloat()
+                val dstAspect = dstW.toFloat() / dstH.toFloat()
+                val srcW: Int
+                val srcH: Int
+                val srcX: Int
+                val srcY: Int
+                if (bmpAspect > dstAspect) {
+                    srcH = bmp.height
+                    srcW = (bmp.height * dstAspect).roundToInt().coerceIn(1, bmp.width)
+                    srcX = ((bmp.width - srcW) / 2).coerceAtLeast(0)
+                    srcY = 0
                 } else {
-                    Modifier
-                },
-            )
-            .clip(shape)
-            .background(if (colors.isDark) Color(0xFF161618) else colors.insetBg)
+                    srcW = bmp.width
+                    srcH = (bmp.width / dstAspect).roundToInt().coerceIn(1, bmp.height)
+                    srcX = 0
+                    srcY = ((bmp.height - srcH) / 2).coerceAtLeast(0)
+                }
+                drawImage(
+                    image = bmp,
+                    srcOffset = IntOffset(srcX, srcY),
+                    srcSize = IntSize(srcW, srcH),
+                    dstOffset = IntOffset.Zero,
+                    dstSize = IntSize(dstW, dstH),
+                    alpha = if (isMasked) 0.14f else 1f,
+                    filterQuality = FilterQuality.Low,
+                )
+            }
             .border(borderW, borderColor, shape)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        if (decoded != null) {
-            Image(
-                bitmap = decoded.bitmap,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (isMasked) Modifier.blur(18.dp) else Modifier),
-            )
-        } else {
+        if (decoded == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "p. ${pageIndex + 1}",
